@@ -1,0 +1,13 @@
+/node_modules/
+/checks/
+/index.html
+/*.zip
+*.log
+.env*
+!.env.example
+.DS_Store
+Thumbs.db
+/render/*
+!/render/pilot.png
+!/render/inspector.png
+!/render/Kestrel-07-preview.gif
