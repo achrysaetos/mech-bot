@@ -56,8 +56,7 @@ export function sequence(t){
   // congruent arc with an airborne phase added. Two 180° turns close the track.
   const u=t%4
   return {forward:u<2.72?1:0,side:0,steer:u>=1.25&&u<3.5?-1:0,
-    boost:u>=1.52&&u<2.375,jump:t>=4.88&&t<4.96,
-    attack:[.29,1.17,2.36,3.67,4.49,5.55,6.89].some(start=>t>=start&&t<start+.14)}
+    boost:u>=1.52&&u<2.375,jump:t>=4.88&&t<4.96}
 }
 export class Drive {
   constructor(model){
@@ -71,7 +70,7 @@ export class Drive {
   reset(){
     Object.assign(this,{time:0,tick:0,pos:vector(),vel:vector(),yaw:0,angular:0,move:0,
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,phase:0,active:null,next:0,
-      prelaunch:0,gliding:false,latched:false,forward:0,strafe:0,wall:false,pulse:0,steps:0})
+      prelaunch:0,gliding:false,latched:false,forward:0,strafe:0,wall:false,steps:0})
     for(const l of this.legs){l.sole.copy(l.home);l.footYaw=0;l.pitch=0}
     this.pose()
   }
@@ -146,10 +145,9 @@ export class Drive {
     }
     this.load=this.prelaunch?Math.sin((1-this.prelaunch/.155)*PI*.5):damp(this.load,0,22,dt)
     this.impact=damp(this.impact,0,8.5,dt)
-    this.pulse=damp(this.pulse,0,6,dt)
     if(this.vy!==0||this.altitude>0){
       this.altitude+=this.vy*dt-9*dt*dt;this.vy-=18*dt
-      if(this.altitude<=0){this.altitude=this.vy=0;this.impact=1;this.pulse=1}
+      if(this.altitude<=0){this.altitude=this.vy=0;this.impact=1}
     }
     this.fly=damp(this.fly,smoothstep(this.altitude,0,.98),this.vy>0?12:26,dt)
     this.jet=damp(this.jet,Math.max(this.boost,this.vy>0?1:this.altitude>0?.24:0),12,dt)

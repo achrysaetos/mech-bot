@@ -1,19 +1,16 @@
 import * as T from 'three'
 import {Drive, TIMESTEP, sequence, DEMO} from './drive.js'
-import {practiceRange} from './range.js'
 import {deck} from './deck.js'
 
 const $=id=>document.getElementById(id)
 const deg=Math.PI/180,clamp=T.MathUtils.clamp,damp=T.MathUtils.damp
 const aliases={ArrowLeft:'KeyQ',ArrowRight:'KeyE',ArrowUp:'KeyW',ArrowDown:'KeyS',ShiftRight:'ShiftLeft'}
-const accepted=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','Space','ShiftLeft','KeyF'])
+const accepted=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','Space','ShiftLeft'])
 const cycle=DEMO/TIMESTEP
 function waitCursor(){document.activeElement?.blur()}
 export function createPilot({model,scene,r,canvas,pipeline,software,select,record}){
   const drive=new Drive(model)
   const room=deck(scene,model)
-  const range=practiceRange(room.root)
-  let attack=null,tap=null
   room.root.visible=false
   const camera=new T.PerspectiveCamera(33,1,.23,245)
   const keys=new Set(),fingers=new Map(),pointers=new Map(),edge=new Map()
@@ -25,7 +22,6 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
   function reset(){
     keys.clear();fingers.clear();pointers.clear();edge.clear()
     drive.reset();acc=0;sim=0;lastTime=0
-    range.reset();attack=tap=null
     yaw=.603;pitch=.274;zoom=1;offset=0;steadyY=0;chase=false
     $('chase').setAttribute('aria-pressed','false')
     $('chase').querySelector('span').textContent='Chase'
@@ -86,12 +82,11 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
   function control(){
     const pressed=k=>keys.has(k)||[...fingers.values()].includes(k)||(edge.get(k)??0)>sim
     return {forward:+pressed('KeyW')-pressed('KeyS'),side:+pressed('KeyA')-pressed('KeyD'),
-      steer:+pressed('KeyQ')-pressed('KeyE'),jump:pressed('Space'),boost:pressed('ShiftLeft'),attack:pressed('KeyF')}
+      steer:+pressed('KeyQ')-pressed('KeyE'),jump:pressed('Space'),boost:pressed('ShiftLeft')}
   }
   function tick(){
     const input=demo?sequence(sim%cycle*TIMESTEP):control()
     drive.step(input)
-    if(input.attack&&!attack)attack=true
     sim++
     steadyY=damp(steadyY,drive.altitude,9,TIMESTEP)
     if(chase){
@@ -128,12 +123,10 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
     drive.pose();room.update(drive);compose()
-    range.update(drive,camera,attack)
-    attack=null
     pipeline.draw(camera,room.root)
     if(!record){
       const input=demo?sequence(sim%cycle*TIMESTEP):control()
-      const states={KeyW:input.forward>0,KeyS:input.forward<0,KeyA:input.side>0,KeyD:input.side<0,KeyQ:input.steer>0,KeyE:input.steer<0,Space:input.jump,ShiftLeft:input.boost,KeyF:input.attack}
+      const states={KeyW:input.forward>0,KeyS:input.forward<0,KeyA:input.side>0,KeyD:input.side<0,KeyQ:input.steer>0,KeyE:input.steer<0,Space:input.jump,ShiftLeft:input.boost}
       for(const b of buttons)b.classList.toggle('held',!!states[b.dataset.code])
       $('speed').textContent=String(Math.round(drive.vel.length()*3.6)).padStart(2,'0')
       $('state').textContent=paused?'Paused':drive.status
@@ -168,7 +161,7 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
   }
   window.addEventListener('keydown',down)
   window.addEventListener('keyup',e=>keys.delete(aliases[e.code]||e.code))
-  function release(){tap=attack=null;keys.clear();fingers.clear();pointers.clear();edge.clear();lastTime=0;acc=0}
+  function release(){keys.clear();fingers.clear();pointers.clear();edge.clear();lastTime=0;acc=0}
   window.addEventListener('blur',release)
   document.addEventListener('visibilitychange',release)
   for(const b of buttons){
@@ -183,13 +176,11 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
   canvas.addEventListener('pointerdown',e=>{
     if(!running)return
     if(demo)manual()
-    tap=!pointers.size&&e.button===0?{x:e.clientX,y:e.clientY,id:e.pointerId}:null
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
   })
   canvas.addEventListener('pointermove',e=>{
     if(!running||!pointers.has(e.pointerId))return
-    if(tap&&Math.hypot(tap.x-e.clientX,tap.y-e.clientY)>6)tap=null
     const prev=pointers.get(e.pointerId),len=distance()
     const deltaX=(e.clientX-prev.x)*4/innerHeight,deltaY=(e.clientY-prev.y)*2/innerHeight
     prev.set(e.clientX,e.clientY)
@@ -200,11 +191,7 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
     }
     if(paused)paint()
   })
-  for(const evt of ['lostpointercapture','pointerup','pointercancel'])canvas.addEventListener(evt,e=>{
-    if(running&&evt==='pointerup'&&tap?.id===e.pointerId&&!paused)attack=tap
-    if(tap?.id===e.pointerId)tap=null
-    pointers.delete(e.pointerId)
-  })
+  for(const evt of ['lostpointercapture','pointerup','pointercancel'])canvas.addEventListener(evt,e=>pointers.delete(e.pointerId))
   canvas.addEventListener('wheel',e=>{
     if(!running)return
     e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.49)
@@ -226,5 +213,5 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
       }
     }
   }
-  return {switchOn,resize,suspend,get paused(){return paused},get running(){return running},state:()=>({...range.state(),running,paused,demo,chase,steps:drive.steps,speed:drive.vel.length(),pos:drive.pos.toArray(),yaw:drive.yaw,altitude:drive.altitude,status:drive.status,tick:drive.tick})}
+  return {switchOn,resize,suspend,get paused(){return paused},get running(){return running},state:()=>({running,paused,demo,chase,steps:drive.steps,speed:drive.vel.length(),pos:drive.pos.toArray(),yaw:drive.yaw,altitude:drive.altitude,status:drive.status,tick:drive.tick})}
 }

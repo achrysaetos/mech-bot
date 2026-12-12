@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10181e">
-<meta name="description" content="Astra 6.3 3D modeling test. Pilot Kestrel 07, send a pulse through training drones and inspect 3,195 procedural parts in Three.js.">
+<meta name="description" content="Astra 6.3 3D modeling test. Pilot Kestrel 07 and inspect 3,195 procedural parts in Three.js.">
 <title>Kestrel 07 — Astra 6.3 modeling test</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 54 42'%3E%3Cpath fill='%23ede9dd' d='M1 5h48L38 14H16l13 11-7 6z'/%3E%3Cpath fill='%23ff6544' d='M24 33 47 15l-8 16-12 6z'/%3E%3C/svg%3E">
 <style>/* HUD */</style>
@@ -31,8 +31,6 @@
 <symbol id="i-move" viewBox="0 0 24 24"><path d="m6 12 6-6 6 6M12 6v13"/></symbol>
 <symbol id="i-boost" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8-12 6 6-6 6"/></symbol>
 <symbol id="i-jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7M12 4v12M6 20h12"/></symbol>
-<symbol id="i-pulse" viewBox="0 0 24 24"><path d="m9.2 3-5.7 3.5v5.4M14.8 3l5.7 3.5v5.4M4.8 16.5 12 21l7.2-4.5"/><path d="m12 7 4.4 2.6v5L12 17l-4.4-2.4v-5z" fill="currentColor"/></symbol>
-<symbol id="i-target" viewBox="0 0 24 24"><path d="M9 3H5L2 8m13-5h4l3 5M9 21H5l-3-5m13 5h4l3-5M12 8l4 4-4 4-4-4z"/></symbol>
 </defs></svg>
 <canvas aria-label="Kestrel 07. Drag to orbit, scroll to zoom. Press the question mark key for controls."></canvas>
 <div id="loading" role="status"><svg class="mark" viewBox="0 0 54 42" aria-hidden="true"><path d="M1 5h48L38 14H16l13 11-7 6z"/><path d="M21 17h15l-7 6z"/><path fill="var(--red)" d="M24 33 47 15l-8 16-12 6z"/></svg><div>Loading Kestrel 07</div><i></i></div>
@@ -45,7 +43,7 @@
    <button id="chase" type="button" title="Switch camera (C)" aria-label="Switch camera (C)" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-chase"/></svg><span>Chase</span></button>
    <i class="sep"></i>
    <button id="pause" aria-label="Pause" title="Pause (P)" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-pause"/></svg><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
-   <button id="restart" type="button" title="Reset position and score (R)" aria-label="Reset position and score (R)" ><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-reset"/></svg></button>
+   <button id="restart" type="button" title="Reset position (R)" aria-label="Reset position (R)" ><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-reset"/></svg></button>
   </div>
   <div class="gui">
    <button id="theme" type="button" title="Light studio" aria-label="Light studio" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-sun"/></svg></button>
@@ -62,8 +60,6 @@
  <div class="stats"><strong id="speed">00</strong><small>km/h</small><i></i><b id="state">Idle</b></div>
  <div class="ticks" aria-hidden="true"><div id="throttle"></div></div>
 </aside>
-<div id="score" class="flight" aria-label="Drone hits"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-target"/></svg><span>Hits</span><strong id="hits">00</strong></div>
-<div id="lock" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><div>+1</div></div>
 <footer class="flight">
  <section class="drive" aria-label="Movement">
   <div id="drivePad">
@@ -75,15 +71,10 @@
     <button data-code="KeyD" title="Strafe right (D)" aria-label="Strafe right"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-move"/></svg><kbd>D</kbd></button>
   </div>
  </section>
- <div id="pilotHint"><span>Drag to orbit</span><i></i><span>Click a drone to attack</span></div>
+ <div id="pilotHint"><span>Drag to orbit</span><i></i><span>Scroll to zoom</span></div>
  <section id="actionPad" aria-label="Actions">
-  <div class="aux">
    <button data-code="Space" aria-label="Jump" title="Jump (Space)"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-jump"/></svg><span>Jump</span><kbd>Space</kbd></button>
    <button data-code="ShiftLeft" aria-label="Boost" title="Boost (Shift)"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-boost"/></svg><span>Boost</span><kbd>Shift</kbd></button>
-  </div>
-  <button id="fire" data-code="KeyF" aria-label="Pulse attack" title="Pulse attack (F). Hold to repeat.">
-    <svg viewBox="0 0 74 74" class="meter" aria-hidden="true"><circle cx="37" cy="37" r="33" /><circle id="charge" cx="37" cy="37" r="33" pathLength="100" stroke-dasharray="100"/></svg><div><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-pulse"/></svg><span>Pulse</span><kbd>F</kbd></div>
-  </button>
  </section>
 </footer>
 <footer class="gui">
@@ -108,13 +99,11 @@
   <div><dt>Turn</dt><dd><kbd>Q</kbd> <kbd>E</kbd></dd></div>
   <div><dt>Boost</dt><dd><kbd>Shift</kbd></dd></div>
   <div><dt>Jump</dt><dd><kbd>Space</kbd></dd></div>
-  <div><dt>Pulse attack</dt><dd><kbd>F</kbd></dd></div>
   <div><dt>Camera</dt><dd><kbd>C</kbd></dd></div>
   <div><dt>Pause</dt><dd><kbd>P</kbd></dd></div>
   <div><dt>Reset</dt><dd><kbd>R</kbd></dd></div>
   <div><dt>Inspect</dt><dd><kbd>G</kbd></dd></div>
   </dl>
-  <p>Tap a drone to hit it, or hold Pulse to attack the marked drone. Each hit adds one point. Drones return after a short delay.</p>
  </section>
  <section class="gui">
   <dl><div><dt>Orbit</dt><dd>Drag</dd></div><div><dt>Pan</dt><dd>Right drag</dd></div><div><dt>Camera presets</dt><dd><kbd>1</kbd> to <kbd>6</kbd></dd></div><div><dt>Reset</dt><dd><kbd>R</kbd></dd></div><div><dt>Pilot</dt><dd><kbd>G</kbd></dd></div></dl>

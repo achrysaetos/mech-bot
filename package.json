@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/attack-test.mjs",
+    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs",
     "check:mesh": "node --max-old-space-size=5000 tools/audit.mjs && node --max-old-space-size=5000 tools/audit.mjs --merged",
     "render": "node tools/test.mjs",
     "motion": "node tools/export-motion.mjs",
@@ -17,7 +17,7 @@
     "esbuild": "0.28.2",
     "playwright": "1.66.0"
   },
-  "description": "Astra 6.3 3D modeling test in Three.js. Inspect Kestrel 07, a procedural mech built from 3,195 parts, and pilot it through a playable training range.",
+  "description": "Astra 6.3 3D modeling test in Three.js. Inspect Kestrel 07, a procedural mech built from 3,195 parts, or pilot it through a movement demo with walking, boosting and jumping.",
   "homepage": "https://riyoway.github.io/astra-6.3-threejs-modeling-test/",
   "repository": "github:Riyoway/astra-6.3-threejs-modeling-test",
   "keywords": [
