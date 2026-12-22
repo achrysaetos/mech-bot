@@ -3,7 +3,7 @@
 import {Vector3} from 'three'
 import {wrap, TIMESTEP} from '../mech/drive.js'
 
-const {sin,cos,atan2,hypot,exp,min,max,round,PI}=Math,TAU=PI*2
+const {cos,atan2,hypot,exp,min,max,round,PI}=Math,TAU=PI*2
 const ALIASES={ArrowLeft:'KeyQ',ArrowRight:'KeyE',ArrowUp:'KeyW',ArrowDown:'KeyS',ShiftRight:'ShiftLeft'}
 const TRIGGERS={primary:['KeyJ','Mouse1'],secondary:['KeyK','Mouse2'],special:['KeyL','KeyF','Mouse4']}   // Mouse: a bit of event.buttons
 const KEYS=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','Space','ShiftLeft','KeyJ','KeyK','KeyL','KeyF'])
@@ -56,7 +56,7 @@ body:has(>#arenaHud.ar-clean)>#arenaPad{display:none}
 .ap-guns,.ap-go{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--gap)}
 #arenaPad .ap-guns button{height:var(--tall);display:grid;grid-template:auto 1fr/1fr auto;align-items:start;padding:9px 9px 8px 10px;text-align:left}
 #arenaPad .ap-guns svg{width:23px;height:23px;transform:translate(-1px,-2px)}
-.ap-guns span{grid-column:1/3;align-self:end;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ap-guns span{grid-column:1/3;align-self:end;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
 .ap-guns button>*,.ap-go button>*{position:relative;z-index:1}
 #arenaPad .ap-guns button[data-slot=primary]{border-top-color:#ffc295}
 #arenaPad .ap-go button{height:38px;gap:8px}
@@ -77,17 +77,18 @@ body:has(>#arenaHud.ar-clean)>#arenaPad{display:none}
 @media(max-width:1180px){#arenaPad{--side:92px;--tall:74px;--field:118px;--corner:38px;--pad:9px}#arenaPad .ap-go button{height:38px}}
 @media(max-width:700px){#arenaPad{--foot:max(17px,env(safe-area-inset-bottom))}}
 @media(max-width:640px){
- #arenaPad{--side:62px;--tall:76px;--field:122px;--pad:7px;--gap:4px;--corner:40px;font-size:12px}
+ #arenaPad{--side:min(76px,33.3vw - 64px);--tall:76px;--field:122px;--pad:7px;--gap:4px;--corner:40px;font-size:12px}
  .ap-plate,.ap-plate:before{clip-path:${cut(13)}}
  #arenaPad .ap-guns button{padding:7px 5px 6px 7px}
  #arenaPad .ap-act kbd{display:none}
  #arenaPad .ap-go button{height:42px;gap:5px}
 }
 @media(max-width:380px){
- #arenaPad{--side:51px;--field:116px;--corner:38px;--pad:6px;font-size:11px}
- #arenaPad .ap-guns button{padding:7px 2px 5px 5px}
+ #arenaPad{--side:calc(33.3vw - 53px);--field:102px;--corner:35px;--pad:6px;font-size:11px}
+ #arenaPad .ap-guns button{padding:7px 2px 5px 5px;letter-spacing:-.02em}
  #arenaPad .ap-go svg{width:16px;height:16px}
 }
+@media(max-width:340px){#arenaPad{--side:56px}}
 @media(max-height:560px) and (orientation:landscape){#arenaPad{--foot:max(9px,env(safe-area-inset-bottom))}}
 @media(pointer:coarse){#arenaPad kbd,.ap-stick b,.ap-turn b{display:none}#arenaPad .ap-turn svg{display:block}}
 @media(prefers-reduced-motion:reduce){#arenaPad .ap-back{animation:none}}`
@@ -206,7 +207,7 @@ export function player({canvas}){
       return [{slot,node,veil,kit}]
     })
     const go=[]
-    if(c.jump||c.climb)go.push(button('Space',c.jump?'Jump':'Climb',symbol('jump'),el('span',{},c.jump?'Jump':'Climb'),el('kbd',{},'Space')))
+    if(c.jump)go.push(button('Space','Jump',symbol('jump'),el('span',{},'Jump'),el('kbd',{},'Space')))
     if(c.boost>c.walk)go.push(button('ShiftLeft','Boost',symbol('boost'),el('span',{},'Boost'),el('kbd',{},'Shift')))
     const act=el('section',{className:'ap-plate ap-act',ariaLabel:'Weapons and thrusters'})
     act.style.setProperty('--n',max(2,guns.length))

@@ -17,9 +17,9 @@ const clamp=T.MathUtils.clamp,FEWEST=6,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>eye.follow(id)}})
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let place=null,fx=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,spare=0,before=null
+  let place=null,fx=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
 
   // Everyone, or a few copies while the line-up is short.
   const open=()=>({entries:Array.from({length:Math.max(FEWEST,mechs.length)},(_,i)=>({id:mechs[i%mechs.length].id}))})
@@ -81,7 +81,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // with the thruster flames that would come later.
   function enter(){
     scene.background=place.background;scene.fog=place.fog
-    hands.enable(true);panel.show(true);suspend(document.querySelector('#manual').open)
+    eye.enable(true);hands.enable(true);panel.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
     for(const {wake} of cast)wake.flames.visible=true
     paint();classList.add('ready')
@@ -116,13 +116,23 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   function frame(now){
     request=0
     if(!running||loading)return
-    if(!paused){
+    const gone=last?clamp((now-last)/1000,0,.1):0
+    if(paused)eye.update(gone,match,hands)
+    else{
       if(last)load.frame(now-last)
-      advance(last?clamp((now-last)/1000,0,.1):0);last=now
+      advance(gone)
     }
+    last=now
     paint()
-    if(!paused)request=requestAnimationFrame(frame)
+    if(!paused||now<awake)request=requestAnimationFrame(frame)
   }
+  // While the fight is paused the camera still follows the hand, and rests when the hand does.
+  function look(){
+    if(!running||!paused||loading)return
+    awake=performance.now()+1200
+    if(!request){last=0;request=requestAnimationFrame(frame)}
+  }
+  for(const type of ['pointerdown','pointermove','wheel'])canvas.addEventListener(type,e=>{if(type!=='pointermove'||e.buttons)look()},{passive:true})
   function suspend(value){
     paused=value;last=0
     if(!running||loading)return
@@ -139,7 +149,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       else await start()
     }else{
       cancelAnimationFrame(request);request=0
-      hands.enable(false);panel.show(false);classList.add('ready')
+      eye.enable(false);hands.enable(false);panel.show(false);classList.add('ready')
       if(before)Object.assign(scene,before)
       pipeline.pilot(false)
     }

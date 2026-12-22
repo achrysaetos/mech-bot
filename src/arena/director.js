@@ -5,7 +5,7 @@ import * as T from 'three'
 import {cast} from '../combat/shapes.js'
 import {clearance} from './paths.js'
 
-const {sin,cos,tan,asin,atan,atan2,hypot,abs,min,max,exp,sqrt,sign,floor,round,PI}=Math
+const {sin,cos,tan,asin,atan,atan2,hypot,abs,min,max,exp,sqrt,sign,round,PI}=Math
 const {clamp,lerp:mix,smoothstep}=T.MathUtils,deg=PI/180,TAU=PI*2
 const wrap=a=>atan2(sin(a),cos(a))
 const WALL=83,TOP=74,FLOOR=1.4           // where the camera may be
@@ -13,19 +13,20 @@ const NARROW=28,WIDE=50                  // the lenses, in degrees across the sh
 const SLOW=.25,REST=8,IDLE=6             // speed of a knockout, seconds between two, seconds until the director takes back
 const HARD=2.4                           // a view that costs more than this is no good
 
-const FIXED=new Set(['sweep','meet','low'])  // shots that do not travel with their fighters
-const FAR={rays:1},FRESH={wide:1.3,ahead:1.2} // how closely to look, see seen()
+const FIXED=new Set(['sweep','meet','low','down'])  // shots that do not travel with their fighters
+const FAR={rays:1},FRESH={rays:2,wide:1.3},SOON={rays:2,wide:.8,ahead:1} // how closely to look, see seen()
 
 // max: longest hold in seconds. fov: the lens. glide and turn: how heavy the camera is.
+// give: how far the boom may shorten with the wall behind it. orbit: how far it goes round.
 const SHOTS={
   wide:{max:7,fov:44,glide:1.2,turn:1.6,drift:.05},
-  duel:{max:10,fov:36,glide:.6,turn:1,drift:.03},
-  follow:{max:9,fov:42,glide:.4,turn:.8,drift:0},
+  duel:{max:10,fov:36,glide:.45,turn:.7,drift:.03},
+  follow:{max:9,fov:42,glide:.3,turn:.6,drift:0},
   low:{max:6.5,fov:46,glide:.8,turn:1,drift:0},
-  down:{max:3,fov:36,glide:.7,turn:1,drift:.1},
-  hero:{max:Infinity,fov:36,glide:.8,turn:1.2,drift:.12},
+  down:{max:3,fov:36,glide:.7,turn:1,drift:.1,orbit:[.3]},
+  hero:{max:Infinity,fov:36,glide:.8,turn:1.2,drift:.12,orbit:[-.6,.6]},
   free:{max:Infinity,fov:42,glide:.3,turn:.18,drift:0},
-  chase:{max:Infinity,fov:45,glide:.2,turn:.42,drift:0},
+  chase:{max:Infinity,fov:45,glide:.2,turn:.42,drift:0,give:.35},
   sweep:{max:Infinity,fov:46,glide:.2,turn:1,drift:0},
   meet:{max:Infinity,fov:40,glide:.5,turn:1,drift:.12}
 }
@@ -56,11 +57,12 @@ export function director({canvas}){
   let match=null,tracks=[],heat=null,shot=null,seed=1,aspect=1,span=60,pace=1,watch=null
   let clock=0,followed=null,idle=0,beat=0,lately=[],wideAt=0,knock={age:Infinity,hold:0},trauma=0,shudder=0
 
-  // The rig: where the camera is, where it looks, how wide, and how far obstacles have pushed it.
-  const at={x:new Spring(),y:new Spring(),z:new Spring()},shove={x:new Spring(),y:new Spring(),z:new Spring()}
+  // The rig: where the camera is, where it looks, how wide, and how far obstacles have pushed it,
+  // first in good time and then, close up, at once.
+  const springs=()=>({x:new Spring(),y:new Spring(),z:new Spring()}),at=springs(),shove=springs(),slip=springs()
   const yaw=new Spring(),pitch=new Spring(),lens=new Spring(),round_=new Spring(),rise=new Spring()
-  const goal={at:new T.Vector3(),lead:new T.Vector3(),yaw:0,pitch:0,lens:.4}
-  const view={yaw:0,pitch:0,need:0},spot=new T.Vector3(),ray=new T.Vector3(),mark=new T.Vector3(),centre=new T.Vector3(),trial=new T.Vector3(),way=new T.Vector3()
+  const goal={at:new T.Vector3(),lead:new T.Vector3(),lens:.4}
+  const view={yaw:0,pitch:0,need:0},spot=new T.Vector3(),ray=new T.Vector3(),mark=new T.Vector3(),centre=new T.Vector3(),trial=new T.Vector3(),way=new T.Vector3(),later=new T.Vector3()
 
   const random=()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   // Half tangents of a lens. A tall screen may open further, because its width is what runs out.
@@ -73,25 +75,37 @@ export function director({canvas}){
   const apart=(a,b)=>flat(a,b)-a.w-b.w
 
   // ---- What can be seen ----
-  function blocked(from,to,self,wide){
+  function blocked(from,to,wide){
     ray.copy(to).sub(from)
     for(const s of match.battle.solids)if(cast(from,ray,s,wide,1)<1)return true
-    for(const t of tracks)if(t!==self&&cast(from,ray,t.body,0,1)<1)return true
     return false
   }
-  // Share of a fighter that shows from a point. A new shot asks for more: a wider gap to look
-  // through, and a view of where the fighter will be a second from now.
+  // Share of a fighter that stands behind the others, all of them taken as flat boards.
+  function behind(from,t){
+    const x=t.at.x-from.x,z=t.at.z-from.z,d=max(1,hypot(x,z)),w=t.w/d,foot=(t.at.y-from.y)/d,tall=t.top/d
+    let share=0
+    for(const o of tracks){
+      const ox=o.at.x-from.x,oz=o.at.z-from.z,e=max(1,hypot(ox,oz)),low=(o.at.y-from.y)/e
+      if(e>=d||ox*x+oz*z<0)continue
+      const across=w+o.w/e-abs(ox*z-oz*x)/(e*d)
+      if(across>0)share+=min(1,across/w/2)*clamp((min(foot+tall,low+o.top/e)-max(foot,low))/tall,0,1)
+    }
+    return min(1,share)
+  }
+  // Share of a fighter that shows from a point, now or `ahead` seconds from now. `wide` is the
+  // radius of the gap to look through.
   function seen(from,t,{rays=3,wide=.2,ahead=0}={}){
     let n=0
     for(let i=0;i<rays;i++){
-      mark.copy(t.at);mark.y+=t.top*(rays===1?.7:.3+.3*i)
-      if(i===1&&ahead)mark.addScaledVector(t.vel,ahead)
-      if(!blocked(from,mark,t,wide))n++
+      mark.copy(t.at).addScaledVector(t.vel,ahead);mark.y+=t.top*(.25+.7*(i+.5)/rays)
+      if(!blocked(from,mark,wide))n++
     }
-    return n/rays
+    // The camera turns with a pair, so only the scenery can be foreseen.
+    return n/rays*(ahead?1:1-behind(from,t))
   }
   // Where to point from `from` to centre the cast, and the half tangent that holds all of it.
-  function gaze(from,actors){
+  // `ahead` seconds from now, to make up for the springs that trail.
+  function gaze(from,actors,ahead=0){
     centre.set(0,0,0)
     for(const {t,low} of actors){centre.add(t.at);centre.y+=t.top*(1+low)/2}
     centre.divideScalar(actors.length).sub(from)
@@ -100,14 +114,42 @@ export function director({canvas}){
       const sy=sin(view.yaw),cy=cos(view.yaw),sp=sin(view.pitch),cp=cos(view.pitch)
       let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
       for(const {t,low} of actors)for(const k of [low,1]){
-        const dx=t.at.x-from.x,dy=t.at.y+t.top*k-from.y,dz=t.at.z-from.z
+        const dx=t.at.x-from.x+ahead*(t.vel.x*pace-at.x.v),dy=t.at.y+t.top*k-from.y,dz=t.at.z-from.z+ahead*(t.vel.z*pace-at.z.v)
         const f=dx*sy+dz*cy,z=max(1.5,f*cp+dy*sp),x=(dz*sy-dx*cy)/z,y=(dy*cp-f*sp)/z
         x0=min(x0,x-t.w/z);x1=max(x1,x+t.w/z);y0=min(y0,y);y1=max(y1,y)
       }
-      view.need=max((y1-y0)/2/.8,(x1-x0)/2/aspect/.88)
-      if(pass<2){view.yaw-=atan((x0+x1)/2);view.pitch=clamp(view.pitch+atan((y0+y1)/2),-1.45,1.2)}
+      view.need=max((y1-y0)/2/.8,max(-x0,x1)/aspect/.88)
+      // A little high and to the right where the lens has room to spare, because the interface lies
+      // along the foot of the picture and, on a broad screen, down its left side.
+      const spare=max(0,half(WIDE)-view.need),right=aspect>1.3?min(spare*aspect,.07):0
+      if(pass<2){view.yaw-=atan((x0+x1)/2-right);view.pitch=clamp(view.pitch+atan((y0+y1)/2-min(spare,.03)),-1.45,1.2)}
     }
     return view
+  }
+
+  // Is its middle in the picture that gaze() found, through a lens of this half tangent?
+  function framed(from,t,tv){
+    const dx=t.at.x-from.x,dy=t.at.y+t.top*.5-from.y,dz=t.at.z-from.z,sy=sin(view.yaw),cy=cos(view.yaw),sp=sin(view.pitch),cp=cos(view.pitch)
+    const f=dx*sy+dz*cy,z=f*cp+dy*sp
+    return z>1&&abs(dz*sy-dx*cy)<z*tv*aspect&&abs(dy*cp-f*sp)<z*tv
+  }
+
+  // Share of the picture that gaze() found which is lost to scenery in front of the cast.
+  function clutter(from,tv,depth){
+    const sy=sin(view.yaw),cy=cos(view.yaw),tilt=tan(view.pitch)
+    let share=0
+    for(const s of match.battle.solids){
+      const dx=s.x-from.x,dz=s.z-from.z,c=cos(s.yaw),n=sin(s.yaw),[u,v]=s.shape==='box'?[s.half[0],s.half[2]]:[s.r*.7,s.r*.7]
+      let x0=Infinity,x1=-Infinity,near=Infinity
+      for(const [a,b] of [[u,v],[u,-v],[-u,v],[-u,-v]]){
+        const x=dx+a*c+b*n,z=dz-a*n+b*c,f=x*sy+z*cy,at=(z*sy-x*cy)/max(1,f)
+        near=min(near,f);x0=min(x0,at);x1=max(x1,at)
+      }
+      if(near>depth*.8||near<-u-v)continue
+      const across=min(x1,tv*aspect)-max(x0,-tv*aspect),up=min((s.height-from.y)/max(1,near)-tilt,tv)-max(-from.y/max(1,near)-tilt,-tv)
+      if(across>0&&up>0)share+=across*up/(4*tv*tv*aspect)
+    }
+    return share
   }
 
   // ---- Where to stand ----
@@ -128,25 +170,30 @@ export function director({canvas}){
     const d=max((ax-bx)/2/th,(ay-by)/2/tv/.8,near),x=(ax+bx)/2,y=(ay+by)/2
     to.set(-cy*x-sy*sp*y-sy*cp*d,cp*y-sp*d,sy*x-cy*sp*y-cy*cp*d).add(centre)
   }
+  // From a point on the floor to the wall, in a direction.
+  const room=(from,ux,uz)=>{
+    const along=from.x*ux+from.z*uz
+    return max(1,sqrt(max(0,WALL*WALL-from.x**2-from.z**2+along*along))-along)
+  }
   function place(s,turn,el,to){
     if(s.reach){
       centre.set(0,0,0)
       for(const t of s.hold){centre.add(t.at);centre.y+=t.top*.58}
       centre.divideScalar(s.hold.length)
-      const d=s.reach*s.zoom
+      const full=s.reach*s.zoom,d=max(full*s.give,min(full,room(centre,-sin(turn),-cos(turn))/cos(el)))
       to.set(centre.x-sin(turn)*cos(el)*d,centre.y+sin(el)*d,centre.z-cos(turn)*cos(el)*d)
     }else stand(s,turn,el,to)
-    // Short of room before the wall it goes up instead.
+    // What is still too far for the wall goes up instead.
     const dx=to.x-centre.x,dz=to.z-centre.z,far=hypot(dx,dz)
     if(far>.01){
-      const ux=dx/far,uz=dz/far,along=centre.x*ux+centre.z*uz,off=centre.x**2+centre.z**2-along*along
-      const room=max(1,sqrt(max(0,WALL*WALL-off))-along)
-      if(room<far){
-        to.y=centre.y+sqrt(max(0,(to.y-centre.y)**2+far*far-room*room))
-        to.x=centre.x+ux*room;to.z=centre.z+uz*room
+      const ux=dx/far,uz=dz/far,most=room(centre,ux,uz)
+      if(most<far){
+        to.y=centre.y+sqrt(max(0,(to.y-centre.y)**2+far*far-most*most))
+        to.x=centre.x+ux*most;to.z=centre.z+uz*most
       }
     }
     to.y=clamp(to.y,FLOOR,TOP)
+    return to
   }
   // Move a point out of the scenery and the mechs, and keep it over the floor and inside the wall.
   // The rig follows a roomy version that looks ahead, so that the strict one hardly ever has to act.
@@ -179,7 +226,8 @@ export function director({canvas}){
     return to
   }
   // How bad a place is for a shot, now and in the next second. Under 1 is a good one.
-  function judge(s,p){
+  // Stops counting at `most`, because looking for clear lines is the dear part.
+  function judge(s,p,most=Infinity){
     let cost=0
     const wide=s.kind==='wide',limit=half(WIDE),{x:vx,z:vz}=tow(s,way)
     for(const o of match.battle.solids){
@@ -191,52 +239,70 @@ export function director({canvas}){
       const gap=hypot(x-ux*k,z-uz*k)-t.r
       if(p.y<t.at.y+t.top+2&&p.y>t.at.y-2&&gap<6)cost+=gap<1.5?4:1.4*(6-gap)/4.5
     }
-    const {need}=gaze(p,s.cast)
+    const {need}=gaze(p,s.cast),lens=clamp(need,half(s.fov),limit),n=s.cast.length
     cost+=5*max(0,need/limit-1)
-    s.cast.forEach(({t},i)=>{
-      cost+=(wide?3/s.cast.length:i?1.6:2.4)*(1-seen(p,t,wide?FAR:FRESH))
-      const size=t.top/p.distanceTo(t.at)/2/clamp(need,half(s.fov),limit)
-      cost+=wide?0:2*max(0,(i?.16:.26)-size)
-    })
+    if(wide)for(const {t} of s.cast)cost+=framed(p,t,limit)?0:4/n
+    else{
+      // Giants look like toys from above and from afar.
+      cost+=2.2*max(0,-view.pitch-.25)
+      s.cast.forEach(({t},i)=>cost+=2*max(0,(i?.16:.26)-t.top/p.distanceTo(t.at)/2/lens))
+    }
     // Two pictures of the same mech from nearly the same place look like a mistake.
     if(shot&&shot!==s&&s.main&&s.main===shot.main&&abs(wrap(view.yaw-yaw.x))<.5)cost+=.7
+    if(cost<most)cost+=4*clutter(p,lens,min(...s.cast.map(c=>p.distanceTo(c.t.at))))
+    if(cost>=most)return cost
+    later.copy(p).addScaledVector(way,SOON.ahead)
+    s.cast.forEach(({t},i)=>cost+=wide?3/n*(1-seen(p,t,FAR)):(i?1.6:2.4)*(1-(seen(p,t,FRESH)+seen(later,t,SOON))/2))
     return cost
   }
   function consider(s,turn,el,extra){
-    if(extra>=s.cost)return false
-    place(s,turn,el,trial)
-    const cost=extra+judge(s,trial),better=cost<s.cost
-    if(better)Object.assign(s,{cost,turn,el})
-    return better
+    let cost=extra
+    // An orbit must not end behind something either.
+    for(const da of [0,...SHOTS[s.kind].orbit||[]]){
+      if(cost>=s.cost)return false
+      cost+=judge(s,place(s,turn+da,el,trial),s.cost-cost)
+    }
+    if(cost<s.cost)Object.assign(s,{cost,turn,el})
+    return s.cost===cost
   }
   function fix(s,extra){
     if(extra>=s.cost)return
-    const cost=extra+judge(s,trial)
+    const cost=extra+judge(s,trial,s.cost-extra)
     if(cost<s.cost){s.cost=cost;s.fixed.copy(trial)}
   }
   // How far to step aside from the line between two mechs to see the far one past the near one.
-  const shoulder=({main:a,other:b,reach})=>{
+  const aside=({main:a,other:b,reach=a.h*1.3+a.w})=>{
     const range=max(6,flat(a,b))
-    return min(44*deg,asin(min(1,(a.w/reach+b.w/(reach+range))*(reach+range)/range)))
+    return .18+min(60*deg,asin(min(1,(a.w/reach+b.w/(reach+range))*(reach+range)/range)))
   }
-  const lift=s=>(16+11*exp(-max(0,apart(s.main,s.other))/14))*deg
+  const lift=s=>(9+9*exp(-max(0,apart(s.main,s.other))/14))*deg
   const FIND={
-    // Past two neighbours of the line-up with nothing in the way, and big ones for choice.
+    // Low past one mech of the line-up, with its neighbour beyond, and nothing in the way.
     sweep(s){
-      const row=living().map(t=>({t,a:atan2(t.at.x,t.at.z)})).sort((p,q)=>p.a-q.a),n=row.length
-      row.forEach((p,i)=>{
-        for(const way of [1,-1]){
-          const q=row[(i+way+n)%n],arc=((q.a-p.a)*way+TAU)%TAU,from=p.a-way*.42,trip={main:p.t,other:q.t,from,to:from+way*arc}
-          let cost=2*abs(arc-.7)-(p.t.h+q.t.h)*.02
-          for(let k=0;k<=1;k+=.2){along(trip,k,trial);cost+=1-seen(trial,k<.4?p.t:q.t,{wide:3.4})}
+      const row=living().sort((p,q)=>atan2(p.at.x,p.at.z)-atan2(q.at.x,q.at.z)),n=row.length
+      row.forEach((main,i)=>{
+        for(const way of [1,-1])for(const out of [.75,1]){
+          const other=row[(i+way+n)%n],trip={main,other,way,out}
+          let cost=(1-out)*.5+.2*random()
+          for(const k of [0,.5,1]){
+            along(trip,k,trial)
+            const near=min(...match.battle.solids.map(o=>clearance(o,trial.x,trial.z)))
+            cost+=(near<2?4:0)+2*(1-seen(trial,main,FRESH))+1.5*(1-seen(trial,other,FRESH))
+            aim(trip,k,trial);cost+=3*clutter(trial,half(s.fov),trial.distanceTo(other.at))
+          }
           if(cost<s.cost)Object.assign(s,trip,{cost})
         }
       })
       s.cast=[{t:s.main,low:0},{t:s.other,low:0}]
     },
     wide(s){
-      const start=random()*TAU
-      for(let i=0;i<16;i++)for(const el of [26,38])consider(s,start+i*TAU/16,el*deg,(el-26)*.012)
+      const start=random()*TAU,round=()=>{for(let i=0;i<16;i++)for(const el of [26,38])consider(s,start+i*TAU/16,el*deg,(el-26)*.012)}
+      round()
+      if(aspect>=1)return
+      // No place inside the arena holds the whole field on a tall screen. Take the best group.
+      gaze(place(s,s.turn,s.el,trial),s.cast)
+      const group=s.cast.filter(({t})=>framed(trial,t,half(WIDE)))
+      if(group.length>1&&group.length<s.cast.length){Object.assign(s,{cast:group,hold:group.map(c=>c.t),cost:Infinity});round()}
     },
     duel(s){
       // Stay on one side of the line between them for as long as the pictures follow each other.
@@ -249,15 +315,16 @@ export function director({canvas}){
           sides=[shared===s.main?now:-now]
         }
       }
-      // Far apart, the view over a shoulder shows both of them large, and the fire that goes across.
-      const long=.8*smoothstep(apart(s.main,s.other),14,40)
-      for(const side of sides)for(const beta of [90,64,116,42,138,22,158])for(const el of [6,13,23,36])
-        consider(Object.assign(s,{side}),line+side*beta*deg,el*deg,.12*random()+long*sin(beta*deg)+(el>13?.1+(el-13)*.02:0)+(s.style&&abs(beta-s.style)<30?.5:0))
+      // Far apart or on a tall screen, the view over a shoulder shows both large, and the fire between them.
+      const long=aspect<1?1:smoothstep(apart(s.main,s.other),14,40)
+      const least=aside(s)/deg
+      for(const side of sides)for(const beta of [90,64,116,42,138,least,180-least])for(const el of [-5,4,12,22,34])
+        consider(Object.assign(s,{side}),line+side*beta*deg,el*deg,.12*random()+mix(.6-.6*sin(beta*deg),.8*sin(beta*deg),long)+(s.style&&abs(beta-s.style)<30?.5:0))
       s.side=sign(sin(s.turn-line));s.beta=abs(wrap(s.turn-line))
     },
     follow(s){
       for(const side of [1,-1])for(const el of [0,10,22,36])
-        consider(s,bearing(s.main,s.other)+side*shoulder(s),lift(s)+el*deg,el*.012+.1*random())
+        consider(s,bearing(s.main,s.other)+side*aside(s),lift(s)+el*deg,.1*random())
       s.side=sign(sin(s.turn-bearing(s.main,s.other)))
     },
     // A camera on the floor beside the way the mech is going.
@@ -288,16 +355,16 @@ export function director({canvas}){
     down(s){
       const start=random()*TAU,{reach}=s
       let best=reach
-      for(const k of [1,.7])for(let i=0;i<16;i++)for(const el of [6,13,23,38,54]){
-        const turn=start+i*TAU/16
+      for(const k of [1,.7])for(let i=0;i<12;i++)for(const el of [6,14,26,46]){
+        const turn=start+i*TAU/12
         s.reach=reach*k
-        if(consider(s,turn,el*deg,(el>13?(el-13)*.035:0)+(1-k)+(s.other?.35*(1-cos(turn-bearing(s.main,s.other))):0)+.1*random()))best=s.reach
+        if(consider(s,turn,el*deg,(1-k)+(s.other?.35*(1-cos(turn-bearing(s.main,s.other))):0)+.1*random()))best=s.reach
       }
       s.reach=best
     },
     hero(s){
       const start=s.main.f.drive.yaw+PI
-      for(let i=0;i<16;i++)for(const el of [8,16,28,44])consider(s,start+i*TAU/16,el*deg,(el-8)*.02+.2*(1-cos(i*TAU/16)))
+      for(let i=0;i<16;i++)for(const el of [-7,4,16,30])consider(s,start+i*TAU/16,el*deg,.2*(1-cos(i*TAU/16)))
     }
   }
 
@@ -314,8 +381,8 @@ export function director({canvas}){
   }
   const suits={
     duel:()=>1,
-    follow:(a,b)=>.4+.6*smoothstep(apart(a,b),6,24),
-    low:(a,b)=>.2+.3*smoothstep(a.h,9,18)+.25*(a.vel.length()>2)+.2*(apart(a,b)<10)
+    follow:(a,b)=>.25+.8*smoothstep(apart(a,b),10,28),
+    low:a=>.2+.35*smoothstep(a.h,9,16)+.25*(a.vel.length()>4)
   }
   function plan(){
     const all=living(),last=lately[0],before=lately[1]
@@ -328,22 +395,22 @@ export function director({canvas}){
       const value=worth(a,b),lead=heat[a.id*tracks.length+b.id]>heat[b.id*tracks.length+a.id]?1.2:1
       for(const kind of ['duel','follow','low']){
         const score=(value+.05)*lead*suits[kind](a,b)*taste(kind)*(shot?.main===a&&kind!=='duel'?.7:1)
-        if(score>best.score)best={score,value,kind,main:a,other:b}
+        if(score>best.score)best={score,kind,main:a,other:b}
       }
     }
     // Come back to the whole field when nothing much happens, or after a long time.
     const quiet=(.2+min(2.4,(clock-wideAt)/18))*(all.length>2?1:.8)*taste('wide')
-    if(!only&&(quiet>best.score||best.score<0))best={score:quiet,value:quiet,kind:'wide',main:null,other:null}
+    if(!only&&(quiet>best.score||best.score<0))best={score:quiet,kind:'wide',main:null,other:null}
     return best
   }
   const now=()=>!shot?.main||!shot.other?.f.alive||!shot.main.f.alive?.15:worth(shot.main,shot.other)*suits[shot.kind]?.(shot.main,shot.other)||.15
 
   // ---- Shots ----
   function make(kind,main=null,other=null,extra={}){
-    const spec=SHOTS[kind],s={kind,main,other,...spec,age:0,bad:0,cost:Infinity,turn:0,el:.3,zoom:1,push:0,fixed:new T.Vector3(),...extra}
+    const spec=SHOTS[kind],s={kind,main,other,give:.45,...spec,age:0,bad:0,cost:Infinity,turn:0,el:.3,zoom:1,push:0,fixed:new T.Vector3(),...extra}
     s.max*=calm.matches?1.8:mix(.8,1,random())
     s.cast=kind==='wide'?living().map(t=>({t,low:0})):kind==='duel'?[{t:main,low:.25},{t:other,low:0}]
-      :kind==='follow'||kind==='chase'?[{t:main,low:.2},...(other?[{t:other,low:0}]:[])]:[{t:main,low:0}]
+      :kind==='follow'?[{t:main,low:.2},{t:other,low:0}]:[{t:main,low:0}]
     const {h,w}=main||{h:0,w:0},broad=w/half(spec.fov)/aspect
     if(kind==='follow')s.reach=max(h*1.9+w,broad/.5)
     if(kind==='down')s.reach=max(h*2.4+w,broad/.55,18)
@@ -382,10 +449,10 @@ export function director({canvas}){
   function shift(s){
     const {turn,el}=s
     s.cost=judge(s,camera.position)-.3
-    for(const da of [0,22,-22,45,-45,70,-70])for(const de of [0,12,24,38]){
+    for(const da of [0,22,-22,45,-45,70,-70])for(const de of [0,-18,-36,12,24,38]){
       const a=turn+da*deg,line=s.other&&s.kind==='duel'?bearing(s.main,s.other):null
       if(line!==null&&sin(a-line)*s.side<.2)continue
-      consider(s,a,min(el+de*deg,62*deg),abs(da)*.006+de*.012)
+      consider(s,a,clamp(el+de*deg,-5*deg,62*deg),abs(da)*.006)
     }
     if(s.kind==='duel')s.beta=abs(wrap(s.turn-bearing(s.main,s.other)))
   }
@@ -394,7 +461,6 @@ export function director({canvas}){
   function ask(s,dt,hands){
     const calmly=calm.matches?.35:1
     tow(s,goal.lead).multiplyScalar(pace)
-    let fov=s.fov
     if(s.kind==='sweep')return sweep(s)
     if(s.kind==='chase')return chase(s,dt,hands)
     if(s.kind==='low'||s.kind==='meet'){
@@ -406,37 +472,36 @@ export function director({canvas}){
       s.push+=dt
       return
     }
-    if(s.kind==='duel'){
-      // Keep the angle to the line, but let the fighters circle a good way before the camera moves.
-      const line=bearing(s.main,s.other),beta=s.side*wrap(s.turn-line)
-      const want=clamp(beta,max(14*deg,s.beta-.5),min(166*deg,s.beta+.5))
-      s.turn+=clamp(s.side*(want-beta),-.6*dt,.6*dt)
-    }else if(s.kind==='follow'){
-      // Lead the turn by what the spring trails, or the target slips behind the back in front.
+    if(s.kind==='duel'||s.kind==='follow'){
+      // Lead the turn by what the springs trail, or the far one slips behind the back in front.
       const {main:a,other:b}=s,x=b.at.x-a.at.x,z=b.at.z-a.at.z
       const spin=clamp((z*(b.vel.x-a.vel.x)-x*(b.vel.z-a.vel.z))/max(80,x*x+z*z),-.7,.7)*pace
-      const line=bearing(a,b)+s.side*shoulder(s)+spin*s.turnTime
-      s.turn+=clamp(wrap(line-s.turn),-.9*dt,.9*dt)
+      const line=bearing(a,b)+spin*(s.turnTime+s.glide),least=aside(s)
+      // A follow shot keeps to the shoulder. A duel may circle a good way before the camera moves.
+      const beta=s.kind==='follow'?least:clamp(clamp(s.side*wrap(s.turn-line),s.beta-.5,s.beta+.5),least,PI-least)
+      s.turn+=clamp(wrap(line+s.side*beta-s.turn),-.9*dt,.9*dt)
     }
-    s.turn+=s.drift*calmly*dt
+    // The last orbit swings to and fro, because what lies further round may be in the way.
+    s.turn+=s.drift*calmly*dt*(s.kind==='hero'?cos(s.age/5):1)
     if(s.kind==='down'||s.kind==='hero')s.zoom=max(.8,s.zoom-.03*calmly*dt)
     if(s.cut){round_.set(s.turn);rise.set(s.el)}
     else{round_.turn(s.turn,s.turnTime,dt);rise.to(s.el,s.turnTime,dt)}
     place(s,round_.x,rise.x,goal.at)
-    goal.lens=half(fov)
+    goal.lens=half(s.fov)
   }
-  // The line-up before a brawl: low along the inside of it, past one mech and on to the next.
-  function along(s,k,to){
-    const a=mix(s.from,s.to,k),inside=t=>hypot(t.at.x,t.at.z)-t.h*.9-t.w-4,r=mix(inside(s.main),inside(s.other),k)
-    to.set(sin(a)*r,mix(3.4,5,k),cos(a)*r)
+  // The way of the opening: up to the first mech and past its shoulder, towards the second.
+  function along({main:{at,h},way,out},k,to){
+    const r=hypot(at.x,at.z),ux=at.x/r,uz=at.z/r,side=way*h*mix(-1.7,-.5,k),deep=-h*out*mix(1.05,.9,k)
+    to.set(at.x+ux*deep+uz*side,h*mix(.16,.3,k),at.z+uz*deep-ux*side)
+  }
+  // From the first mech over to the second. A tall screen holds one at a time.
+  function aim({main,other},k,from){
+    const turn=t=>atan2(t.at.x-from.x,t.at.z-from.z),one=turn(main)
+    view.yaw=one+wrap(turn(other)-one)*(aspect<1?smoothstep(k,.3,.8):mix(.4,.8,k));view.pitch=.13;view.need=0
   }
   function sweep(s){
-    const k=mix(s.age/s.length,smoothstep(s.age,0,s.length),.6)
-    along(s,k,goal.at)
-    gaze(goal.at,s.cast.slice(0,1));const {yaw:one,pitch:tilt}=view
-    gaze(goal.at,s.cast.slice(1))
-    const turn=smoothstep(k,.12,.62)
-    view.yaw=one+wrap(view.yaw-one)*turn;view.pitch=mix(tilt,view.pitch,turn);view.need=0
+    const k=mix(s.age/s.length,smoothstep(s.age,0,s.length),.5)
+    along(s,k,goal.at);aim(s,k,goal.at)
     goal.lens=half(s.fov)
   }
   // Behind and above the player. The mech stays in the lower third and beside the line to its target.
@@ -447,47 +512,61 @@ export function director({canvas}){
     if(s.other){line=bearing(main,s.other);far=apart(main,s.other)}
     if(s.cut)s.line=line
     // Two mechs in contact turn round each other faster than anyone wants to look.
-    s.line=s.line+wrap(line-s.line)*(1-exp(-dt*mix(2.2,7,smoothstep(far,0,16))))
-    const intro=match.phase==='ready'&&!calm.matches?1-smoothstep(1-match.clock/match.rules.countdown,.05,1):0
+    s.line+=clamp(wrap(line-s.line)*(1-exp(-dt*mix(2.2,7,smoothstep(far,0,16)))),-2.4*dt,2.4*dt)
+    const intro=match.phase==='ready'&&!calm.matches?1-smoothstep(1-match.clock/match.rules.countdown,0,.7):0
     // Step aside far enough to see the target past the mech. A tall screen looks over it instead.
-    const tall=aspect<1,near=exp(-max(0,far)/16),aside=s.other?shoulder(s)*mix(.9,.45,smoothstep(far,30,75)):9*deg
-    const turn=s.line+s.side*aside*(tall?.45:1)+look.turn+intro*2.7
+    const tall=aspect<1,near=exp(-max(0,far)/16),step=(s.other?aside(s)*mix(1,.75,smoothstep(far,30,75)):9*deg)*(tall?.45:1)
     let el=clamp(((tall?25:17)+9*near)*deg+look.el-intro*.16,-.02,1.25)
     s.reach=max(main.h*1.75+main.w*1.3,main.w/half(s.fov)/aspect/.58)
     s.zoom=look.zoom*mix(1,.82,intro);s.loose=max(intro,min(1,hypot(look.turn,look.el)/.5))
-    s.cast.length=1
-    // Rise over whatever stands between the camera and the mech.
-    if(!look.held)for(let up=0;up<5;up++){
-      place(s,turn,el+up*11*deg,trial)
-      mark.copy(main.at);mark.y+=main.top*.8;ray.copy(trial).sub(mark)
-      if(up<4&&match.battle.solids.some(o=>cast(mark,ray,o,1,1)<1))continue
-      el+=up*11*deg;break
+    // Over the other shoulder when cover hides the target from this one.
+    if(s.other&&!s.loose&&(s.wait-=dt)<=0){
+      const clear=side=>seen(place(s,s.line+side*step,el,trial),s.other,FRESH)>.5
+      s.wait=.25
+      if(!clear(s.side)&&clear(-s.side)){s.side=-s.side;s.wait=2.5}
     }
+    const turn=s.line+s.side*step+look.turn+intro*2.3
+    // Come in front of whatever stands between the camera and the mech, or over it when it is too near.
+    let clear=0
+    mark.copy(main.at);mark.y+=main.top*.8
+    for(let up=0;up<4&&clear<.45;up++){
+      if(up)el+=12*deg
+      ray.copy(place(s,turn,el,trial)).sub(mark)
+      clear=match.battle.solids.reduce((k,o)=>cast(mark,ray,o,1.2,k),1)
+    }
+    clear=max(.45,clear)
+    s.cut?s.boom.set(clear):s.boom.to(clear,clear<s.boom.x?.25:.8,dt)
+    s.zoom*=s.boom.x
     if(s.cut){round_.set(turn);rise.set(el)}
     else{round_.turn(turn,look.held?.12:.36,dt);rise.to(el,look.held?.12:.45,dt)}
     place(s,round_.x,rise.x,goal.at)
     goal.lens=half(s.fov+4*drive.boost)
   }
   // Point the chase camera: the mech low in the frame, the target above and beside it.
-  function compose(s,from){
-    const {main,other}=s,tv=lens.x,dx=main.at.x-from.x,dz=main.at.z-from.z,d=hypot(dx,dz)
-    const own=atan2(main.at.y+main.top*.5-from.y,d),low=aspect<1?.2:.32
+  function compose(s,from,ahead){
+    const east=t=>t.at.x-from.x+ahead*(t.vel.x*pace-at.x.v),north=t=>t.at.z-from.z+ahead*(t.vel.z*pace-at.z.v)
+    const {main,other}=s,tv=lens.x,dx=east(main),dz=north(main),d=hypot(dx,dz)
+    const own=atan2(main.at.y+main.top*.5-from.y,d),low=mix(aspect<1?.2:.32,.05,s.loose)
     view.yaw=atan2(dx,dz);view.pitch=own+atan(low*tv);view.need=0
     if(!other)return
-    const ex=other.at.x-from.x,ez=other.at.z-from.z,e=hypot(ex,ez),free=1-s.loose
+    const ex=east(other),ez=north(other),e=hypot(ex,ez),free=1-s.loose,back=smoothstep(d/s.reach,.3,.8)
     const top=atan2(other.at.y+other.top-from.y,e)
-    view.yaw+=clamp(wrap(atan2(ex,ez)-view.yaw)*.58,-atan(tv*aspect*.55),atan(tv*aspect*.55))*free
-    view.pitch=max(view.pitch,min(top-atan(tv*.72),own+atan(.62*tv))*free+view.pitch*(1-free))
+    // The buttons of a phone cover the lowest part of a tall screen, and it has no width to spare.
+    // With the wall behind it the camera comes close, and the mech sinks to the foot of the picture.
+    const [side,high,deep]=aspect<1?[.75,.86,mix(1.2,.58,back)]:[.55,.72,mix(1.6,.72,back)],most=atan(tv*aspect*side)
+    view.yaw+=clamp(wrap(atan2(ex,ez)-view.yaw)*.58,-most,most)*free
+    view.pitch=max(view.pitch,min(top-atan(tv*high),own+atan(tv*deep))*free+view.pitch*(1-free))
+    view.need=tan((top-own)/2)/.72*free
   }
 
   // ---- Hands on ----
   const look={turn:0,el:0,zoom:1,held:false,back:[new Spring(),new Spring()]},drag={x:0,y:0,zoom:1},fingers=new Map()
-  let seenAt=-Infinity,travel=0
-  // The inspector and the pilot page share this canvas, so only listen while the arena is drawing.
-  const live=()=>performance.now()-seenAt<2000
+  let live=false,travel=0
+  // The inspector and the pilot page share this canvas, so only listen while the arena is open.
+  const rest=()=>Object.assign(drag,{x:0,y:0,zoom:1})
   const spread=()=>{const [a,b]=fingers.values();return b?hypot(a.x-b.x,a.y-b.y):0}
   canvas.addEventListener('pointerdown',e=>{
-    if(!live())return
+    if(!live)return
     if(!fingers.size)travel=0
     canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
   })
@@ -502,15 +581,13 @@ export function director({canvas}){
   })
   for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>fingers.delete(e.pointerId))
   canvas.addEventListener('wheel',e=>{
-    if(!live())return
+    if(!live)return
     e.preventDefault();drag.zoom*=exp(clamp(e.deltaY,-240,240)*.001)
   },{passive:false})
   function handle(dt,playing){
-    if(performance.now()-seenAt>2000)Object.assign(drag,{x:0,y:0,zoom:1})
-    seenAt=performance.now()
     const turn=-drag.x*3.2/innerHeight,el=drag.y*1.8/innerHeight,{zoom}=drag
     const moved=turn!==0||el!==0||zoom!==1,held=moved||fingers.size>0&&travel>6
-    Object.assign(drag,{x:0,y:0,zoom:1})
+    rest()
     idle=held?0:idle+dt
     look.held=held
     if(playing){
@@ -547,14 +624,15 @@ export function director({canvas}){
       return
     }
     if(!shot){
-      const s=make('sweep',null,null,{length:length*.68})
+      const s=make('sweep',null,null,{length:length*.72})
       FIND.sweep(s);air(s)
-    }else if(shot.kind==='sweep'&&u>.68)cut('wide')
+    }else if(shot.kind==='sweep'&&u>.72)cut('wide')
   }
-  function run(dt,hands){
+  function run(dt){
     const player=tracks[match.player],{phase}=match,over=phase==='over'
     if(player?.f.alive&&!over){
-      if(shot?.kind!=='chase'||shot.main!==player)air(make('chase',player,null,{side:1}))
+      // The very first call comes before the lock, so start again when that is there.
+      if(shot?.kind!=='chase'||shot.main!==player||match.battle.tick<3)air(make('chase',player,null,{side:1,wait:0,boom:new Spring()}))
       return
     }
     if(phase==='ready'){opening();return}
@@ -574,30 +652,32 @@ export function director({canvas}){
       if(shot.age>(knock.age<4?3.6:2.6)||shot.bad>.4&&shot.age>2)next()
       return
     }
-    if(shot.age>shot.max||shot.bad>1.5&&shot.age>2.5||shot.main&&!shot.main.f.alive&&shot.age>2)return next()
+    if(shot.age>shot.max||shot.bad>.9&&shot.age>1.5||shot.main&&!shot.main.f.alive&&shot.age>2)return next()
     if(shot.age<least||only&&shot.main!==tracks[followed])return
     const idea=plan()
     if(idea.kind!==shot.kind&&idea.score>now()*1.8+.3)next()
   }
-  // Is the picture still good? Move a little when something gets in the way.
+  // Is the picture still good? Move a little when something gets in the way, or to come down again.
   function watchful(){
     const s=shot,p=camera.position
     // Will the camera meet anything within the next second?
-    trial.set(p.x+at.x.v*.8,p.y+at.y.v*.8,p.z+at.z.v*.8)
-    let hidden=match.battle.solids.some(o=>trial.y<o.height+.5&&clearance(o,trial.x,trial.z)<.8)||tracks.some(t=>{
-      const x=t.at.x+t.vel.x*.8-trial.x,z=t.at.z+t.vel.z*.8-trial.z
+    trial.set(p.x+at.x.v,p.y+at.y.v,p.z+at.z.v)
+    let soon=match.battle.solids.some(o=>trial.y<o.height+.5&&clearance(o,trial.x,trial.z)<.8)||tracks.some(t=>{
+      const x=t.at.x+t.vel.x-trial.x,z=t.at.z+t.vel.z-trial.z
       return trial.y<t.at.y+t.top&&trial.y>t.at.y-1&&hypot(x,z)<t.r+.6
-    })?1:0
+    })?1:0,hidden=0
     if(s.main){
-      hidden=max(hidden,1-seen(p,s.main))
-      if(s.other&&(s.kind==='duel'||s.kind==='follow'))hidden=max(hidden,.8*(1-seen(p,s.other)))
+      const pair=s.kind==='duel'||s.kind==='follow',mine=1-seen(p,s.main),theirs=pair?1-seen(p,s.other):mine
+      hidden=max(mine,.8*theirs,2*clutter(p,lens.x,p.distanceTo(s.main.at)));soon=max(soon,1-seen(trial,s.main,SOON),pair?1-seen(trial,s.other,SOON):0)
+      // Nothing left to look at: no time for a move.
+      if(mine===1&&theirs===1)hidden=4
       if(s.kind==='low'){
         const d=flat(s.main,{at:p})
         if(d>s.main.h*5+20||d<s.main.r+4)hidden=1
       }
     }
-    s.bad=hidden>.5?s.bad+.25:0
-    if(hidden>.5&&FIND[s.kind]&&s.kind!=='low'&&s.age-(s.shifted??-1)>.7){s.shifted=s.age;shift(s)}
+    s.bad=hidden>.5?s.bad+.25*hidden:0
+    if((max(hidden,soon)>.4||s.main&&pitch.x<-.45)&&FIND[s.kind]&&s.kind!=='low'&&s.age-(s.shifted??-1)>.7){s.shifted=s.age;shift(s)}
   }
   function finale(){
     const best=tracks[followed??match.standings[0]]
@@ -609,17 +689,18 @@ export function director({canvas}){
     const playing=match.player>=0&&match.battle.fighters[match.player].alive&&!last,mine=e.by===match.player&&playing
     const ours=followed===null||e.who===followed
     if(e.who===followed)followed=null
-    if(!calm.matches&&(last||mine||e.who===match.player||!playing&&ours&&knock.age>REST))knock={age:0,hold:last?3:mine?.5:1.4}
+    if(!calm.matches&&(last||e.who===match.player||(playing?mine:ours)&&knock.age>REST))knock={age:0,hold:last?3:mine?.5:1.4}
     if(playing||!ours||shot?.kind==='free'&&idle<IDLE)return
     if(shot?.age<(shot.kind==='down'?2:1.2)&&!last)return
     // A victim that is already well in the picture gets a swing, everybody else a cut.
     const s=make('down',victim,by),near=camera.position.distanceTo(victim.at)
     ray.copy(victim.at).setY(victim.at.y+victim.top*.5).sub(camera.position)
-    const off=abs(wrap(atan2(ray.x,ray.z)-yaw.x)),big=victim.h/near/2/lens.x
-    if(shot&&off<.35&&big>.2&&near<s.reach*1.7&&seen(camera.position,victim)>.6){
-      s.turn=round_.x=atan2(ray.x,ray.z);s.el=clamp(-atan2(ray.y,hypot(ray.x,ray.z)),6*deg,.7);rise.x=s.el
-      air(s,true)
-    }else{FIND.down(s);air(s)}
+    const turn=atan2(ray.x,ray.z),el=clamp(-atan2(ray.y,hypot(ray.x,ray.z)),6*deg,.7),big=victim.h/near/2/lens.x
+    if(shot&&abs(wrap(turn-yaw.x))<.35&&big>.2&&near<s.reach*1.7&&seen(camera.position,victim)>.6){
+      Object.assign(s,{turn,el})
+      if(seen(place(s,turn+s.drift*3,el,trial),victim,FRESH)>.6&&trial.distanceTo(camera.position)<18){round_.set(turn);rise.set(el);air(s,true);return}
+    }
+    FIND.down(s);air(s)
   }
 
   // ---- Shake ----
@@ -650,7 +731,12 @@ export function director({canvas}){
       s.cut?shove[c].set(push):shove[c].to(push,.25,dt)
       spot[c]+=shove[c].x
     }
-    free(camera.position.copy(spot),0,0)
+    free(trial.copy(spot),0,0)
+    for(const c of ['x','y','z']){
+      s.cut?slip[c].set(trial[c]-spot[c]):slip[c].to(trial[c]-spot[c],.1,dt)
+      camera.position[c]=spot[c]+slip[c].x
+    }
+    free(camera.position,-.4,0)
     return spot.distanceTo(camera.position)
   }
   function update(dt,m,hands){
@@ -663,7 +749,6 @@ export function director({canvas}){
       if(!alive)t.sunk=min(1,t.sunk+k*.8)
       t.r=mix(t.full,max(t.full,t.h*.7),t.sunk);t.w=mix(t.slim,max(t.slim,t.h*.5),t.sunk);t.top=t.h*mix(1,.62,t.sunk)
       t.foe=alive?foeOf(t,hands):null
-      t.body.r=t.slim*.7;t.body.a.copy(t.at).y+=t.body.r;t.body.b.copy(t.at).y+=max(t.body.r+.1,t.top-t.body.r)
     }
     const fade=exp(-k/4)
     for(let i=0;i<heat.length;i++)heat[i]*=fade
@@ -672,21 +757,21 @@ export function director({canvas}){
 
     const playing=match.player>=0&&tracks[match.player].f.alive&&match.phase!=='over'
     if(shot)handle(dt,playing)
-    run(dt,hands)
+    run(dt)
     shot.age+=dt
     // Something hit the camera: a cut hides that better than a jump.
-    if(carry(shot,dt,hands)>.5&&shot.age>1.2&&FIND[shot.kind]){
+    if(carry(shot,dt,hands)>.5&&shot.age>.8&&FIND[shot.kind]){
       shot.kind==='down'||shot.kind==='hero'?cut(shot.kind,shot.main,shot.other,{age:shot.age}):next()
       carry(shot,dt,hands)
     }
     const s=shot,{cut:fresh}=s
     // Aim from there. The lens opens when the cast no longer fits.
     if(fresh)lens.set(goal.lens)
-    if(s.kind==='chase')compose(s,camera.position)
-    else if(s.kind!=='sweep')gaze(camera.position,s.cast)
+    if(s.kind==='chase')compose(s,camera.position,fresh?0:.16)
+    else if(s.kind!=='sweep')gaze(camera.position,s.cast,fresh?0:.28)
     const open=clamp(max(goal.lens,view.need),half(NARROW),half(WIDE)),aim=s.kind==='chase'?.16:s.kind==='sweep'?.1:.28
     if(fresh){lens.set(open);yaw.set(view.yaw);pitch.set(view.pitch)}
-    else{lens.to(open,.6,dt);yaw.turn(view.yaw,aim,dt);pitch.to(view.pitch,aim,dt)}
+    else{lens.to(open,open>lens.x?.35:.8,dt);yaw.turn(view.yaw,aim,dt);pitch.to(view.pitch,aim,dt)}
     s.cut=false
     camera.fov=2*atan(lens.x)/deg
 
@@ -711,15 +796,13 @@ export function director({canvas}){
     if(hypot(centre.x-focus.x,centre.z-focus.z)>5)focus.set(round(centre.x/4)*4,0,round(centre.z/4)*4)
   }
   return {camera,focus,update,
+    enable(value){live=value;fingers.clear();rest()},
     get span(){return span},get pace(){return pace},get watch(){return watch},
-    // What is on air, for the tests and the development page.
-    get shot(){return shot&&{kind:shot.kind,main:shot.main?.id??null,other:shot.other?.id??null,age:shot.age,take:shot.take,cast:shot.cast.map(c=>c.t.id)}},
     reset(m){
       match=m;seed=m.seed>>>0;for(let i=0;i<4;i++)random()
       tracks=m.battle.fighters.map(f=>{
         const {w,r}=build(f.mech),t={f,id:f.id,h:f.mech.height,slim:w,w,full:r,r,top:f.mech.height,sunk:0,at:f.drive.pos.clone(),vel:new T.Vector3(),lift:new Spring(),foe:null}
         t.lift.set(f.drive.altitude);t.at.y=t.lift.x
-        t.body={shape:'capsule',a:t.at.clone(),b:t.at.clone(),r:w*.7}
         return t
       })
       heat=new Float32Array(tracks.length**2)

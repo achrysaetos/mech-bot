@@ -101,7 +101,7 @@ export class Autopilot{
       for(let i=0;i<BANDS;i++)reach=max(reach,table[i]/(1+abs(i*STEP-d)/22))
       const rivals=this.match.pilots.filter(p=>p&&p!==this&&p.foe===e&&p.f.alive).length
       let score=(reach+.5)/sqrt(e.health+.15)/(1+d/150)*(this.sees(this.eye(this.f.drive.pos),e.centre)?1.35:1)
-      score*=(1+(this.grudge[e.id]||0)/140)*(e===this.foe?1.45:1)*.72**rivals
+      score*=(1+(this.grudge[e.id]||0)/140)*(e===this.foe?1.45:1)*.55**rivals
       if(score>best){best=score;pick=e}
     }
     for(const k in this.grudge)this.grudge[k]*=.8
