@@ -51,12 +51,12 @@ export default biped({
     heading:{part:'chest',at:[0,8,0],dir:[Math.sin(stance),0,Math.cos(stance)]},
     muzzle:{part:'cannon',at:[0,0,MUZZLE]},port:{part:'shield',at:PORT},flakA:{part:'flak',at:FLAK[0]},flakB:{part:'flak',at:FLAK[1]}
   },
-  zones:{core:{hp:540},head:{hp:150},armL:{hp:230},armR:{hp:230},legL:{hp:290},legR:{hp:290},shield:{hp:420,sheds:true},flak:{hp:110,sheds:true}},
+  zones:{core:{hp:580},head:{hp:160},armL:{hp:250},armR:{hp:250},legL:{hp:310},legR:{hp:310},shield:{hp:450,sheds:true},flak:{hp:120,sheds:true}},
   chassis:{walk:3.5,boost:11.5,mass:1.7},
   pilot:{range:[15,45]},
   weapons:{
-    autocannon:{name:'Bastion autocannon',kind:'shell',slot:'primary',mount:'muzzle',damage:26,cooldown:.75,speed:130,range:100,shove:.1,heat:7,kick:.3},
-    port:{name:'Port grenades',kind:'shell',slot:'secondary',mount:'port',damage:24,burst:2,gap:.18,drop:16,speed:45,range:60,splash:3,gimbal:.32,cooldown:3,heat:10,radius:.22},
-    flak:{name:'Flak gun',kind:'shell',slot:'special',mount:['flakA','flakB'],damage:9,burst:8,gap:.1,spread:.04,splash:2.5,speed:140,range:90,cooldown:7,heat:24,kick:.1}
+    autocannon:{name:'Bastion autocannon',kind:'shell',slot:'primary',mount:'muzzle',damage:30,cooldown:.75,speed:130,range:100,shove:.1,heat:7,kick:.3},
+    port:{name:'Port grenades',kind:'shell',slot:'secondary',mount:'port',damage:28,burst:2,gap:.18,drop:16,speed:45,range:60,splash:3,gimbal:.32,cooldown:3,heat:10,radius:.22},
+    flak:{name:'Flak gun',kind:'shell',slot:'special',mount:['flakA','flakB'],damage:10.5,burst:8,gap:.1,spread:.04,splash:2.5,speed:140,range:90,cooldown:7,heat:24,kick:.1}
   }
 })
