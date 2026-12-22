@@ -83,7 +83,7 @@ export function rotary(p,s,{turning=true}={}){
   const d=box.on(p,e.down,-.08,.5);d.panel(M,shape(.6,.8,.1),-.05,.035,.024,.03,.01);d.warning([0,.1,.035],1.5,'ivory')
   for(const k of [e.up,e.out,e.down])box.rivets(p,k,-.84,[.15,.5,.85],.026)
   // Motor housing.
-  p.disk(F,[0,-1.12,0],'y',.47,.2,.03,40);p.disk('bronze',[0,-1.26,0],'y',.42,.1,.014,40);p.disk(D,[0,-1.42,0],'y',.4,.24,.02,40)
+  p.disk(F,[0,-1.12,0],'y',.47,.2,.03,40);p.disk('bronze',[0,-1.26,0],'y',.42,.1,.014,40);p.disk(D,[0,-1.415,0],'y',.4,.23,.02,40)
   if(turning)barrels(p)
   // Shroud over the upper half of the barrels, open below to show them.
   slab(p.at([.44,-2.42,0],[0,Math.PI/2,0]),L,[[-.26,-.42],[-.26,.5],[-.14,.62],[.14,.62],[.26,.5],[.26,-.42],[.12,-.62],[-.12,-.62]],{t:.08,c:.04})
@@ -110,11 +110,11 @@ export function pod(f,cols=3,rows=4){
   const e=edges(b);f.pad('gap',[0,0,.93],w-.16,h-.16,.03,.1,.006)
   for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
     const q=f.at([(i-(cols-1)/2)*px,(j-(rows-1)/2)*py,.95])
-    q.hoop(M,O,'z',.155,.125,.12,.012,28);q.disk('gap',[0,0,-.02],'z',.126,.03,.004,24)
+    q.hoop(M,O,'z',.155,.125,.12,.012,28)
     q.turn('warhead',O,'z',[[.095,-.02],[.095,.05],[.07,.13],[.03,.185],[.008,.2]],20);q.disk(W,[0,0,.02],'z',.1,.03,.004,20)
   }
   for(const k of [e.out,e.in]){
-    const o=b.on(f,k,-.16,.5);o.panel(A,shape(.72,h-.5,.12),-.05,.035,.024,.028,.009);o.grille([-.12,.0,.035],.3,h-.8,6,M,.05)
+    const o=b.on(f,k,-.16,.5);o.panel(A,shape(.72,h-.5,.12),-.05,.035,.024,.028,.009);o.grille([-.12,0,.035],.3,h*.506,Math.round(h*3.7),M,.05)
     o.slash(.12,.1,.035,.05,.16,W,2);o.warning([.2,-.2,.035],.9,'ivory');b.rivets(f,k,.5,[.12,.5,.88],.022).rivets(f,k,-.82,[.2,.8],.024)
   }
   const u=b.on(f,e.up,-.16,.5);u.panel(M,shape(w-.4,.7,.1),-.05,.035,.024,.03,.01);u.grille([0,0,.035],w-.6,.46,5,F,.06)

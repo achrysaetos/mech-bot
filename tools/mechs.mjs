@@ -18,6 +18,7 @@ export const mechsPlugin={name:'mechs',setup(build){
   build.onResolve({filter:/^mechs$/},()=>({path:'mechs',namespace:'mechs'}))
   build.onLoad({filter:/.*/,namespace:'mechs'},()=>{
     const ids=mechIds().sort((a,b)=>(b==='kestrel')-(a==='kestrel'))
+    if(!ids.length)throw Error('No mechs in '+root+'src/mechs')
     return {resolveDir:root,contents:ids.map((id,i)=>`import m${i} from './src/mechs/${id}/mech.js'`).join('\n')+`\nexport const mechs=[${ids.map((_,i)=>'m'+i)}]`}
   })
 }}

@@ -155,6 +155,7 @@ export function biped(spec){
   only(spec.chassis?.trail,['L','R'],'chassis.trail')
   for(const [key,known] of Object.entries(ROWS))for(const [name,row] of Object.entries(spec[key]||{}))only(row,known,key.slice(0,-1)+' '+name)
   for(const [name,at] of Object.entries(spec.frame||{}))if(at.R?.[0]<0)fail('frame.'+name+'.R is written as on the left, with x outwards')
+  for(const [name,g] of Object.entries(spec.girth||{}))if(!Object.values(Object(g)===g?g:[g]).every(n=>n>0))fail('girth.'+name+' must be more than 0')
   const S=STANDARD,{without=[],stance={}}=spec
   for(const id of without)if(!PAIRED.includes(id.split('.')[0])||!/\.[LR]$/.test(id))fail('without takes paired regions with a side, such as hand.R, not '+id)
   const frames={L:skeleton(spec.frame,'L'),R:skeleton(spec.frame,'R')},mean=(name,i)=>(frames.L[name][i]+frames.R[name][i])/2
