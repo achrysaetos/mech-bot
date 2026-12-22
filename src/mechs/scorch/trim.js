@@ -14,7 +14,7 @@ export function hazard(f,w,h,n=Math.max(2,Math.round(w/h*.95))){
 // A ribbed fuel line, with clamps every `pitch` metres.
 export function feedline(f,pts,r,{mat='rubber',ring='frame',pitch=.17}={}){
   if(f.hidden)return
-  f.hose(mat,pts,r)
+  f.hose(mat,pts,f.lite?r*1.12:r)
   if(f.lite)return
   const curve=new CatmullRomCurve3(pts.map(p=>new Vector3(...p))),n=Math.max(2,Math.round(curve.getLength()/pitch)),forward=new Vector3(0,0,1)
   for(let i=1;i<n;i++)f.at(curve.getPointAt(i/n).toArray(),new Quaternion().setFromUnitVectors(forward,curve.getTangentAt(i/n))).disk(ring,O,'z',r*1.17,pitch*.42,.01,18)

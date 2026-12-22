@@ -16,9 +16,8 @@ export function pauldron(f,s){
   const P=(k,h)=>[[-.72*k,.14],[-.78*k,.78*h],[-.62*k,.96*h],[.2*k,.98*h],[1.15*k,.5*h],[1.15*k,.14]]
   const cap=new Shell('z',[[-1.5,P(.9,.86)],[-1.3,P(1,1)],[.72,P(1,1)],[1.2,P(.98,.94)],[1.62,P(.84,.72)]])
   cap.piece(f,Y,-1.5,-.96,{bevel:.02}).piece(f,Y,-.91,.66,{bevel:.035}).piece(f,Y,.71,1.62,{bevel:.022})
-  const e=edges(cap),slope=cap.on(f,e.upout,-.12,.5),mark=s<0?slope.flip(-1):slope
-  if(s>0)mark.code(0,.02,0,.42,'soot','16')
-  else mark.slash(-.2,.02,0,.1,.4,'soot',3)
+  const e=edges(cap),slope=cap.on(f,e.upout,-.12,.5)
+  slope.slash(-.2,.02,0,.1,.4,'soot',3)
   pin(slope,[[-.64,.3],[.64,.3],[-.64,-.3],[.64,-.3]],0,.034)
   const top=cap.on(f,e.up,-.14,.5)
   top.panel(M,shape(.6,.9,.12),-.06,.04,.026,.03,.01)
@@ -29,12 +28,13 @@ export function pauldron(f,s){
   nose.pad('signal',[-.02,.02,.034],.24,.05,.02,.014,.004)
   cap.rivets(f,e.upout,-1.12,[.2,.8],.028).rivets(f,e.up,-1.12,[.2,.8],.028).rivets(f,e.up,.96,[.2,.8],.026)
   // Lames, each hung outside the one above.
-  const rows=[[1.16,-.04,1.38,.26,A],[1.3,-.5,1.26,.22,Y],[1.42,-.94,1.06,.2,A]]
+  const rows=[[1.16,-.04,1.38,.26,A],[1.3,-.52,1.26,.22,Y],[1.42,-1.02,1.06,.2,A]]
   rows.forEach(([x,y,w,t,mat],i)=>{
     const q=f.at([x,y,.04],[0,PI/2,0]).at(O,[.2+.05*i,0,0])
-    slab(q,mat,[[-w,.26],[w,.26],[w+.06,-.04],[w-.22,-.32],[-w+.22,-.32],[-w-.06,-.04]],{t,c:.075})
+    const h=i===1?.34:.26
+    slab(q,mat,[[-w,h],[w,h],[w+.06,-.04],[w-.22,-h-.06],[-w+.22,-h-.06],[-w-.06,-.04]],{t,c:.075})
     if(i===0)hazard(q.at([0,-.05,0]),w*1.4,.22)
-    if(i===1)q.slash(-.18*s,-.03,0,.09,.26,'soot',3)
+    if(i===1)(s<0?q.flip(-1):q).code(0,-.02,0,.38,'soot','16')
     if(i===2)q.pad(M,[0,-.03,.0],1.1,.12,.06,.03,.01)
     pin(q,[[-w+.16,-.02],[w-.16,-.02]],0,.034)
     if(i<2)for(const z of [-.55,.55])q.at([z,-.36,-.14]).pad(M,O,.16,.26,.09,.03,.01)

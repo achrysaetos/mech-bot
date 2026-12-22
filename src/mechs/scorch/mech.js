@@ -26,12 +26,12 @@ export default biped({
   parts:{
     ...both((side,s)=>({['tank.'+side]:{joint:'chest',at:[s*1.16,9.42,-2.42],turn:[-.05,0,-.045],mirror:s<0,zone:'tanks',draw:f=>tank(f,s),hit:[{capsule:[[0,-1.5,0],[0,1.6,0]],r:.7}]}})),
     plumbing:{joint:'chest',at:[0,0,0],zone:'tanks',draw:plumbing},
-    projector:{joint:'elbow.R',turn:[.6,.02,0],mirror:true,draw:f=>projector(f,-1),hit:[{box:[[0,-.2,.25],[1.4,1.6,2.7]]},{capsule:[[0,-.1,1.6],[0,-.1,3.6]],r:.66}]},
+    projector:{joint:'elbow.R',turn:[.6,.02,0],mirror:true,draw:f=>projector(f,-1),hit:[{box:[[0,-.2,.25],[1.4,1.6,2.7]]},{capsule:[[0,-.06,1.6],[0,-.06,3.6]],r:.8}]},
     launcher:{joint:'elbow.L',off:[1.12,-.12,.36],turn:[SLING,.05,0],draw:f=>launcher(f,1),hit:[{capsule:[[0,0,-.4],[0,0,.8]],r:.66},{capsule:[[0,BORE,1],[0,BORE,2.7]],r:.26}]}
   },
   arms:{R:aim('nozzle'),L:aim('bore')},
   mounts:{
-    nozzle:{part:'projector',at:[0,-.1,3.5]},
+    nozzle:{part:'projector',at:[0,-.1,3.62]},
     bore:{part:'launcher',at:[0,BORE,2.88]},
     furnace:{part:'chest',at:[0,7.68,2.42]}
   },
