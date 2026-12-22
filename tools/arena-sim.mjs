@@ -29,7 +29,7 @@ export function play(mechs,seed,skill=.65,rules){
     }
     if(ticks%WATCH===0)for(const p of match.pilots)if(p.f.alive&&p.foe){
       const row=rows[p.id]
-      row.looks++;row.far+=p.distance(p.foe);row.gears[p.gear]++;row.speed+=p.f.drive.vel.length();row.line+=!!p.line
+      row.looks++;row.far+=p.distance(p.foe);row.gears[p.gear]++;row.speed+=p.f.drive.vel.length();row.line+=!!p.sees(p.eye(p.f.drive.pos),p.foe.centre)
       row.hot+=p.f.overheated;row.unarmed+=!p.kit.length;row.stunned+=p.f.stun>0
     }
   }

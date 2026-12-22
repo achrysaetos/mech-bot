@@ -96,7 +96,7 @@ export class Match{
     }
   }
   record(e){
-    const {tally,battle}=this,by=tally[e.by],own=e.by===e.who
+    const {tally}=this,by=tally[e.by],own=e.by===e.who
     if(e.type==='fire'){tally[e.who].fired++;return}
     if(e.type==='hit'){
       if(own)return
