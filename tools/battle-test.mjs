@@ -110,6 +110,14 @@ const tests={
     assert.ok(down[0]>360&&Math.abs(down.length-360)<4,down.length+' ticks from '+down[0])
     assert.ok(of('fire').some(e=>e.tick<down[0])&&of('fire').some(e=>e.tick>down.at(-1))&&!of('fire').some(e=>down.includes(e.tick)))
   },
+  'a gun with a wind-up shows it and then fires'(){
+    const mech=block({weapons:{w:{...beam,windup:.5,recover:.25}}}),raised=[]
+    const {of}=fight(mech,target,{ticks:110,each:b=>raised.push(b.fighters[0].drive.cues['raise.w'])})
+    const [charge]=of('charge'),[shot]=of('fire')
+    assert.equal(shot.tick-charge.tick,60);assert.ok(Math.abs(raised[charge.tick+30]-.5)<.02&&raised[shot.tick]===1&&raised[shot.tick+31]===0)
+    const stunned=fight(mech,block({weapons:{w:{...beam,stun:3,damage:1,cooldown:60}}}),{ticks:200,reply:(b,i)=>({primary:i===30})})
+    assert.equal(stunned.of('charge',0).length,1);assert.equal(stunned.of('fire',0).length,0)
+  },
   'a stunned mech stops a burst and cannot act'(){
     const {of}=fight(block({weapons:{w:{...beam,cooldown:60,stun:1,damage:1}}}),block({weapons:{w:{...shell,burst:50,gap:.05}}}),{reply:TRIGGER,ticks:110,input:(b,i)=>({primary:i>=30})})
     assert.ok(of('fire',1).length&&of('fire',1).every(e=>e.tick<=30))

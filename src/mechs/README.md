@@ -68,7 +68,7 @@ Other joint fields:
 | `down` | 0 to 1 over about a second when the mech is beaten. Use it to let the body sink and slump |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
-| `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0 |
+| `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
 

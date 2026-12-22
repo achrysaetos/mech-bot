@@ -70,8 +70,8 @@ export class Battle{
     if(f.overheated&&f.heat<=COOLED){f.overheated=false;this.emit('cooled',{who:f.id})}
   }
 
-  // Weapon phases: ready -> firing (a burst) -> ready, or windup -> active -> recover -> ready for
-  // melee and slam, or away -> ready for a thrown weapon that comes back.
+  // Weapon phases: ready -> (windup ->) firing (a burst) -> ready, or windup -> active -> recover ->
+  // ready for melee and slam. A thrown weapon that comes back is away between firing and ready.
   operate(f,w,dt){
     const {spec,id}=w,{cues}=f.drive,recoil='recoil.'+id,strike='strike.'+id,raise='raise.'+id
     w.clock=tock(w.clock,dt)
@@ -87,8 +87,13 @@ export class Battle{
       f.heat+=spec.heat
       if(f.heat>=HOT){f.overheated=true;this.emit('overheat',{who:f.id})}
       if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last=null;this.emit('swing',{who:f.id,weapon:id})}
+      else if(spec.windup){w.phase='windup';w.clock=spec.windup;this.emit('charge',{who:f.id,weapon:id,windup:spec.windup})}
       else{w.phase='firing';w.left=spec.burst}
     }
+    if(!swings&&w.phase==='windup'){
+      cues[raise]=1-w.clock/spec.windup
+      if(!w.clock){w.phase='firing';w.left=spec.burst}
+    }else if(!swings&&cues[raise])cues[raise]=Math.max(0,cues[raise]-dt/spec.recover)
     if(w.phase==='firing'&&!w.clock){
       this.fire(f,w);w.left--
       w.clock=w.left?spec.gap:spec.cooldown
