@@ -27,6 +27,23 @@ Press **C** to move the camera behind the mech, then hold **W** to walk. Hold **
 
 Select **Demo** to run the scripted lap. Use a movement key to take over mid-lap. The outer boundary keeps the mech inside the test hall.
 
+## Fight in the arena
+
+Select **Arena** to watch every mech fight in a closed arena. They fight with guns, beams, rockets and missiles from 30 to 50 metres apart, and damaged arms and weapons break off. Click a name in the list to follow that mech.
+
+Press **N** to set up another fight: a brawl, two teams or a duel, with rookie, veteran or ace pilots. Choose **Take the controls** to fight yourself.
+
+| Control | Action |
+| --- | --- |
+| W / A / S / D | Move. The mech keeps facing its target |
+| J / K / L, or the mouse buttons | Fire the first, second and third weapon group |
+| Shift, Space | Boost, jump |
+| Tab | Aim at the next enemy |
+| Q / E | Turn by hand |
+| P, N, H | Pause, set up a new fight, hide the interface |
+
+The last side standing wins. If the clock runs out, a burning ring closes on whoever is left. A mech that has lost every weapon is out after ten seconds.
+
 ## Inspect the geometry
 
 [![Kestrel 07 in the inspection studio with six camera presets](render/inspector.png)](https://riyoway.github.io/astra-6.3-threejs-modeling-test/#gallery)
@@ -54,6 +71,7 @@ Kestrel's body is a kit. A new mech starts from its skeleton, walk and inner mec
 
 - [Building a mech](src/mechs/README.md) covers what can change, how to draw armour, and the quality bar.
 - [The combat interface](src/combat/README.md) covers weapons, health, and how to run a fight without a browser.
+- [The arena](src/arena/README.md) covers match rules, computer pilots and balancing.
 
 ## Build and test
 
@@ -72,6 +90,8 @@ npm test
 | `npm run page` | Rebuild only `index.html`, which Git ignores |
 | `npm run check -- <id>` | Run everything one mech must pass: meshes, movement, hit volumes, weapons and triangle budgets |
 | `npm run test:battle` | Check the combat rules |
+| `npm run test:arena` | Check the match rules, the computer pilots and the arena page |
+| `npm run arena -- duel 2` | Run every pairing twice without a browser, and print win rates, fight lengths and damage per weapon. `brawl 12` runs twelve fights of everyone |
 | `npm run crowd -- 6` | Draw six mechs moving at once and time a frame |
 | `npm run check:mesh` | Check topology, assembly contacts and overlapping faces before and after batching |
 | `npm run motion` | Export the animated GLB and compare playback with the simulation |
@@ -94,6 +114,7 @@ npm test
 | [src/mech/drive.js](src/mech/drive.js) and [src/mech/legs.js](src/mech/legs.js) | Steering, jumps, boost, posture and aiming, and foot placement with hip and knee motion |
 | [src/mech/view.js](src/mech/view.js) and [src/mech/wake.js](src/mech/wake.js) | One mech on screen, with its shadows and thruster flames |
 | [src/combat](src/combat/) | Weapons, damage, collisions and events, without a browser |
+| [src/arena](src/arena/) | The arena mode: match rules, computer pilots, scenery, effects, camera, controls and display |
 | [src/viewer.js](src/viewer.js) and [src/lab.js](src/lab.js) | The inspector, the switch between stages, and the hooks for test pictures |
 | [src/pilot.js](src/pilot.js) | Movement controls, camera tracking and demo playback |
 | [src/deck.js](src/deck.js) | Hangar and floor markings |

@@ -1,0 +1,51 @@
+# The arena
+
+The arena shows a fight between any mechs in `src/mechs/`. A new mech needs no code here. The pilots, the camera, the effects and the display all read its blueprint.
+
+## One fight
+
+`Match` in [match.js](match.js) runs a fight from the countdown to the result on top of a [Battle](../combat/README.md). It needs no browser. The same seed and the same player input always give the same fight.
+
+```js
+import {Match} from './match.js'
+
+const match=new Match({seed:7,entries:[{mech:kestrel,pilot:{skill:.9}},{mech:other},{mech:third,pilot:'player'}]})
+while(match.phase!=='over')match.step(playerInput)   // 120 times per second
+match.standings                                       // fighter ids, winner first
+```
+
+Entries without a `team` fight everyone else. Two entries make a duel. `skill` runs from 0 to 1. The page uses .35 for a rookie, .65 for a veteran and .9 for an ace.
+
+| Rule in `RULES` | Meaning |
+| --- | --- |
+| `toughness` | Multiplies all health, by mode. **This sets how long fights last** |
+| `limit` | Seconds until the ring starts to close |
+| `closing`, `burn` | Seconds until the ring is shut, and the damage outside it |
+| `count` | Seconds until a mech without a working weapon is out |
+
+## Computer pilots
+
+[autopilot.js](autopilot.js) sends a mech the same inputs that a player would. From the weapon numbers it works out the damage each mech can expect at each distance. It then moves to where it does well and its enemy does not. It aims ahead, saves heat, uses cover, and dodges shots and guns that are winding up. `pilot:{range:[near,far]}` in the blueprint tells it the distance that the mech is designed for.
+
+## Balancing
+
+```sh
+npm run arena -- duel 2                       # every pairing, twice
+npm run arena -- brawl 12                     # everyone at once, twelve times
+npm run arena -- duel 4 --mechs=kestrel,other # only these
+```
+
+The table shows for each mech the win rate, the mean distance to its enemy, and the damage and hits per weapon. Aim for duels of 45 to 75 seconds, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| [arena.js](arena.js) | The page mode: loading, the loop, and switching it on and off |
+| [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
+| [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
+| [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
+| [effects.js](effects.js), [particles.js](particles.js), [wreck.js](wreck.js) | Shots, explosions and smoke, and mechs that lose parts and fall |
+| [director.js](director.js) | The camera |
+| [player.js](player.js) | Keyboard, mouse and touch |
+| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | The display, the dialogs and their style |

@@ -113,8 +113,10 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       pipeline.pilot(false)
     }
   }
-  return {switchOn,suspend,start,advance,paint,
+  const mode={switchOn,suspend,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
     get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},eye,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
+  if(new URLSearchParams(location.search).has('verify'))window.arena=mode
+  return mode
 }
