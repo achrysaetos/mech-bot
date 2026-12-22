@@ -76,9 +76,9 @@ export default biped({
     legs:[32,14,7.2,[0,3.1,.3],8.2]
   },
   weapons:{
-    ...both((side,s)=>({['howitzer'+side]:{name:'Howitzer '+(s>0?'left':'right'),kind:'shell',slot:'primary',mount:'howitzer'+side,damage:80,cooldown:3.4,windup:s>0?.25:.6,speed:140,drop:14,range:190,splash:7,heat:28,spread:.006,shove:.3,kick:.9}})),
+    ...both((side,s)=>({['howitzer'+side]:{name:'Howitzer '+(s>0?'left':'right'),kind:'shell',slot:'primary',mount:'howitzer'+side,damage:79,cooldown:3.4,windup:s>0?.25:.6,speed:140,drop:14,range:190,splash:7,heat:28,spread:.006,shove:.3,kick:.9}})),
     autocannon:{name:'Autocannon',kind:'shell',slot:'secondary',mount:'autocannon',damage:9,cooldown:.9,burst:4,gap:.11,speed:200,range:110,heat:10,spread:.008,kick:.12},
     hullgun:{name:'Hull machine gun',kind:'shell',slot:'secondary',mount:'hullgun',damage:3,cooldown:1.1,burst:8,gap:.07,speed:170,range:50,heat:3,spread:.02,radius:.1,kick:.08},
-    mortars:{name:'Mortar box',kind:'shell',slot:'special',mount:'mortars',damage:22,cooldown:9,burst:6,gap:.16,lob:true,speed:56,drop:29,range:130,splash:7,heat:28,spread:.05,gimbal:.3,kick:.3}
+    mortars:{name:'Mortar box',kind:'shell',slot:'special',mount:'mortars',damage:22,cooldown:9,burst:6,gap:.16,lob:true,speed:80,drop:85,range:100,splash:7,heat:28,spread:.05,gimbal:.3,kick:.3}
   }
 })
