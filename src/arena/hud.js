@@ -4,8 +4,10 @@ import {Matrix4} from 'three'
 import {css} from './style.js'
 import {el, svg, icon, button, figure, paint, short, clockOf, zoneName, verdict, chooser, results, SIDES} from './card.js'
 
-const {min,max,abs,round,hypot}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
+const {min,max,abs,round,hypot,exp}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const FEED=5,STAY=6500
+const LEAD=.05                  // a row moves up when it has this much more health than the one above
+const PHONE=700                 // up to this width the fallen leave the standings, see style.js
 const put=(node,text)=>{if(node.seen!==text)node.textContent=node.seen=text}
 const flag=(node,name,on)=>{if(node.classList.contains('ar-'+name)!==on)node.classList.toggle('ar-'+name,on)}
 
@@ -19,12 +21,22 @@ function bar(cls=''){
     if(name!==tone)node.dataset.tone=tone=name
   }}
 }
+// How high the mech reaches right now, so that its tag sits on what is left of it.
+function crown({volumes}){
+  let top=0
+  for(const v of volumes){
+    if(v.shape!=='box'){top=max(top,v.a.y+v.r,v.b.y+v.r);continue}
+    const {x,y,z,w}=v.turn,[a,b,c]=v.half
+    top=max(top,v.at.y+2*(abs(x*y+w*z)*a+abs(.5-x*x-z*z)*b+abs(y*z-w*x)*c))
+  }
+  return top
+}
 const grade=health=>health>.5?'good':health>.25?'fair':'poor'
 
 export function hud({mechs,actions}){
   let match=null,shown=false,clean=false,paused=false,held=false,watch=null,last=null,resume=false
-  let full=[],brief=[],sides=[],seats=[],order=[],detail=null,filed=false
-  let sorted=0,falls=-1,ended=0,digit=0,call=null,width=0,height=0,ceiling=0,stale=true
+  let full=[],brief=[],sides=[],seats=[],order=[],ranks=[],detail=null,filed=false
+  let sorted=0,labelled=0,falls=-1,ended=0,digit=0,call=null,width=0,height=0,ceiling=0,stale=true
   const queue=[],view=new Matrix4(),spot={x:0,y:0,w:0},taken=[],panels=[]
 
   // The bar at the top right.
@@ -86,9 +98,7 @@ export function hud({mechs,actions}){
     document.activeElement?.blur()
   }
   function begin(next){
-    resume=false
-    // A paused loop would not draw the new fight.
-    if(paused){actions.pause();mood(false)}
+    resume=false;mood(false)
     setup.node.close();record.node.close();actions.start(next)
   }
   function file(){if(!busy()){hush();filed=true;record.open(match,brief,toneOf)}}
@@ -122,12 +132,11 @@ export function hud({mechs,actions}){
       row.style.setProperty('--paint',paint(f.mech))
       if(mode!=='brawl')row.dataset.side=tag.dataset.side=toneOf(f)
       hot.classList.add('ar-hot');dazed.classList.add('ar-dazed')
-      return {f,row,life,kos,tag,line,at:-1,wide:0,high:0,depth:0,lift:0,fade:-1,on:false}
+      return {f,row,life,kos,tag,line,top:0,wide:0,high:0,depth:0,lift:0,fade:-1,on:false}
     })
     table.replaceChildren(...mode==='teams'?sides.map((team,i)=>el('div.ar-side',{'data-side':'ab'[i]??'c'},el('span',{},SIDES[i]??'Side '+(i+1)),el('span'))):[],...seats.map(s=>s.row))
-    table.style.setProperty('--rows',fighters.length+(mode==='teams'?sides.length*.85:0))
     tags.replaceChildren(...seats.map(s=>s.tag))
-    order=[...seats]
+    order=[...seats];ranks=match.standings
     if(mode==='duel')corners.forEach((c,i)=>c.name.replaceChildren(el('b.ar-mark',{},fighters[i].mech.mark),el('strong',{},brief[i]),...i===match.player?[el('em.ar-you',{},'You')]:[]))
     feed.replaceChildren();hush()
     watch=null;detail=null;panel.hidden=true;lock.hidden=true
@@ -156,7 +165,8 @@ export function hud({mechs,actions}){
     const node=el('p.ar-line',{'data-kind':kind},...parts)
     feed.prepend(node)
     while(feed.children.length>FEED)feed.lastChild.remove()
-    setTimeout(()=>{node.classList.add('ar-gone');setTimeout(()=>node.remove(),350)},STAY)
+    setTimeout(()=>{node.classList.add('ar-gone');setTimeout(()=>{node.remove();stale=true},350)},STAY)
+    stale=true
   }
   const who=id=>el('b',{'data-tone':match.mode==='brawl'?'':toneOf(match.battle.fighters[id])},full[id])
   const felled=e=>e.by===null?[who(e.who),e.unarmed?' has no weapon left':' burned out in the ring']:[who(e.by),el('i.ar-by'),who(e.who)]
@@ -167,7 +177,9 @@ export function hud({mechs,actions}){
       if(e.phase==='over')say(...verdict(next,full),4,'win')
     }else if(e.type==='down'){
       log('down',...e.ring?[icon('ring')]:[],...felled(e))
-      say('Knockout',felled(e),1.1,'down')
+      say(e.who===next.player?'You are down':'Knockout',felled(e),1.1,'down')
+      if(e.who===next.player)flag(root,'playing',false)
+      stale=true
     }else if(e.type==='zone'&&!next.battle.fighters[e.who].zones[e.zone].vital){
       if(e.who===watch)log('lost',zoneName(e.zone)+' lost')
       else if(e.by===watch)log('broke',who(e.who),': '+zoneName(e.zone).toLowerCase()+' destroyed')
@@ -247,18 +259,24 @@ export function hud({mechs,actions}){
       put(s.kos,downs?String(downs):'')
       flag(s.row,'dead',!s.f.alive)
     }
-    // Health jumps about, so the order settles twice a second.
-    if(now-sorted<500&&falls===match.fallen.length)return
+    if(now-sorted<800&&falls===match.fallen.length)return
     sorted=now;falls=match.fallen.length
-    const place=(s,at)=>{if(s.at!==at)s.row.style.setProperty('--i',s.at=at)}
-    if(mode!=='teams'){match.standings.forEach((id,i)=>place(seats[id],i));return}
+    // Health jumps about, so a small lead changes nothing, or the list would never stand still.
+    const up=ranks.filter(id=>seats[id].f.alive),health=id=>seats[id].f.health
+    for(let k=1;k<up.length;k++)for(let i=k;i>0&&health(up[i])>health(up[i-1])+LEAD;i--)[up[i],up[i-1]]=[up[i-1],up[i]]
+    ranks=[...up,...match.fallen.toReversed()]
+    const listed=innerWidth>PHONE?ranks:up,place=(node,line)=>{if(node.line!==line)node.style.setProperty('--i',node.line=line)}
     let line=0
-    sides.forEach((team,k)=>{
-      const own=match.standings.filter(id=>seats[id].f.team===team),head=table.children[k]
-      head.style.setProperty('--i',line);line+=.85
-      put(head.lastChild,own.filter(id=>seats[id].f.alive).length+' left')
-      for(const id of own)place(seats[id],line++)
-    })
+    for(const [k,team] of (mode==='teams'?sides:[null]).entries()){
+      const own=team===null?listed:listed.filter(id=>seats[id].f.team===team)
+      if(team!==null){
+        const head=table.children[k]
+        place(head,line);line+=.85
+        put(head.lastChild,own.filter(id=>seats[id].f.alive).length+' left')
+      }
+      for(const id of own)place(seats[id].row,line++)
+    }
+    root.style.setProperty('--rows',line)
   }
 
   function project(x,y,z){
@@ -273,7 +291,7 @@ export function hud({mechs,actions}){
     // The lowest line that a label may stand on without touching the clock.
     ceiling=top.getBoundingClientRect().bottom+42
     panels.length=0
-    for(const node of [table,top,rack,logo,panel]){
+    for(const node of [table,top,rack,logo,panel,feed]){
       const b=node.getBoundingClientRect()
       if(b.width)panels.push({x0:b.left-4,y0:b.top-4,x1:b.right+4,y1:b.bottom+4})
     }
@@ -283,16 +301,20 @@ export function hud({mechs,actions}){
     const b=taken[n]??={}
     b.x0=x0;b.y0=y0;b.x1=x1;b.y1=y1
   }
-  function label(camera,target){
-    const eyeScale=camera.projectionMatrix.elements[5]*height/2
+  function label(camera,target,now){
+    const eyeScale=camera.projectionMatrix.elements[5]*height/2,gone=now-labelled,soon=1-exp(-gone/70),slowly=1-exp(-gone/250)
+    labelled=now
     let used=target===null?0:aim(camera,target)
     for(const s of seats){
-      const {drive,mech}=s.f,{x,y,w}=project(drive.pos.x,drive.altitude+mech.height+.5,drive.pos.z)
+      const {pos,altitude}=s.f.drive,top=s.f.alive?crown(s.f)-altitude:0
+      // Slowly, or the tag would nod with every gun that moves.
+      s.top=s.on?s.top+(top-s.top)*slowly:top
+      const {x,y,w}=project(pos.x,altitude+s.top+.5,pos.z)
       // Near neighbours keep their order until the gap is clear, or their tags would swap places.
       if(abs(w-s.depth)>3)s.depth=w
       const size=eyeScale/w
       s.scale=clamp(.62+size*.042,.7,1);s.far=clamp(.45+size*.12,.5,1)
-      s.px=x;s.py=max(y-4,y>-height*.5?ceiling-10:y)
+      s.px=clamp(x,s.wide*s.scale/2+6,width-s.wide*s.scale/2-6);s.py=max(y-4,y>-height*.5?ceiling-10:y)
       s.want=s.f.alive&&w>1&&s.f.id!==target&&s.f.id!==match.player&&x>-20&&x<width+20&&s.py>0&&y<height
     }
     order.sort((a,b)=>a.depth-b.depth)
@@ -304,7 +326,7 @@ export function hud({mechs,actions}){
         if(on)for(const p of panels)if(meets(p,x0,s.py-rise-tall,x1,s.py-rise))on=false
         if(on)occupy(used++,x0,s.py-rise-tall,x1,s.py-rise)
       }
-      s.lift=s.on&&on?s.lift+(rise-s.lift)*.2:rise
+      s.lift=s.on&&on?s.lift+(rise-s.lift)*soon:rise
       const fade=on?round(s.far*10)/10:0
       if(fade!==s.fade)s.tag.style.opacity=s.fade=fade
       s.on=on
@@ -345,7 +367,8 @@ export function hud({mechs,actions}){
 
   function update(next,{camera,watch:id,target,paused:still}){
     last=[next,{camera,watch:id,target,paused:still}]
-    const now=performance.now(),aimed=target!==null&&next.battle.fighters[target].alive?target:null
+    const now=performance.now(),{fighters}=next.battle
+    const aimed=target!==null&&next.phase!=='over'&&fighters[target].alive&&fighters[next.player]?.alive?target:null
     if(paused!==still)mood(still)
     if(id!==watch){
       seats[watch]?.row.setAttribute('aria-pressed','false');seats[id]?.row.setAttribute('aria-pressed','true')
@@ -364,7 +387,7 @@ export function hud({mechs,actions}){
     if(detail)examine()
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     if(lock.hidden!==(aimed===null))lock.hidden=aimed===null
-    label(camera,aimed)
+    label(camera,aimed,now)
     if(!still)speak(now)
   }
   function show(on){
