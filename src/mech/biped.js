@@ -152,8 +152,10 @@ export function biped(spec){
   const only=(table,known,what)=>{for(const key of Object.keys(table||{}))if(!known.includes(key))fail(what+' has no '+key+'. It takes '+known.join(', '))}
   only(spec,SPEC,'the blueprint')
   for(const [key,known] of Object.entries(FIELDS))only(spec[key],known,key)
+  only(spec.chassis?.trail,['L','R'],'chassis.trail')
   for(const [key,known] of Object.entries(ROWS))for(const [name,row] of Object.entries(spec[key]||{}))only(row,known,key.slice(0,-1)+' '+name)
   for(const [name,at] of Object.entries(spec.frame||{}))if(at.R?.[0]<0)fail('frame.'+name+'.R is written as on the left, with x outwards')
+  for(const [name,g] of Object.entries(spec.girth||{}))if(!Object.values(Object(g)===g?g:[g]).every(n=>n>0))fail('girth.'+name+' must be more than 0')
   const S=STANDARD,{without=[],stance={}}=spec
   for(const id of without)if(!PAIRED.includes(id.split('.')[0])||!/\.[LR]$/.test(id))fail('without takes paired regions with a side, such as hand.R, not '+id)
   const frames={L:skeleton(spec.frame,'L'),R:skeleton(spec.frame,'R')},mean=(name,i)=>(frames.L[name][i]+frames.R[name][i])/2
@@ -231,9 +233,10 @@ export function biped(spec){
   }
 
   // Gear belongs to the zone of the limb it hangs from, unless it names its own.
-  const HOME={neck:'head',shoulder:'arm',pauldron:'arm',hip:'leg'}
+  const HOME={neck:'head',shoulder:'arm',pauldron:'arm',elbow:'arm',wrist:'arm',hip:'leg',knee:'leg',kneecap:'leg',ankle:'leg'}
   function home(joint){
-    for(let n=joint;n;n=joints[n].parent){
+    // The count stops a loop of parents, which defineMech then reports.
+    for(let n=joint,left=Object.keys(joints).length;n&&left--;n=joints[n]?.parent){
       const [name,side]=n.split('.')
       if(HOME[name]&&(side||name==='neck'))return HOME[name]+(side||'')
     }
