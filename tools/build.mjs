@@ -17,6 +17,8 @@ const trial=rest.includes('--page')
 if(only||!trial&&!rest.includes('--view')){
   const {root,stats}=compile(await loadMech(id))
   console.log(stats)
+  // three.js drops dots from the node names of a file it loads.
+  root.traverse(o=>{o.name=o.name.replace('.','_')})
   const data=await new GLTFExporter().parseAsync(root,{binary:true,trs:true})
   writeFileSync(only?'checks/'+id+'.glb':'Kestrel-07.glb',Buffer.from(data))
   writeFileSync('checks/mesh.json',JSON.stringify(stats,null,2))
