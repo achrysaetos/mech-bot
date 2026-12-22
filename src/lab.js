@@ -20,7 +20,7 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
     if(pose){
       // {input,seconds} drives the mech first. {cues} sets attack signals, such as strike.blade.
       const drive=new Drive(view.mech)
-      for(let i=0;i<(pose.seconds||0)/TIMESTEP;i++)drive.step(pose.input||{})
+      for(let i=0;i<(pose.seconds||0)/TIMESTEP;i++){drive.step(pose.input||{});drive.pose()}
       Object.assign(drive.cues,pose.cues);drive.pose();shown.apply(drive,{world:false})
     }
     r.shadowMap.needsUpdate=true

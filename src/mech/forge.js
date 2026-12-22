@@ -3,9 +3,8 @@
 import { Vector3, Euler, Matrix4, Quaternion, CatmullRomCurve3 } from 'three'
 import { ccw, insetPoly, chamferRect, beveledPrismMesh, prism, annularPrism, loft, revolve, tubeAlong, smoothShade, recalcNormals } from '../../geometry-quality-kit/procedural-mesh.js'
 
-export const PI = Math.PI, D=PI/180, V=p=>new Vector3(...p), X=[1,0,0], Y=[0,1,0], Z=[0,0,1], O=[0,0,0]
+export const PI = Math.PI, V=p=>new Vector3(...p), Z=[0,0,1], O=[0,0,0]
 export const mix=(a,b,f)=>a.map((n,i)=>n+(b[i]-n)*f)
-export const shift=(a,b,s=1)=>a.map((n,i)=>n+b[i]*s)
 export const shape=(w,h,c=.16*Math.min(w,h))=>chamferRect(w,h,Math.min(c,w*.48,h*.48))
 const basis=(a,u,v,t)=>a==='x'?[t,v,u]:a==='y'?[u,t,v]:[u,v,t]
 const orient=(m,a)=>{
@@ -82,7 +81,6 @@ export class Forge{
   get bone(){return this.with({layer:'bone'})}
   // Keep one layer of what is drawn: 'bone' or 'armour'.
   only(layer){return this.with({shown:layer})}
-  get hidden(){return this.shown&&this.shown!==this.layer}
   // A longer limb stretches its plates. Round things only move with it: this frame has p in the
   // same place, without the stretch around it.
   round(p){
@@ -101,7 +99,10 @@ export class Forge{
   }
   add(mat,m,tag){
     if(!this.unit)throw Error('Open a part before adding geometry')
-    if(this.lite&&!this.kit.mech.finishes[mat]?.[4]){
+    const {finishes}=this.kit.mech
+    if(!finishes[mat])throw Error(this.unit+' uses unknown finish '+mat)
+    if(this.shown&&this.shown!==this.layer)return this
+    if(this.lite&&!finishes[mat][4]){
       const grow=this.grow
       let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
       for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
@@ -116,7 +117,6 @@ export class Forge{
   }
   // Profiles in z: x/y, in y: x/z, in x: z/y. Stations can shift and change section.
   hull(mat,a,stations,bevel=.02,angle=25,tag='shell'){
-    if(this.hidden)return this
     if(this.lite)bevel=0
     const rings=stations.map(s=>ring(s,bevel*.72))
     if(rings.some(r=>r.length!==rings[0].length))throw Error('Mismatched section count in '+this.unit)
@@ -135,7 +135,6 @@ export class Forge{
     return this.add(mat,smoothShade(m,angle),tag)
   }
   plate(mat,a,poly,lo,hi,b=.012,tag='plate'){
-    if(this.hidden)return this
     if(this.lite)return this.add(mat,orient(smoothShade(prism(square(poly,.075/this.grow),lo,hi),26),a),tag)
     const m=beveledPrismMesh(ccw(poly),lo,hi,Math.min(b,(hi-lo)*.4),1)
     return this.add(mat,orient(smoothShade(m,26),a),tag)
@@ -145,7 +144,6 @@ export class Forge{
     return this.at(p).plate(mat,a,shape(w,h,Math.min(c,Math.min(w,h)/2-.42*b)),-t/2,t/2,b)
   }
   border(mat,poly,z0,z1,width,b=.006,a='z'){
-    if(this.hidden)return this
     const o=this.lite?square(poly,.12/this.grow):ccw(poly), i=insetPoly(o,width)
     if(this.lite)b=0
     return this.add(mat,orient(smoothShade(annularPrism(o,i,z0,z1,Math.min(b,width*.36),1),26),a),'rim')
@@ -158,7 +156,6 @@ export class Forge{
     return this.plate(mat,a,i,z1-depth-.009,z1,b,'lid')
   }
   turn(mat,p,a,profile,n,tag='hub'){
-    if(this.hidden)return this
     const f=this.round(p),r=Math.max(...profile.map(e=>e[0]))
     const segs=this.lite?Math.min(n||99,coarse(r*f.grow)):n||detail(r)
     return f.at(p).add(mat,revolve(profile,segs,{axis:a,smooth:segs<12?20:32}),tag)
@@ -169,7 +166,6 @@ export class Forge{
     return this.turn(mat,p,a,[[r-f,-t],[r,-t+f],[r,t-f],[r-f,t]],n,tag)
   }
   hoop(mat,p,a,r,inner,l,b=.007,n=detail(r)){
-    if(this.hidden)return this
     const f=this.round(p)
     if(this.lite){n=Math.min(n,coarse(r*f.grow));b=0}
     return f.at(p).add(mat,orient(smoothShade(annularPrism(radial(r,n),radial(inner,n),-l/2,l/2,Math.min((r-inner)*.3,l*.3,b),1),n<12?22:33),a),'race')
@@ -181,7 +177,6 @@ export class Forge{
     return f.at(mix(p,q,.5),rot).disk(mat,O,'z',r,len,b,n,'shaft')
   }
   hose(mat,pts,r=.035){
-    if(this.hidden)return this
     const f=this.round(pts[0]),path=new CatmullRomCurve3(pts.map(p=>V(f.from(this,p)))).getPoints(this.lite?pts.length+2:Math.max(12,4*pts.length)).map(v=>v.toArray())
     const m=tubeAlong(path,radial(r,this.lite?4:10),{up:[0,1,0]})
     return f.add(mat,smoothShade(m,50),'line')

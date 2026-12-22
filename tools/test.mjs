@@ -26,7 +26,7 @@ const frame=shot=>{
   if(kestrel&&presets[shot])return presets[shot]
   if(own.includes(shot))return {shot}
   const {target,span,...angle}=presets[shot]||{}
-  if(!presets[shot]||target)throw Error('No shot '+shot+' for '+id+'. Use one of '+own.join(', ')+', left, side, alt, top, bottom')
+  if(!presets[shot]||target||span)throw Error('No shot '+shot+' for '+id+'. Use one of '+own.join(', ')+', left, side, alt, top, bottom')
   return angle
 }
 try{
