@@ -1,0 +1,744 @@
+// The camera of the arena. It works like a broadcast crew: it keeps a ledger of who hurts whom,
+// picks the best picture of that, holds it for a while and then cuts. A shot only says where to
+// stand. Springs carry the camera there, and it is always aimed from where it really is.
+import * as T from 'three'
+import {cast} from '../combat/shapes.js'
+import {clearance} from './paths.js'
+
+const {sin,cos,tan,asin,atan,atan2,hypot,abs,min,max,exp,sqrt,sign,floor,round,PI}=Math
+const {clamp,lerp:mix,smoothstep}=T.MathUtils,deg=PI/180,TAU=PI*2
+const wrap=a=>atan2(sin(a),cos(a))
+const WALL=83,TOP=74,FLOOR=1.4           // where the camera may be
+const NARROW=28,WIDE=50                  // the lenses, in degrees across the short side
+const SLOW=.25,REST=8,IDLE=6             // speed of a knockout, seconds between two, seconds until the director takes back
+const HARD=2.4                           // a view that costs more than this is no good
+
+const FIXED=new Set(['sweep','meet','low'])  // shots that do not travel with their fighters
+const FAR={rays:1},FRESH={wide:1.3,ahead:1.2} // how closely to look, see seen()
+
+// max: longest hold in seconds. fov: the lens. glide and turn: how heavy the camera is.
+const SHOTS={
+  wide:{max:7,fov:44,glide:1.2,turn:1.6,drift:.05},
+  duel:{max:10,fov:36,glide:.6,turn:1,drift:.03},
+  follow:{max:9,fov:42,glide:.4,turn:.8,drift:0},
+  low:{max:6.5,fov:46,glide:.8,turn:1,drift:0},
+  down:{max:3,fov:36,glide:.7,turn:1,drift:.1},
+  hero:{max:Infinity,fov:36,glide:.8,turn:1.2,drift:.12},
+  free:{max:Infinity,fov:42,glide:.3,turn:.18,drift:0},
+  chase:{max:Infinity,fov:45,glide:.2,turn:.42,drift:0},
+  sweep:{max:Infinity,fov:46,glide:.2,turn:1,drift:0},
+  meet:{max:Infinity,fov:40,glide:.5,turn:1,drift:.12}
+}
+
+// Critically damped, exact for any step. It trails a steadily moving goal by t seconds.
+class Spring{
+  constructor(){this.x=this.v=0}
+  set(x,v=0){this.x=x;this.v=v}
+  to(goal,t,dt){
+    const w=2/t,e=this.x-goal,k=(this.v+w*e)*dt,f=exp(-w*dt)
+    this.v=(this.v-w*k)*f;this.x=goal+(e+k)*f
+  }
+  turn(goal,t,dt){this.to(this.x+wrap(goal-this.x),t,dt)}
+}
+
+// Half width of a mech as seen from the side, and the radius that holds all of it.
+function build(mech){
+  let x=0,z=0,r=mech.chassis.radius
+  const add=(px,pz,hx,hz)=>{x=max(x,abs(px)+hx);z=max(z,abs(pz)+hz);r=max(r,hypot(px,pz)+hypot(hx,hz))}
+  for(const v of mech.hit)v.shape==='box'?add(v.at[0],v.at[2],v.half[0],v.half[2]):[v.a,v.b].forEach(p=>add(p[0],p[2],v.r*.7,v.r*.7))
+  return {w:max(mech.chassis.radius,(x+z)/2),r}
+}
+
+export function director({canvas}){
+  const camera=new T.PerspectiveCamera(SHOTS.wide.fov,1,.5,420),focus=new T.Vector3()
+  camera.rotation.order='YXZ'
+  const calm=matchMedia('(prefers-reduced-motion:reduce)')
+  let match=null,tracks=[],heat=null,shot=null,seed=1,aspect=1,span=60,pace=1,watch=null
+  let clock=0,followed=null,idle=0,beat=0,lately=[],wideAt=0,knock={age:Infinity,hold:0},trauma=0,shudder=0
+
+  // The rig: where the camera is, where it looks, how wide, and how far obstacles have pushed it.
+  const at={x:new Spring(),y:new Spring(),z:new Spring()},shove={x:new Spring(),y:new Spring(),z:new Spring()}
+  const yaw=new Spring(),pitch=new Spring(),lens=new Spring(),round_=new Spring(),rise=new Spring()
+  const goal={at:new T.Vector3(),lead:new T.Vector3(),yaw:0,pitch:0,lens:.4}
+  const view={yaw:0,pitch:0,need:0},spot=new T.Vector3(),ray=new T.Vector3(),mark=new T.Vector3(),centre=new T.Vector3(),trial=new T.Vector3(),way=new T.Vector3()
+
+  const random=()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
+  // Half tangents of a lens. A tall screen may open further, because its width is what runs out.
+  const stretch=()=>aspect<1?min(1.3,1/aspect):1
+  const half=fov=>tan(fov*deg/2)*stretch()
+  const living=()=>tracks.filter(t=>t.f.alive)
+  const foes=(a,b)=>a.f.team!==b.f.team
+  const flat=(a,b)=>hypot(a.at.x-b.at.x,a.at.z-b.at.z)
+  const bearing=(a,b)=>atan2(b.at.x-a.at.x,b.at.z-a.at.z)
+  const apart=(a,b)=>flat(a,b)-a.w-b.w
+
+  // ---- What can be seen ----
+  function blocked(from,to,self,wide){
+    ray.copy(to).sub(from)
+    for(const s of match.battle.solids)if(cast(from,ray,s,wide,1)<1)return true
+    for(const t of tracks)if(t!==self&&cast(from,ray,t.body,0,1)<1)return true
+    return false
+  }
+  // Share of a fighter that shows from a point. A new shot asks for more: a wider gap to look
+  // through, and a view of where the fighter will be a second from now.
+  function seen(from,t,{rays=3,wide=.2,ahead=0}={}){
+    let n=0
+    for(let i=0;i<rays;i++){
+      mark.copy(t.at);mark.y+=t.top*(rays===1?.7:.3+.3*i)
+      if(i===1&&ahead)mark.addScaledVector(t.vel,ahead)
+      if(!blocked(from,mark,t,wide))n++
+    }
+    return n/rays
+  }
+  // Where to point from `from` to centre the cast, and the half tangent that holds all of it.
+  function gaze(from,actors){
+    centre.set(0,0,0)
+    for(const {t,low} of actors){centre.add(t.at);centre.y+=t.top*(1+low)/2}
+    centre.divideScalar(actors.length).sub(from)
+    view.yaw=atan2(centre.x,centre.z);view.pitch=atan2(centre.y,hypot(centre.x,centre.z))
+    for(let pass=0;pass<3;pass++){
+      const sy=sin(view.yaw),cy=cos(view.yaw),sp=sin(view.pitch),cp=cos(view.pitch)
+      let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+      for(const {t,low} of actors)for(const k of [low,1]){
+        const dx=t.at.x-from.x,dy=t.at.y+t.top*k-from.y,dz=t.at.z-from.z
+        const f=dx*sy+dz*cy,z=max(1.5,f*cp+dy*sp),x=(dz*sy-dx*cy)/z,y=(dy*cp-f*sp)/z
+        x0=min(x0,x-t.w/z);x1=max(x1,x+t.w/z);y0=min(y0,y);y1=max(y1,y)
+      }
+      view.need=max((y1-y0)/2/.8,(x1-x0)/2/aspect/.88)
+      if(pass<2){view.yaw-=atan((x0+x1)/2);view.pitch=clamp(view.pitch+atan((y0+y1)/2),-1.45,1.2)}
+    }
+    return view
+  }
+
+  // ---- Where to stand ----
+  // Where a camera with this heading and lens must be to hold the cast.
+  function stand(s,turn,el,to){
+    const tv=half(s.fov),th=tv*aspect*.88,sy=sin(turn),cy=cos(turn),sp=sin(-el),cp=cos(el)
+    centre.set(0,0,0)
+    for(const {t} of s.cast)centre.add(t.at)
+    centre.divideScalar(s.cast.length)
+    let ax=-Infinity,bx=Infinity,ay=-Infinity,by=Infinity,near=-Infinity
+    for(const {t,low} of s.cast)for(const k of [low,1]){
+      const dx=t.at.x-centre.x,dy=t.at.y+t.top*k-centre.y,dz=t.at.z-centre.z
+      const f=dx*sy+dz*cy,z=f*cp+dy*sp,x=dz*sy-dx*cy,y=dy*cp-f*sp
+      ax=max(ax,x+t.w-z*th);bx=min(bx,x-t.w+z*th)
+      ay=max(ay,y-z*tv*.8);by=min(by,y+z*tv*.8)
+      near=max(near,t.top*1.15+t.w+3-z)
+    }
+    const d=max((ax-bx)/2/th,(ay-by)/2/tv/.8,near),x=(ax+bx)/2,y=(ay+by)/2
+    to.set(-cy*x-sy*sp*y-sy*cp*d,cp*y-sp*d,sy*x-cy*sp*y-cy*cp*d).add(centre)
+  }
+  function place(s,turn,el,to){
+    if(s.reach){
+      centre.set(0,0,0)
+      for(const t of s.hold){centre.add(t.at);centre.y+=t.top*.58}
+      centre.divideScalar(s.hold.length)
+      const d=s.reach*s.zoom
+      to.set(centre.x-sin(turn)*cos(el)*d,centre.y+sin(el)*d,centre.z-cos(turn)*cos(el)*d)
+    }else stand(s,turn,el,to)
+    // Short of room before the wall it goes up instead.
+    const dx=to.x-centre.x,dz=to.z-centre.z,far=hypot(dx,dz)
+    if(far>.01){
+      const ux=dx/far,uz=dz/far,along=centre.x*ux+centre.z*uz,off=centre.x**2+centre.z**2-along*along
+      const room=max(1,sqrt(max(0,WALL*WALL-off))-along)
+      if(room<far){
+        to.y=centre.y+sqrt(max(0,(to.y-centre.y)**2+far*far-room*room))
+        to.x=centre.x+ux*room;to.z=centre.z+uz*room
+      }
+    }
+    to.y=clamp(to.y,FLOOR,TOP)
+  }
+  // Move a point out of the scenery and the mechs, and keep it over the floor and inside the wall.
+  // The rig follows a roomy version that looks ahead, so that the strict one hardly ever has to act.
+  function free(p,room,ahead){
+    for(let pass=0;pass<3;pass++){
+      for(const s of match.battle.solids){
+        const up=s.height+.8+room-p.y,gap=.9+room-clearance(s,p.x,p.z)
+        if(up<=0||gap<=0)continue
+        if(up<gap){p.y+=up;continue}
+        const e=.05,nx=clearance(s,p.x+e,p.z)-clearance(s,p.x-e,p.z),nz=clearance(s,p.x,p.z+e)-clearance(s,p.x,p.z-e),n=hypot(nx,nz)||1
+        p.x+=nx/n*gap;p.z+=nz/n*gap
+      }
+      for(const t of tracks){
+        const up=t.at.y+t.top+.8+room-p.y,dx=p.x-t.at.x-t.vel.x*ahead,dz=p.z-t.at.z-t.vel.z*ahead,d=hypot(dx,dz)||1e-3,gap=t.r+.8+room-d
+        if(up<=0||gap<=0||p.y<t.at.y-1.5)continue
+        // With the wall behind it there is only one way left, over the top.
+        if(up<gap||hypot(p.x+dx/d*gap,p.z+dz/d*gap)>WALL)p.y+=up
+        else{p.x+=dx/d*gap;p.z+=dz/d*gap}
+      }
+      const r=hypot(p.x,p.z)
+      if(r>WALL){p.x*=WALL/r;p.z*=WALL/r}
+      p.y=clamp(p.y,FLOOR,TOP)
+    }
+    return p
+  }
+  // The speed at which a shot takes the camera along.
+  function tow(s,to){
+    to.set(0,0,0)
+    if(!FIXED.has(s.kind))for(const t of s.hold)to.addScaledVector(t.vel,1/s.hold.length)
+    return to
+  }
+  // How bad a place is for a shot, now and in the next second. Under 1 is a good one.
+  function judge(s,p){
+    let cost=0
+    const wide=s.kind==='wide',limit=half(WIDE),{x:vx,z:vz}=tow(s,way)
+    for(const o of match.battle.solids){
+      const gap=min(clearance(o,p.x,p.z),clearance(o,p.x+vx,p.z+vz))
+      if(p.y<o.height+1.5&&gap<3)cost+=gap<1.3?4:1.2*(3-gap)/1.7
+    }
+    for(const t of tracks){
+      const x=p.x-t.at.x,z=p.z-t.at.z,ux=t.vel.x-vx,uz=t.vel.z-vz,k=clamp((x*ux+z*uz)/max(.1,ux*ux+uz*uz),0,1.2)
+      const gap=hypot(x-ux*k,z-uz*k)-t.r
+      if(p.y<t.at.y+t.top+2&&p.y>t.at.y-2&&gap<6)cost+=gap<1.5?4:1.4*(6-gap)/4.5
+    }
+    const {need}=gaze(p,s.cast)
+    cost+=5*max(0,need/limit-1)
+    s.cast.forEach(({t},i)=>{
+      cost+=(wide?3/s.cast.length:i?1.6:2.4)*(1-seen(p,t,wide?FAR:FRESH))
+      const size=t.top/p.distanceTo(t.at)/2/clamp(need,half(s.fov),limit)
+      cost+=wide?0:2*max(0,(i?.16:.26)-size)
+    })
+    // Two pictures of the same mech from nearly the same place look like a mistake.
+    if(shot&&shot!==s&&s.main&&s.main===shot.main&&abs(wrap(view.yaw-yaw.x))<.5)cost+=.7
+    return cost
+  }
+  function consider(s,turn,el,extra){
+    if(extra>=s.cost)return false
+    place(s,turn,el,trial)
+    const cost=extra+judge(s,trial),better=cost<s.cost
+    if(better)Object.assign(s,{cost,turn,el})
+    return better
+  }
+  function fix(s,extra){
+    if(extra>=s.cost)return
+    const cost=extra+judge(s,trial)
+    if(cost<s.cost){s.cost=cost;s.fixed.copy(trial)}
+  }
+  // How far to step aside from the line between two mechs to see the far one past the near one.
+  const shoulder=({main:a,other:b,reach})=>{
+    const range=max(6,flat(a,b))
+    return min(44*deg,asin(min(1,(a.w/reach+b.w/(reach+range))*(reach+range)/range)))
+  }
+  const lift=s=>(16+11*exp(-max(0,apart(s.main,s.other))/14))*deg
+  const FIND={
+    // Past two neighbours of the line-up with nothing in the way, and big ones for choice.
+    sweep(s){
+      const row=living().map(t=>({t,a:atan2(t.at.x,t.at.z)})).sort((p,q)=>p.a-q.a),n=row.length
+      row.forEach((p,i)=>{
+        for(const way of [1,-1]){
+          const q=row[(i+way+n)%n],arc=((q.a-p.a)*way+TAU)%TAU,from=p.a-way*.42,trip={main:p.t,other:q.t,from,to:from+way*arc}
+          let cost=2*abs(arc-.7)-(p.t.h+q.t.h)*.02
+          for(let k=0;k<=1;k+=.2){along(trip,k,trial);cost+=1-seen(trial,k<.4?p.t:q.t,{wide:3.4})}
+          if(cost<s.cost)Object.assign(s,trip,{cost})
+        }
+      })
+      s.cast=[{t:s.main,low:0},{t:s.other,low:0}]
+    },
+    wide(s){
+      const start=random()*TAU
+      for(let i=0;i<16;i++)for(const el of [26,38])consider(s,start+i*TAU/16,el*deg,(el-26)*.012)
+    },
+    duel(s){
+      // Stay on one side of the line between them for as long as the pictures follow each other.
+      const line=bearing(s.main,s.other)
+      let sides=[1,-1]
+      if(shot?.kind==='duel'){
+        const shared=[s.main,s.other].find(t=>t===shot.main||t===shot.other)
+        if(shared){
+          const foe=shared===shot.main?shot.other:shot.main,now=sign(sin(yaw.x-bearing(shared,foe)))||1
+          sides=[shared===s.main?now:-now]
+        }
+      }
+      // Far apart, the view over a shoulder shows both of them large, and the fire that goes across.
+      const long=.8*smoothstep(apart(s.main,s.other),14,40)
+      for(const side of sides)for(const beta of [90,64,116,42,138,22,158])for(const el of [6,13,23,36])
+        consider(Object.assign(s,{side}),line+side*beta*deg,el*deg,.12*random()+long*sin(beta*deg)+(el>13?.1+(el-13)*.02:0)+(s.style&&abs(beta-s.style)<30?.5:0))
+      s.side=sign(sin(s.turn-line));s.beta=abs(wrap(s.turn-line))
+    },
+    follow(s){
+      for(const side of [1,-1])for(const el of [0,10,22,36])
+        consider(s,bearing(s.main,s.other)+side*shoulder(s),lift(s)+el*deg,el*.012+.1*random())
+      s.side=sign(sin(s.turn-bearing(s.main,s.other)))
+    },
+    // A camera on the floor beside the way the mech is going.
+    low(s){
+      const {main}=s,{w,h}=main,speed=main.vel.length(),face=main.f.drive.yaw
+      const ahead=spot.copy(main.vel).multiplyScalar(2.2)
+      if(speed>.1)ahead.setLength(min(ahead.length(),26))
+      const px=main.at.x+ahead.x,pz=main.at.z+ahead.z,len=ahead.lengthSq()
+      const least=w/half(WIDE)/aspect/.8
+      for(let i=0;i<16;i++)for(const k of [1.25,1.8]){
+        const a=i*TAU/16,d=max(h*k,least*k/1.25)+w
+        trial.set(main.at.x+ahead.x*.6+sin(a)*d,1.7,main.at.z+ahead.z*.6+cos(a)*d)
+        if(hypot(trial.x,trial.z)>WALL)continue
+        const u=len?clamp(((trial.x-main.at.x)*ahead.x+(trial.z-main.at.z)*ahead.z)/len,0,1):0
+        const pass=hypot(trial.x-main.at.x-ahead.x*u,trial.z-main.at.z-ahead.z*u)-main.r
+        fix(s,(pass<5?3:0)+.45*(1-cos(atan2(trial.x-px,trial.z-pz)-face))+.15*random())
+      }
+    },
+    // Low in front of a fighter, before a duel.
+    meet(s){
+      const {main}=s,d=max(main.h*1.5,main.w/half(s.fov)/aspect/.8)+main.w
+      for(const a of [30,15,50,0,75,105])for(const side of [s.side,-s.side])for(const k of [1,.8,1.3]){
+        const turn=main.f.drive.yaw+side*a*deg
+        trial.set(main.at.x+sin(turn)*d*k,2.4,main.at.z+cos(turn)*d*k)
+        fix(s,abs(a-30)*.008+abs(k-1)+(side===s.side?0:.2))
+      }
+    },
+    down(s){
+      const start=random()*TAU,{reach}=s
+      let best=reach
+      for(const k of [1,.7])for(let i=0;i<16;i++)for(const el of [6,13,23,38,54]){
+        const turn=start+i*TAU/16
+        s.reach=reach*k
+        if(consider(s,turn,el*deg,(el>13?(el-13)*.035:0)+(1-k)+(s.other?.35*(1-cos(turn-bearing(s.main,s.other))):0)+.1*random()))best=s.reach
+      }
+      s.reach=best
+    },
+    hero(s){
+      const start=s.main.f.drive.yaw+PI
+      for(let i=0;i<16;i++)for(const el of [8,16,28,44])consider(s,start+i*TAU/16,el*deg,(el-8)*.02+.2*(1-cos(i*TAU/16)))
+    }
+  }
+
+  // ---- What is worth showing ----
+  const foeOf=(t,hands)=>{
+    const id=t.id===match.player?hands?.target:match.pilots[t.id]?.foe?.id
+    return tracks[id]
+  }
+  // How good a pair is to watch: blows both ways, closeness, and somebody who is about to fall.
+  function worth(a,b){
+    const n=tracks.length,ab=heat[a.id*n+b.id],ba=heat[b.id*n+a.id]
+    const weak=1-min(a.f.health,b.f.health),keen=(a.foe===b)+(b.foe===a)
+    return (2.4*(ab+ba)+2*min(ab,ba)+.4*exp(-max(0,apart(a,b))/16)+.12*keen)*(1+.8*weak*weak)
+  }
+  const suits={
+    duel:()=>1,
+    follow:(a,b)=>.4+.6*smoothstep(apart(a,b),6,24),
+    low:(a,b)=>.2+.3*smoothstep(a.h,9,18)+.25*(a.vel.length()>2)+.2*(apart(a,b)<10)
+  }
+  function plan(){
+    const all=living(),last=lately[0],before=lately[1]
+    const taste=kind=>(kind===last?.45:kind===before?.8:1)*mix(.75,1.25,random())
+    let best={score:-1}
+    const only=followed!==null?tracks[followed]:null
+    for(const a of all)for(const b of all){
+      if(a===b||!foes(a,b)||only&&a!==only)continue
+      // From the side of the one who does the shooting.
+      const value=worth(a,b),lead=heat[a.id*tracks.length+b.id]>heat[b.id*tracks.length+a.id]?1.2:1
+      for(const kind of ['duel','follow','low']){
+        const score=(value+.05)*lead*suits[kind](a,b)*taste(kind)*(shot?.main===a&&kind!=='duel'?.7:1)
+        if(score>best.score)best={score,value,kind,main:a,other:b}
+      }
+    }
+    // Come back to the whole field when nothing much happens, or after a long time.
+    const quiet=(.2+min(2.4,(clock-wideAt)/18))*(all.length>2?1:.8)*taste('wide')
+    if(!only&&(quiet>best.score||best.score<0))best={score:quiet,value:quiet,kind:'wide',main:null,other:null}
+    return best
+  }
+  const now=()=>!shot?.main||!shot.other?.f.alive||!shot.main.f.alive?.15:worth(shot.main,shot.other)*suits[shot.kind]?.(shot.main,shot.other)||.15
+
+  // ---- Shots ----
+  function make(kind,main=null,other=null,extra={}){
+    const spec=SHOTS[kind],s={kind,main,other,...spec,age:0,bad:0,cost:Infinity,turn:0,el:.3,zoom:1,push:0,fixed:new T.Vector3(),...extra}
+    s.max*=calm.matches?1.8:mix(.8,1,random())
+    s.cast=kind==='wide'?living().map(t=>({t,low:0})):kind==='duel'?[{t:main,low:.25},{t:other,low:0}]
+      :kind==='follow'||kind==='chase'?[{t:main,low:.2},...(other?[{t:other,low:0}]:[])]:[{t:main,low:0}]
+    const {h,w}=main||{h:0,w:0},broad=w/half(spec.fov)/aspect
+    if(kind==='follow')s.reach=max(h*1.9+w,broad/.5)
+    if(kind==='down')s.reach=max(h*2.4+w,broad/.55,18)
+    if(kind==='hero')s.reach=max(h*1.9+w,broad/.5)
+    if(kind==='chase')s.reach=max(h*1.75+w*1.3,broad/.58)
+    s.hold=s.reach?[main]:s.cast.map(c=>c.t)
+    return s
+  }
+  // Put a shot on air. A cut starts at rest in the new place, a swing lets the springs carry over.
+  function air(s,swing=false){
+    if(s.kind!==lately[0])lately=[s.kind,...lately].slice(0,2)
+    if(s.kind==='wide')wideAt=clock
+    if(!swing){round_.set(s.turn);rise.set(s.el)}
+    s.cut=!swing;s.take=(shot?.take??0)+1;shot=s
+  }
+  function cut(kind,main,other,extra){
+    const s=make(kind,main,other,extra)
+    FIND[kind]?.(s)
+    air(s)
+  }
+  // Take the best idea that also gives a clear view.
+  function next(){
+    const tries=[plan()],{main,other}=tries[0]
+    if(main)for(const kind of ['duel','follow','low'])if(kind!==tries[0].kind)tries.push({kind,main,other})
+    if(followed===null&&tries[0].kind!=='wide')tries.push({kind:'wide'})
+    let best=null
+    for(const {kind,main,other} of tries){
+      const s=make(kind,main,other,{style:shot?.kind==='duel'&&shot.main===main?shot.beta/deg:0})
+      FIND[kind](s)
+      if(!best||s.cost<best.cost)best=s
+      if(s.cost<HARD)break
+    }
+    air(best)
+  }
+  // Look for a better place near this one while the shot runs.
+  function shift(s){
+    const {turn,el}=s
+    s.cost=judge(s,camera.position)-.3
+    for(const da of [0,22,-22,45,-45,70,-70])for(const de of [0,12,24,38]){
+      const a=turn+da*deg,line=s.other&&s.kind==='duel'?bearing(s.main,s.other):null
+      if(line!==null&&sin(a-line)*s.side<.2)continue
+      consider(s,a,min(el+de*deg,62*deg),abs(da)*.006+de*.012)
+    }
+    if(s.kind==='duel')s.beta=abs(wrap(s.turn-bearing(s.main,s.other)))
+  }
+
+  // ---- What a shot asks of the rig ----
+  function ask(s,dt,hands){
+    const calmly=calm.matches?.35:1
+    tow(s,goal.lead).multiplyScalar(pace)
+    let fov=s.fov
+    if(s.kind==='sweep')return sweep(s)
+    if(s.kind==='chase')return chase(s,dt,hands)
+    if(s.kind==='low'||s.kind==='meet'){
+      // Fixed on the floor, creeping sideways a little.
+      const side=s.push*(s.kind==='meet'?1.6:.5)*calmly
+      goal.at.set(s.fixed.x+cos(yaw.x)*side,s.fixed.y,s.fixed.z-sin(yaw.x)*side)
+      gaze(goal.at,s.cast)
+      goal.lens=clamp(view.need*1.12,half(NARROW),half(WIDE))
+      s.push+=dt
+      return
+    }
+    if(s.kind==='duel'){
+      // Keep the angle to the line, but let the fighters circle a good way before the camera moves.
+      const line=bearing(s.main,s.other),beta=s.side*wrap(s.turn-line)
+      const want=clamp(beta,max(14*deg,s.beta-.5),min(166*deg,s.beta+.5))
+      s.turn+=clamp(s.side*(want-beta),-.6*dt,.6*dt)
+    }else if(s.kind==='follow'){
+      // Lead the turn by what the spring trails, or the target slips behind the back in front.
+      const {main:a,other:b}=s,x=b.at.x-a.at.x,z=b.at.z-a.at.z
+      const spin=clamp((z*(b.vel.x-a.vel.x)-x*(b.vel.z-a.vel.z))/max(80,x*x+z*z),-.7,.7)*pace
+      const line=bearing(a,b)+s.side*shoulder(s)+spin*s.turnTime
+      s.turn+=clamp(wrap(line-s.turn),-.9*dt,.9*dt)
+    }
+    s.turn+=s.drift*calmly*dt
+    if(s.kind==='down'||s.kind==='hero')s.zoom=max(.8,s.zoom-.03*calmly*dt)
+    if(s.cut){round_.set(s.turn);rise.set(s.el)}
+    else{round_.turn(s.turn,s.turnTime,dt);rise.to(s.el,s.turnTime,dt)}
+    place(s,round_.x,rise.x,goal.at)
+    goal.lens=half(fov)
+  }
+  // The line-up before a brawl: low along the inside of it, past one mech and on to the next.
+  function along(s,k,to){
+    const a=mix(s.from,s.to,k),inside=t=>hypot(t.at.x,t.at.z)-t.h*.9-t.w-4,r=mix(inside(s.main),inside(s.other),k)
+    to.set(sin(a)*r,mix(3.4,5,k),cos(a)*r)
+  }
+  function sweep(s){
+    const k=mix(s.age/s.length,smoothstep(s.age,0,s.length),.6)
+    along(s,k,goal.at)
+    gaze(goal.at,s.cast.slice(0,1));const {yaw:one,pitch:tilt}=view
+    gaze(goal.at,s.cast.slice(1))
+    const turn=smoothstep(k,.12,.62)
+    view.yaw=one+wrap(view.yaw-one)*turn;view.pitch=mix(tilt,view.pitch,turn);view.need=0
+    goal.lens=half(s.fov)
+  }
+  // Behind and above the player. The mech stays in the lower third and beside the line to its target.
+  function chase(s,dt,hands){
+    const {main}=s,{drive}=main.f,foe=tracks[hands?.target]
+    s.other=foe?.f.alive?foe:null
+    let line=drive.yaw,far=60
+    if(s.other){line=bearing(main,s.other);far=apart(main,s.other)}
+    if(s.cut)s.line=line
+    // Two mechs in contact turn round each other faster than anyone wants to look.
+    s.line=s.line+wrap(line-s.line)*(1-exp(-dt*mix(2.2,7,smoothstep(far,0,16))))
+    const intro=match.phase==='ready'&&!calm.matches?1-smoothstep(1-match.clock/match.rules.countdown,.05,1):0
+    // Step aside far enough to see the target past the mech. A tall screen looks over it instead.
+    const tall=aspect<1,near=exp(-max(0,far)/16),aside=s.other?shoulder(s)*mix(.9,.45,smoothstep(far,30,75)):9*deg
+    const turn=s.line+s.side*aside*(tall?.45:1)+look.turn+intro*2.7
+    let el=clamp(((tall?25:17)+9*near)*deg+look.el-intro*.16,-.02,1.25)
+    s.reach=max(main.h*1.75+main.w*1.3,main.w/half(s.fov)/aspect/.58)
+    s.zoom=look.zoom*mix(1,.82,intro);s.loose=max(intro,min(1,hypot(look.turn,look.el)/.5))
+    s.cast.length=1
+    // Rise over whatever stands between the camera and the mech.
+    if(!look.held)for(let up=0;up<5;up++){
+      place(s,turn,el+up*11*deg,trial)
+      mark.copy(main.at);mark.y+=main.top*.8;ray.copy(trial).sub(mark)
+      if(up<4&&match.battle.solids.some(o=>cast(mark,ray,o,1,1)<1))continue
+      el+=up*11*deg;break
+    }
+    if(s.cut){round_.set(turn);rise.set(el)}
+    else{round_.turn(turn,look.held?.12:.36,dt);rise.to(el,look.held?.12:.45,dt)}
+    place(s,round_.x,rise.x,goal.at)
+    goal.lens=half(s.fov+4*drive.boost)
+  }
+  // Point the chase camera: the mech low in the frame, the target above and beside it.
+  function compose(s,from){
+    const {main,other}=s,tv=lens.x,dx=main.at.x-from.x,dz=main.at.z-from.z,d=hypot(dx,dz)
+    const own=atan2(main.at.y+main.top*.5-from.y,d),low=aspect<1?.2:.32
+    view.yaw=atan2(dx,dz);view.pitch=own+atan(low*tv);view.need=0
+    if(!other)return
+    const ex=other.at.x-from.x,ez=other.at.z-from.z,e=hypot(ex,ez),free=1-s.loose
+    const top=atan2(other.at.y+other.top-from.y,e)
+    view.yaw+=clamp(wrap(atan2(ex,ez)-view.yaw)*.58,-atan(tv*aspect*.55),atan(tv*aspect*.55))*free
+    view.pitch=max(view.pitch,min(top-atan(tv*.72),own+atan(.62*tv))*free+view.pitch*(1-free))
+  }
+
+  // ---- Hands on ----
+  const look={turn:0,el:0,zoom:1,held:false,back:[new Spring(),new Spring()]},drag={x:0,y:0,zoom:1},fingers=new Map()
+  let seenAt=-Infinity,travel=0
+  // The inspector and the pilot page share this canvas, so only listen while the arena is drawing.
+  const live=()=>performance.now()-seenAt<2000
+  const spread=()=>{const [a,b]=fingers.values();return b?hypot(a.x-b.x,a.y-b.y):0}
+  canvas.addEventListener('pointerdown',e=>{
+    if(!live())return
+    if(!fingers.size)travel=0
+    canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  })
+  canvas.addEventListener('pointermove',e=>{
+    const p=fingers.get(e.pointerId)
+    if(!p)return
+    const dx=e.clientX-p.x,dy=e.clientY-p.y,before=spread()
+    p.x=e.clientX;p.y=e.clientY
+    if(before){drag.zoom*=clamp(before/max(1,spread()),.5,2);travel=99;return}
+    travel+=hypot(dx,dy)
+    if(travel>6){drag.x+=dx;drag.y+=dy}
+  })
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>fingers.delete(e.pointerId))
+  canvas.addEventListener('wheel',e=>{
+    if(!live())return
+    e.preventDefault();drag.zoom*=exp(clamp(e.deltaY,-240,240)*.001)
+  },{passive:false})
+  function handle(dt,playing){
+    if(performance.now()-seenAt>2000)Object.assign(drag,{x:0,y:0,zoom:1})
+    seenAt=performance.now()
+    const turn=-drag.x*3.2/innerHeight,el=drag.y*1.8/innerHeight,{zoom}=drag
+    const moved=turn!==0||el!==0||zoom!==1,held=moved||fingers.size>0&&travel>6
+    Object.assign(drag,{x:0,y:0,zoom:1})
+    idle=held?0:idle+dt
+    look.held=held
+    if(playing){
+      look.zoom=clamp(look.zoom*zoom,.6,1.8);look.turn=wrap(look.turn+turn);look.el=clamp(look.el+el,-.5,1)
+      if(idle<1.2){look.back[0].set(look.turn);look.back[1].set(look.el);return}
+      look.back[0].to(0,.6,dt);look.back[1].to(0,.6,dt)
+      look.turn=look.back[0].x;look.el=look.back[1].x
+      return
+    }
+    if(!moved)return
+    if(shot.kind!=='free'){
+      // Take the camera from where it is and hold what it was showing.
+      const s=make('free',shot.main||living()[0]),of=followed!==null?[tracks[followed]]:shot.cast.map(c=>c.t)
+      s.cast=of.map(t=>({t,low:0}));s.hold=of
+      centre.set(0,0,0)
+      for(const t of of){centre.add(t.at);centre.y+=t.top*.58}
+      ray.copy(camera.position).sub(centre.divideScalar(of.length))
+      s.reach=ray.length();s.turn=atan2(-ray.x,-ray.z);s.el=asin(ray.y/s.reach)
+      air(s);s.cut=false;round_.set(s.turn);rise.set(s.el)
+    }
+    shot.turn+=turn;shot.el=clamp(shot.el+el,.02,1.4)
+    shot.reach=clamp(shot.reach*zoom,max(...shot.cast.map(c=>c.t.h*1.1+c.t.w)),115)
+  }
+
+  // ---- The running order ----
+  function opening(){
+    const all=living(),u=1-match.clock/match.rules.countdown,length=match.rules.countdown
+    if(calm.matches){if(!shot)cut('wide');return}
+    if(all.length===2){
+      const stage=u<.36?0:u<.72?1:2
+      if(shot&&shot.stage===stage)return
+      if(stage===2){cut('wide');shot.stage=stage;return}
+      cut('meet',all[stage],null,{stage,side:stage?-1:1})
+      return
+    }
+    if(!shot){
+      const s=make('sweep',null,null,{length:length*.68})
+      FIND.sweep(s);air(s)
+    }else if(shot.kind==='sweep'&&u>.68)cut('wide')
+  }
+  function run(dt,hands){
+    const player=tracks[match.player],{phase}=match,over=phase==='over'
+    if(player?.f.alive&&!over){
+      if(shot?.kind!=='chase'||shot.main!==player)air(make('chase',player,null,{side:1}))
+      return
+    }
+    if(phase==='ready'){opening();return}
+    if(shot.kind==='free'){
+      if(followed===null&&idle>IDLE)over?finale():next()
+      return
+    }
+    if(over){
+      if(shot.kind!=='hero'&&(shot.kind!=='down'||shot.age>knock.hold+1.8))finale()
+      return
+    }
+    if((beat-=dt)>0)return
+    beat=.25
+    watchful()
+    const least=calm.matches?8:4,only=followed!==null
+    if(shot.kind==='down'){
+      if(shot.age>(knock.age<4?3.6:2.6)||shot.bad>.4&&shot.age>2)next()
+      return
+    }
+    if(shot.age>shot.max||shot.bad>1.5&&shot.age>2.5||shot.main&&!shot.main.f.alive&&shot.age>2)return next()
+    if(shot.age<least||only&&shot.main!==tracks[followed])return
+    const idea=plan()
+    if(idea.kind!==shot.kind&&idea.score>now()*1.8+.3)next()
+  }
+  // Is the picture still good? Move a little when something gets in the way.
+  function watchful(){
+    const s=shot,p=camera.position
+    // Will the camera meet anything within the next second?
+    trial.set(p.x+at.x.v*.8,p.y+at.y.v*.8,p.z+at.z.v*.8)
+    let hidden=match.battle.solids.some(o=>trial.y<o.height+.5&&clearance(o,trial.x,trial.z)<.8)||tracks.some(t=>{
+      const x=t.at.x+t.vel.x*.8-trial.x,z=t.at.z+t.vel.z*.8-trial.z
+      return trial.y<t.at.y+t.top&&trial.y>t.at.y-1&&hypot(x,z)<t.r+.6
+    })?1:0
+    if(s.main){
+      hidden=max(hidden,1-seen(p,s.main))
+      if(s.other&&(s.kind==='duel'||s.kind==='follow'))hidden=max(hidden,.8*(1-seen(p,s.other)))
+      if(s.kind==='low'){
+        const d=flat(s.main,{at:p})
+        if(d>s.main.h*5+20||d<s.main.r+4)hidden=1
+      }
+    }
+    s.bad=hidden>.5?s.bad+.25:0
+    if(hidden>.5&&FIND[s.kind]&&s.kind!=='low'&&s.age-(s.shifted??-1)>.7){s.shifted=s.age;shift(s)}
+  }
+  function finale(){
+    const best=tracks[followed??match.standings[0]]
+    if(best?.f.alive)cut('hero',best)
+    else if(shot.kind!=='hero')cut('hero',tracks[match.fallen.at(-1)]??tracks[0])
+  }
+  function knockout(e){
+    const victim=tracks[e.who],by=tracks[e.by]??null,last=match.phase==='over'
+    const playing=match.player>=0&&match.battle.fighters[match.player].alive&&!last,mine=e.by===match.player&&playing
+    const ours=followed===null||e.who===followed
+    if(e.who===followed)followed=null
+    if(!calm.matches&&(last||mine||e.who===match.player||!playing&&ours&&knock.age>REST))knock={age:0,hold:last?3:mine?.5:1.4}
+    if(playing||!ours||shot?.kind==='free'&&idle<IDLE)return
+    if(shot?.age<(shot.kind==='down'?2:1.2)&&!last)return
+    // A victim that is already well in the picture gets a swing, everybody else a cut.
+    const s=make('down',victim,by),near=camera.position.distanceTo(victim.at)
+    ray.copy(victim.at).setY(victim.at.y+victim.top*.5).sub(camera.position)
+    const off=abs(wrap(atan2(ray.x,ray.z)-yaw.x)),big=victim.h/near/2/lens.x
+    if(shot&&off<.35&&big>.2&&near<s.reach*1.7&&seen(camera.position,victim)>.6){
+      s.turn=round_.x=atan2(ray.x,ray.z);s.el=clamp(-atan2(ray.y,hypot(ray.x,ray.z)),6*deg,.7);rise.x=s.el
+      air(s,true)
+    }else{FIND.down(s);air(s)}
+  }
+
+  // ---- Shake ----
+  function jolt(at,power,reach){
+    const d=hypot(camera.position.x-at[0],camera.position.y-at[1],camera.position.z-at[2])
+    if(d<reach)trauma=min(1,max(trauma,.5*trauma+power*(1-d/reach)))
+  }
+  const JOLTS={
+    impact:e=>e.splash&&jolt(e.at,min(.9,.25+e.splash*.07),26+e.splash*5),
+    hit:e=>e.damage>16&&jolt(e.at,min(.8,e.damage/110),55),
+    zone:e=>jolt(e.at,.6,60),
+    down:e=>jolt(e.at,1,110),
+    land:e=>jolt(e.at,min(.6,.16*tracks[e.who].f.mech.chassis.mass),45),
+    step:e=>{const {mass}=tracks[e.who].f.mech.chassis;if(mass>1.2)jolt(e.at,min(.34,.11*mass),tracks[e.who].h*2.4)}
+  }
+  const noise=(t,k)=>.6*sin(t*(17.3+k*3.1)+k*9)+.4*sin(t*(29.7+k*2.3)+k*4)
+
+  // Move the rig: a heavy spring, and a second one for whatever pushes it aside. Returns how far
+  // the strict limits had to move the camera on top of that.
+  function carry(s,dt,hands){
+    s.turnTime=s.kind==='free'&&idle<.3?.14:SHOTS[s.kind].turn
+    ask(s,dt,hands)
+    for(const c of ['x','y','z'])s.cut?at[c].set(goal.at[c],goal.lead[c]):at[c].to(goal.at[c]+goal.lead[c]*s.glide,s.glide,dt)
+    spot.set(at.x.x,at.y.x,at.z.x);ray.set(at.x.v,at.y.v,at.z.v).multiplyScalar(s.cut?0:.35).add(spot)
+    free(trial.copy(ray),1.4,.35)
+    for(const c of ['x','y','z']){
+      const push=trial[c]-ray[c]
+      s.cut?shove[c].set(push):shove[c].to(push,.25,dt)
+      spot[c]+=shove[c].x
+    }
+    free(camera.position.copy(spot),0,0)
+    return spot.distanceTo(camera.position)
+  }
+  function update(dt,m,hands){
+    clock+=dt;aspect=innerWidth/innerHeight
+    const k=dt*pace
+    for(const t of tracks){
+      const {drive,alive}=t.f
+      t.lift.to(drive.altitude,.25,max(k,1e-5));t.at.set(drive.pos.x,t.lift.x,drive.pos.z)
+      t.vel.lerp(ray.set(drive.vel.x,0,drive.vel.z),1-exp(-k*6))
+      if(!alive)t.sunk=min(1,t.sunk+k*.8)
+      t.r=mix(t.full,max(t.full,t.h*.7),t.sunk);t.w=mix(t.slim,max(t.slim,t.h*.5),t.sunk);t.top=t.h*mix(1,.62,t.sunk)
+      t.foe=alive?foeOf(t,hands):null
+      t.body.r=t.slim*.7;t.body.a.copy(t.at).y+=t.body.r;t.body.b.copy(t.at).y+=max(t.body.r+.1,t.top-t.body.r)
+    }
+    const fade=exp(-k/4)
+    for(let i=0;i<heat.length;i++)heat[i]*=fade
+    knock.age+=dt
+    pace=knock.age<knock.hold?SLOW:mix(SLOW,1,smoothstep(knock.age,knock.hold,knock.hold+.7))
+
+    const playing=match.player>=0&&tracks[match.player].f.alive&&match.phase!=='over'
+    if(shot)handle(dt,playing)
+    run(dt,hands)
+    shot.age+=dt
+    // Something hit the camera: a cut hides that better than a jump.
+    if(carry(shot,dt,hands)>.5&&shot.age>1.2&&FIND[shot.kind]){
+      shot.kind==='down'||shot.kind==='hero'?cut(shot.kind,shot.main,shot.other,{age:shot.age}):next()
+      carry(shot,dt,hands)
+    }
+    const s=shot,{cut:fresh}=s
+    // Aim from there. The lens opens when the cast no longer fits.
+    if(fresh)lens.set(goal.lens)
+    if(s.kind==='chase')compose(s,camera.position)
+    else if(s.kind!=='sweep')gaze(camera.position,s.cast)
+    const open=clamp(max(goal.lens,view.need),half(NARROW),half(WIDE)),aim=s.kind==='chase'?.16:s.kind==='sweep'?.1:.28
+    if(fresh){lens.set(open);yaw.set(view.yaw);pitch.set(view.pitch)}
+    else{lens.to(open,.6,dt);yaw.turn(view.yaw,aim,dt);pitch.to(view.pitch,aim,dt)}
+    s.cut=false
+    camera.fov=2*atan(lens.x)/deg
+
+    trauma*=exp(-dt*3.4);shudder+=dt*mix(.45,1,pace)
+    const shake=calm.matches?0:trauma*lens.x
+    camera.rotation.set(pitch.x+noise(shudder,1)*shake*.022,yaw.x+PI+noise(shudder,2)*shake*.018,noise(shudder,3)*shake*.012)
+    camera.position.y+=noise(shudder,4)*shake*.25
+    shade(s)
+    watch=followed??(playing?match.player:s.kind==='duel'||s.kind==='follow'?s.main.id:null)
+  }
+  // Which part of the floor needs sharp shadows. It moves in steps, so that the shadows do not crawl.
+  function shade(s){
+    const actors=s.kind==='sweep'?living():s.kind==='chase'&&s.other?[s.main,s.other]:s.cast.map(c=>c.t)
+    centre.set(0,0,0)
+    for(const t of actors)centre.add(t.at)
+    centre.divideScalar(actors.length).setY(0)
+    let need=0
+    for(const t of actors)need=max(need,flat(t,{at:centre})+t.h*1.3+4)
+    need=max(need,min(60,hypot(camera.position.x-centre.x,camera.position.z-centre.z)*.8))
+    const size=[34,48,66,88].find(n=>n>=need)??88
+    if(size>span||size<span*.6)span=size
+    if(hypot(centre.x-focus.x,centre.z-focus.z)>5)focus.set(round(centre.x/4)*4,0,round(centre.z/4)*4)
+  }
+  return {camera,focus,update,
+    get span(){return span},get pace(){return pace},get watch(){return watch},
+    // What is on air, for the tests and the development page.
+    get shot(){return shot&&{kind:shot.kind,main:shot.main?.id??null,other:shot.other?.id??null,age:shot.age,take:shot.take,cast:shot.cast.map(c=>c.t.id)}},
+    reset(m){
+      match=m;seed=m.seed>>>0;for(let i=0;i<4;i++)random()
+      tracks=m.battle.fighters.map(f=>{
+        const {w,r}=build(f.mech),t={f,id:f.id,h:f.mech.height,slim:w,w,full:r,r,top:f.mech.height,sunk:0,at:f.drive.pos.clone(),vel:new T.Vector3(),lift:new Spring(),foe:null}
+        t.lift.set(f.drive.altitude);t.at.y=t.lift.x
+        t.body={shape:'capsule',a:t.at.clone(),b:t.at.clone(),r:w*.7}
+        return t
+      })
+      heat=new Float32Array(tracks.length**2)
+      shot=null;followed=null;lately=[];idle=IDLE;beat=0;wideAt=clock;knock={age:Infinity,hold:0};trauma=0;pace=1;watch=null
+      Object.assign(look,{turn:0,el:0,zoom:1,held:false})
+      update(0,m)
+    },
+    event(e){
+      if(e.type==='hit'&&e.by!==e.who){
+        const core=Object.values(tracks[e.who].f.zones).find(z=>z.vital)
+        heat[e.by*tracks.length+e.who]+=e.damage/core.max
+      }else if(e.type==='zone'&&e.by!==e.who)heat[e.by*tracks.length+e.who]+=.3
+      else if(e.type==='fire'&&tracks[e.who].foe)heat[e.who*tracks.length+tracks[e.who].foe.id]+=.02
+      if(!calm.matches)JOLTS[e.type]?.(e)
+      if(e.type==='down')knockout(e)
+    },
+    follow(id){
+      followed=id!==null&&tracks[id]?.f.alive?id:null
+      if(match?.phase==='fight'||match?.phase==='overtime')if(!(tracks[match.player]?.f.alive))next()
+    }
+  }
+}

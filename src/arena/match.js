@@ -101,8 +101,9 @@ export class Match{
     if(e.type==='hit'){
       if(own)return
       tally[e.who].taken+=e.damage;by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
-      const key=e.shot??e.field??e.by+e.weapon+e.time
-      if(!this.landed.has(key)){this.landed.add(key);by.landed++}
+      // A pool that burns was not aimed.
+      const key=e.shot??e.by+e.weapon+e.time
+      if(e.field===undefined&&!this.landed.has(key)){this.landed.add(key);by.landed++}
     }else if(e.type==='zone'&&!own)by.zones++
     else if(e.type==='down'){
       const mine=tally[e.who],{last}=mine
