@@ -122,6 +122,15 @@ A [Forge](../mech/forge.js) draws closed solids. The first argument is a finish 
 | `at(p,[x,y,z])`, `face(p,axis,sign)`, `flip(sign)` | A new frame: moved and turned, facing out along an axis, mirrored across x |
 | `round(p)` | A new frame that keeps its shape when the region stretches, held at `p`. Use it for an assembly such as a thruster: `f.round(p).at(p)` |
 
+[shell.js](../mech/shell.js) adds shapes for big slanted plates:
+
+| Call | Draws |
+| --- | --- |
+| `new Shell('y',[[t,outline],...])` | A lofted shell that knows its own faces. `.piece(f,finish)` draws it whole, `.stack(f,finishes,[cuts])` as separate plates with open joints, `.band(f,finish,t0,t1)` as a belt around it |
+| `shell.on(f,edge,t,u)` | A frame that lies on one face of the shell, for a panel, a vent or a mark. `shell.rivets(f,edge,t,[.2,.8])` puts bolts there |
+| `slab(f,finish,outline,{t,c})` | A thick plate with a deep chamfer and a dark shadow line behind it, facing +z |
+| `oct`, `mirrorX`, `fit` | Outlines: an octagon, a mirrored half, a scaled and shifted copy |
+
 Hubs, bolts, lenses, vents and marks face +z of the frame they are drawn in. Use `face` to put them on a side: `f.face([.95,0,0],'x').bolt(0,0,0)`.
 
 `f.joint('elbow.L')` is a joint's position in the current frame. `f.lite` is true when the fight version is being made. Forge already simplifies its own shapes then. Use `f.lite` to skip fittings that nobody can see from 25 m.
