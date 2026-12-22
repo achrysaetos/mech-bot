@@ -17,7 +17,7 @@ const root=s=>offset(LEAN.at,turned([s*1.16,1.62,-1.12],LEAN.turn))
 const [tilt,splay]=NOZZLE.turn,exhaust=turned([0,-Math.sin(tilt),-Math.cos(tilt)],[0,splay,0])
 
 const smgs=both((side,s)=>({['smg'+side]:{name:(s>0?'Left':'Right')+' submachine gun',kind:'shell',slot:'primary',mount:'gun'+side,
-  damage:2.2,burst:8,gap:.05,cooldown:.3,spread:.035,speed:170,range:42,heat:4,kick:.09}}))
+  damage:2.7,burst:8,gap:.05,cooldown:.3,spread:.035,speed:170,range:42,heat:4,kick:.09}}))
 const cells={kind:'missile',mount:['cellL','cellR'],range:60,homing:3,splash:1.2}
 
 export default biped({
@@ -76,8 +76,8 @@ export default biped({
   pilot:{range:[12,26]},
   weapons:{
     ...smgs,
-    micro:{...cells,name:'Micro missiles',slot:'secondary',damage:8,burst:6,gap:.07,cooldown:5,speed:45,spread:.12,heat:14},
-    swarm:{...cells,name:'Swarm',slot:'special',damage:5,burst:16,gap:.05,cooldown:11,speed:42,spread:.3,heat:32}
+    micro:{...cells,name:'Micro missiles',slot:'secondary',damage:10,burst:6,gap:.07,cooldown:5,speed:45,spread:.12,heat:14},
+    swarm:{...cells,name:'Swarm',slot:'special',damage:6,burst:16,gap:.05,cooldown:11,speed:42,spread:.3,heat:32}
   },
-  zones:{core:{hp:310},head:{hp:85},armL:{hp:150},armR:{hp:150},legL:{hp:150},legR:{hp:150},wings:{hp:130,sheds:true}}
+  zones:{core:{hp:340},head:{hp:90},armL:{hp:170},armR:{hp:170},legL:{hp:170},legR:{hp:170},wings:{hp:140,sheds:true}}
 })
