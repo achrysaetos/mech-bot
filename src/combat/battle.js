@@ -10,6 +10,8 @@ const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 const HOT=100,COOLED=40,WRECK=.5,PULSE=.25,CLEAR={t:Infinity,who:null,zone:null}
 // Count down without leaving a rounding residue that would cost an extra tick.
 const tock=(clock,dt)=>clock-dt>1e-6?clock-dt:0
+// Lower an arm from where it is. It gets there, where damp alone only comes closer.
+const lower=(cue,dt)=>Math.abs(cue)<1e-3?0:MathUtils.damp(cue,0,9,dt)
 
 // Turn a direction towards another by at most `most` radians.
 function steer(dir,want,most){
@@ -82,7 +84,7 @@ export class Battle{
     if(cues[recoil])cues[recoil]=Math.max(0,cues[recoil]-dt/spec.kick)
     if(spec.kind==='ram')return
     if(w.disabled||!f.alive||f.stun>0){
-      for(const cue of [strike,raise])if(cues[cue])cues[cue]=MathUtils.damp(cues[cue],0,9,dt)
+      for(const cue of [strike,raise])cues[cue]=lower(cues[cue],dt)
       if(['firing','active','recover'].includes(w.phase))w.clock=spec.cooldown
       if(w.phase!=='away')w.phase='ready'
       return
@@ -105,7 +107,7 @@ export class Battle{
       if(!w.left)w.phase=spec.returns?'away':'ready'
     }
     if(!swings)return
-    if(w.phase==='ready')cues[strike]=cues[raise]=MathUtils.damp(cues[raise],0,9,dt)
+    if(w.phase==='ready')cues[strike]=cues[raise]=lower(cues[raise],dt)
     else if(w.phase==='windup'){
       cues[strike]=-1+w.clock/spec.windup;cues[raise]=-cues[strike]
       if(w.clock)return
