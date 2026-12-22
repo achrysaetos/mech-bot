@@ -37,7 +37,7 @@ export function bank(f,s){
   for(const k of [-1,1]){clamp.pad('graphite',[k*1.44,-.01,0],.15,.38,1.0,.04,.016);clamp.face([k*1.515,0,0],'x',k).hub(O,.14,'mid',6)}
   for(const side of [rear,fore])pin(side,[[-1.36,.0],[-.5,.16],[.5,.16],[1.36,.0],[-.5,-.16],[.5,-.16]],0,.034)
   if(s>0)rear.code(0,0,0,.36,'armor','27');else rear.flip(-1).slash(-.2,0,0,.08,.3,'armor',4)
-  TUBES.forEach((t,i)=>{tube(stand(f,t),t.rise);fore.flip(s).code(s*(i-1)*1.0,0,0,.3,'armor',String(s>0?5-2*i:6-2*i))})
+  TUBES.forEach((t,i)=>{tube(stand(f,t),t.rise);fore.flip(s).code(s*(i-1)*1.0,0,0,.37,'armor',String(s>0?5-2*i:6-2*i))})
 }
 
 function tube(f,top){

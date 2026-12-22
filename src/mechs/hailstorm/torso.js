@@ -13,7 +13,7 @@ export function chest(f){
   const eye=keel.at([0,.14,0]);eye.border(G,hexagon(.36),-.05,.1,.075,.018);eye.plate('gap','z',hexagon(.31),-.06,.01,.004)
   for(let i=0;i<7;i++){
     const a=(i-1)*PI/3+PI/6,[x,y]=i?[.158*Math.cos(a),.158*Math.sin(a)]:[0,0],cell=eye.at([x,y,.01])
-    cell.border(F,hexagon(.088,PI/6),-.02,.045,.013,.004);cell.plate('lamp','z',hexagon(.066,PI/6),-.01,.014,.003)
+    cell.border(F,hexagon(.088,PI/6),-.02,.045,.013,.004);cell.at(O,[0,0,PI/6]).disk('lamp',[0,0,.002],'z',.066,.024,.003,6)
   }
   pin(keel,[[-.36,-.3],[.36,-.3],[0,-.86]],0,.03)
   for(const k of [-1,1]){
