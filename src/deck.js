@@ -41,7 +41,7 @@ function slab(){
   return map
 }
 
-function paint(){
+function paint(mark){
   const el=document.createElement('canvas');el.width=el.height=2048
   const c=el.getContext('2d')
   c.translate(1024,1024)
@@ -72,7 +72,7 @@ function paint(){
     line(-5,275,10,92,ochre)
     line(-2,386,4,16,chalk)
     c.save();c.translate(0,597);c.rotate(Math.PI)
-    c.textAlign='center';c.fillStyle=chalk;c.font='900 113px Arial';c.fillText('07',0,23)
+    c.textAlign='center';c.fillStyle=chalk;c.font='900 113px Arial';c.fillText(mark,0,23)
     c.font='bold 19px monospace';c.fillText('MOTION   TEST',0,51)
     for(let s of [-1,1]){
       line(s*102-4,-52,8,108,ochre)
@@ -85,18 +85,19 @@ function paint(){
   const tex=new T.CanvasTexture(el);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
   return tex
 }
-function label(){
+function label(mark){
   const el=document.createElement('canvas');el.width=768;el.height=512
   const ctx=el.getContext('2d')
   ctx.fillStyle='#25303b';ctx.fillRect(0,0,768,512)
-  ctx.textAlign='center';ctx.font='900 392px Arial';ctx.fillStyle='#8e9ba3';ctx.fillText('07',384,381)
+  ctx.textAlign='center';ctx.font='900 392px Arial';ctx.fillStyle='#8e9ba3';ctx.fillText(mark,384,381)
   ctx.fillStyle='#e39f49';ctx.fillRect(166,413,436,11)
   ctx.font='bold 32px monospace';ctx.fillStyle='#b0b5b3';ctx.fillText('D R I V E    H A L L',384,475)
   let t=new T.CanvasTexture(el);t.colorSpace=T.SRGBColorSpace
   return t
 }
 
-export function deck(scene){
+// `mark` is painted on the floor and the walls.
+export function deck(scene,mark='07'){
   const root=new T.Group(),hangar=new T.Group()
   const floor=(size,height,material,parent=hangar)=>{
     const p=new T.Mesh(new T.PlaneGeometry(size,size),material)
@@ -105,14 +106,14 @@ export function deck(scene){
   }
   const ground=floor(256,-.015,new T.MeshStandardMaterial({map:slab(),roughness:.67,metalness:.34,color:0xa3aab5}))
   ground.receiveShadow=true
-  const marks=floor(70,-.007,new T.MeshStandardMaterial({map:paint(),transparent:true,opacity:.52,depthWrite:false,roughness:.74,metalness:.12}))
+  const marks=floor(70,-.007,new T.MeshStandardMaterial({map:paint(mark),transparent:true,opacity:.52,depthWrite:false,roughness:.74,metalness:.12}))
   marks.receiveShadow=true;marks.renderOrder=1
   // Recessed bays and perimeter access catwalks. One instanced batch per finish.
   const flat=c=>new T.MeshLambertMaterial({color:c})
   const finish={hull:flat(0x333e4b),pier:flat(0x47505c),pit:flat(0x121c29),rail:flat(0x677381),
     black:flat(0x202937),yellow:flat(0xbc7536),lamp:new T.MeshBasicMaterial({color:new T.Color(1.95,2.78,3.4)}),
     diode:new T.MeshBasicMaterial({color:new T.Color(3.8,1.15,.18)}),
-    sign:new T.MeshBasicMaterial({map:label()})}
+    sign:new T.MeshBasicMaterial({map:label(mark)})}
   const batches={}
   const frame=new T.Object3D()
   for(let k=0;k<32;k++){

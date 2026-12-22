@@ -7,11 +7,14 @@ import {Battle} from './battle.js'
 
 const battle=new Battle({
   seed:7,
+  toughness:2,                                                  // multiplies all health. 1 by default
   arena:{radius:79,solids:[{at:[12,0],size:[6,9,6],yaw:.3},{at:[-20,8],r:2,height:14}]},
   fighters:[{mech:kestrel,team:0,at:[0,-30],yaw:0},{mech:other,team:1,at:[0,30],yaw:Math.PI}]
 })
 const events=battle.step([inputForFighter0,inputForFighter1])   // call 120 times per second
 ```
+
+`at` is `[x,z]` in metres, and yaw 0 faces +Z. Give every fighter its own `at`. A mech cannot stand on scenery and slides off it. `battle.arena.radius` can change during a fight.
 
 ## Inputs
 
@@ -21,11 +24,13 @@ One plain object per fighter and step. Leave out what is not pressed.
 | --- | --- |
 | `forward`, `side`, `steer` | -1 to 1. `side` and `steer` are positive to the mech's left |
 | `boost`, `jump` | true while held |
-| `aim` | World point `[x,y,z]` to point the weapons at, or null |
+| `aim` | World point `[x,y,z]` to point every weapon at, or null |
 | `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire |
 | `primary`, `secondary`, `special` | true while the trigger is held |
 
-These are the fields the pilot page already uses, with aiming and triggers added, so keyboard, touch and computer pilots look the same to a battle.
+The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
+
+The battle does not lead a target. A pilot aims ahead for the weapon it is about to fire. Aim a few metres off now and then, because a pilot that always hits `centre` never takes off a limb.
 
 ## Weapons
 
@@ -34,18 +39,36 @@ mounts:{muzzle:{part:'rifle',at:[0,0,5.5],dir:[0,0,1]}},
 weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',damage:38,cooldown:.85,speed:150,range:130}}
 ```
 
-`slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list, and shots take turns through it.
+`slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires.
 
 | Kind | Needs | What it does |
 | --- | --- | --- |
-| `shell` | `speed`, `range` | A travelling shot. `drop` in m/s² makes it arc, and the barrel is then raised to reach the aim point |
+| `shell` | `speed`, `range` | A travelling shot. `drop` in m/s² makes it fall, and the barrel rises to reach the aim point. `lob:true` takes the higher of the two arcs, over cover. The barrel then needs about 80 degrees of elevation |
 | `beam` | `range` | Hits at once |
 | `missile` | `speed`, `range`, `homing` in rad/s | Turns towards its target |
-| `melee` | `reach`, `windup`, `active` | Strikes along `reach` metres from the mount while active. Animate it with `strike.<id>`. Each enemy is hit once per swing |
-| `mine` | `trigger` radius, `life` | Left on the floor under the mount. Live after `arm` seconds |
-| `ram` | `min` closing speed | No trigger. `damage` is per m/s above `min`, when it runs into an enemy nose first |
+| `melee` | `reach`, `windup`, `active` | Strikes along `reach` metres from the mount while active. Each enemy is hit once per swing |
+| `slam` | `windup`, `leap` in m/s, `splash` | Leaps, and strikes everything within `splash` metres of where it lands. No mount |
+| `mine` | `trigger` radius, `life` | Left on the floor under the mount |
+| `ram` | `min` closing speed | No trigger and no mount. `damage` is per m/s above `min`, when it runs into an enemy nose first |
 
-All kinds need `damage` and `cooldown` in seconds. Optional for all: `heat`, `shove` in m/s (negative pulls), `splash` radius, `stun` in seconds, `slow:{factor,time}`, `leaves:{radius,time,dps,slow}` for a burning pool, `radius` of the shot, `kick`. Optional for guns: `burst` and `gap`, `spread` in radians, and `gimbal`, how far a shot may leave the barrel line to meet the aim point.
+All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after the last shot of a burst, or after a swing has recovered. Optional fields:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `heat` | 0 | Heat per use. At 100 the mech overheats and cannot start an attack until it is down to 40 |
+| `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
+| `spread` | 0 | Radians of scatter |
+| `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
+| `radius` | .18 | Radius of the shot, or thickness of the blade |
+| `splash` | 0 | Metres. Damage falls to nothing at this distance |
+| `shove` | 0 | Metres that a hit slides a mech of mass 1. Negative pulls. A gun pushes its own mech back by half |
+| `stun` | 0 | Seconds. A stunned mech cannot move, aim or fire. A burst or a swing in progress stops |
+| `slow` | none | `{factor,time}`. The strongest one counts |
+| `leaves` | none | `{radius,time,dps,slow}` for a burning pool, or `{mine:true,trigger,life,damage}`. `chance` makes it happen only sometimes |
+| `throws` | none | A zone that flies off as the shot and is gone until the shot is back. For a shield that is thrown. `returns:true` alone makes a shot come back |
+| `arm`, `recover`, `kick` | 1, .3, .3 | Seconds until a mine is live, after a swing, and for the `recoil` signal to fade |
+
+Kestrel deals about 55 damage a second to another Kestrel at 40 m with every trigger held, heat included, and its core has 420 health. Stay near that ratio. `npm run check -- <id>` prints what each weapon does.
 
 ## Health and hit volumes
 
@@ -67,28 +90,53 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 
 ## Events
 
-`step` returns what happened, in order. Every event has `type` and `time` in seconds. Positions are world coordinates in metres. `who` is the fighter it happened to or who did it, and `by` is the attacker.
+`step` returns what happened, in order. Every event has `type` and `time` in seconds. Positions are world coordinates in metres. `who` is the fighter it happened to or who did it, and `by` is the attacker. An event that a shot caused also has `shot`, its id. One that a mine or a pool caused has `field`.
 
 | Type | Fields |
 | --- | --- |
-| `fire` | `who, weapon, mount, at, dir` |
+| `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines |
 | `beam` | `who, weapon, from, to` |
-| `swing` | `who, weapon` |
-| `impact` | `who, weapon, shot, at, splash`: a shot met the floor or scenery, or exploded |
-| `fade` | `shot, at`: a shot ran out of range, or a field ran out |
+| `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
+| `impact` | `who, weapon, at, splash, struck`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery |
+| `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
+| `catch` | `who, weapon, at`: a thrown weapon is back |
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
-| `hit` | `who, by, weapon, shot, zone, side, damage, hp, at` |
+| `hit` | `who, by, weapon, struck, zone, side, damage, hp, at`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost |
 | `hinder` | `who, by, stun, slow` |
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `down` | `who, by, at` |
 | `overheat`, `cooled` | `who` |
-| `step`, `jump`, `land` | `who, at` |
+| `step` | `who, leg, at`: a foot came down |
+| `jump`, `land` | `who, at` |
 | `end` | `team`: the winner, or null for a draw |
+
+Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
 
 ## State
 
-- `battle.fighters[i]` has `alive`, `health` (1 to 0), `heat`, `overheated`, `stun`, `slow`, `zones`, `weapons`, `centre` (the point to aim at), `volumes` and `drive`. `drive` has `pos`, `yaw`, `altitude`, `vel` and the solved joints.
-- `battle.shots` are the shots in flight, each with `id`, `at`, `vel`, `kind`, `weapon` and `who`. `battle.fields` are the mines and pools.
-- `battle.snapshot()` is all of it as plain data, for a scoreboard, a log or a network message.
+Read anything below. Change nothing but `battle.arena.radius`.
 
-To draw a fighter, give its drive to a mech view: `view.apply(battle.fighters[i].drive)`.
+| Where | What |
+| --- | --- |
+| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields` |
+| `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes` |
+| `.zones[name]` | `hp`, `max`, `vital`, `lost`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
+| `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
+| `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
+| `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
+| `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds) |
+
+`battle.trace(from,step,radius,fighter)` finds the first enemy of that fighter, scenery or floor on a line: `{t,who,zone}`. `t` is a fraction of `step`, and more than 1 when nothing is in the way. `who` is null for scenery and the floor. Use it to see whether a target is behind cover.
+
+`battle.snapshot()` is the state as plain data for a scoreboard or a log. It has no joints, so it cannot be drawn.
+
+To draw a fighter, give its drive to a [mech view](../mech/view.js): `view.apply(battle.fighters[i].drive)`.
+
+## Running a match
+
+- Shots pass through allies and never hurt them. Allies cannot walk through each other.
+- Shots and mechs pass through a mech that is down.
+- `end` comes when one team or none is left. It never comes with a single team, and there is no time limit.
+- To pause, stop calling `step`. To replay a fight, keep the seed, the setup and the inputs.
+
+`npm run test:battle` checks these rules.

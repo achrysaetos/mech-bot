@@ -1,9 +1,6 @@
-import { chromium } from 'playwright'
-import {pathToFileURL} from 'node:url'
-import {existsSync} from 'node:fs'
+import {launch, pageURL} from './browser.mjs'
 import assert from 'node:assert/strict'
-const installed=process.env.LOCALAPPDATA+'/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe'
-const browser=await chromium.launch({executablePath:existsSync(installed)?installed:undefined,args:['--enable-gpu','--use-angle=d3d11','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await launch()
 try{
 const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'})
 const errors=[],requests=[]
@@ -15,7 +12,7 @@ const snap=async name=>{
   await page.screenshot({path:'checks/ui-'+name+'.png',timeout:60000})
   console.log(name,'OK')
 }
-await page.goto(pathToFileURL(process.cwd()+'/index.html').href+'#gallery')
+await page.goto(pageURL('#gallery'))
 await page.waitForSelector('body.ready',{state:'attached',timeout:60000})
 await snap('desktop')
 await page.click('[data-view=head]')

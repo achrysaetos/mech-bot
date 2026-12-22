@@ -10,11 +10,19 @@ import {deck} from './deck.js'
 export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
   const {settings}=pipeline
   let light=null
-  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false}){
-    const [a,p,h,t]=shots[shot]
+  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null}){
+    const [a,p,height,t,width]=shots[shot],h=Math.max(height,width/camera.aspect)
     if(fight&&!light){light=new MechView(view.mech);pipeline.adopt(light);scene.add(light.root)}
     if(light)light.root.visible=fight
     view.root.visible=!fight
+    const shown=fight?light:view
+    shown.restore()
+    if(pose){
+      // {input,seconds} drives the mech first. {cues} sets attack signals, such as strike.blade.
+      const drive=new Drive(view.mech)
+      for(let i=0;i<(pose.seconds||0)/TIMESTEP;i++)drive.step(pose.input||{})
+      Object.assign(drive.cues,pose.cues);drive.pose();shown.apply(drive,{world:false})
+    }
     r.shadowMap.needsUpdate=true
     setLook(yaw??a,pitch??p,span??h,target??t)
     Object.assign(settings,{mode,light:pale,occlusion:ao,bloom,shadow,cutout})
