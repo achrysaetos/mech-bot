@@ -1,7 +1,7 @@
 import {O, shape} from '../../mech/forge.js'
 import {Shell, slab, fit, oct, mirrorX, edges} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
-import {boss} from './trim.js'
+import {boss, text} from './trim.js'
 
 const PI=Math.PI
 const around=(n,draw,from=0)=>{for(let i=0;i<n;i++)draw(from+i*2*PI/n,i)}
@@ -24,7 +24,7 @@ export function cannon(f){
   top.panel('mid',[[-.3,-.4],[-.34,.3],[-.24,.4],[.24,.4],[.34,.3],[.3,-.4]],-.05,.04,.024,.03,.01);top.grille([0,-.06,.04],.4,.46,5,'frame',.06);pin(top,[[-.25,.31],[.25,.31]],.04,.022)
   const under=box.on(f,e.down,-.14,.5);under.panel('armor',shape(.62,.76,.12),-.05,.035,.024,.028,.01);under.grille([0,0,.035],.4,.5,5,'mid',.06)
   for(const k of [e.upout,e.downout,e.upin]){box.rivets(f,k,-.52,[.5],.028).rivets(f,k,.24,[.5],.028).rivets(f,k,-.88,[.5],.03)}
-  box.on(f,e.upout,-.14,.5).warning([-.02,0,0],1.4,'ivory')
+  text(box.on(f,e.upout,-.14,.5)).warning([-.02,0,0],1.4,'ivory')
   for(const k of [e.out,e.up,e.down])box.rivets(f,k,-.9,[.16,.84],.028).rivets(f,k,.52,[.2,.8],.026)
   // Drive ring in front of the receiver.
   f.disk('frame',[0,-1.26,0],'y',.52,.16,.03,40);f.disk('dark',[0,-1.38,0],'y',.45,.14,.02,40)
@@ -106,7 +106,7 @@ export function pod(p){
     const o=box.on(f,k,-.1,.5)
     o.panel('armor',[[-.42,-.42],[-.42,.3],[-.3,.42],[.42,.42],[.42,-.3],[.3,-.42]],-.05,.04,.026,.03,.011)
     pin(o,[[-.34,-.33],[.34,.33],[-.34,.24],[.34,-.24]],.04,.024);box.rivets(f,k,.42,[.1,.5,.9],.024).rivets(f,k,-.84,[.16,.84],.026)
-    if(k===e.out){o.slash(-.2,.24,.04,.055,.16,'ivory',3);o.grille([0,-.03,.04],.5,.26,3,'mid',.06);o.warning([.1,-.29,.04],1.2,'ivory')}else o.grille([0,.04,.04],.54,.5,5,'mid',.06)
+    if(k===e.out){o.slash(-.2,.24,.04,.055,.16,'ivory',3);o.grille([0,-.03,.04],.5,.26,3,'mid',.06);text(o).warning([.1,-.29,.04],1.2,'ivory')}else o.grille([0,.04,.04],.54,.5,5,'mid',.06)
   }
   // Roof plate that hoods the tubes.
   const roof=box.on(f,e.up,.22,.5)

@@ -2,12 +2,12 @@ import {Euler, Vector3} from 'three'
 import {biped, aim} from '../../mech/biped.js'
 import {both, offset} from '../../mech/blueprint.js'
 import {tailor, bone} from '../../mech/tailor.js'
-import {nozzle} from '../../mech/fittings.js'
 import {head} from './head.js'
 import {chest, back, waist} from './torso.js'
 import {pauldron, forearm, hand} from './arms.js'
 import {thigh, knee, shin, foot, PINS} from './legs.js'
 import {cannon, barrels, pod, cradle, tubes, PIVOT} from './guns.js'
+import {thruster} from './trim.js'
 
 const frame={hip:[1.42,6.15,-.18],knee:[1.9,3.9,1],ankle:[2.3,.92,-.2],waist:[0,6.15,-.18],chest:[0,7.05,0],neck:[0,9.3,.35],
   shoulder:[3.12,9,-.05],elbow:[3.62,7.1,-.45],wrist:[3.7,5.55,1.5]}
@@ -54,7 +54,7 @@ export default biped({
       ['pod.'+side]:{joint:'pods.'+side,turn:[-TILT,0,0],mirror:s<0,zone:'pods',draw:pod,hit:[{box:[[0,.24,.42],[1.65,1.65,2.5]]}]},
       ...Object.fromEntries(rams(side,s).flatMap(({a,b,r,zone})=>[
         [a,{joint:a,...zone&&{zone},draw:f=>f.barrel(O,f.joint(b),r)}],[b,{joint:b,...zone&&{zone},draw:f=>f.rod(f.joint(a),O,r)}]])),
-      ['jet.'+side]:{joint:'chest',at:[s*.86,7.42,-1.92],turn:[Math.PI-.75,0,0],mirror:s<0,draw:f=>{f.disk('frame',[0,0,-.3],'z',.4,.5,.03,36);nozzle(f,.98)}}
+      ['jet.'+side]:{joint:'chest',at:[s*.86,7.42,-1.92],turn:[Math.PI-.75,0,0],mirror:s<0,draw:thruster}
     }
   }),
   arms:{L:aim('gunL',{kick:.02}),R:aim('gunR',{kick:.02})},

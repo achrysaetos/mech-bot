@@ -1,9 +1,10 @@
 import {O, shape} from '../../mech/forge.js'
 import {Shell, slab, fit, edges} from '../../mech/plating.js'
 import {pin, gauntlet} from '../../mech/fittings.js'
+import {text} from './trim.js'
 
 // Shoulder guard, x outwards. It flares up and out, and tapers towards the front.
-export function pauldron(f,s){
+export function pauldron(f){
   f.disk('frame',[-.1,0,0],'x',.6,1.1,.03,36);f.disk('bronze',[-.62,0,0],'x',.5,.1,.014,36)
   f.hull('dark','z',[[-1.12,.3,-.12,1.2,.8,.2],[-.8,.32,-.1,1.66,1.2,.3],[.8,.32,-.12,1.66,1.1,.3],[1.2,.3,-.18,1.1,.7,.2]],.03)
   const P=[[-.74,-.08],[-.86,.5],[-.42,.94],[.84,1.38],[1.28,1.08],[1.34,.1],[1.08,-.42],[.1,-.5]]
@@ -12,21 +13,21 @@ export function pauldron(f,s){
   guard.piece(f,'graphite',.4,.62,{grow:-.05,bevel:.01}).band(f,'white',.47,.545,-.012,.006)
   const e=edges(guard)
   // Bolted plate on the outside, with the number.
-  const out=guard.on(f,e.out,-.34,.5),text=s<0?out.flip(-1):out
+  const out=guard.on(f,e.out,-.34,.5)
   out.panel('armor',[[-.58,-.34],[-.58,.2],[-.42,.36],[.58,.36],[.58,-.2],[.42,-.36]],-.06,.05,.026,.036,.013)
-  text.code(-.02,.01,.05,.46,'ivory','12');pin(out,[[-.48,-.25],[-.48,.17],[.48,.26],[.48,-.17]],.05,.03)
+  text(out).code(-.02,.01,.05,.46,'ivory','12');pin(out,[[-.48,-.25],[-.48,.17],[.48,.26],[.48,-.17]],.05,.03)
   // Roof plate with the cooling intake, stripes and lifting eyes.
   const roof=guard.on(f,e.up,-.34,.5)
   roof.panel('armor',[[-.56,-.42],[-.56,.3],[-.42,.44],[.42,.44],[.56,.3],[.56,-.42]],-.06,.045,.026,.034,.012)
   roof.grille([-.08,.02,.045],.66,.44,5,'mid',.07);roof.slash(.38,.02,.045,.045,.28,'ivory',2);pin(roof,[[-.46,-.32],[.46,-.32],[-.42,.32],[.42,.32]],.045,.026)
   for(const x of [-.72,.72]){const lug=roof.at([x,0,0]);lug.pad('frame',[0,0,.02],.12,.3,.07,.03,.01);lug.hoop('nickel',[0,0,.07],'x',.085,.05,.05,.01,20)}
-  const slope=guard.on(f,e.upout,-.34,.5);slope.warning([-.32,0,0],1.7,'ivory');slope.ticks([.3,.03,0],.3,'ivory');pin(slope,[[-.62,0],[.62,0]],0,.028)
+  const slope=guard.on(f,e.upout,-.34,.5),note=text(slope);note.warning([-.32,0,0],1.7,'ivory');note.ticks([.3,.03,0],.3,'ivory');pin(slope,[[-.62,0],[.62,0]],0,.028)
   // Front: bearing cover, running lamp and a hatch.
   const nose=f.face([.36,.06,1.62],'z')
   nose.disk('dark',[0,0,-.05],'z',.4,.16,.03,40);nose.hub([0,0,.04],.31,'mid',8)
   const lamp=guard.on(f,e.out,1.12,.5);lamp.panel('graphite',shape(.5,.42,.08),-.05,.04,.022,.028,.01);lamp.pad('signal',[0,0,.05],.05,.27,.03,.016,.004)
   const hatch=guard.on(f,e.up,1.1,.5);hatch.panel('armor',[[-.4,-.22],[-.36,.2],[.36,.2],[.4,-.22],[.28,-.3],[-.28,-.3]],-.05,.035,.022,.026,.009);hatch.grille([0,-.03,.035],.44,.22,3,'mid',.05);pin(hatch,[[-.3,.12],[.3,.12]],.035,.022)
-  const bevel=guard.on(f,e.upout,1.12,.5);bevel.panel('armor',shape(.52,.3,.07),-.05,.03,.02,.024,.008);bevel.warning([0,0,.03],1.1,'ivory')
+  const bevel=guard.on(f,e.upout,1.12,.5);bevel.panel('armor',shape(.52,.3,.07),-.05,.03,.02,.024,.008);text(bevel).warning([0,0,.03],1.1,'ivory')
   for(const k of [e.up,e.upout,e.out,e.downout])guard.rivets(f,k,.74,[.12,.88],.024)
   for(const k of [e.upout,e.out,e.downout])guard.rivets(f,k,-1.2,[.2,.8],.026)
   const stern=f.face([.4,.3,-1.56],'z',-1);stern.panel('graphite',shape(1,.78,.16),-.06,.05,.028,.036,.012);stern.grille([0,.08,.05],.74,.44,5,'mid',.07);pin(stern,[[-.4,-.29],[.4,-.29]],.05,.026)

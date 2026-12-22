@@ -1,8 +1,7 @@
 import {O, PI, shape} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
-import {boss} from './trim.js'
-
+import {boss, text} from './trim.js'
 
 // Side view of the breast armour, z and y: under-slope, main face, brow and deck.
 const bust=(front,lo,hi,depth)=>[[front-depth,lo+.12],[front-.42,lo],[front,lo+.34*(hi-lo)],[front-.07,lo+.72*(hi-lo)],[front-.44,hi],[front-depth,hi]]
@@ -59,9 +58,9 @@ function breast(a,s){
   pin(face,[[-.29,-.13],[-.21,.14],[.38,.14],[.3,-.13]],.045,.021)
   const brow=plate.on(a,e.upout,.98,.5)
   brow.panel('armor',[[-.42,-.16],[-.42,.1],[-.32,.17],[.32,.17],[.42,.08],[.42,-.16]],-.05,.026,.018,.022,.008)
-  brow.warning([-.2,0,.026],1.15,'ivory');brow.ticks([.16,.03,.026],.2,'ivory')
-  const mark=plate.on(a,e.out,1.98,.52),t=s<0?mark.flip(-1):mark
-  if(s>0)t.code(-.02,.02,0,.38,'ivory','12');else mark.slash(-.13,.01,0,.07,.24,'ivory',3)
+  const note=text(brow);note.warning([-.2,0,.026],1.15,'ivory');note.ticks([.16,.03,.026],.2,'ivory')
+  const mark=plate.on(a,e.out,1.98,.52)
+  if(s>0)mark.code(-.02,.02,0,.38,'ivory','12');else mark.slash(-.13,.01,0,.07,.24,'ivory',3)
   const deck=plate.on(a,e.up,1.05,.42)
   deck.grille(O,.56,.34,4,'mid',.055)
   for(const [t0,us] of [[.6,[.16,.84]],[1.5,[.16,.84]],[1.82,[.2,.8]],[2.4,[.5]]])plate.rivets(a,e.out,t0,us,.026)
@@ -98,7 +97,7 @@ function yoke(a,s){
   const deck=new Shell('x',[[1.12,side(8.9,9.52,1)],[1.9,side(8.9,9.46,1)],[2.44,side(8.92,9.3,.84)]])
   deck.piece(a,'graphite',1.12,1.44,{bevel:.03}).piece(a,'light',1.48,2.44,{bevel:.036})
   const e=edges(deck),top=deck.on(a,e.up,1.88,.56)
-  top.panel('armor',shape(.62,.72,.12),-.05,.034,.022,.026,.009);top.grille([0,.06,.034],.44,.4,5,'mid',.055);top.warning([.02,-.25,.034],.9,'ivory')
+  top.panel('armor',shape(.62,.72,.12),-.05,.034,.022,.026,.009);top.grille([0,.06,.034],.44,.4,5,'mid',.055);text(top).warning([.02,-.25,.034],.9,'ivory')
   pin(top,[[-.25,.29],[.25,.29],[-.25,-.29]],.034,.02)
   if(s>0){
     // Rangefinder mast on the left, smoke dischargers on the right.
