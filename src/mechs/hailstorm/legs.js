@@ -11,12 +11,12 @@ const bow=(w,z0,z1,z2)=>[[-w*.5,z1+(z2-z1)*.62],[0,z2],[w*.5,z1+(z2-z1)*.62],[w,
 // ---------------------------------------------------------------- thigh, on the knee with the hip at +Y
 export function thigh(f,s,length){
   const top=length-.12
-  const shell=new Shell('y',[[.72,ridge(.6,-.48,.72,.22)],[1.0,ridge(.78,-.64,.94,.27)],[1.75,ridge(.86,-.68,1.0,.28)],[top,ridge(.66,-.52,.68,.22)]]),e=edges(shell)
+  const shell=new Shell('y',[[.72,ridge(.6,-.48,.72,.22)],[1.0,ridge(.78,-.64,.94,.27)],[1.75,ridge(.86,-.68,1.0,.28)],[top,ridge(.5,-.5,.46,.18)]]),e=edges(shell)
   shell.piece(f,G,.72,.95,{bevel:.026}).piece(f,A,1.0,1.76,{bevel:.045}).piece(f,G,1.81,top,{bevel:.03})
   const q=shell.on(f,e.upout,1.36,.5);q.panel(A,[[-.3,-.24],[-.34,.14],[-.22,.26],[.32,.26],[.32,-.12],[.2,-.24]],-.045,.03,.022,.024,.009);q.grille([0,.03,.03],.38,.26,3,M,.05);pin(q,[[-.24,.19],[.24,-.16]],.03,.022)
   for(const k of [e.upout,e.upin])shell.rivets(f,k,1.08,[.14,.86],.026).rivets(f,k,1.94,[.2,.8],.026)
   shell.on(f,e.down,1.35,.5).grille(O,.66,.56,5,F,.07)
-  // Two reloads for the tubes ride outside each thigh.
+  // Two spare missiles ride outside each thigh.
   const carrier=f.at([.88,1.36,.04],[0,PI/2,0]);carrier.pad(D,O,.9,.62,.12,.08,.02);for(const y of [-.2,.2])carrier.pad(M,[0,y,.13],.84,.1,.2,.03,.012)
   for(const x of [-.21,.21]){spare(carrier.at([x,-.54,.2]),.14,1.2);for(const y of [-.2,.2])carrier.at([x,y,.22]).pad(F,O,.33,.075,.28,.03,.012)}
   pin(carrier,[[0,-.2],[0,.2]],.232,.03)
@@ -25,8 +25,8 @@ export function thigh(f,s,length){
 export function knee(f){
   f.hull(D,'y',[[-.6,0,.26,.8,.72,.16],[-.1,0,.44,1.04,.92,.2],[.42,0,.3,.9,.76,.2]],.024)
   // One dark wedge whose brow hangs over the top of the shin.
-  const cap=new Shell('y',[[-.5,bow(.4,.4,.96,1.18)],[-.34,bow(.52,.4,1.06,1.44)],[.2,bow(.46,.5,1.02,1.36)],[.66,bow(.28,.5,.84,1.04)]]),e=edges(cap)
-  cap.piece(f,A,-.5,.66,{bevel:.03});for(const k of [e.upout,e.upin]){const p=cap.on(f,k,-.04,.6);p.panel(A,[[-.13,-.2],[-.15,.14],[-.07,.23],[.13,.23],[.15,.1],[.11,-.2]],-.05,.03,.022,.026,.009);p.bolt(0,-.08,.03,.026);cap.rivets(f,k,.42,[.5],.026)}
+  const cap=new Shell('y',[[-.5,bow(.4,.4,.96,1.18)],[-.34,bow(.52,.4,1.06,1.44)],[.2,bow(.46,.5,1.02,1.36)],[.5,bow(.38,.5,.94,1.2)],[.76,bow(.2,.5,.62,.72)]]),e=edges(cap)
+  cap.piece(f,A,-.5,.76,{bevel:.03});for(const k of [e.upout,e.upin]){const p=cap.on(f,k,-.04,.6);p.panel(A,[[-.13,-.2],[-.15,.14],[-.07,.23],[.13,.23],[.15,.1],[.11,-.2]],-.05,.03,.022,.026,.009);p.bolt(0,-.08,.03,.026);cap.rivets(f,k,.42,[.5],.026)}
   const boss=f.at([0,.2,1.34],[-.1,0,0]);boss.plate(M,'z',hexagon(.13),-.16,.045,.014);boss.bolt(0,0,.045,.045)
   for(const k of [-1,1]){const q=f.flip(k);q.panel(G,[[-.5,-.2],[-.4,.3],[-.06,.45],[.34,.36],[.52,.06],[.4,-.32],[0,-.46],[-.36,-.4]],.62,.77,.034,.05,.014,'x');q.face([.77,0,.02],'x').hub(O,.25,M,6)}
 }
@@ -43,11 +43,11 @@ export function shin(f){
     const a=prow.on(f,k,1.58,.52);a.panel(L,[[-.15,-.46],[-.2,.26],[-.1,.4],[.17,.4],[.21,.2],[.13,-.46]],-.06,.03,.024,.03,.01);pin(a,[[-.08,.3],[.02,-.36]],.03,.022)
     a.pad(M,[0,.02,.03],.16,.07,.05,.02,.008);prow.rivets(f,k,.6,[.3,.8],.026).rivets(f,k,2.32,[.2,.8],.026)
   }
-  // Hatches on the cheeks of the greave.
+  // A hatch on the outer cheek of the greave.
   const cheek=prow.on(f,q.out,1.62,.44);cheek.panel(G,[[-.16,-.42],[-.2,.26],[-.1,.4],[.2,.4],[.2,-.3],[.08,-.42]],-.05,.03,.022,.026,.009);cheek.at([0,.06,.03]).grille(O,.24,.44,4,F,.05)
   for(const k of [e.upout,e.upin])shell.rivets(f,k,2.2,[.3],.028)
   // Outer calf: a vent under a guard.
-  const o=shell.on(f,e.out,1.42,.44);o.pad(F,[0,0,0],.92,.98,.12,.14,.02);const plate=o.at([0,.0,.16]);slab(plate,A,[[-.42,-.52],[-.56,-.2],[-.5,.4],[-.3,.56],[.34,.56],[.54,.3],[.5,-.3],[.34,-.52]],{t:.12,c:.06});plate.grille([0,.08,0],.6,.5,5,M,.07);pin(plate,[[-.34,-.38],[.32,-.38],[-.34,.44],[.38,.42]],0,.026)
+  const o=shell.on(f,e.out,1.42,.44);o.pad(F,[0,0,0],.92,.98,.12,.14,.02);const plate=o.at([0,.0,.16]);slab(plate,L,[[-.42,-.52],[-.56,-.2],[-.5,.4],[-.3,.56],[.34,.56],[.54,.3],[.5,-.3],[.34,-.52]],{t:.12,c:.06});plate.grille([0,.08,0],.6,.5,5,M,.07);pin(plate,[[-.34,-.38],[.32,-.38],[-.34,.44],[.38,.42]],0,.026)
   shell.on(f,e.in,1.3,.5).grille(O,.86,.6,5,M,.07)
   // A ground spade folded behind the calf, for firing the big salvo.
   const back=shell.on(f,e.down,1.62,.5);back.pad(F,O,.84,.8,.2,.14,.03);pin(back,[[-.3,.24],[.3,.24]],.1,.03)

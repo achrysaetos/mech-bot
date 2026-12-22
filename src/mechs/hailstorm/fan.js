@@ -28,9 +28,9 @@ export function bank(f,s){
   pylon.plate('armor','x',[[.98,.2],[.84,.66],[-.1,2.0],[-.4,2.0],[.02,-.62],[.6,-.62]],-.19,.19,.04)
   for(const k of [-1,1]){const side=pylon.flip(k);side.panel('graphite',[[.68,.3],[.6,.56],[.0,1.42],[-.08,1.2],[.14,-.36],[.46,-.36]],.16,.215,.026,.03,.01,'x');side.ram([.27,-.2,.5],[.27,1.62,-.2],.06)}
   // The breech yoke, and a clamp that goes right round the three tubes.
-  const yoke=stand(f,TUBES[1]).at([0,-.12,0])
-  slab(yoke.at([0,0,-R-.16],[0,PI,0]),'graphite',mirrorX([[1.18,.2],[1.3,.04],[1.18,-.2]]),{t:.2,c:.06})
-  for(const x of [-.43,.43])yoke.at([x,0,-R-.16],[0,PI,0]).hub(O,.15,'mid',6)
+  const yoke=stand(f,TUBES[1]).at([0,-.12,0],[0,.14,0])
+  slab(yoke.at([0,0,-R-.2],[0,PI,0]),'graphite',mirrorX([[1.18,.2],[1.3,.04],[1.18,-.2]]),{t:.24,c:.06})
+  for(const x of [-.43,.43])yoke.at([x,0,-R-.2],[0,PI,0]).hub(O,.15,'mid',6)
   const clamp=stand(f,TUBES[1]).at([-.03,CLAMP,0]),band=mirrorX([[1.3,.3],[1.5,.12],[1.5,-.16],[1.34,-.3]])
   const rear=clamp.at([0,0,-R-.2],[0,PI,0]),fore=clamp.at([0,0,R+.2])
   slab(rear,'light',band,{t:.26,c:.08});slab(fore,'light',band,{t:.26,c:.08})

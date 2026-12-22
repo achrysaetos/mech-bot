@@ -12,11 +12,11 @@ const BOX=[[-.64,-.34],[-.76,.36],[-.38,1.0],[1.0,1.2],[1.62,.78],[1.62,-.26],[1
 const FRONT=[[-.58,-.24],[-.66,.26],[-.34,.78],[.88,.92],[1.4,.56],[1.4,-.16],[.98,-.66],[-.06,-.66]]
 const MOUTH_Z=1.5
 export const HINGE=[.27,.86,1.5]
-export const SLOT=[.37,.1,1.3]
+export const SLOT=[.37,.1,1.24]
 // The missiles at the bottom of the slot.
 export function rack(f){
   f.plate(M,'z',fit(FRONT,.8,.78,.075,.02),1.0,1.16,.02)
-  tubes(f.at([SLOT[0],SLOT[1],1.24]),[3,4,3],.415,.19)
+  tubes(f.at(SLOT),[3,4,3],.415,.19)
   for(const [x,y] of [[-.28,.34],[1.06,.4],[1.02,-.26],[-.26,-.24]])f.bolt(x,y,1.16,.034)
 }
 export function pauldron(f,s){
@@ -37,7 +37,7 @@ export function pauldron(f,s){
   for(const k of [e.up,e.upout,e.out,e.downout])box.rivets(f,k,-.84,[.12,.88],.028).rivets(f,k,.88,[.12,.88],.028)
   const aft=f.at([.44,.31,-1.62],[0,PI,0]);aft.grille(O,.7,.42,4,M,.08);pin(aft,[[-.44,.22],[.44,.22],[-.44,-.2],[.44,-.2]],0,.03)
   // Skirt plates over the upper arm.
-  const q=f.at([1.4,-.86,-.2],[0,PI/2,-.06]);slab(q,G,[[-.8,.22],[.8,.22],[.72,-.04],[.5,-.22],[-.5,-.22],[-.72,-.04]],{t:.18,c:.07});pin(q,[[-.6,.04],[.6,.04],[-.36,-.12],[.36,-.12]],0,.03)
+  const q=f.at([1.24,-.82,-.2],[0,PI/2,-.06]);slab(q,G,[[-.8,.22],[.8,.22],[.72,-.04],[.5,-.22],[-.5,-.22],[-.72,-.04]],{t:.18,c:.07});pin(q,[[-.6,.04],[.6,.04],[-.36,-.12],[.36,-.12]],0,.03)
   for(const [z,k] of [[.66,1],[-.74,-1]]){const n=f.at([.5,-.84,z],[.16*k,k>0?0:PI,0]);slab(n,G,[[-.6,.2],[.6,.2],[.5,-.16],[.32,-.3],[-.36,-.3],[-.54,-.12]],{t:.16,c:.05});pin(n,[[-.4,.03],[.4,.03]],0,.026)}
 }
 // The door over the slot folds in two. The upper leaf swings up on its hinge, and the lower leaf hangs from
@@ -60,7 +60,7 @@ export function flap(f){
 
 // ---------------------------------------------------------------- forearm launcher. Elbow at the origin, line of fire along -Y
 export const MOUTH=-3.02
-export function launcher(f,s){
+export function launcher(f){
   f.link(F,[0,.1,0],[0,-1.2,0],.36,.02,32);for(const [y,r,m] of [[-.3,.44,'bronze'],[-.42,.47,D],[-.54,.44,'nickel']])f.disk(m,[0,y,0],'y',r,.1,.014,36)
   const box=new Shell('y',[[-2.36,hexagon(.88)],[-1.5,hexagon(.8)],[-.92,hexagon(.7)],[-.58,hexagon(.54)]]),e=edges(box)
   box.piece(f,G,-.96,-.58,{bevel:.03}).piece(f,L,-2.36,-1.0,{bevel:.045})
@@ -77,7 +77,7 @@ export function launcher(f,s){
   const mag=f.at([.7,-1.62,0]);mag.hull(A,'y',[[-.62,.02,0,.3,.62,.1],[-.46,.12,0,.5,.86,.12],[.36,.1,0,.46,.86,.12],[.6,0,0,.28,.56,.09]],.024)
   const lid=mag.face([.365,-.05,0],'x');lid.panel(G,[[-.28,-.3],[-.28,.24],[-.2,.32],[.28,.32],[.28,-.22],[.2,-.3]],-.05,.03,.022,.026,.009);lid.at([0,.0,.03]).grille(O,.34,.36,4,F,.05)
   for(const y of [-.42,.32])mag.pad(M,[.1,y,0],.53,.09,.9,.04,.014)
-  for(let i=0;i<4;i++)f.at([.65-.02*i,-1.02+.2*i,-.1-.1*i],[.42,0,.1*i]).pad(i%2?M:F,O,.3,.17,.42,.05,.014)
+  for(let i=0;i<4;i++)f.at([.65-.02*i,-1.02+.2*i,-.1-.1*i],[-.46,0,0]).pad(i%2?M:F,O,.3,.17,.42,.05,.014)
   // Sight along the top edge.
   const rail=f.at([0,-1.56,.76],[-.1,0,0]);rail.hull(A,'y',[[-.62,0,-.02,.18,.16,.04],[-.46,0,.01,.24,.24,.06],[.3,0,.04,.28,.3,.08],[.58,0,.0,.2,.2,.05]],.018)
   rail.at([0,-.12,.15]).pad('glow',O,.08,.3,.05,.02,.006);for(const y of [.14,.28])rail.pad(D,[0,y,.19],.2,.07,.06,.02,.006)

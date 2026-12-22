@@ -27,9 +27,11 @@ export default biped({
     // Each bank spreads a little before the big salvo and rocks with every launch.
     ...each((side,s)=>({
       ['bank'+side]:{parent:'chest',at:across(s,PIVOT),turn:{z:{'raise.hail':-.09*s,'recoil.hail':.03*s},x:{'recoil.hail':-.03}}},
-      // The forearms stay under the shoulders in a sprint.
+      // The forearms point forward already, so they rise less than a hanging arm would, or they would go
+      // into the shoulders.
       ['shoulder.'+side]:{turn:{x:{boost:.06}}},
-      ['skirt'+side]:{parent:'waist',at:across(s,HANG),follow:{joint:'hip.'+side,by:.6}},
+      ['elbow.'+side]:{turn:{x:{down:.5,fly:.3,boost:.1}}},
+      ['skirt'+side]:{parent:'waist',at:across(s,HANG),follow:{joint:'hip.'+side,by:.9}},
       ['door'+side]:{parent:'pauldron.'+side,off:across(s,canted(HINGE)),turn:{x:{shut:-OPEN.door,['recoil.swarm'+side]:-.14}}},
       ['flap'+side]:{parent:'door'+side,off:across(s,FOLD),turn:{x:{shut:-OPEN.flap}}}
     }))
@@ -45,13 +47,13 @@ export default biped({
     ['rack'+side]:{joint:'pauldron.'+side,at:across(s,frame.shoulder),turn:[0,0,TILT],mirror:s<0,draw:rack,hit:[{box:[[.43,.2,-.05],[2.34,1.9,3.0]]}]},
     ['door'+side]:{joint:'door'+side,mirror:s<0,draw:door,hit:[{box:[[.03,.2,.37],[1.95,.84,.28]],turn:[OPEN.door,0,0]}]},
     ['flap'+side]:{joint:'flap'+side,mirror:s<0,draw:flap},
-    ['launcher'+side]:{joint:'elbow.'+side,...bone(frame.elbow,frame.wrist[side],{down:true,s}),draw:f=>launcher(f,s),hit:[{capsule:[[0,.2,0],[0,-.8,0]],r:.6},{box:[[.08,-1.98,0],[1.6,2.1,1.6]]}]}
+    ['launcher'+side]:{joint:'elbow.'+side,...bone(frame.elbow,frame.wrist[side],{down:true,s}),draw:launcher,hit:[{capsule:[[0,.2,0],[0,-.8,0]],r:.6},{box:[[.08,-1.98,0],[1.6,2.1,1.6]]}]}
   })),
   arms:{L:aim('launcherL'),R:aim('launcherR')},
   mounts:{
     ...each((side,s)=>({
       ['launcher'+side]:{part:'launcher'+side,at:[0,MOUTH-.16,0],dir:[0,-1,0]},
-      ['slot'+side]:{part:'rack'+side,at:[SLOT[0],SLOT[1],SLOT[2]+.25]},
+      ['slot'+side]:{part:'rack'+side,at:[SLOT[0],SLOT[1],SLOT[2]+.31]},
       ...Object.fromEntries(TUBES.map((t,i)=>['tube'+side+i,{part:'bank'+side,...muzzle(t)}]))
     }))
   },
