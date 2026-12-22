@@ -11,7 +11,7 @@ const longShin=(f,s,l)=>shin(f.at([0,0,0],[0,0,0],[1,l/3.63,1]),s)
 export default biped({
   id:'longreach',name:'Longreach 44',mark:'44',blurb:'Tall sniper with an eleven metre rail rifle.',height:12.38,
   glow:0x38d8ff,
-  finishes:{light:[0x2c4454,.38,.44],armor:[0x1d2f3c,.4,.47],white:[0x9aabb0,.25,.48],graphite:[0x34363c,.5,.46],black:[0x17171a,.2,.5],mid:[0x50555a,.5,.46],frame:[0x3a3e45,.62,.42],
+  finishes:{light:[0x24405e,.38,.44],armor:[0x182c42,.4,.47],white:[0x9aabb0,.25,.48],graphite:[0x34363c,.5,.46],black:[0x17171a,.2,.5],mid:[0x50555a,.5,.46],frame:[0x3a3e45,.62,.42],
     glow:[0xe2fbff,.1,.2,0x38d8ff,4.2],amber:[0xd8a040,.2,.35]},
   frame,girth:{legs:.82,arms:.82,foot:.95},
   bones:{chest:null,back:null,head:null,forearm:null,hand:null},
