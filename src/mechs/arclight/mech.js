@@ -41,11 +41,11 @@ export default biped({
   },
   pilot:{range:[20,50]},
   weapons:{
-    plasma:{name:'Plasma cannon',kind:'shell',slot:'primary',mount:'muzzle',damage:46,windup:.25,cooldown:.8,speed:100,range:80,radius:.35,splash:1.5,heat:12,shove:.1,kick:.4},
-    ...both(side=>({['lamp'+side]:{name:(side==='L'?'Left':'Right')+' lamp',kind:'beam',slot:'secondary',mount:'lamp'+side,damage:17,cooldown:1.4,range:52,heat:5.5,gimbal:.3}})),
-    arc:{name:'Arc projector',kind:'beam',slot:'special',mount:'tines',damage:11,burst:6,gap:.06,range:35,stun:.3,cooldown:8,heat:24}
+    plasma:{name:'Plasma cannon',kind:'shell',slot:'primary',mount:'muzzle',damage:56,windup:.25,cooldown:.8,speed:120,range:80,radius:.35,splash:1.5,heat:12,shove:.1,kick:.4},
+    ...both(side=>({['lamp'+side]:{name:(side==='L'?'Left':'Right')+' lamp',kind:'beam',slot:'secondary',mount:'lamp'+side,damage:21,cooldown:1.4,range:52,heat:5.5,gimbal:.3}})),
+    arc:{name:'Arc projector',kind:'beam',slot:'special',mount:'tines',damage:13.5,burst:6,gap:.06,range:35,stun:.3,cooldown:8,heat:24}
   },
-  zones:{core:{hp:400},head:{hp:100},armL:{hp:180},armR:{hp:180},legL:{hp:200},legR:{hp:200}},
+  zones:{core:{hp:450},head:{hp:110},armL:{hp:200},armR:{hp:200},legL:{hp:220},legR:{hp:220}},
   chassis:{walk:4.6,boost:17,mass:1},
   jets:[-1,1].flatMap(s=>[
     {part:'back',at:[1.046*s,7.754,-1.975],dir:[0,-Math.sin(.411),-Math.cos(.411)],radius:.391,length:5.2},
