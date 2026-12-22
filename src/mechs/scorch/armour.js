@@ -2,7 +2,8 @@
 // Drawn in Scorch's own proportions, in metres. Paired pieces are written for the left side.
 import {O} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, oct, edges} from '../../mech/plating.js'
-import {plan, pin, hazard, gauge} from './trim.js'
+import {pin} from '../../mech/fittings.js'
+import {plan, hazard, gauge} from './trim.js'
 
 const PI=Math.PI,Y='light',A='armor',M='mid',F='frame',D='dark',G='graphite'
 
@@ -12,11 +13,10 @@ export function chest(f){
   const deck=new Shell('y',[[8.5,plan(1.1,1.7,2.1,.9,1.6,-1.05)],[8.86,plan(1.02,1.5,2.0,.75,1.5,-1.02)],[9.14,plan(.84,1.04,1.6,.5,1.3,-.95)]])
   deck.piece(f,G,8.5,9.14,{bevel:.04})
   // Boiler: a deep box that carries the furnace, narrow at the belly.
-  const box=new Shell('y',[[6.96,plan(.62,1.6,.92,1.2,.9,-.1)],[7.3,plan(.98,2.08,1.32,1.45,1.2,-.1)],[8.1,plan(1.06,2.36,1.48,1.6,1.2,-.1)],[8.34,plan(.98,2.2,1.4,1.45,1.2,-.1)],[8.74,plan(.8,1.5,1.2,1.0,1.1,-.1)]])
+  const box=new Shell('y',[[6.96,plan(.62,1.6,.92,1.2,.9,-.1)],[7.3,plan(.98,2.08,1.32,1.45,1.2,-.1)],[8.08,plan(1.06,2.36,1.44,1.5,1.2,-.1)],[8.32,plan(.96,2.18,1.24,1.1,1.1,-.1)],[8.7,plan(.7,1.5,1.0,.9,.9,-.1)]])
   box.piece(f,G,6.96,7.27,{bevel:.03,grow:-.07}).piece(f,A,7.26,8.74,{bevel:.04})
   const e=edges(box)
-  furnace(box.on(f,e.up,7.68,.5))
-  // Yellow brow that hoods the fire.
+  // Yellow brow that hoods the furnace, which is a part of its own.
   const brow=box.on(f,e.up,8.2,.5).at([0,0,.2],[.16,0,0])
   slab(brow,Y,mirrorX([[.96,.17],[1.12,-.04],[1.02,-.2]]),{t:.42,c:.06})
   hazard(brow.at([0,-.01,0]),1.5,.17)
@@ -36,16 +36,16 @@ export function chest(f){
     // Breast plate. Its lower edge climbs outwards, so that the chest is a V over a narrow waist.
     const pec=a.at([1.3,8.52,1.58],[-.3,.38,.04])
     slab(pec,A,[[-1.06,-.3],[-1.06,.34],[-.84,.54],[.6,.5],[1.02,.24],[1.06,-.08],[.62,-.46],[-.4,-.5]],{t:.85,c:.13})
-    const inlay=[[-.3,-.3],[-.3,.24],[-.18,.36],[.5,.33],[.8,.14],[.82,-.04],[.52,-.3]]
+    const inlay=[[-.08,-.24],[-.2,-.1],[-.2,.26],[-.1,.36],[.5,.33],[.8,.14],[.82,-.04],[.52,-.3]]
     pec.panel(Y,inlay,-.06,.05,.026,.034,.014)
-    if(s>0){gauge(pec.at([-.02,.03,.05]),.19);pec.at([.46,0,.05]).slash(-.1,0,0,.05,.24,'soot',3)}
-    else{pec.grille([-.02,.03,.05],.36,.4,5,M,.05);pec.at([.46,0,.05]).slash(-.1,0,0,.05,.24,'soot',3)}
+    if(s>0){gauge(pec.at([.1,.05,.05]),.18);pec.at([.52,.02,.05]).slash(-.1,0,0,.05,.24,'soot',3)}
+    else{pec.grille([.09,.05,.05],.34,.38,5,M,.05);pec.at([.52,.02,.05]).slash(-.1,0,0,.05,.24,'soot',3)}
     pin(pec,[[-.7,.3],[-.7,-.3],[.88,.18]],0,.03)
     // Side of the boiler, and the steam pipes that leave it.
     const cheek=box.on(a,e.upout,7.72,.5)
     cheek.panel(M,[[-.2,-.28],[-.2,.24],[.18,.32],[.2,-.2]],-.05,.035,.02,.026,.009)
     cheek.grille([0,0,.035],.24,.34,4,F,.045)
-    for(let i=0;i<2;i++)a.hose('bronze',[[1.32,7.86-i*.2,1.42],[1.6+i*.05,7.76-i*.2,1.36],[1.66,7.4-i*.16,1.0],[1.3,7.06-i*.1,.72],[.95,6.86,.5]],.06)
+    for(let i=0;i<2;i++)a.hose('bronze',[[1.32,7.86-i*.2,1.42],[1.6+i*.05,7.76-i*.2,1.36],[1.66,7.46-i*.14,1.0],[1.42,7.26-i*.1,.74],[.95,7.24-i*.08,.6]],.06)
     // Ribs step down from the breast plate to the belly.
     for(let i=0;i<3;i++){
       const r=a.at([1.86-.25*i,7.9-.3*i,.84-.06*i],[.16,.95,.16])
@@ -58,16 +58,16 @@ export function chest(f){
     a.disk(F,[2.2,8.55,0],'x',.56,.9,.03,36)
     a.disk('bronze',[2.42,8.55,0],'x',.6,.12,.02,36)
     a.disk('nickel',[2.27,8.55,0],'x',.61,.05,.01,36)
-    a.ram([.72,6.7,.55],[1.28,7.5,.75],.09)
-    a.ram([1.0,6.7,-.2],[1.55,7.6,-.1],.095)
-    a.hose('rubber',[[.7,6.66,-.6],[1.2,6.9,-.75],[1.6,7.35,-.7],[1.75,7.8,-.55]],.075)
+    // Nothing here reaches down to the waist, because the chest turns on it.
+    a.hose('rubber',[[.8,7.06,-.5],[1.24,7.04,-.76],[1.6,7.35,-.7],[1.75,7.8,-.55]],.075)
     collar(a)
   }
   slab(f.at([0,9.4,-.9],[0,PI,0]).at(O,[.12,0,0]),A,mirrorX([[.3,.66],[.5,.52],[.52,-.4]]),{t:.2,c:.07})
   f.at([0,9.38,-.66],[-.12,0,0]).pad(D,O,.94,.94,.1,.16,.02)
 }
-// The grate: glowing coals behind heavy bars, in a riveted iron mouth.
-function furnace(f){
+// The grate: glowing coals behind heavy bars, in a riveted iron mouth. It sits on the front of the boiler.
+export const GRATE={at:[0,7.68,2.21],turn:[.334,0,0]}
+export function furnace(f){
   const mouth=mirrorX([[.94,.42],[1.02,.2],[.78,-.42]]),inner=mirrorX([[.76,.27],[.81,.13],[.63,-.27]])
   f.border(F,mouth,-.1,.17,.15,.03)
   f.plate('gap','z',inner,-.06,.03,.004)
@@ -107,7 +107,7 @@ export function back(f){
   const spine=f.at([0,8.62,-2.3],[-.05,PI,0])
   slab(spine,A,mirrorX([[.26,1.02],[.42,.8],[.42,-.72],[.24,-.98]]),{t:.6,c:.09})
   spine.grille([0,.36,0],.5,.72,7,M,.07)
-  spine.code(0,-.32,0,.3,'ivory','16')
+  spine.code(0,-.32,0,.36,'ivory','16')
   spine.pad('signal',[0,-.62,.004],.34,.055,.03,.016,.005)
   pin(spine,[[-.28,.82],[.28,.82],[-.29,-.74],[.29,-.74]],0,.03)
   // Pump box under the spine cover, with its return lines.
@@ -124,14 +124,13 @@ export function back(f){
     a.hull(M,'y',[[7.8,1.7,-1.42,.4,.8,.1],[8.45,1.86,-1.4,.44,.9,.12],[9.1,1.74,-1.3,.36,.7,.1]],.024)
     a.face([2.08,8.45,-1.4],'x').grille(O,.6,.6,5,F,.07)
     a.ram([1.25,7.05,-1.25],[1.7,8.05,-1.75],.09)
-    a.hose('rubber',[[.45,7.2,-1.75],[.8,7.12,-2.05],[1.3,7.28,-2.3],[1.4,7.6,-2.4]],.075)
-    a.hose('bronze',[[.4,7.45,-1.85],[.62,7.7,-2.2],[.62,8.1,-2.25],[.5,8.4,-2.1]],.05)
-    const {at,tilt,size}=THRUSTER
-    thruster(a.face(at,'z',-1).at(O,[tilt,0,0],[size,size,size]))
+    a.hose('rubber',[[.34,7.4,-1.42],[.52,7.46,-1.86],[.72,7.45,-2.14],[1.0,7.44,-2.36]],.07)
+    a.hose('bronze',[[.26,7.8,-1.96],[.44,7.74,-2.12],[.54,7.9,-2.2],[.66,8.02,-2.36]],.05)
   }
 }
-export const THRUSTER={at:[.78,7.06,-1.35],tilt:.62,size:.8}
-function thruster(q){
+// It fires along +z.
+export function thruster(f){
+  const q=f.at(O,O,[.8,.8,.8])
   q.disk(D,[0,0,-.12],'z',.5,.46,.03,40)
   q.hoop('bronze',[0,0,.114],'z',.429,.281,.153,.014,40)
   q.disk('gap',[0,0,.126],'z',.29,.078,.009,36)
@@ -225,11 +224,6 @@ export function waist(f){
   pin(tail,[[-.3,.18],[.3,.18]],0,.028)
   for(const s of [-1,1]){
     const a=f.flip(s)
-    // Front lappet, short enough for the thigh to rise under it.
-    const lap=a.at([1.0,5.8,.98],[-.26,.24,.08])
-    slab(lap,G,[[-.32,.3],[.36,.32],[.46,.08],[.36,-.4],[.06,-.54],[-.28,-.42]],{t:.2,c:.07})
-    lap.panel(M,[[-.16,.16],[.22,.18],[.28,.04],[.2,-.26],[.04,-.33],[-.14,-.26]],-.04,.028,.018,.02,.007)
-    pin(lap,[[-.05,.06],[.1,-.18]],.028,.022)
     // A guard hangs behind the hip drum.
     const guard=a.at([1.34,5.62,-1.08],[0,PI-.1,0]).at(O,[.14,0,0])
     slab(guard,A,[[-.46,.42],[-.3,.58],[.36,.58],[.5,.4],[.46,-.3],[.24,-.54],[-.26,-.54],[-.42,-.34]],{t:.2,c:.08})
@@ -237,16 +231,12 @@ export function waist(f){
     guard.grille([0,-.2,0],.5,.3,3,F,.06)
     pin(guard,[[-.33,-.26],[.35,-.24]],0,.028)
     a.ram([.62,5.86,-.9],[1.1,5.92,-.98],.08)
-    // Side apron: two long plates that hang outside the thigh.
-    const hang=a.at([2.16,5.72,-.16],[0,PI/2,0]).at(O,[.1,0,0])
-    slab(hang,Y,[[-.66,.36],[.66,.36],[.74,.06],[.68,-.34],[-.68,-.34],[-.74,.06]],{t:.2,c:.08})
-    const low=a.at([2.27,5.08,-.16],[0,PI/2,0]).at(O,[.12,0,0])
-    slab(low,A,[[-.68,.42],[.68,.42],[.64,-.24],[.4,-.52],[-.4,-.52],[-.64,-.24]],{t:.17,c:.07})
-    hazard(low.at([0,-.12,0]),.86,.2)
-    pin(low,[[-.5,.12],[.5,.12],[-.36,-.38],[.36,-.38]],0,.03)
-    a.disk(F,[1.9,5.98,-.16],'z',.1,1.1,.02,24)
-    a.link(M,[1.3,6.05,-.16],[1.95,5.98,-.16],.12,.01,20)
-    if(s<0){hang.hub(O,.26,M,8);pin(hang,[[-.5,.02],[.5,.02]],0,.03);continue}
+    // A side plate over the hip. It ends above the tasset that swings with the thigh.
+    const hang=a.at([2.3,5.78,-.16],[0,PI/2,0]).at(O,[.1,0,0])
+    slab(hang,Y,[[-.6,.34],[.6,.34],[.68,.06],[.56,-.3],[-.56,-.3],[-.68,.06]],{t:.2,c:.08})
+    a.disk(F,[2.06,6.02,-.16],'z',.1,1.0,.02,24)
+    a.link(M,[1.3,6.08,-.16],[2.1,6.02,-.16],.12,.01,20)
+    if(s<0){hang.hub([0,.02,0],.24,M,8);pin(hang,[[-.48,.02],[.48,.02]],0,.03);continue}
     // Spare grenades ride on the launcher's side.
     hang.pad(D,[0,.02,.05],1.16,.42,.12,.06,.014)
     for(let i=0;i<4;i++)grenade(hang.at([(i-1.5)*.27,-.02,.2],[-PI/2,0,0]),.115,.5)

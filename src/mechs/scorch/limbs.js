@@ -2,7 +2,8 @@
 // left side. Forearms run down -y from the elbow, thighs and shins up +y from the joint below.
 import {O, mix, shape} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, oct, edges} from '../../mech/plating.js'
-import {pin, hazard, port, feedline} from './trim.js'
+import {pin, gauntlet} from '../../mech/fittings.js'
+import {hazard, port, feedline} from './trim.js'
 
 const PI=Math.PI,Y='light',A='armor',M='mid',F='frame',D='dark',G='graphite'
 
@@ -72,8 +73,7 @@ export function forearm(f,s,L){
   f.hull(F,'y',[[-L+.1,0,0,.6,.64,.16],[-L+.4,0,0,.82,.9,.22],[-.3,0,0,.92,1.0,.26],[.12,0,0,.7,.8,.2]],.03)
   f.disk(F,[0,0,0],'x',.44,1.1,.03,32)
   for(const k of [-1,1])f.face([k*.56,0,0],'x',k).hub(O,.36,M,6)
-  const B=(w,zf,zb,c)=>oct(w,zf,zb,c)
-  const h=new Shell('y',[[-L+.06,B(.56,.6,-.54,.16)],[-L+.34,B(.7,.76,-.68,.2)],[-.72,B(.64,.72,-.64,.2)],[-.3,B(.5,.52,-.5,.18)]])
+  const h=new Shell('y',[[-L+.06,oct(.56,.6,-.54,.16)],[-L+.34,oct(.7,.76,-.68,.2)],[-.72,oct(.64,.72,-.64,.2)],[-.3,oct(.5,.52,-.5,.18)]])
   h.piece(f,Y,-L+.06,-L+.32,{bevel:.026,grow:.015}).piece(f,A,-L+.37,-.76,{bevel:.04}).piece(f,G,-.71,-.3,{bevel:.03})
   const e=edges(h),m=-L/2-.2
   const top=h.on(f,e.up,m,.5)
@@ -84,7 +84,7 @@ export function forearm(f,s,L){
   for(const k of [e.upin,e.upout])h.rivets(f,k,-.9,[.5],.028).rivets(f,k,-L+.5,[.5],.028)
   const inn=h.on(f,e.in,m,.5)
   inn.panel(M,shape(.62,.62,.12),-.05,.035,.022,.026,.009)
-  ;(s<0?inn.flip(-1):inn).code(0,0,.036,.3,'ivory','16')
+  inn.code(0,0,.036,.36,'ivory','16')
   h.on(f,e.down,m,.5).grille(O,.6,.72,6,F,.07)
   const spur=f.at([0,-.12,-.72],[.24,PI,0])
   slab(spur,Y,mirrorX([[.16,.66],[.36,.3],[.34,-.4],[.2,-.6]]),{t:.24,c:.08})
@@ -92,34 +92,27 @@ export function forearm(f,s,L){
   pin(spur,[[-.18,-.38],[.18,-.38]],0,.026)
   for(const x of [-.3,.3]){
     f.ram([x,-L+.12,.44],[x*.9,-L-.34,.34],.055)
-    f.hose('rubber',[[x,-.5,-.56],[x*1.4,-.2,-.66],[x*1.3,.2,-.5],[x,.42,-.22]],.05)
+    f.hose('rubber',[[x,-.5,-.56],[x*1.4,-.2,-.66],[x*1.3,.24,-.52],[x,.3,-.16]],.05)
   }
   f.disk(D,[0,-L+.02,0],'y',.36,.4,.03,28)
   for(const y of [.08,-.06])f.disk('bronze',[0,-L+y-.06,0],'y',.39,.05,.012,28)
 }
 
-// The wrist is the origin and the knuckles point down.
-export function hand(f,s){
+// The shared fist, with an armour plate over the back of the hand.
+export function hand(f){
+  gauntlet(f,1.24)
   const q=f.at(O,O,[1.24,1.24,1.24])
-  q.disk(F,[0,-.03,0],'y',.26,.2,.018)
-  q.disk('bronze',[0,-.1,0],'y',.3,.07,.012)
-  q.hull(D,'y',[[-.66,.05,0,.46,.72,.1],[-.3,.05,0,.56,.8,.13],[-.12,.03,0,.42,.58,.12]],.018)
-  slab(q.at([.42,-.38,0],[0,PI/2,0]),A,mirrorX([[.24,.24],[.36,.1],[.32,-.3]]),{t:.13,c:.045})
-  q.face([.42,-.36,0],'x').hub(O,.12,F,5)
-  for(let i=0;i<4;i++){
-    const a=q.at([0,-.66,-.3+i*.2])
-    a.disk('bronze',[.16,-.02,0],'z',.105,.17,.012,16)
-    a.at([.02,-.1,0]).pad(F,O,.34,.2,.175,.05,.014)
-    a.disk('nickel',[-.18,-.07,0],'z',.095,.17,.012,16)
-    a.at([-.25,.09,0]).pad(M,O,.17,.3,.172,.045,.014)
-    a.at([-.2,.24,0]).pad(F,O,.22,.12,.165,.035,.012)
-  }
-  q.disk('bronze',[-.12,-.3,.42],'z',.12,.14,.014,16)
-  q.at([-.24,-.42,.44],[0,0,-.5]).pad(M,O,.3,.2,.17,.05,.014)
-  q.at([-.36,-.52,.34],[0,.6,-.2]).pad(F,O,.18,.17,.26,.04,.012)
+  slab(q.at([.468,-.38,0],[0,PI/2,0]),A,mirrorX([[.24,.265],[.38,.1],[.36,-.24]]),{t:.15,c:.045})
+  q.face([.468,-.38,0],'x').hub(O,.14,F,5)
 }
 
+// The knee is the origin and the hip is at +y. The mechanics of the leg are Scorch's own, because
+// Kestrel's rams would run inside these shells.
 export function thigh(f,s,L){
+  f.disk(F,[0,L-.08,0],'x',.64,1.02,.034,40)
+  for(const x of [-.36,.36])f.disk('bronze',[x,L-.08,0],'x',.665,.09,.016,40)
+  f.hull(D,'y',[[.12,0,0,.74,.74,.18],[.7,0,0,.9,1.0,.22],[L-.1,0,0,.9,1.0,.22]],.025)
+  f.disk('nickel',[0,.58,0],'y',.53,.07,.011,28)
   const t=new Shell('y',[[.62,oct(.54,.6,-.5,.18)],[.92,oct(.7,.82,-.62,.22)],[1.72,oct(.76,.84,-.66,.24)],[L-.02,oct(.62,.62,-.5,.2)]])
   t.piece(f,A,.62,1.56,{bevel:.035}).piece(f,G,1.61,L-.02,{bevel:.03})
   const e=edges(t)
@@ -129,13 +122,33 @@ export function thigh(f,s,L){
   front.at([0,-.26,.1]).pad('signal',O,.24,.04,.024,.012,.004)
   pin(front.at([0,0,.1]),[[-.22,.22],[.22,.22]],0,.022)
   for(const k of [e.upout,e.upin])t.rivets(f,k,1.42,[.5],.028).rivets(f,k,.86,[.5],.026)
-  t.on(f,e.out,1.2,.5).grille(O,.52,.42,4,M,.07)
-  f.face([.76,L-.42,.04],'x').hub(O,.34,M,8)
-  t.on(f,e.down,1.3,.5).grille(O,.6,.6,5,F,.07)
   t.band(f,Y,.68,.78,.014,.005)
+  // Two tassets ride on the thigh, so that they swing with it: one over the groin, one outside.
+  const lap=f.at([.02,1.94,.92],[-.12,0,0])
+  slab(lap,G,[[-.36,.24],[.4,.24],[.46,.04],[.36,-.3],[.1,-.42],[-.26,-.34]],{t:.2,c:.07})
+  lap.panel(M,[[-.18,.12],[.22,.12],[.27,.02],[.2,-.18],[.07,-.24],[-.12,-.19]],-.04,.028,.018,.02,.007)
+  pin(lap,[[-.05,.03],[.12,-.12]],.028,.022)
+  const side=f.at([.97,1.2,.04],[0,PI/2,0])
+  slab(side,A,[[-.54,.36],[.54,.36],[.62,.18],[.56,-.24],[.34,-.46],[-.34,-.46],[-.56,-.24],[-.62,.18]],{t:.17,c:.07})
+  hazard(side.at([0,-.14,0]),.8,.2)
+  side.grille([0,.17,0],.5,.18,2,M,.05)
+  pin(side,[[-.44,.2],[.44,.2],[-.28,-.36],[.28,-.36]],0,.03)
+  for(const z of [-.32,.32])f.pad(M,[.76,1.24,z+.04],.2,.4,.18,.04,.014)
+  // Behind: a vent between two hoses, and two rams that stand clear of the plate.
+  t.on(f,e.down,1.24,.5).grille(O,.36,.56,5,F,.07)
+  for(const k of [-1,1]){
+    const q=f.flip(k)
+    q.ram([.4,.24,-.5],[.5,1.5,-.86],.085)
+    q.disk(F,[.5,1.52,-.8],'x',.15,.24,.014,24)
+    q.face([.62,1.52,-.8],'x').bolt(0,0,0,.042)
+    q.disk(F,[.4,.24,-.42],'x',.14,.24,.014,24)
+    q.hose('rubber',[[.25,1.86,-.5],[.28,1.68,-.8],[.28,1.1,-.84],[.24,.6,-.74],[.2,.36,-.28]],.054)
+  }
 }
 
 export function knee(f){
+  f.disk(D,O,'x',.5,1.24,.028,36)
+  for(const x of [-.44,.44])f.disk('bronze',[x,0,0],'x',.53,.17,.02,36)
   f.hull(D,'y',[[-.58,0,.1,.8,.6,.16],[-.2,0,.22,1.04,.9,.2],[.4,0,.14,.94,.8,.2]],.024)
   for(const k of [-1,1]){
     const q=f.flip(k)
@@ -152,6 +165,8 @@ export function knee(f){
 
 // Flared gaiters: narrow under the knee, wide over the boot, with cooling fins down the calf.
 export function shin(f,s,L){
+  f.disk(D,[0,.13,0],'x',.42,1.12,.028,36)
+  f.hull(F,'y',[[.16,0,0,.8,.8,.2],[1.4,0,.02,1.0,1.1,.24],[L-.5,0,.04,.86,.94,.22],[L-.16,0,.06,.6,.66,.16]],.024)
   const b=new Shell('y',[[.1,oct(.86,1.0,-.86,.26)],[.42,oct(.9,1.04,-.92,.28)],[1.2,oct(.72,.86,-.84,.24)],[2.0,oct(.72,.8,-.76,.24)],[L-.42,oct(.6,.66,-.56,.2)]])
   b.piece(f,Y,.1,.38,{bevel:.03,grow:.015}).piece(f,A,.43,1.36,{bevel:.045}).piece(f,G,1.41,L-.42,{bevel:.035})
   const e=edges(b)
@@ -176,12 +191,17 @@ export function shin(f,s,L){
   for(const y of [-.34,.38])o.pad(M,[0,y,.1],.88,.07,.12,.02,.01)
   b.on(f,e.in,1.0,.5).grille(O,.7,.6,5,M,.07)
   b.on(f,e.out,1.86,.5).hub(O,.2,M,6)
-  // Vent and two rams behind.
+  // Vent behind, between two rams on lugs.
   const v=b.on(f,e.down,1.2,.5)
   v.pad(F,[0,.05,0],.8,1.1,.18,.14,.03)
   v.grille([0,.2,.09],.6,.56,5,M,.08)
   v.pad('signal',[0,-.28,.095],.3,.05,.03,.014,.004)
-  for(const x of [-1,1])f.ram([x*.42,.16,-.82],[x*.5,1.0,-.98],.075)
+  for(const k of [-1,1]){
+    const q=f.flip(k)
+    q.hose('rubber',[[.2,L-.26,-.14],[.24,L-.34,-.56],[.27,2.0,-.88],[.25,1.6,-.82]],.062)
+    q.ram([.54,.56,-1.0],[.52,1.6,-.98],.075)
+    for(const y of [.56,1.6])q.disk(M,[.53,y,-.9],'x',.13,.2,.012,24)
+  }
 }
 
 // Drawn on the floor under the ankle, toes to +z.
@@ -206,7 +226,7 @@ export function foot(f){
     q.panel(A,[[-.86,.34],[-.7,.8],[-.3,.92],[.45,.8],[.94,.58],[.94,.34]],.7,.84,.03,.045,.013,'x')
     q.face([.84,.6,-.2],'x').hub(O,.2,M,6)
     q.face([.84,.55,.44],'x').grille(O,.36,.2,3,M,.05)
-    q.ram([.44,.58,-.92],[.42,1.4,-.62],.08)
+    q.ram([.44,.58,-.9],[.4,1.22,-.62],.08)
     q.hose('nickel',[[.36,.6,.36],[.4,.92,.55],[.34,.98,.8],[.28,.84,1.0]],.04)
     for(let i=0;i<3;i++)q.pad('rubber',[.79,.12,-.6+i*.6],.1,.15,.38,.04,.01)
   }

@@ -2,7 +2,8 @@
 // projector hangs on the right arm as a mirror image.
 import {O, shape} from '../../mech/forge.js'
 import {Shell, slab, edges} from '../../mech/plating.js'
-import {pin, hazard, port, gauge, feedline} from './trim.js'
+import {pin} from '../../mech/fittings.js'
+import {hazard, port, gauge, feedline} from './trim.js'
 import {grenade} from './armour.js'
 
 const PI=Math.PI,Y='light',A='armor',M='mid',F='frame',D='dark',G='graphite'
@@ -29,10 +30,13 @@ export function tank(f,s){
     for(let i=0;i<4;i++)g.pad('nickel',[.085,-.2+i*.13,.095],.04,.014,.014,.003,.002)
     pin(g,[[0,.29],[0,-.29]],.09,.02)
   }
-  const back=round(PI+.45).at([0,-1.02,.655]),label=s<0?back.flip(-1):back
-  label.pad(A,[0,0,.01],.5,.5,.05,.06,.012)
-  label.code(0,.05,.036,.2,'ivory','16')
-  label.slash(-.1,-.15,.036,.04,.08,'ivory',3)
+  // The figures are too small to survive in the fight version.
+  if(!f.lite){
+    const back=round(PI+.45).at([0,-1.02,.655]),label=s<0?back.flip(-1):back
+    label.pad(A,[0,0,.01],.5,.5,.05,.06,.012)
+    label.code(0,.05,.036,.2,'ivory','16')
+    label.slash(-.1,-.15,.036,.04,.08,'ivory',3)
+  }
   // Valve, hand wheel and guard rail.
   f.disk('bronze',[0,2.06,0],'y',.2,.2,.02,24)
   f.disk(F,[0,2.2,0],'y',.14,.16,.016,20)
@@ -53,7 +57,7 @@ export function tank(f,s){
 // The main line from the feeding tank into the shoulder, and the bridge between the tanks.
 // Model coordinates.
 export function plumbing(f){
-  feedline(f,[[-.9,11.5,-2.5],[-1.3,11.86,-2.0],[-2.0,11.66,-1.35],[-2.62,10.9,-.66],[-2.98,9.72,-.22]],.16,{pitch:.19})
+  feedline(f,[[-.9,11.5,-2.5],[-1.3,11.86,-2.0],[-2.0,11.66,-1.35],[-2.6,10.9,-.62],[-2.85,9.72,-.2]],.16,{pitch:.19})
   for(const s of [-1,1]){
     const a=f.flip(s)
     a.link('bronze',[.98,11.5,-2.5],[.12,11.5,-2.5],.085,.012,20)
@@ -66,7 +70,7 @@ export function plumbing(f){
 }
 
 // The bore runs along +z from the elbow. This is the whole forearm.
-export function projector(f,s){
+export function projector(f){
   f.disk(F,O,'x',.5,1.3,.03,36)
   const P=(k,h=k)=>[[-.62*k,-.62*h],[-.44*k,-.8*h],[.44*k,-.8*h],[.62*k,-.62*h],[.62*k,.28*h],[.36*k,.54*h],[-.36*k,.54*h],[-.62*k,.28*h]]
   const body=new Shell('z',[[-1.06,P(.7)],[-.82,P(.94)],[.2,P(1)],[1.3,P(1)],[1.58,P(.8)]])
@@ -75,8 +79,8 @@ export function projector(f,s){
   for(const k of [e.out,e.in]){
     const o=body.on(f,k,.42,.5)
     o.panel(M,[[-.44,-.28],[-.5,.14],[-.38,.28],[.46,.28],[.5,-.16],[.4,-.28]],-.05,.036,.022,.026,.009)
-    o.grille([(k===e.out?1:-1)*.2,0,.036],.42,.34,4,F,.05)
-    pin(o,[[-.4,.2],[.4,-.2]],.036,.022)
+    o.grille([(k===e.out?-1:1)*.2,0,.036],.42,.34,4,F,.05)
+    pin(o,[[-.42,.2],[.42,.2]],.036,.022)
     body.rivets(f,k,-.32,[.15,.85],.028).rivets(f,k,1.3,[.2,.8],.028)
     f.face([k===e.out?.62:-.62,-.06,-.06],'x',k===e.out?1:-1).hub([0,0,.02],.3,M,8)
   }
@@ -130,10 +134,10 @@ export function projector(f,s){
   pin(roof,[[-.36,.68],[.36,.68],[-.4,-.46],[.4,-.46]],0,.026)
   for(const z of [1.62,3.02])f.pad(M,[0,.66,z],.46,.28,.12,.03,.012)
   // Fuel lines loop from the back of the receiver to the burner.
-  feedline(f,[[.5,.3,-.86],[.86,.42,-.5],[1.0,.1,.4],[.96,-.16,1.02],[.62,-.14,1.5]],.11)
+  feedline(f,[[.45,-.36,-.8],[.86,-.5,-.52],[1.02,-.52,.3],[.98,-.32,1.0],[.62,-.14,1.5]],.11)
   f.hose('bronze',[[-.4,.4,-.8],[-.78,.36,-.4],[-.82,.0,.5],[-.8,-.1,1.05],[-.56,-.1,1.52]],.065)
-  f.hose('bronze',[[.31,-.98,1.46],[.4,-.94,1.72],[.36,-.6,1.86],[.3,-.42,1.8]],.05)
-  f.hose('bronze',[[-.31,-.98,1.46],[-.4,-.94,1.72],[-.36,-.6,1.86],[-.3,-.42,1.8]],.05)
+  f.hose('bronze',[[.31,-.98,1.46],[.4,-.94,1.72],[.34,-.6,1.86],[.2,-.3,1.8]],.05)
+  f.hose('bronze',[[-.31,-.98,1.46],[-.4,-.94,1.72],[-.34,-.6,1.86],[-.2,-.3,1.8]],.05)
   // Pressure regulator at the elbow end.
   const r=f.face([0,-.12,-1.06],'z',-1)
   r.pad(F,O,.7,.7,.2,.12,.024)
@@ -142,7 +146,7 @@ export function projector(f,s){
 
 // Revolver launcher. The bore runs along +z, beside the forearm. The origin is the middle of the drum's back.
 export const BORE=.33
-export function launcher(f,s){
+export function launcher(f){
   // Cradle against the forearm.
   f.hull(D,'z',[[-.3,-.46,-.1,.5,.5,.1],[1.5,-.46,-.1,.5,.5,.1]],.03)
   for(const z of [-.1,1.3]){

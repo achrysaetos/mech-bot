@@ -4,7 +4,6 @@ import {O} from '../../mech/forge.js'
 
 // An eight-sided plan with a flat front: width and z of the front, width and z of the sides, width and z of the back.
 export const plan=(fw,zf,w,zs,bw,zb)=>[[fw,zf],[w,zs],[w,zb+.3],[bw,zb],[-bw,zb],[-w,zb+.3],[-w,zs],[-fw,zf]]
-export const pin=(f,pts,z=0,r=.024)=>{for(const [x,y] of pts)f.bolt(x,y,z,r)}
 // Slanted ivory bars on a black strip, w wide and h tall.
 export function hazard(f,w,h,n=Math.max(2,Math.round(w/h*.95))){
   f.pad('soot',[0,0,.002],w,h,.036,Math.min(w,h)*.14,.006)
