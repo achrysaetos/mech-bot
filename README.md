@@ -46,7 +46,14 @@ The working frame uses meters, +Y up and +Z forward. The model is assembled from
 
 - [Static GLB](Kestrel-07.glb) contains the original pose, materials and named assemblies.
 - [Animated GLB](Kestrel-07-Motion.glb) contains one eight-second clip with root motion. Its 52 transform tracks animate the chassis and the rigid assemblies. The browser supplies the arena, plasma effects, surface wear, lighting and controls.
-- [Standalone HTML](docs/index.html) includes Three.js and the compressed model. Download the raw file and open it in a WebGL 2 browser to run offline.
+- [Standalone HTML](docs/index.html) includes Three.js and builds the model when it opens. Download the raw file and open it in a WebGL 2 browser to run offline.
+
+## Build more mechs
+
+Kestrel's body is a kit. A new mech starts from its skeleton, walk and inner mechanics, and brings its own proportions, armour, head, weapons, back unit and colours. Each one is a folder in `src/mechs/`, and the page, the checks and the battle find it there.
+
+- [Building a mech](src/mechs/README.md) covers what can change, how to draw armour, and the quality bar.
+- [The combat interface](src/combat/README.md) covers weapons, health, and how to run a fight without a browser.
 
 ## Build and test
 
@@ -61,10 +68,14 @@ npm test
 
 | Command | Output |
 | --- | --- |
-| `node tools/build.mjs --view` | Rebuild both HTML files using the existing static GLB |
+| `node tools/build.mjs --view` | Rebuild both HTML files and leave the static GLB as it is |
+| `npm run page` | Rebuild only `index.html`, which Git ignores |
+| `npm run check -- <id>` | Run everything one mech must pass: meshes, movement, hit volumes, weapons and triangle budgets |
+| `npm run test:battle` | Check the combat rules |
+| `npm run crowd -- 6` | Draw six mechs moving at once and time a frame |
 | `npm run check:mesh` | Check topology, assembly contacts and overlapping faces before and after batching |
 | `npm run motion` | Export the animated GLB and compare playback with the simulation |
-| `npm run render -- main:final upper:final back:clay` | Save deterministic inspection views under `checks/` |
+| `npm run render -- main:final upper:final back:clay` | Save deterministic inspection views under `checks/`. Add `--mech=<id>` for another mech |
 | `npm run film` | Render the demo to GIF and MP4 using FFmpeg on the system path |
 
 ### What the test measures
@@ -77,12 +88,17 @@ npm test
 
 | Path | Purpose |
 | --- | --- |
-| [src/forge.js](src/forge.js) and [src/model.js](src/model.js) | Geometry construction, materials and assembly batching |
-| [src/drive.js](src/drive.js) | Foot placement, hip and knee motion, steering, jumps and boost |
+| [src/mechs](src/mechs/) | One folder per mech. [kestrel](src/mechs/kestrel/) is the reference |
+| [src/mech/biped.js](src/mech/biped.js) and [src/mech/blueprint.js](src/mech/blueprint.js) | The kit that fits Kestrel's body to a mech, and the format that checks the result |
+| [src/mech/forge.js](src/mech/forge.js) and [src/mech/build.js](src/mech/build.js) | Geometry construction, materials and assembly batching, at full detail and for fights |
+| [src/mech/drive.js](src/mech/drive.js) and [src/mech/legs.js](src/mech/legs.js) | Steering, jumps, boost, posture and aiming, and foot placement with hip and knee motion |
+| [src/mech/view.js](src/mech/view.js) and [src/mech/wake.js](src/mech/wake.js) | One mech on screen, with its shadows and thruster flames |
+| [src/combat](src/combat/) | Weapons, damage, collisions and events, without a browser |
+| [src/viewer.js](src/viewer.js) and [src/lab.js](src/lab.js) | The inspector, the switch between stages, and the hooks for test pictures |
 | [src/pilot.js](src/pilot.js) | Movement controls, camera tracking and demo playback |
-| [src/deck.js](src/deck.js) | Hangar, floor markings and thruster effects |
+| [src/deck.js](src/deck.js) | Hangar and floor markings |
 | [src/hud.css](src/hud.css) and [src/page.html](src/page.html) | English interface and responsive controls |
 | [src/studio.js](src/studio.js) and [src/surface.js](src/surface.js) | Lighting, procedural paint, ambient occlusion and bloom |
 | [geometry-quality-kit](geometry-quality-kit/) | Portable modeling and audit utilities from the Three.js procedural geometry skill, with an adjustable spatial query cell size |
 
-GitHub Pages serves `/docs` on `main`. After editing the model or interface, rebuild the page and commit the updated output with the source changes.
+GitHub Pages serves `/docs` on `main`. After editing Kestrel or the interface, rebuild the page and commit the updated output with the source changes. Branches that only add a mech leave `docs/` alone, and the page is rebuilt once after merging.

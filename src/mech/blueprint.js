@@ -13,10 +13,9 @@ export const WEAPONS={
   ram:['damage','cooldown','min'],
   slam:['damage','cooldown','splash','windup','leap']
 }
-const CHASSIS=['legs','rolling','hover','custom']
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
-  'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','rollL','rollR','aiming','down']
+  'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down']
 const AXES=['x','y','z']
 
 // Left and right copies of a table. s is +1 on the left (+X) and -1 on the right.
@@ -59,7 +58,7 @@ export function defineMech(spec){
     weapons[id]={windup:0,burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,recover:.3,arm:1,stun:0,slow:null,leaves:null,pick:'turns',returns:!!w.throws,throws:null,...w,id,mounts}
   }
   const signals=spec.signals||{}
-  const allowed=new Set([...SIGNALS,...Object.keys(signals),...(spec.chassis?.signals||[]),...Object.keys(weapons).flatMap(id=>['recoil.'+id,'strike.'+id,'raise.'+id])])
+  const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>['recoil.'+id,'strike.'+id,'raise.'+id])])
   function gains(table,what){
     return Object.entries(table||{}).flatMap(([axis,row])=>{
       const i=AXES.indexOf(axis)
@@ -79,7 +78,7 @@ export function defineMech(spec){
     if(j.follow)known(spec.joints,j.follow.joint,'joint '+name)
     if(j.look)known(spec.joints,j.look,'joint '+name)
     if(j.aim)known(spec.mounts||{},j.aim.mount,'joint '+name)
-    joints[name]={name,at:j.at,parent:j.parent||null,follow:j.follow||null,look:j.look||null,path:j.path||null,
+    joints[name]={name,at:j.at,parent:j.parent||null,follow:j.follow||null,look:j.look||null,
       aim:j.aim?{yaw:[0,0],pitch:[0,0],rate:3,...j.aim}:null,
       turn:gains(j.turn,'joint '+name+' turn'),move:gains(j.move,'joint '+name+' move')}
   }
@@ -157,39 +156,27 @@ export function defineMech(spec){
   if(hit.length)need(Object.values(zones).some(z=>z.vital),'at least one zone must be vital')
 
   const c=spec.chassis||{}
-  if(c.kind==='custom')need(typeof c.mover==='function','a custom chassis needs chassis.mover, a class')
-  need(CHASSIS.includes(c.kind),'chassis.kind must be one of '+CHASSIS.join(', '))
   need(c.walk>0,'chassis.walk (m/s) is missing')
   need(c.radius>0,'chassis.radius (m) is missing')
-  const chassis={boost:c.walk,strafe:c.kind==='rolling'?0:.7,boostStrafe:c.strafe??(c.kind==='rolling'?0:.7),turn:1.4,grip:11,accel:9,boostAccel:8.4,full:.68*c.walk,hover:0,mass:1,gravity:18,cruise:0,climb:0,...c,
+  const chassis={boost:c.walk,strafe:.7,boostStrafe:c.strafe??.7,turn:1.4,grip:11,accel:9,boostAccel:8.4,full:.68*c.walk,hover:0,mass:1,gravity:18,...c,
     jump:c.jump?{speed:10.5,windup:.155,...c.jump}:null}
   if(c.legs){
-    const legs=(c.legs||[]).map((leg,i)=>{
-      const chain=leg.joints||[]
-      need(chain.length===3||chain.length===4,'leg '+leg.id+' needs three or four joints: hip, knee, (hock,) ankle')
-      chain.forEach(n=>known(joints,n,'leg '+leg.id))
-      for(let k=1;k<chain.length;k++)need(joints[chain[k]].parent===chain[k-1],'leg '+leg.id+': the parent of '+chain[k]+' must be '+chain[k-1])
-      chain.forEach((n,k)=>need(!joints[n].aim&&!joints[n].turn.length&&(!k||!joints[n].move.length),'joint '+n+' is placed by leg '+leg.id+'. Animate the foot with trail instead of turn, move or aim'))
-      const [h,k,e]=chain.map(n=>new Vector3(...joints[n].at)),line=e.clone().sub(h).normalize()
-      const level=v=>v.addScaledVector(line,-v.dot(line)),knee=level(k.clone().sub(h)),straight=knee.length()<.01*e.distanceTo(h)
-      need(straight===!!leg.bend,straight?'leg '+leg.id+' is straight at rest: add bend, the direction its knee points':'leg '+leg.id+' is bent at rest, which already sets where its knee points. Remove bend')
-      const bend=leg.bend?level(new Vector3(...leg.bend)):knee
-      const trail=leg.trail||{}
-      return {id:leg.id||fail('leg '+i+' needs an id'),joints:chain,bend:bend.normalize().toArray(),hinge:leg.hinge??true,sole:leg.sole||[0,-joints[chain.at(-1)].at[1],0],
-        trail:gains({x:trail.x||{},y:trail.y||{},z:trail.z||{}},'leg '+leg.id+' trail'),tilt:gains({x:trail.tilt||{}},'leg '+leg.id+' tilt')}
+    chassis.legs=c.legs.map(({id,joints:chain,sole,trail={}})=>{
+      need(chain?.length===3,'leg '+id+' needs three joints: hip, knee, ankle')
+      chain.forEach((n,k)=>{
+        known(joints,n,'leg '+id)
+        need(!k||joints[n].parent===chain[k-1],'leg '+id+': the parent of '+n+' must be '+chain[k-1])
+        need(!joints[n].aim&&!joints[n].turn.length&&(!k||!joints[n].move.length),'joint '+n+' is placed by leg '+id+'. Animate the foot with chassis.trail instead of turn, move or aim')
+      })
+      const [h,k,a]=chain.map(n=>new Vector3(...joints[n].at)),bones=h.distanceTo(k)+k.distanceTo(a)
+      need(bones>1.002*h.distanceTo(a),'leg '+id+' is straight at rest. Move the knee off the line from hip to ankle, to the side it bends')
+      return {id,joints:chain,sole:sole||[0,-joints[chain[2]].at[1],0],trail:gains({x:trail.x||{},y:trail.y||{},z:trail.z||{}},'leg '+id+' trail'),tilt:gains({x:trail.tilt||{}},'leg '+id+' tilt')}
     })
-    // Gait defaults were tuned on Kestrel, whose legs are 5.22 m long. Scale them to the shortest leg here.
-    const size=Math.min(...legs.map(l=>l.joints.slice(1).reduce((sum,n,k)=>sum+new Vector3(...joints[n].at).distanceTo(new Vector3(...joints[l.joints[k]].at)),0)))/5.22
-    const groups=c.gait?.groups||legs.map(l=>[l.id])
-    need(groups.flat().length===legs.length&&legs.every(l=>groups.flat().includes(l.id)),'gait.groups must list every leg once')
-    chassis.legs=legs
-    chassis.gait={time:.394*Math.sqrt(size),settle:.283*Math.sqrt(size),lift:.115*size,arch:.59*size,lead:.48,reach:.59/size,toe:.125,slack:.075*size,glide:1.5,...c.gait,groups}
+    need(c.gait,'a chassis with legs needs a gait')
   }
   const {range}=spec.pilot||{}
   if(spec.pilot)need(range?.length===2&&range[0]>=0&&range[1]>range[0],'pilot.range needs [near,far] in metres')
-  if(chassis.jump||chassis.hover||chassis.cruise)need(roots[0].move.some(([axis,signal])=>axis===1&&signal==='lift'),'the root joint needs move:{y:{lift:1}}, or the body stays down when the mech jumps, hovers or flies')
-  if(c.kind==='legs')need(chassis.legs?.length,'a legs chassis needs chassis.legs')
-  if(c.kind==='rolling')chassis.track=c.track||fail('a rolling chassis needs chassis.track, the distance between the left and right wheels')
+  if(chassis.jump||chassis.hover)need(roots[0].move.some(([axis,signal])=>axis===1&&signal==='lift'),'the root joint needs move:{y:{lift:1}}, or the body stays down when the mech jumps or hovers')
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,

@@ -24,7 +24,7 @@ const mech=await loadMech(id),{root,stats}=compile(mech,{audit:false}),light=com
 const [width,height,depth]=stats.size
 console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
 say(Math.abs(stats.max[1]-mech.height)<=.02*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
-say(Math.abs(stats.min[1])<.02||['hover','custom'].includes(mech.chassis.kind)&&stats.min[1]>0,'stands on the floor at rest',m(stats.min[1]))
+say(Math.abs(stats.min[1])<.02,'stands on the floor at rest',m(stats.min[1]))
 say(stats.triangles<=FULL,'full detail within '+FULL,stats.triangles+' triangles')
 say(light.stats.triangles<=LITE,'fight version within '+LITE,light.stats.triangles+' triangles')
 

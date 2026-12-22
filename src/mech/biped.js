@@ -246,15 +246,16 @@ export function biped(spec){
     lamp:spec.lamp||{at:offset(frames.L.neck,[0,.284,1.1]),color:spec.glow||0xff0923,power:.065},
     build(f){for(const [id,draw] of Object.entries(art))draw(f.part(id))},
     chassis:{
-      kind:'legs',radius:2.9*reach,mass:1,walk:4.72,boost:17.6,strafe:.72,boostStrafe:.97,full:3.2,turn:PI/2.25,hover:.47,
+      radius:2.9*reach,mass:1,walk:4.72,boost:17.6,strafe:.72,boostStrafe:.97,full:3.2,turn:PI/2.25,hover:.47,
       jump:{speed:10.5,windup:.155},...chassis,
       legs:['R','L'].map(side=>{
         const s=side==='L'?1:-1,{tilt,...slide}=trail?.[side]||{}
-        return {id:side,joints:['hip','knee','ankle'].map(j=>j+'.'+side),hinge:false,sole:[0,-frames[side].ankle[1],.32*girth('foot',side)],
+        return {id:side,joints:['hip','knee','ankle'].map(j=>j+'.'+side),sole:[0,-frames[side].ankle[1],.32*girth('foot',side)],
           trail:{...sum({x:{boost:-.178*s,fly:-.105*s},y:{fly:s>0?.885:.492},z:{boost:.808*s,fly:.594*s-.34,thrust:-.413}},slide),
             tilt:blend([s>0?{air:-.065}:{air:.388,boost:.102},1],[tilt||{},1])}}
       }),
-      gait:{groups:[['R'],['L']],time:.394*root,settle:.283*root,lift:.115*legs,arch:.59*legs,reach:.59/legs,slack:.075*legs,stance:2.35*mean('ankle',0)/S.ankle[0],glide:1.9,...gait}
+      // Step timing in seconds, and lift and slack in metres, tuned on Kestrel. toe is the pitch of the swinging foot.
+      gait:{lead:.48,toe:.125,time:.394*root,settle:.283*root,lift:.115*legs,arch:.59*legs,reach:.59/legs,slack:.075*legs,stance:2.35*mean('ankle',0)/S.ankle[0],glide:1.9,...gait}
     }
   })
 }
