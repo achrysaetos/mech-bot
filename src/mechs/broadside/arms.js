@@ -5,7 +5,6 @@ import {text} from './trim.js'
 
 // Shoulder guard, x outwards. It flares up and out, and tapers towards the front.
 export function pauldron(f){
-  f.disk('frame',[-.1,0,0],'x',.6,1.1,.03,36);f.disk('bronze',[-.62,0,0],'x',.5,.1,.014,36)
   f.hull('dark','z',[[-1.12,.3,-.12,1.2,.8,.2],[-.8,.32,-.1,1.66,1.2,.3],[.8,.32,-.12,1.66,1.1,.3],[1.2,.3,-.18,1.1,.7,.2]],.03)
   const P=[[-.74,-.08],[-.86,.5],[-.42,.94],[.84,1.38],[1.28,1.08],[1.34,.1],[1.08,-.42],[.1,-.5]]
   const guard=new Shell('z',[[-1.56,fit(P,.74,.72,.1,.1)],[-1.12,P],[.5,fit(P,1,.97,0,-.01)],[1.62,fit(P,.68,.56,.12,-.06)]])

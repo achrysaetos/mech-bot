@@ -40,8 +40,8 @@ export function shin(f,s,l){
   f.hull('frame','y',[[-.06,0,.02,.62,.6,.16],[.3,0,.02,.9,1,.22],[l-.8,0,.04,.92,1,.22],[l-.3,0,.04,.7,.74,.18]],.026)
   f.disk('dark',[0,l-.16,.02],'x',.4,.74,.03,32);clevis(f,PINS.calf(l));clevis(f,PINS.tendon)
   // The greave has a hard front edge, swells at the calf and draws in over the ankle.
-  const greave=new Shell('y',[[.2,ridge(.68,-.74,.82,.2)],[.56,ridge(.78,-.84,.96,.24)],[1.5,ridge(.82,-.94,.96,.26)],[l-1,ridge(.74,-.78,.86,.24)],[l-.62,ridge(.6,-.52,.68,.2)]])
-  greave.piece(f,'graphite',.2,.44,{bevel:.026}).band(f,'white',.465,.52,-.006,.006).piece(f,'light',.55,1.46,{bevel:.045}).piece(f,'graphite',1.51,l-.62,{bevel:.035})
+  const greave=new Shell('y',[[.32,ridge(.66,-.72,.62,.2)],[.68,ridge(.78,-.84,.9,.24)],[1.5,ridge(.82,-.94,.96,.26)],[l-1,ridge(.74,-.78,.86,.24)],[l-.62,ridge(.6,-.52,.68,.2)]])
+  greave.piece(f,'graphite',.32,.54,{bevel:.026}).band(f,'white',.565,.62,-.006,.006).piece(f,'light',.65,1.46,{bevel:.045}).piece(f,'graphite',1.51,l-.62,{bevel:.035})
   const e=edges(greave)
   // Knee shield: two plates, one lying on the other.
   const guard=f.at([0,l-.6,1.04],[-.07,0,0])
@@ -51,7 +51,7 @@ export function shin(f,s,l){
   for(const k of [e.upout,e.upin]){
     const q=greave.on(f,k,1,.5)
     q.panel('armor',[[-.28,-.32],[-.32,.22],[-.2,.34],[.3,.34],[.3,-.2],[.18,-.32]],-.05,.04,.024,.03,.011);q.grille([-.01,.06,.04],.36,.3,4,'mid',.055);pin(q,[[-.21,-.23],[.22,.25],[-.23,.2],[.2,-.2]],.04,.02)
-    greave.rivets(f,k,1.36,[.14,.86],.026).rivets(f,k,.32,[.26,.74],.026).rivets(f,k,1.64,[.14],.028)
+    greave.rivets(f,k,1.36,[.14,.86],.026).rivets(f,k,.43,[.26,.74],.026).rivets(f,k,1.64,[.14],.028)
   }
   const side=greave.on(f,e.out,1.02,.46)
   side.panel('armor',[[-.54,-.36],[-.6,.2],[-.42,.38],[.48,.38],[.6,.24],[.6,-.2],[.4,-.36]],-.07,.05,.028,.038,.013);boss(side,[.24,.04,.05],.21);side.slash(-.38,.02,.05,.065,.24,'ivory',3);pin(side,[[-.44,-.27],[.46,-.24],[-.42,.28],[.47,.28]],.05,.024)
@@ -61,7 +61,7 @@ export function shin(f,s,l){
   // Calf thruster.
   const calf=greave.on(f,e.down,1.5,.5)
   calf.hull('frame','y',[[-.62,0,-.02,.7,.3,.08],[-.3,0,.02,.96,.38,.12],[.42,0,0,.92,.34,.12],[.66,0,-.04,.6,.24,.08]],.024);calf.grille([0,.16,.19],.66,.5,5,'mid',.075)
-  const vent=calf.at([0,-.4,.13],[.75,0,0]);vent.hoop('bronze',O,'z',.24,.17,.2,.014,30);vent.hoop('dark',[0,0,-.03],'z',.29,.23,.12,.014,30);vent.disk('gap',[0,0,-.02],'z',.18,.06,.006,24);vent.hoop('signal',[0,0,.02],'z',.13,.1,.02,.004,24)
+  const vent=calf.at([0,-.33,.27],[.45,0,0]);vent.hoop('bronze',O,'z',.24,.17,.2,.014,30);vent.hoop('dark',[0,0,-.03],'z',.29,.23,.12,.014,30);vent.disk('gap',[0,0,-.02],'z',.18,.06,.006,24);vent.hoop('signal',[0,0,.02],'z',.13,.1,.02,.004,24)
   for(const k of [e.out,e.in])greave.rivets(f,k,1.62,[.12,.88],.028)
 }
 export function foot(f){
@@ -88,7 +88,7 @@ export function foot(f){
   }
   // Instep guard, from the toes up to the ankle.
   const guard=f.at([0,1.02,.76],[-.88,0,0])
-  slab(guard,'light',mirrorX([[.4,.5],[.6,.1],[.5,-.46]]),{t:.32,c:.085});guard.panel('armor',mirrorX([[.26,.32],[.4,.06],[.33,-.3]]),-.05,.034,.022,.026,.009);guard.grille([0,.1,.034],.4,.2,3,'mid',.05);guard.slash(-.11,-.16,.034,.05,.14,'ivory',3);pin(guard,[[-.47,.06],[.47,.06]],0,.026)
+  slab(guard,'light',mirrorX([[.5,.1],[.6,-.1],[.5,-.46]]),{t:.32,c:.085});guard.panel('armor',mirrorX([[.33,-.02],[.4,-.12],[.33,-.34]]),-.05,.034,.022,.026,.009);guard.slash(-.11,-.18,.034,.05,.14,'ivory',3);pin(guard,[[-.5,-.1],[.5,-.1]],0,.026)
   f.face([0,.42,-1.2],'z',-1).grille(O,.72,.28,3,'dark',.06)
   // Heel cheeks on both sides of the ram.
   clevis(f,PINS.heel)

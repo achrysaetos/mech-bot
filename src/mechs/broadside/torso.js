@@ -15,9 +15,9 @@ export function chest(f){
     // Flank intake and the shoulder socket.
     const flank=a.face([1.86,8.12,-.1],'x')
     flank.pad('dark',O,1.36,1.02,.34,.18,.03);flank.border('graphite',shape(1.2,.88,.16),.14,.23,.1,.012);flank.grille([0,0,.16],.92,.62,6,'mid',.07)
-    a.disk('frame',[2.36,9,-.05],'x',.68,.8,.03,40);a.disk('nickel',[2.5,9,-.05],'x',.7,.05,.01,40);a.disk('bronze',[2.64,9,-.05],'x',.61,.14,.02,40)
+    a.disk('frame',[2.36,9,-.05],'x',.68,.8,.03,40);a.disk('nickel',[2.5,9,-.05],'x',.7,.05,.01,40)
     a.ram([.66,6.9,.6],[1.24,7.72,.9],.1);a.ram([1,6.85,-.2],[1.62,7.74,0],.1)
-    a.hose('rubber',[[.5,6.95,.86],[.88,7.02,1.06],[1.34,7.3,1.02],[1.62,7.74,.78]],.07)
+    a.hose('rubber',[[.5,6.95,.86],[.88,7.02,1.06],[1.4,7.36,.96],[1.76,7.86,.44]],.07)
     a.hose('bronze',[[.8,6.86,.45],[1.27,7.05,.58],[1.64,7.44,.46],[1.77,7.88,.2]],.045)
     a.hose('rubber',[[.72,6.84,-.62],[1.2,7,-.86],[1.62,7.4,-.8],[1.8,7.9,-.62]],.06)
   }
@@ -96,12 +96,12 @@ function yoke(a,s){
   const side=(lo,hi,d)=>[[-d,lo],[.42,lo],[.56,lo+.22],[.24,hi],[-d+.24,hi],[-d-.06,hi-.26]]
   const deck=new Shell('x',[[1.12,side(8.9,9.52,1)],[1.9,side(8.9,9.46,1)],[2.44,side(8.92,9.3,.84)]])
   deck.piece(a,'graphite',1.12,1.44,{bevel:.03}).piece(a,'light',1.48,2.44,{bevel:.036})
-  const e=edges(deck),top=deck.on(a,e.up,1.88,.56)
-  top.panel('armor',shape(.62,.72,.12),-.05,.034,.022,.026,.009);top.grille([0,.06,.034],.44,.4,5,'mid',.055);text(top).warning([.02,-.25,.034],.9,'ivory')
-  pin(top,[[-.25,.29],[.25,.29],[-.25,-.29]],.034,.02)
+  const e=edges(deck),top=deck.on(a,e.up,1.71,.56)
+  top.panel('armor',shape(.44,.72,.1),-.05,.034,.022,.026,.009);top.grille([0,.06,.034],.3,.4,5,'mid',.055);text(top).warning([0,-.25,.034],.7,'ivory')
+  pin(top,[[-.17,.3],[.17,.3]],.034,.02)
   if(s>0){
-    // Rangefinder mast on the left, smoke dischargers on the right.
-    a.disk('frame',[1.5,9.56,.1],'y',.13,.16,.02,20);a.link('dark',[1.5,9.6,.1],[1.5,9.95,.02],.06);a.link('nickel',[1.5,9.9,.03],[1.5,10.5,-.12],.022)
+    // Rangefinder mast on the left, below the line of the rockets, smoke dischargers on the right.
+    a.disk('frame',[1.5,9.52,.2],'y',.13,.16,.02,20);a.link('dark',[1.5,9.52,.2],[1.5,9.72,.3],.06);a.link('nickel',[1.5,9.7,.29],[1.5,9.93,.44],.022)
   }else for(let i=0;i<4;i++){
     const t=a.at([1.36+i*.2,9.4,.5+(i%2)*.02],[-.72,.12*(i-1.5),0])
     t.disk('frame',[0,0,.1],'z',.085,.34,.012,18);t.disk('dark',[0,0,-.02],'z',.1,.12,.012,18);t.disk('bronze',[0,0,.19],'z',.092,.03,.006,18);t.disk('gap',[0,0,.273],'z',.06,.012,.003,16)
@@ -164,12 +164,8 @@ export function waist(f){
   tail.pad('signal',[0,.05,.034],.3,.045,.02,.014,.004);tail.slash(-.08,-.08,.03,.035,.1,'ivory',3);pin(tail,[[-.45,.12],[.45,.12]],0,.024)
   for(const s of [-1,1]){
     const a=f.flip(s)
-    // Hip skirts hang clear of the thigh.
-    const front=a.at([1.22,5.98,1.02],[-.34,.2,.06])
-    slab(front,'light',[[-.44,.36],[.46,.38],[.58,.14],[.46,-.24],[.12,-.44],[-.36,-.32]],{t:.24,c:.07})
-    front.panel('graphite',[[-.26,.2],[.28,.22],[.36,.08],[.28,-.14],[.08,-.26],[-.22,-.18]],-.04,.03,.02,.024,.008)
-    front.grille([.03,.06,.03],.34,.16,2,'mid',.045);front.slash(-.03,-.11,.03,.03,.09,'ivory',3);pin(front,[[-.33,.26],[.42,.24],[.11,-.33]],0,.024)
-    const side=a.at([2.1,6.06,-.18],[-.16,Math.PI/2,0])
+    // The side skirt hangs outside the thigh.
+    const side=a.at([2.52,6.06,-.18],[-.16,Math.PI/2,0])
     slab(side,'armor',[[-.62,.42],[.62,.42],[.68,.08],[.42,-.62],[-.42,-.62],[-.68,.08]],{t:.2,c:.075})
     side.hub([0,.02,0],.3,'mid',8);side.slash(-.12,-.44,0,.05,.16,'ivory',3);pin(side,[[-.5,.28],[.5,.28]],0,.028)
     // Covers over the hip bearings.
@@ -180,6 +176,14 @@ export function waist(f){
     const rear=a.at([1.34,6.02,-1.1],[-.24,PI,0])
     slab(rear,'light',[[-.58,.16],[-.44,.4],[.4,.4],[.46,-.3],[.2,-.5],[-.36,-.42]],{t:.26,c:.075})
     rear.panel('armor',[[-.38,.08],[-.28,.24],[.24,.24],[.28,-.18],[.12,-.31],[-.23,-.26]],-.04,.03,.02,.024,.008);rear.grille([-.04,.04,.03],.36,.2,3,'mid',.045);rear.slash(-.11,-.17,.03,.032,.1,'ivory',3);pin(rear,[[-.44,.12],[.34,.3],[.06,-.4]],0,.024)
-    boss(a.face([.62,5.06,-1],'z',-1),O,.22,'bronze')
+    boss(a.face([.76,5.2,-1],'x'),O,.2,'bronze')
   }
+}
+
+// Front hip skirt. It swings with the thigh. The origin is in front of the hip bearing.
+export function skirt(f){
+  const front=f.at([0,-.32,.16],[-.34,.2,.06])
+  slab(front,'light',[[-.44,.36],[.46,.38],[.58,.14],[.46,-.24],[.12,-.44],[-.36,-.32]],{t:.24,c:.07})
+  front.panel('graphite',[[-.26,.2],[.28,.22],[.36,.08],[.28,-.14],[.08,-.26],[-.22,-.18]],-.04,.03,.02,.024,.008)
+  front.grille([.03,.06,.03],.34,.16,2,'mid',.045);front.slash(-.03,-.11,.03,.03,.09,'ivory',3);pin(front,[[-.33,.26],[.42,.24],[.11,-.33]],0,.024)
 }
