@@ -16,7 +16,7 @@ export default biped({
   name:'Arclight 21',
   mark:'21',
   blurb:'Plasma gunner with a coil cannon for a right arm, hooded lamps in its shoulders and a crown of insulators.',
-  height:12.16,
+  height:12.27,
   frame:{hip:[1.25,6.1,-.18],knee:[1.6,3.9,1],ankle:[1.9,.88,-.15],waist:[0,6.1,-.18],chest:[0,7.1,0],neck:[0,9.24,.42],shoulder:[2.85,8.95,-.05],elbow,wrist},
   girth:{forearm:1.15,hand:1.35,foot:1.1,shin:1.08,head:1.2},
   stance:{toe:{L:.16,R:.32},head:[.06,.05,0]},
@@ -41,9 +41,9 @@ export default biped({
   },
   pilot:{range:[20,50]},
   weapons:{
-    plasma:{name:'Plasma cannon',kind:'shell',slot:'primary',mount:'muzzle',damage:34,windup:.25,cooldown:1,speed:90,range:80,radius:.35,splash:1.5,heat:10,shove:.1,kick:.4},
-    ...both(side=>({['lamp'+side]:{name:'Shoulder lamp',kind:'beam',slot:'secondary',mount:'lamp'+side,damage:12,cooldown:1.6,range:60,heat:4,gimbal:.3}})),
-    arc:{name:'Arc projector',kind:'beam',slot:'special',mount:'tines',damage:6,burst:6,gap:.06,range:35,stun:.3,cooldown:8,heat:24}
+    plasma:{name:'Plasma cannon',kind:'shell',slot:'primary',mount:'muzzle',damage:46,windup:.25,cooldown:.8,speed:100,range:80,radius:.35,splash:1.5,heat:12,shove:.1,kick:.4},
+    ...both(side=>({['lamp'+side]:{name:'Shoulder lamp',kind:'beam',slot:'secondary',mount:'lamp'+side,damage:17,cooldown:1.4,range:52,heat:5.5,gimbal:.3}})),
+    arc:{name:'Arc projector',kind:'beam',slot:'special',mount:'tines',damage:11,burst:6,gap:.06,range:35,stun:.3,cooldown:8,heat:24}
   },
   zones:{core:{hp:400},head:{hp:100},armL:{hp:180},armR:{hp:180},legL:{hp:200},legR:{hp:200}},
   chassis:{walk:4.6,boost:17,mass:1},
