@@ -1,84 +1,66 @@
 import {O, PI} from '../../mech/forge.js'
-import {slab} from '../../mech/plating.js'
+import {slab, mirrorX} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
 import {hexagon, nose} from './missiles.js'
 
-// The six launch tubes on the back, three a side, spread like a fan. A bank is drawn in the frame of
-// its pivot on the spine: +X outwards, +Y up, +Z forward.
-const R=.37
-export const PIVOT=[1.05,8.55,-2.05]
+// The six launch tubes on the back, three a side, stepping down outwards. A bank is drawn in the frame
+// of its pivot on the back armour: +X outwards, +Y up, +Z forward.
+const R=.38
+export const PIVOT=[1.06,8.5,-1.84]
 // Foot of each tube, its lean outwards, and its length above the foot.
 export const TUBES=[
-  {foot:[-.42,-.05,-.56],lean:.07,rise:4},
-  {foot:[.57,-.2,-.56],lean:.27,rise:3.86},
-  {foot:[1.5,-.58,-.56],lean:.48,rise:3.5}
+  {foot:[-.44,0,-.34],lean:.05,rise:4.15},
+  {foot:[.42,-.06,-.46],lean:.16,rise:3.55},
+  {foot:[1.27,-.16,-.58],lean:.27,rise:2.95}
 ]
-const BACK=-.1
-const stand=(f,{foot,lean})=>f.at(foot,[BACK,0,-lean])
-// Middle of the mouth and the line of fire, in the frame of the bank.
-export function muzzle({foot,lean,rise}){
-  const up=[Math.sin(lean),Math.cos(BACK)*Math.cos(lean),Math.sin(BACK)*Math.cos(lean)]
-  return {at:foot.map((n,i)=>n+up[i]*(rise+.8)),dir:up}
-}
-export const volume=({foot,lean,rise})=>{
-  const {dir}=muzzle({foot,lean,rise}),along=s=>foot.map((n,i)=>n+dir[i]*s)
-  return {capsule:[along(-.35),along(rise+.2)],r:.45}
-}
+const RAKE=-.2,CLAMP=2.2,LIP=.52
+const stand=(f,{foot,lean})=>f.at(foot,[RAKE,0,-lean])
+const up=({lean})=>[Math.sin(lean),Math.cos(RAKE)*Math.cos(lean),Math.sin(RAKE)*Math.cos(lean)]
+const along=(tube,s)=>tube.foot.map((n,i)=>n+up(tube)[i]*s)
+// Just clear of the missile's tip, and the line of fire, in the frame of the bank.
+export const muzzle=tube=>({at:along(tube,tube.rise+.72),dir:up(tube)})
+export const volume=tube=>({capsule:[along(tube,-.4),along(tube,tube.rise+.2)],r:.44})
 
 export function bank(f,s){
-  // A pivot drum and a three-armed bracket that the tubes are clamped to.
-  f.disk('frame',[0,-.1,.02],'z',.44,.46,.03,40);f.disk('bronze',[0,-.1,-.16],'z',.5,.08,.014,40)
-  f.face([0,-.1,-.3],'z',-1).hub(O,.36,'mid',8)
-  for(const [y,h,z] of [[.42,.3,-.26],[-.3,.24,-.26],[2.5,.2,-.88]]){
-    const at=TUBES.map(t=>[t.foot[0]+Math.sin(t.lean)*y,t.foot[1]+Math.cos(t.lean)*y])
-    for(let i=0;i<2;i++){
-      const [a,b]=[at[i],at[i+1]],w=Math.hypot(b[0]-a[0],b[1]-a[1])
-      f.at([(a[0]+b[0])/2,(a[1]+b[1])/2,z],[0,0,Math.atan2(b[1]-a[1],b[0]-a[0])]).pad(y>1?'mid':'armor',O,w-(y>1?R*1.4:-.1),h,.16+i*.02,.05,.02)
-    }
-  }
-  // The cradle: two armour plates that hold the breeches and make one weapon of the three tubes.
-  const rear=f.at([.62,.3,-1.12],[-BACK,PI,.17]),read=s<0?rear.flip(-1):rear
-  slab(rear,'armor',[[-1.42,-.12],[-1.3,.4],[-.5,.66],[.86,.66],[1.14,.34],[1.02,-.46],[.7,-.74],[-.82,-.74]],{t:.26,c:.09})
-  rear.panel('light',[[-.98,-.08],[-.92,.24],[-.46,.38],[.7,.38],[.86,.18],[.78,-.28],[.6,-.4],[-.68,-.4]],-.05,.035,.026,.03,.01)
-  read.code(s*.4,0,.035,.4,'armor','27');rear.at([-.34,-.02,.035]).grille(O,.56,.4,4,'frame',.06);pin(rear,[[-1.2,-.06],[-.52,.49],[.94,.4],[.84,-.46],[-.76,-.51]],0,.034)
-  for(const [x,y] of [[-.72,-.72],[.46,-.72]]){const jaw=rear.at([x,y,-.1]);jaw.pad('graphite',O,.42,.34,.26,.07,.02);jaw.at([0,-.04,.13]).slash(-.07,0,0,.04,.14,'ivory',3)}
-  TUBES.forEach((t,i)=>tube(stand(f,t),t.rise,s>0?5-2*i:6-2*i,s))
+  f.disk('frame',[0,-.1,.02],'z',.44,.46,.03,40);f.disk('bronze',[0,-.1,-.14],'z',.5,.08,.014,40)
+  // A pylon rises from the back armour to the clamp.
+  const pylon=f.at([.06,0,0],[0,0,-.06])
+  pylon.plate('armor','x',[[.98,.2],[.84,.66],[-.1,2.0],[-.4,2.0],[.02,-.62],[.6,-.62]],-.19,.19,.04)
+  for(const k of [-1,1]){const side=pylon.flip(k);side.panel('graphite',[[.68,.3],[.6,.56],[.0,1.42],[-.08,1.2],[.14,-.36],[.46,-.36]],.16,.215,.026,.03,.01,'x');side.ram([.27,-.2,.5],[.27,1.62,-.2],.06)}
+  // The breech yoke, and a clamp that goes right round the three tubes.
+  const yoke=stand(f,TUBES[1]).at([0,-.12,0])
+  slab(yoke.at([0,0,-R-.16],[0,PI,0]),'graphite',mirrorX([[1.18,.2],[1.3,.04],[1.18,-.2]]),{t:.2,c:.06})
+  for(const x of [-.43,.43])yoke.at([x,0,-R-.16],[0,PI,0]).hub(O,.15,'mid',6)
+  const clamp=stand(f,TUBES[1]).at([-.03,CLAMP,0]),band=mirrorX([[1.3,.3],[1.5,.12],[1.5,-.16],[1.34,-.3]])
+  const rear=clamp.at([0,0,-R-.2],[0,PI,0]),fore=clamp.at([0,0,R+.2])
+  slab(rear,'light',band,{t:.26,c:.08});slab(fore,'light',band,{t:.26,c:.08})
+  for(const k of [-1,1]){clamp.pad('graphite',[k*1.44,-.01,0],.15,.38,1.0,.04,.016);clamp.face([k*1.515,0,0],'x',k).hub(O,.14,'mid',6)}
+  for(const side of [rear,fore])pin(side,[[-1.36,.0],[-.5,.16],[.5,.16],[1.36,.0],[-.5,-.16],[.5,-.16]],0,.034)
+  if(s>0)rear.code(0,0,0,.36,'armor','27');else rear.flip(-1).slash(-.2,0,0,.08,.3,'armor',4)
+  TUBES.forEach((t,i)=>{tube(stand(f,t),t.rise);fore.flip(s).code(s*(i-1)*1.0,0,0,.3,'armor',String(s>0?5-2*i:6-2*i))})
 }
 
-function tube(f,top,number,s){
-  // Breech with a blast vent, body, and a heavy collar round the mouth.
-  f.turn('frame',O,'y',[[R*.5,-.82],[R*.72,-.82],[R*.86,-.62],[R*.96,-.5],[R*.5,-.5]],40)
-  f.hoop('bronze',[0,-.82,0],'y',R*.62,R*.4,.12,.012,32);f.disk('gap',[0,-.8,0],'y',R*.45,.06,.008,24)
-  f.turn('light',O,'y',[[R*.6,-.52],[R*.97,-.5],[R,-.46],[R,top-.62],[R*.6,top-.62]],48)
-  for(const [y,h,m,k] of [[-.4,.1,'graphite',1.05],[.42,.26,'dark',1.075],[-.24,.1,'dark',1.06],[1.5,.86,'armor',1.03],[1.04,.05,'nickel',1.05],[1.96,.05,'nickel',1.05],[top-.95,.08,'graphite',1.05]])f.disk(m,[0,y,0],'y',R*k,h,.012,48)
-  // Clamps: two ears and a bolt on the outside of each strap.
-  for(const y of [.42,-.24]){
-    const c=f.at([0,y,-R*1.1]);c.pad('mid',O,.24,.16,.14,.03,.012);c.face([0,0,-.07],'z',-1).bolt(0,0,0,.045)
-  }
-  // Strongback up the rear of the body, with rungs.
-  const spine=f.at([0,(top-.66)/2+.565,-R*.98]),tall=top-1.86
-  for(const k of [-1,1])spine.pad('graphite',[k*.105,0,-.03],.06,tall,.15,.02,.008);if(!f.lite)for(let k=0;k<5;k++)spine.pad('mid',[0,(k/4-.5)*(tall-.16),-.03],.25,.07,.11,.02,.008)
-  // Umbilical down the front of the body.
-  f.pad('graphite',[-.16,(top+.6)/2+.52,R*.93],.13,top-2.7,.09,.025,.01)
-  if(!f.lite)for(let k=0;k<4;k++)f.pad('mid',[-.16,2.24+k*(top-2.95)/3,R*.97],.19,.07,.1,.02,.008)
-  f.hose('rubber',[[-.16,2.1,R*.98],[-.2,1.6,R*1.16],[-.22,1,R*1.14],[-.16,.62,R*1.02]],.034)
-  const mark=f.at([.06,1.5,R*1.03]).flip(s);mark.code(0,.1,0,.3,'ivory',String(number));mark.warning([0,-.2,.002],.72,'ivory')
-  // Muzzle collar.
-  f.turn('armor',O,'y',[[R*.8,top-.66],[R*1.02,top-.66],[R*1.17,top-.52],[R*1.17,top-.1],[R*1.1,top],[R*.88,top],[R*.88,top-.3],[R*.8,top-.36]],48)
-  f.hoop('ivory',[0,top-.17,0],'y',R*1.19,R*1.1,.06,.008,48)
-  f.hoop('bronze',[0,top-.6,0],'y',R*1.1,R*.9,.05,.008,48)
-  for(let k=0;k<10;k++){const a=k*PI/5+PI/10;f.at([R*1.165*Math.cos(a),top-.34,R*1.165*Math.sin(a)],[0,PI/2-a,0]).bolt(0,0,0,.03)}
-  f.disk('gap',[0,top-.34,0],'y',R*.87,.05,.006,36)
-  f.disk('light',[0,top-.16,0],'y',R*.66,.4,.012,36);f.disk('graphite',[0,top-.02,0],'y',R*.68,.05,.006,36)
-  nose(f.at([0,top+.06,0],[-PI/2,0,0]),R*.64,.66)
-  // The blast lid stands open behind the mouth.
-  const lid=f.at([0,top-.06,-R*1.2],[-.3,0,0])
-  lid.disk('frame',[0,0,-.04],'x',.075,.5,.012,20);for(const k of [-1,1])lid.disk('bronze',[k*.2,0,-.04],'x',.092,.06,.01,20)
-  for(const k of [-1,1])lid.pad('mid',[k*.1,.12,-.03],.09,.3,.09,.02,.01)
-  const plate=lid.at([0,.14+R*1.02,0]),six=k=>hexagon(R*k,PI/6)
-  plate.plate('light','z',six(1.24),-.1,0,.02);plate.plate('armor','z',six(.86),-.135,-.08,.014);plate.border('graphite',six(1.12),-.02,.05,.06,.01);plate.plate('dark','z',six(.8),-.02,.035,.01)
-  for(let k=0;k<3;k++)plate.at([0,0,.035+k*.004],[0,0,k*PI/3]).pad('frame',O,R*1.3,.07,.05,.014,.006)
-  plate.disk('nickel',[0,0,.06],'z',.06,.05,.008,20)
-  plate.face([0,0,-.135],'z',-1).slash(-.1,0,0,.05,.18,'ivory',3)
-  f.ram([.2,top-.5,-R*1.12],[.2,top+.22,-R*1.2-.17],.042)
+function tube(f,top){
+  // Breech with a blast vent, a dark lower body, a pale upper one, and a heavy collar round the mouth.
+  f.turn('frame',O,'y',[[R*.5,-.86],[R*.72,-.86],[R*.86,-.66],[R*.96,-.52],[R*.5,-.52]],40)
+  f.hoop('bronze',[0,-.86,0],'y',R*.62,R*.4,.12,.012,32);f.disk('gap',[0,-.84,0],'y',R*.45,.06,.008,24)
+  f.turn('armor',O,'y',[[R*.6,-.54],[R*.97,-.52],[R,-.48],[R,CLAMP+.1],[R*.6,CLAMP+.1]],48)
+  f.turn('light',O,'y',[[R*.6,CLAMP+.08],[R*1.01,CLAMP+.09],[R*1.01,top-.62],[R*.6,top-.62]],48)
+  for(const [y,h,m,k] of [[-.42,.1,'graphite',1.05],[.5,.16,'graphite',1.06],[1.2,.05,'nickel',1.04],[1.7,.05,'nickel',1.04],[top-.76,.12,'graphite',1.06]])f.disk(m,[0,y,0],'y',R*k,h,.012,48)
+  // A ladder up the rear and a cable down the front.
+  const spine=f.at([0,1.18,-R*.98]);for(const k of [-1,1])spine.pad('graphite',[k*.105,0,-.03],.06,1.24,.15,.02,.008);if(!f.lite)for(let k=0;k<4;k++)spine.pad('mid',[0,(k/3-.5)*.98,-.03],.25,.07,.11,.02,.008)
+  f.hose('rubber',[[-.16,1.9,R*.98],[-.2,1.4,R*1.16],[-.22,.9,R*1.14],[-.16,.55,R*1.02]],.034)
+  f.turn('armor',O,'y',[[R*.8,top-.66],[R*1.02,top-.66],[R*1.16,top-.54],[R*1.16,top-.1],[R*1.09,top],[R*.88,top],[R*.88,top-LIP],[R*.8,top-LIP-.06]],48)
+  f.hoop('bronze',[0,top-.62,0],'y',R*1.1,R*.9,.05,.008,48)
+  if(!f.lite)for(let k=0;k<8;k++){const a=k*PI/4+PI/8;f.at([R*1.155*Math.cos(a),top-.32,R*1.155*Math.sin(a)],[0,PI/2-a,0]).bolt(0,0,0,.03)}
+  f.disk('gap',[0,top-LIP,0],'y',R*.87,.05,.006,36)
+  f.disk('light',[0,top-LIP+.2,0],'y',R*.62,.42,.012,36);f.disk('graphite',[0,top-.12,0],'y',R*.66,.06,.008,36)
+  nose(f.at([0,top-.06,0],[-PI/2,0,0]),R*.6,.7)
+  // The blast lid has swung over and hangs down the rear of its tube.
+  const hinge=f.at([0,top-.12,-R*1.16-.1]);hinge.disk('frame',O,'x',.085,.5,.012,20);for(const k of [-1,1]){hinge.disk('bronze',[k*.2,0,0],'x',.1,.06,.01,20);hinge.pad('mid',[k*.15,0,.07],.1,.13,.2,.02,.01)}
+  const lid=hinge.at(O,[-PI+.2,0,0]);for(const k of [-1,1])lid.pad('mid',[k*.12,.12,0],.09,.3,.09,.02,.01)
+  const plate=lid.at([0,.14+R*.92,0]),six=k=>hexagon(R*k,PI/6)
+  plate.plate('light','z',six(1.1),-.09,.01,.02);plate.border('graphite',six(1.0),-.01,.06,.06,.01);plate.plate('dark','z',six(.72),-.02,.042,.01)
+  for(let k=0;k<3;k++)plate.at([0,0,.042+k*.004],[0,0,k*PI/3]).pad('frame',O,R*1.16,.07,.05,.014,.006)
+  plate.disk('nickel',[0,0,.066],'z',.06,.05,.008,20)
 }
