@@ -1,4 +1,4 @@
-// The rail rifle, 11 m long. The grip is at the origin, +z runs to the muzzle and -x is the outside.
+// The rail rifle, 13.8 m long. The grip is at the origin, +z runs to the muzzle and -x is the outside.
 // Everything is drawn around the bore, half a metre above the grip.
 import {O, mix, shape} from '../../mech/forge.js'
 import {Shell, slab, fit} from '../../mech/plating.js'
@@ -8,7 +8,7 @@ const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite'
 // Section with cut corners: half width, bottom, top, upper cut, lower cut.
 const sec=(w,b,t,ct,cb)=>[[-w,b+cb],[-w+cb,b],[w-cb,b],[w,b+cb],[w,t-ct],[w-ct,t],[-w+ct,t],[-w,t-ct]]
 // The faces of such a section, for Shell.on.
-const IN=3,UPIN=4,UP=5,UPOUT=6,OUT=7
+const LOWOUT=0,LOWIN=2,IN=3,UPIN=4,UP=5,UPOUT=6,OUT=7
 // A machined part: every chamfer stays a flat, sharp facet.
 const steel=(f,mat,axis,rows,bevel)=>f.hull(mat,axis,rows,bevel,14)
 // A small pivot cover, lighter than a hub.
@@ -16,6 +16,10 @@ const pivot=(f,r)=>{
   f.disk(D,O,'z',r,r*.7,r*.12,20);f.disk('bronze',[0,0,r*.36],'z',r*.7,r*.12,r*.05,20)
   f.disk(M,[0,0,r*.42],'z',r*.52,r*.16,r*.06,20);f.disk('nickel',[0,0,r*.52],'z',r*.28,r*.1,r*.03,6)
 }
+// A vent, left out of the fight version.
+const vent=(f,...a)=>{if(!f.lite)f.grille(...a)}
+// A side face of a shell, with x to the muzzle on both sides. Not for numbers: they come out mirrored on the inside.
+const flank=(h,f,k,z,u=.5)=>h.on(f,k,z,u).flip(k===IN?-1:1)
 const shell=rows=>new Shell('z',rows.map(([z,...s])=>[z,sec(...s)]))
 // A row of numbers read off a table at z.
 const read=(rows,z)=>{
@@ -25,7 +29,7 @@ const read=(rows,z)=>{
 
 export function rifle(f){
   const r=f.at([0,.5,0])
-  stock(r);receiver(r);magazine(r);coils(r);rails(r);scope(r);bipod(r)
+  stock(r);receiver(r);magazine(r);coils(r);rails(r);muzzle(r);scope(r);bipod(r)
 }
 
 // Skeleton stock: two swept beams with a hole between them, a cheek rest and a ribbed shoulder pad.
@@ -49,25 +53,27 @@ function receiver(r){
   // Chassis that shows in every seam.
   r.hull(G,'z',[[-2.3,0,0,.36,.44,.1],[-1.9,0,-.02,.5,.6,.13],[-1.05,0,-.06,.52,.62,.13]],.016)
   r.hull(D,'z',[[-1.1,-.1,-.3,.44,.4,.08],[.45,-.1,-.3,.44,.4,.08]],.014)
-  r.hull(G,'z',[[.3,0,0,.5,.6,.12],[1.28,0,0,.56,.7,.14]],.016)
+  r.hull(G,'z',[[.3,0,.02,.56,.66,.12],[1.76,0,.02,.7,.86,.16]],.016)
   // Rear housing: a dark tail plate steps under the blue one.
   const h=shell([[-2.38,.19,-.2,.22,.1,.08],[-2.12,.28,-.36,.35,.14,.1],[-1.42,.36,-.46,.49,.18,.12],[-1.16,.36,-.46,.38,.17,.12],[-.94,.3,-.4,.16,.12,.1]])
   h.piece(r,A,-2.38,-1.86,{bevel:.018,grow:-.012}).piece(r,L,-1.83,-.94,{bevel:.024})
   for(const k of [IN,OUT]){
     const p=h.on(r,k,-1.36,.5)
-    p.panel(A,[[-.3,-.17],[-.3,.1],[-.23,.17],[.3,.17],[.3,-.1],[.23,-.17]],-.05,.022,.018,.018,.008);p.grille([0,0,.022],.4,.2,3,M,.045);pin(p,[[-.26,.05],[.26,-.05]],.022,.016)
-    h.on(r,k,-2.1,.5).grille(O,.26,.26,3,F,.04)
+    p.panel(A,[[-.3,-.17],[-.3,.1],[-.23,.17],[.3,.17],[.3,-.1],[.23,-.17]],-.05,.022,.018,.018,.008);vent(p,[0,0,.022],.4,.2,3,M,.045);pin(p,[[-.26,.05],[.26,-.05]],.022,.016)
+    vent(h.on(r,k,-2.1,.5),O,.26,.26,3,F,.04)
   }
   const t=h.on(r,UP,-1.62,.5);t.pad(D,[0,0,.01],.16,.5,.05,.04,.01);t.pad('gap',[0,0,.036],.07,.36,.012,.02,.003)
   // Lower receiver, long and swept, with the grip and the trigger guard.
-  const b=shell([[-1.2,.2,-.44,-.24,.06,.06],[-.7,.24,-.56,-.2,.08,.08],[.42,.26,-.58,-.2,.08,.08],[.62,.3,-.7,-.2,.08,.1],[1.12,.3,-.7,-.2,.08,.1],[1.3,.24,-.58,-.24,.07,.08]])
-  b.piece(r,A,-1.2,.5,{bevel:.018}).piece(r,A,.52,1.3,{bevel:.018})
+  const b=shell([[-1.2,.2,-.44,-.24,.06,.06],[-.7,.24,-.56,-.2,.08,.08],[.78,.28,-.58,-.2,.08,.08],[.98,.36,-.84,-.24,.08,.12],[1.6,.36,-.82,-.24,.08,.12],[1.84,.28,-.68,-.3,.07,.1]])
+  b.piece(r,A,-1.2,.76,{bevel:.018}).piece(r,A,.8,1.84,{bevel:.02})
   r.hull('rubber','y',[[-1.12,0,.01,.24,.36,.06],[-.58,0,.01,.24,.36,.06]],.012)
   r.hull(D,'y',[[-1.2,0,.03,.22,.36,.06],[-1.11,0,.02,.27,.42,.07]],.01)
   if(!r.lite)for(let i=0;i<5;i++)r.pad(D,[0,-1.04+i*.09,.01],.25,.03,.375,.011,.004)
   r.hull(D,'z',[[.1,0,-1.165,.13,.075,.022],[.5,0,-1.15,.13,.075,.022],[.69,0,-1.0,.13,.09,.022]],.008)
-  r.hull(D,'y',[[-1.05,0,.655,.13,.08,.022],[-.66,0,.73,.15,.12,.022]],.008)
+  r.hull(D,'y',[[-1.05,0,.655,.13,.08,.022],[-.54,0,.74,.15,.14,.022]],.008)
   r.hull('nickel','y',[[-.86,0,.5,.05,.04,.012],[-.7,0,.46,.06,.06,.015],[-.56,0,.47,.07,.08,.02]],.006)
+  // Recoil rod in the open waist, between the rear housing and the breech.
+  r.link('chrome',[0,.08,-1.1],[0,.08,.1],.06,.006,16);for(const z of [-.72,-.3])r.disk('bronze',[0,.08,z],'z',.085,.12,.012,16)
   // Outer cheek plate over the waist, with the ejection port and the number.
   const c=r.face([-.4,0,0],'x',-1);slab(c,L,[[-1.02,-.24],[-.84,-.42],[.3,-.42],[.46,-.28],[.46,.3],[.3,.35],[-.92,.12],[-1.02,.02]],{t:.15,c:.05})
   c.code(-.62,-.1,0,.18,'ivory','44');pin(c,[[-.9,-.18],[-.88,.04],[.3,-.33]],0,.02)
@@ -75,128 +81,181 @@ function receiver(r){
   c.pad(M,[.03,-.02,.012],.32,.15,.03,.03,.008);c.disk('nickel',[.24,-.02,.0],'x',.05,.1,.008,16)
   for(let i=0;i<3;i++)c.at([-.07+i*.05,-.02,.026],[0,0,-.3]).pad('gap',O,.016,.1,.006,.004,.001)
   pivot(c.at([-.3,-.28,0]),.055);c.ticks([-.17,-.25,0],.1)
-  // Breech block and breech housing.
-  r.hull(D,'z',[[.16,0,.04,.34,.36,.08],[.44,0,.04,.46,.5,.1]],.018);r.face([0,.06,.16],'z',-1).hub(O,.12,'nickel',6)
-  const n=shell([[.38,.3,-.18,.34,.13,.05],[.6,.38,-.26,.47,.17,.07],[1.02,.38,-.26,.47,.17,.07],[1.26,.31,-.22,.42,.14,.06]])
-  n.piece(r,L,.38,1.26,{bevel:.026})
-  const p=n.on(r,IN,.81,.42);p.panel(A,[[-.21,-.16],[-.21,.08],[-.13,.16],[.21,.16],[.21,-.08],[.13,-.16]],-.05,.022,.018,.018,.008)
-  p.code(-.05,.03,.022,.14,'ivory','44');p.warning([.08,-.1,.024],.7,'amber');pin(p,[[.165,.11],[-.165,-.1]],.022,.015)
+  // Inner cheek plate, shorter, with a vent.
+  const e=r.face([.4,0,0],'x').flip(-1);slab(e,L,[[-.88,-.12],[-.76,-.24],[.16,-.24],[.3,-.1],[.3,.24],[.2,.3],[-.74,.16],[-.88,.06]],{t:.15,c:.05})
+  vent(e,[-.44,-.04,0],.42,.17,3,M,.04);pin(e,[[-.76,-.04],[.21,-.12],[.21,.2]],0,.02);e.flip(-1).warning([.03,.02,.002],1)
+  // Breech block and breech housing: a blue hood that steps over a dark front plate.
+  r.hull(D,'z',[[.16,0,.04,.34,.36,.08],[.46,0,.05,.5,.56,.1]],.018);pivot(r.face([0,.08,.16],'z',-1),.13)
+  const n=shell([[.38,.35,-.2,.4,.15,.06],[.64,.46,-.3,.58,.2,.08],[1.26,.46,-.3,.57,.2,.08],[1.76,.4,-.28,.5,.17,.07]])
+  n.piece(r,L,.38,1.2,{bevel:.028}).piece(r,A,1.24,1.72,{bevel:.02,grow:-.014});b.on(r,IN,1.3,.55).panel(G,shape(.54,.24,.06),-.04,.018,.018,.016,.007)
+  const p=n.on(r,IN,.86,.42);p.panel(A,[[-.25,-.2],[-.25,.1],[-.15,.2],[.25,.2],[.25,-.1],[.15,-.2]],-.05,.024,.02,.02,.009)
+  p.code(-.05,.04,.024,.18,'ivory','44');p.warning([.09,-.13,.026],.8,'amber');pin(p,[[.2,.14],[-.2,-.13]],.024,.018)
+  vent(n.on(r,IN,1.5,.5),O,.3,.3,4,M,.045);n.rivets(r,IN,.52,[.3,.7],.022)
   // Charging handle in its slot.
-  const g=n.on(r,UPIN,.8,.5);g.pad('gap',[0,0,.004],.5,.05,.02,.02,.004);g.pad(M,[.1,0,.05],.1,.09,.12,.025,.008);g.disk('nickel',[.1,0,.13],'z',.035,.1,.008,14)
-  n.rivets(r,IN,1.12,[.2,.8],.02).rivets(r,UPOUT,.7,[.3],.02)
+  const g=n.on(r,UPIN,.86,.5);g.pad('gap',[0,0,.004],.56,.06,.02,.02,.004);g.pad(M,[.12,0,.05],.12,.11,.12,.028,.008);g.disk('nickel',[.12,0,.14],'z',.042,.11,.008,14)
 }
 
 // Side magazine: an open frame that shows its slugs, long darts in bronze sabots.
 function magazine(r){
-  const m=r.at([-.47,-.2,.88],[-.12,0,0]),q=m.face(O,'x',-1),P=[[-.3,-.44],[-.36,-.36],[-.36,.34],[-.28,.42],[.28,.42],[.36,.34],[.36,-.36],[.3,-.44]]
-  q.border(G,P,-.13,.1,.1,.02);q.plate('gap','z',fit(P,.94),-.12,-.04,.006);r.hull(D,'x',[[-.42,.9,-.2,.56,.66,.1],[-.28,.86,-.2,.5,.6,.1]],.012)
-  if(r.lite)q.pad('bronze',[0,0,-.02],.3,.6,.05,.02)
-  else for(let i=0;i<5;i++){
-    const y=-.26+i*.13;q.turn('nickel',[0,y,.01],'x',[[.02,-.27],[.034,-.25],[.034,.1],[.004,.28]],12)
-    q.turn('bronze',[0,y,.01],'x',[[.036,-.13],[.05,-.12],[.05,-.05],[.04,-.045],[.04,-.025],[.05,-.02],[.05,.05],[.036,.07]],14)
-    for(const [w,v] of [[.094,.1],[.086,.02]])q.pad(M,[-.226,y,.01],w,v,.12-v,.004,.002)
+  const m=r.at([-.6,-.2,1.24],[-.1,0,0]),q=m.face(O,'x',-1),P=[[-.44,-.56],[-.5,-.48],[-.42,.38],[-.34,.46],[.38,.46],[.46,.38],[.38,-.48],[.3,-.56]]
+  r.hull(D,'x',[[-.56,1.24,-.18,.7,.84,.12],[-.34,1.2,-.18,.62,.76,.12]],.014)
+  q.plate('gap','z',fit(P,.94),-.14,-.05,.006);q.border(G,P,-.15,.1,.09,.022)
+  if(r.lite)q.pad('bronze',[-.02,-.03,-.03],.4,.8,.05,.02)
+  else for(let i=0;i<6;i++){
+    const y=-.4+i*.143,b=q.at([-.02+y*.09,y,.01]);b.turn('nickel',O,'x',[[.024,-.36],[.042,-.34],[.042,.13],[.004,.36]],12)
+    b.turn('bronze',O,'x',[[.046,-.17],[.061,-.16],[.061,-.06],[.049,-.055],[.049,-.03],[.061,-.025],[.061,.07],[.046,.09]],14)
   }
-  for(const x of [-.14,.12])q.pad(D,[x,-.01,.07],.045,.72,.04,.012,.006)
-  const b=q.at([0,-.5,-.01]);b.hull(L,'y',[[-.09,-.02,0,.5,.2,.05],[.0,0,0,.68,.28,.05],[.06,0,0,.66,.26,.05]],.014);pin(q,[[-.31,.29],[.31,.29],[-.31,-.31],[.31,-.31]],.1,.018)
+  // Two leaning bars hold the slugs, over a blue base plate.
+  for(const x of [-.2,.16])q.at([x,-.05,.08],[0,0,-.09]).pad(D,O,.055,.96,.045,.014,.008)
+  const b=q.at([-.07,-.61,-.02]);b.hull(L,'y',[[-.11,-.03,0,.62,.24,.06],[.0,0,0,.84,.34,.06],[.07,0,0,.82,.32,.06]],.016)
+  pin(q,[[-.36,.37],[.4,.37],[-.45,-.43],[.32,-.47]],.1,.022)
+  const v=m.at([-.05,.02,.45],[-.1,0,0]);v.pad(A,O,.17,.62,.05,.05,.01);v.slash(-.04,.12,.026,.025,.09,'amber',3);pin(v,[[0,.24],[0,-.24]],.024,.02)
 }
 
 // Four capacitor windings between two dark frames, under a blue cowl.
 function coils(r){
-  r.hull(F,'z',[[1.2,0,0,.36,.6,.1],[2.1,0,0,.36,.6,.1]],.014)
-  const wind=r.lite?[[.158,1.36],[.158,2.0]]:Array.from({length:19},(_,i)=>[i%2?.149:.165,1.36+i*.0356])
+  r.hull(F,'z',[[1.7,0,0,.46,.78,.12],[3.06,0,0,.46,.78,.12]],.014)
+  const wind=r.lite?[[.206,1.98],[.206,2.8]]:Array.from({length:19},(_,i)=>[i%2?.194:.214,1.99+i*.045])
   for(const s of [-1,1]){
-    for(const y of [-.172,.172]){
-      const q=r.at([s*.215,y,0]);q.turn('bronze',O,'z',[[.1,1.35],...wind,[.1,2.01]],24)
-      for(const [z,l,m] of [[1.38,.05,'nickel'],[1.69,.09,D],[1.99,.05,'nickel']])q.disk(m,[0,0,z],'z',.172,l,.008,28)
+    for(const y of [-.225,.225]){
+      const q=r.at([s*.285,y,0]);q.turn('bronze',O,'z',[[.13,1.96],...wind,[.13,2.84]],24)
+      for(const [z,l,m] of [[2.0,.06,'nickel'],[2.4,.12,D],[2.8,.06,'nickel']])q.disk(m,[0,0,z],'z',.224,l,.01,28)
     }
-    r.link(M,[s*.35,0,1.28],[s*.35,0,2.1],.03,.005,12);for(const z of [1.42,1.94])r.pad(D,[s*.35,0,z],.09,.1,.08,.02,.006)
-    // Cables from the front frame back into the receiver.
-    for(const [y,k,m] of [[-.3,.045,'rubber'],[-.18,.028,'bronze']].slice(0,r.lite?1:2)){
-      r.disk(D,[s*.36,y,2.06],'x',k*1.7,.12,.01,16);r.disk('nickel',[s*.425,y,2.06],'x',k*1.3,.03,.005,16)
-      r.disk(D,[s*.36,y+.02,1.28],'x',k*1.7,.12,.01,16);r.disk('nickel',[s*.425,y+.02,1.28],'x',k*1.3,.03,.005,16)
-      r.hose(m,[[s*.4,y,2.06],[s*.5,y-.02,2.02],[s*.53,y-.09,1.86],[s*.53,y-.12,1.62],[s*.52,y-.05,1.38],[s*.5,y+.01,1.31],[s*.4,y+.02,1.28]],k)
+    // Bus bar between the windings, and cables from the front frame back into the receiver.
+    r.hull(M,'z',[[1.9,s*.455,0,.05,.09,.012],[2.94,s*.455,0,.05,.09,.012]],.006);r.pad(D,[s*.44,0,2.4],.14,.15,.2,.03,.008)
+    if(!r.lite)r.face([s*.51,0,2.4],'x',s).bolt(0,0,0,.032)
+    for(const [y,k,m] of [[-.42,.055,'rubber'],[-.27,.036,'bronze']].slice(0,r.lite?1:2)){
+      for(const [z,d] of [[2.92,0],[1.84,.03]]){r.disk(D,[s*.48,y+d,z],'x',k*1.7,.16,.012,16);r.disk('nickel',[s*.565,y+d,z],'x',k*1.3,.04,.006,16)}
+      r.hose(m,[[s*.54,y,2.92],[s*.65,y-.02,2.86],[s*.69,y-.1,2.66],[s*.69,y-.14,2.36],[s*.68,y-.06,2.02],[s*.65,y+.02,1.89],[s*.54,y+.03,1.84]],k)
     }
   }
-  for(const [z,w,l] of [[1.28,.74,.07],[2.06,.72,.07]])r.hull(D,'z',[[z-l,0,0,w-.03,w*1.12,.17],[z+l,0,0,w-.03,w*1.12,.17]],.018)
-  pin(r.at([0,0,2.128]),[[.28,.2],[-.28,.2],[.28,-.2],[-.28,-.2]],0,.024)
+  for(const [z,w,l] of [[1.82,.96,.09],[2.98,.94,.09]])r.hull(D,'z',[[z-l,0,0,w-.03,w*1.1,.2],[z+l,0,0,w-.03,w*1.1,.2]],.022)
+  pin(r.at([0,0,3.068]),[[.38,.28],[-.38,.28],[.38,-.28],[-.38,-.28]],0,.034)
   // Cowl above and cradle below. Both taper onto the rails.
-  const c=shell([[1.1,.29,.3,.5,.1,.03],[1.36,.38,.24,.54,.17,.03],[1.95,.36,.24,.52,.17,.03],[2.24,.25,.28,.47,.12,.03],[2.52,.2,.3,.44,.07,.03]])
-  c.piece(r,L,1.1,2.52,{bevel:.022})
-  const d=shell([[1.16,.27,-.58,-.3,.03,.12],[1.4,.35,-.56,-.25,.03,.15],[1.95,.33,-.54,-.25,.03,.15],[2.26,.22,-.47,-.28,.03,.1],[2.5,.17,-.42,-.3,.03,.06]])
-  d.piece(r,A,1.16,2.5,{bevel:.02})
-  for(const k of [UPIN,UPOUT]){const p=c.on(r,k,1.66,.45);p.panel(A,shape(.13,.44,.04),-.05,.014,.012,.016,.005,'z');pin(p,[[0,.16],[0,-.16]],.014,.014)}
+  const c=shell([[1.7,.38,.38,.62,.13,.03],[2.0,.49,.32,.69,.2,.03],[2.78,.47,.32,.67,.2,.03],[3.16,.37,.38,.645,.15,.03],[3.4,.31,.42,.63,.11,.03]])
+  c.piece(r,L,1.7,3.4,{bevel:.026})
+  const d=shell([[1.78,.36,-.76,-.38,.03,.16],[2.06,.46,-.73,-.33,.03,.19],[2.78,.44,-.7,-.33,.03,.19],[3.2,.31,-.61,-.37,.03,.13],[3.5,.25,-.56,-.4,.03,.08]])
+  d.piece(r,L,1.78,3.5,{bevel:.024})
+  for(const [k,j] of [[UPIN,LOWIN],[UPOUT,LOWOUT]]){
+    const p=c.on(r,k,2.36,.5);p.panel(A,shape(.62,.15,.045),-.05,.018,.014,.014,.006);pin(p,[[-.24,0],[.24,0]],.018,.018)
+    c.on(r,k,2.92,.5).slash(-.06,0,0,.035,.13,'ivory',3)
+    if(r.lite)continue
+    const o=d.on(r,j,2.42,.5);o.panel(A,[[-.36,-.1],[-.3,.1],[.36,.1],[.3,-.1]],-.05,.02,.016,.018,.007);o.grille([0,0,.02],.36,.12,2,M,.035)
+    d.rivets(r,j,2.02,[.3,.7],.02).rivets(r,j,2.86,[.3,.7],.02)
+  }
 }
 
 // Half width and height of a rail along its length, and of the heat shield on the upper one.
-const RAIL=[[2.08,.16,.35],[5,.135,.29],[6.4,.115,.25],[7.08,.105,.23]]
-const SHIELD=[[2.3,.205,.44],[3.6,.19,.41],[4.75,.165,.355],[5.1,.12,.29]]
+const RAIL=[[3,.22,.49],[5.6,.195,.43],[7.8,.165,.365],[8.94,.15,.34]]
+const COWL=[[3.3,.3,.62],[4.6,.275,.575],[5.8,.25,.53],[7.2,.215,.475]]
+const CLAMP=[3.56,4.5,5.65,7,8.55]
 function rails(r){
-  const beam=(w,a,b,h=b-a)=> [[-w*.72,a],[w*.72,a],[w,a+h*.2],[w,b-h*.3],[w*.55,b],[-w*.55,b],[-w,b-h*.3],[-w,a+h*.2]]
-  const clamp=[2.62,3.34,4.2,5.2,6.3]
+  const width=z=>read(RAIL,z)[1],top=z=>read(RAIL,z)[2]
   for(const k of [-1,1]){
-    const q=r.at(O,O,[1,k,1])
-    steel(q,D,'z',[[2.1,0,.215,.46,.25,.07],[2.3,0,.215,.42,.24,.07]],.014)
-    // The rail, its bronze contact strip and a rib along each flank. It ends in one tine of the fork.
-    const tine=[[7.2,.104,.102,.255],[7.46,.092,.106,.235],[7.6,.062,.116,.165]]
-    steel(q,F,'z',[...RAIL.map(([z,w,t])=>[z,w,.1,t]),...tine].map(([z,...s])=>[z,0,0,0,0,beam(...s)]),.008)
-    q.hull('bronze','z',[[2.09,0,.094,.17,.03,.008],[7.12,0,.094,.11,.03,.008]],.004)
-    if(!r.lite)for(const s of [-1,1])q.hull(M,'z',[[2.2,s*.157,.2,.03,.05,.01],[6.36,s*.117,.177,.03,.035,.01]],.004)
-    if(!r.lite)for(const z of clamp)q.pad(D,[0,.065,z],.05,.08,.05,.01,.003)
-    // White band, then a brake of raked fins.
-    steel(q,W,'z',[6.44,6.6].map(z=>[z,0,0,0,0,sec(.13,.13,.268,.055,.025)]),.006)
-    steel(q,D,'z',[[6.66,.135,.27],[6.74,.15,.29],[7.12,.13,.265]].map(([z,w,t])=>[z,0,0,0,0,sec(w,.12,t,.07,.03)]),.008)
-    for(let i=0;i<(r.lite?2:4);i++)steel(q.at([0,.22,6.83+i*(r.lite?.255:.085)],[-.42,0,0]),D,'z',[-.022,.022].map(z=>[z,0,0,0,0,sec(.178-.008*i,-.09,.115-.012*i,.075,.03)]),.008)
+    const q=r.at(O,O,[1,k,1]),run=(mat,s,e=0)=>steel(q,mat,'z',RAIL.filter((_,i)=>!r.lite||i%3===0).map(([z,w,t],i)=>[z+(i?e:-e),0,0,0,0,s(w,t)]),.01)
+    // Each rail is a girder: a wide foot along the bore, a recessed web and a cap.
+    if(!r.lite)run(D,(w,t)=>sec(w*.6,.17,t-.03,.02,.02),.02);run(F,w=>sec(w,.138,.205,.025,.03));run(k<0?L:A,(w,t)=>sec(w*.94,t-.09,t,.05,.015),.01)
+    q.hull('bronze','z',[[3.02,0,.135,.22,.024,.006],[9.2,0,.135,.14,.024,.006]],.004)
+    steel(q,G,'z',[[3.02,0,.37,.58,.44,.1],[3.22,0,.36,.52,.4,.1]],.016)
   }
-  r.hull('glow','z',[[2.12,0,0,.036,.05,.009],[7.14,0,0,.026,.036,.007]],.003)
-  // Heat shield in two lengths, with slanted slots.
-  const h=shell(SHIELD.map(([z,w,t],i)=>[z,w,.19,t,i<3?.1:.05,.03]))
-  h.piece(r,L,2.56,3.48,{bevel:.014}).piece(r,L,3.52,5.1,{bevel:.014})
-  for(const k of [IN,OUT])for(const z of [2.86,2.98,3.1,3.72,3.84,3.96])h.on(r,k,z,.42).at(O,[0,0,k===IN?.55:-.55]).pad('gap',[0,0,.002],.035,.14,.014,.012,.003)
-  if(!r.lite)for(const z of [2.98,3.84]){const p=h.on(r,UP,z,.5);p.border(D,shape(.13,.46,.04),-.02,.014,.025,.004);p.pad('gap',[0,0,.0],.1,.43,.012,.03,.003)}
-  // Clamp frames: saddles on the rails joined by waisted side bars, wider apart towards the muzzle.
-  for(const z of clamp){
-    const low=read(RAIL,z),up=z<5?read(SHIELD,z):low
+  // The light runs through the open gap in one line, held at the clamps.
+  r.hull('glow','z',[[3.04,0,0,.046,.066,.012],[9.96,0,0,.03,.042,.009]],.003)
+  if(!r.lite)for(const z of CLAMP)for(const k of [-1,1])r.pad(D,[0,k*.08,z],.05,.1,.05,.01,.003)
+  // Heat shields: three slotted cowls, each a step smaller, whose lower edge sweeps up towards the muzzle.
+  for(let i=0;i<3;i++){
+    const a=CLAMP[i]+.12,b=CLAMP[i+1]+.08,row=(z,g,low)=>{const [,w,t]=read(COWL,z);return [z,w-g,low,t-g,.12-.02*i,.03]}
+    const h=shell([row(a-.02,0,.24),row(mix([a],[b],.45)[0],.004,.26),row(b,.02,.33-.01*i)]);h.piece(r,L,a,b,{bevel:.018})
+    for(const k of [IN,OUT]){
+      const p=flank(h,r,k,a+.44+.05*i,.52);for(let j=0;j<(r.lite?0:5+i);j++)p.at([-.21+j*.1,0,.002],[0,0,-.42]).pad('gap',O,.042,.15-.012*i,.012,.016,.003)
+      if(!r.lite)h.rivets(r,k,a+.14,[.5],.02)
+    }
+    if(r.lite)continue
+    const u=h.on(r,UP,a+.5+.04*i,.5);u.border(D,shape(.17,.56,.05),-.02,.014,.028,.004);u.pad('gap',[0,0,0],.13,.52,.012,.04,.003)
+  }
+  // A keel under the lower rail, ahead of the bipod, answers the shields.
+  const y=r.at(O,O,[1,-1,1]),g=shell([[6.98,.2,.29,.47,.07,.03],[7.9,.185,.29,.455,.07,.03],[8.32,.165,.29,.385,.05,.02]]).piece(y,L,6.98,8.32,{bevel:.018})
+  for(const k of [IN,OUT])g.on(y,k,7.95,.5).slash(-.04,0,.001,.022,.07,'amber',3)
+  // Clamp frames: saddles on the rails, joined by waisted side bars that lean forward. Wider apart towards the muzzle.
+  CLAMP.forEach((z,i)=>{
+    const lean=.1,up=read(i<4?COWL:RAIL,z+lean),low=read(RAIL,z-lean),slim=1-.05*i
     for(const [k,[,w,t]] of [[1,up],[-1,low]]){
-      const saddle=[[z-.09,w+.03,.15,t+.025,.07,.03],[z+.09,w+.027,.15,t+.02,.07,.03]]
-      steel(r.at(O,O,[1,k,1]),D,'z',saddle.map(([z,...s])=>[z,0,0,0,0,sec(...s)]),.01)
+      const rows=r.lite?[[-.13,0],[.13,0]]:[[-.15,-.02],[-.11,.004],[.11,.002],[.15,-.02]]
+      steel(r.at([0,0,z+k*lean],O,[1,k,1]),G,'z',rows.map(([e,g])=>[e*slim,0,0,0,0,sec(w+.04+g,.215,t+.04+g,.1,.03)]),.012)
     }
     for(const s of [-1,1]){
-      const x=s*(up[1]+.035),bar=r.lite?[[-.27,.05,.1],[.27,.05,.1]]:[[-.27,.05,.17],[-.12,.045,.07],[.12,.045,.07],[.27,.05,.17]]
-      steel(r,M,'y',bar.map(([y,w,l])=>[y,x,z,w,l,.013]),.008)
-      pin(r.face([x+s*.025,0,z],'x',s),[[0,.22],[0,-.22]],0,.026)
+      const x0=s*(low[1]+.055),x1=s*(up[1]+.055),y0=-low[2]+.03,y1=up[2]-.13
+      const bar=[[y0,x0,z-lean-.02,.07,.25],[-.15,mix([x0],[x1],.3)[0],z-.04,.06,.11],[.15,mix([x0],[x1],.7)[0],z+.04,.06,.11],[y1,x1,z+lean+.02,.07,.25]]
+      steel(r,M,'y',(r.lite?[bar[0],bar[3]]:bar).map(([y,x,c,w,l])=>[y,x,c,w,l*(r.lite?.7:1)*slim,.016]),.01)
+      if(r.lite)continue
+      r.face([x1+s*.035,y1-.07,z+lean+.01],'x',s).bolt(0,0,0,.036);r.face([x0+s*.035,y0+.07,z-lean-.01],'x',s).bolt(0,0,0,.036)
     }
+  })
+  if(r.lite)return
+  // Along the lower rail: a cooling pipe on both sides and a cable loom on the outside, in clips.
+  const lane=(s,z,y,out=.045)=>[s*(width(z)*.6+out),y,z]
+  for(const s of [-1,1]){
+    r.link('nickel',lane(s,3.1,-.255),lane(s,6.94,-.235),.034,.004,12)
+    for(const z of [4.02,5.02,6.3])r.disk('bronze',lane(s,z,-.25),'z',.045,.12,.008,14)
+    for(const z of [3.9,5.2,6.5])r.pad(D,[s*(width(z)*.6+.03),-.3,z],.13,.19,.06,.02,.006)
+  }
+  for(const [y,m,k] of [[-.335,'rubber',.022],[-.375,'bronze',.015]])
+    r.hose(m,[3.1,3.5,3.9,4.4,5.2,5.9,6.5].map((z,i)=>lane(-1,z,y+(top(3)-top(z))*.9,.03+(i%2)*.012)),k)
+  // Bus bars in the webs ahead of the shields, and cooling fins on the bare upper rail.
+  for(const s of [-1,1])for(const k of [-1,1])r.hull('bronze','z',[[7.1,s*(width(7.1)*.6+.02),k*.245,.03,.04,.008],[8.6,s*(width(8.6)*.6+.02),k*.235,.03,.036,.008]],.004)
+  for(let i=0;i<8;i++){const z=7.42+i*.115;r.at([0,top(z)-.02,z],[-.3,0,0]).pad(D,O,width(z)*2+.03,.15,.036,.045,.008)}
+}
+
+// A heavy forked muzzle. Each rail ends in a brake: a blue roof over a steel beam, with raked baffles between them
+// and open ports in to a narrow spine. The beams run on ahead as the two tines of the fork.
+function muzzle(r){
+  const roof=shell([[8.99,.18,.345,.44,.03,.02],[9.13,.262,.375,.585,.13,.03],[9.68,.24,.345,.525,.12,.03],[9.91,.16,.235,.335,.03,.03]])
+  for(const k of [-1,1]){
+    const q=r.at(O,O,[1,k,1]),row=([z,...s])=>[z,0,0,0,0,sec(...s)]
+    steel(q,W,'z',[[8.87,.185,.16,.39,.06,.03],[8.975,.185,.16,.39,.06,.03]].map(row),.008)
+    steel(q,D,'z',[[8.92,.15,.18,.41,.03,.02],[9.1,.15,.18,.41,.03,.02],[9.14,.09,.18,.41,.03,.02],[9.82,.08,.18,.35,.03,.02]].map(row),.01)
+    steel(q,M,'z',[[8.99,.18,.145,.23,.03,.03],[9.13,.25,.15,.235,.03,.04],[9.7,.23,.15,.25,.03,.04],[9.9,.135,.15,.31,.05,.04],[10.06,.1,.15,.285,.05,.03],[10.2,.055,.155,.215,.02,.02]].map(row),.01)
+    roof.piece(q,L,8.99,9.91,{bevel:.018})
+    // The baffles lean back, away from the target.
+    for(let i=0;i<3;i++){const z=9.3+i*.2,w=.238-.007*i,t=.43-.02*i;q.plate(G,'x',[[z,.21],[z+.08,.21],[z-.03,t],[z-.11,t]],-w,w,.012)}
+    q.hull('nickel','z',[[9.22,0,.142,.13,.03,.006],[10.14,0,.147,.075,.024,.006]],.004)
+    if(!r.lite)for(const e of [UPIN,UPOUT]){const p=roof.on(q,e,9.4,.5);p.panel(A,shape(.4,.085,.03),-.03,.014,.012,.011,.005);pin(p,[[-.14,0],[.14,0]],.014,.014)}
   }
 }
 
-// Telescopic sight on a riser, with a slanted hood over the lens.
+// Telescopic sight on a riser, with a slanted hood over the lens and a range finder beside it.
 function scope(r){
-  const o=r.at([0,.84,0])
-  r.hull(G,'z',[[.42,0,.48,.2,.08,.03],[.5,0,.5,.24,.14,.04],[1.66,0,.53,.24,.14,.04],[1.8,0,.52,.18,.08,.03]],.012)
+  const K=1.24,z0=.24,o=r.at([0,.995,z0],O,[K,K,K])
+  r.hull(G,'z',[[.52,0,.58,.24,.1,.03],[.62,0,.61,.3,.18,.05],[1.6,0,.62,.3,.18,.05],[1.68,0,.62,.24,.12,.03]],.014)
   for(const z of [.72,1.42]){
-    r.hull(D,'y',[[.52,0,z,.26,.32,.05],[.62,0,z,.14,.2,.03],[.72,0,z,.2,.2,.04]],.01);o.disk(D,[0,0,z],'z',.175,.13,.014,32)
+    r.hull(D,'y',[[.67,0,z*K+z0,.33,.42,.06],[.76,0,z*K+z0,.19,.26,.04],[.89,0,z*K+z0,.25,.25,.05]],.012);o.disk(D,[0,0,z],'z',.175,.13,.014,32)
     for(const s of [-1,1]){o.pad(D,[s*.18,0,z],.07,.1,.115,.02,.006);o.at([s*.18,.05,z],[-Math.PI/2,0,0]).bolt(0,0,0,.02)}
   }
-  if(!r.lite)for(let i=0;i<4;i++)r.pad(D,[0,.575,.94+i*.09],.2,.05,.045,.012,.005)
+  if(!r.lite)for(let i=0;i<4;i++)r.pad(D,[0,.715,.72+i*.1],.25,.06,.05,.015,.006)
   o.turn(F,O,'z',[[.08,0],[.165,.02],[.165,.2],[.13,.3],[.13,1.46],[.205,1.7],[.205,1.84],[.15,1.84]],32)
   o.hoop('rubber',[0,0,-.03],'z',.18,.12,.12,.012,32);o.disk('gap',[0,0,.005],'z',.125,.03,.004,24);o.disk('nickel',[0,0,.27],'z',.15,.03,.006,28)
   o.hull(G,'z',[[.94,0,0,.32,.3,.08],[1.02,0,0,.36,.34,.09],[1.14,0,0,.36,.34,.09],[1.22,0,0,.32,.3,.08]],.012)
   for(const a of [0,Math.PI/2]){const t=o.at([0,0,1.08],[0,0,a]);t.disk(D,[0,.21,0],'y',.085-.01*a,.1,.01,20);t.disk('bronze',[0,.27+.01*a,0],'y',.07-.01*a,.03,.006,20)}
+  if(!r.lite)for(const [z,l,q,m] of [[1.35,.035,.142,'bronze'],[.42,.07,.143,D],[1.735,.05,.213,M]])o.disk(m,[0,0,z],'z',q,l,.008,28)
   // Hood, a domed lens set back inside it, and a visor of three slanted plates.
-  o.hoop(D,[0,0,2.0],'z',.215,.178,.4,.01,32);o.hoop('nickel',[0,0,1.9],'z',.182,.15,.06,.01,32)
+  o.hoop(D,[0,0,2.0],'z',.215,.178,.4,.01,32);if(!r.lite)o.hoop('nickel',[0,0,1.9],'z',.182,.15,.06,.01,32)
   o.turn('glass',O,'z',[[.155,1.83],[.155,1.9],[.13,1.935],[.075,1.96],[.004,1.968]],32)
   for(const [a,b,c] of [[0,.64,.64],[1,.6,.36],[-1,.36,.6]])
     slab(o.at([0,0,1.62],[0,0,a*Math.PI/4]).at([0,.256,0],[-Math.PI/2,0,0]),L,[[-.1,-.04],[-.07,0],[.07,0],[.1,-.04],[.1,-c],[-.1,-b]],{t:.045,c:.014,under:null})
+  // Range finder on the inner side.
+  const e=r.at([.34,.92,1.62]);e.hull(L,'z',[[-.34,0,0,.13,.16,.04],[-.24,0,0,.18,.22,.05],[.2,0,0,.18,.22,.05],[.24,0,0,.16,.2,.05]],.012);r.pad(D,[.2,.92,1.56],.18,.1,.2,.02,.006)
+  e.hoop(D,[0,.03,.27],'z',.068,.048,.1,.006,20);e.disk('glass',[0,.03,.25],'z',.05,.04,.008,18);e.disk('nickel',[0,-.065,.245],'z',.028,.03,.005,12)
+  if(!r.lite)r.hose('rubber',[[.34,.92,1.32],[.36,.9,1.16],[.42,.79,1.09],[.43,.64,1.18],[.35,.46,1.34]],.022)
 }
 
 // Bipod folded back under the rails: flat upper legs, chrome tubes and rubber feet, held by a latch.
 function bipod(r){
-  steel(r,D,'z',[[2.1,0,-.49,.24,.12,.03],[2.2,0,-.52,.26,.16,.04],[2.4,0,-.51,.26,.16,.04],[2.62,0,-.44,.2,.1,.03]],.012)
-  steel(r,D,'z',[[3.22,0,-.43,.12,.18,.03],[3.3,0,-.45,.16,.2,.03],[3.4,0,-.45,.16,.2,.03]],.01)
-  r.disk('nickel',[0,-.51,3.35],'x',.022,.36,.004,12)
+  steel(r,D,'z',[[3.3,0,-.6,.3,.14,.04],[3.42,0,-.645,.34,.2,.05],[3.7,0,-.635,.34,.2,.05],[4.0,0,-.55,.26,.12,.04]],.014)
+  steel(r,D,'z',[[5.02,0,-.54,.16,.22,.04],[5.12,0,-.56,.21,.25,.04],[5.26,0,-.56,.21,.25,.04]],.012)
+  r.disk('nickel',[0,-.63,5.19],'x',.028,.46,.005,12)
   for(const s of [-1,1]){
-    steel(r,G,'z',[[2.16,s*.17,-.53,.08,.12,.03],[2.26,s*.17,-.54,.09,.17,.03],[2.42,s*.17,-.54,.09,.16,.03],[2.6,s*.16,-.53,.075,.11,.025],[3.45,s*.13,-.505,.07,.1,.02]],.01)
-    pivot(r.face([s*.215,-.54,2.33],'x',s),.064)
-    r.link('chrome',[s*.13,-.505,3.4],[s*.11,-.485,4.3],.028);r.disk(D,[s*.129,-.504,3.47],'z',.045,.07,.008,16)
-    steel(r,D,'z',[[4.16,s*.112,-.488,.08,.09,.02],[4.32,s*.11,-.485,.08,.1,.02]],.008);r.hull('rubber','z',[[4.3,s*.11,-.49,.1,.12,.03],[4.5,s*.105,-.46,.07,.06,.02]],.01)
+    steel(r,G,'z',[[3.36,s*.22,-.665,.1,.16,.04],[3.5,s*.22,-.675,.115,.22,.04],[3.72,s*.22,-.675,.115,.2,.04],[3.96,s*.21,-.66,.095,.14,.03],[5.3,s*.165,-.63,.09,.13,.026]],.012)
+    pivot(r.face([s*.278,-.675,3.6],'x',s),.082)
+    r.link('chrome',[s*.165,-.63,5.24],[s*.14,-.6,6.5],.036);r.disk(D,[s*.164,-.628,5.34],'z',.058,.09,.01,16)
+    steel(r,D,'z',[[6.32,s*.142,-.604,.1,.115,.025],[6.52,s*.14,-.6,.1,.125,.025]],.01);r.hull('rubber','z',[[6.5,s*.14,-.606,.125,.15,.04],[6.76,s*.134,-.57,.09,.08,.025]],.012)
   }
 }

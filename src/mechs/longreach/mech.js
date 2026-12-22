@@ -12,12 +12,12 @@ const frame={hip:[1.08,6.9,-.18],knee:[1.36,4.25,1.1],ankle:[1.56,.86,-.2],waist
   elbow:{L:[2.78,7.9,-.35],R:[3.63,8.05,-.45]},wrist:{L:[2.92,6.4,.85],R:[3.62,6.55,.96]}}
 
 export default biped({
-  id:'longreach',name:'Longreach 44',mark:'44',blurb:'Tall sniper with an eleven metre rail rifle and a cloak of radiator vanes that opens as it charges.',height:12.38,
+  id:'longreach',name:'Longreach 44',mark:'44',blurb:'Tall sniper with a thirteen metre rail rifle and a cloak of radiator vanes that opens as it charges.',height:12.38,
   glow:0x38d8ff,
   finishes:{light:[0x24405e,.36,.45],armor:[0x0f1822,.45,.42],white:[0xb9c6ce,.22,.48],graphite:[0x34363c,.5,.46],black:[0x17171a,.2,.5],mid:[0x50555a,.5,.46],frame:[0x3a3e45,.62,.42],
     glow:[0xe2fbff,.1,.2,0x38d8ff,4.2],amber:[0xd8a040,.2,.35]},
   frame,girth:{legs:.86,arms:.84,foot:.95},
-  bones:{chest:null,back:null,head:null,forearm:null,hand:null,thigh:null,knee:null,shin:null,foot:null},
+  bones:{chest:null,back:null,head:null,waist:null,forearm:null,hand:null,thigh:null,knee:null,shin:null,foot:null},
   armour:tailor(frame,{chest,back,head,waist,pauldron:{L:plateL,R:plateR},forearm,hand,thigh,knee,shin,foot},{shoulder:[0,0,-.06],foot:1}),
   hit:{pauldron:{L:[{box:[[.62,-.15,-.05],[1.45,3.3,1.9]]}],R:[{box:[[.35,.3,-.3],[1.6,1.1,3.4]]}]}},
 
@@ -32,11 +32,12 @@ export default biped({
   parts:{
     ...Object.fromEntries(FOLDS.map(({turn},i)=>['vane'+i,{joint:'vane'+i,turn,draw:f=>vane(f,i)}])),
     rifle:{joint:'wrist.R',zone:'rifle',at:[-2.8,7,1.4],turn:[-.34,-.2,0],draw:rifle,
-      hit:[{box:[[-.06,.44,-.45],[.84,1.08,3.9]]},{box:[[0,.2,-2.95],[.3,1.25,1.3]]},{capsule:[[0,.5,1.5],[0,.5,7.4]],r:.33},{capsule:[[0,1.34,.2],[0,1.34,2.1]],r:.22}]},
+      hit:[{box:[[0,.52,-1.05],[.8,.95,2.7]]},{box:[[-.07,.43,1.7],[1.26,1.45,2.8]]},{box:[[0,.2,-2.95],[.3,1.25,1.3]]},
+        {capsule:[[0,.5,3.4],[0,.5,9.75]],r:.44},{capsule:[[0,1.5,.45],[0,1.5,2.8]],r:.25}]},
     wristguns:{joint:'elbow.L',...bone(frame.elbow.L,frame.wrist.L,{down:true}),draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]}
   },
   arms:{L:aim('wrist',{kick:.03}),R:aim('rail',{kick:.16,yaw:[-.15,.65]})},
-  mounts:{rail:{part:'rifle',at:[0,.5,7.6]},wrist:{part:'wristguns',at:[.72,-2.65,.05],dir:[0,-1,0]}},
+  mounts:{rail:{part:'rifle',at:[0,.5,10.2]},wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   chassis:{walk:5.3,boost:21,mass:.85},
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
   zones:{rifle:{hp:210,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
