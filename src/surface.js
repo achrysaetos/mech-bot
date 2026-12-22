@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {GLOW} from './mech/palette.js'
 
 // One periodic field: overspray at three scales, fine abrasions and occasional scoring.
 // Projection uses the original vertex frame, so it survives inspection and turntable motion.
@@ -39,7 +40,6 @@ uniform float focal;
 uniform vec2 guard;
 uniform int channel;
 uniform float indirectAmount;
-uniform float enamelAmount;
 uniform float rangeAO;
 varying vec3 vehicleP;
 varying vec3 vehicleN;
@@ -78,26 +78,60 @@ float contact(vec3 p, vec3 n){
   return max(.065,pow(max(1.-sum/9.,.0),2.42));
 }
 `
+// Materials of the fight version carry metalness, roughness, glow and paint per vertex, and read
+// scorch marks and hit flashes for each part from a small texture.
+const perPart={
+  vertex:`
+attribute vec4 finish;
+attribute vec3 glow;
+uniform sampler2D wear;
+varying vec4 partFinish;
+varying vec3 partGlow;
+varying vec2 partWear;
+`,
+  fill:`
+      partFinish=finish;partGlow=glow*finish.z*${GLOW.toFixed(1)};
+      partWear=texelFetch(wear,ivec2(int(skinIndex.x),0),0).xy;
+`,
+  fragment:`
+varying vec4 partFinish;
+varying vec3 partGlow;
+varying vec2 partWear;
+#define enamelAmount partFinish.w
+`
+}
 export function surface(mat,controls,paint=true){
-  const u={...controls,enamelAmount:{value:paint?1:0}}
+  const wear=mat.userData.wear
+  const u={...controls,...(wear?{wear:{value:wear}}:{enamelAmount:{value:paint?1:0}})}
+  mat.customProgramCacheKey=()=>wear?'fight':'full'
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u)
-    s.vertexShader='varying vec3 vehicleP; varying vec3 vehicleN;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='varying vec3 vehicleP; varying vec3 vehicleN;\n'+(wear?perPart.vertex:'')+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vehicleP = position;
       vehicleN = normal;
-    `)
-    s.fragmentShader=header+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    `+(wear?perPart.fill:''))
+    s.fragmentShader=(wear?perPart.fragment:'uniform float enamelAmount;\n')+header+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
+      `+(wear?'roughnessFactor*=partFinish.y;':'')+`
       vec4 paint = coatField(vehicleP*.88,normalize(vehicleN));
       float aged=(paint.r-.5)*enamelAmount;
       float scrape=paint.a*enamelAmount;
       diffuseColor.rgb *= 1.+aged*.35+scrape*.64;
       roughnessFactor=clamp(roughnessFactor+aged*.39-scrape*.26,.12,.89);
+      `+(wear?`
+      diffuseColor.rgb*=1.-.82*partWear.x;
+      roughnessFactor=mix(roughnessFactor,.89,partWear.x);`:'')+`
     `).replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       vec3 grain = vec3(paint.yz-.5,paint.g*.5-paint.b*.5);
       normal = normalize(normal + mat3(viewMatrix)*grain*.125*enamelAmount);
+    `).replace('#include <metalnessmap_fragment>',`
+      #include <metalnessmap_fragment>
+      `+(wear?'metalnessFactor*=partFinish.x*(1.-.7*partWear.x);':'')+`
+    `).replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      `+(wear?'totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y;':'')+`
     `).replace('#include <aomap_fragment>',`
       float cavity = indirectAmount>0. ? contact(-vViewPosition,normalize(normal)) : 1.;
       float vis=mix(1.,cavity,indirectAmount);

@@ -85,13 +85,6 @@ function paint(){
   const tex=new T.CanvasTexture(el);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
   return tex
 }
-function shadowMap(){
-  const el=document.createElement('canvas');el.width=el.height=128
-  const c=el.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64)
-  for(const [d,a] of [[0,.95],[.26,.79],[.53,.38],[.84,.07],[1,0]])g.addColorStop(d,'rgba(0,0,0,'+a+')')
-  c.fillStyle=g;c.fillRect(0,0,128,128)
-  return new T.CanvasTexture(el)
-}
 function label(){
   const el=document.createElement('canvas');el.width=768;el.height=512
   const ctx=el.getContext('2d')
@@ -103,7 +96,7 @@ function label(){
   return t
 }
 
-export function deck(scene,model){
+export function deck(scene){
   const root=new T.Group(),hangar=new T.Group()
   const floor=(size,height,material,parent=hangar)=>{
     const p=new T.Mesh(new T.PlaneGeometry(size,size),material)
@@ -114,10 +107,6 @@ export function deck(scene,model){
   ground.receiveShadow=true
   const marks=floor(70,-.007,new T.MeshStandardMaterial({map:paint(),transparent:true,opacity:.52,depthWrite:false,roughness:.74,metalness:.12}))
   marks.receiveShadow=true;marks.renderOrder=1
-  const shadowTex=shadowMap()
-  const shadow=()=>new T.MeshBasicMaterial({color:0x08090a,transparent:true,depthWrite:false,map:shadowTex})
-  const ambient=floor(1,.001,shadow(),root);ambient.renderOrder=2
-  const feet=[0,1].map(()=>{const o=floor(1,.005,shadow(),root);o.renderOrder=3;return o})
   // Recessed bays and perimeter access catwalks. One instanced batch per finish.
   const flat=c=>new T.MeshLambertMaterial({color:c})
   const finish={hull:flat(0x333e4b),pier:flat(0x47505c),pit:flat(0x121c29),rail:flat(0x677381),
@@ -181,71 +170,8 @@ export function deck(scene,model){
   }
   root.add(hangar)
   scene.add(root)
-  const plumes=jets(root)
   const fog=new T.Fog(0x394857,45,204)
-  function update(d){
-    hangar.position.set(-d.pos.x,0,-d.pos.z)
-    const height=d.altitude+d.boost*.47
-    ambient.scale.set(11+height,9.8+height,1)
-    ambient.material.opacity=.64/(1+height*.41)
-    for(let i=0;i<2;i++){
-      const l=d.legs[i],p=feet[i],v=l.contact.clone().applyQuaternion(model.quaternion)
-      p.position.set(v.x,.008,v.z+.22)
-      p.rotation.set(-Math.PI/2,d.yaw+l.turn+l.s*.244,0,'YXZ')
-      const gap=Math.max(0,v.y)
-      p.scale.set(2.95+gap,5.7+gap,1)
-      p.material.opacity=.97*Math.exp(-gap*2.47)
-    }
-    plumes(d)
-  }
+  // The hall slides past a mech that stays at the origin, which keeps the shadow map sharp.
+  const update=({pos})=>hangar.position.set(-pos.x,0,-pos.z)
   return {root,update,fog}
-}
-
-function jets(root){
-  const flames=new T.Group()
-  root.add(flames)
-  const nozzles=[]
-  for(const s of [-1,1])for(const small of [false,true]){
-    const group=new T.Group(),r=small?.264:.391,l=small?3.22:5.52
-    const origin=small?V(.922*s,7.147,-1.634):V(1.046*s,7.754,-1.975)
-    const axis=V(0,-Math.sin(small?.561:.411),-Math.cos(small?.561:.411))
-    group.position.copy(origin).addScaledVector(axis,small?.192:.286)
-    group.quaternion.setFromUnitVectors(V(0,1,0),axis)
-    const core=new T.CylinderGeometry(.018,r,l,28,1,true).translate(0,l/2,0)
-    const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
-      uniforms:{heat:{value:0},clock:{value:0}},
-      vertexShader:`varying vec2 st; varying float edge;
-      void main(){st=uv;vec4 p=modelViewMatrix*vec4(position,1.);
-      edge=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));
-      gl_Position=projectionMatrix*p;}`,
-      fragmentShader:`varying vec2 st;varying float edge;uniform float heat;uniform float clock;
-      void main(){
-        float y=clamp(st.y,0.,1.);
-        float phase=6.283185*st.x;
-        float gas=.45*sin(phase*6.+y*13.-clock*18.)+.33*sin(phase*11.-y*21.+clock*12.)+.22*sin(phase*17.+y*34.-clock*26.);
-        y=clamp(y+smoothstep(.03,.78,y)*gas*.135,0.,1.);
-        float tooth=.74+.26*sin(30.*y-clock*16.+gas);
-        vec3 hot=mix(vec3(4.91,1.09,.14),vec3(.28,.52,1.28),smoothstep(.12,.86,y));
-        hot+=vec3(1.65,1.72,1.93)*pow(clamp(edge,0.,1.),5.)*(1.-y);
-        gl_FragColor=vec4(hot,heat*(.26+.74*edge)*pow(1.-y,1.7)*tooth);
-      }`})
-    const jet=new T.Mesh(core,mat)
-    jet.renderOrder=4;group.add(jet);flames.add(group)
-    nozzles.push({jet,mat})
-  }
-  const lamp=new T.PointLight(0xff963e,0,9,2)
-  flames.add(lamp)
-  return d=>{
-    flames.visible=d.jet>.012
-    if(!flames.visible)return
-    flames.quaternion.copy(d.model.quaternion).multiply(d.torso)
-    flames.position.copy(d.transform(V(0,0,0))).applyQuaternion(d.model.quaternion)
-    lamp.position.set(0,7.04,-3.18);lamp.intensity=28*d.jet
-    for(let i=0;i<nozzles.length;i++){
-      const {mat,jet}=nozzles[i]
-      mat.uniforms.heat.value=d.jet
-      mat.uniforms.clock.value=d.time+i
-      jet.scale.y=.06+d.jet*(.89+.091*Math.sin(d.time*53+i*17))
-    }
-  }
 }

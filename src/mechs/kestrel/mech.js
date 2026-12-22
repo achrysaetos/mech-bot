@@ -32,6 +32,16 @@ export default defineMech({
   mark:'07',
   blurb:'All-round biped with a long rifle, twin shoulder guns, a missile rack and a shield.',
   height:13.4887,
+  lamp:{at:[.1,8.876,1.314],color:0xff0923,power:.065},
+  // yaw and pitch in degrees, height of the frame, point to look at, width to keep in view
+  shots:{
+    main:[32.2,17.3,15.88,[-.663,6.268,.32],13.713],
+    front:[0,5,15.81,[.343,6.523,0],12.328],
+    back:[180,9,15.78,[.267,6.676,0],12.647],
+    upper:[28,15,6.62,[0,8.28,.611],8.4],
+    head:[26,15,3.45,[0,8.819,.964],3.48],
+    legs:[32,14,7.86,[0,3.01,.462],8.49]
+  },
 
   joints:{
     base:{at:[0,0,0],move:{x:{sway:.218},y:{lift:1,move:-.17,step:.126,load:-.31,land:-.32,fly:-.21,boost:-.233,idle:.024}}},

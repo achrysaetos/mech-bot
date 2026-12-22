@@ -1,20 +1,23 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { mechs } from 'mechs'
+import { createArena } from 'arena'
+import { MechView } from './mech/view.js'
 import { createPilot } from './pilot.js'
+import { inspector } from './lab.js'
 import { studio } from './studio.js'
 
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const params=new URLSearchParams(location.search)
 const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
-const shots={
-  main:[32.2,17.3,15.88,[-.663,6.268,.32]],
-  front:[0,5,15.81,[.343,6.523,0]],
-  back:[180,9,15.78,[.267,6.676,0]],
-  upper:[28,15,6.62,[0,8.28,.611]],
-  head:[26,15,3.45,[0,8.819,.964]],
-  legs:[32,14,7.86,[0,3.01,.462]]
+const mech=mechs.find(m=>m.id===params.get('mech'))||mechs[0]
+const file=mech.name.trim().replace(/\W+/g,'-')
+// Framing for a mech without camera presets of its own, from the box around its geometry.
+function frames({min,max}){
+  const [w,h,d]=max.map((n,i)=>n-min[i]),[x,,z]=max.map((n,i)=>(n+min[i])/2),wide=Math.hypot(w,d)
+  return {main:[32,16,h*1.18,[x,h*.47,z],wide*1.08],front:[0,5,h*1.17,[x,h*.48,z],w*1.1],back:[180,9,h*1.17,[x,h*.49,z],w*1.1],
+    upper:[28,15,h*.54,[x,h*.7,z],wide*.8],head:[26,15,h*.3,[x,h*.84,z],wide*.4],legs:[32,14,h*.56,[x,h*.24,z],wide*.8]}
 }
 const v=a=>new T.Vector3().fromArray(a)
 async function boot(){
@@ -24,16 +27,17 @@ async function boot(){
   const software=!!inf&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(inf.UNMASKED_RENDERER_WEBGL))
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(FOV,innerWidth/innerHeight,.25,240)
   const controls=new OrbitControls(camera,canvas)
-  controls.minDistance=7.25;controls.maxDistance=297
+  controls.minDistance=7.25*Math.min(1,mech.height/13.4887);controls.maxDistance=297
   controls.rotateSpeed=.76;controls.zoomSpeed=1.105;controls.zoomToCursor=true
-  const binString=atob($('mesh').textContent)
-  $('mesh').remove()
-  const packed=new Uint8Array(binString.length)
-  for(let i=0;i<packed.length;i++)packed[i]=binString.charCodeAt(i)
-  const bytes=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  const model=(await new GLTFLoader().parseAsync(bytes,'')).scene
-  scene.add(model)
-  const pipeline=studio(r,scene,model,Number(params.get('seed')||7007)),settings=pipeline.settings
+  document.title=mech.name
+  document.querySelectorAll('[data-name]').forEach(e=>e.textContent=e.dataset.name.replace('*',mech.name))
+  canvas.setAttribute('aria-label',mech.name+'. Drag to orbit, scroll to zoom. Press the question mark key for controls.')
+  // Building the geometry blocks for about a second. Let the loading screen appear first.
+  await new Promise(ok=>setTimeout(ok,30))
+  const view=new MechView(mech,{detail:'full'}),shots=mech.shots||frames(view.stats)
+  scene.add(view.root)
+  const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
+  pipeline.adopt(view);pipeline.stage(view)
   let pilot, gallerySettings
   let turning=false,transition=null,dirty=false,active='main',viewLocked=false,dragging=false
   let request=0,lastTime=0,fullTimer=0
@@ -59,8 +63,7 @@ async function boot(){
     resize(moving);return pipeline.draw(camera)
   }
   function fit(shot){
-    let [yaw,pitch,h,target]=shots[shot]
-    const width={main:13.713,front:12.328,back:12.647,upper:8.4,head:3.48,legs:8.49}[shot]
+    const [yaw,pitch,h,target,width]=shots[shot]
     const compact=innerWidth<=720&&innerHeight>550
     const gallery=['main','front','back'].includes(shot)
     const reserve=compact?165:innerHeight<=550?81:117
@@ -107,21 +110,15 @@ async function boot(){
     if(dirty||turning||transition){dirty=false;render(dragging||turning||!!transition)}
     if(transition||turning)queue()
   }
-  const matrixValues=()=>({pos:camera.position.toArray(),target:controls.target.toArray(),width:canvas.width,height:canvas.height})
   if(lab){
     document.body.classList.add('clean','ready','test')
-    window.inspectModel=({yaw,pitch,span,target,mode='final',light=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main'})=>{
-      const [a,p,h,t]=shots[shot]
-      setLook(yaw??a,pitch??p,span??h,target??t)
-      Object.assign(settings,{mode,light,occlusion:ao,bloom,shadow,cutout})
-      return {...render(),...matrixValues()}
-    }
+    Object.assign(window,inspector({r,scene,pipeline,view,shots,setLook,render,camera}))
     return
   }
   const record=params.has('film')
   function select(flight){
     if(flight){
-      if(!pilot)pilot=createPilot({model,scene,r,canvas,pipeline,software,select,record})
+      if(!pilot)pilot=createPilot({view,scene,r,canvas,pipeline,software,select,record})
       if(pilot.running)return
       auto(false);transition=null;clearTimeout(fullTimer)
       controls.enabled=false;enabledGarage(false)
@@ -170,7 +167,7 @@ async function boot(){
     auto(false);transition=null
     render()
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
-    const a=document.createElement('a');a.download='Kestrel-07.png';a.href=URL.createObjectURL(blob);a.click()
+    const a=document.createElement('a');a.download=file+'.png';a.href=URL.createObjectURL(blob);a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),10000)
   }
   addEventListener('keydown',e=>{

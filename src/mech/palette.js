@@ -8,3 +8,7 @@ export const palette={
   bronze:[0x82634e,.69,.451],chrome:[0xc6c7c4,.89,.206],ivory:[0xeae4cf,.11,.424],amber:[0xf19c47,.32,.39],
   glass:[0x331320,.51,.141],signal:[0xe31232,.11,.235,0xff0022,2.25],hot:[0xff9595,.07,.21,0xff2349,4.8]
 }
+// Finishes that stay clean: no overspray or scratches.
+export const PLAIN=['hot','signal','ivory','glass']
+// Emissive strength that a full byte stands for in the fight version.
+export const GLOW=8
