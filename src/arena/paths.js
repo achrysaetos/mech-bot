@@ -16,7 +16,7 @@ export function clearance(s,x,z){
   return hypot(max(u,0),max(v,0))+min(max(u,v),0)
 }
 
-export class Paths{
+class Paths{
   constructor(solids,radius,limit){
     Object.assign(this,{solids,radius})
     const wide=radius+MARGIN
@@ -54,4 +54,14 @@ export class Paths{
     for(const [i,d] of out)for(const [j,e] of home)if(d+far[i][j]+e<best.length)best={at:nodes[i],length:d+far[i][j]+e}
     return best
   }
+}
+
+// Mechs of about the same size share one map, and so do all matches on the same ground.
+const maps=new WeakMap()
+export function pathsIn(ground,solids,radius){
+  const size=Math.ceil(radius)
+  if(!maps.has(ground))maps.set(ground,new Map())
+  const known=maps.get(ground)
+  if(!known.has(size))known.set(size,new Paths(solids,size,ground.radius))
+  return known.get(size)
 }

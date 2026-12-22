@@ -8,7 +8,6 @@ import {Battle} from '../combat/battle.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {grounds, stations} from './grounds.js'
 import {Autopilot} from './autopilot.js'
-import {Paths} from './paths.js'
 
 export const RULES={
   countdown:3,
@@ -40,12 +39,6 @@ export class Match{
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined
     this.tally=this.battle.fighters.map(()=>({dealt:0,taken:0,downs:0,fired:0,landed:0,zones:0,downAt:null,by:null,place:null,last:null,unarmed:0}))
     this.fallen=[];this.landed=new Set()
-  }
-  // Pilots of equal size share one map of the ways round the scenery.
-  paths(radius){
-    const size=Math.ceil(radius*2)/2,maps=this.maps??=new Map()
-    if(!maps.has(size))maps.set(size,new Paths(this.battle.solids,size,this.ground.radius))
-    return maps.get(size)
   }
   get player(){return this.pilots.indexOf(null)}
   // Still standing first, by remaining core. Then the others, last to fall first.
@@ -108,7 +101,7 @@ export class Match{
     if(e.type==='hit'){
       if(own)return
       tally[e.who].taken+=e.damage;by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
-      const key=e.shot===null?e.by+e.weapon+e.time:e.shot
+      const key=e.shot??e.field??e.by+e.weapon+e.time
       if(!this.landed.has(key)){this.landed.add(key);by.landed++}
     }else if(e.type==='zone'&&!own)by.zones++
     else if(e.type==='down'){
