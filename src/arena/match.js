@@ -12,7 +12,7 @@ import {Autopilot} from './autopilot.js'
 export const RULES={
   countdown:3,
   limit:{duel:100,teams:150,brawl:150},
-  toughness:{duel:1,teams:1,brawl:1},
+  toughness:{duel:2.5,teams:2.25,brawl:2},
   closing:50,          // seconds for the ring to close completely
   burn:[.03,.004],     // share of the core lost per second outside the ring, and its growth per second
   count:10             // seconds that a mech without a working weapon has left

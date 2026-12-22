@@ -6,14 +6,19 @@ import {cast} from '../combat/shapes.js'
 const {PI,hypot,cos,sin,max,min}=Math
 const MARGIN=1.1
 
-function sides(s,x,z){
-  const dx=x-s.x,dz=z-s.z,c=cos(s.yaw),n=sin(s.yaw)
-  return s.shape==='box'?[Math.abs(dx*c-dz*n)-s.half[0],Math.abs(dx*n+dz*c)-s.half[2]]:[hypot(dx,dz)-s.r,-Infinity]
+// How far a point on the floor is from the sides of a solid: the larger of the two for a box.
+let across=0,ahead=0
+function room(s,x,z){
+  const dx=x-s.x,dz=z-s.z
+  if(s.shape!=='box'){across=hypot(dx,dz)-s.r;ahead=-Infinity;return across}
+  const c=cos(s.yaw),n=sin(s.yaw)
+  across=Math.abs(dx*c-dz*n)-s.half[0];ahead=Math.abs(dx*n+dz*c)-s.half[2]
+  return max(across,ahead)
 }
 // Metres from a point on the floor to the foot of a solid. Negative inside.
 export function clearance(s,x,z){
-  const [u,v]=sides(s,x,z)
-  return hypot(max(u,0),max(v,0))+min(max(u,v),0)
+  const near=room(s,x,z)
+  return near>0?hypot(max(across,0),max(ahead,0)):near
 }
 
 class Paths{
@@ -37,9 +42,12 @@ class Paths{
   }
   // Can this mech walk straight from a to b? An end that touches a wall does not count as blocked.
   open(a,b){
-    const from=new Vector3(a.x,1,a.z),step=new Vector3(b.x-a.x,0,b.z-a.z)
-    const room=(s,p)=>max(0,...sides(s,p.x,p.z).map(d=>d-.05))
-    return this.solids.every(s=>cast(from,step,s,min(this.radius+.2,room(s,a),room(s,b)),1)>=1)
+    const from=new Vector3(a.x,1,a.z),step=new Vector3(b.x-a.x,0,b.z-a.z),{solids,radius}=this
+    for(const s of solids){
+      const wide=min(radius+.2,max(0,min(room(s,a.x,a.z),room(s,b.x,b.z))-.05))
+      if(cast(from,step,s,wide,1)<1)return false
+    }
+    return true
   }
   // The next corner on the shortest way from a to b, and the length of that way.
   next(a,b){

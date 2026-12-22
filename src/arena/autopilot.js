@@ -78,11 +78,6 @@ export class Autopilot{
     return this.seed/4294967296
   }
   normal(){return (this.random()+this.random()+this.random()-1.5)*2}
-  // Without a weapon that can fire: too hot, or resting on the ground after a flight.
-  get spent(){
-    const {f}=this
-    return f.overheated||f.drive.holds||!!f.mech.chassis.flight&&f.drive.fuel<.08
-  }
   get leap(){return Object.values(this.f.weapons).find(w=>w.spec.kind==='slam'&&(w.phase==='windup'||w.phase==='active'))}
   get kit(){return Object.values(this.f.weapons).filter(w=>!w.disabled)}
 
@@ -143,20 +138,19 @@ export class Autopilot{
   charge(ram){
     const {f,foe}=this,{drive,mech}=f,{chassis:c}=mech,{pos}=drive,run=this.run??={phase:'line',time:0}
     const at=foe.drive.pos.clone().addScaledVector(this.drift,min(1.2,this.distance(foe)/c.boost)),d=hypot(at.x-pos.x,at.z-pos.z),way=atan2(at.x-pos.x,at.z-pos.z)
-    const runway=max(20,c.boost*1.15),off=abs(wrap(way-drive.yaw)),free=d<runway*2.4&&this.clear(pos,at)
+    const runway=max(20,c.boost*1.15),off=abs(wrap(way-drive.yaw)),free=d<runway*2.4&&this.paths.open(pos,at)
     const swap=phase=>{run.phase=phase;run.time=0;run.from=null}
     run.time+=THINK*TIMESTEP
     if(run.phase==='line'){
       const ready=free&&(d>runway*.6||run.time>6)
       if(ready)run.from=null
-      else if(!run.from||!this.clear(run.from,at)||run.time>8)run.from=this.standoff(at,runway)
-      if(ready&&ram.clock<.4)if(off<.3)swap('run');else{Object.assign(this,{gear:0,back:false,line:true});return true}
+      else if(!run.from||!this.paths.open(run.from,at)||run.time>8)run.from=this.standoff(at,runway)
+      if(ready&&ram.clock<.4)if(off<.3)swap('run');else{Object.assign(this,{gear:0});return true}
     }else if(run.phase==='run'&&(ram.clock>.4||run.time>4.5||off>1.4))swap('clear')
     else if(run.phase==='clear'&&(d>runway||run.time>1.4))swap('line')
-    if(run.phase==='run'){Object.assign(this,{way,gear:2,back:false,line:true});return true}
+    if(run.phase==='run'){Object.assign(this,{way,gear:2});return true}
     return false
   }
-  clear(a,b){return this.f.drive.altitude>14||this.paths.open(a,b)}
   // The nearest place with a free run-up to `at`.
   standoff(at,runway){
     const {pos}=this.f.drive,edge=this.match.ring-this.f.mech.chassis.radius-3
@@ -186,7 +180,7 @@ export class Autopilot{
   pounce(w){
     const {drive}=this.f,left=w.clock+(w.phase==='windup'?leapTime(w.spec,this.f.mech):0)
     const to=this.foe.drive.pos.clone().addScaledVector(this.drift,left*.7).sub(drive.pos).setY(0)
-    Object.assign(this,{way:atan2(to.x,to.z),gear:to.length()<2?0:2,back:false,line:true})
+    Object.assign(this,{way:atan2(to.x,to.z),gear:to.length()<2?0:2})
   }
   // Weigh 16 directions at two speeds, and standing still, a second ahead.
   steerPlan(ram){
@@ -196,12 +190,12 @@ export class Autopilot{
     // The longer nothing happens, the bolder it gets, so two careful pilots still meet.
     this.quiet=this.touched?0:this.quiet+THINK*TIMESTEP;this.touched=false
     const patience=exp(-max(0,this.quiet-3)/5)
-    const care=(1.3-this.nerve)*(1.25-appetite(this.yields(f,foe,this.sway*1.4)))*patience*(1+.7*(1-f.health))*(this.spent?2.2:1)
+    const care=(1.3-this.nerve)*(1.25-appetite(this.yields(f,foe,this.sway*1.4)))*patience*(1+.7*(1-f.health))*(f.overheated?2.2:1)
     const peak=max(1,...mine,...theirs),value=Array.from(mine,(m,i)=>(m-care*theirs[i])/peak)
     // Fight at the distance the mech was designed for, as long as it still has a weapon for it.
     const [near,far]=mech.pilot?.range||[0,Infinity],home=mine.filter((_,i)=>i*STEP>=near-STEP/2&&i*STEP<=far+STEP/2)
     if(max(...home)>max(...mine)*.25)for(let i=0;i<BANDS;i++)value[i]-=.7*min(1,max(near-i*STEP,i*STEP-far,0)/12)
-    const contact=c.cruise?0:c.radius+foe.mech.chassis.radius
+    const contact=c.radius+foe.mech.chassis.radius
     let ideal=0
     for(let i=0;i<BANDS;i++)if(value[i]>value[ideal]+1e-6)ideal=i
     this.ideal=max(contact,ideal*STEP)
@@ -210,42 +204,30 @@ export class Autopilot{
     const rolling=ram&&this.run.phase==='clear'
     // Where to go: the start of a run-up, or nearer to a target that is too far off or out of sight.
     const hidden=!this.sees(this.eye(pos),foe.centre),excess=this.distance(foe)-this.ideal
-    const goal=ram?!rolling&&this.run.from:(hidden?!this.spent&&care<1.6:excess>0)&&foe.drive.pos
-    const lane=goal&&this.distance({drive:{pos:goal}})>4?drive.altitude<14?this.paths.next(pos,goal).at:goal:null
+    const goal=ram?!rolling&&this.run.from:(hidden?!f.overheated&&care<1.6:excess>0)&&foe.drive.pos
+    const lane=goal&&this.distance({drive:{pos:goal}})>4?this.paths.next(pos,goal).at:null
     const along=lane&&atan2(lane.x-pos.x,lane.z-pos.z),urge=ram?.8:hidden?.45:.4*min(1,excess/16)
     const at=foe.drive.pos.clone().addScaledVector(this.drift,.7)
     const shots=battle.shots.filter(s=>battle.fighters[s.who].team!==f.team&&s.at.distanceTo(pos)<70)
     const others=battle.fighters.filter(e=>e.alive&&e!==f)
     for(const e of others)for(const w of Object.values(e.weapons))if(e.team!==f.team&&w.spec.kind==='ram'&&!w.disabled&&w.clock<.3&&e.drive.boost>.5)
       shots.push({at:e.drive.pos.clone(),vel:e.drive.vel.clone(),spec:{splash:e.mech.chassis.radius,damage:30}})
-    const bearing=this.arcs[(this.gun||this.kit[0])?.id]
-    const free=c.strafe>.25,edge=match.ring-c.radius
+    const edge=match.ring-c.radius
     const range=d=>value[clamp(Math.round(d/STEP),0,BANDS-1)]-abs(d-this.ideal)*.011
     let best={score:-Infinity}
     const judge=(way,gear)=>{
       const speed=gear===0?0:(gear===2?c.boost:c.walk)*slow
-      const dir=vector(sin(way),0,cos(way))
-      let run=.95,back=false
-      if(!free&&gear){
-        // A hull that cannot sidestep has to come round first, or back away.
-        const off=abs(wrap(way-drive.yaw));back=off>1.95
-        run=max(.12,run-(back?PI-off:off)/max(.3,c.turn*drive.limp.turn)*.8)
-      }
-      const stride=dir.clone().multiplyScalar(speed*(free&&gear===1?mix(1,c.strafe,abs(sin(way-drive.yaw))):1))
-      const p=pos.clone().addScaledVector(stride,run),to=at.clone().sub(p).setY(0),d=to.length()
+      const stride=vector(sin(way),0,cos(way)).multiplyScalar(speed*(gear===1?mix(1,c.strafe,abs(sin(way-drive.yaw))):1))
+      const p=pos.clone().addScaledVector(stride,.95),to=at.clone().sub(p).setY(0),d=to.length()
       let score=range(d)
       const line=this.sees(this.eye(p),foe.centre)
-      score+=line?.22:(this.spent||care>1.6?.3:-.25*(2-patience))
+      score+=line?.22:(f.overheated||care>1.6?.3:-.25*(2-patience))
       if(gear)score+=.2*abs(sin(way-atan2(at.x-pos.x,at.z-pos.z)))*min(1,speed/8)*(d<this.ideal*1.6?1:.3)
       if(gear)score+=.12*cos(way-this.way)*(this.gear?1:.4)
       if(gear===2)score-=rolling||ram&&lane?-.1:.13
       if(rolling&&gear)score+=.5*cos(way-drive.yaw)
       if(lane&&gear)score+=urge*cos(way-along)
       if(gear&&this.flip*sin(way-atan2(at.x-pos.x,at.z-pos.z))>0)score+=.07
-      if(!free&&bearing&&gear){
-        const hull=back?way+PI:way,aim=wrap(atan2(to.x,to.z)-hull-bearing.bearing)
-        score-=.35*min(1,max(0,aim-bearing.left,-aim-bearing.right)/1.2)
-      }
       const out=p.length()-edge+3
       if(out>0)score-=.25*out+(p.length()>pos.length()?.3:0)
       if(gear)for(const s of battle.solids){
@@ -273,19 +255,19 @@ export class Autopilot{
         if(t>.08&&miss<reach)score-=.55*this.skill*min(1,s.spec.damage/45)*(1-miss/reach*.6)
       }
       score+=(this.random()-.5)*mix(.3,.06,this.skill)
-      if(score>best.score)best={score,way,gear,back,line}
+      if(score>best.score)best={score,way,gear}
     }
     if(this.detour>0){this.detour--;return}
     judge(0,0)
     for(const way of COMPASS)for(const gear of c.boost>c.walk*1.05?[1,2]:[1])judge(way,gear)
     const moving=drive.vel.length()
     this.stuck=this.gear&&f.stun<=0&&moving<c.walk*slow*.18?this.stuck+1:0
-    if(this.stuck>9){this.stuck=0;this.detour=7;best={way:this.random()*PI*2,gear:1,back:false};this.flip*=-1}
+    if(this.stuck>9){this.stuck=0;this.detour=7;best={way:this.random()*PI*2,gear:1};this.flip*=-1}
     if(this.random()<.025)this.flip*=-1
-    Object.assign(this,{way:best.way,gear:best.gear,back:best.back,line:best.line})
+    this.way=best.way;this.gear=best.gear
     const pool=battle.fields.some(q=>q.team!==f.team&&hypot(q.at.x-pos.x,q.at.z-pos.z)<q.radius+c.radius+2.5)
     const heavy=shots.some(s=>s.spec.damage+s.spec.splash*6>30&&s.at.distanceTo(pos)/s.vel.length()<.5&&s.vel.clone().normalize().dot(pos.clone().sub(s.at).setY(0).normalize())>.93)
-    this.hop=c.cruise?this.random()<.3||this.distance(foe)<contact+7:!!c.jump&&(pool&&moving>3||heavy&&this.random()<this.skill*.45||this.random()<.006)
+    this.hop=!!c.jump&&(pool&&moving>3||heavy&&this.random()<this.skill*.45||this.random()<.006)
   }
   step(){
     const {f,battle}=this,{drive,mech}=f,{chassis:c}=mech,dt=TIMESTEP
@@ -303,7 +285,7 @@ export class Autopilot{
     const flat=hypot(base.x-pos.x,base.z-pos.z),{gun}=this
     const lead=gun?flight(gun.spec,flat,base.y-pos.y)*(gun.spec.kind==='missile'?.4:1):0
     this.lead=lead;base.addScaledVector(this.drift,lead)
-    if(target.altitude>.1&&!foe.mech.chassis.cruise)base.y=max(1,base.y+target.vy*lead*.7)
+    if(target.altitude>.1)base.y=max(1,base.y+target.vy*lead*.7)
     const shake=this.sway*(1+.7*drive.boost+min(1,abs(drive.angular)*.4)+(f.stun>0?2:0))
     for(const i of [0,1])this.wobble[i]+=-this.wobble[i]*dt*2.2+shake*this.normal()*sqrt(dt*4.4)
     const across=vector(base.z-pos.z,0,pos.x-base.x).normalize()
@@ -311,24 +293,19 @@ export class Autopilot{
 
     const input={forward:0,side:0,steer:0,boost:this.gear===2,jump:this.hop,aim:this.spot.toArray(),target:foe.id}
     const arc=this.arcs[(gun||this.kit[0])?.id],bearing=atan2(this.spot.x-pos.x,this.spot.z-pos.z)
-    const local=wrap(this.way-drive.yaw),free=c.strafe>.25
+    const local=wrap(this.way-drive.yaw)
     // Face the target when a weapon can use it, or the way ahead on a long march.
     const march=this.gear&&flat>this.ideal*1.5+18&&!this.kit.some(w=>w.spec.range>flat)
-    let want
-    if(free||!this.gear)want=march?this.way:bearing-(arc?.bearing||0)
-    else want=this.back?this.way+PI:this.way
+    const want=march?this.way:bearing-(arc?.bearing||0)
     input.steer=clamp(wrap(want-drive.yaw)*3.4/c.turn,-1,1)
-    if(this.gear){
-      if(free){input.forward=cos(local);input.side=sin(local)}
-      else input.forward=(this.back?-1:1)*max(.2,cos(this.back?wrap(local+PI):local))
-    }
+    if(this.gear){input.forward=cos(local);input.side=sin(local)}
     if(this.tick%LOOK===0)this.trigger(flat)
     return Object.assign(input,this.pull)
   }
   // Pull a trigger only when the shot is worth its heat: in range, in line and not into a wall.
   trigger(flat){
     const {f,foe,battle}=this,{drive,mech}=f,pull=this.pull={primary:false,secondary:false,special:false}
-    if(this.spent||f.stun>0)return
+    if(f.overheated||f.stun>0)return
     const ready=this.kit.filter(w=>w.phase==='ready'&&w.clock===0&&w.spec.kind!=='ram')
     const thrift=w=>punch(w.spec,mech)*w.spec.burst/max(1,w.spec.heat)
     const best=max(0,...this.kit.map(thrift))
@@ -372,7 +349,7 @@ export class Autopilot{
     },
     slam(w,flat){
       const {spec}=w,{f,foe}=this,{drive,mech}=f,air=leapTime(spec,mech),to=foe.drive.pos.clone().addScaledVector(this.drift,(spec.windup+air)*.7)
-      return hypot(to.x-drive.pos.x,to.z-drive.pos.z)<mech.chassis.boost*drive.limp.speed*air*.85+spec.splash*.35&&foe.drive.altitude<spec.splash*.5&&this.clear(drive.pos,to)
+      return hypot(to.x-drive.pos.x,to.z-drive.pos.z)<mech.chassis.boost*drive.limp.speed*air*.85+spec.splash*.35&&foe.drive.altitude<spec.splash*.5&&this.paths.open(drive.pos,to)
     },
     mine(w,flat){
       const {pos}=this.f.drive
