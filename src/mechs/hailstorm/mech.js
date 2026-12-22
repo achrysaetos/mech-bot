@@ -55,17 +55,15 @@ export default biped({
       ...Object.fromEntries(TUBES.map((t,i)=>['tube'+side+i,{part:'bank'+side,...muzzle(t)}]))
     }))
   },
-  zones:{core:{hp:450},armL:{hp:170},armR:{hp:170},tubes:{hp:120,sheds:true}},
+  zones:{core:{hp:480},head:{hp:120},armL:{hp:180},armR:{hp:180},legL:{hp:230},legR:{hp:230},tubes:{hp:130,sheds:true}},
   jets:['thrusterL','thrusterR'].map(part=>({part,at:[0,0,.45],dir:[0,0,1],radius:.34,length:5})),
   chassis:{walk:4.4,boost:15,mass:1.15},
-  // It can fire everything it has once, but not much more before it must cool.
-  cooling:17,
   pilot:{range:[40,90]},
   weapons:{
     ...each((side,s,word)=>({
-      ['rockets'+side]:{name:word+' rockets',kind:'shell',slot:'primary',mount:'launcher'+side,damage:14,burst:3,gap:.1,cooldown:2,speed:90,range:100,spread:.006,splash:1.8,heat:11},
-      ['swarm'+side]:{name:word+' swarm',kind:'missile',slot:'secondary',mount:'slot'+side,damage:8,burst:6,gap:.12,cooldown:5,speed:45,range:110,homing:2.2,spread:.24,splash:1.5,heat:12}
+      ['rockets'+side]:{name:word+' rockets',kind:'shell',slot:'primary',mount:'launcher'+side,damage:16,burst:3,gap:.1,cooldown:2,speed:110,range:100,spread:.006,splash:1.8,heat:11},
+      ['swarm'+side]:{name:word+' swarm',kind:'missile',slot:'secondary',mount:'slot'+side,damage:9,burst:6,gap:.12,cooldown:5,speed:60,range:110,homing:3.2,spread:.24,splash:1.5,heat:12}
     })),
-    hail:{name:'Hail salvo',kind:'missile',slot:'special',mount:[0,1,2].flatMap(i=>['tubeL'+(2-i),'tubeR'+(2-i)]),damage:30,burst:6,gap:.15,cooldown:10,windup:.45,speed:38,range:130,homing:1.8,splash:4,spread:.03,heat:45}
+    hail:{name:'Hail salvo',kind:'missile',slot:'special',mount:[0,1,2].flatMap(i=>['tubeL'+(2-i),'tubeR'+(2-i)]),damage:34,burst:6,gap:.15,cooldown:9,windup:.45,speed:54,range:130,homing:3.6,splash:5,spread:.03,heat:34}
   }
 })
