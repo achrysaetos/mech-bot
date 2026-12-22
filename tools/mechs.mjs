@@ -1,8 +1,8 @@
 import {readdirSync, existsSync} from 'node:fs'
-import {pathToFileURL} from 'node:url'
+import {pathToFileURL, fileURLToPath} from 'node:url'
 import {resolve, basename} from 'node:path'
 
-const root=new URL('../',import.meta.url).pathname
+const root=fileURLToPath(new URL('../',import.meta.url))
 const folder=dir=>existsSync(root+dir)?readdirSync(root+dir,{withFileTypes:true}).filter(e=>e.isDirectory()&&existsSync(root+dir+'/'+e.name+'/mech.js')).map(e=>e.name).sort():[]
 export const mechIds=()=>folder('src/mechs')
 
@@ -18,6 +18,7 @@ export const mechsPlugin={name:'mechs',setup(build){
   build.onResolve({filter:/^mechs$/},()=>({path:'mechs',namespace:'mechs'}))
   build.onLoad({filter:/.*/,namespace:'mechs'},()=>{
     const ids=mechIds().sort((a,b)=>(b==='kestrel')-(a==='kestrel'))
+    if(!ids.length)throw Error('No mechs in '+root+'src/mechs')
     return {resolveDir:root,contents:ids.map((id,i)=>`import m${i} from './src/mechs/${id}/mech.js'`).join('\n')+`\nexport const mechs=[${ids.map((_,i)=>'m'+i)}]`}
   })
 }}

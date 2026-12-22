@@ -48,7 +48,6 @@ export function compile(mech,{named=false,audit=true}={}){
   const materials=Object.fromEntries(Object.entries(mech.finishes).map(([name,[color,metalness,roughness,emissive=0,emissiveIntensity=1]])=>[name,new MeshStandardMaterial({name,color,metalness,roughness,emissive,emissiveIntensity})]))
   const stats={parts:parts.length,triangles:0,vertices:0,units:{},materials:Object.keys(materials).length}
   for(const p of parts){
-    if(!materials[p.mat])throw Error(p.name+' uses unknown finish '+p.mat)
     if(audit){
       const {ok,issues}=auditMeshData(p.m)
       if(!ok){flaws.push(flaw(p,issues[0]));continue}
@@ -92,7 +91,6 @@ export function compact(mech){
   const boxes=bones.map(()=>new Box3()),corner=new Vector3()
   for(const p of design(mech,true)){
     const slot=names.indexOf(p.mat),bone=bones.indexOf(p.unit)
-    if(slot<0)throw Error(p.name+' uses unknown finish '+p.mat)
     const {positions,normals}=toTriangles(p.m),look=looks[slot]
     seen.clear()
     for(let k=0;k<positions.length;k+=3){
@@ -117,5 +115,5 @@ export function compact(mech){
   g.setAttribute('glow',bytes(data.glow,3))
   g.setIndex(index)
   const centres=Object.fromEntries(bones.map((n,i)=>[n,boxes[i].getCenter(new Vector3())]))
-  return {geometry:g,centres,stats:{triangles:index.length/3,vertices:count,bones:bones.length}}
+  return {geometry:g,centres,stats:{triangles:index.length/3,vertices:count}}
 }

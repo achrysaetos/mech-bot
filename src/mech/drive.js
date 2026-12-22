@@ -6,7 +6,8 @@ const vector=(...v)=>new Vector3(...v),PI=Math.PI,Y=vector(0,1,0)
 const mix=(a,b,u)=>a+(b-a)*u
 const angles=new Euler(),spare=new Quaternion(),arm=vector(),local=vector(),spot=vector(),inverse=new Quaternion()
 export const quat=(x=0,y=0,z=0,out=new Quaternion())=>out.setFromEuler(angles.set(x,y,z,'YXZ'))
-export const forward=(p,a)=>p.applyAxisAngle(Y,a)
+// Turn a vector round the vertical axis.
+export const turned=(p,a)=>p.applyAxisAngle(Y,a)
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 // Raise a line of fire so that a falling shot reaches its end: the flatter of the two arcs, or
 // the higher one with `lob`. Beyond its range the shot leaves at 45 degrees.
@@ -27,13 +28,13 @@ export const SKID=9
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
-  constructor(mech,{limit=LIMIT}={}){
-    this.mech=mech;this.limit=limit
+  constructor(mech){
+    this.mech=mech;this.limit=LIMIT
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
-    this.gait=mech.chassis.legs?new Legs(this):null
-    this.legs=this.gait?.legs||[]
+    this.walker=mech.chassis.legs?new Legs(this):null
+    this.legs=this.walker?.legs||[]
     // The gait places the leg joints. Whatever hangs from one of those comes after it.
     const own=this.own=new Set(this.legs.flatMap(l=>l.spec.joints)),below=new Set(own)
     for(const n of mech.order){
@@ -50,11 +51,13 @@ export class Drive{
       forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
     for(const a of this.aimed)a.yaw=a.pitch=0
-    this.gait?.reset()
+    this.walker?.reset()
     this.pose()
   }
-  step(input,dt=TIMESTEP){
-    const c=this.mech.chassis,{limp}=this
+  // Whether it can push off from the ground.
+  get footing(){return this.limp.jump&&this.altitude<=0&&!this.prelaunch}
+  step(input){
+    const dt=TIMESTEP,c=this.mech.chassis,{limp}=this
     this.power=damp(this.power,limp.fallen?0:1,1.5,dt)
     this.time+=dt*this.power;this.tick++;this.landed=[]
     this.down=damp(this.down,limp.fallen?1:0,3,dt)
@@ -65,8 +68,8 @@ export class Drive{
     this.yaw+=this.angular*dt
     this.boost=damp(this.boost,input.boost?1:0,input.boost?9:7,dt)
     const speed=mix(c.walk,c.boost,this.boost)*limp.speed
-    const v=forward(vector(side*mix(c.strafe,c.boostStrafe,this.boost),0,fw),this.yaw).multiplyScalar(speed/Math.max(1,Math.hypot(fw,side)))
-    const before=forward(this.vel.clone(),-this.yaw)
+    const v=turned(vector(side*mix(c.strafe,c.boostStrafe,this.boost),0,fw),this.yaw).multiplyScalar(speed/Math.max(1,Math.hypot(fw,side)))
+    const before=turned(this.vel.clone(),-this.yaw)
     this.vel.lerp(v,1-Math.exp(-dt*(input.boost?c.boostAccel:c.accel)))
     this.pos.addScaledVector(this.vel,dt).addScaledVector(this.push,dt)
     this.push.multiplyScalar(Math.exp(-dt*SKID))
@@ -78,7 +81,7 @@ export class Drive{
     }
     const {jump}=c
     if(!input.jump)this.latched=false
-    if(jump&&limp.jump&&input.jump&&!this.latched&&this.altitude<=0&&!this.prelaunch&&this.impact<.35){this.prelaunch=jump.windup;this.latched=true}
+    if(jump&&input.jump&&this.footing&&!this.latched&&this.impact<.35){this.prelaunch=jump.windup;this.latched=true}
     if(this.prelaunch>0){
       this.prelaunch=Math.max(0,this.prelaunch-dt)
       if(!this.prelaunch)this.vy=jump.speed
@@ -91,19 +94,19 @@ export class Drive{
     }
     this.fly=damp(this.fly,smoothstep(this.altitude,0,.98),this.vy>0?12:26,dt)
     this.jet=damp(this.jet,Math.max(this.boost,this.vy>.5?1:this.altitude>0?.24:0),12,dt)
-    const now=forward(this.vel.clone(),-this.yaw)
+    const now=turned(this.vel.clone(),-this.yaw)
     // Limited per step, so that running into a wall does not flip the pose.
     this.forward+=clamp(clamp(now.z/c.walk,-1,1)-this.forward,-18*dt,18*dt)
     this.strafe+=clamp((c.strafe?clamp(now.x/(c.walk*c.strafe),-1,1):0)-this.strafe,-18*dt,18*dt)
     this.surge=damp(this.surge,clamp((now.z-before.z)/dt/(c.walk*c.accel),-1,1),8,dt)
     this.slew=damp(this.slew,clamp((now.x-before.x)/dt/(c.walk*c.accel),-1,1),8,dt)
-    const rate=this.vel.length()+Math.abs(this.angular)*(c.gait?.stance||c.radius)*.953
+    const pace=this.vel.length(),rate=pace+Math.abs(this.angular)*(c.gait?.stance||c.radius)*.953
     // Feet leave the ground in the air, on thrusters and when shoved. They land again once the
     // stride has faded and the speed is one the gait can follow.
-    const skate=c.hover>0&&(this.boost>.135||this.vel.length()>(c.gait?.glide??Infinity)*c.walk)
-    const free=this.gait&&(this.altitude>.017||skate||this.push.length()>1||this.gait.gliding&&this.move>.1)
+    const skate=c.hover>0?this.boost>.135||pace>c.gait?.glide*c.walk:pace>1.1*c.boost
+    const free=this.walker&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
     this.move=damp(this.move,free?0:clamp(rate/c.full,0,1),9,dt)
-    this.gait?.step(dt,free)
+    this.walker?.step(dt,free)
   }
   // Turn the aimed joints until their mount points at a world position. The error is measured
   // on the last solved pose, so recoil, lean and joints further along the arm are included.
@@ -174,16 +177,16 @@ export class Drive{
   pose(){
     const s=this.signals()
     for(const n of this.early)this.solve(n,s)
-    this.gait?.pose(s)
+    this.walker?.pose(s)
     for(const n of this.late)this.solve(n,s)
   }
   // World position of a point that is given in the rest pose and rides on a joint.
   locate(joint,rest,out=vector()){
     const {p,q}=this.joints[joint]
-    return forward(out.fromArray(rest).sub(arm.fromArray(this.mech.joints[joint].at)).applyQuaternion(q).add(p),this.yaw).add(this.pos)
+    return turned(out.fromArray(rest).sub(arm.fromArray(this.mech.joints[joint].at)).applyQuaternion(q).add(p),this.yaw).add(this.pos)
   }
   heading(joint,dir,out=vector()){
-    return forward(out.fromArray(dir).applyQuaternion(this.joints[joint].q),this.yaw)
+    return turned(out.fromArray(dir).applyQuaternion(this.joints[joint].q),this.yaw)
   }
   muzzle(mount){
     const m=this.mech.mounts[mount]

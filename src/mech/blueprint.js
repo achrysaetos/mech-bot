@@ -43,7 +43,6 @@ export function defineMech(spec){
   const known=(table,name,what)=>{need(Object.hasOwn(table,name),what+' names '+name+', which is not defined');return table[name]}
   need(/^[a-z][a-z0-9-]*$/.test(spec.id||''),'id must be lower case letters, digits and hyphens')
   need(spec.name,'name is missing')
-  need(typeof spec.build==='function','build(forge) is missing')
   need(spec.height>0,'height in metres is missing')
 
   const weapons={}
@@ -55,7 +54,10 @@ export function defineMech(spec){
     if(w.throws)known(spec.zones||{},w.throws,'weapon '+id)
     if(w.leaves)for(const key of w.leaves.mine?['trigger','life','damage']:['radius','time','dps'])need(w.leaves[key]>0,'weapon '+id+' leaves needs '+key)
     mounts.forEach(m=>known(spec.mounts||{},m,'weapon '+id))
-    weapons[id]={windup:0,burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,recover:.3,arm:1,stun:0,slow:null,leaves:null,pick:'turns',returns:!!w.throws,throws:null,...w,id,mounts}
+    weapons[id]={windup:0,burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,recover:.3,arm:1,stun:0,slow:null,pick:'turns',returns:!!w.throws,throws:null,
+      ...w.kind==='mine'&&{splash:w.trigger+3},...w,id,mounts,leaves:w.leaves?.mine?{arm:1,splash:w.leaves.trigger+3,...w.leaves}:w.leaves||null}
+    const {returns,burst}=weapons[id]
+    if(returns)need(['shell','missile'].includes(w.kind)&&burst===1,'weapon '+id+' comes back, so it must be a shell or a missile with a burst of 1')
   }
   const signals=spec.signals||{}
   const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>['recoil.'+id,'strike.'+id,'raise.'+id,'spun.'+id])])
@@ -79,6 +81,7 @@ export function defineMech(spec){
     if(j.follow)known(spec.joints,j.follow.joint,'joint '+name)
     if(j.look)known(spec.joints,j.look,'joint '+name)
     if(j.aim)known(spec.mounts||{},j.aim.mount,'joint '+name)
+    if(j.follow||j.look)need(!j.turn&&!j.aim&&!j.spin,'joint '+name+' follows another joint, so it cannot turn, aim or spin by itself')
     if(j.spin)point(j.spin.axis,'joint '+name+' spin')
     joints[name]={name,at:j.at,parent:j.parent||null,follow:j.follow||null,look:j.look||null,
       aim:j.aim?{yaw:[0,0],pitch:[0,0],rate:3,...j.aim}:null,
@@ -108,7 +111,6 @@ export function defineMech(spec){
     const base=frameOf({...p,at:p.at||joint.at}),fit=p.fit||null
     parts[name]={name,joint:p.joint,base,fit,frame:fit?fit.matrix.clone().multiply(base):base}
   }
-  need(Object.keys(parts).length,'parts is empty')
 
   const mounts={}
   for(const [name,m] of Object.entries(spec.mounts||{})){
@@ -131,7 +133,7 @@ export function defineMech(spec){
       need(!owner[p],'part '+p+' is in zones '+owner[p]+' and '+name)
       owner[p]=name
     }
-    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,parts:z.parts||[],weapons:z.weapons||[],lost:z.lost||{}}
+    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
   }
   const hit=(spec.hit||[]).map((v,i)=>{
     const what='hit volume '+i,part=known(parts,v.part,what)
@@ -139,7 +141,7 @@ export function defineMech(spec){
     if(v.capsule){
       const [a,b]=v.capsule
       point(a,what);point(b,what);need(v.r>0,what+' needs r')
-      return {shape:'capsule',zone:v.zone,joint:part.joint,part:v.part,a:place(part.frame,a),b:place(part.frame,b),r:v.r}
+      return {shape:'capsule',zone:v.zone,joint:part.joint,a:place(part.frame,a),b:place(part.frame,b),r:v.r}
     }
     need(v.box,what+' needs capsule or box')
     const [centre,size]=v.box
@@ -147,8 +149,12 @@ export function defineMech(spec){
     const turn=new Quaternion(),grow=new Vector3(),frame=part.frame.clone()
     if(part.frame.determinant()<0)frame.scale(new Vector3(-1,1,1))
     frame.decompose(new Vector3(),turn,grow)
-    if(v.turn)turn.multiply(new Quaternion().setFromEuler(new Euler(...v.turn)))
-    return {shape:'box',zone:v.zone,joint:part.joint,part:v.part,at:place(part.frame,centre),turn:turn.toArray(),
+    if(v.turn){
+      const own=new Quaternion().setFromEuler(new Euler(...v.turn))
+      if(part.frame.determinant()<0)own.set(own.x,-own.y,-own.z,own.w)
+      turn.multiply(own)
+    }
+    return {shape:'box',zone:v.zone,joint:part.joint,at:place(part.frame,centre),turn:turn.toArray(),
       half:size.map((n,k)=>n*.5*Math.abs(grow.getComponent(k)))}
   })
   for(const w of Object.values(weapons))for(const m of w.mounts){
@@ -156,16 +162,14 @@ export function defineMech(spec){
     if(zone&&zones[zone].sheds)need(zones[zone].weapons.includes(w.id),'zone '+zone+' sheds the part that weapon '+w.id+' fires from. List the weapon in its weapons')
   }
   for(const name of Object.keys(zones))need(hit.some(v=>v.zone===name),'zone '+name+' has no hit volume')
-  if(hit.length)need(Object.values(zones).some(z=>z.vital),'at least one zone must be vital')
+  need(Object.values(zones).some(z=>z.vital),'at least one zone must be vital')
 
   const c=spec.chassis||{}
   need(c.walk>0,'chassis.walk (m/s) is missing')
   need(c.radius>0,'chassis.radius (m) is missing')
-  const chassis={boost:c.walk,strafe:.7,boostStrafe:c.strafe??.7,turn:1.4,grip:11,accel:9,boostAccel:8.4,full:.68*c.walk,hover:0,mass:1,gravity:18,...c,
-    jump:c.jump?{speed:10.5,windup:.155,...c.jump}:null}
+  const chassis={...c}
   if(c.legs){
-    chassis.legs=c.legs.map(({id,joints:chain,sole,trail={}})=>{
-      need(chain?.length===3,'leg '+id+' needs three joints: hip, knee, ankle')
+    chassis.legs=c.legs.map(({id,joints:chain,sole,trail:{tilt,...slide}={}})=>{
       chain.forEach((n,k)=>{
         known(joints,n,'leg '+id)
         need(!k||joints[n].parent===chain[k-1],'leg '+id+': the parent of '+n+' must be '+chain[k-1])
@@ -173,15 +177,13 @@ export function defineMech(spec){
       })
       const [h,k,a]=chain.map(n=>new Vector3(...joints[n].at)),bones=h.distanceTo(k)+k.distanceTo(a)
       need(bones>1.002*h.distanceTo(a),'leg '+id+' is straight at rest. Move the knee off the line from hip to ankle, to the side it bends')
-      return {id,joints:chain,sole:sole||[0,-joints[chain[2]].at[1],0],trail:gains({x:trail.x||{},y:trail.y||{},z:trail.z||{}},'leg '+id+' trail'),tilt:gains({x:trail.tilt||{}},'leg '+id+' tilt')}
+      return {id,joints:chain,sole,trail:gains(slide,'leg '+id+' trail'),tilt:gains({x:tilt},'leg '+id+' tilt')}
     })
-    need(c.gait,'a chassis with legs needs a gait')
   }
   const {range}=spec.pilot||{}
   if(spec.pilot)need(range?.length===2&&range[0]>=0&&range[1]>range[0],'pilot.range needs [near,far] in metres')
-  if(chassis.jump||chassis.hover)need(roots[0].move.some(([axis,signal])=>axis===1&&signal==='lift'),'the root joint needs move:{y:{lift:1}}, or the body stays down when the mech jumps or hovers')
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
-    height:spec.height,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
+    height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
     mounts,weapons,jets,zones,hit,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null})
 }
