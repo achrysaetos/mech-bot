@@ -1,10 +1,10 @@
 // Long blade legs: dark machinery inside, thin faceted plates outside, and a ground spade on each calf.
-import {O} from '../../mech/forge.js'
+import {O, mix} from '../../mech/forge.js'
 import {Shell} from '../../mech/plating.js'
+import {pin} from '../../mech/fittings.js'
 import {loft, insetPoly, smoothShade, recalcNormals} from '../../../geometry-quality-kit/procedural-mesh.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',R='rubber',B='bronze',N='nickel'
-const mix=(a,b,k)=>a.map((n,i)=>n+(b[i]-n)*k)
 const SPACE={y:(u,v,t)=>[u,t,v],z:(u,v,t)=>[u,v,t]}
 
 // A limb shell from half outlines [y,[x,z],...] that run from the front ridge to the back. Edges are
@@ -51,7 +51,6 @@ function skin(f,mat,sh,lo,hi,{from,to,t=.08,grow=0,ch=.03,bevel=.012}={}){
 }
 // A chevron end that crosses the ridge (at depth z) at y, and climbs by `rise` for each metre back.
 const vee=(y,z,rise)=>[y+rise*z,-rise]
-const pins=(f,pts,z=0,r=.02)=>{for(const [x,y] of pts)f.bolt(x,y,z,r)}
 const both=(f,draw)=>{for(const s of [-1,1])draw(f.flip(s),s)}
 // A plain joint cover, for the small joints and the sides that face the other leg.
 function dial(f,r,n=20){
@@ -77,10 +76,10 @@ export function thigh(f){
   skin(f,L,g,vee(.52,.44,1.1),vee(1.92,.63,.75),{from:7.6,to:11.4,grow:.03,t:.09,ch:.035})
   skin(f,G,g,vee(1.7,.63,.75),vee(2.1,.63,.75),{from:7.65,to:11.35,grow:-.01,t:.06,ch:.01})
   skin(f,A,g,vee(1.97,.63,.75),[2.72,-.2],{from:7.2,to:11.8,grow:.055,t:.09,ch:.035})
-  both(f,q=>{pins(g.on(q,8,2.5,.7,.055),[[0,0]]);pins(g.on(q,7,2.42,.55,.055),[[0,0]]);pins(g.on(q,8,1.02,.16,.03),[[0,0]],0,.017)})
+  both(f,q=>{pin(g.on(q,8,2.5,.7,.055),[[0,0]]);pin(g.on(q,7,2.42,.55,.055),[[0,0]]);pin(g.on(q,8,1.02,.16,.03),[[0,0]],0,.017)})
   g.on(f,9,1.72,.5,.03).ticks([0,0,0],.11,M)
   const p=g.on(f,8,1.4,.42,.03);p.panel(L,[[-.07,-.38],[-.1,.2],[-.04,.3],[.1,.3],[.1,-.24],[.04,-.38]],-.03,.018,.013,.016,.006)
-  p.slash(-.04,.1,.018,.022,.16,'gap',3);pins(p,[[-.015,-.27]],.018,.015)
+  p.slash(-.04,.1,.018,.022,.16,'gap',3);pin(p,[[-.015,-.27]],.018,.015)
   // Side plates that step under the blade, with a bolted strip on the edge and a pipe in the gap.
   both(f,q=>{
     skin(q,A,g,[1.02,-1.1],[2.4,.7],{from:5.45,to:7.26,ch:.03})
@@ -91,7 +90,7 @@ export function thigh(f){
     for(const y of [.86,1.4])g.on(q,7,y,.42,-.07).pad(M,O,.13,.07,.09,.02,.008)
   })
   const o=g.on(f,6,1.72,.48)
-  o.panel(G,[[-.12,-.42],[-.12,.3],[-.05,.4],[.12,.4],[.12,-.3],[.05,-.42]],-.03,.02,.014,.018,.006);o.grille([0,.05,.02],.16,.46,6,M,.035);pins(o,[[0,-.33]],.02,.014)
+  o.panel(G,[[-.12,-.42],[-.12,.3],[-.05,.4],[.12,.4],[.12,-.3],[.05,-.42]],-.03,.02,.014,.018,.006);o.grille([0,.05,.02],.16,.46,6,M,.035);pin(o,[[0,-.33]],.02,.014)
   // Rams and lines down the open back.
   both(f,q=>{
     q.ram([.17,.36,-.3],[.22,1.95,-.5],.075)
@@ -117,7 +116,7 @@ export function knee(f){
   both(f,(q,s)=>{
     // Pale lining behind the blade.
     skin(q,W,cap,[-.62,.55],.84,{from:3.02,to:3.4,grow:.016,t:.06,ch:.008,bevel:.006})
-    pins(cap.on(q,4,-.24,.3),[[0,0]]);pins(cap.on(q,4,.66,.4),[[0,0]],0,.017)
+    pin(cap.on(q,4,-.24,.3),[[0,0]]);pin(cap.on(q,4,.66,.4),[[0,0]],0,.017)
     // Rings and hub beside the blade, on a slim arm, with a small ram in front of them.
     q.plate(G,'x',[[-.12,.14],[.2,.2],[.32,.42],[.44,.42],[.48,.3],[.48,-.4],[.44,-.54],[.34,-.52],[.24,-.24],[-.12,-.14]],.19,.255,.016)
     q.disk(B,[.415,0,0],'x',.365,.07,.012,32);q.disk(D,[.45,0,0],'x',.3,.06,.008,28);q.disk(F,[.51,0,0],'x',.35,.08,.02,32)
@@ -147,7 +146,7 @@ export function shin(f,s){
   skin(f,L,g,vee(1.295,.58,1.15),vee(2.6,.66,.5),{...face,grow:.045,t:.11,ch:.035})
   skin(f,L,g,vee(2.24,.72,.9),vee(2.84,.66,.5),{from:7.25,to:10.75,grow:.115,t:.11,ch:.04})
   g.on(f,8,1.0,.5,.02).ticks([0,0,0],.12,M);if(s>0)g.on(f,8,2.5,.36,.115).warning(O,1.1)
-  both(f,q=>{pins(g.on(q,8,2.72,.42,.115),[[0,0]]);pins(g.on(q,8,1.72,.2,.045),[[0,0]]);pins(g.on(q,8,.86,.3,.02),[[0,0]],0,.017)})
+  both(f,q=>{pin(g.on(q,8,2.72,.42,.115),[[0,0]]);pin(g.on(q,8,1.72,.2,.045),[[0,0]]);pin(g.on(q,8,.86,.3,.02),[[0,0]],0,.017)})
   // The one light of the leg, on a dark crest that runs out from under the collar.
   skin(f,A,g,vee(1.5,.6,1.15),vee(2.36,.72,.9),{from:8.8,to:9.2,grow:.068,t:.05,ch:.014,bevel:.006})
   f.at([0,1.94,.772],[.165,0,0]).pad('glow',O,.026,.38,.05,.008,.003)
@@ -158,7 +157,7 @@ export function shin(f,s){
   })
   const o=g.on(f,6,2.0,.5)
   o.panel(L,[[-.13,-.3],[-.13,.42],[-.02,.62],[.14,.62],[.14,-.12],[.04,-.3]],-.03,.022,.014,.018,.008);o.slash(-.05,-.5,0,.04,.16,'ivory',3)
-  pins(o,[[.06,.5],[-.04,-.18]],.022,.018);pins(g.on(f,6,1.24,.5),[[0,0]])
+  pin(o,[[.06,.5],[-.04,-.18]],.022,.018);pin(g.on(f,6,1.24,.5),[[0,0]])
   // Open back: slim rams on pins, and lines.
   both(f,q=>{
     q.ram([.2,.62,-.3],[.27,2.45,-.5],.055)
@@ -219,7 +218,7 @@ export function foot(f){
     if(!f.lite)q.plate(A,'x',[[-.54,.5],[-.37,1.03],[-.05,1.24],[.22,1.09],[.7,.6],[.6,.34],[.1,.25],[-.3,.32]],.375,.42,.016)
     q.plate(L,'x',[[-.45,.56],[-.31,.99],[-.03,1.17],[.19,1.03],[.62,.58],[.53,.46],[.08,.4],[-.27,.44]],.4,.48,.034)
     const h=q.face([.49,.86,0],'x');s>0?h.hub(O,.19,M,6):dial(h,.19,24)
-    pins(q.face([.48,.6,.2],'x'),[[-.3,-.06],[.32,-.03]],0,.022);pins(q.face([.42,.6,.2],'x'),[[-.07,-.28]],0,.018)
+    pin(q.face([.48,.6,.2],'x'),[[-.3,-.06],[.32,-.03]],0,.022);pin(q.face([.42,.6,.2],'x'),[[-.07,-.28]],0,.018)
     q.disk(F,[.47,.3,.66],'x',.13,.08,.014,20);if(!f.lite)dial(q.face([.53,.3,.66],'x'),.095,16)
     q.ram([.24,.42,-.66],[.24,.84,-.28],.05);q.disk(M,[.24,.42,-.66],'x',.075,.12,.01,20)
   })
@@ -233,7 +232,7 @@ export function foot(f){
   skin(b,L,c,[.92,-.42],[.62,.72],{from:4.1,to:5.9,grow:.02,t:.07,ch:.03})
   both(b,q=>{
     skin(q,A,c,[1.0,-.42],[.7,.72],{from:3.05,to:4.0,grow:-.02,t:.06,ch:.02,bevel:.006})
-    for(const [y,u] of [[.98,.32],[.56,.45]])pins(c.on(q,4,y,u,.02),[[0,0]])
+    for(const [y,u] of [[.98,.32],[.56,.45]])pin(c.on(q,4,y,u,.02),[[0,0]])
   })
-  both(f,q=>pins(h.on(q,5,-.74,.4),[[0,0]]))
+  both(f,q=>pin(h.on(q,5,-.74,.4),[[0,0]]))
 }

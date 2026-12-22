@@ -2,7 +2,7 @@ import {Matrix4, Vector3} from 'three'
 import {O, PI, mix} from '../../mech/forge.js'
 import {Shell, slab, edges} from '../../mech/plating.js'
 import {recalcNormals, smoothShade} from '../../../geometry-quality-kit/procedural-mesh.js'
-import {shift} from './sheet.js'
+import {shift} from './vector.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',B='bronze',N='nickel'
 

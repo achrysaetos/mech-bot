@@ -1,6 +1,6 @@
 import {Vector3, Matrix4, Quaternion} from 'three'
 import {O, mix} from '../../mech/forge.js'
-import {shift} from './sheet.js'
+import {shift} from './vector.js'
 import {Shell, mirrorX} from '../../mech/plating.js'
 import {barrel} from '../../mech/fittings.js'
 import {smoothShade, recalcNormals} from '../../../geometry-quality-kit/procedural-mesh.js'
