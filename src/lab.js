@@ -29,9 +29,9 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
     return {...render(),pos:camera.position.toArray(),width:r.domElement.width,height:r.domElement.height}
   }
   // A ring of `count` mechs in the hall, all moving, drawn `frames` times to measure the cost.
-  function crowd({count=6,frames=10,ids=mechs.map(m=>m.id),distance=62,yaw=30,pitch=20,ao=1,time=1.4}){
+  function crowd({count=6,frames=10,ids=mechs.map(m=>m.id),ring=Math.max(16,count*2.6),distance=30+2*ring,yaw=30,pitch=20,ao=1,time=1.4}){
     const room=deck(scene),cast=Array.from({length:count},(_,i)=>{
-      const mech=mechs.find(m=>m.id===ids[i%ids.length]),a=i/count*2*Math.PI,at=new Vector3(Math.sin(a)*16,0,Math.cos(a)*16)
+      const mech=mechs.find(m=>m.id===ids[i%ids.length]),a=i/count*2*Math.PI,at=new Vector3(Math.sin(a)*ring,0,Math.cos(a)*ring)
       const it={drive:new Drive(mech),view:new MechView(mech),wake:new Wake(mech),phase:i*.7}
       it.drive.reset({at,yaw:a+Math.PI});pipeline.adopt(it.view);scene.add(it.view.root,it.wake.root)
       return it
