@@ -162,6 +162,8 @@ async function boot(){
   $('hangar').hidden=mechs.length<2
   $('mech').append(...mechs.map(m=>new Option(m.name,m.id,false,m===mech)))
   $('mech').onchange=e=>{location.href='?mech='+e.target.value+'#gallery'}
+  // The browser can bring this page back with the menu still on the mech that was picked next.
+  addEventListener('pageshow',()=>{$('mech').value=mech.id})
   controls.addEventListener('start',()=>{dragging=true;auto(false);transition=null;active=null;clearShot()})
   controls.addEventListener('end',()=>{clearTimeout(fullTimer);fullTimer=setTimeout(()=>{dragging=false;queue()},130)})
   controls.addEventListener('change',()=>{if(!viewLocked)queue()})
