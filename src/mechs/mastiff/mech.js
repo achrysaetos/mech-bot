@@ -40,14 +40,14 @@ export default biped({
   },
   arms:{L:aim('harpoon',{kick:.05,yaw:[-.5,.25]}),R:aim('boreL',{kick:.16,yaw:[-.25,.5]})},
   mounts:{boreL:{part:'scatter',at:[-BORE,LINE,REACH]},boreR:{part:'scatter',at:[BORE,LINE,REACH]},harpoon:{part:'barb',at:[0,0,3.42]},bankL:{part:'bank.L',at:[0,0,.2]},bankR:{part:'bank.R',at:[0,0,.2]}},
-  zones:{core:{hp:580},head:{hp:150},armL:{hp:260},armR:{hp:260},legL:{hp:270},legR:{hp:270}},
+  zones:{core:{hp:600},head:{hp:150},armL:{hp:260},armR:{hp:260},legL:{hp:270},legR:{hp:270}},
   chassis:{walk:4.8,boost:20,mass:1.25},
   jets:[-1,1].map(s=>({part:'back',at:[s,7.28,-2.85],dir:[0,-Math.sin(.24),-Math.cos(.24)],radius:.46,length:5.6})),
   lamp:{at:[0,9.05,2.35],color:0x9cc8ff,power:.06},
   pilot:{range:[6,20]},
   weapons:{
-    scatter:{name:'Scatter cannon',kind:'shell',slot:'primary',mount:['boreL','boreR'],damage:10.5,burst:9,gap:.01,spread:.25,speed:140,range:45,shove:.05,cooldown:1.35,heat:12,kick:.7},
-    harpoon:{name:'Harpoon gun',kind:'shell',slot:'secondary',mount:'harpoon',damage:21,speed:90,range:45,shove:-1.2,slow:{factor:.6,time:1},cooldown:4,heat:10,kick:1.1},
-    rockets:{name:'Breaching rockets',kind:'missile',slot:'special',mount:['bankL','bankR'],damage:13,burst:10,gap:.06,speed:60,homing:.4,range:35,splash:2,spread:.05,cooldown:9,heat:34}
+    scatter:{name:'Scatter cannon',kind:'shell',slot:'primary',mount:['boreL','boreR'],damage:11,burst:9,gap:.01,spread:.25,speed:140,range:45,shove:.05,cooldown:1.35,heat:12,kick:.7},
+    harpoon:{name:'Harpoon gun',kind:'shell',slot:'secondary',mount:'harpoon',damage:22,speed:90,range:45,shove:-1.2,slow:{factor:.6,time:1},cooldown:4,heat:10,kick:1.1},
+    rockets:{name:'Breaching rockets',kind:'missile',slot:'special',mount:['bankL','bankR'],damage:14,burst:10,gap:.06,speed:60,homing:.4,range:35,splash:2,spread:.05,cooldown:9,heat:34}
   }
 })
