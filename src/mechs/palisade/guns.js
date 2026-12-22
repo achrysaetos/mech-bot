@@ -34,7 +34,7 @@ export function autocannon(f,s){
   // Square double-baffle muzzle brake.
   const z=5.42,W=mirrorX([[.24,.31],[.36,.2],[.36,-.2],[.24,-.31]])
   for(const [a,b] of [[0,.2],[.34,.5],[.64,MUZZLE-z]])f.hull(a?F:G,'z',[[z+a,0,0,0,0,W],[z+b,0,0,0,0,a>.6?fit(W,.94):W]],.018)
-  f.disk(D,[0,0,z+.45],'z',.21,.84,.012,28);for(const x of [-1,1])for(const a of [.27,.57])f.pad(G,[x*.0,x*.27,z+a],.4,.08,.2,.02,.008)
+  f.disk(D,[0,0,z+.45],'z',.21,.84,.012,28);for(const x of [-1,1])for(const a of [.27,.57])f.pad(G,[0,x*.262,z+a],.4,.08,.2,.02,.008)
   f.hoop(B,[0,0,5.28],'z',.31,.24,.1,.012,36);f.hoop(M,[0,0,MUZZLE],'z',.235,.17,.05,.01,32);f.disk('gap',[0,0,MUZZLE-.006],'z',.172,.03,.004,28)
 }
 // The flak gun: twin short barrels on a pintle, with a clip of shells on each side. The trunnion is the origin.

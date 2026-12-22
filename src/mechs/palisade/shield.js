@@ -28,7 +28,7 @@ export function shield(f){
   number(b,.02,-.3,0,.86);pin(b,[[-.78,.98],[.78,.98],[-.78,-.7],[.78,-.7],[.62,1.22]],0,.04)
   // The gunport and the short barrel that looks through it.
   const [px,py]=PORT,p=f.at([px,py,.2]);p.pad(F,O,.78,.6,.14,.13,.022);p.border(M,shape(.7,.52,.11),.05,.12,.07,.012);p.pad('gap',[0,0,.066],.58,.4,.02,.08,.005)
-  p.disk(D,[0,0,.08],'z',.19,.2,.02,32);p.hoop(M,[0,0,.19],'z',.19,.125,.09,.012,32);p.disk('gap',[0,0,.165],'z',.13,.03,.004,28);pin(p,[[-.32,.23],[.32,.23],[-.32,-.23],[.32,-.23]],.1,.026)
+  p.disk(D,[0,0,.08],'z',.19,.2,.02,32);p.hoop(M,[0,0,.19],'z',.2,.125,.09,.012,32);p.disk('gap',[0,0,.172],'z',.13,.03,.004,28);pin(p,[[-.32,.23],[.32,.23],[-.32,-.23],[.32,-.23]],.1,.026)
   // Vision block beside the port.
   const v=f.at([.46,py,.2]);v.pad(F,O,.62,.34,.12,.08,.016);v.pad('gap',[0,0,.055],.5,.2,.03,.05,.006);v.pad('glow',[0,0,.07],.4,.07,.025,.02,.005);v.pad(F,[0,.17,.09],.66,.06,.16,.02,.008)
   slit(f.at([.0,2.36,.0]),0,0,0,.52,.055)
@@ -51,7 +51,7 @@ function back(f){
 // The hinge between the forearm and the shield, drawn in the frame of the shield. q is the wrist.
 export function hinge(f,q){
   const [x,y,z]=q
-  f.disk(F,[x,y,z],'y',.36,.6,.03,36);f.disk('bronze',[x,y,z],'y',.4,.14,.014,36);for(const s of [-1,1])f.disk(M,[x,y+s*.36,z],'y',.28,.14,.02,32)
+  f.disk(F,[x,y,z],'y',.36,.6,.03,36);f.disk('bronze',[x,y,z],'y',.4,.12,.014,36);for(const s of [-1,1])f.disk(M,[x,y+s*.36,z],'y',.28,.14,.02,32)
   for(const s of [-1,1])f.link(G,[x,y+s*.2,z],[s*.12,s*.36+.0,-.6],.13,.016,24)
   f.hull(G,'z',[[z,x,y,.4,.4,.08],[-.55,0,.1,.7,.9,.12]],.02)
 }

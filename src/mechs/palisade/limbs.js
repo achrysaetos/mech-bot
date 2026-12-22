@@ -61,7 +61,7 @@ export function knee(f){
 export function shin(f,s,l){
   // A tower that widens to its base, with a palisade round the front.
   const b=new Shell('y',[[.06,oct(1.0,1.08,-1.0,.3)],[.42,oct(1.02,1.1,-1.02,.32)],[1.6,oct(.84,.9,-.92,.28)],[l-.42,oct(.7,.7,-.72,.22)]])
-  b.piece(f,G,.06,.38,{bevel:.028}).piece(f,L,.43,1.52,{bevel:.04}).piece(f,G,1.57,l-.42,{bevel:.034});b.band(f,B,.43,.5,.014,.004)
+  b.piece(f,G,.06,.38,{bevel:.028}).piece(f,L,.43,1.52,{bevel:.04}).piece(f,G,1.57,l-.42,{bevel:.034});b.band(f,B,.46,.53,.014,.004)
   const e=edges(b)
   // One broad stake up the front, and plain plates on the corners.
   const p=b.on(f,e.up,1.0,.5,.2);stake(p,L,1.24,-.66,1.02,{t:.34,c:.12,tip:.34,foot:.16,rib:false});p.panel(A,[[-.36,-.36],[-.36,.4],[-.2,.54],[.2,.54],[.36,.4],[.36,-.36]],-.05,.036,.026,.03,.01);p.grille([0,.18,.036],.46,.4,4,M,.055);p.slash(-.13,-.18,.036,.07,.2,'ivory',3);pin(p,[[-.48,-.44],[.48,-.44],[-.48,.56],[.48,.56]],0,.034)
@@ -78,15 +78,15 @@ export function foot(f){
   f.disk(D,[0,.82,0],'x',.5,1.36,.035,36);f.disk('bronze',[0,.84,0],'x',.36,1.52,.022,32)
   const sole=new Shell('z',[[-1.3,z(.74,0,.22,.06)],[-.95,z(.94,0,.24,.06)],[.7,z(.9,0,.24,.06)],[1.3,z(.98,0,.24,.06)]]);sole.stack(f,'rubber',[-.4,.5],{gap:.08,bevel:.02})
   const body=new Shell('z',[[-1.24,z(.7,.2,.62,.18)],[-.86,z(.88,.2,.92,.22)],[-.1,z(.88,.2,.94,.24)],[.7,z(.84,.2,.84,.26)],[1.24,z(.92,.2,.6,.18)]]);body.piece(f,G,-1.24,-.36,{bevel:.032}).piece(f,F,-.31,1.24,{bevel:.03})
-  // A sabaton: two broad toes, each a steel shoe with a sloped cap, under a strap.
+  // A sabaton: two blunt toes, each a steel shoe under a stepped cap, and a heavy bar over both.
   for(const s of [-1,1]){
-    const q=f.flip(s).at([0,0,1.27]),plan=(w,d,c)=>[[.035,0],[w,0],[w,d-c],[w-c*.8,d],[.035,d+.06]]
-    q.pad('rubber',[.5,.05,.5],.76,.1,.8,.03,.01)
-    const shoe=new Shell('y',[[.05,plan(.97,.92,.34)],[.2,plan(1.0,1.0,.36)],[.3,plan(.99,.96,.35)]]),cap=new Shell('y',[[.34,plan(.97,.9,.34)],[.42,plan(.95,.82,.32)],[.68,plan(.84,.3,.12)]])
-    shoe.piece(q,G,.05,.3,{bevel:.022});cap.piece(q,L,.34,.68,{bevel:.026})
-    for(const x of [.24,.74])q.at([x,.25,.98-Math.max(0,x-.68)*1.1],[0,x>.7?.9:.06,0]).bolt(0,0,0,.034)
-    const top=q.at([.47,.625,.3],[-PI/2+.4,0,0]);top.panel(A,shape(.56,.34,.08),-.05,.03,.02,.024,.008);top.grille([0,0,.03],.36,.16,3,M,.045)
+    const q=f.flip(s).at([0,0,1.27]),plan=(w,d,c)=>[[.05,0],[w,0],[w,d-c],[w-c,d],[.05,d]]
+    q.pad('rubber',[.5,.05,.42],.76,.1,.66,.03,.01)
+    const shoe=new Shell('y',[[.05,plan(.97,.86,.3)],[.18,plan(1.02,.94,.32)],[.4,plan(1.0,.88,.3)]]),cap=new Shell('y',[[.44,plan(.96,.8,.28)],[.56,plan(.94,.74,.26)],[.76,plan(.84,.34,.1)]])
+    shoe.piece(q,G,.05,.4,{bevel:.026});cap.piece(q,L,.44,.76,{bevel:.03})
+    const nose=shoe.on(q,2,.27,.5);nose.pad(F,O,.5,.16,.06,.04,.01);pin(nose,[[-.17,0],[.17,0]],.03,.03)
   }
+  f.hull(F,'x',[[-.98,1.36,.76,.26,.26,.06],[.98,1.36,.76,.26,.26,.06]],.022);for(const x of [-.78,-.3,.3,.78])f.face([x,.89,1.36],'y').bolt(0,0,0,.05)
   for(const s of [-1,1]){const q=f.flip(s)
     q.panel(A,[[-.92,.34],[-.78,.78],[-.4,.86],[.5,.76],[.96,.52],[.96,.34]],.84,.98,.03,.045,.013,'x');q.face([.98,.56,-.24],'x').hub(O,.21,M,6);q.face([.98,.53,.42],'x').grille(O,.4,.2,3,M,.05)
     q.ram([.5,.6,-1.0],[.46,1.34,-.72],.085);q.hose('nickel',[[.4,.62,.4],[.46,.96,.62],[.4,1.0,.9],[.34,.84,1.12]],.045)}
