@@ -70,6 +70,6 @@ for(let i=0;i<bouts;i++){
   })
   better+=m.winner===(i%2?0:1)
 }
-assert.ok(better>=bouts*.7,`the better pilot won only ${better} of ${bouts}`)
+assert.ok(better>=bouts*.8,`the better pilot won only ${better} of ${bouts}`)
 assert.ok(jammed/looks<.03,'pilots get stuck');assert.ok(inside/looks<.1,'pilots hug the wall')
 console.log(`The better pilot wins ${better} of ${bouts}. Stuck ${(jammed/looks*100).toFixed(1)}%, at the wall ${(inside/looks*100).toFixed(1)}% of the time`)

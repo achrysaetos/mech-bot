@@ -49,7 +49,7 @@ export class Autopilot{
   constructor(match,id,{skill=.7,nerve=.6,seed=1}={}){
     const battle=match.battle,f=battle.fighters[id]
     Object.assign(this,{match,battle,f,id,skill,nerve,seed:(seed*2654435761)>>>0})
-    this.sway=mix(.045,.008,skill)
+    this.sway=mix(.12,.008,skill)
     this.tick=id*5%THINK
     this.foe=null;this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={}
     this.way=0;this.gear=0;this.flip=this.random()<.5?1:-1;this.stuck=0;this.detour=0;this.quiet=0;this.hop=false
