@@ -7,7 +7,7 @@ import {L, A, B, M, F, D, G, stake, strap, slit, number} from './kit.js'
 
 const PI=Math.PI
 // x, bottom, top and finish of each stake. The gun arm is on the -x side.
-const STAKES=[[-1.42,-2.62,2.02,A],[-.71,-3.0,2.62,L],[0,-3.2,3.2,L],[.71,-3.02,2.9,L],[1.42,-2.66,2.4,A]]
+const STAKES=[[-1.42,-2.62,2.32,A],[-.71,-3.0,2.62,L],[0,-3.2,3.2,L],[.71,-3.02,2.9,L],[1.42,-2.66,2.4,A]]
 const bow=x=>[x,-.105*x*x,x*.21]
 export const PORT=[.38,.68,.44]
 
