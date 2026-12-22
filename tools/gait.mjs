@@ -31,7 +31,7 @@ export function hulls(root){
 }
 // Run every drill and record how deep each part goes, how far planted feet slide, how far the
 // leg solver misses, and the largest gap that opens between a joint and its parent.
-export function drill(mech,shell,{every=4}={}){
+export function drill(mech,shell){
   const drive=new Drive(mech),q=new Quaternion(),v=new Vector3(),results={}
   for(const [name,input] of Object.entries(drills)){
     drive.reset()
@@ -47,7 +47,7 @@ export function drill(mech,shell,{every=4}={}){
         if(planted&&last[i])slip=Math.max(slip,now.distanceTo(last[i]))
         last[i]=planted?now:null
       })
-      if(j%every)continue
+      if(j%4)continue
       for(const {name,at,parent,move} of Object.values(mech.joints)){
         const here=drive.joints[name].p
         assert.ok(Number.isFinite(here.x+here.y+here.z+drive.joints[name].q.w),mech.id+': joint '+name+' has no position')

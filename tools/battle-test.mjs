@@ -11,7 +11,7 @@ const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',heigh
   mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,
   zones:{core:{hp:1000,vital:true},...o.zones},
   hit:[{zone:'core',part:'hull',box:[[0,3,0],[4,6,4]]},...o.hit||[]],
-  chassis:{radius:2,walk:6,boost:18,strafe:1,...o.chassis}})
+  chassis:{radius:2,mass:1,walk:6,boost:18,full:4,strafe:1,boostStrafe:1,turn:1.4,grip:11,accel:9,boostAccel:8.4,hover:0,gravity:18,...o.chassis}})
 const shell={kind:'shell',slot:'primary',mount:'gun',damage:50,cooldown:1,speed:100,range:100}
 const beam={kind:'beam',slot:'primary',mount:'gun',damage:50,cooldown:1,range:100}
 const melee={kind:'melee',slot:'primary',mount:'gun',damage:50,cooldown:1,windup:.3,active:.1,reach:6}
@@ -86,6 +86,14 @@ const tests={
     const [thrown]=of('fire'),[caught]=of('catch')
     assert.equal(caught.shot,thrown.shot);assert.equal(away[thrown.tick+1],1);assert.equal(away[caught.tick+1],2);assert.equal(of('hit').length,of('fire').length)
   },
+  'a two-handed weapon strikes with both hands'(){
+    const mech=block({weapons:{w:{...melee,mount:['l','r']}},mounts:{l:{part:'hull',at:[4,3,2]},r:{part:'hull',at:[-4,3,2]}}}),slim=block({id:'slim',hit:[],chassis:{radius:.5}})
+    for(const x of [4,-4]){
+      const battle=new Battle({fighters:[{mech},{mech:slim,at:[x,6],yaw:Math.PI}]}),hits=[]
+      for(let i=0;i<60;i++)hits.push(...battle.step([TRIGGER]).filter(e=>e.type==='hit'))
+      assert.equal(hits.length,1,'at x '+x)
+    }
+  },
   'a slam lands where the mech does'(){
     const mech=block({weapons:{w:{kind:'slam',slot:'primary',damage:60,cooldown:2,windup:.3,leap:9,splash:9}}})
     const {of}=fight(mech,target,{far:18,ticks:200,input:{...TRIGGER,forward:1,boost:true}}),[blow]=of('impact',0)
@@ -118,6 +126,14 @@ const tests={
     const pace=i=>(spun[i+1]-spun[i])*120
     assert.ok(pace(2)<.3&&pace(100)>.95&&pace(400)<.1&&pace(898)===0)
   },
+  'a stun lowers a raised arm, and an interrupted attack still has to cool down'(){
+    const zap=at=>(b,i)=>({primary:i===at}),stun=block({weapons:{w:{...beam,stun:.05,damage:1,cooldown:60}}})
+    const slow=block({weapons:{w:{...melee,windup:.5,recover:.5,cooldown:3}}}),cues=[]
+    fight(slow,stun,{far:9,ticks:200,input:(b,i)=>({primary:i<5}),reply:zap(50),each:b=>cues.push(b.fighters[0].drive.cues['strike.w'])})
+    assert.ok(cues[48]<-.7&&Math.abs(cues[199])<.01)
+    const swings=fight(slow,stun,{far:9,ticks:600,reply:zap(90)}).of('swing')
+    assert.ok(swings[1].tick-swings[0].tick>=360)
+  },
   'a stunned mech stops a burst and cannot act'(){
     const {of}=fight(block({weapons:{w:{...beam,cooldown:60,stun:1,damage:1}}}),block({weapons:{w:{...shell,burst:50,gap:.05}}}),{reply:TRIGGER,ticks:110,input:(b,i)=>({primary:i>=30})})
     assert.ok(of('fire',1).length&&of('fire',1).every(e=>e.tick<=30))
@@ -138,12 +154,23 @@ const tests={
     assert.ok(Math.abs(battle.fighters[1].drive.pos.z-24)<.3);assert.ok(reach<.001)
   },
   'a fast blade does not skip a thin target'(){
-    const pole=defineMech({...block({id:'pole'}),id:'pole',name:'Pole',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'}},mounts:{},weapons:{},jets:[],signals:{},zones:{core:{hp:9,vital:true}},hit:[{zone:'core',part:'hull',capsule:[[0,0,0],[0,6,0]],r:.15}],chassis:{radius:.3,walk:1}})
+    const pole=defineMech({...block({id:'pole'}),id:'pole',name:'Pole',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'}},mounts:{},weapons:{},jets:[],signals:{},zones:{core:{hp:9,vital:true}},hit:[{zone:'core',part:'hull',capsule:[[0,0,0],[0,6,0]],r:.15}],chassis:{...target.chassis,radius:.3}})
     for(let k=0;k<20;k++){
       const mech=block({joints:{arm:{at:[0,3,0],parent:'base',turn:{y:{'strike.w':1.5}}}},parts:{arm:{joint:'arm'}},mounts:{gun:{part:'arm',at:[0,0,2]}},weapons:{w:{...melee,reach:7}}})
       const battle=new Battle({fighters:[{mech},{mech:pole,at:[Math.sin(k*.09-.9)*7,Math.cos(k*.09-.9)*7]}]}),events=[]
       for(let i=0;i<60;i++)events.push(...battle.step([TRIGGER]))
       assert.ok(events.some(e=>e.type==='hit'),'pole '+k)
+    }
+  },
+  'a mech that lands on crates slides off them'(){
+    for(const solids of [[{at:[0,9],size:[12,2,6]},{at:[0,15],size:[12,2,6]}],[{at:[0,11],size:[12,2,2]},{at:[0,13],size:[12,2,2]}],[{at:[0,12],size:[12,2,6]},{at:[0,20],size:[20,12,8]}]]){
+      const jumper=block({id:'jumper',chassis:{jump:{speed:10.5,windup:.1}}}),battle=new Battle({arena:{solids},fighters:[{mech:jumper,at:[0,-2]}]}),{drive}=battle.fighters[0]
+      let last=drive.pos.clone(),pace=0
+      for(let i=0;i<360;i++){
+        battle.step([{forward:+(i<90),boost:i<90,jump:i>20&&i<30}])
+        pace=Math.max(pace,drive.pos.distanceTo(last));last=drive.pos.clone()
+      }
+      assert.ok(pace<.6);assert.ok(solids.every(({at:[x,z],size:[w,,d]})=>Math.hypot(Math.max(0,Math.abs(drive.pos.x-x)-w/2),Math.max(0,Math.abs(drive.pos.z-z)-d/2))>1.98),drive.pos.toArray().join())
     }
   },
   'nobody is pushed into a wall or out of the arena'(){
