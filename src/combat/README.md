@@ -43,7 +43,7 @@ weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',dam
 
 | Kind | Needs | What it does |
 | --- | --- | --- |
-| `shell` | `speed`, `range` | A travelling shot. `drop` in m/s² makes it fall, and the barrel rises to reach the aim point. `lob:true` takes the higher of the two arcs, over cover. The barrel then needs about 80 degrees of elevation |
+| `shell` | `speed`, `range` | A travelling shot. `range` is the length of its path. `drop` in m/s² makes it fall, and the barrel rises to reach the aim point. `lob:true` takes the higher of the two arcs, over cover. The barrel then needs about 80 degrees of elevation, and the range about twice the distance |
 | `beam` | `range` | Hits at once |
 | `missile` | `speed`, `range`, `homing` in rad/s | Turns towards its target |
 | `melee` | `reach`, `windup`, `active` | Strikes along `reach` metres from the mount while active. Each enemy is hit once per swing |

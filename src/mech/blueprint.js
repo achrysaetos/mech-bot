@@ -81,6 +81,7 @@ export function defineMech(spec){
     if(j.follow)known(spec.joints,j.follow.joint,'joint '+name)
     if(j.look)known(spec.joints,j.look,'joint '+name)
     if(j.aim)known(spec.mounts||{},j.aim.mount,'joint '+name)
+    if(j.follow||j.look)need(!j.turn&&!j.aim&&!j.spin,'joint '+name+' follows another joint, so it cannot turn, aim or spin by itself')
     if(j.spin)point(j.spin.axis,'joint '+name+' spin')
     joints[name]={name,at:j.at,parent:j.parent||null,follow:j.follow||null,look:j.look||null,
       aim:j.aim?{yaw:[0,0],pitch:[0,0],rate:3,...j.aim}:null,
@@ -148,7 +149,11 @@ export function defineMech(spec){
     const turn=new Quaternion(),grow=new Vector3(),frame=part.frame.clone()
     if(part.frame.determinant()<0)frame.scale(new Vector3(-1,1,1))
     frame.decompose(new Vector3(),turn,grow)
-    if(v.turn)turn.multiply(new Quaternion().setFromEuler(new Euler(...v.turn)))
+    if(v.turn){
+      const own=new Quaternion().setFromEuler(new Euler(...v.turn))
+      if(part.frame.determinant()<0)own.set(own.x,-own.y,-own.z,own.w)
+      turn.multiply(own)
+    }
     return {shape:'box',zone:v.zone,joint:part.joint,at:place(part.frame,centre),turn:turn.toArray(),
       half:size.map((n,k)=>n*.5*Math.abs(grow.getComponent(k)))}
   })

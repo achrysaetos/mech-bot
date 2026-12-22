@@ -1,13 +1,14 @@
 import { compile } from '../src/mech/build.js'
 import { loadMech, pick } from './mechs.mjs'
 import { auditGeometry, auditSupport } from '../geometry-quality-kit/geometry-audit.js'
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, mkdirSync } from 'node:fs'
 
 const {id}=pick(),named=!process.argv.includes('--merged')
 const {root}=compile(await loadMech(id),{named})
 root.updateMatrixWorld(true)
 const report=auditGeometry(root,{top:10000,overlapArea:.0001,planeDistance:.00022,clashDepth:.14})
 const file=(id==='kestrel'?'':id+'-')+(named?'named':'merged')
+mkdirSync('checks',{recursive:true})
 writeFileSync('checks/'+file+'.json',JSON.stringify(report,null,2))
 const module=p=>p.split('/')[1]
 const connections=Object.create(null)
