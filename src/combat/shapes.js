@@ -1,7 +1,7 @@
-import {Vector3, Quaternion} from 'three'
+import {Vector3, Quaternion, MathUtils} from 'three'
 
 const a=new Vector3(),b=new Vector3(),c=new Vector3(),d=new Vector3(),q=new Quaternion()
-const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
+const {clamp}=MathUtils
 
 function sphere(from,step,centre,r,best){
   a.copy(from).sub(centre)
@@ -58,6 +58,12 @@ function pillar(from,step,v,r,best){
 export function cast(from,step,v,r=0,best=Infinity){
   if(v.shape==='box')return box(from,step,v,r,best)
   return v.shape==='pillar'?pillar(from,step,v,r,best):capsule(from,step,v,v.r+r,best)
+}
+// The first of several volumes that it touches: {t,zone}, or null when none comes before `best`.
+export function first(from,step,volumes,r,best=Infinity){
+  let hit=null
+  for(const v of volumes){const t=cast(from,step,v,r,best);if(t<best){best=t;hit={t,zone:v.zone}}}
+  return hit
 }
 
 // Distance from a point to the surface of a volume. Zero inside.

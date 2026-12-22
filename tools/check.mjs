@@ -106,9 +106,9 @@ for(const mount of new Set(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m
 const dummy=await loadMech('kestrel'),TIME=20
 for(const w of Object.values(mech.weapons)){
   const touch=mech.chassis.radius+dummy.chassis.radius
-  const far=w.kind==='melee'?touch+.3:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
+  const far=['melee','slam'].includes(w.kind)?touch+.3:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
   const battle=new Battle({seed:3,toughness:1e4,fighters:[{mech,at:[0,0]},{mech:dummy,at:[0,far],yaw:Math.PI}]}),[me,foe]=battle.fighters
-  let damage=0,shots=0,first=null
+  let damage=0,first=null
   for(let i=0;i<120*TIME;i++){
     const charge=w.kind==='ram'
     if(w.kind==='mine')foe.drive.pos.set(0,0,i%600<240?30:0)
@@ -118,7 +118,6 @@ for(const w of Object.values(mech.weapons)){
     me.heat=0
     for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,forward:+charge,boost:charge}])){
       if(e.weapon!==w.id)continue
-      if(e.type==='fire'||e.type==='swing')shots++
       if(e.type==='hit'){damage+=e.damage;first??=e.time}
     }
   }

@@ -1,5 +1,5 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
-import {quat, forward, wrap} from './drive.js'
+import {quat, turned, wrap} from './drive.js'
 
 const {clamp,damp}=MathUtils
 const vector=(...v)=>new Vector3(...v),PI=Math.PI
@@ -7,8 +7,8 @@ const vector=(...v)=>new Vector3(...v),PI=Math.PI
 // A leg as numbers. The rest pose sets the length of the thigh and the shin, and where the knee points.
 function limb(mech,spec){
   const [h,k,a]=spec.joints.map(n=>vector(...mech.joints[n].at)),upper=k.clone().sub(h),lower=a.clone().sub(k)
-  const line=a.clone().sub(h).normalize(),bend=upper.clone().addScaledVector(line,-upper.dot(line)).normalize()
-  return {id:spec.id,spec,s:Math.sign(a.x),k,a,l1:upper.length(),l2:lower.length(),bend,upper:upper.normalize(),lower:lower.normalize(),
+  const line=a.clone().sub(h).normalize(),l1=upper.length(),l2=lower.length(),bend=upper.clone().addScaledVector(line,-upper.dot(line)).normalize()
+  return {id:spec.id,spec,s:Math.sign(a.x),k,a,l1,l2,bend,far:Math.sqrt((l1+l2)**2-(.6*(h.y-a.y))**2),upper:upper.normalize(),lower:lower.normalize(),
     home:a.clone().setY(0),sole:vector(),footYaw:0,ankle:vector(),hip:vector(),contact:vector(),footQ:new Quaternion(),pitch:0,turn:0,error:0}
 }
 // The knee follows this fraction of the foot's turn.
@@ -33,17 +33,20 @@ export class Legs{
   }
   anchor(leg,dt=0){
     const {yaw,angular,pos,vel}=this.drive
-    return forward(leg.home.clone(),yaw+dt*angular).add(pos).addScaledVector(vel,dt)
+    return turned(leg.home.clone(),yaw+dt*angular).add(pos).addScaledVector(vel,dt)
   }
+  // Something moved the mech faster than it can step. Reaching for the old footprint would pull the
+  // hips down to the ankles.
+  get stranded(){return this.legs.some((l,i)=>i!==this.active?.id&&l.sole.distanceTo(this.anchor(l))>l.far)}
   step(dt,free){
     const {drive,gait}=this,{yaw}=drive
-    if(free){
+    if(free||this.stranded){
       this.active=null
       this.next=0
       for(const l of this.legs){
-        if(!this.gliding)l.residual=forward(l.sole.clone().sub(drive.pos),-yaw).sub(l.home)
+        if(!this.gliding)l.residual=turned(l.sole.clone().sub(drive.pos),-yaw).sub(l.home).clampLength(0,l.far)
         l.residual.multiplyScalar(Math.exp(-dt*13))
-        l.sole.copy(this.anchor(l)).add(forward(l.residual.clone(),yaw))
+        l.sole.copy(this.anchor(l)).add(turned(l.residual.clone(),yaw))
         l.footYaw=yaw+wrap(l.footYaw-yaw)*Math.exp(-dt*15)
         l.pitch=damp(l.pitch,0,16,dt)
       }
@@ -90,7 +93,7 @@ export class Legs{
       const {trail,tilt,joints:[hip]}=l.spec
       l.turn=wrap(l.footYaw-drive.yaw)
       l.ankle.copy(l.sole).sub(drive.pos)
-      forward(l.ankle,-drive.yaw)
+      turned(l.ankle,-drive.yaw)
       l.ankle.x+=gain(trail,s,0);l.ankle.y+=l.a.y+s.lift+gain(trail,s,1);l.ankle.z+=gain(trail,s,2)
       drive.solve(hip,s)
       l.hip.copy(joints[hip].p)
@@ -107,7 +110,7 @@ function bend({joints},l){
   const {hip,ankle,l1,l2,upper,lower}=l,[h,k,a]=l.spec.joints.map(n=>joints[n])
   const line=ankle.clone().sub(hip),distance=line.length()
   line.normalize()
-  const pole=forward(l.bend.clone(),l.turn*TWIST)
+  const pole=turned(l.bend.clone(),l.turn*TWIST)
   pole.addScaledVector(line,-pole.dot(line)).normalize()
   const along=clamp((l1*l1-l2*l2+distance*distance)/(2*distance),-l1,l1)
   const rise=Math.sqrt(Math.max(0,l1*l1-along*along))

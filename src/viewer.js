@@ -27,7 +27,7 @@ async function boot(){
   const software=!!inf&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(inf.UNMASKED_RENDERER_WEBGL))
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(FOV,innerWidth/innerHeight,.25,240)
   const controls=new OrbitControls(camera,canvas)
-  controls.minDistance=7.25*Math.min(1,mech.height/13.4887);controls.maxDistance=297
+  controls.minDistance=7.25*Math.min(1,mech.scale);controls.maxDistance=297
   controls.rotateSpeed=.76;controls.zoomSpeed=1.105;controls.zoomToCursor=true
   document.title=mech.name
   document.querySelectorAll('[data-name]').forEach(e=>e.textContent=e.dataset.name.replace('*',mech.name))

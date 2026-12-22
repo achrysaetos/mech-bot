@@ -1,14 +1,14 @@
-import {Vector3, Quaternion} from 'three'
+import {Vector3, Quaternion, MathUtils} from 'three'
 import {Drive} from '../mech/drive.js'
 
-const vector=(...v)=>new Vector3(...v),clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),UP=vector(0,1,0)
+const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
 export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false})
 
 // One mech in a battle: its movement, zones, weapons and what ails it.
 export class Fighter{
   constructor({mech,team,name,at=[0,0],yaw=0},id,toughness){
     Object.assign(this,{id,team:team??id,mech,name:name||mech.name,alive:true,heat:0,overheated:false,input:IDLE,
-      stun:0,slows:[],away:new Set(),over:null,wounds:{speed:1,turn:1,jump:true}})
+      stun:0,slows:[],away:new Set(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
     this.drive=new Drive(mech);this.drive.reset({at,yaw})
     this.zones=Object.fromEntries(Object.values(mech.zones).map(z=>[z.name,{name:z.name,hp:z.hp*toughness,max:z.hp*toughness,vital:z.vital,lost:false}]))
     this.weapons=Object.fromEntries(Object.values(mech.weapons).map(w=>[w.id,{id:w.id,spec:w,phase:'ready',clock:0,left:0,turn:0,disabled:false,struck:null,last:null}]))
@@ -47,6 +47,7 @@ export class Fighter{
     if(!this.alive||this.stun>0){this.input=IDLE;return}
     const i={...IDLE,...input},axis=n=>Number.isFinite(n)?clamp(n,-1,1):0
     if(i.aim&&!i.aim.every(Number.isFinite))i.aim=null
+    if(Object.values(this.weapons).some(w=>w.spec.kind==='slam'&&w.phase==='windup'))i.jump=false
     this.input={...i,forward:axis(i.forward),side:axis(i.side),steer:axis(i.steer)}
   }
 }
