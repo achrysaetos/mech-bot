@@ -136,7 +136,7 @@ A [Forge](../mech/forge.js) draws closed solids. The first argument is a finish 
 | Call | Draws |
 | --- | --- |
 | `new Shell('y',[[t,outline],...])` | A lofted shell that knows its own faces. `.piece(f,finish)` draws it whole, `.stack(f,finishes,[cuts])` as separate plates with open joints, `.band(f,finish,t0,t1)` as a belt around it |
-| `shell.on(f,edge,t,u)` | A frame that lies on one face of the shell, for a panel, a vent or a mark. `shell.rivets(f,edge,t,[.2,.8])` puts bolts there. `edges(shell)` finds the faces by direction: `{up,down,out,in}`, or `front` and `back` in place of `up` and `down` for axis y |
+| `shell.on(f,edge,t,u)` | A frame that lies on one face of the shell, for a panel, a vent or a mark. `shell.rivets(f,edge,t,[.2,.8])` puts bolts there. `edges(shell)` finds the faces by direction: `{up,down,out,in}` and the corners `upout`, `downout`, `upin`, `downin`. On a shell along y, `up` is the front and `down` the back. On one along x, `out` is the front and `in` the back |
 | `slab(f,finish,outline,{t,c})` | A thick plate with a deep chamfer and a dark shadow line behind it, facing +z |
 | `oct`, `mirrorX`, `fit` | Outlines: an octagon, a mirrored half, a scaled and shifted copy |
 
