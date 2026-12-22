@@ -11,7 +11,8 @@ const clamp=(n,lo,hi)=>max(lo,min(hi,n)),mix=(a,b,u)=>a+(b-a)*u,vector=(...v)=>n
 const THINK=12,LOOK=4                    // ticks between two plans, and between two looks at the triggers
 const COMPASS=Array.from({length:16},(_,i)=>i*PI/8)
 const STEP=4,BANDS=32                    // the range tables cover 128 m in steps of 4 m
-const DODGE=.42                          // how much of its speed a target can use to slip a shot
+const DODGE=.42                          // how much of its speed a target can use to slip a missile
+const HOLD=1.4                           // seconds a mech keeps its course, measured over many fights
 const HOT=97,LOB=28
 
 // Radius of a mech as a shooter sees it, from its hit volumes.
@@ -32,10 +33,16 @@ function flight(s,d,h=0){
   const line=loft(vector(0,h,max(.1,d)),s)
   return d/(s.speed*line.z/line.length())
 }
+// How far ahead of a moving mech to aim, in seconds of its present speed, for a shot that needs t seconds.
+const ahead=t=>HOLD*(1-exp(-t/HOLD))
 const share=(size,error)=>clamp((size/max(size,error))**2,0,1)
 // Chance that one shot lands on `foe` from d metres, for a pilot whose aim wanders by `sway`.
 const CHANCE={
-  shell:(s,d,foe,sway)=>d>s.range?0:share(girth(foe)+s.splash*.4,d*(sway+s.spread)+foe.chassis.walk*DODGE*flight(s,d)),
+  shell(s,d,foe,sway){
+    if(d>s.range)return 0
+    const t=flight(s,d)
+    return share(girth(foe)+s.splash*.4,d*(sway+s.spread)+foe.chassis.boost*.7*(t-ahead(t)))
+  },
   beam:(s,d,foe,sway)=>d>s.range?0:share(girth(foe),d*(sway+s.spread)),
   missile:(s,d,foe,sway)=>d>s.range*.92||d<6?0:share(girth(foe)+s.splash*.5,d*(sway+s.spread*.3)*.4+foe.chassis.boost*DODGE*d/s.speed/(1+s.homing))
 }
@@ -121,7 +128,10 @@ export class Autopilot{
   think(){
     if(--this.review<=0||!this.review||!this.foe?.alive){this.review=5;this.choose()}
     if(!this.foe){this.gear=0;return}
-    this.gun=this.kit.map(w=>[punch(w.spec)*w.spec.burst*CHANCE[w.spec.kind](w.spec,this.distance(this.foe),this.foe.mech,this.sway)/(.25+w.clock),w]).sort((a,b)=>b[0]-a[0])[0]?.[1]||null
+    // All weapons share one aim point. It belongs to the best gun, and for a moment to a lobbed
+    // weapon that is ready, because that one has to aim much further ahead.
+    const lob=this.tick%240<100&&this.kit.find(w=>w.spec.lob&&this.distance(this.foe)<w.spec.range&&(w.phase!=='ready'||!w.clock))
+    this.gun=lob||this.kit.map(w=>[punch(w.spec)*w.spec.burst*CHANCE[w.spec.kind](w.spec,this.distance(this.foe),this.foe.mech,this.sway)/(.25+w.clock),w]).sort((a,b)=>b[0]-a[0])[0]?.[1]||null
     this.look()
     this.steerPlan()
   }
@@ -224,7 +234,7 @@ export class Autopilot{
     this.drift.lerp(target.vel,1-exp(-dt/mix(.42,.1,this.skill)))
     const base=vector(target.pos.x,target.altitude,target.pos.z).add(this.mark||vector(0,foe.mech.height*.5,0))
     const flat=hypot(base.x-pos.x,base.z-pos.z),{gun}=this
-    const lead=gun?flight(gun.spec,flat,base.y-pos.y)*(gun.spec.kind==='missile'?.4:1):0
+    const lead=gun?ahead(flight(gun.spec,flat,base.y-pos.y))*(gun.spec.kind==='missile'?.4:1):0
     this.lead=lead;base.addScaledVector(this.drift,lead)
     if(target.altitude>.1)base.y=max(1,base.y+target.vy*lead*.7)
     const shake=this.sway*(1+.7*drive.boost+min(1,abs(drive.angular)*.4)+(f.stun>0?2:0))
@@ -259,7 +269,7 @@ export class Autopilot{
   TEST={
     shell(w,flat){
       const {spec}=w,{f,foe,battle}=this,{at,dir}=f.drive.muzzle(spec.mounts[w.turn%spec.mounts.length])
-      if(CHANCE[spec.kind](spec,flat,foe.mech,this.sway)<.12)return false
+      if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,this.sway)<.12)return false
       // Follow the shot that would leave now, and see how close it passes to where the target will be.
       const out=battle.line(f,{...spec,spread:0},at,dir),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
       const centre=this.spot.clone().addScaledVector(this.drift,-this.lead),last=spec.drop?flight(spec,flat,centre.y-at.y)*1.2:spec.range/pace,beat=last/LOB,s=at.clone()
@@ -267,7 +277,7 @@ export class Autopilot{
       for(let i=1;i<=LOB&&path<spec.range;i++){
         const t=beat*i,was=s.clone()
         s.copy(at).addScaledVector(out,pace*t);s.y-=spec.drop*t*t/2;path+=s.distanceTo(was)
-        const gap=s.clone().sub(centre).addScaledVector(this.drift,-t).length()-s.distanceTo(was)*.5
+        const gap=s.clone().sub(centre).addScaledVector(this.drift,-ahead(t)).length()-s.distanceTo(was)*.5
         if(gap<near){near=gap;when=t}
         if(s.y<-1)break
       }
@@ -277,10 +287,21 @@ export class Autopilot{
       return hit.who!==null||hit.t>1||(1-hit.t)*pace*when<spec.splash*.7
     },
     beam(w,flat){return this.TEST.shell.call(this,w,flat)},
+    // Fly it in thought. Tubes may point straight up, and a missile that turns late needs the room.
     missile(w){
-      const {spec}=w,{at,dir}=this.f.drive.muzzle(spec.mounts[0]),want=this.foe.centre.sub(at),d=want.length()
-      if(d>spec.range*.85||d<9)return false
-      return abs(wrap(atan2(want.x,want.z)-atan2(dir.x,dir.z)))<.35+spec.homing*.22&&(this.sees(at,this.foe.centre)||this.random()<.004)
+      const {spec}=w,{f,foe,battle}=this,{at,dir}=f.drive.muzzle(spec.mounts[w.turn%spec.mounts.length]),goal=foe.centre
+      if(goal.distanceTo(at)>spec.range*.85)return false
+      const beat=.05,vel=battle.line(f,{...spec,spread:0},at,dir).multiplyScalar(spec.speed),reach=girth(foe.mech)*.7+spec.splash*.5
+      for(let left=spec.range;left>0;left-=spec.speed*beat){
+        const want=goal.addScaledVector(this.drift,beat).clone().sub(at)
+        if(want.length()<reach+spec.speed*beat*.5)return true
+        const off=vel.angleTo(want),turn=min(off,spec.homing*beat)
+        vel.setLength(sin(off-turn)).addScaledVector(want.normalize(),sin(turn)+1e-6).setLength(spec.speed)
+        const step=vel.clone().multiplyScalar(beat),hit=battle.trace(at,step,spec.radius,f)
+        if(hit.t<=1)return hit.who===foe.id
+        at.add(step)
+      }
+      return false
     }
   }
 }
