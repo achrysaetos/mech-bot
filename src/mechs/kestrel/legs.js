@@ -1,12 +1,11 @@
-import { D, O, PI, shape } from './forge.js'
+import { D, O, PI, shape } from '../../mech/forge.js'
 
 export function legs(root){
-  for(let s of [-1,1]){
-    const side=s>0?'L':'R', b=root.flip(s)
-    foot(b.module('06_Foot_'+side,[2.346,0,-.15],[0,s===1?.161:.36,0],[1.06,1.02,1.096]))
-    shin(b.module('05_Shin_'+side,[2.346,.788,-.15],[.362,.023,.16],[1,1.237,1]))
-    knee(b.module('05_Knee_'+side,[1.917,3.392,.837],[0,.129,0]))
-    thigh(b.module('04_Thigh_'+side,[1.917,3.392,.837],[-.462,-.005,.252]))
+  for(const side of ['R','L']){
+    foot(root.part('06_Foot_'+side))
+    shin(root.part('05_Shin_'+side))
+    knee(root.part('05_Knee_'+side))
+    thigh(root.part('04_Thigh_'+side))
   }
 }
 

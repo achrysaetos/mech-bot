@@ -1,7 +1,7 @@
 // +Y is vertical, +Z is the nose. All dimensions are in metres.
 // Each Forge owns one datum: transforms are baked once, before the mesh audits.
 import { Vector3, Euler, Matrix4, Quaternion, CatmullRomCurve3 } from 'three'
-import { ccw, polyArea, insetPoly, chamferRect, beveledPrismMesh, annularPrism, loft, revolve, tubeAlong, smoothShade, recalcNormals } from '../geometry-quality-kit/procedural-mesh.js'
+import { ccw, polyArea, insetPoly, chamferRect, beveledPrismMesh, annularPrism, loft, revolve, tubeAlong, smoothShade, recalcNormals } from '../../geometry-quality-kit/procedural-mesh.js'
 
 export const PI = Math.PI, D=PI/180, V=p=>new Vector3(...p), X=[1,0,0], Y=[0,1,0], Z=[0,0,1], O=[0,0,0]
 export const mix=(a,b,f)=>a.map((n,i)=>n+(b[i]-n)*f)
@@ -25,12 +25,24 @@ function ring(st,edge){
   })
 }
 export class Forge{
-  constructor(parts,unit='core',matrix=new Matrix4()){Object.assign(this,{parts,unit,matrix})}
-  at(p=O,r=O,s=[1,1,1],unit=this.unit){
-    const q=r.isQuaternion?r:new Quaternion().setFromEuler(new Euler(...r))
-    return new Forge(this.parts,unit,this.matrix.clone().multiply(new Matrix4().compose(V(p),q,V(s))))
+  constructor(mech,parts=[],unit=null,matrix=new Matrix4()){Object.assign(this,{mech,parts,unit,matrix})}
+  // Open a part of the blueprint. Its frame, and so its place on the skeleton, comes from there.
+  part(name){
+    const part=this.mech.parts[name]
+    if(!part)throw Error(this.mech.id+' has no part '+name)
+    return new Forge(this.mech,this.parts,name,part.frame.clone())
   }
-  module(unit,p,r,s){return this.at(p,r,s,unit)}
+  // Rest position of a joint, in the coordinates of this frame. Rounded to a nanometre so
+  // that undoing the frame returns the number the blueprint was written with.
+  joint(name){
+    const joint=this.mech.joints[name]
+    if(!joint)throw Error(this.mech.id+' has no joint '+name)
+    return V(joint.at).applyMatrix4(this.matrix.clone().invert()).toArray().map(n=>Math.round(n*1e9)/1e9)
+  }
+  at(p=O,r=O,s=[1,1,1]){
+    const q=r.isQuaternion?r:new Quaternion().setFromEuler(new Euler(...r))
+    return new Forge(this.mech,this.parts,this.unit,this.matrix.clone().multiply(new Matrix4().compose(V(p),q,V(s))))
+  }
   flip(sign){return this.at(O,O,[sign,1,1])}
   // Transform the local Z-axis into the outward normal, keeping Y upright where possible.
   face(p,a='z',sign=1){
@@ -38,6 +50,7 @@ export class Forge{
     return this.at(p,rot)
   }
   add(mat,m,tag){
+    if(!this.unit)throw Error('Open a part before adding geometry')
     m.frame='y-up'
     const pt=new Vector3()
     m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(this.matrix).toArray())

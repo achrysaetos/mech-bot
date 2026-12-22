@@ -1,26 +1,13 @@
-import { Group, BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, Box3, Vector3 } from 'three'
-import { toTriangles } from '../geometry-quality-kit/procedural-mesh.js'
-import { auditMeshData, auditTriangleSoup } from '../geometry-quality-kit/mesh-topology-audit.js'
-import { Forge } from './forge.js'
-import { core } from './core.js'
-import { dorsal } from './dorsal.js'
-import { legs } from './legs.js'
-import { arms } from './arms.js'
-import { equipment } from './equipment.js'
+import {Group, BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, Box3, Vector3} from 'three'
+import {toTriangles} from '../../geometry-quality-kit/procedural-mesh.js'
+import {auditMeshData, auditTriangleSoup} from '../../geometry-quality-kit/mesh-topology-audit.js'
+import {Forge} from './forge.js'
 
-// swatch (sRGB), metallic fraction, perceptual roughness, emitter (linear strength)
-const finishes={
-  light:[0x908981,.28,.51],armor:[0x7f786f,.36,.487],mid:[0x635d5b,.46,.475],
-  frame:[0x47464b,.59,.439],graphite:[0x585456,.53,.46],dark:[0x2b2b31,.53,.438],
-  rubber:[0x1f1e21,.076,.67],gap:[0x111117,.28,.62],nickel:[0x999899,.84,.32],
-  bronze:[0x82634e,.69,.451],chrome:[0xc6c7c4,.89,.206],ivory:[0xeae4cf,.11,.424],amber:[0xf19c47,.32,.39],
-  glass:[0x331320,.51,.141],signal:[0xe31232,.11,.235,0xff0022,2.25],hot:[0xff9595,.07,.21,0xff2349,4.8]
-}
-export function design(){
-  const f=new Forge([])
-  const torso=f.at([0,.58,0])
-  for(const build of [core,arms,dorsal,equipment]) build(torso)
-  legs(f)
+export function design(mech){
+  const f=new Forge(mech)
+  mech.build(f)
+  const empty=Object.keys(mech.parts).filter(name=>!f.parts.some(p=>p.unit===name))
+  if(empty.length)throw Error(mech.id+' builds no geometry for '+empty.join(', '))
   return f.parts
 }
 function stock(rows){
@@ -46,17 +33,23 @@ function stock(rows){
   return g
 }
 
-export function compile({named=false}={}){
-  const parts=design(),root=new Group()
-  root.name='Kestrel_07'
-  const materials=Object.fromEntries(Object.entries(finishes).map(([name,[color,metalness,roughness,emissive=0,emissiveIntensity=1]])=>[name,new MeshStandardMaterial({name,color,metalness,roughness,emissive,emissiveIntensity})]))
+// The full-detail model: one group per part, one mesh per finish inside it.
+export function compile(mech,{named=false,audit=true}={}){
+  const parts=design(mech),root=new Group()
+  root.name=mech.name.replace(/\W+/g,'_')
+  const materials=Object.fromEntries(Object.entries(mech.finishes).map(([name,[color,metalness,roughness,emissive=0,emissiveIntensity=1]])=>[name,new MeshStandardMaterial({name,color,metalness,roughness,emissive,emissiveIntensity})]))
   const stats={parts:parts.length,triangles:0,vertices:0,units:{},materials:Object.keys(materials).length}
   for(const p of parts){
-    const r=auditMeshData(p.m)
-    if(!r.ok)throw Error(p.name+JSON.stringify(r.issues[0]))
+    if(!materials[p.mat])throw Error(p.name+' uses unknown finish '+p.mat)
+    if(audit){
+      const r=auditMeshData(p.m)
+      if(!r.ok)throw Error(p.name+JSON.stringify(r.issues[0]))
+    }
     p.soup=toTriangles(p.m)
-    const a=auditTriangleSoup(p.soup)
-    if(!a.ok)throw Error(p.name+JSON.stringify(a.issues[0]))
+    if(audit){
+      const a=auditTriangleSoup(p.soup)
+      if(!a.ok)throw Error(p.name+JSON.stringify(a.issues[0]))
+    }
   }
   for(const [unit,sub] of Object.entries(Object.groupBy(parts,p=>p.unit))){
     const assembly=new Group();assembly.name=unit;root.add(assembly)

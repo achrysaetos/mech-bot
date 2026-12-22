@@ -1,9 +1,9 @@
-import {D,PI,shape,O} from './forge.js'
+import {D,PI,shape,O} from '../../mech/forge.js'
 
 // The accessories are solid, ornamental silhouettes. All local axes belong to the resting pose.
 export function equipment(root){
-  longProbe(root.flip(-1).module('14_Survey_pike',[3.972,4.163,1.099],[.725,.176,-.071]))
-  vane(root.module('15_Lateral_guard',[4.502,4.282,.615],[-.251,.097,.152]))
+  longProbe(root.part('14_Survey_pike'))
+  vane(root.part('15_Lateral_guard'))
 }
 function longProbe(f){
   f.disk('dark',[-.331,0,0],'x',.106,1.111,.011)

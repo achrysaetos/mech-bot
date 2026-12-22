@@ -1,10 +1,10 @@
-import { D, O, PI, shape, mix, V } from './forge.js'
+import { D, O, PI, shape, mix, V } from '../../mech/forge.js'
 export function arms(root){
   for(const s of [-1,1]){
-    const side=s>0?'L':'R', a=root.flip(s).at([s>0?.324:.206,0,-.096])
-    shoulder(a.module('07_Mantle_'+side,[2.349,7.927,-.011],[.081,-.086,.069],[.943,1.038,1.089]),s)
-    const upper=a.module('08_Humerus_'+side)
-    const p=[2.343,7.681,-.047], e=[2.97,6.228,-.06], w=s>0?[3.16,4.732,.789]:[3.206,4.721,1.027]
+    const side=s>0?'L':'R'
+    shoulder(root.part('07_Mantle_'+side),s)
+    const upper=root.part('08_Humerus_'+side)
+    const p=upper.joint('shoulder.'+side), e=upper.joint('elbow.'+side)
     upper.disk('dark',p,'x',.674,1.179,.037)
     upper.disk('bronze',[2.415,7.32,-.06],'y',.431,.55,.024)
     upper.link('frame',p,e,.289,.018,20)
@@ -14,12 +14,8 @@ export function arms(root){
     for(let i=0;i<3;i++)upper.hose(i===0?'bronze':'rubber',[[2.145+i*.111,7.494,-.476],[2.431+i*.149,6.924,-.483],[2.733+i*.121,6.519,-.463],[2.82+i*.099,6.201,-.278]],.043)
     upper.disk('frame',e,'x',.342,.912,.018)
     for(let i of [-1,1])upper.face([2.97+i*.44,6.228,-.06],'x',i).hub(O,.302,'mid',6)
-    const d=V(w).sub(V(e))
-    const a0=Math.atan2(d.z,-d.y), a1=Math.asin(d.x/d.length())
-    const f=a.module('09_Ulna_'+side,e,[-a0,0,a1],[1,d.length()/1.8,1])
-    forearm(f)
-    const hand=a.module('10_Manipulator_'+side,w,[s>0?-.319:-.358,0,.135])
-    fingers(hand)
+    forearm(root.part('09_Ulna_'+side))
+    fingers(root.part('10_Manipulator_'+side))
   }
 }
 function shoulder(f,side){

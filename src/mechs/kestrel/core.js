@@ -1,7 +1,7 @@
-import { D, PI, O, shape } from './forge.js'
+import { D, PI, O, shape } from '../../mech/forge.js'
 
 export function core(root){
-  const c=root.module('01_Fuselage')
+  const c=root.part('01_Fuselage')
   // Tapered pressure hull and the forward keel. A dropped step leaves the neck well open.
   c.hull('frame','z',[[-1.35,0,7.39,2.22,1.44,.36],[-.68,0,7.32,3.06,1.86,.48],[.49,0,7.23,2.94,1.62,.42],[1.3,0,7.06,2.17,1.23,.38],[1.84,0,7.05,1.28,.72,.21]],.052)
   c.hull('mid','y',[[6.03,0,.05,1.49,1.13,.29],[6.31,0,.18,1.99,1.67,.4],[6.71,0,.29,2.44,2.04,.52],[6.91,0,.22,2.39,2,.44]],.043)
@@ -62,7 +62,7 @@ export function core(root){
   pelvis(root)
 }
 function head(root){
-  const h=root.module('02_Peregrine_optics',[0,7.997,.251],[.075,.069,0])
+  const h=root.part('02_Peregrine_optics')
   for(const [y,r,t,m] of [[-.098,.593,.291,'gap'],[.018,.529,.131,'bronze'],[.104,.491,.12,'dark'],[.16,.539,.056,'nickel']])h.disk(m,[0,y,0],'y',r,t,.013,36)
   h.hull('dark','z',[[-.659,0,.491,.702,.54,.155],[-.252,0,.552,1.043,.791,.216],[.239,0,.474,.92,.646,.181],[.609,0,.382,.628,.432,.14],[.878,0,.32,.269,.276,.09]],.018)
   h.hull('armor','z',[[-.706,0,.635,.62,.44,.102],[-.316,0,.78,.908,.512,.15],[.192,0,.741,.874,.46,.134],[.614,0,.64,.652,.287,.082],[.938,0,.501,.195,.119,.036]],.017)
@@ -95,7 +95,7 @@ function head(root){
   }
 }
 function pelvis(root){
-  const w=root.module('03_Waist')
+  const w=root.part('03_Waist')
   for(const [y,r,l,m] of [[5.269,.595,.562,'dark'],[5.579,.698,.182,'frame'],[5.681,.618,.096,'bronze'],[5.737,.629,.051,'gap'],[5.844,.728,.187,'mid'],[5.978,.817,.119,'frame'],[6.091,.835,.096,'nickel']])w.disk(m,[0,y,-.142],'y',r,l,.018,24)
   for(let i=0;i<3;i++){
     const a=w.at([0,5.736+i*.178,-.058],O,[1+i*.095,1,1+i*.132])

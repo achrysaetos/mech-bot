@@ -1,7 +1,7 @@
-import { D, O, PI, shape, mix } from './forge.js'
+import { D, O, PI, shape, mix } from '../../mech/forge.js'
 
 export function dorsal(root){
-  const b=root.module('11_Spine')
+  const b=root.part('11_Spine')
   b.hull('frame','y',[[6.196,0,-1.121,1.369,.912,.269],[6.534,0,-1.323,2.081,1.177,.316],[7.893,0,-1.277,2.197,1.065,.247],[8.368,0,-1.129,1.643,.794,.193]],.036)
   const rear=b.face([0,7.453,-1.784],'z',-1)
   rear.panel('armor',[[-.548,-.774],[-.634,.562],[-.346,.918],[.346,.918],[.634,.562],[.548,-.774],[.348,-.977],[-.348,-.977]],-.412,.225,.059,.097,.016)
@@ -34,10 +34,10 @@ export function dorsal(root){
   for(let x of [-.781,.781])b.link('frame',[x,8.038,-1.41],[x,8.67,-1.89],.062)
   b.pad('dark',[1.989,9.633,-2.224],1.493,.525,1.395,.114,.021)
   b.pad('frame',[1.989,9.766,-2.224],1.851,.36,1.47,.136,.018)
-  for(let i=0;i<2;i++)pod(root.module('13_Cassette_'+(i?'B':'A'),[1.498+i*1.026,10.484,-2.283],[-.111,.075,0]),i)
+  for(let i=0;i<2;i++)pod(root.part('13_Cassette_'+(i?'B':'A')),i)
   b.pad('frame',[-1.621,9.639,-2.176],1.145,.671,.734,.121,.026)
   b.face([-2.041,9.867,-2.099],'x',-1).hub(O,.309,'frame',6)
-  boom(root.module('12_Twin_antenna',[-1.602,9.944,-2.144],[-.627,-.068,.04]))
+  boom(root.part('12_Twin_antenna'))
 }
 function exhaust(a,k){
   const f=a.at(O,O,[k,k,k])
