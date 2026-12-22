@@ -3,9 +3,8 @@
 import { Vector3, Euler, Matrix4, Quaternion, CatmullRomCurve3 } from 'three'
 import { ccw, insetPoly, chamferRect, beveledPrismMesh, prism, annularPrism, loft, revolve, tubeAlong, smoothShade, recalcNormals } from '../../geometry-quality-kit/procedural-mesh.js'
 
-export const PI = Math.PI, D=PI/180, V=p=>new Vector3(...p), X=[1,0,0], Y=[0,1,0], Z=[0,0,1], O=[0,0,0]
+export const PI = Math.PI, V=p=>new Vector3(...p), Z=[0,0,1], O=[0,0,0]
 export const mix=(a,b,f)=>a.map((n,i)=>n+(b[i]-n)*f)
-export const shift=(a,b,s=1)=>a.map((n,i)=>n+b[i]*s)
 export const shape=(w,h,c=.16*Math.min(w,h))=>chamferRect(w,h,Math.min(c,w*.48,h*.48))
 const basis=(a,u,v,t)=>a==='x'?[t,v,u]:a==='y'?[u,t,v]:[u,v,t]
 const orient=(m,a)=>{
@@ -82,6 +81,7 @@ export class Forge{
   get bone(){return this.with({layer:'bone'})}
   // Keep one layer of what is drawn: 'bone' or 'armour'.
   only(layer){return this.with({shown:layer})}
+  // Checked before a shape is worked out, which halves the time a build takes.
   get hidden(){return this.shown&&this.shown!==this.layer}
   // A longer limb stretches its plates. Round things only move with it: this frame has p in the
   // same place, without the stretch around it.
@@ -101,7 +101,10 @@ export class Forge{
   }
   add(mat,m,tag){
     if(!this.unit)throw Error('Open a part before adding geometry')
-    if(this.lite&&!this.kit.mech.finishes[mat]?.[4]){
+    const {finishes}=this.kit.mech
+    if(!finishes[mat])throw Error(this.unit+' uses unknown finish '+mat)
+    if(this.hidden)return this
+    if(this.lite&&!finishes[mat][4]){
       const grow=this.grow
       let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
       for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
@@ -140,8 +143,9 @@ export class Forge{
     const m=beveledPrismMesh(ccw(poly),lo,hi,Math.min(b,(hi-lo)*.4),1)
     return this.add(mat,orient(smoothShade(m,26),a),tag)
   }
-  pad(mat,p,w,h,t,c,b=.012,a='z'){
-    return this.at(p).plate(mat,a,shape(w,h,c),-t/2,t/2,b)
+  // Cuts that meet on a thin pad leave no edge for the bevel, so they stop short of that.
+  pad(mat,p,w,h,t,c=.16*Math.min(w,h),b=.012,a='z'){
+    return this.at(p).plate(mat,a,shape(w,h,Math.min(c,Math.min(w,h)/2-.42*b)),-t/2,t/2,b)
   }
   border(mat,poly,z0,z1,width,b=.006,a='z'){
     if(this.hidden)return this

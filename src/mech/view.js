@@ -1,4 +1,4 @@
-import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
+import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
 
 const UP=new Vector3(0,1,0)
@@ -12,7 +12,7 @@ const fight=mech=>{
 // Add `root` to a scene, pass the view to pipeline.adopt(), and call apply(drive) after drive.pose().
 export class MechView{
   constructor(mech,{detail='fight'}={}){
-    this.mech=mech;this.detail=detail
+    this.mech=mech
     this.names=Object.keys(mech.parts)
     this.root=new Group();this.root.name=mech.id
     this.loose=new Set()

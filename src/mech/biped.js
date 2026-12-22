@@ -2,8 +2,8 @@
 // supplies those, fitted to the proportions a mech asks for, along with health zones and hit
 // volumes. The mech brings its armour, weapons and colours. Guide: src/mechs/README.md
 import {Matrix4, Quaternion, Euler, Color} from 'three'
-import {defineMech, both, blend, offset} from './blueprint.js'
-import {kestrel} from '../mechs/kestrel/armour.js'
+import {defineMech, both, blend, offset, frameOf, place, direct} from './blueprint.js'
+import {body} from '../mechs/kestrel/armour.js'
 
 const PI=Math.PI,O=[0,0,0]
 // The pose the art is drawn in: left side, metres.
@@ -12,14 +12,15 @@ export const STANDARD={
   waist:[0,5.5,-.178],chest:[0,6.425,0],neck:[0,8.592,.214],
   shoulder:[2.608,8.261,-.143],elbow:[3.235,6.808,-.156],wrist:[3.425,5.312,.693]
 }
-const PAIRED=['pauldron','upperarm','forearm','hand','thigh','knee','shin','foot'],SINGLE=['head','chest','back','waist']
+export const PAIRED=['pauldron','upperarm','forearm','hand','thigh','knee','shin','foot'],SINGLE=['head','chest','back','waist']
 export const REGIONS=[...SINGLE,...PAIRED]
 const GROUP={head:'head',chest:'torso',back:'torso',waist:'torso',...Object.fromEntries(PAIRED.map((r,i)=>[r,i<4?'arms':'legs']))}
 const JOINT={head:'neck',chest:'chest',back:'chest',waist:'waist',pauldron:'pauldron',upperarm:'shoulder',forearm:'elbow',hand:'wrist',thigh:'hip',knee:'kneecap',shin:'knee',foot:'ankle'}
 
+const each=(table,change)=>Object.fromEntries(Object.entries(table).map(([k,v])=>[k,change(v)]))
 const less=(a,b)=>a.map((n,i)=>n-b[i]),size=v=>Math.hypot(...v),span=(a,b)=>size(less(b,a))
 // Anything given as {L,R} differs between the sides.
-const pick=(v,side)=>v&&!Array.isArray(v)&&typeof v==='object'&&('L' in v||'R' in v)?v[side]:v
+export const pick=(v,side)=>v&&!Array.isArray(v)&&typeof v==='object'&&('L' in v||'R' in v)?v[side]:v
 const sided=name=>PAIRED.includes(name)?['L','R']:['']
 
 // The turn that lays a downward limb along v.
@@ -47,7 +48,7 @@ const mirrored=fit=>{
 
 // Joints that a mech leaves out keep their place next to the ones it moved.
 function skeleton(given={},side){
-  const f=Object.fromEntries(Object.entries(given).map(([k,v])=>[k,pick(v,side)])),S=STANDARD
+  const f=each(given,v=>pick(v,side)),S=STANDARD
   const put=(name,from,scale=1)=>{f[name]??=offset(f[from],less(S[name],S[from]).map(n=>n*scale))}
   f.hip??=S.hip
   f.ankle??=[f.hip[0]+S.ankle[0]-S.hip[0],...S.ankle.slice(1)]
@@ -63,7 +64,7 @@ function skeleton(given={},side){
 const sum=(a={},b={})=>Object.fromEntries([...new Set([...Object.keys(a),...Object.keys(b)])].map(axis=>[axis,blend([a[axis]||{},1],[b[axis]||{},1])]))
 function extend(joint,more){
   for(const key of ['turn','move'])if(more[key])joint[key]=sum(joint[key],more[key])
-  for(const key of ['at','aim','parent','follow','look'])if(more[key]!==undefined)joint[key]=more[key]
+  for(const key of ['at','aim','parent','follow','look','spin'])if(more[key]!==undefined)joint[key]=more[key]
 }
 
 // Kestrel's bearing: how the body leans, crouches and swings its arms as it moves.
@@ -71,7 +72,7 @@ const dip={load:.31,land:.32}
 const lean=blend([{stride:.075,thrust:.196,fly:.113},1],[dip,.077])
 const raise=blend([{move:.162,fly:.252,boost:.242},1],[dip,.69],[lean,.97])
 const bearing=(k,point)=>({
-  base:{at:[0,0,0],move:{x:{sway:.218*k},y:{lift:1,...Object.fromEntries(Object.entries({move:-.17,step:.126,load:-.31,land:-.32,fly:-.21,boost:-.233,idle:.024,down:-2.6}).map(([s,n])=>[s,n*k]))}}},
+  base:{at:[0,0,0],move:{x:{sway:.218*k},y:{lift:1,...each({move:-.17,step:.126,load:-.31,land:-.32,fly:-.21,boost:-.233,idle:.024,down:-2.6},n=>n*k)}}},
   waist:{at:point.waist,parent:'base',turn:{y:{pace:-.079},z:{sway:-.018*.218}}},
   chest:{at:point.chest,parent:'base',turn:{x:{...lean,down:.55},y:{pace:.089,steer:.092},z:{strafe:-.067,steer:-.023,sway:-.023*.218}},aim:{mount:'heading',yaw:[-.7,.7],rate:2.2}},
   neck:{at:point.neck,parent:'chest',turn:{x:blend([lean,-.6],[{idle:.024},.27]),y:{steer:.18,strafe:.074}}}
@@ -82,24 +83,26 @@ const limbs=(side,s,at)=>({
   ['ankle.'+side]:{at:at.ankle,parent:'knee.'+side},
   ['kneecap.'+side]:{at:at.knee,parent:'hip.'+side,follow:{joint:'knee.'+side,by:.47}},
   ['pauldron.'+side]:{at:at.shoulder,parent:'chest',turn:{x:{pace:.045*s},z:{boost:.032*s}}},
-  ['shoulder.'+side]:{at:at.shoulder,parent:'chest',turn:{x:blend([raise,-.47],[{pace:s},.201]),z:blend([{move:.028,boost:.083,fly:.123},s])}},
-  ['elbow.'+side]:{at:at.elbow,parent:'shoulder.'+side,turn:{x:blend([raise,-.56],[{paceAbs:1},-.055])}},
+  ['shoulder.'+side]:{at:at.shoulder,parent:'chest',turn:{x:blend([raise,-.47],[{pace:s},.201],[{down:-1},.55]),z:blend([{move:.028,boost:.083,fly:.123},s])}},
+  ['elbow.'+side]:{at:at.elbow,parent:'shoulder.'+side,turn:{x:blend([raise,-.56],[{paceAbs:1},-.055],[{down:-1},.5])}},
   ['wrist.'+side]:{at:at.wrist,parent:'elbow.'+side}
 })
 
 // What an arm does with its weapon. Use one, or a list of them, in `arms:{L,R}`.
-const pulled=(weapon,k)=>[{['raise.'+weapon]:.5,['strike.'+weapon]:-.5},k]
-const thrown=(weapon,k)=>[{['raise.'+weapon]:.5,['strike.'+weapon]:.5},k]
-const stroke=(weapon,rows)=>Object.fromEntries(Object.entries(rows).map(([joint,axes])=>[joint,{turn:Object.fromEntries(Object.entries(axes).map(([axis,[pull,reach]])=>[axis,blend(pulled(weapon,pull),thrown(weapon,reach))]))}]))
+// The pose at the end of the wind-up and the pose at the end of the strike, for each joint and axis.
+function stroke(weapon,weapons,poses){
+  if(weapons[weapon]&&!weapons[weapon].windup)throw Error('An arm swings during the wind-up of its weapon, and '+weapon+' has no windup')
+  return each(poses,axes=>({turn:each(axes,([pull,reach])=>({['raise.'+weapon]:(pull+reach)/2,['strike.'+weapon]:(reach-pull)/2}))}))
+}
 // Points a mount of this arm at the target, with a kick when its weapon fires.
 export const aim=(mount,{kick=.12,...limits}={})=>(s,weapons)=>({shoulder:{aim:{mount,pitch:[-1.7,.5],yaw:s<0?[-.25,.4]:[-.4,.25],rate:3.4,...limits},
   turn:{x:Object.fromEntries(Object.entries(weapons).filter(([,w])=>[].concat(w.mount).includes(mount)).map(([id])=>['recoil.'+id,-kick]))}}})
 // Straight from the hip, with the shoulder behind it.
-export const punch=weapon=>s=>stroke(weapon,{shoulder:{x:[.5,-1.75]},elbow:{x:[-1.5,.3]},chest:{y:[s*.35,-s*.45],x:[-.03,.12]}})
+export const punch=weapon=>(s,weapons)=>stroke(weapon,weapons,{shoulder:{x:[.5,-1.75]},elbow:{x:[-1.5,.3]},chest:{y:[s*.35,-s*.45],x:[-.03,.12]}})
 // Over the head and down.
-export const chop=weapon=>s=>stroke(weapon,{shoulder:{x:[-2.5,-1]},elbow:{x:[-.7,.3]},chest:{y:[s*.2,-s*.2],x:[-.12,.2]}})
+export const chop=weapon=>(s,weapons)=>stroke(weapon,weapons,{shoulder:{x:[-2.5,-1]},elbow:{x:[-.7,.3]},chest:{y:[s*.2,-s*.2],x:[-.12,.2]}})
 // Round from the outside, level with the chest.
-export const sweep=weapon=>s=>stroke(weapon,{shoulder:{x:[-1.1,-1.15],z:[s*1,-s*.35]},elbow:{x:[-.35,.3]},chest:{y:[s*.5,-s*.6]}})
+export const sweep=weapon=>(s,weapons)=>stroke(weapon,weapons,{shoulder:{x:[-1.1,-1.15],z:[s*1,-s*.35]},elbow:{x:[-.35,.3]},chest:{y:[s*.5,-s*.6]}})
 
 // Shots strike these, in part coordinates. Radii grow with the girth.
 const VOLUMES={
@@ -137,15 +140,25 @@ function spine(f,length){
   }
 }
 
+// Every field there is. A misspelt one would otherwise do nothing, without a word.
+const words=text=>text.split(' ')
+const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis jets lamp shots pilot cooling signals')
+const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
+  chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel boostAccel gravity hover jump gait trail')}
+const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin'),zones:words('hp vital sheds armor lost weapons parts')}
+
 export function biped(spec){
   const fail=message=>{throw Error('Mech '+(spec.id||'?')+': '+message)}
-  for(const key of ['armour','bones','girth','hit'])for(const name of Object.keys(spec[key]||{}))
-    if(!REGIONS.includes(name)&&!(key==='girth'&&['arms','legs','torso'].includes(name)))fail(key+' has no region '+name+'. Regions: '+REGIONS.join(', '))
-  for(const name of Object.keys(spec.frame||{}))if(!STANDARD[name])fail('frame has no joint '+name+'. Joints: '+Object.keys(STANDARD).join(', '))
+  const only=(table,known,what)=>{for(const key of Object.keys(table||{}))if(!known.includes(key))fail(what+' has no '+key+'. It takes '+known.join(', '))}
+  only(spec,SPEC,'the blueprint')
+  for(const [key,known] of Object.entries(FIELDS))only(spec[key],known,key)
+  only(spec.chassis?.trail,['L','R'],'chassis.trail')
+  for(const [key,known] of Object.entries(ROWS))for(const [name,row] of Object.entries(spec[key]||{}))only(row,known,key.slice(0,-1)+' '+name)
+  for(const [name,at] of Object.entries(spec.frame||{}))if(at.R?.[0]<0)fail('frame.'+name+'.R is written as on the left, with x outwards')
   const S=STANDARD,{without=[],stance={}}=spec
   for(const id of without)if(!PAIRED.includes(id.split('.')[0])||!/\.[LR]$/.test(id))fail('without takes paired regions with a side, such as hand.R, not '+id)
   const frames={L:skeleton(spec.frame,'L'),R:skeleton(spec.frame,'R')},mean=(name,i)=>(frames.L[name][i]+frames.R[name][i])/2
-  const girth=(region,side)=>pick(spec.girth?.[region]??spec.girth?.[GROUP[region]]??1,side)
+  const girth=(region,side)=>pick(spec.girth?.[region],side)??pick(spec.girth?.[GROUP[region]],side)??1
   const legs=Math.min(...Object.values(frames).map(f=>span(f.hip,f.knee)+span(f.knee,f.ankle)))/(span(S.hip,S.knee)+span(S.knee,S.ankle))
 
   // Torso art is drawn in model coordinates. The chest follows the shoulders, the waist the hips.
@@ -181,12 +194,20 @@ export function biped(spec){
   }
 
   const joints=bearing(legs,frames.L)
-  Object.assign(joints,both((side,s)=>limbs(side,s,Object.fromEntries(Object.entries(frames[side]).map(([k,[x,y,z]])=>[k,[s*x,y,z]])))))
+  Object.assign(joints,both((side,s)=>limbs(side,s,each(frames[side],([x,y,z])=>[s*x,y,z]))))
   for(const [side,s] of [['L',1],['R',-1]])for(const act of [].concat(spec.arms?.[side]||[])){
     for(const [name,more] of Object.entries(act(s,spec.weapons||{})))extend(joints[joints[name]?name:name+'.'+side]||fail('arms.'+side+' moves '+name+', which is not a joint'),more)
   }
   for(const [name,j] of Object.entries(spec.joints||{})){
-    const {off,...rest}=j
+    const {off,part,...rest}=j
+    if(part){
+      // In the coordinates of a piece of gear, as a mount is.
+      const {off=O,...gear}=spec.parts?.[part]||fail('joint '+name+' sits on '+part+', which is not in parts')
+      const frame=frameOf({...gear,at:gear.at||offset((joints[gear.joint]||fail('part '+part+' hangs from '+gear.joint+', which is not a joint')).at,off)})
+      rest.at=place(frame,rest.at||O);rest.parent||=gear.joint
+      if(rest.spin)rest.spin={...rest.spin,axis:direct(frame,rest.spin.axis)}
+    }
+    if(joints[name]&&(off||rest.at))fail('joint '+name+' is placed by frame, not by off or at')
     if(joints[name])extend(joints[name],rest)
     else joints[name]={...rest,at:rest.at||offset((joints[rest.parent]||fail('joint '+name+' needs a parent')).at,off||O)}
   }
@@ -197,10 +218,11 @@ export function biped(spec){
   for(const name of REGIONS)for(const side of sided(name)){
     const id=name+(side&&'.'+side)
     if(without.includes(id))continue
-    const inner=chosen(spec.bones,name,side,name==='pauldron'?null:(f,s)=>{kestrel[name](f.only('bone'),s);if(name==='waist'&&longer>.05)spine(f,longer/girth('waist'))}),outer=chosen(spec.armour,name,side,null)
+    const inner=chosen(spec.bones,name,side,name==='pauldron'?null:(f,s)=>{body[name](f.only('bone'),s);if(name==='waist'&&longer>.05)spine(f,longer/girth('waist'))}),outer=chosen(spec.armour,name,side,null)
     if(!inner&&!outer)continue
     parts[id]=region(name,side)
-    art[id]=f=>{for(const draw of [inner,outer&&(f=>outer(f.only('armour'),side==='R'?-1:1))])draw?.(f,side==='R'?-1:1)}
+    const s=side==='R'?-1:1
+    art[id]=f=>{inner?.(f,s);outer?.(f.only('armour'),s)}
   }
   const gear=Object.entries(spec.parts||{})
   for(const [id,{off,draw,zone,hit,...rest}] of gear){
@@ -212,7 +234,8 @@ export function biped(spec){
   // Gear belongs to the zone of the limb it hangs from, unless it names its own.
   const HOME={neck:'head',shoulder:'arm',pauldron:'arm',elbow:'arm',wrist:'arm',hip:'leg',knee:'leg',kneecap:'leg',ankle:'leg'}
   function home(joint){
-    for(let n=joint;n;n=joints[n].parent){
+    // The count stops a loop of parents, which defineMech then reports.
+    for(let n=joint,left=Object.keys(joints).length;n&&left--;n=joints[n]?.parent){
       const [name,side]=n.split('.')
       if(HOME[name]&&(side||name==='neck'))return HOME[name]+(side||'')
     }
@@ -224,35 +247,41 @@ export function biped(spec){
     head:{hp:110,sheds:true,lost:{turn:.75}},
     ...both(side=>({['arm'+side]:{hp:190,sheds:!fixed(side)},['leg'+side]:{hp:210,lost:{speed:.55,turn:.7,jump:false}}}))
   }
-  for(const [name,z] of Object.entries(spec.zones||{}))zones[name]={...zones[name],...z}
+  const standard=Object.keys(zones)
+  for(const [name,z] of Object.entries(spec.zones||{})){
+    const usual=zones[name]
+    zones[name]={...usual,...z,armor:{...usual?.armor,...z.armor},lost:{...usual?.lost,...z.lost}}
+  }
   const own=Object.fromEntries(Object.keys(zones).map(name=>[name,[]])),hit=[]
   for(const id of Object.keys(parts)){
     const p=spec.parts?.[id],[name,side]=id.split('.'),zone=p?.zone||home(parts[id].joint)
     if(!own[zone])fail('part '+id+' is in zone '+zone+', which is not defined')
     own[zone].push(id)
-    for(const v of (p?p.hit:pick(spec.hit?.[name],side)||VOLUMES[name])||[])hit.push({zone,part:id,...v,r:v.r&&v.r*(parts[id].girth||1)})
+    for(const v of (p?p.hit:pick(spec.hit?.[name],side)||VOLUMES[name])||[])hit.push({zone,part:id,...v,r:v.r&&v.r*(p?Math.max(...p.scale||[1]):parts[id].girth)})
   }
   const mounts={heading:{part:'chest',at:[0,8,0]},...spec.mounts}
   for(const [name,z] of Object.entries(zones)){
     z.parts??=own[name]
     z.weapons??=Object.entries(spec.weapons||{}).filter(([,w])=>w.mount&&[].concat(w.mount).every(m=>z.parts.includes(mounts[m]?.part))).map(([id])=>id)
+    if(!z.parts.length&&!standard.includes(name))fail('zone '+name+' has no parts. Name it in the zone of a part')
     if(!z.parts.length)delete zones[name]
   }
 
   const root=Math.sqrt(legs),reach=Math.max(mean('shoulder',0)/S.shoulder[0],mean('ankle',0)/S.ankle[0])
-  const {gait,trail,...chassis}=spec.chassis||{}
+  const {gait,trail,jump,walk=4.72,hover=.47,...chassis}=spec.chassis||{},glide=Math.min(1,hover/.47)
   return defineMech({
     ...spec,joints,parts,mounts,zones,hit,finishes:{...spec.glow&&glowing(spec.glow),...spec.finishes},
     lamp:spec.lamp||{at:offset(frames.L.neck,[0,.284,1.1]),color:spec.glow||0xff0923,power:.065},
     build(f){for(const [id,draw] of Object.entries(art))draw(f.part(id))},
     chassis:{
-      radius:2.9*reach,mass:1,walk:4.72,boost:17.6,strafe:.72,boostStrafe:.97,full:3.2,turn:PI/2.25,hover:.47,
-      jump:{speed:10.5,windup:.155},...chassis,
+      radius:2.9*reach,mass:1,walk,boost:17.6,strafe:.72,boostStrafe:.97,full:3.2/4.72*walk,turn:PI/2.25,hover,
+      grip:11,accel:9,boostAccel:8.4,gravity:18,jump:jump===null?null:{speed:10.5,windup:.155,...jump},...chassis,
       legs:['R','L'].map(side=>{
         const s=side==='L'?1:-1,{tilt,...slide}=trail?.[side]||{}
         return {id:side,joints:['hip','knee','ankle'].map(j=>j+'.'+side),sole:[0,-frames[side].ankle[1],.32*girth('foot',side)],
-          trail:{...sum({x:{boost:-.178*s,fly:-.105*s},y:{fly:s>0?.885:.492},z:{boost:.808*s,fly:.594*s-.34,thrust:-.413}},slide),
-            tilt:blend([s>0?{air:-.065}:{air:.388,boost:.102},1],[tilt||{},1])}}
+          // The feet spread fore and aft in the air and on thrusters. A mech that runs keeps them under it.
+          trail:{...sum({x:{boost:-.178*s*glide,fly:-.105*s},y:{fly:s>0?.885:.492},z:{boost:.808*s*glide,fly:.594*s-.34,thrust:-.413*glide}},slide),
+            tilt:blend([s>0?{air:-.065}:{air:.388,boost:.102*glide},1/girth('foot',side)],[tilt||{},1])}}
       }),
       // Step timing in seconds, and lift and slack in metres, tuned on Kestrel. toe is the pitch of the swinging foot.
       gait:{lead:.48,toe:.125,time:.394*root,settle:.283*root,lift:.115*legs,arch:.59*legs,reach:.59/legs,slack:.075*legs,stance:2.35*mean('ankle',0)/S.ankle[0],glide:1.9,...gait}
