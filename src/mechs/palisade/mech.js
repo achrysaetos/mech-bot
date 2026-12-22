@@ -8,15 +8,15 @@ import {autocannon, flak, pintle, FLAK, MUZZLE} from './guns.js'
 
 const frame={
   hip:[1.65,5.05,-.2],knee:[2.15,3.2,.8],ankle:[2.55,.9,-.2],waist:[0,5.05,-.2],chest:[0,5.95,0],neck:[0,8.24,.42],
-  shoulder:[3.25,7.95,-.1],elbow:{L:[3.95,6.2,-.3],R:[3.9,6.25,-.35]},wrist:{L:[4.2,4.8,1.3],R:[3.95,5.05,1.35]}
+  shoulder:[3.25,7.95,-.1],elbow:{L:[3.95,6.2,-.3],R:[3.9,6.25,-.35]},wrist:{L:[4.05,5.0,1.4],R:[3.95,5.05,1.35]}
 }
 const less=(a,b)=>a.map((n,i)=>n-b[i])
 // The shield stands in front of the wrist and always faces the way the chest does.
-const wrist=frame.wrist.L,held=[4.6,4.25,2.3],turned=.2
+const wrist=frame.wrist.L,held=[4.35,4.6,2.4],turned=.2
 const grip=(([x,y,z])=>[x*Math.cos(turned)-z*Math.sin(turned),y,x*Math.sin(turned)+z*Math.cos(turned)])(less(wrist,held))
 // The cannon lies along the line from the elbow to the wrist.
 const elbow=[-frame.elbow.R[0],...frame.elbow.R.slice(1)],[,dy,dz]=less(frame.wrist.R,frame.elbow.R)
-const stance=.36
+const stance=.45
 const flakAt=[-2.0,9.78,-1.3]
 
 export default biped({
@@ -35,7 +35,7 @@ export default biped({
     flak:{parent:'chest',at:flakAt,aim:{mount:'flakA',yaw:[-.6,1.2],pitch:[-.2,1.2],rate:3}}
   },
   parts:{
-    ...Object.fromEntries([['L',1],['R',-1]].map(([side,s])=>['skirt.'+side,{joint:'skirt.'+side,mirror:s<0,draw:skirt,hit:[{box:[[.35,-.35,0],[2.1,1.5,3]]}]}])),
+    ...Object.fromEntries([['L',1],['R',-1]].map(([side,s])=>['skirt.'+side,{joint:'skirt.'+side,mirror:s<0,draw:f=>skirt(f,s),hit:[{box:[[.35,-.35,0],[2.1,1.5,3]]}]}])),
     cannon:{joint:'elbow.R',at:elbow,turn:[Math.asin(-dy/Math.hypot(dy,dz)),0,0],mirror:true,draw:f=>autocannon(f,-1),hit:[{box:[[0,-.4,.8],[1.7,2.4,3.6]]},{capsule:[[0,0,2.6],[0,0,6]],r:.36}]},
     shield:{joint:'shield',at:held,turn:[0,turned,0],zone:'shield',draw:f=>{shield(f);hinge(f,grip)},hit:[{box:[[0,-.2,-.1],[3.5,5.6,.8]]}]},
     pintle:{joint:'chest',at:flakAt,draw:pintle,hit:[]},
