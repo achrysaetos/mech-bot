@@ -207,7 +207,7 @@ joints:{
 | `mass`, `radius` | 1, 2.9 | Weight, and footprint for collisions in metres. The radius grows with the width |
 | `jump`, `gravity` | `{speed:10.5,windup:.155}`, 18 | `jump:null` for a mech that stays down |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
-| `gait` | scaled to the legs | Step timing. The fields are listed in [blueprint.js](../mech/blueprint.js) |
+| `gait` | scaled to the legs | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
 | `trail` | | Extra foot motion by side: `{R:{y:{'raise.kick':1.5},z:{'strike.kick':2},tilt:{...}}}` makes a kick |
 
 ## Health

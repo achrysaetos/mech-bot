@@ -1,6 +1,5 @@
 import {Vector3, Quaternion, Euler, MathUtils} from 'three'
 import {Legs} from './legs.js'
-import {loopAt} from './belt.js'
 
 const {clamp,damp,smoothstep}=MathUtils
 const vector=(...v)=>new Vector3(...v),PI=Math.PI,Y=vector(0,1,0)
@@ -26,7 +25,6 @@ export const SKID=9
 //   joints[name]    {p,q} of each joint in the model frame, which sits at pos and faces yaw
 //   cues            recoil., strike. and raise.<weapon> levels, written by the battle
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
-//   holds           true while the weapons cannot fire. A custom mover may set it
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   constructor(mech,{limit=LIMIT}={}){
@@ -34,11 +32,10 @@ export class Drive{
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
-    const {kind,mover:Mover}=mech.chassis
-    this.mover=kind==='legs'?new Legs(this):kind==='custom'?new Mover(this):null
-    this.legs=this.mover?.legs||[]
-    // Joints the mover places itself, and every joint that hangs from one of those.
-    const {lead=[],driven=[]}=this.mover||{},own=this.own=new Set([...lead,...driven]),below=new Set(driven)
+    this.gait=mech.chassis.legs?new Legs(this):null
+    this.legs=this.gait?.legs||[]
+    // The gait places the leg joints. Whatever hangs from one of those comes after it.
+    const own=this.own=new Set(this.legs.flatMap(l=>l.spec.joints)),below=new Set(own)
     for(const n of mech.order){
       const {parent,follow,look}=mech.joints[n]
       if(below.has(parent)||below.has(follow?.joint)||below.has(look)||below.has(mech.joints[look]?.parent))below.add(n)
@@ -50,12 +47,10 @@ export class Drive{
     const {mech}=this
     Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),push:vector(),yaw,angular:0,move:0,
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,phase:0,prelaunch:0,latched:false,
-      forward:0,strafe:0,surge:0,slew:0,rollL:0,rollR:0,aiming:0,down:0,wall:false,steps:0,landed:[],
-      fuel:1,perched:false,holds:false,
+      forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
     for(const a of this.aimed)a.yaw=a.pitch=0
-    if(mech.chassis.cruise){this.altitude=mech.chassis.cruise;this.fly=1}
-    this.mover?.reset()
+    this.gait?.reset()
     this.pose()
   }
   step(input,dt=TIMESTEP){
@@ -68,7 +63,6 @@ export class Drive{
     const fw=input.forward||(input.boost&&!side?1:0)
     this.angular=damp(this.angular,turn*c.turn*limp.turn,c.grip,dt)
     this.yaw+=this.angular*dt
-    if(c.kind==='rolling')forward(this.vel,this.angular*dt)   // wheels carry their speed round a turn
     this.boost=damp(this.boost,input.boost?1:0,input.boost?9:7,dt)
     const speed=mix(c.walk,c.boost,this.boost)*limp.speed
     const v=forward(vector(side*mix(c.strafe,c.boostStrafe,this.boost),0,fw),this.yaw).multiplyScalar(speed/Math.max(1,Math.hypot(fw,side)))
@@ -91,16 +85,7 @@ export class Drive{
     }
     this.load=this.prelaunch?Math.sin((1-this.prelaunch/jump.windup)*PI*.5):damp(this.load,0,22,dt)
     this.impact=damp(this.impact,0,8.5,dt)
-    if(c.cruise&&!limp.fallen){
-      // Fliers hold their cruising height. Jump climbs above it.
-      if(c.flight){
-        this.fuel=clamp(this.fuel+(!this.perched?-dt/c.flight.time:this.altitude?0:dt/c.flight.rest),0,1)
-        this.holds=this.perched=this.perched?this.fuel<1:this.fuel===0
-      }
-      const was=this.altitude,height=this.perched?-1.5:c.cruise+(input.jump&&limp.jump?c.climb:0)
-      this.vy=damp(this.vy,1.6*(height-was),8,dt);this.altitude+=this.vy*dt
-      if(this.altitude<=0){this.altitude=this.vy=0;if(was>0)this.impact=1}
-    }else if(this.vy!==0||this.altitude>0){
+    if(this.vy!==0||this.altitude>0){
       this.altitude+=this.vy*dt-c.gravity*.5*dt*dt;this.vy-=c.gravity*dt
       if(this.altitude<=0){this.altitude=this.vy=0;this.impact=1}
     }
@@ -112,17 +97,13 @@ export class Drive{
     this.strafe+=clamp((c.strafe?clamp(now.x/(c.walk*c.strafe),-1,1):0)-this.strafe,-18*dt,18*dt)
     this.surge=damp(this.surge,clamp((now.z-before.z)/dt/(c.walk*c.accel),-1,1),8,dt)
     this.slew=damp(this.slew,clamp((now.x-before.x)/dt/(c.walk*c.accel),-1,1),8,dt)
-    const rate=this.vel.length()+Math.abs(this.angular)*(this.mover?.stance||c.radius)*.953
-    if(c.track){
-      this.rollL+=(now.z-this.angular*c.track/2)*dt
-      this.rollR+=(now.z+this.angular*c.track/2)*dt
-    }
+    const rate=this.vel.length()+Math.abs(this.angular)*(c.gait?.stance||c.radius)*.953
     // Feet leave the ground in the air, on thrusters and when shoved. They land again once the
     // stride has faded and the speed is one the gait can follow.
     const skate=c.hover>0&&(this.boost>.135||this.vel.length()>(c.gait?.glide??Infinity)*c.walk)
-    const free=this.mover&&!c.cruise&&(this.altitude>.017||skate||this.push.length()>1||this.mover.gliding&&this.move>.1)
+    const free=this.gait&&(this.altitude>.017||skate||this.push.length()>1||this.gait.gliding&&this.move>.1)
     this.move=damp(this.move,free?0:clamp(rate/c.full,0,1),9,dt)
-    this.mover?.step(dt,free,input)
+    this.gait?.step(dt,free)
   }
   // Turn the aimed joints until their mount points at a world position. The error is measured
   // on the last solved pose, so recoil, lean and joints further along the arm are included.
@@ -155,21 +136,18 @@ export class Drive{
   }
   signals(){
     const {phase,move,fly,boost,forward:fw,impact,altitude,mech}=this
-    const legged=this.mover?1:0
-    const swing=Math.cos(phase)*move*legged,pace=swing*fw
+    const swing=Math.cos(phase)*move,pace=swing*fw
     const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),lift:altitude+boost*mech.chassis.hover,
       forward:fw,strafe:this.strafe,steer:this.angular,bank:this.angular*fw,surge:this.surge,slew:this.slew,
-      stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move*legged,sway:Math.sin(phase)*move*legged,
+      stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),
-      jet:this.jet,rollL:this.rollL,rollR:this.rollR,aiming:this.aiming,down:this.down,...this.cues}
-    this.mover?.signals?.(s)
+      jet:this.jet,aiming:this.aiming,down:this.down,...this.cues}
     for(const [name,read] of Object.entries(mech.signals))s[name]=read(s,this)
     return s
   }
   // Where a joint sits: its parent's pose and its own move table.
   seat(j,s,out){
-    if(j.path){const [y,z]=loopAt(j.path.loop,j.path.start+s[j.path.signal]);out.set(j.at[0],y,z)}
-    else out.fromArray(j.at)
+    out.fromArray(j.at)
     for(const [axis,signal,gain] of j.move)out.setComponent(axis,out.getComponent(axis)+gain*(s[signal]??0))
     if(!j.parent)return out
     const parent=this.joints[j.parent]
@@ -186,20 +164,16 @@ export class Drive{
       out.q.setFromUnitVectors(from,to).multiply(parent.q)
       return
     }
-    if(j.path)quat(loopAt(j.path.loop,j.path.start+s[j.path.signal])[2]-j.path.tilt,0,0,out.q)
-    else{
-      const sum=[0,0,0],offset=this.offsets[name]
-      for(const [axis,signal,gain] of j.turn)sum[axis]+=gain*(s[signal]??0)
-      quat(...sum,out.q)
-      if(offset)out.q.premultiply(quat(offset.pitch,offset.yaw,0,spare))
-    }
+    const sum=[0,0,0],offset=this.offsets[name]
+    for(const [axis,signal,gain] of j.turn)sum[axis]+=gain*(s[signal]??0)
+    quat(...sum,out.q)
+    if(offset)out.q.premultiply(quat(offset.pitch,offset.yaw,0,spare))
     if(parent)out.q.premultiply(parent.q)
   }
   pose(){
     const s=this.signals()
-    this.mover?.before?.(s)
     for(const n of this.early)this.solve(n,s)
-    this.mover?.pose(s)
+    this.gait?.pose(s)
     for(const n of this.late)this.solve(n,s)
   }
   // World position of a point that is given in the rest pose and rides on a joint.

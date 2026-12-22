@@ -11,7 +11,7 @@ const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',heigh
   mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,
   zones:{core:{hp:1000,vital:true},...o.zones},
   hit:[{zone:'core',part:'hull',box:[[0,3,0],[4,6,4]]},...o.hit||[]],
-  chassis:{kind:'hover',radius:2,walk:6,boost:18,strafe:1,...o.chassis}})
+  chassis:{radius:2,walk:6,boost:18,strafe:1,...o.chassis}})
 const shell={kind:'shell',slot:'primary',mount:'gun',damage:50,cooldown:1,speed:100,range:100}
 const beam={kind:'beam',slot:'primary',mount:'gun',damage:50,cooldown:1,range:100}
 const melee={kind:'melee',slot:'primary',mount:'gun',damage:50,cooldown:1,windup:.3,active:.1,reach:6}
@@ -67,9 +67,9 @@ const tests={
     const {of}=fight(block({weapons:{w:{...shell,burst:3,gap:.1,cooldown:.5}}}),target,{ticks:130})
     assert.deepEqual(of('fire').map(e=>e.tick),[0,12,24,84,96,108])
   },
-  'a mine deals its damage to walkers only and spares its owner'(){
+  'a mine deals its damage on the ground only and spares its owner'(){
     const mech=block({weapons:{w:{kind:'mine',slot:'primary',mount:'gun',damage:80,cooldown:9,trigger:3,life:5}}})
-    const walk=fight(mech,target,{far:3.9,ticks:300}),fly=fight(mech,block({chassis:{cruise:9}}),{far:3.9,ticks:700})
+    const walk=fight(mech,target,{far:3.9,ticks:300}),fly=fight(mech,target,{far:3.9,ticks:700,each:b=>{b.fighters[1].drive.altitude=9}})
     assert.deepEqual(walk.of('hit').map(e=>[e.who,e.damage]),[[1,80]]);assert.equal(walk.of('hit')[0].field,walk.of('field')[0].field)
     assert.equal(fly.of('hit').length,0);assert.equal(fly.of('fade').length,1)
   },
@@ -104,12 +104,6 @@ const tests={
     const some=fight(block({weapons:{w:{...shell,cooldown:.1,leaves:{...leaves[1],chance:.3}}}}),target,{ticks:1200,toughness:99})
     assert.ok(some.of('field').length>.15*some.of('fire').length&&some.of('field').length<.45*some.of('fire').length)
   },
-  'a flier that tires lands, holds fire and takes off again'(){
-    const mech=block({weapons:{w:{...shell,cooldown:.2}},chassis:{cruise:8,flight:{time:3,rest:3}}}),down=[]
-    const {of}=fight(mech,target,{ticks:1200,each:({fighters:[{drive}]},i)=>{if(!drive.altitude)down.push(i)}})
-    assert.ok(down[0]>360&&Math.abs(down.length-360)<4,down.length+' ticks from '+down[0])
-    assert.ok(of('fire').some(e=>e.tick<down[0])&&of('fire').some(e=>e.tick>down.at(-1))&&!of('fire').some(e=>down.includes(e.tick)))
-  },
   'a gun with a wind-up shows it and then fires'(){
     const mech=block({weapons:{w:{...beam,windup:.5,recover:.25}}}),raised=[]
     const {of}=fight(mech,target,{ticks:110,each:b=>raised.push(b.fighters[0].drive.cues['raise.w'])})
@@ -138,7 +132,7 @@ const tests={
     assert.ok(Math.abs(battle.fighters[1].drive.pos.z-24)<.3);assert.ok(reach<.001)
   },
   'a fast blade does not skip a thin target'(){
-    const pole=defineMech({...block({id:'pole'}),id:'pole',name:'Pole',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'}},mounts:{},weapons:{},jets:[],signals:{},zones:{core:{hp:9,vital:true}},hit:[{zone:'core',part:'hull',capsule:[[0,0,0],[0,6,0]],r:.15}],chassis:{kind:'hover',radius:.3,walk:1}})
+    const pole=defineMech({...block({id:'pole'}),id:'pole',name:'Pole',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'}},mounts:{},weapons:{},jets:[],signals:{},zones:{core:{hp:9,vital:true}},hit:[{zone:'core',part:'hull',capsule:[[0,0,0],[0,6,0]],r:.15}],chassis:{radius:.3,walk:1}})
     for(let k=0;k<20;k++){
       const mech=block({joints:{arm:{at:[0,3,0],parent:'base',turn:{y:{'strike.w':1.5}}}},parts:{arm:{joint:'arm'}},mounts:{gun:{part:'arm',at:[0,0,2]}},weapons:{w:{...melee,reach:7}}})
       const battle=new Battle({fighters:[{mech},{mech:pole,at:[Math.sin(k*.09-.9)*7,Math.cos(k*.09-.9)*7]}]}),events=[]

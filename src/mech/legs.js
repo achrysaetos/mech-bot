@@ -1,40 +1,26 @@
-import {Vector3, Quaternion, Matrix4, MathUtils} from 'three'
+import {Vector3, Quaternion, MathUtils} from 'three'
 import {quat, forward, wrap} from './drive.js'
 
 const {clamp,damp}=MathUtils
 const vector=(...v)=>new Vector3(...v),PI=Math.PI
 
-// A leg as numbers: hip, knee and ankle, with an optional hock between knee and ankle. The rest
-// pose sets the link lengths. `bend` in the blueprint, or the rest pose, sets where the knee points.
-export function limb(mech,spec){
-  const rest=spec.joints.map(n=>vector(...mech.joints[n].at))
-  const [h,k]=rest,a=rest.at(-1),end=rest[2]
-  const upper=k.clone().sub(h),lower=end.clone().sub(k),axis=end.clone().sub(h).normalize(),bend=vector(...spec.bend)
-  return {id:spec.id,spec,s:Math.sign(a.x),h,k,a,end,hock:rest.length===4,l1:upper.length(),l2:lower.length(),
-    bend,normal:axis.cross(bend),upper:upper.normalize(),lower:lower.normalize(),
-    home:a.clone().setY(0),sole:vector(),footYaw:0,ankle:vector(),hip:vector(),goal:vector(),contact:vector(),
-    footQ:new Quaternion(),shankQ:new Quaternion(),pitch:0,turn:0,error:0}
+// A leg as numbers. The rest pose sets the length of the thigh and the shin, and where the knee points.
+function limb(mech,spec){
+  const [h,k,a]=spec.joints.map(n=>vector(...mech.joints[n].at)),upper=k.clone().sub(h),lower=a.clone().sub(k)
+  const line=a.clone().sub(h).normalize(),bend=upper.clone().addScaledVector(line,-upper.dot(line)).normalize()
+  return {id:spec.id,spec,s:Math.sign(a.x),k,a,l1:upper.length(),l2:lower.length(),bend,upper:upper.normalize(),lower:lower.normalize(),
+    home:a.clone().setY(0),sole:vector(),footYaw:0,ankle:vector(),hip:vector(),contact:vector(),footQ:new Quaternion(),pitch:0,turn:0,error:0}
 }
-const frame=new Matrix4(),third=vector()
-const basis=(along,pin)=>{
-  const normal=pin.clone().addScaledVector(along,-along.dot(pin)).normalize()
-  return new Quaternion().setFromRotationMatrix(frame.makeBasis(along,normal,third.crossVectors(along,normal)))
-}
-// Turn a bone so that it lies along `now` and its hinge pin lies along `normal`.
-const hinged=(rest,restNormal,now,normal)=>basis(now,normal).multiply(basis(rest,restNormal).invert())
 // The knee follows this fraction of the foot's turn.
-const TWIST=.34,poleOf=l=>forward(l.bend.clone(),l.turn*TWIST)
+const TWIST=.34
 const gain=(rows,s,axis)=>rows.reduce((sum,[i,signal,k])=>i===axis?sum+k*(s[signal]??0):sum,0)
 
-// Planted feet that step in groups. Works for any number of legs.
+// Planted feet that step in turn.
 export class Legs{
   constructor(drive){
     const {mech}=drive,{gait}=mech.chassis
     this.drive=drive;this.gait=gait
     this.legs=mech.chassis.legs.map(spec=>limb(mech,spec))
-    this.groups=gait.groups.map(ids=>ids.map(id=>this.legs.find(l=>l.id===id)))
-    this.stance=gait.stance||Math.max(...this.legs.map(l=>l.home.length()))
-    this.driven=this.legs.flatMap(l=>l.spec.joints)
   }
   reset(){
     this.active=null;this.next=0;this.gliding=false
@@ -67,13 +53,13 @@ export class Legs{
     if(this.gliding)for(const l of this.legs){l.sole.copy(this.anchor(l));l.footYaw=yaw;l.pitch=0}
     this.gliding=false
     if(!this.active){
-      const errors=this.groups.map(group=>Math.max(...group.map(l=>l.sole.distanceTo(this.anchor(l))+.33*Math.abs(wrap(yaw-l.footYaw)))))
-      const moving=drive.vel.length()+Math.abs(drive.angular)*this.stance>.31
+      const errors=this.legs.map(l=>l.sole.distanceTo(this.anchor(l))+.33*Math.abs(wrap(yaw-l.footYaw)))
+      const moving=drive.vel.length()+Math.abs(drive.angular)*gait.stance>.31
       const worst=Math.max(...errors)
       if(moving||worst>gait.slack){
         const id=moving?this.next:errors.lastIndexOf(worst)
-        this.active={id,elapsed:0,duration:moving?gait.time*this.hurry():gait.settle,from:this.groups[id].map(l=>({sole:l.sole.clone(),yaw:l.footYaw}))}
-        this.next=(id+1)%this.groups.length
+        this.active={id,elapsed:0,duration:moving?gait.time*this.hurry():gait.settle,from:this.legs[id].sole.clone(),yaw:this.legs[id].footYaw}
+        this.next=(id+1)%this.legs.length
       }
     }
     const a=this.active
@@ -81,22 +67,19 @@ export class Legs{
     a.elapsed+=dt
     const t=Math.min(1,a.elapsed/a.duration)
     const easing=t*t*(3-2*t),lift=Math.sin(t*PI)**2
-    const horizon=(1-t+gait.lead)*a.duration
-    this.groups[a.id].forEach((l,i)=>{
-      const from=a.from[i]
-      // Forecast the touchdown, reducing lead while decelerating.
-      const goal=this.anchor(l,horizon)
-      const stride=Math.min(1,from.sole.distanceTo(goal)*gait.reach)
-      l.sole.lerpVectors(from.sole,goal,easing)
-      l.sole.y=(gait.lift+gait.arch*stride)*lift
-      l.footYaw=from.yaw+wrap(yaw+drive.angular*horizon-from.yaw)*easing
-      l.pitch=lift*(gait.toe*Math.cos(t*PI)+.033)*stride*drive.forward
-      if(t===1){l.sole.y=0;l.pitch=0}
-    })
-    drive.phase=2*PI/this.groups.length*(t+a.id)
+    const horizon=(1-t+gait.lead)*a.duration,l=this.legs[a.id]
+    // Forecast the touchdown, reducing lead while decelerating.
+    const goal=this.anchor(l,horizon)
+    const stride=Math.min(1,a.from.distanceTo(goal)*gait.reach)
+    l.sole.lerpVectors(a.from,goal,easing)
+    l.sole.y=(gait.lift+gait.arch*stride)*lift
+    l.footYaw=a.yaw+wrap(yaw+drive.angular*horizon-a.yaw)*easing
+    l.pitch=lift*(gait.toe*Math.cos(t*PI)+.033)*stride*drive.forward
+    drive.phase=PI*(t+a.id)
     if(t===1){
+      l.sole.y=0;l.pitch=0
       this.active=null;drive.steps++
-      drive.landed=this.groups[a.id].map(l=>({id:l.id,at:l.sole}))
+      drive.landed=[{id:l.id,at:l.sole}]
     }
   }
   // Place the feet, lower the body until every leg can reach, then solve the links.
@@ -112,48 +95,26 @@ export class Legs{
       drive.solve(hip,s)
       l.hip.copy(joints[hip].p)
       quat(l.pitch+gain(tilt,s,0),l.turn,0,l.footQ)
-      l.hock?l.goal.copy(this.hock(l)):l.goal.copy(l.ankle)
-      const level=(l.goal.x-l.hip.x)**2+(l.goal.z-l.hip.z)**2
-      drop=Math.min(drop,l.goal.y+Math.sqrt(Math.max(.01,(l.l1+l.l2-.004)**2-level))-l.hip.y)
+      const level=(l.ankle.x-l.hip.x)**2+(l.ankle.z-l.hip.z)**2
+      drop=Math.min(drop,l.ankle.y+Math.sqrt(Math.max(.01,(l.l1+l.l2-.004)**2-level))-l.hip.y)
     }
     for(const n of early)joints[n].p.y+=drop
-    for(const l of this.legs){l.hip.y+=drop;bendLimb(drive,l)}
-  }
-  // The shank above the foot leans further over as the leg folds. It stays in the plane of the
-  // thigh and the shin, so that the hock hinges and the ankle takes the turn of the foot.
-  hock(l){
-    const fold=clamp(1-l.ankle.distanceTo(l.hip)/l.a.distanceTo(l.h),-.2,.5)
-    quat(l.pitch*.6+Math.sign(l.end.z-l.a.z)*fold*1.3,l.turn*TWIST,0,l.shankQ)
-    const rest=l.end.clone().sub(l.a),now=rest.clone().applyQuaternion(l.shankQ)
-    const normal=l.ankle.clone().sub(l.hip).cross(poleOf(l)).normalize(),length=rest.length()
-    now.addScaledVector(normal,rest.dot(l.normal)-now.dot(normal)).setLength(length)
-    l.shankQ.copy(hinged(rest.clone().normalize(),l.normal,now.clone().normalize(),normal))
-    return now.add(l.ankle)
+    for(const l of this.legs){l.hip.y+=drop;bend(drive,l)}
   }
 }
-// Bend one leg from l.hip to l.goal and write its joints. The caller sets hip, goal, ankle, footQ
-// and turn, and shankQ for a leg with a hock. A custom mover can call this directly.
-export function bendLimb({joints},l){
-  const {hip,goal,l1,l2,upper,lower}=l,names=l.spec.joints
-  const line=goal.clone().sub(hip),distance=line.length()
+// Bend one leg from l.hip to l.ankle and write its joints.
+function bend({joints},l){
+  const {hip,ankle,l1,l2,upper,lower}=l,[h,k,a]=l.spec.joints.map(n=>joints[n])
+  const line=ankle.clone().sub(hip),distance=line.length()
   line.normalize()
-  const pole=poleOf(l)
+  const pole=forward(l.bend.clone(),l.turn*TWIST)
   pole.addScaledVector(line,-pole.dot(line)).normalize()
   const along=clamp((l1*l1-l2*l2+distance*distance)/(2*distance),-l1,l1)
   const rise=Math.sqrt(Math.max(0,l1*l1-along*along))
   const knee=hip.clone().addScaledVector(line,along).addScaledVector(pole,rise)
-  const down=knee.clone().sub(hip).normalize(),on=goal.clone().sub(knee).normalize()
-  let thigh,shin
-  if(l.spec.hinge){
-    const normal=line.cross(pole)
-    thigh=hinged(upper,l.normal,down,normal);shin=hinged(lower,l.normal,on,normal)
-  }else{
-    thigh=new Quaternion().setFromUnitVectors(upper,down);shin=new Quaternion().setFromUnitVectors(lower,on)
-  }
-  joints[names[0]].p.copy(hip);joints[names[0]].q.copy(thigh)
-  joints[names[1]].p.copy(l.k).sub(l.end).applyQuaternion(shin).add(goal);joints[names[1]].q.copy(shin)
-  if(l.hock){joints[names[2]].p.copy(goal);joints[names[2]].q.copy(l.shankQ)}
-  joints[names.at(-1)].p.copy(l.ankle);joints[names.at(-1)].q.copy(l.footQ)
-  l.contact.fromArray(l.spec.sole).applyQuaternion(l.footQ).add(l.ankle)
-  l.error=Math.abs(knee.distanceTo(goal)-l2)
+  h.p.copy(hip);h.q.setFromUnitVectors(upper,knee.clone().sub(hip).normalize())
+  k.q.setFromUnitVectors(lower,ankle.clone().sub(knee).normalize());k.p.copy(l.k).sub(l.a).applyQuaternion(k.q).add(ankle)
+  a.p.copy(ankle);a.q.copy(l.footQ)
+  l.contact.fromArray(l.spec.sole).applyQuaternion(l.footQ).add(ankle)
+  l.error=Math.abs(knee.distanceTo(ankle)-l2)
 }

@@ -48,10 +48,10 @@ export function drill(mech,shell,{every=4}={}){
         last[i]=planted?now:null
       })
       if(j%every)continue
-      for(const {name,at,parent,move,path} of Object.values(mech.joints)){
+      for(const {name,at,parent,move} of Object.values(mech.joints)){
         const here=drive.joints[name].p
         assert.ok(Number.isFinite(here.x+here.y+here.z+drive.joints[name].q.w),mech.id+': joint '+name+' has no position')
-        if(!parent||move.length||path)continue
+        if(!parent||move.length)continue
         const up=drive.joints[parent]
         v.fromArray(at).sub(new Vector3(...mech.joints[parent].at)).applyQuaternion(up.q).add(up.p)
         gaps[name]=Math.max(gaps[name]||0,v.distanceTo(here))
