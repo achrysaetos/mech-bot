@@ -14,7 +14,7 @@ export function chest(f,s){
     pec.panel('armor',[[-.44,-.5],[-.44,.18],[-.26,.36],[.24,.36],[.24,.04],[.02,-.2],[.02,-.42],[-.22,-.68]],-.05,.036,.022,.027,.01)
     pec.grille([-.2,.08,.036],.3,.36,4,'mid',.05)
     pec.hub([.62,.24,0],.14,'mid',5)
-    pec.warning([.46,-.06,0],1.2)
+    pec.at([.46,-.06,0]).flip(k).warning(O,1.2)
     pin(pec,[[-.36,-.5],[-.36,.24],[.16,.28]],.036,.02)
     pin(pec,[[.98,.4],[1.08,.1],[.62,-.16]],0,.026)
     // The strap from the collar to the shoulder overlaps the breast plate.

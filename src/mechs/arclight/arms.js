@@ -24,7 +24,7 @@ export function pauldron(f,s){
   slab(top,'armor',[[-.34,-.34],[-.34,.24],[-.2,.38],[.2,.38],[.34,.24],[.34,-.34]],{t:.16,c:.05});top.grille([0,0,0],.4,.42,4,'mid',.05)
   const edge=toward(drum,[.75,.65])
   drum.rivets(f,edge,-.36,[.15,.85],.026).rivets(f,edge,.18,[.15,.85],.026)
-  drum.on(f,edge,-.1).warning(O,1.3,'ceramic')
+  drum.on(f,edge,-.1).flip(s).warning(O,1.3,'ceramic')
   f.face([.3,.16,-1.42],'z',-1).hub(O,.42,'mid',8)
   // Trunnion on the inner side, and two plates that hang over the upper arm.
   f.disk('frame',[-.42,0,0],'x',.46,.5,.03,32);f.disk('copper',[-.65,0,0],'x',.42,.1,.014,32)
