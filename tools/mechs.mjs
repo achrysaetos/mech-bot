@@ -1,8 +1,8 @@
 import {readdirSync, existsSync} from 'node:fs'
-import {pathToFileURL} from 'node:url'
+import {pathToFileURL, fileURLToPath} from 'node:url'
 import {resolve, basename} from 'node:path'
 
-const root=new URL('../',import.meta.url).pathname
+const root=fileURLToPath(new URL('../',import.meta.url))
 const folder=dir=>existsSync(root+dir)?readdirSync(root+dir,{withFileTypes:true}).filter(e=>e.isDirectory()&&existsSync(root+dir+'/'+e.name+'/mech.js')).map(e=>e.name).sort():[]
 export const mechIds=()=>folder('src/mechs')
 

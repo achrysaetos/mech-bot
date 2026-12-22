@@ -11,16 +11,19 @@ const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const params=new URLSearchParams(location.search)
 const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
-const mech=mechs.find(m=>m.id===params.get('mech'))||mechs[0]
+const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]
 const file=mech.name.trim().replace(/\W+/g,'-')
-// Framing for a mech without camera presets of its own, from the box around its geometry.
+// Framing for a mech without camera presets of its own: the box around its geometry for the whole mech,
+// and its joints for the close shots, because tall gear moves the middle of the box.
 function frames({min,max}){
   const [w,h,d]=max.map((n,i)=>n-min[i]),[x,,z]=max.map((n,i)=>(n+min[i])/2),wide=Math.hypot(w,d)
+  const [,neck,front]=mech.joints.neck.at,hip=mech.joints['hip.L'].at[1],span=mech.joints['shoulder.L'].at[0]-mech.joints['shoulder.R'].at[0],stand=mech.joints['ankle.L'].at[0]-mech.joints['ankle.R'].at[0]
   return {main:[32,16,h*1.18,[x,h*.47,z],wide*1.08],front:[0,5,h*1.17,[x,h*.48,z],w*1.1],back:[180,9,h*1.17,[x,h*.49,z],w*1.1],
-    upper:[28,15,h*.54,[x,h*.7,z],wide*.8],head:[26,15,h*.3,[x,h*.84,z],wide*.4],legs:[32,14,h*.56,[x,h*.24,z],wide*.8]}
+    upper:[28,15,1.55*(neck-hip)+1.8,[0,neck-.1*(neck-hip),front],1.6*span],head:[26,15,3.5,[0,neck+.25,front+.7],3.5],legs:[32,14,1.43*hip,[0,.55*hip,.4],1.8*stand]}
 }
 const v=a=>new T.Vector3().fromArray(a)
 async function boot(){
+  if(wanted&&wanted!==mech.id)throw Error('There is no mech '+wanted+'. Known: '+mechs.map(m=>m.id).join(', '))
   const r=new T.WebGLRenderer({canvas,alpha:true,premultipliedAlpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
   r.setClearColor(0,0)
   const gl=r.getContext(), inf=gl.getExtension('WEBGL_debug_renderer_info')
@@ -201,5 +204,6 @@ async function boot(){
 boot().catch(e=>{
   console.error(e.stack)
   const message=document.querySelector('#loading')
-  if(message)message.textContent='Unable to load the model. Open this page in a browser with WebGL 2 enabled.'
+  if(message)message.textContent='Unable to load the model. '+(/webgl/i.test(e.message)?'Open this page in a browser with WebGL 2 enabled.':e.message)
+  document.body.dataset.error=e.message
 })

@@ -205,7 +205,7 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 - `aim:{mount,yaw:[min,max],pitch:[min,max],rate}` turns the joint until that mount points at the target. Leave out an axis to lock it. `yaw:[-Math.PI,Math.PI]` is a ring without stops.
 - `follow:{joint,by}` takes an orientation part of the way between the parent and another joint. The kneecaps use it.
 - `spin:{axis:[x,y,z],by:{...}}` turns the joint round any axis, by a gain table. Use it for barrels and drums.
-- `look:'other'` keeps the joint pointing at another joint. For a ram that extends, put a joint at each end that looks at the other, `f.barrel` on one and `f.rod` on the other.
+- `look:'other'` keeps the joint pointing at another joint. For a ram that extends, put a joint at each end that looks at the other. Both halves take the two ends in the same order: `f.barrel([0,0,0],f.joint('b'),r)` on joint `a`, and `f.rod(f.joint('a'),[0,0,0],r)` on joint `b`.
 
 | Signal | Value |
 | --- | --- |

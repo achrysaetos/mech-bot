@@ -14,4 +14,11 @@ export const launch=()=>chromium.launch({
   executablePath:candidates.find(p=>p&&existsSync(p)),
   args:['--enable-gpu','--use-angle='+(process.platform==='win32'?'d3d11':'default'),'--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl']
 })
+// Open the built page and wait for a hook that it puts on window.
+export async function open(page,query,hook){
+  await page.goto(pageURL(query))
+  await page.waitForFunction(k=>window[k]||document.body.dataset.error,hook,{timeout:60000})
+  const error=await page.evaluate(()=>document.body.dataset.error)
+  if(error)throw Error(error+' (index.html is what `npm run page` last built)')
+}
 export const pageURL=(query='',file='index.html')=>pathToFileURL(process.cwd()+'/'+file).href+query

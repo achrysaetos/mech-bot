@@ -28,7 +28,7 @@ export class Wake{
     this.nozzles=mech.jets.map(j=>nozzle(j,this.flames))
     if(mech.jets.length){
       const at=mech.jets.reduce((sum,j)=>sum.add(V(...j.at)),V(0,0,0)).divideScalar(mech.jets.length)
-      this.lamp=new T.PointLight(0xff963e,0,9*this.size,2);this.flames.add(this.lamp)
+      this.lamp=new T.PointLight(0xff963e,0,9*this.size,2);this.root.add(this.lamp)
       this.lampAt=at.addScaledVector(V(...mech.jets[0].dir),1.4*this.size).toArray();this.lampJoint=mech.jets[0].joint
     }
   }
@@ -47,8 +47,10 @@ export class Wake{
       p.material.opacity=.97*Math.exp(-gap*2.47)
     })
     this.flames.visible=drive.jet>.012&&!!this.nozzles.length
+    // It stays in the scene when it is dark. A new number of lights makes three.js compile every material again.
+    if(this.lamp)this.lamp.intensity=this.flames.visible?28*drive.jet*size*size:0
     if(!this.flames.visible)return
-    this.lamp.position.copy(this.local(drive,this.lampJoint,this.lampAt));this.lamp.intensity=28*drive.jet*size*size
+    this.lamp.position.copy(this.local(drive,this.lampJoint,this.lampAt))
     const q=new T.Quaternion(),heading=new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw)
     this.nozzles.forEach((n,i)=>{
       n.group.position.copy(this.local(drive,n.joint,n.at))
