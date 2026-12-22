@@ -11,13 +11,14 @@ import {Body} from './wreck.js'
 import {director} from './director.js'
 import {player} from './player.js'
 import {hud} from './hud.js'
+import {governor} from './governor.js'
 
 const clamp=T.MathUtils.clamp,FEWEST=6
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas})
   const panel=hud({mechs,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>eye.follow(id)}})
-  const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
+  const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let place=null,fx=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,spare=0,before=null
 
   // Everyone, or a few copies while the line-up is short.
@@ -75,7 +76,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     place.update(dt,match)
   }
   function paint(){
-    const ratio=software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))
+    const ratio=software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
     const {camera}=eye
@@ -88,7 +89,10 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   function frame(now){
     request=0
     if(!running||loading)return
-    if(!paused){advance(last?clamp((now-last)/1000,0,.1):0);last=now}
+    if(!paused){
+      if(last)load.frame(now-last)
+      advance(last?clamp((now-last)/1000,0,.1):0);last=now
+    }
     paint()
     if(!paused)request=requestAnimationFrame(frame)
   }

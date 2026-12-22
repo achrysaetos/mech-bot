@@ -5,6 +5,7 @@ import {resolve} from 'node:path'
 import {Match, RULES} from '../src/arena/match.js'
 import {grounds, stations} from '../src/arena/grounds.js'
 import {clearance} from '../src/arena/paths.js'
+import {governor} from '../src/arena/governor.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const from=process.argv.find(a=>a.startsWith('--module='))?.slice(9)
@@ -12,6 +13,12 @@ const mechs=from?(await import(pathToFileURL(resolve(from)))).mechs:await Promis
 const kestrel=mechs.find(m=>m.id.endsWith('kestrel'))
 const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
 const names=['player',{skill:.35},{skill:.9}]
+
+// Frame times for a card that needs `pixels` ms for a full picture on top of `fixed` ms.
+const settle=(fixed,pixels,screen=1000/60)=>{const g=governor();for(let i=0;i<2000;i++)g.frame(Math.max(screen,fixed+pixels*g.scale**2));return g.scale}
+assert.equal(settle(4,10),1,'a fast card keeps every pixel')
+assert.ok(settle(4,24)<.9&&settle(4,24)>.6,'a slow card draws fewer pixels')
+assert.equal(settle(4,10,1000/30),1,'a 30 Hz screen keeps every pixel')
 
 for(const ground of grounds){
   const solids=new Match({entries:[{mech:kestrel},{mech:kestrel}],ground}).battle.solids
