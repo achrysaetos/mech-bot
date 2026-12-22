@@ -1,8 +1,8 @@
 // The torso and the head: a furnace on legs, with a welding mask sunk in a blast collar.
 // Drawn in Scorch's own proportions, in metres. Paired pieces are written for the left side.
-import {O, shape} from '../../mech/forge.js'
+import {O} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, oct, edges} from '../../mech/plating.js'
-import {plan, pin, hazard, port, gauge} from './trim.js'
+import {plan, pin, hazard, gauge} from './trim.js'
 
 const PI=Math.PI,Y='light',A='armor',M='mid',F='frame',D='dark',G='graphite'
 

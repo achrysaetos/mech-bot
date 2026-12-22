@@ -1,7 +1,7 @@
 // Fuel tanks, flame projector and grenade launcher, in metres. Drawn for the left side; the
 // projector hangs on the right arm as a mirror image.
 import {O, shape} from '../../mech/forge.js'
-import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
+import {Shell, slab, edges} from '../../mech/plating.js'
 import {pin, hazard, port, gauge, feedline} from './trim.js'
 import {grenade} from './armour.js'
 
