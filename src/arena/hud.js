@@ -33,7 +33,7 @@ function crown({volumes}){
 }
 const grade=health=>health>.5?'good':health>.25?'fair':'poor'
 
-export function hud({mechs,actions}){
+export function hud({mechs,stills,actions}){
   let match=null,shown=false,clean=false,paused=false,held=false,watch=null,last=null,resume=false
   let full=[],brief=[],sides=[],seats=[],order=[],ranks=[],detail=null,filed=false
   let sorted=0,labelled=0,falls=-1,ended=0,digit=0,call=null,width=0,height=0,ceiling=0,stale=true
@@ -42,7 +42,7 @@ export function hud({mechs,actions}){
   // The bar at the top right.
   const pause=el('button',{type:'button',onclick:()=>toggle()},el('span.ar-toggle',{},icon('pause'),icon('play')))
   const rack=el('div.ar-rack',{},button('.ar-new','fight','New fight (N)',()=>compose(),el('span',{},'New fight')),pause,
-    button('','hide','Hide the interface (H)',()=>veil(true)),el('i.ar-sep'),
+    button('','help','Show controls (?)',()=>document.querySelector('#help').click()),button('','hide','Hide the interface (H)',()=>veil(true)),el('i.ar-sep'),
     el('button.ar-leave',{type:'button',title:'Leave the arena',ariaLabel:'Leave the arena',onclick:actions.leave},icon('leave'),el('span',{},'Leave')))
   const title=el('span'),logo=el('div.ar-logo',{},svg('<svg viewBox="0 0 54 42" aria-hidden="true"><path d="M1 5h48L38 14H16l13 11-7 6z"/><path d="M21 17h15l-7 6z"/><path fill="var(--red)" d="M24 33 47 15l-8 16-12 6z"/></svg>'),title)
   // The clock, with the two corners of a duel beside it.
@@ -59,14 +59,13 @@ export function hud({mechs,actions}){
   const mark=bar(),lockName=el('strong'),lockFar=el('span'),sight=el('div.ar-sight',{},lockName,lockFar,mark.node),arrow=el('i.ar-arrow'),edges=[0,1,2,3].map(()=>el('i.ar-edge'))
   const lock=el('div.ar-lock',{hidden:true,'aria-hidden':'true'},...edges,arrow,sight)
   const rest=el('div.ar-paused',{},el('b.ar-heading',{},'Paused'),el('button.ar-go',{type:'button',onclick:()=>toggle()},icon('play'),el('span',{},'Continue')))
-  const setup=chooser({mechs,start:begin,closed})
-  const record=results({again:()=>begin({entries:match.entries.map(({mech,...e})=>e)}),anew:()=>{record.node.close();compose()},closed})
+  const setup=chooser({mechs,stills,start:begin,closed})
+  const record=results({stills,again:()=>begin({entries:match.entries.map(({mech,...e})=>e)}),anew:()=>{record.node.close();compose()},closed})
   const root=el('div',{id:'arenaHud'},el('div.ar-shade'),tags,lock,logo,top,reopen,rack,table,feed,panel,stage,rest,
     button('.ar-restore','restore','Show the interface (H)',()=>veil(false)),setup.node,record.node)
   document.head.append(el('style',{},css));document.body.append(root)
   // A mouse click must not leave the focus on a button, or the jump key would press it again.
   root.addEventListener('click',e=>{if(e.detail&&!e.target.closest('dialog'))document.activeElement?.blur()})
-  addEventListener('resize',()=>stale=true)
 
   const track=id=>actions.follow(watch===id?null:id)
   function toggle(){
@@ -84,7 +83,8 @@ export function hud({mechs,actions}){
     clean=on;flag(root,'clean',on)
     if(!on&&last)update(...last)
   }
-  const busy=()=>setup.node.open||record.node.open
+  // The help of the page counts too.
+  const busy=()=>!!document.querySelector('dialog[open]')
   // The fight waits while someone chooses the next one.
   function compose(){
     if(busy())return
@@ -113,7 +113,7 @@ export function hud({mechs,actions}){
   },true)
 
   // Sides have fixed colours. In a brawl the colour of a bar is the health of the fighter.
-  const toneOf=f=>f&&match.mode!=='brawl'?'ab'[sides.indexOf(f.team)]??'c':'good'
+  const toneOf=f=>f&&match.mode!=='brawl'?'ab'[sides.indexOf(f.team)]:'good'
   const tint=f=>match.mode==='brawl'?grade(f.health):toneOf(f)
 
   function reset(next){
@@ -134,7 +134,7 @@ export function hud({mechs,actions}){
       hot.classList.add('ar-hot');dazed.classList.add('ar-dazed')
       return {f,row,life,kos,tag,line,top:0,wide:0,high:0,depth:0,lift:0,fade:-1,on:false}
     })
-    table.replaceChildren(...mode==='teams'?sides.map((team,i)=>el('div.ar-side',{'data-side':'ab'[i]??'c'},el('span',{},SIDES[i]??'Side '+(i+1)),el('span'))):[],...seats.map(s=>s.row))
+    table.replaceChildren(...mode==='teams'?sides.map((team,i)=>el('div.ar-side',{'data-side':'ab'[i]},el('span',{},SIDES[i]),el('span'))):[],...seats.map(s=>s.row))
     tags.replaceChildren(...seats.map(s=>s.tag))
     order=[...seats];ranks=match.standings
     if(mode==='duel')corners.forEach((c,i)=>c.name.replaceChildren(el('b.ar-mark',{},fighters[i].mech.mark),el('strong',{},brief[i]),...i===match.player?[el('em.ar-you',{},'You')]:[]))
@@ -291,7 +291,7 @@ export function hud({mechs,actions}){
     // The lowest line that a label may stand on without touching the clock.
     ceiling=top.getBoundingClientRect().bottom+42
     panels.length=0
-    for(const node of [table,top,rack,logo,panel,feed]){
+    for(const node of [table,top,rack,logo,panel,feed,...document.querySelectorAll('.ap-plate')]){
       const b=node.getBoundingClientRect()
       if(b.width)panels.push({x0:b.left-4,y0:b.top-4,x1:b.right+4,y1:b.bottom+4})
     }
@@ -377,7 +377,7 @@ export function hud({mechs,actions}){
       if(id===null){detail=null;panel.hidden=stale=true}else inspect(id)
     }
     if(clean)return
-    if(stale)measure()
+    if(stale||width!==innerWidth||height!==innerHeight)measure()
     clock(now)
     if(match.mode==='duel')corners.forEach((c,i)=>{
       const {f}=seats[i]

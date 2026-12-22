@@ -9,7 +9,7 @@ const ring=(count,r,turn,make)=>Array.from({length:count},(_,i)=>{
 })
 
 const crucible={
-  id:'crucible',name:'The Crucible',radius:79,
+  radius:79,
   solids:[
     {kind:'dome',at:[0,0],r:7,height:7},
     ...ring(6,28,0,i=>i%2?{kind:'bulwark',size:[11,6.4,4]}:{kind:'pylon',size:[8,15,5]}),

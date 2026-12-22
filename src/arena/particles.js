@@ -3,7 +3,7 @@
 // in one flat array, so a fight never allocates for them.
 import * as T from 'three'
 
-const {random,floor,min,max,exp,PI}=Math
+const {random,floor,min,max,exp,PI}=Math,{smoothstep}=T.MathUtils
 export const between=(a,b)=>a+random()*(b-a)
 // Turns a rate per second into a whole number for this frame that is right on average.
 export const some=n=>floor(n+random())
@@ -108,7 +108,7 @@ void main(){
   float a=form.x*(1.-tall),c=cos(a),s=sin(a),size=place.w;
   mat2 turn=mat2(c,s,-s,c);
   st=position.xy;
-  vec2 corner=turn*(st*mix(vec2(1.),vec2(.6,1.5),tall)+vec2(0.,tall*.9))*size;
+  vec2 corner=turn*(st*mix(vec2(1.),vec2(.85,1.5),tall)+vec2(0.,tall*1.1))*size;
   vec4 v=viewMatrix*vec4(place.xyz,1.);
   v.xy+=corner;
   // Height of this corner over the floor. Smoke thins out there instead of being cut.
@@ -123,30 +123,32 @@ void main(){
   // The depth test uses a point nearer to the eye, so a puff wraps the thing it sits on.
   float z=min(v.z+size*.24,v.z*.5);
   gl_Position.z=(projectionMatrix[2][2]*z+projectionMatrix[3][2])/-z*gl_Position.w;
-  tone.a*=smoothstep(.4,1.5+size*.7,-v.z);ember.a*=smoothstep(.4,1.5+size*.5,-v.z);
 }`,
       fragment:`
 varying vec2 st,sun;varying vec4 tone,ember,cut;varying vec3 shine;varying float above,front,tall;
 void main(){
-  // A tongue narrows towards its tip and its pattern runs upwards.
-  vec2 q=vec2(st.x/mix(1.,1.05-.62*smoothstep(-.6,1.,st.y),tall),st.y);
-  float r2=dot(q,q);
-  if(r2>1.||above<=0.)discard;
-  vec2 uv=st*mix(vec2(.2),vec2(.13,.17),tall)+cut.xy,drift=vec2(cut.z*.03,-cut.z*mix(.05,.42,tall));
+  float r2=dot(st,st);
+  if((tall<.5&&r2>1.)||above<=0.)discard;
+  vec2 uv=st*mix(vec2(.2),vec2(.27,.2),tall)+cut.xy,drift=vec2(cut.z*.03,-cut.z*mix(.05,.55,tall));
   vec4 n=texture2D(clouds,uv+drift);
   vec4 m=texture2D(clouds,uv*2.6+n.xy*.09+drift*2.2);
-  float bulk=n.r*.6+m.g*.4;
-  float body=(1.-r2)*1.05+(bulk-.5)*mix(1.5,2.3,tall)-.2-cut.w*.8;
-  float soft=smoothstep(0.,.5,body)*smoothstep(1.,.72,r2)*smoothstep(0.,1.,above);
+  float bulk=n.r*.6+m.g*.4,h=st.y*.5+.5;
+  float body=(1.-r2)*1.05+(bulk-.5)*1.5-.2;
+  // A flame sways, narrows upwards and is torn into tips there. It has no outline of its own.
+  float side=abs(st.x+(n.g-.5)*1.5*h)/mix(.95,.6,h);
+  body=mix(body,(1.-side*side)*.95+(bulk-.5)*3.1-h*1.05+.18,tall)-cut.w*.8;
+  float soft=smoothstep(0.,.62,body)*mix(1.-smoothstep(.6,1.,r2),smoothstep(0.,.16,h)*(1.-smoothstep(.8,1.,abs(st.x))),tall)*smoothstep(0.,1.,above);
+  if(soft<=.004)discard;
   float lee=texture2D(clouds,uv+drift+sun*.035).r*.6+m.g*.4;
-  float lit=.42+.42*dot(vec3(st,sqrt(1.-r2)),vec3(sun,front))+(bulk-lee)*2.6;
-  float a=soft*tone.a;
+  float lit=.42+.3*dot(vec3(st,sqrt(max(0.,1.-r2))),vec3(sun,front))+(bulk-lee)*3.;
   vec3 smoke=tone.rgb*(vec3(.34,.4,.5)+vec3(1.5,1.4,1.26)*clamp(lit,0.,1.4)+shine);
   // Heat runs from deep red through the colour of the fire to nearly white, and leaves the thin
   // parts of the cloud first.
-  float t=ember.a*(.12+1.35*bulk+.45*m.b*bulk)*(1.14-.66*r2);
+  float t=ember.a*mix((.12+1.35*bulk+.45*m.b*bulk)*(1.14-.66*r2),min(1.,.3+body*.8)*(1.-.45*h),tall);
   float power=t*t*smoothstep(.12,.62,t);
   vec3 glow=pow(ember.rgb,vec3(mix(2.4,.42,clamp(t,0.,1.))))*power*5.5*soft;
+  // Bright gas also covers what is behind it, or fires that overlap would add up to white.
+  float a=soft*max(tone.a,min(.85,power)*step(.001,tone.a));
   gl_FragColor=vec4(mix(smoke,fogColor,haze)*a*(1.-.8*min(1.,power))+glow*(1.-haze),a);
 }`})
   }
@@ -183,10 +185,12 @@ void main(){
     keys.subarray(0,n).sort()
     sheet.begin()
     for(let j=0;j<n;j++){
-      const i=(keys[j]&4095)*25,t=d[i+6]/d[i+7],grown=1-(1-t)**3
-      sheet.put(d[i],d[i+1],d[i+2],d[i+8]+(d[i+9]-d[i+8])*grown,
-        d[i+12],d[i+13],d[i+14],d[i+15]*min(1,t*14)*(1-t)**1.25,
-        d[i+16],d[i+17],d[i+18],d[i+19]*exp(-d[i+6]/d[i+20])*min(1,(1-t)*5),
+      const i=(keys[j]&4095)*25,t=d[i+6]/d[i+7],size=d[i+8]+(d[i+9]-d[i+8])*(1-(1-t)**3)
+      // Smoke right in front of the camera would hide the fight, and costs the most to draw.
+      const depth=-((d[i]-x)*e[8]+(d[i+1]-y)*e[9]+(d[i+2]-z)*e[10]),clear=smoothstep(depth,size*1.2,4+size*4)
+      const cover=d[i+15]*min(1,t*14)*(1-t)**1.25*clear,heat=d[i+19]*exp(-d[i+6]/d[i+20])*min(1,(1-t)*5,depth/(1+size*.5))
+      if(cover<.012&&heat<.2)continue
+      sheet.put(d[i],d[i+1],d[i+2],size,d[i+12],d[i+13],d[i+14],cover,d[i+16],d[i+17],d[i+18],heat,
         d[i+21],d[i+23],d[i+6]+d[i+23]*9,t*t+d[i+24])
     }
     sheet.end()
@@ -229,7 +233,7 @@ void main(){
   float d=length(vec2(max(0.,max(-at.x,at.x-run)),at.y/slim));
   if(d>1.)discard;
   float ripple=mix(1.,.62+.76*texture2D(clouds,vec2(at.x*.012-clock*2.1,at.y*.06+clock*.7)).g,plain);
-  float sheath=(exp(-d*d*4.6)-.01)*ripple,core=smoothstep(.36,.1,d);
+  float sheath=(exp(-d*d*4.6)-.01)*ripple,core=1.-smoothstep(.1,.36,d);
   vec3 c=hue*sheath+mix(hue,vec3(max(hue.r,max(hue.g,hue.b))),.82)*core*pale;
   gl_FragColor=vec4(c*dim*mix(t*t,1.,plain)*(1.-haze),0.);
 }`})
@@ -303,10 +307,10 @@ void main(){
     vec2 q=st/max(r,.001);
     float spike=texture2D(clouds,q*.31+seed).b*.65+texture2D(clouds,q*.9+seed*3.).a*.35;
     float edge=.16+1.05*spike*spike;
-    g=smoothstep(edge,edge*.18,r)*1.5+.5*pow(1.-r,4.);
+    g=(1.-smoothstep(edge*.18,edge,r))*1.5+.5*pow(1.-r,4.);
   }else{
-    float torn=smoothstep(.35,.75,texture2D(clouds,st*.35+seed).g);
-    g=smoothstep(.8,.97,r)*smoothstep(1.,.975,r)*torn;
+    float torn=smoothstep(.45,.8,texture2D(clouds,st*.5+seed).g);
+    g=smoothstep(.55,.97,r)*(1.-smoothstep(.94,1.,r))*torn;
   }
   g*=smoothstep(0.,1.,above);
   float hot=clamp(g-.55,0.,1.)*step(kind,1.5);
@@ -365,9 +369,9 @@ void main(){
     // Soot in rays from the middle, with heat left in the cracks for a moment.
     vec2 q=st/max(r,.001);
     float ray=texture2D(clouds,q*.22+seed*2.).b,grain=texture2D(clouds,ground*.21).a;
-    float soot=smoothstep(1.,.12,r+(n.r-.5)*.7-(ray-.5)*.55*r);
+    float soot=1.-smoothstep(.12,1.,r+(n.r-.5)*.7-(ray-.5)*.55*r);
     c=vec4(vec3(.006,.006,.007),1.)*soot*(.68+.32*grain)*a;
-    c.rgb+=hue*pow(soot,2.)*smoothstep(.62,.9,n.b+(1.-r)*.3)*2.4;
+    c.rgb+=hue*soot*soot*pow(texture2D(clouds,st*.8+seed).b,9.)*(1.-r)*5.;
   }else if(kind<1.5){
     // A boiling pool: bright cells that drift apart, darker skin between them, a ragged edge.
     vec2 q=ground*.075+seed;
@@ -375,10 +379,10 @@ void main(){
     vec4 u=texture2D(clouds,q+vec2(slow,-slow*.6)),w=texture2D(clouds,q*2.3+u.rg*.22-vec2(slow*.8,slow*1.7));
     // The square is wider than the pool, for the light that it throws on the floor around it.
     float at=r*1.6,rim=at+(n.r-.5)*.42;
-    float body=smoothstep(.98,.72,rim),skin=smoothstep(.4,.76,u.r*.5+w.b*.5+.12*sin(clock*2.4+u.g*17.));
+    float body=1.-smoothstep(.72,.98,rim),skin=smoothstep(.45,.88,u.r*.5+w.b*.5+.12*sin(clock*2.4+u.g*17.));
     float bubble=smoothstep(.8,.97,texture2D(clouds,ground*.24+vec2(w.r*.1,clock*.11)).a);
     float heat=mix(.1,1.,skin)*(1.15-.55*rim)+bubble*.6;
-    vec3 lava=pow(max(hue,.004),vec3(mix(2.5,.55,clamp(heat,0.,1.))))*heat*3.6;
+    vec3 lava=pow(max(hue,.004),vec3(mix(2.5,.8,clamp(heat,0.,1.))))*heat*3.;
     float halo=pow(1.-r,2.)*.9*(.85+.15*sin(clock*7.+seed*9.));
     c=vec4(vec3(.012,.008,.007)+lava,.94)*body*a;
     c.rgb+=hue*halo*(1.-body)*a;
@@ -388,9 +392,9 @@ void main(){
   }else{
     // Dust and light pushed outwards along the floor.
     float torn=n.r*.6+texture2D(clouds,st*.8+seed).g*.4;
-    float band=smoothstep(.55,.93,r)*smoothstep(1.,.93,r);
+    float band=smoothstep(.55,.93,r)*(1.-smoothstep(.93,1.,r));
     c=vec4(vec3(.34,.33,.32)*.55,.55)*band*smoothstep(.25,.75,torn)*a;
-    c.rgb+=hue*smoothstep(.86,.95,r)*smoothstep(1.,.95,r)*(.3+torn)*a;
+    c.rgb+=hue*smoothstep(.9,.97,r)*(1.-smoothstep(.97,1.,r))*torn*a;
   }
   gl_FragColor=vec4(mix(c.rgb,fogColor*c.a,haze),c.a);
 }`})

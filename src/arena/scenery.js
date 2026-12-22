@@ -134,9 +134,9 @@ function pastMap(solids){
       ctx.beginPath();ctx.moveTo(from[0]+u,from[1]+v);ctx.quadraticCurveTo(mid[0]+u,mid[1]+v,to[0]+u,to[1]+v);ctx.stroke()
     }
   }
-  for(let i=0;i<44;i++){
+  for(let i=0;i<30;i++){
     const s=solids[i%solids.length],[x,y]=i%3?at(14+62*Math.sqrt(rand()),rand()*TAU):[n/2+(s.at[0]+(rand()-.5)*16)*k,n/2+(s.at[1]+(rand()-.5)*16)*k]
-    for(let j=0;j<7;j++)blot(x+(rand()-.5)*2.6*k,y+(rand()-.5)*2.6*k,(.35+rand()**2*1.7)*k,'0,0,255',.9)
+    for(let j=0;j<7;j++)blot(x+(rand()-.5)*2.6*k,y+(rand()-.5)*2.6*k,(.35+rand()**2*1.7)*k,'0,0,255',.8)
   }
   const px=new Uint8Array(ctx.getImageData(0,0,n,n).data.buffer)
   for(const s of solids){
@@ -150,6 +150,36 @@ function pastMap(solids){
   }
   const t=new T.DataTexture(px,n,n)
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
+  return t
+}
+// Shade of the cover, which never moves: the shadow of the key light (r) and the sky that the cover hides (g).
+// The shadow map only reaches as far as the camera needs it. This one holds for the whole floor.
+const SUN=new T.Vector3(-5.4,14.5,7.5).normalize()             // where studio.js puts the key light
+function shadeMap(solids){
+  const n=512,k=n/SPAN,px=new Uint8Array(n*n*2).fill(255)
+  for(const s of solids){
+    const [w,h,d]=s.size||[2*s.r,s.height,2*s.r],c=Math.cos(s.yaw||0),e=Math.sin(s.yaw||0),wide=Math.max(w,d)/2,reach=wide+h
+    const lx=SUN.x*c-SUN.z*e,lz=SUN.x*e+SUN.z*c,far=(h+3)/SUN.y
+    const gap=s.r?(x,y,z)=>Math.hypot(x,y,z)-s.r:(x,y,z)=>{
+      const u=Math.abs(x)-w/2,v=Math.abs(z)-d/2,t=y-h
+      return Math.hypot(Math.max(u,0),Math.max(v,0),Math.max(t,0))+Math.min(Math.max(u,v,t),0)
+    }
+    const span=v=>[Math.max(0,Math.floor((v-reach)*k+n/2)),Math.min(n,Math.ceil((v+reach)*k+n/2))],[i0,i1]=span(s.at[0]),[j0,j1]=span(s.at[1])
+    for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){
+      const dx=(i+.5-n/2)/k-s.at[0],dz=(j+.5-n/2)/k-s.at[1],x=dx*c-dz*e,z=dx*e+dz*c,o=(j*n+i)*2,near=Math.max(0,gap(x,0,z))
+      // Follow the light upwards. The closer it passes to the edge of the cover, the deeper the half shade.
+      let light=1
+      for(let t=.2;t<far&&light>-1;){
+        const away=gap(x+lx*t,SUN.y*t,z+lz*t)
+        light=Math.min(light,away/(.12+t*.045));t+=Math.max(.35,Math.abs(away)*.9)
+      }
+      light=T.MathUtils.smoothstep(light,-1,1)
+      const sky=1-.55*(1-near/Math.hypot(near,h*.45))*wide/(wide+near)*T.MathUtils.smoothstep(reach-Math.hypot(dx,dz),0,3)
+      px[o]*=light;px[o+1]*=sky
+    }
+  }
+  const t=new T.DataTexture(px,n,n,T.RGFormat)
+  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true
   return t
 }
 // Stencils, blurred on purpose: the shaders cut them at half height, which keeps the edge sharp at any size.
@@ -219,13 +249,14 @@ float glyph(vec2 p,float n,float f){
 `
 const floorHead=shared+marking+`
 varying vec2 spot;
-uniform sampler2D past;
+uniform sampler2D past,shade;
 uniform mediump sampler2DArray slabs;
 uniform float edge;
+float sun=1.;
 const vec3 CHALK=vec3(.42,.43,.4),OCHRE=vec3(.6,.27,.055),COAL=vec3(.012,.014,.018);
-vec2 fold(vec2 p,float count,float turn,out float k,out mat2 axes){
-  float s=6.2831853/count,a=atan(p.x,p.y)-turn*s;
-  k=floor(a/s+.5);
+vec2 fold(vec2 p,float bearing,float count,float turn,out float k,out mat2 axes){
+  float s=6.2831853/count;
+  k=floor(bearing/s-turn+.5);
   float b=(k+turn)*s;
   axes=mat2(cos(b),sin(b),-sin(b),cos(b));
   return axes*p;
@@ -244,16 +275,16 @@ const floorPaint=`
   float kind=dice.y<.5?0.:dice.y<.76?1.:dice.y<.86?2.:3.;
   vec4 slab=textureGrad(slabs,vec3(spin*(fract(p*.25)-.5)+.5,kind),spin*dx*.25,spin*dy*.25);
   vec4 broad=texture2D(grit,p/43.),near=texture2D(grit,p.yx/7.3+.37),old=texture2D(past,p/${SPAN.toFixed(1)}+.5);
-  float gap=old.a*2.55;
+  float gap=old.a*2.55;vec2 cover=texture2D(shade,p/${SPAN.toFixed(1)}+.5).rg;
   float soot=clamp(old.r*1.5-(near.r-.4)*.6*old.r,0.,1.);
   float scrape=old.g*(.45+.55*slab.r+near.b);
-  float oil=smoothstep(.36,.72,old.b+(near.a-.5)*.6);
+  float oil=smoothstep(.3,.95,old.b+(near.a-.5)*.7+(near.r-.5)*.4);
 
   // Paint. Every mark is a line in polar coordinates, or in the frame of its own sixth of the floor.
-  float k,j,m;mat2 ax,bx,cx;
-  vec2 a=fold(p,6.,0.,k,ax),b=fold(p,6.,.5,j,bx),c=fold(p,12.,.5,m,cx);
+  float bearing=atan(p.x,p.y),k,j,m;mat2 ax,bx,cx;
+  vec2 a=fold(p,bearing,6.,0.,k,ax),b=fold(p,bearing,6.,.5,j,bx),c=fold(p,bearing,12.,.5,m,cx);
   float fu=FOOT(vec2(ax[0][0],ax[1][0])),fv=FOOT(vec2(ax[0][1],ax[1][1])),gu=FOOT(vec2(bx[0][0],bx[1][0])),gv=FOOT(vec2(bx[0][1],bx[1][1]));
-  float bearing=atan(p.x,p.y),chalk=0.,ochre=0.,coal=0.;
+  float chalk=0.,ochre=0.,coal=0.;
   chalk=max(chalk,line(r-20.,.2,fr));
   chalk=max(chalk,line(r-21.,.12,fr)*dash(bearing*21.,1.3195,.5,ft));
   ochre=max(ochre,line(r-39.4,.16,fr)*step(8.4,abs(a.x)));
@@ -272,11 +303,10 @@ const floorPaint=`
   chalk=max(chalk,line(pad-4.3,.07,fp));
   chalk=max(chalk,line(pad-3.8,.2,fp)*step(abs(abs(c.x)-abs(c.y-64.)),1.6));
   ochre=max(ochre,line(gap-1.25,.1,fp)*step(.12,gap)*step(gap,2.4));
-  // Sector numbers read upright from the stands behind them.
-  chalk=max(chalk,glyph((vec2(a.x,48.-a.y)+(near.ra-.5)*.22)/15.+.5,mod(k+6.,6.),max(fu,fv)/15.));
-  chalk=max(chalk,glyph(vec2(b.x+3.4,17.2-b.y)/3.6+.5,9.,max(gu,gv)/3.6));
-  chalk=max(chalk,glyph(vec2(b.x+3.4,37.-b.y)/3.6+.5,10.,max(gu,gv)/3.6));
-  chalk=max(chalk,glyph(vec2(c.x,57.4-c.y)/3.6+.5,11.,fp/3.6)*step(.5,mod(m+.5,2.)));
+  // Sector numbers read upright from the stands behind them. The labels of the 20, 40 and 60 m rings lie elsewhere.
+  bool sector=abs(a.x)<8.,first=b.y<27.;
+  chalk=max(chalk,glyph(sector?(vec2(a.x,48.-a.y)+(near.ra-.5)*.22)/15.+.5:vec2(c.x,57.4-c.y)/3.6+.5,sector?mod(k+6.,6.):11.,sector?max(fu,fv)/15.:fp/3.6)*(sector?1.:step(.5,mod(m+.5,2.))));
+  chalk=max(chalk,glyph(vec2(b.x+3.4,(first?17.2:37.)-b.y)/3.6+.5,first?9.:10.,max(gu,gv)/3.6));
   // Hazard bands at the edge of the arena and around the reactor.
   float band=line(r-edge,.95,fr),moat=line(r-9.,.7,fr);
   float slash=dash(bearing*edge+(r-edge),6.2831853*edge/200.,.5,fr+ft),slash2=dash(bearing*9.+(r-9.),2.3562,.5,fr+ft);
@@ -293,7 +323,7 @@ const floorPaint=`
   diffuseColor.rgb+=vec3(.03,.032,.034)*scrape;
   diffuseColor.rgb=mix(diffuseColor.rgb,paint*(.45+.77*slab.r),painted*.6);
   diffuseColor.rgb*=1.-.86*soot;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.007,.009),oil*.72);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.009,.011),oil*.8);
   // Drain channels: a grating between two kerbs.
   float drain=line(r-68.,.42,fr)*step(r,70.)+line(r-11.2,.32,fr);
   float grate=dash(bearing*68.,.8901,.45,ft);
@@ -306,18 +336,23 @@ const floorLight=`
   float d0=length(spill-vec2(0.,37.)),d1=length(spill-vec2(32.04,18.5));
   float pool=.44+.64*(exp(-d0*d0/360.)+exp(-d1*d1/360.))+.12*exp(-r*r/200.);
   pool*=mix(1.,.36,smoothstep(74.,86.,r));
-  outgoingLight*=pool*(1.-.62*exp(-gap*1.5));
-  float kerb=exp(-max(0.,85.-r)*.42)*mix(.45+.55*cos(bearing*108.),.4,smoothstep(.66,.74,cos(bearing*3.)));
+  outgoingLight*=pool*cover.g*(1.-.5*exp(-gap*2.6))*mix(.5,1.,min(sun,cover.r));
+  // Lamps on the kerb, and the two stacks beside each gate.
+  float third=(fract(bearing*.4774648+.5)-.5)*2.0943951;
+  vec2 pier=vec2(abs(sin(third))*r-14.6,cos(third)*r-86.5);
+  float kerb=mix(exp(-max(0.,85.-r)*.42)*(.45+.55*cos(bearing*108.)),exp(-dot(pier,pier)/14.),smoothstep(.66,.74,cos(bearing*3.)));
   outgoingLight+=mix(vec3(.16,.07,.018),vec3(.55,.012,.008),alarm)*kerb*(.4+slab.r);
   outgoingLight+=vec3(.2,.006,.004)*alarm*(1.-heat)*(smoothstep(66.,84.,r)*.5+band*slash*2.4);
   // What the ring has passed over keeps glowing along its joints and cracks.
-  float past1=r-ring,burnt=smoothstep(-.3,1.2,past1)*heat;
-  float flow=texture2D(grit,p/5.+vec2(time*.011,-time*.017)).r,crack=pow(1.-abs(near.a*2.-1.),9.),joint=1.-smoothstep(.12,.3,slab.r);
-  float ember=.25+.75*exp(-max(0.,past1)/16.);
-  outgoingLight=mix(outgoingLight,outgoingLight*vec3(.55,.26,.22),burnt);
-  outgoingLight+=burnt*ember*(vec3(.15,.011,.005)*(.4+flow)+vec3(2.2,.2,.02)*flow*smoothstep(.3,.75,broad.a)*(crack*.75+joint*.9*smoothstep(.6,.05,fp)));
-  float lick=.45+1.1*texture2D(grit,p/3.1+vec2(-time*.09,time*.13)).r;
-  outgoingLight+=heat*(line(past1,.26,max(fr,.02))*vec3(5.6,1.7,.2)+exp(-abs(past1)*1.5)*vec3(1.9,.27,.02)*lick+exp(-max(0.,-past1)/5.5)*step(past1,0.)*vec3(.3,.055,.01)*lick);
+  if(heat>0.){
+    float past1=r-ring,burnt=smoothstep(-.3,1.2,past1)*heat;
+    float flow=texture2D(grit,p/5.+vec2(time*.011,-time*.017)).r,crack=pow(1.-abs(near.a*2.-1.),9.),joint=1.-smoothstep(.12,.3,slab.r);
+    float ember=.1+.9*exp(-max(0.,past1)/13.);
+    outgoingLight=mix(outgoingLight,outgoingLight*vec3(.55,.26,.22),burnt);
+    outgoingLight+=burnt*ember*(vec3(.15,.011,.005)*(.4+flow)+vec3(2.2,.2,.02)*flow*smoothstep(.3,.75,broad.a)*(crack*.75+joint*.9*(1.-smoothstep(.05,.6,fp))));
+    float lick=.45+1.1*texture2D(grit,p/3.1+vec2(-time*.09,time*.13)).r;
+    outgoingLight+=heat*(line(past1,.26,max(fr,.02))*vec3(5.6,1.7,.2)+exp(-abs(past1)*1.5)*vec3(1.9,.27,.02)*lick+exp(-max(0.,-past1)/5.5)*step(past1,0.)*vec3(.3,.055,.01)*lick);
+  }
 `
 function floorMaterial(u){
   const m=new T.MeshStandardMaterial({roughness:1,metalness:1})
@@ -327,12 +362,15 @@ function floorMaterial(u){
     s.fragmentShader=floorHead+s.fragmentShader.replace('#include <color_fragment>',floorPaint)
       .replace('#include <roughnessmap_fragment>',`
         float roughnessFactor=clamp(.34+.5*slab.g+(dice.y-.5)*.12+(near.r-.5)*.1-scrape*.12+soot*.2,.38,.95);
-        roughnessFactor=mix(mix(roughnessFactor,.72,painted),.52,oil);`)
+        roughnessFactor=mix(mix(roughnessFactor,.72,painted),.42,oil);`)
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(.32,.05,max(painted,max(soot,oil)));')
       .replace('#include <normal_fragment_maps>',`
         vec2 slope=(slab.ba*2.-1.)*spin*1.7*(1.-oil*.8)+(dice.yz-.5)*.012;
         normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));`)
-      .replace('#include <aomap_fragment>','reflectedLight.directSpecular*=mix(.5,.16,max(painted,max(soot,oil)));')
+      // The key light works harder on the floor than on the steel, so that everything stands in its own shadow.
+      .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );','$&directLight.color*=UNROLLED_LOOP_INDEX==0?vec3(1.24,1.38,1.6)*cover.r:vec3(.45);')
+        .replace('getShadow( directionalShadowMap','sun=getShadow( directionalShadowMap'))
+      .replace('#include <aomap_fragment>','reflectedLight.directSpecular*=mix(.5,.16,max(painted,max(soot,oil)));reflectedLight.indirectSpecular*=1.-.7*oil;')
       .replace('#include <opaque_fragment>',floorLight+'#include <opaque_fragment>')
   }
   return m
@@ -344,22 +382,24 @@ function steelMaterial(u){
     Object.assign(s.uniforms,u)
     s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying vec4 coat;varying vec3 shine,spot,local,side;varying float loose;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      loose=step(1.,length(instanceMatrix[3].xz));coat=finish;shine=glow*finish.z*8.;local=position+instanceMatrix[3].xyz*.37;side=normal;
+      loose=step(1.,length(instanceMatrix[3].xz));coat=finish;shine=glow*finish.z*8.;local=position+dot(instanceMatrix[3].xz,vec2(.713,.437));side=normal;
       spot=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;`)
     s.fragmentShader=shared+'varying vec4 coat;varying vec3 shine,spot,local,side;varying float loose;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 w=abs(side);
       vec2 q=w.y>.72?local.xz:w.x>w.z?local.zy:local.xy;
       vec4 broad=texture2D(grit,q/9.7),fine=texture2D(grit,q*.83+.31);
-      float run=texture2D(grit,vec2(q.x*.21,q.y*.017+.4)).a*(1.-smoothstep(.5,.8,w.y));
+      // Grime runs down in thin lines. A few small chips go through the paint.
+      float run=texture2D(grit,vec2(q.x*.55,q.y*.02+.4)).a*(1.-smoothstep(.5,.8,w.y));
       float foot=1.-smoothstep(0.,2.6,spot.y+(broad.r-.5)*2.4);
-      float char1=smoothstep(.66,.92,broad.a+(fine.r-.5)*.22)*.5;
-      diffuseColor.rgb*=(.86+.28*broad.r)*(.88+.24*fine.r)*(1.-.34*smoothstep(.5,.8,run))*(1.-.45*foot)*(1.-.6*char1);
-      float bare=loose*coat.w*smoothstep(.36,.6,fine.a*.6+broad.r*.4);
-      diffuseColor.rgb+=vec3(.05,.052,.054)*fine.b*smoothstep(.5,.7,fine.a)+vec3(.13,.137,.145)*bare;`)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(coat.y+(fine.r-.5)*.18+(broad.a-.5)*.07+.25*char1+.12*foot-.16*bare,.16,.95);')
-      .replace('#include <metalnessmap_fragment>','float metalnessFactor=coat.x*(1.-.7*char1);')
-      .replace('#include <normal_fragment_maps>','normal=normalize(normal+mat3(viewMatrix)*(vec3(fine.g,fine.r,fine.a)-.5)*.07);')
+      float chip=smoothstep(.655,.68,fine.a*.6+broad.r*.25+fine.b*.25);
+      diffuseColor.rgb*=(.93+.14*broad.r)*(.95+.1*fine.r)*(.96+.08*fine.g)*(1.-.13*smoothstep(.45,.75,run))*(1.-.45*foot);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.03,.032),chip*.6);
+      float bare=loose*coat.w*smoothstep(.47,.55,fine.a*.5+broad.r*.3+fine.g*.2);
+      diffuseColor.rgb+=vec3(.05,.052,.054)*fine.b*(1.-chip)+vec3(.13,.137,.145)*bare;`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(coat.y+(fine.r-.5)*.09+(fine.g-.5)*.1+.2*chip+.12*foot-.16*bare,.16,.95);')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=coat.x;')
+      .replace('#include <normal_fragment_maps>','normal=normalize(normal+mat3(viewMatrix)*(vec3(fine.g,fine.r*.4+.3,1.-fine.g)-.5)*.07);')
       .replace('#include <emissivemap_fragment>',`
       // Warm lamps turn red with the alarm. The core of the reactor flickers.
       float warm=step(shine.b*1.5,shine.r),core=step(shine.g*4.5,shine.r);
@@ -389,7 +429,7 @@ const additive=(uniforms,vertexShader,fragmentShader,more)=>new T.ShaderMaterial
 export function scenery(ground,{software=false}={}){
   const root=new T.Group(),{radius,solids}=ground
   const u={ring:{value:radius},heat:{value:0},alarm:{value:0},time:{value:0},edge:{value:radius},height:{value:720},
-    grit:{value:gritMap()},stencil:{value:stencilMap()},past:{value:pastMap(solids)},slabs:{value:slabMap()},crowd:{value:crowdMap()}}
+    grit:{value:gritMap()},stencil:{value:stencilMap()},past:{value:pastMap(solids)},shade:{value:shadeMap(solids)},slabs:{value:slabMap()},crowd:{value:crowdMap()}}
   const frame=new T.Object3D(),steel=steelMaterial(u)
   function put(geometry,material,places,{shadow=false}={}){
     const mesh=new T.InstancedMesh(geometry,material,places.length)
@@ -400,7 +440,7 @@ export function scenery(ground,{software=false}={}){
     return mesh
   }
   const disc=new T.CircleGeometry(95,128);disc.rotateX(-Math.PI/2)
-  const floor=new T.Mesh(disc,floorMaterial(u));floor.receiveShadow=true;root.add(floor)
+  const floor=new T.Mesh(disc,floorMaterial(u));floor.receiveShadow=true;floor.renderOrder=1;root.add(floor)     // after everything that stands on it, so little of it is drawn twice
 
   for(const kind of new Set(solids.map(s=>s.kind)))put(cast(kind),steel,solids.filter(s=>s.kind===kind).map(s=>[[s.at[0],0,s.at[1]],s.yaw||0]),{shadow:true})
   const slots=Array.from({length:36},(_,i)=>i),O=[0,0,0],turned=list=>list.map(i=>[O,i*SLOT])
@@ -411,7 +451,7 @@ export function scenery(ground,{software=false}={}){
   markings();audience();lights()
   wall()
   const screen=board()
-  const glow=new T.PointLight(0xff6a24,1500,38,2);glow.position.set(0,9.4,0);root.add(glow)
+  const glow=new T.PointLight(0xffa055,1500,31,2);glow.position.set(0,9.4,0);root.add(glow)
 
   // Stencilled numbers on the cover and letters on the gates.
   function markings(){
@@ -483,7 +523,7 @@ export function scenery(ground,{software=false}={}){
         gl_PointSize=seen;c=mix(tint,vec3(1.,.13,.06),alarm*.6)*blink*veil*max(.22,min(1.,size*size/(seen*seen)))*1.5;
       }`,`
       varying vec3 c;
-      void main(){vec2 q=gl_PointCoord-.5;gl_FragColor=vec4(c*smoothstep(.25,.02,dot(q,q)),1.);}`)))
+      void main(){vec2 q=gl_PointCoord-.5;gl_FragColor=vec4(c*(1.-smoothstep(.02,.25,dot(q,q))),1.);}`)))
     const clear=points.onBeforeRender
     points.onBeforeRender=(r,...rest)=>{u.height.value=r.domElement.height;clear(r,...rest)}
     root.add(points)
@@ -494,21 +534,21 @@ export function scenery(ground,{software=false}={}){
     const [y,r]=HEAD,long=70,cone=new T.CylinderGeometry(1,1,1,40,1,true)
     cone.translate(0,.5,0);cone.rotateX(Math.PI/2)
     const shafts=new T.InstancedMesh(cone,additive(u,`
-      varying vec3 n,v;varying float along,high,above;
+      varying vec3 n,v,spot;varying float along;
       void main(){
         along=position.z;
-        vec4 w=instanceMatrix*vec4(position.xy*mix(3.6,13.,along),along*${long.toFixed(1)},1.);high=w.y;
-        // Seen from above a beam would only grey out the fight below it.
-        above=smoothstep(-.5,.05,normalize(w.xyz-cameraPosition).y);
+        vec4 w=instanceMatrix*vec4(position.xy*mix(3.6,13.,along),along*${long.toFixed(1)},1.);spot=w.xyz;
         vec4 e=modelViewMatrix*w;n=normalMatrix*mat3(instanceMatrix)*vec3(normal.xy,-.13);v=-e.xyz;gl_Position=projectionMatrix*e;
       }`,shared+`
-      varying vec3 n,v;varying float along,high,above;
+      varying vec3 n,v,spot;varying float along;
       void main(){
         float depth=length(v),face=abs(dot(normalize(n),v/depth));
         ${veil}
         float dust=.75+.5*texture2D(grit,vec2(along*1.3-time*.004,face*.35+time*.006)).r;
-        float a=pow(face,1.8)*pow(1.-along,1.3)*smoothstep(3.,17.,high)*smoothstep(6.,34.,depth)*veil*dust*mix(.12,1.,above);
-        gl_FragColor=vec4(mix(vec3(.4,.56,.75),vec3(.8,.09,.05),alarm*.75)*a,1.);
+        float a=pow(face,1.8)*pow(1.-along,1.3)*smoothstep(3.,17.,spot.y)*smoothstep(6.,34.,depth)*veil*dust;
+        // Seen from above a beam would only grey out the fight below it.
+        a*=smoothstep(-.25,.05,(spot.y-cameraPosition.y)/depth);
+        gl_FragColor=vec4(mix(vec3(1.15,1.6,2.2),vec3(1.35,.17,.05),alarm*.85)*a,1.);
       }`),towers.length)
     const lamps=[]
     towers.forEach((slot,i)=>{
@@ -608,7 +648,9 @@ export function scenery(ground,{software=false}={}){
         float fade=pow(1.-h,1.5);
         vec3 c=vec3(.6,.07,.01)*(.22+body)*fade+vec3(1.25,.28,.03)*tip*fade+vec3(2.2,.5,.05)*exp(-h*22.)*(.5+t);
         ${veil}
-        gl_FragColor=vec4(c*heat*mix(.55,1.,face)*smoothstep(.5,9.,depth)*veil,1.);
+        // From outside, the near side of the ring stands between the camera and the fight.
+        if(gl_FrontFacing)c*=.55;
+        gl_FragColor=vec4(c*heat*mix(.12,1.,smoothstep(0.,.4,face))*smoothstep(.5,9.,depth)*veil,1.);
       }`,{side:T.DoubleSide}))
     root.add(air(mesh,3))
   }
@@ -620,7 +662,7 @@ export function scenery(ground,{software=false}={}){
     u.time.value=(u.time.value+dt)%3600;u.ring.value=match.ring
     // The wall of heat rises in a second and dies down when the fight is decided.
     u.heat.value=T.MathUtils.clamp(u.heat.value+(closing?dt/1.1:-dt/2),0,1)
-    const beat=closing?.86+.14*Math.sin(u.time.value*4):last?.5+.5*Math.cos(clock*TAU):0
+    const beat=closing?.86+.14*Math.sin(u.time.value*4):last?.85+.15*Math.cos(clock*TAU):0
     u.alarm.value+=(beat-u.alarm.value)*Math.min(1,dt*(last?14:4))
     screen(dt,match)
   }

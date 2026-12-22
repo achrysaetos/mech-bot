@@ -7,17 +7,17 @@ const {random,round,floor,min,max,hypot,sin,cos,exp,sqrt,PI}=Math
 const clamp=T.MathUtils.clamp,TAU=PI*2
 const FAST=240
 const colour=(r,g,b)=>new T.Color(r,g,b)
-const FIRE=colour(1,.36,.065),TUNGSTEN=colour(1,.42,.1),ARC=colour(.24,.5,1),HAZE=colour(1,.1,.02),NONE=colour(0,0,0)
+const FIRE=colour(1,.36,.065),TUNGSTEN=colour(1,.42,.1),ARC=colour(.24,.5,1),HAZE=colour(1,.2,.03),NONE=colour(0,0,0)
 const SMOKE={life:[.6,1.15],size:[.34,1.25],drag:3.4,rise:1.6,color:[.2,.2,.21],opacity:.34,heat:.55,cool:.07,spin:.7}
-const TRAIL={life:[1.2,2.7],size:[.32,1.45],drag:2.4,rise:.45,color:[.25,.25,.26],opacity:.31,heat:.95,cool:.06,spin:.8}
-const DUST={life:[.9,1.9],size:[.5,1.7],drag:2.7,rise:.35,color:[.25,.24,.23],opacity:.36,heat:0,cool:1,spin:.4}
+const TRAIL={life:[.9,2.3],size:[.5,1.7],drag:2.2,rise:.4,color:[.21,.21,.22],opacity:.26,heat:.5,cool:.05,spin:.8}
+const DUST={life:[.7,1.6],size:[.5,1.8],drag:2.7,rise:.4,color:[.26,.25,.24],opacity:.27,heat:0,cool:1,spin:.4}
 const BALL={life:[.9,1.7],size:[.5,1.25],drag:4.6,rise:3.2,color:[.045,.041,.04],opacity:.82,heat:1.15,cool:.38,spin:.7}
-const SOOT={life:[1.7,3.1],size:[.6,1.9],drag:2.2,rise:1.9,color:[.05,.047,.046],opacity:.62,heat:.55,cool:.16,spin:.35}
-const FLAME={life:[.35,.8],size:[.55,.85],drag:1.6,rise:4.5,color:[.03,.027,.025],opacity:.12,heat:1.1,cool:.75,spin:0,tall:true}
-const PLUME={life:[3.2,5.6],size:[.5,2.6],drag:.75,rise:2.3,color:[.05,.048,.048],opacity:.42,heat:.5,cool:.12,spin:.3}
+const SOOT={life:[1.3,2.6],size:[.6,1.9],drag:2.2,rise:1.9,color:[.05,.047,.046],opacity:.62,heat:.55,cool:.16,spin:.35}
+const FLAME={life:[.4,.9],size:[.7,1.05],drag:1.6,rise:3.2,color:[.03,.027,.025],opacity:.12,heat:1,cool:.9,spin:0,tall:true}
+const PLUME={life:[3,5.2],size:[.5,2.6],drag:.75,rise:2.3,color:[.14,.135,.133],opacity:.4,heat:.5,cool:.12,spin:.3}
 const BRAND={life:[.7,1.5],size:[.5,1.1],drag:2,rise:1.2,color:[.05,.047,.046],opacity:.5,heat:1.1,cool:.2,spin:.8}
-const STEAM={life:[.6,1.5],size:[.22,1.7],drag:2.6,rise:2.6,color:[.5,.53,.56],opacity:.34,heat:0,cool:1,spin:.7}
-const SHIMMER={life:[.4,.9],size:[.5,1.5],drag:1.4,rise:4,color:[.05,.02,.02],opacity:0,heat:.72,cool:.3,spin:.5}
+const STEAM={life:[.5,1.3],size:[.2,1.9],drag:1.9,rise:7,color:[.42,.45,.48],opacity:.2,heat:0,cool:1,spin:.7}
+const SHIMMER={life:[.3,.7],size:[.4,1.2],drag:1.4,rise:7,color:[.05,.02,.02],opacity:0,heat:.6,cool:.25,spin:.5}
 // What a launch blows out behind. It clears fast, because the camera often looks over this shoulder.
 const WASH={life:[.35,.85],size:[.35,1.3],drag:3,rise:1.2,color:[.24,.24,.25],opacity:.24,heat:1,cool:.09,spin:.9}
 const STREAM={life:[.34,.62],size:[.3,1.5],drag:.7,rise:2.5,color:[.04,.036,.034],opacity:.3,heat:1.1,cool:.4,spin:1.6}
@@ -37,10 +37,10 @@ export function tint(mech){
 // How big a weapon looks and sounds: 1 for a 38 point rifle.
 const heft=damage=>clamp(sqrt(damage/38),.34,2.3)
 // A fat round that flies flat is a ball of energy.
-const plasma=spec=>spec.kind==='shell'&&spec.radius>=.5&&!spec.drop&&!stream(spec)
-const energy=spec=>spec.kind==='beam'||spec.kind==='missile'||plasma(spec)
+const plasma=spec=>spec.kind==='shell'&&spec.radius>=.3&&spec.speed<240&&!spec.drop&&!stream(spec)
+const energy=spec=>spec.kind==='beam'||spec.kind==='missile'||spec.speed>=FAST||plasma(spec)
 // A short-range spray of burning stuff has no tracers, it is the fire itself.
-const stream=spec=>spec.kind==='shell'&&spec.speed<45&&spec.range<32&&!spec.drop
+const stream=spec=>spec.kind==='shell'&&spec.radius>=.3&&spec.range<=40&&!spec.drop
 
 // Distance from a point to the face of a solid, negative inside. `normal` gets the way out.
 export function facing(p,s,normal){
@@ -73,13 +73,20 @@ function models(root,most){
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;root.add(mesh)
     return mesh
   }
+  // A torn plate: every corner of a flat ball is pulled out or pushed in.
+  const scrap=new T.IcosahedronGeometry(.5,0),at=scrap.attributes.position
+  for(let i=0;i<at.count;i++){
+    const v=new T.Vector3().fromBufferAttribute(at,i),k=.55+.65*Math.abs(sin(v.x*47+v.y*31+v.z*73))
+    at.setXYZ(i,v.x*k*1.3,v.y*k*.34+.09*sin(v.x*9),v.z*k)
+  }
+  scrap.computeVertexNormals()
   const fin=a=>part(new T.BoxGeometry(.5,.03,.34).translate(.2,0,-.62).rotateZ(a),0x2b2b31)
   return {
     missile:make(most,tube(.03,.17,.42,.85,0xc9c2ae),tube(.17,.17,1.2,.04,0x8c8880),tube(.18,.18,.1,.42,0xd9772c),tube(.14,.19,.2,-.66,0x1c1c20),fin(0),fin(PI/2),fin(PI),fin(-PI/2)),
     round:make(most,tube(.1,.42,.5,.55,0x2f3036,16),tube(.42,.42,.62,0,0x25262b,16),tube(.45,.45,.12,.06,0x9a6b3a,16),tube(.42,.26,.3,-.46,0x17171a,16)),
     mine:make(64,part(new T.CylinderGeometry(.62,.98,.24,20).translate(0,.12,0),0x202126),part(new T.CylinderGeometry(.66,.72,.05,20).translate(0,.24,0),0xc8842f),part(new T.CylinderGeometry(.3,.44,.16,16).translate(0,.32,0),0x33343a)),
-    chip:make(most*2,part(new T.OctahedronGeometry(.5).scale(1,.24,.62),0x4a4a50)),
-    brass:make(most*2,tube(.13,.13,.86,-.05,0xb9853a),tube(.09,.13,.16,.46,0x8c6229),tube(.15,.15,.07,-.5,0x6f4d22))
+    chip:make(most*2,part(scrap,0x3d3d42)),
+    brass:make(most*2,tube(.13,.13,.86,-.05,0x7d5a2c),tube(.09,.13,.16,.46,0x5d431f),tube(.15,.15,.07,-.5,0x4a3417))
   }
 }
 
@@ -88,7 +95,7 @@ export function effects({software}){
   // Three lamps that never leave the scene: a changing number of lights would rebuild every shader.
   const lamps=[0,1,2].map(()=>new T.PointLight(0xffffff,0,70,2)),flash=lamps.map(()=>({power:0,left:0,life:1}))
   const full=software?.6:1
-  const puffs=new Puffs(round(3000*full),lamps),streaks=new Streaks(round(1400*full)),flares=new Flares(300),marks=new Marks(64,64)
+  const puffs=new Puffs(round(3000*full),lamps),streaks=new Streaks(round(1400*full)),flares=new Flares(300),marks=new Marks(160,160)
   const solid=models(root,128),chips=new Rows(256,16)
   root.add(...lamps,...[marks,puffs,streaks,flares].map(p=>p.sheet.mesh))
   let match=null,crew=[],clock=0,seen=0,blast=null
@@ -152,16 +159,16 @@ export function effects({software}){
     const low=y<r*.75,up=low?.55:.1,big=clamp(r/6,.3,2.2)
     flares.add(x,y,z,r*2.6,.12+.05*big,fire,2)
     flares.add(x,y,z,r*1.5,.1+.06*big,tone,4.4,STAR,.5)
-    if(r>3.4)flares.add(x,y,z,r*2.1,.2+.05*big,tone,.8,SHELL,.8)
+    if(r>3.4)flares.add(x,y,z,r*2.1,.16+.04*big,tone,.5,SHELL,.8)
     for(let i=round((5+r*1.3)*full);i>0;i--){
       n.randomDirection();n.y=n.y*(1-up)+up*random()
-      const s=r*between(.2,3.7)
+      const s=r*3.9*random()**1.4
       puffs.add(x+n.x*r*.22,max(.2,y+n.y*r*.22),z+n.z*r*.22,n.x*s,n.y*s,n.z*s,BALL,r*between(.24,.48),fire,random()*.06)
     }
-    cloud(SOOT,x,y+r*.25,z,0,r*.35,0,3+r*.7,r*.42,r*.8,fire,.16)
+    cloud(SOOT,x,y+r*.25,z,0,r*.35,0,1+r*.9,r*.42,r*.8,fire,.16)
     if(low){
       marks.add(RING,x,z,r*1.7,.42+.1*big,.8,tone,1.6)
-      marks.add(SCORCH,x,z,r*between(.75,.95),between(24,32),.86,FIRE,1)
+      marks.add(SCORCH,x,z,r*between(.75,.95),between(18,26),.86,FIRE,1)
       skirt(x,z,5+r*1.1,r*.3,r*3.4,r*.36)
     }
     spray(x,y+.2,z,0,up*1.3,0,8+r*3.4,9+r*2.4,.045+r*.006,TUNGSTEN,1.1)
@@ -176,7 +183,7 @@ export function effects({software}){
     marks.add(SCORCH,x,z,r*.55,between(18,24),.6,TUNGSTEN,.5)
     skirt(x,z,16+r*1.4,r*.2,r*3.1,1+r*.16);skirt(x,z,8,r*.1,r*1.5,1.3+r*.16)
     spray(x,.2,z,0,.5,0,16+r*3,10+r*1.6,.06,TUNGSTEN,1.2);shards(x,.2,z,0,.8,0,8+r,6+r*.8,.4)
-    flares.add(x,.8,z,r*1.3,.16,tone,2);shine(x,2.4,z,TUNGSTEN,14*r*r,.26)
+    flares.add(x,.8,z,r,.14,tone,1.4);shine(x,2.4,z,TUNGSTEN,6*r*r,.22)
   }
   // The blow that an impact already drew: a shot, a mine or a slam.
   const blow=(e,who)=>e.shot??e.field??who+'/'+e.time
@@ -217,7 +224,7 @@ export function effects({software}){
           streaks.bolt(x+d/g*w-a*wide*.7,y+.12*s,z-a/g*w-d*wide*.7,x,y,z,.05+.03*s,.2*wide,own,3.6,.5)
         }
         shine(x+a,y+b,z+d,own,75*wide*wide,.09+.05*s)
-        if(own===TUNGSTEN&&spec.speed<FAST)eject(c,e.mount,x,y,z,a,b,d,s)
+        if(own===TUNGSTEN)eject(c,e.mount,x,y,z,a,b,d,s)
       }
       if(spec.kind==='missile'){
         // The motor lights in the tube and blows out behind the rack.
@@ -297,7 +304,7 @@ export function effects({software}){
         shine(x+u.x,y+u.y,z+u.z,own,80*s*s*body,.16)
       }
     },
-    field(e,c,spec){
+    field(e,c){
       const [x,,z]=e.at
       if(e.kind==='mine'){flares.add(x,.5,z,1.2,.2,c.hue,2);return}
       for(let i=round((4+e.radius*1.6)*full);i>0;i--){
@@ -333,7 +340,7 @@ export function effects({software}){
   function line(c,spec,x,y,z){
     if(spec.speed<FAST)return
     const {x:a,y:b,z:d}=c.muzzle,s=heft(spec.damage)
-    streaks.bolt(x,y,z,a,b,d,.5,.09+.1*s,TUNGSTEN,3.4,1,1.2);streaks.bolt(x,y,z,a,b,d,.85,.2+.2*s,c.hue,1.1,0,1.8)
+    streaks.bolt(x,y,z,a,b,d,.5,.09+.1*s,c.hue,4,1.3,1.2);streaks.bolt(x,y,z,a,b,d,.85,.2+.2*s,c.hue,1.1,0,1.8)
   }
   // Model coordinates of a mech to world coordinates.
   function drift(v,{yaw,pos}){
@@ -408,8 +415,8 @@ export function effects({software}){
     for(const blade of c.blades)smear(c,blade)
     const speed=hypot(drive.vel.x,drive.vel.z)
     if(drive.boost<.25||speed<6||drive.altitude>1.2)return
-    // Dust and scraping sparks under whatever carries the mech, one puff for every 1.2 metres.
-    c.trail+=speed*dt/1.2
+    // Dust and scraping sparks under whatever carries the mech, one puff for every 1.3 metres.
+    c.trail+=speed*dt/1.3
     for(;c.trail>1;c.trail--){
       const {track,radius}=f.mech.chassis,legs=drive.legs,s=random()<.5?-1:1
       if(legs.length)p.copy(legs[floor(random()*legs.length)].contact)
@@ -424,7 +431,7 @@ export function effects({software}){
     for(const s of match.battle.shots){
       const {spec,at,vel}=s,rocket=s.kind==='missile'
       if(!rocket&&!spec.drop)continue
-      const speed=vel.length(),gone=spec.range-s.left,gap=max(rocket?.85:1.05,speed*.022)/full,first=max(0,gone-speed*span),k=heft(spec.damage)
+      const speed=vel.length(),gone=spec.range-s.left,gap=max(.95,speed*.021)/full,first=max(0,gone-speed*span),k=heft(spec.damage)
       for(let i=floor(first/gap)+1;i*gap<=gone;i++){
         const back=(gone-i*gap)/speed+(rocket?.028:.01)
         puffs.add(at.x-vel.x*back,at.y-vel.y*back,at.z-vel.z*back,vel.x*.05+between(-.8,.8),vel.y*.05+between(-.5,.8),vel.z*.05+between(-.8,.8),TRAIL,rocket?.65+.5*k:.5+.5*k,rocket?crew[s.who].hue:TUNGSTEN)
@@ -454,7 +461,7 @@ export function effects({software}){
       const i=k*16
       if((d[i+11]+=dt)>=d[i+12]){chips.drop(k);continue}
       d[i+4]-=18*dt;d[i]+=d[i+3]*dt;d[i+1]+=d[i+4]*dt;d[i+2]+=d[i+5]*dt;d[i+9]+=d[i+10]*dt
-      if(d[i+11]<d[i+14]&&random()<30*dt)puffs.add(d[i],d[i+1],d[i+2],d[i+3]*.2,d[i+4]*.2,d[i+5]*.2,BRAND,1-.6*d[i+11]/d[i+14],FIRE)
+      if(d[i+11]<d[i+14]&&random()<16*dt)puffs.add(d[i],d[i+1],d[i+2],d[i+3]*.2,d[i+4]*.2,d[i+5]*.2,SOOT,.32,NONE)
       if(d[i+1]<.06&&d[i+4]<0){d[i+1]=.06;d[i+4]*=-.35;d[i+3]*=.55;d[i+5]*=.55;d[i+10]*=.5}
     }
     for(const c of crew)live(c,dt)
@@ -474,9 +481,9 @@ export function effects({software}){
     for(const s of match.battle.shots){
       const {spec,at,vel}=s,speed=vel.length(),gone=spec.range-s.left,k=heft(spec.damage),a=vel.x/speed,b=vel.y/speed,c=vel.z/speed
       if(stream(spec)){
-        // The hot heart of the jet, which holds its puffs together.
+        // The hot heart of the jet. Further out the puffs carry it alone, or it breaks up into stripes.
         const long=min(gone,3.6)
-        streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,.24+gone*.03,FIRE,2.4*min(1,s.left/spec.range*2),.6,1)
+        streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,.24+gone*.03,FIRE,2.4*max(0,1-gone/spec.range*2.2),.6,1)
         continue
       }
       if(spec.throws){
@@ -487,11 +494,11 @@ export function effects({software}){
         continue
       }
       if(s.kind==='missile'){
-        const m=clamp(.55+k*.75,.7,1.8),{hue}=crew[s.who],long=min(gone,between(2.6,3.8)*m)
+        const m=clamp(.55+k*.75,.7,1.8),{hue}=crew[s.who],long=min(gone,between(5.4,7)*m)
         put(solid.missile,at.x,at.y,at.z,m,turn.setFromUnitVectors(Z,n.set(a,b,c)))
         const x=at.x-a*.8*m,y=at.y-b*.8*m,z=at.z-c*.8*m
-        streaks.now(x,y,z,x-a*long,y-b*long,z-c*long,.3*m,hue,5,1.2)
-        streaks.now(x,y,z,x-a*long*.4,y-b*long*.4,z-c*long*.4,.16*m,TUNGSTEN,5,1.5)
+        streaks.now(x,y,z,x-a*long,y-b*long,z-c*long,.34*m,hue,4.5,.8)
+        streaks.now(x,y,z,x-a*long*.3,y-b*long*.3,z-c*long*.3,.2*m,hue,6,2)
         flares.now(x,y,z,1.1*m,hue,1.1)
       }else if(spec.drop){
         const m=clamp(.5+k*.5,.65,1.7),long=min(gone,speed*.075)
@@ -503,9 +510,9 @@ export function effects({software}){
         streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,(.5+.35*k)*beat,hue,3.4,.9)
         flares.now(at.x,at.y,at.z,(1.1+.9*k)*beat,hue,4.5);flares.now(at.x,at.y,at.z,2.6+1.6*k,hue,.7)
       }else{
-        const long=min(gone,speed>=FAST?30:2.4+speed*.034)
-        streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,.13+.13*k,TUNGSTEN,6,1.5)
-        flares.now(at.x,at.y,at.z,.7+.6*k,TUNGSTEN,1.4)
+        const long=min(gone,speed>=FAST?30:2.4+speed*.034),own=energy(spec)?crew[s.who].hue:TUNGSTEN
+        streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,.13+.13*k,own,6,1.5)
+        flares.now(at.x,at.y,at.z,.7+.6*k,own,1.4)
       }
     }
     for(const f of match.battle.fields){
@@ -526,6 +533,7 @@ export function effects({software}){
     for(let k=0;k<chips.count;k++){
       const i=k*16
       turn.setFromAxisAngle(n.set(d[i+6],d[i+7],d[i+8]),d[i+9])
+      if(d[i+11]<d[i+14])streaks.now(d[i],d[i+1],d[i+2],d[i]-d[i+3]*.13,d[i+1]-d[i+4]*.13,d[i+2]-d[i+5]*.13,.2*d[i+13],FIRE,5*(1-d[i+11]/d[i+14]),.7)
       put(d[i+15]?solid.brass:solid.chip,d[i],d[i+1],d[i+2],d[i+13]*min(1,(d[i+12]-d[i+11])*3))
     }
     marks.end();streaks.end();flares.end();puffs.draw(camera)
@@ -549,6 +557,7 @@ export function effects({software}){
     smoke:(x,y,z,s,v)=>cloud(PLUME,x,y,z,v.x,v.y+.8,v.z,1,s,.5,FIRE),
     trail:(x,y,z,s,v)=>cloud(SOOT,x,y,z,v.x*.25,v.y*.25,v.z*.25,1,s,.5,FIRE),
     flame:(x,y,z,s,v)=>cloud(FLAME,x,y,z,v.x,v.y+.8,v.z,1,s,.7,FIRE),
+    streamer:(x,y,z,s,v)=>cloud(BRAND,x,y,z,v.x*.5,v.y*.5,v.z*.5,1,s,.8,FIRE),
     ember:(x,y,z,s)=>ember(x,y,z,s),
     dust(x,y,z,s){skirt(x,z,4+s*2,s*.5,2.5+s*1.6,.5+s*.4)},
     sheen:(x,y,z,s)=>marks.add(SHEEN,x,z,s,between(.35,.8),1,FIRE,between(.12,.34)),

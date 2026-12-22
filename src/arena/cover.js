@@ -145,7 +145,6 @@ function pylon(f){
     panel(g,'plate',leaf,0,.42,.06,.13,.06);panel(g,'plate',mirror(leaf),0,.42,.06,.13,.06)
     for(const x of [-1,1]){
       nuts(g,.42,.1,[x*2.74,5.6],[x*2.74,9.66],[x*.86,6.02])
-      panel(g,'steel',[[x*1.1,8.62],[x*2.7,8.62],[x*2.7,9.35],[x*2.4,9.68],[x*1.1,9.68]],.34,.46,.035,.05,.025)
     }
     g.pad('gap',[0,8,.02],1.5,4.7,.16,.2,.03)
     g.border('deep',shape(.86,4.5,.16).map(([x,y])=>[x,y+8]),.04,.3,.16,.03)
@@ -245,8 +244,7 @@ function barrier(f){
     const g=f.face([0,0,s*1.4],'z',s)
     // Chevrons point outwards from the middle, so the way around the barrier reads at a glance.
     bar(g,'coal',[0,2.85,.02],14.7,2.3,.12)
-    for(const x of [-1,1])for(let i=0;i<7;i++){
-      const at=.62+i*1.02
+    for(const x of [-1,1])for(const at of [.45,1.4,3.25,4.18,5.11,6.04]){
       g.plate('ochre','z',[[at-.32,1.9],[at+.18,1.9],[at+.68,2.85],[at+.18,3.8],[at-.32,3.8],[at+.18,2.85]].map(([u,v])=>[u*x,v]),.04,.14,.03,'chevron')
     }
     for(const x of [-2.52,2.52]){

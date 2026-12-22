@@ -198,10 +198,10 @@ async function boot(){
   })
   canvas.addEventListener('dblclick',()=>{if(!stage)focus('main')})
   addEventListener('resize',()=>{if(stage){stage.resize();return}if(active)focus(active,true);else queue()})
+  document.body.classList.add('ready')
   select(location.hash==='#arena'&&createArena?'arena':(record||location.hash!=='#gallery')&&'pilot')
   if(record)document.body.classList.add('test','clean')
   if(params.has('verify'))window.pilotState=()=>pilot?.state()
-  document.body.classList.add('ready')
 }
 boot().catch(e=>{
   console.error(e.stack)

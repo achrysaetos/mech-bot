@@ -12,13 +12,13 @@ import {Autopilot} from './autopilot.js'
 export const RULES={
   countdown:3,
   limit:{duel:100,teams:150,brawl:150},
-  toughness:{duel:2.5,teams:2.25,brawl:2},
+  toughness:{duel:2.5,teams:2.75,brawl:3.25},
   closing:50,          // seconds for the ring to close completely
   burn:[.03,.004],     // share of the core lost per second outside the ring, and its growth per second
   count:10             // seconds that a mech without a working weapon has left
 }
 export const modeOf=teams=>teams.length===2?'duel':new Set(teams).size===teams.length?'brawl':'teams'
-const CREDIT=8
+const CREDIT=12          // seconds that the last attacker is remembered, longer than the count
 
 export class Match{
   // entries: [{mech, team?, name?, pilot?}]. pilot is 'player' or Autopilot options such as {skill:.7}.
@@ -37,7 +37,7 @@ export class Match{
       fighters:entries.map((e,i)=>({mech:e.mech,name:e.name,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined
-    this.tally=this.battle.fighters.map(()=>({dealt:0,taken:0,downs:0,fired:0,landed:0,zones:0,downAt:null,by:null,place:null,last:null,unarmed:0}))
+    this.tally=this.battle.fighters.map(()=>({dealt:0,downs:0,fired:0,landed:0,downAt:null,place:null,last:null,unarmed:0}))
     this.fallen=[];this.landed=new Set()
   }
   get player(){return this.pilots.indexOf(null)}
@@ -52,8 +52,13 @@ export class Match{
     const dt=TIMESTEP,{battle,rules}=this,live=this.phase==='fight'||this.phase==='overtime'
     const inputs=this.pilots.map((p,i)=>!live?{}:p?battle.fighters[i].alive?p.step():{}:player)
     this.events=battle.step(inputs)
-    if(this.phase==='overtime')this.squeeze(dt)
-    if(live)this.count(dt)
+    // The battle has looked for a winner already, before the rules strike.
+    if(live&&!battle.ended){
+      if(this.phase==='overtime')this.squeeze(dt)
+      this.count(dt)
+      const standing=new Set(battle.fighters.filter(f=>f.alive).map(f=>f.team))
+      if(standing.size<=1){battle.ended=true;battle.emit('end',{team:[...standing][0]??null})}
+    }
     for(const e of this.events)this.record(e)
     if(live&&battle.ended){
       this.winner=this.events.find(e=>e.type==='end')?.team??null
@@ -70,17 +75,15 @@ export class Match{
   count(dt){
     const {battle}=this
     for(const f of battle.fighters){
-      const armed=Object.values(f.weapons).some(w=>!w.disabled),mine=this.tally[f.id]
+      const pilot=this.pilots[f.id],armed=pilot?pilot.kit.length:Object.values(f.weapons).some(w=>!w.disabled),mine=this.tally[f.id]
       mine.unarmed=armed?0:mine.unarmed+dt
       if(f.alive&&mine.unarmed>=this.rules.count)this.finish(f,'count',Infinity)
     }
   }
-  // Damage from the rules of the match. The battle has already looked for a winner in this tick.
+  // Damage from the rules of the match.
   finish(f,cause,amount){
     const {battle}=this,core=Object.values(f.zones).find(z=>z.vital)
     battle.damage(f,f,core.name,Math.min(amount,core.hp*10),cause,f.centre,f.drive.pos.clone().setY(0).normalize().negate())
-    const standing=new Set(battle.fighters.filter(e=>e.alive).map(e=>e.team))
-    if(standing.size<=1&&!battle.ended){battle.ended=true;battle.emit('end',{team:[...standing][0]??null})}
   }
   squeeze(dt){
     const {battle,rules}=this,gone=rules.closing-Math.max(0,this.clock)
@@ -97,20 +100,19 @@ export class Match{
   }
   record(e){
     const {tally}=this,by=tally[e.by],own=e.by===e.who
-    if(e.type==='fire'){tally[e.who].fired++;return}
+    if(e.type==='fire'||e.type==='swing'){tally[e.who].fired++;return}
     if(e.type==='hit'){
       if(own)return
-      tally[e.who].taken+=e.damage;by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
+      by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
       // A pool that burns was not aimed.
       const key=e.shot??e.by+e.weapon+e.time
       if(e.field===undefined&&!this.landed.has(key)){this.landed.add(key);by.landed++}
-    }else if(e.type==='zone'&&!own)by.zones++
-    else if(e.type==='down'){
+    }else if(e.type==='down'){
       const mine=tally[e.who],{last}=mine
       // The ring only finishes what an enemy started, so a recent attacker still gets the credit.
       const credit=own?last&&e.time-last.time<CREDIT?last.by:null:e.by
       if(own){e.by=credit;e.ring=mine.unarmed<this.rules.count;e.unarmed=!e.ring}
-      mine.downAt=e.time;mine.by=credit;this.fallen.push(e.who)
+      mine.downAt=e.time;this.fallen.push(e.who)
       if(credit!==null)tally[credit].downs++
     }
   }

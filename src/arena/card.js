@@ -1,7 +1,6 @@
 // The two dialogs of the arena, New fight and the result, and the small parts they share with hud.js.
-import {Euler, Quaternion, Vector3} from 'three'
-import {MechView} from '../mech/view.js'
-import {GLOW} from '../mech/palette.js'
+import {Quaternion, Vector3} from 'three'
+import {cycle, punch} from './autopilot.js'
 
 const ICONS={
   fight:'M4 4 17 17M13 19l6-6M18.5 18.5 21 21M20 4 7 17M5 13l6 6M5.5 18.5 3 21',
@@ -32,9 +31,9 @@ export const button=(cls,name,label,onclick,...kids)=>el('button'+cls,{type:'but
 // 'Kestrel 07' with the mark 07 is Kestrel wherever the mark stands beside it.
 export const short=(name,mech)=>name.endsWith(' '+mech.mark)?name.slice(0,-mech.mark.length-1):name
 export const clockOf=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
-const HANDS={L:'left ',R:'right ',F:'front ',B:'rear '}
+const HANDS={L:'left ',R:'right '}
 export function zoneName(key){
-  const [,base,side,count]=/^(.+?)([LRFB]?)(\d*)$/.exec(key),name=(HANDS[side]||'')+base+(count&&' '+count)
+  const [,base,side,count]=/^(.+?)([LR]?)(\d*)$/.exec(key),name=(HANDS[side]||'')+base+(count&&' '+count)
   return name[0].toUpperCase()+name.slice(1)
 }
 
@@ -80,83 +79,13 @@ export function figure(mech){
     shapes.map(s=>`<path data-zone="${s.zone}" d="${s.d}"/>`).join('')}</svg>`)
 }
 
-// A picture of the mech, w by h pixels, worked out from its fight model on the processor, because the
-// interface has no renderer. size is the share of the frame it may fill. Slow enough to draw one at a time.
-const LAMP=new Vector3(-.5,.62,.6).normalize(),BACK=new Vector3(.86,.22,-.46).normalize(),HALF=new Vector3(0,0,1).add(LAMP).normalize()
-const GRID=512,TAPS=[0,1,GRID,GRID+1]      // the shadow map, and how it is read
-const film=x=>Math.min(1,x*(2.51*x+.03)/(x*(2.43*x+.59)+.14))**.4545*255
-// The nearest surface at each point of a grid: its depth and, if asked for, its triangle counted from 1.
-function scan(points,index,w,h,face){
-  const depth=new Float32Array(w*h).fill(1e9)
-  for(let t=0;t<index.length;t+=3){
-    const a=index[t]*3,b=index[t+1]*3,c=index[t+2]*3,ax=points[a],ay=points[a+1],bx=points[b],by=points[b+1],cx=points[c],cy=points[c+1]
-    const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
-    if(area>=0)continue
-    const x1=Math.min(w-1,Math.max(ax,bx,cx)),y1=Math.min(h-1,Math.max(ay,by,cy))
-    for(let y=Math.max(0,Math.ceil(Math.min(ay,by,cy)));y<=y1;y++)for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)));x<=x1;x++){
-      const u=((bx-x)*(cy-y)-(by-y)*(cx-x))/area,v=((cx-x)*(ay-y)-(cy-y)*(ax-x))/area
-      if(u<0||v<0||u+v>1)continue
-      const z=u*points[a+2]+v*points[b+2]+(1-u-v)*points[c+2],i=y*w+x
-      if(z<depth[i]){depth[i]=z;if(face)face[i]=t/3+1}
-    }
-  }
-  return depth
-}
-function portrait(mech,w,h,size=1){
-  const view=new MechView(mech),{attributes:{position,normal,color,finish,glow},index:{array:index}}=view.model.geometry
-  view.dispose()
-  const {count}=position,spin=new Quaternion().setFromEuler(new Euler(.1,-.56,0)),far=mech.height*3.2,grain=GRID/mech.height/2
-  const points=new Float32Array(count*3),normals=new Float32Array(count*3),lit=new Float32Array(count*3)
-  const across=new Vector3(0,1,0).cross(LAMP).normalize(),along=LAMP.clone().cross(across)
-  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
-  for(let i=0,k=0;i<count;i++,k+=3){
-    spot.fromBufferAttribute(normal,i).applyQuaternion(spin).toArray(normals,k)
-    spot.fromBufferAttribute(position,i).applyQuaternion(spin)
-    lit[k]=GRID*.5+spot.dot(across)*grain;lit[k+1]=GRID*.85-spot.dot(along)*grain;lit[k+2]=-spot.dot(LAMP)
-    const near=far/(far-spot.z),x=points[k]=spot.x*near,y=points[k+1]=-spot.y*near
-    points[k+2]=-spot.z
-    x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)
-  }
-  // Four samples for each pixel, the feet on the lower edge.
-  const W=w*2,H=h*2,zoom=Math.min((W-4)/(x1-x0),(H-4)/(y1-y0))*size
-  for(let k=0;k<points.length;k+=3){points[k]=W/2+(points[k]-(x0+x1)/2)*zoom;points[k+1]=H-2+(points[k+1]-y1)*zoom}
-  const face=new Uint32Array(W*H),depth=scan(points,index,W,H,face),shade=scan(lit,index,GRID,GRID),out=new Float32Array(w*h*4)
-  const near=Array.from({length:12},(_,i)=>Math.round(Math.cos(i*2.4)*zoom*(i%2?.35:.9))+W*Math.round(Math.sin(i*2.4)*zoom*(i%2?.35:.9)))
-  for(let i=0;i<face.length;i++){
-    if(!face[i])continue
-    const t=face[i]*3-3,x=i%W,y=(i-x)/W,A=index[t],a=A*3,b=index[t+1]*3,c=index[t+2]*3
-    const bx=points[b]-x,by=points[b+1]-y,cx=points[c]-x,cy=points[c+1]-y,ax=points[a]-x,ay=points[a+1]-y,area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
-    const u=(bx*cy-by*cx)/area,v=(cx*ay-cy*ax)/area,q=1-u-v,mix=(list,k)=>u*list[a+k]+v*list[b+k]+q*list[c+k]
-    spot.set(mix(normals,0),mix(normals,1),mix(normals,2)).normalize()
-    const cell=Math.round(mix(lit,1))*GRID+Math.round(mix(lit,0)),deep=mix(lit,2)-.22
-    let open=0,shut=0
-    for(const step of TAPS)if(deep<shade[cell+step])open+=.25
-    for(const step of near){const gap=depth[i]-(depth[i+step]??1e9);if(gap>.05)shut+=gap<2.4?1:.35}
-    const air=1-shut*.07,metal=finish.getX(A),rough=finish.getY(A),shine=2/Math.max(.02,rough**3),up=spot.z*spot.y
-    const key=Math.max(0,spot.dot(LAMP))*open*2.5,back=Math.max(0,spot.dot(BACK))*air*2.2,flash=Math.max(0,spot.dot(HALF))**shine*(shine+6)*key*.026
-    const sky=Math.min(1.6,.12+Math.max(0,up*4.8-.15))*(1-rough*.5)*air,pixel=((y>>1)*w+(x>>1))*4
-    for(let k=0;k<3;k++){
-      const base=color.getComponent(A,k),gloss=.04+(base-.04)*metal,cool=.8+k*.2,warm=1.1-k*.12
-      const body=(.2+spot.y*.14)*cool*air+key*warm*.62+back*cool*.3
-      out[pixel+k]+=film(base*(1-metal*.6)*body+gloss*(sky*cool*1.4+back*cool+flash*warm)+glow.getComponent(A,k)*finish.getZ(A)*GLOW)
-    }
-    out[pixel+3]++
-  }
-  const canvas=el('canvas',{width:w,height:h}),image=new ImageData(w,h)
-  out.forEach((n,i)=>image.data[i]=i%4<3?n/Math.max(1,out[i|3]):n*63.75)
-  canvas.getContext('2d').putImageData(image,0,0)
-  return canvas
-}
-
 const sum=(list,of)=>list.reduce((n,x)=>n+of(x),0)
-const cycle=w=>w.cooldown+(w.burst-1)*w.gap+(w.windup?w.windup+w.recover:0)
-const punch=(w,{boost})=>w.burst*(w.kind==='ram'?w.damage*Math.max(1,boost-w.min):w.damage)+(w.leaves&&!w.leaves.mine?w.leaves.dps*w.leaves.time*.5:0)
 // Speed, armour and firepower as shares of the best in the roster.
 function strengths(mechs){
   const raw=mechs.map(m=>[
     (2*m.chassis.walk+m.chassis.boost)/3,
     sum(Object.values(m.zones),z=>z.hp*(z.vital?1:.35)*3/(z.armor.front+z.armor.side+z.armor.rear)),
-    sum(Object.values(m.weapons),w=>punch(w,m.chassis)/cycle(w))
+    sum(Object.values(m.weapons),w=>w.burst*punch(w)/cycle(w))
   ])
   const best=[0,1,2].map(k=>Math.max(...raw.map(r=>r[k]),1e-6))
   return raw.map(r=>r.map((n,k)=>n/best[k]))
@@ -172,6 +101,7 @@ function sheet(label,cls,closed){
 const choices=(legend,options,value,pick)=>el('div.ar-choice',{role:'radiogroup',ariaLabel:legend},...options.map(([id,text])=>
   el('label',{},el('input',{type:'radio',name:'ar'+legend,checked:id===value,onchange:()=>pick(id)}),el('span',{},text))))
 
+const NEEDS={brawl:3,teams:2,duel:1}
 const MODES={
   brawl:['Brawl','Everyone against everyone. The last one standing wins.'],
   teams:['Teams','Two sides. The last side standing wins.'],
@@ -181,9 +111,9 @@ const KEYS=[['W A S D','Move'],['Shift','Boost'],['Space','Jump'],['J K L','Fire
 export const SIDES=['Side A','Side B']
 
 // The New fight dialog. It keeps the last choices until the page is closed.
-export function chooser({mechs,start,closed}){
+export function chooser({mechs,stills,start,closed}){
   const ids=mechs.map(m=>m.id),names=mechs.map(m=>short(m.name,m)),STATS=['Speed','Armour','Firepower']
-  let mode=ids.length<3?'duel':'brawl',skill=.65,picked=new Set(ids),side=ids.map((_,i)=>i%2),pair=[0,Math.min(1,ids.length-1)],turnOf=0,play=false,own=0,seat=0
+  let mode=ids.length<NEEDS.brawl?'duel':'brawl',skill=.65,picked=new Set(ids),side=ids.map((_,i)=>i%2),pair=[0,Math.min(1,ids.length-1)],turnOf=0,play=false,own=0,seat=0
   const {node,body}=sheet('New fight','.ar-setup',closed)
   body.onsubmit=()=>{if(!problem())start({entries:lineup().map((e,i)=>({id:ids[e.mech],team:e.team,pilot:play&&i===flown()?'player':{skill}}))})}
 
@@ -200,16 +130,15 @@ export function chooser({mechs,start,closed}){
     else picked.has(ids[i])?picked.delete(ids[i]):picked.add(ids[i])
     refresh()
   }
-  const power=strengths(mechs),tallest=Math.max(...mechs.map(m=>m.height)),blank=[]
+  const power=strengths(mechs),tallest=Math.max(...mechs.map(m=>m.height))
   const cards=mechs.map((m,i)=>{
-    const art=el('span.ar-art')
-    blank.push(()=>art.append(portrait(m,240,300,Math.sqrt(m.height/tallest))))
+    const art=el('img',{alt:'',style:`transform:scale(${Math.sqrt(m.height/tallest).toFixed(3)})`})
     const meters=STATS.map((text,k)=>el('span.ar-meter',{},el('small',{},text),el('i.ar-bar',{},el('b',{style:`transform:scaleX(${power[i][k].toFixed(3)})`}))))
     const pick=el('button.ar-pick',{type:'button',onclick:()=>choose(i),
       ariaLabel:`${m.name}. ${m.blurb} ${STATS.map((t,k)=>t+' '+Math.round(power[i][k]*10)+' of 10').join(', ')}.`},
-      art,el('span.ar-title',{},el('b.ar-mark',{},m.mark),el('strong',{},names[i])),el('span.ar-blurb',{},m.blurb),el('span.ar-meters',{},...meters))
+      el('span.ar-art',{},art),el('span.ar-title',{},el('b.ar-mark',{},m.mark),el('strong',{},names[i])),el('span.ar-blurb',{},m.blurb),el('span.ar-meters',{},...meters))
     const flip=el('button.ar-flip',{type:'button',onclick(){side[i]=1-side[i];refresh()}}),badge=el('span.ar-badge'),you=el('em.ar-you',{},'You')
-    return {pick,flip,badge,you,node:el('div.ar-mech',{role:'listitem'},pick,flip,badge,you)}
+    return {art,pick,flip,badge,you,node:el('div.ar-mech',{role:'listitem'},pick,flip,badge,you)}
   })
   const about=el('p.ar-about'),count=el('span.ar-count'),note=el('p.ar-note',{role:'status'}),go=el('button.ar-go',{},icon('fight'),el('span',{},'Start'))
   const all=el('button.ar-link',{type:'button',onclick(){picked=new Set(picked.size===ids.length?[]:ids);refresh()}})
@@ -224,7 +153,7 @@ export function chooser({mechs,start,closed}){
   const list=el('div.ar-list',{role:'list',ariaLabel:'Mechs'},...cards.map(c=>c.node))
   body.append(
     el('div.ar-head',{},el('h2.ar-heading',{},'New fight'),button('.ar-close','close','Close',()=>node.close())),
-    el('div.ar-tools',{},choices('Mode',Object.entries(MODES).map(([id,[text]])=>[id,text]),mode,id=>{mode=id;refresh()}),about,
+    el('div.ar-tools',{},choices('Mode',Object.entries(MODES).filter(([id])=>ids.length>=NEEDS[id]).map(([id,[text]])=>[id,text]),mode,id=>{mode=id;refresh()}),about,
       el('div.ar-pair',{},corners[0],el('em',{},'vs'),corners[1]),el('div.ar-pool',{},count,mixed,all)),
     list,
     el('div.ar-foot',{},
@@ -240,6 +169,7 @@ export function chooser({mechs,start,closed}){
       c.node.classList.toggle('ar-chosen',on)
       c.node.dataset.side=mode!=='brawl'&&on?mine.map(e=>'ab'[e.team]).join(''):''
       c.pick.ariaPressed=String(on)
+      c.art.src=stills.get(ids[i])||''
       c.flip.textContent='AB'[side[i]];c.flip.title=c.flip.ariaLabel=`${names[i]} is on ${SIDES[side[i]]}. Change side`
       c.you.hidden=me?.mech!==i
       c.badge.replaceChildren(...mode==='duel'?mine.map(e=>el('b',{'data-side':'ab'[e.team]},'AB'[e.team])):on&&mode==='brawl'?[icon('check')]:[])
@@ -256,14 +186,8 @@ export function chooser({mechs,start,closed}){
     ride.hidden=keys.hidden=!play||!list.length
     note.textContent=wrong;go.disabled=!!wrong
   }
-  // The pictures come one by one while the dialog stands open, so that it opens at once.
-  function develop(){
-    if(!node.open||!blank.length)return
-    blank.shift()()
-    setTimeout(develop,20)
-  }
   refresh()
-  return {node,open(){refresh();node.showModal();list.scrollTop=0;body.querySelector(':checked').focus();setTimeout(develop,60)}}
+  return {node,open(){refresh();node.showModal();list.scrollTop=0;body.querySelector(':checked').focus()}}
 }
 
 const NOTE={brawl:'wins the brawl',teams:'wins the fight',duel:'wins the duel'}
@@ -275,7 +199,7 @@ export function verdict(match,names){
 }
 
 const COLUMNS=[['Damage','Damage'],['KO','Knockouts'],['Hits','Accuracy'],['Time','Time survived']]
-export function results({again,anew,closed}){
+export function results({stills,again,anew,closed}){
   const {node,body}=sheet('Result','.ar-result',closed),marks=el('div.ar-winner'),rows=el('tbody')
   body.append(
     el('div.ar-head',{},marks,button('.ar-close','close','Close',()=>node.close())),
@@ -290,14 +214,14 @@ export function results({again,anew,closed}){
     const most=Math.max(1,...tally.map(t=>t.dealt)),end=match.battle.time-match.clock
     const best=winner===null?null:fighters.find(f=>tally[f.id].place===1)
     marks.dataset.tone=tone(best)
-    marks.replaceChildren(...best?[portrait(best.mech,240,300)]:[],...best&&mode!=='teams'?[el('b.ar-mark',{},best.mech.mark)]:[],el('div',{},
+    marks.replaceChildren(...best?[el('img',{alt:'',src:stills.get(best.mech.id)||''})]:[],...best&&mode!=='teams'?[el('b.ar-mark',{},best.mech.mark)]:[],el('div',{},
       el('h2.ar-heading',{},title),el('p',{},`${text} after ${clockOf(end-rules.countdown)}`)))
     rows.replaceChildren(...fighters.toSorted((a,b)=>tally[a.id].place-tally[b.id].place).map(f=>{
       const t=tally[f.id],lived=(t.downAt??end)-rules.countdown
       return el('tr'+(f.team===winner?'.ar-won':''),{},el('td',{},String(t.place)),
         el('th.ar-who',{scope:'row','data-tone':tone(f)},el('b.ar-mark',{},f.mech.mark),names[f.id],...f.id===player?[el('em.ar-you',{},'You')]:[]),
         el('td.ar-dealt',{},el('i',{style:`transform:scaleX(${(t.dealt/most).toFixed(3)})`}),el('span',{},String(Math.round(t.dealt)))),
-        el('td',{},t.downs?String(t.downs):'–'),el('td',{},t.fired?Math.min(100,Math.round(t.landed/t.fired*100))+'%':'–'),el('td',{},clockOf(Math.max(0,lived))))
+        el('td',{},t.downs?String(t.downs):'–'),el('td',{},t.fired?Math.round(t.landed/t.fired*100)+'%':'–'),el('td',{},clockOf(Math.max(0,lived))))
     }))
     // The focus stays on the dialog itself: whoever still holds the jump key must not press a button with it.
     node.showModal();node.focus()

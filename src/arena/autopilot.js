@@ -13,7 +13,7 @@ const COMPASS=Array.from({length:16},(_,i)=>i*PI/8)
 const STEP=4,BANDS=32                    // the range tables cover 128 m in steps of 4 m
 const DODGE=.42                          // how much of its speed a target can use to slip a missile
 const HOLD=1.4                           // seconds a mech keeps its course, measured over many fights
-const HOT=97,LOB=28
+const HOT=97,SAMPLES=28
 
 // Radius of a mech as a shooter sees it, from its hit volumes.
 const girths=new WeakMap()
@@ -25,7 +25,7 @@ function girth(mech){
   }
   return girths.get(mech)
 }
-const cycle=s=>s.windup+s.cooldown+(s.burst-1)*s.gap
+export const cycle=s=>s.windup+s.cooldown+(s.burst-1)*s.gap
 // Seconds that a shot needs to a point d metres away and h metres up.
 function flight(s,d,h=0){
   if(s.kind==='beam')return 0
@@ -46,19 +46,19 @@ const CHANCE={
   beam:(s,d,foe,sway)=>d>s.range?0:share(girth(foe),d*(sway+s.spread)),
   missile:(s,d,foe,sway)=>d>s.range*.92||d<6?0:share(girth(foe)+s.splash*.5,d*(sway+s.spread*.3)*.4+foe.chassis.boost*DODGE*d/s.speed/(1+s.homing))
 }
-// Damage of one shot, and of the fire that it leaves behind.
-const punch=s=>s.damage+(s.leaves?.dps?s.leaves.dps*min(2,s.leaves.time)*.5:0)
-// Weapons that still work.
+// Damage of one shot, and of the fire that it may leave behind.
+export const punch=s=>s.damage+(s.leaves?.dps?(s.leaves.chance??1)*s.leaves.dps*min(2,s.leaves.time)*.5:0)
+// Weapons that still work and that a pilot can use: guns, beams and missiles.
 const guns=f=>Object.values(f.weapons).filter(w=>!w.disabled&&CHANCE[w.spec.kind])
 
 export class Autopilot{
-  // skill: 0 to 1, how steady and quick. nerve: 0 to 1, how little it minds being shot at.
-  constructor(match,id,{skill=.7,nerve=.6,seed=1}={}){
+  // skill: 0 to 1, how steady and quick.
+  constructor(match,id,{skill=.65,seed=1}={}){
     const battle=match.battle,f=battle.fighters[id]
-    Object.assign(this,{match,battle,f,id,skill,nerve,seed:(seed*2654435761)>>>0})
+    Object.assign(this,{match,battle,f,id,skill,seed:(seed*2654435761)>>>0})
     this.sway=mix(.12,.008,skill)
     this.tick=id*5%THINK
-    this.foe=null;this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={}
+    this.foe=null;this.review=0;this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={}
     this.way=0;this.gear=0;this.flip=this.random()<.5?1:-1;this.stuck=0;this.detour=0;this.quiet=0;this.hop=false
     this.pull={};this.gun=null;this.lead=0;this.mark=null
     for(let i=0;i<5;i++)this.random()
@@ -99,9 +99,8 @@ export class Autopilot{
       const d=this.distance(e),table=this.yields(this.f,e,this.sway*1.5)
       let reach=0
       for(let i=0;i<BANDS;i++)reach=max(reach,table[i]/(1+abs(i*STEP-d)/22))
-      const core=Object.values(e.zones).find(z=>z.vital)
       const rivals=this.match.pilots.filter(p=>p&&p!==this&&p.foe===e&&p.f.alive).length
-      let score=(reach+.5)/sqrt(core.hp+60)/(1+d/60)*(this.sees(this.eye(this.f.drive.pos),e.centre)?1.35:1)
+      let score=(reach+.5)/sqrt(e.health+.15)/(1+d/150)*(this.sees(this.eye(this.f.drive.pos),e.centre)?1.35:1)
       score*=(1+(this.grudge[e.id]||0)/140)*(e===this.foe?1.45:1)*.72**rivals
       if(score>best){best=score;pick=e}
     }
@@ -126,7 +125,7 @@ export class Autopilot{
     }
   }
   think(){
-    if(--this.review<=0||!this.review||!this.foe?.alive){this.review=5;this.choose()}
+    if(--this.review<=0||!this.foe?.alive){this.review=5;this.choose()}
     if(!this.foe){this.gear=0;return}
     // All weapons share one aim point. It belongs to the best gun, and for a moment to a lobbed
     // weapon that is ready, because that one has to aim much further ahead.
@@ -138,12 +137,12 @@ export class Autopilot{
   // Weigh 16 directions at two speeds, and standing still, a second ahead.
   steerPlan(){
     const {f,foe,battle,match}=this,{drive,mech}=f,{chassis:c}=mech,{pos}=drive
-    const slow=drive.limp.speed*(f.slow?.factor??1)
+    const slow=drive.limp.speed
     const mine=this.yields(f,foe,this.sway*1.4,true),theirs=this.yields(foe,f,.022,false)
     // The longer nothing happens, the bolder it gets, so two careful pilots still meet.
     this.quiet=this.touched?0:this.quiet+THINK*TIMESTEP;this.touched=false
     const patience=exp(-max(0,this.quiet-3)/5)
-    const care=(1.3-this.nerve)*.75*patience*(1+.7*(1-f.health))*(f.overheated?2.2:1)
+    const care=.525*patience*(1+.7*(1-f.health))*(f.overheated?2.2:1)
     const peak=max(1,...mine,...theirs),value=Array.from(mine,(m,i)=>(m-care*theirs[i])/peak)
     // Fight at the distance the mech was designed for, as long as it still has a weapon for it.
     const [near,far]=mech.pilot?.range||[20,60],home=mine.filter((_,i)=>i*STEP>=near-STEP/2&&i*STEP<=far+STEP/2)
@@ -260,10 +259,12 @@ export class Autopilot{
     const ready=this.kit.filter(w=>w.phase==='ready'&&w.clock===0)
     const thrift=w=>punch(w.spec)*w.spec.burst/max(1,w.spec.heat)
     const best=max(0,...this.kit.map(thrift))
+    let {heat}=f
     for(const w of ready){
-      const {spec}=w,limit=foe.health<.12||thrift(w)>best*.55?HOT:HOT-22
-      if(f.heat+spec.heat>limit&&spec.heat>0)continue
-      if(this.TEST[spec.kind].call(this,w,flat))pull[spec.slot]=true
+      // One trigger fires every gun in its slot, so it costs the heat of them all.
+      const {spec}=w,more=pull[spec.slot]?0:ready.reduce((sum,o)=>sum+(o.spec.slot===spec.slot?o.spec.heat:0),0)
+      if(more&&heat+more>(foe.health<.12||thrift(w)>best*.55?HOT:HOT-22))continue
+      if(this.TEST[spec.kind].call(this,w,flat)){pull[spec.slot]=true;heat+=more}
     }
   }
   TEST={
@@ -272,9 +273,9 @@ export class Autopilot{
       if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,this.sway)<.12)return false
       // Follow the shot that would leave now, and see how close it passes to where the target will be.
       const out=battle.line(f,{...spec,spread:0},at,dir),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
-      const centre=this.spot.clone().addScaledVector(this.drift,-this.lead),last=spec.drop?flight(spec,flat,centre.y-at.y)*1.2:spec.range/pace,beat=last/LOB,s=at.clone()
+      const centre=this.spot.clone().addScaledVector(this.drift,-this.lead),last=spec.drop?flight(spec,flat,centre.y-at.y)*1.2:spec.range/pace,beat=last/SAMPLES,s=at.clone()
       let near=Infinity,when=0,path=0
-      for(let i=1;i<=LOB&&path<spec.range;i++){
+      for(let i=1;i<=SAMPLES&&path<spec.range;i++){
         const t=beat*i,was=s.clone()
         s.copy(at).addScaledVector(out,pace*t);s.y-=spec.drop*t*t/2;path+=s.distanceTo(was)
         const gap=s.clone().sub(centre).addScaledVector(this.drift,-ahead(t)).length()-s.distanceTo(was)*.5

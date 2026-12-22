@@ -26,6 +26,7 @@ try{
   await finish()
   assert.notEqual((await state()).winner,undefined)
   await page.waitForSelector('.ar-result[open]');await snap('result')
+  assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.ar-art img,.ar-winner img')].slice(-1)[0].naturalWidth>0),'the winner has a picture')
   await page.click('.ar-result .ar-plain:has-text("New fight")');await page.waitForSelector('.ar-setup[open]');await snap('setup')
 
   await page.click('.ar-setup label:has-text("Duel")');await page.click('.ar-setup label:has-text("Take the controls")')
@@ -44,10 +45,14 @@ try{
     assert.deepEqual(off,[],'buttons outside a '+width+' px screen')
   }
   await page.setViewportSize({width:1280,height:720})
+  await page.keyboard.press('?');await page.waitForSelector('#manual[open]')
+  await page.keyboard.press('n');assert.ok(await page.evaluate(()=>!document.querySelector('.ar-setup').open),'N works behind the help')
+  await page.keyboard.press('Escape');await hold()
+  await page.evaluate(()=>window.kept=arena.match)
   await page.click('.ar-leave');await page.waitForSelector('body.garageMode')
   assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('header'))
   await page.click('[data-arena]:visible');await ready()
-  assert.equal(await page.evaluate(()=>arena.match.player),me,'the fight is still there after leaving')
+  assert.ok(await page.evaluate(()=>arena.match===window.kept),'the fight is still there after leaving')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
   console.log('Arena mode, dialogs, controls, phone screens, offline requests and console checked')
 }finally{await browser.close()}

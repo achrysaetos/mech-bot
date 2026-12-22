@@ -29,7 +29,7 @@ Select **Demo** to run the scripted lap. Use a movement key to take over mid-lap
 
 ## Fight in the arena
 
-Select **Arena** to watch every mech fight in a closed arena. They fight with guns, beams, rockets and missiles from 30 to 50 metres apart, and damaged arms and weapons break off. Click a name in the list to follow that mech.
+Select **Arena** to watch every mech fight in a closed arena. They fight with guns, beams, rockets and missiles, and damaged arms and weapons break off. Click a name in the list to follow that mech.
 
 Press **N** to set up another fight: a brawl, two teams or a duel, with rookie, veteran or ace pilots. Choose **Take the controls** to fight yourself.
 

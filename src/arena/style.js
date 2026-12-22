@@ -205,7 +205,7 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 .ar-count{font:italic 700 17px/1 var(--text);font-variant-numeric:tabular-nums;margin-right:8px;white-space:nowrap}
 .ar-link{height:34px;padding:0 11px;white-space:nowrap;color:#cfdade}
 .ar-link svg{width:17px;height:17px}
-[data-mode=duel] .ar-pool,.ar-setup:not([data-mode=duel]) .ar-pair,.ar-setup:not([data-mode=teams]) .ar-link:has(svg){display:none}
+.ar-setup[data-mode=duel] .ar-pool,.ar-setup:not([data-mode=duel]) .ar-pair,.ar-setup:not([data-mode=teams]) .ar-link:has(svg){display:none}
 .ar-pair em{padding:0 6px;color:var(--muted);font-style:normal}
 #arenaHud .ar-corner{justify-content:flex-start;width:176px;height:42px;padding:0 12px;background:#0a1117c7;border-left:3px solid var(--side);overflow:hidden;white-space:nowrap}
 .ar-corner .ar-mark{color:var(--side)}
@@ -216,9 +216,8 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 #arenaHud .ar-pick{display:grid;grid-template:auto 1fr auto/112px minmax(0,1fr);align-items:stretch;gap:3px 10px;width:100%;height:100%;min-width:0;padding:9px 10px 10px 0;text-align:left;background:#0b1218b8;border:1px solid #c7d6dc26;clip-path:${cut(11)};transform:none;touch-action:auto;opacity:.62;transition:opacity .15s,background-color .15s}
 #arenaHud .ar-chosen .ar-pick{opacity:1;background:#22303ab8;border-color:color-mix(in srgb,var(--side) 60%,transparent)}
 .ar-art{grid-row:1/-1;position:relative;margin:-9px 0 -10px;background:radial-gradient(ellipse 58% 8% at 50% 96%,#04080ce6,transparent),radial-gradient(ellipse 62% 58% at 48% 55%,#5d7484b8,transparent)}
-#arenaHud canvas{position:static;width:100%;height:100%;object-fit:contain;object-position:50% 100%;cursor:inherit;touch-action:auto;animation:arRise .3s ease-out}
-#arenaHud .ar-art canvas{position:absolute;left:-11%;bottom:3%;width:114%;height:95%}
-@keyframes arRise{0%{opacity:0}}
+.ar-art img{position:absolute;left:-11%;bottom:3%;width:114%;height:95%;object-fit:contain;object-position:50% 100%;transform-origin:50% 100%;filter:brightness(1.25)}
+.ar-sheet img[src=""]{visibility:hidden}
 .ar-pick .ar-title{padding-right:36px;min-height:25px;gap:7px}
 .ar-pick .ar-title strong{font-size:15px}
 .ar-pick .ar-title .ar-mark{position:absolute;left:11px;top:9px;font-size:20px;color:var(--accent)}
@@ -251,7 +250,7 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 .ar-result::backdrop{background:#050b1470;backdrop-filter:none}
 .ar-winner{display:flex;align-items:center;gap:18px;min-width:0;--side:var(--accent)}
 .ar-winner .ar-mark{font-size:62px;color:var(--side)}
-#arenaHud .ar-winner canvas{width:112px;height:128px;margin:-8px 0 -14px -10px}
+.ar-winner img{width:112px;height:128px;margin:-8px 0 -14px -10px;object-fit:contain;object-position:50% 100%;filter:brightness(1.25)}
 .ar-winner .ar-heading{font-size:min(40px,8.4vw);padding:2px 0 4px;white-space:normal}
 .ar-winner p{font:500 15px/1.3 var(--text);color:#c3d0d6}
 .ar-scroll{min-height:0;overflow:auto;margin:14px 30px 0;scrollbar-width:thin;scrollbar-color:#5b6b76 transparent}
@@ -294,6 +293,10 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 @media(min-width:800px) and (max-width:1180px){
  .ar-playing .ar-detail{left:calc(var(--edge) + 146px);right:calc(var(--edge) + 316px);bottom:var(--foot);transform:none;max-width:340px;margin:0 auto;padding:8px 12px}
  .ar-playing .ar-facts{flex:1;min-width:0}
+}
+@media(max-width:799px) and (max-height:560px){
+ .ar-playing .ar-detail{bottom:auto;top:66px}
+ #arenaHud[data-mode=duel].ar-playing .ar-detail{display:none}
 }
 @media(max-width:860px){
  .ar-table{width:206px}
@@ -384,8 +387,9 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
  .ar-note:empty{display:none}
  .ar-setup .ar-go{flex:1}
  .ar-winner{gap:12px}
- #arenaHud .ar-winner canvas{width:76px;height:92px;margin:-4px 0 -8px -8px}
- .ar-winner canvas+.ar-mark{display:none}
+ .ar-winner .ar-heading{font-size:min(40px,6.4vw)}
+ .ar-winner img{width:76px;height:92px;margin:-4px 0 -8px -8px}
+ .ar-winner img+.ar-mark{display:none}
  .ar-winner .ar-mark{font-size:42px}
  .ar-winner p{font-size:13px}
  .ar-scroll{margin:10px 12px 0}
@@ -416,7 +420,7 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
  .ar-setup{width:100vw;height:100dvh}
  .ar-tools{min-height:0;padding-top:4px;padding-bottom:8px}
  .ar-setup .ar-foot{padding-top:7px;padding-bottom:9px}
- #arenaHud .ar-keys,#arenaHud .ar-winner canvas{display:none}
+ #arenaHud .ar-keys,.ar-winner img{display:none}
  .ar-result .ar-head{padding-top:9px}
  .ar-winner .ar-mark{font-size:34px}
  .ar-winner .ar-heading{font-size:24px}

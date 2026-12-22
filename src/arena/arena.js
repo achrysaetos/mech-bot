@@ -13,16 +13,36 @@ import {player} from './player.js'
 import {hud} from './hud.js'
 import {governor} from './governor.js'
 
-const clamp=T.MathUtils.clamp,FEWEST=6
+const clamp=T.MathUtils.clamp,FEWEST=6,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
-  const eye=director({canvas}),hands=player({canvas})
-  const panel=hud({mechs,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>eye.follow(id)}})
+  const eye=director({canvas}),hands=player({canvas}),stills=new Map()
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>eye.follow(id)}})
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let place=null,fx=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,spare=0,before=null
 
   // Everyone, or a few copies while the line-up is short.
   const open=()=>({entries:Array.from({length:Math.max(FEWEST,mechs.length)},(_,i)=>({id:mechs[i%mechs.length].id}))})
+  // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the same light.
+  const lens=new T.PerspectiveCamera(20,240/300,1,120),spot=new T.Vector3(),box=new T.Box2()
+  function still({mech,root,model}){
+    const {settings}=pipeline,was={...settings},{position}=model.geometry.attributes,{height}=mech
+    lens.position.set(.53,.12,.85).multiplyScalar(height*3.4).setY(height*.9)
+    lens.lookAt(0,height*.5,0);lens.updateMatrixWorld();lens.updateProjectionMatrix()
+    // Slide and scale the picture until the mech fills it, with its feet on the lower edge.
+    box.makeEmpty()
+    for(let i=0;i<position.count;i++)box.expandByPoint(spot.fromBufferAttribute(position,i).project(lens))
+    const {min,max}=box,zoom=1.96/Math.max(max.x-min.x,max.y-min.y)
+    lens.projectionMatrix.premultiply(new T.Matrix4().makeScale(zoom,zoom,1).setPosition(-(min.x+max.x)/2*zoom,-.98-min.y*zoom,0))
+    lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
+    root.position.x=ASIDE;lens.position.x+=ASIDE;lens.updateMatrixWorld()
+    scene.background=null;Object.assign(settings,{cutout:true,bloom:0})
+    r.setSize(480,600,false);pipeline.shadow(root.position,height);pipeline.draw(lens)
+    const small=document.createElement('canvas');small.width=240;small.height=300
+    small.getContext('2d').drawImage(canvas,0,0,240,300)
+    stills.set(mech.id,small.toDataURL())
+    Object.assign(settings,was);root.position.x=0
+  }
   // Some steps block the page for up to half a second the first time. Each gets a frame of its own,
   // behind the loading screen.
   async function announce(key,text){
@@ -31,7 +51,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(running){classList.remove('ready');panel.show(false);sign.textContent=text}
     await new Promise(ok=>setTimeout(ok,30))
   }
-  // setup: {entries:[{id, team?, pilot?}], seed?, rules?}. pilot is 'player' or Autopilot options.
+  // setup: {entries:[{id, team?, pilot?}], seed?}. pilot is 'player' or Autopilot options.
   async function start(next=setup||open()){
     if(loading)return
     loading=true;setup=next
@@ -39,25 +59,32 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
     }
-    const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],rules:next.rules,seed:next.seed??Math.floor(Math.random()*2**31)})
-    for(const c of cast){c.view.dispose();c.wake.dispose()}
+    const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
+    // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
+    const old=cast
     cast=[]
     for(const f of fight.battle.fighters){
       await announce(f.mech,'Building '+f.mech.name)
       const view=new MechView(f.mech),wake=new Wake(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
+      if(running&&!stills.has(f.mech.id))still(view)
       cast.push({view,wake,body:new Body(f,view,wake,fx)})
     }
     await announce(eye,'Opening the gates')
     match=fight;spare=0;loading=false
+    for(const c of old)root.remove(c.view.root,c.wake.root)
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match)
     if(running)enter()
+    for(const c of old){c.view.dispose();c.wake.dispose()}
   }
-  // The first picture compiles the shaders, so it is drawn while the loading screen still covers it.
+  // The first picture compiles the shaders, so it is drawn while the loading screen still covers it,
+  // with the thruster flames that would come later.
   function enter(){
     scene.background=place.background;scene.fog=place.fog
-    hands.enable(true);panel.show(true);suspend(false)
-    advance(0);paint();classList.add('ready')
+    hands.enable(true);panel.show(true);suspend(document.querySelector('#manual').open)
+    advance(0)
+    for(const {wake} of cast)wake.flames.visible=true
+    paint();classList.add('ready')
   }
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){
@@ -106,7 +133,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     running=on;root.visible=on
     if(on){
       before={background:scene.background,fog:scene.fog}
-      pipeline.pilot(true)
+      pipeline.pilot(true);classList.remove('light')
       Object.assign(pipeline.settings,{mode:'final',occlusion:software?0:1,light:false,shadow:true,bloom:.42})
       if(match&&!loading)enter()
       else await start()

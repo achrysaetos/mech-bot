@@ -1,6 +1,6 @@
 # The arena
 
-The arena shows a fight between any mechs in `src/mechs/`. A new mech needs no code here. The pilots, the camera, the effects and the display all read its blueprint.
+The arena shows a fight between any mechs in `src/mechs/`. A new mech needs no code here, as long as it carries guns, beams or missiles: the pilots use no other weapons. The pilots, the camera, the effects and the display all read its blueprint.
 
 ## One fight
 
@@ -35,7 +35,7 @@ npm run arena -- brawl 12                     # everyone at once, twelve times
 npm run arena -- duel 4 --mechs=kestrel,other # only these
 ```
 
-The table shows for each mech the win rate, the mean distance to its enemy, and the damage and hits per weapon. Aim for duels of 45 to 75 seconds, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
+The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for duels of 45 to 75 seconds, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
 
 ## Files
 

@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {facing} from './effects.js'
 
-const {random,min,max,hypot,sqrt,sin,cos,exp,PI}=Math
+const {random,min,max,hypot,sqrt,sin,cos,exp}=Math
 const between=(a,b)=>a+random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const GRAVITY=18,BOUNCE=.24,GRIP=.62,LYING=25
 
@@ -20,9 +20,10 @@ function anatomy(view){
   const {mech}=view
   if(known.has(mech))return known.get(mech)
   const {position,skinIndex}=view.model.geometry.attributes,at=position.array,bone=skinIndex.array
-  const parts=view.names.map(name=>({name,box:new T.Box3(),far:compass.map(()=>-Infinity),pick:compass.map(()=>0)}))
+  const parts=view.names.map(name=>({name,box:new T.Box3(),far:compass.map(()=>-Infinity),pick:compass.map(()=>0),all:[]}))
   for(let i=0;i<position.count;i++){
-    const x=at[i*3],y=at[i*3+1],z=at[i*3+2],{box,far,pick}=parts[bone[i*4]]
+    const x=at[i*3],y=at[i*3+1],z=at[i*3+2],{box,far,pick,all}=parts[bone[i*4]]
+    all.push(i)
     box.min.set(min(box.min.x,x),min(box.min.y,y),min(box.min.z,z));box.max.set(max(box.max.x,x),max(box.max.y,y),max(box.max.z,z))
     for(let k=0;k<compass.length;k++){
       const d=compass[k],h=x*d.x+y*d.y+z*d.z
@@ -36,9 +37,9 @@ function anatomy(view){
     }
     return Object.values(mech.zones).find(z=>z.vital).name
   }
-  const out=Object.fromEntries(parts.map(({name,box,pick})=>{
+  const out=Object.fromEntries(parts.map(({name,box,pick,all})=>{
     const size=box.getSize(V()).addScalar(.05)
-    return [name,{name,box,points:[...new Set(pick)].map(i=>V().fromBufferAttribute(position,i)),mass:size.x*size.y*size.z,
+    return [name,{name,box,mid:box.getCenter(V()),reach:size.length()/2,at,all:Uint32Array.from(all),points:[...new Set(pick)].map(i=>V().fromBufferAttribute(position,i)),mass:size.x*size.y*size.z,
       zone:Object.values(mech.zones).find(z=>z.parts.includes(name))?.name??zoneAt(mech.parts[name].joint)}]
   }))
   known.set(mech,out)
@@ -64,14 +65,14 @@ const rate=(c,v,w)=>speed.crossVectors(w,c.r).add(v)
 class Piece{
   constructor(view,parts){
     this.parts=parts;this.pos=V();this.q=new T.Quaternion();this.v=V();this.w=V()
-    this.mass=parts.reduce((sum,p)=>sum+p.mass,0);this.age=0;this.still=0;this.asleep=false;this.quiet=0
+    this.mass=parts.reduce((sum,p)=>sum+p.mass,0);this.age=0;this.still=0;this.asleep=false;this.quiet=0;this.look=random()*.12
     const points=[]
     this.nodes=parts.map(p=>{
       const {node,centre}=view.release(p.name)
       node.updateMatrix()
       this.pos.addScaledVector(centre.applyMatrix4(node.matrix),p.mass/this.mass)
       points.push(...p.points.map(v=>v.clone().applyMatrix4(node.matrix)))
-      return {node,at:node.position.clone(),turn:node.quaternion.clone()}
+      return {node,part:p,at:node.position.clone(),turn:node.quaternion.clone()}
     })
     for(const n of this.nodes)n.at.sub(this.pos)
     this.points=outline(points.map(v=>v.sub(this.pos)))
@@ -119,7 +120,7 @@ class Piece{
       }
     }
     if(!n){this.still=0;return 0}
-    if(this.age<9)this.lean(dt)
+    if(this.age<6)this.lean(dt)
     for(let k=0;k<7;k++)for(let i=0;i<n;i++){
       const c=contacts[i],more=max(-c.load,(c.back-rate(c,v,w).dot(c.n))*c.give)
       c.load+=more;this.shove(c.r,push.copy(c.n).multiplyScalar(more))
@@ -127,13 +128,43 @@ class Piece{
       const slip=speed.length()
       if(slip>1e-4)this.shove(c.r,push.copy(speed).multiplyScalar(-min(slip*c.give,GRIP*c.load*.5)/slip))
     }
-    pos.y+=max(0,sunk-.008)*.6
+    pos.y+=min(max(0,sunk-.008)*.6,dt*4)
     for(let i=0;i<n;i++)if(contacts[i].n.y<.9&&contacts[i].depth>pressed){pressed=contacts[i].depth;way.copy(contacts[i].n)}
     if(pressed)pos.addScaledVector(way,max(0,pressed-.02)*.25)
     w.multiplyScalar(exp(-2.6*dt))
     this.still=v.lengthSq()+w.lengthSq()*this.reach*this.reach*.2<.16?this.still+dt:0
+    if((this.look-=dt)<=0){this.look=.12;if(this.probe(near))this.still=0}
     if(this.still>.45){this.asleep=true;v.set(0,0,0);w.set(0,0,0)}
     return knock
+  }
+  // The outline is coarse. Now and then add the vertices that really are the lowest and the deepest in
+  // cover in this pose, so that wreckage lies on its surface and not in the floor or in a wall.
+  probe(near){
+    const {pos,q,points,nodes}=this,down=world.set(0,-1,0).applyQuaternion(spun.copy(q).invert()),count=points.length
+    const add=({part,at,turn},i)=>points.push(V().fromArray(part.at,i*3).applyQuaternion(turn).add(at))
+    let far=max(...points.map(p=>p.dot(down)))+.02,found=null,pick=0
+    for(const n of nodes){
+      const {at:xyz,all}=n.part,{x,y,z}=push.copy(down).applyQuaternion(spun.copy(n.turn).invert()),base=n.at.dot(down)
+      for(const i of all){
+        const h=base+xyz[i*3]*x+xyz[i*3+1]*y+xyz[i*3+2]*z
+        if(h>far){far=h;found=n;pick=i}
+      }
+    }
+    if(found)add(found,pick)
+    for(const s of near){
+      let deep=min(0,...points.map(p=>facing(world.copy(p).applyQuaternion(q).add(pos),s,way)))-.05
+      found=null
+      for(const n of nodes){
+        spun.copy(q).multiply(n.turn);push.copy(n.at).applyQuaternion(q).add(pos)
+        if(facing(world.copy(n.part.mid).applyQuaternion(spun).add(push),s,way)>n.part.reach)continue
+        for(const i of n.part.all){
+          const d=facing(world.fromArray(n.part.at,i*3).applyQuaternion(spun).add(push),s,way)
+          if(d<deep){deep=d;found=n;pick=i}
+        }
+      }
+      if(found)add(found,pick)
+    }
+    return points.length>count
   }
   // Wreckage that comes down on an edge or stands on end tips over.
   lean(dt){
@@ -164,10 +195,10 @@ class Piece{
 
 export class Body{
   constructor(fighter,view,wake,fx){
-    Object.assign(this,{fighter,view,wake,fx,pieces:[],dying:null,fallen:0,at:V(),spare:V()})
+    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),dying:null,fallen:0,at:V(),spare:V()})
     this.parts=anatomy(view)
     this.scale=sqrt(fighter.mech.height/13.5)
-    this.zones=Object.fromEntries(Object.keys(fighter.zones).map(name=>[name,{name,flash:0,power:0,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
+    this.zones=Object.fromEntries(Object.keys(fighter.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
     wake.lamp?.removeFromParent()
   }
@@ -176,7 +207,7 @@ export class Body{
     if(e.who!==fighter.id||this.fallen)return
     if(e.type==='hit'){
       const zone=this.zones[e.zone],{hp,max:full}=fighter.zones[e.zone]
-      zone.flash=.12;zone.power=min(.2,max(zone.power,.05+e.damage/260))
+      this.light(zone.parts,e)
       const char=.45*(1-hp/full)
       if(char>zone.char+.015){zone.char=char;view.mark({char},zone.parts.map(p=>p.name))}
     }else if(e.type==='zone'){
@@ -185,6 +216,16 @@ export class Body{
       if(e.sheds)this.shed(zone,e)
       else{zone.lost=true;zone.char=.9;view.mark({char:.9},zone.parts.map(p=>p.name))}
     }else if(e.type==='down')this.dying={t:0,length:.5+.02*fighter.mech.height,next:0,away:this.away(e,V())}
+  }
+  // A hit lights up the plates around it.
+  light(parts,e){
+    const {glow,view,spare}=this,{root}=view,power=min(.09,.02+e.damage/500)
+    for(const {name,box} of parts){
+      const node=view.node(name)
+      spare.fromArray(e.at).sub(root.position).applyQuaternion(spun.copy(root.quaternion).invert()).sub(node.position).applyQuaternion(spun.copy(node.quaternion).invert())
+      const level=power*exp(-.9*box.distanceToPoint(spare)**2)
+      if(level>(glow.get(name)??.01))glow.set(name,level)
+    }
   }
   // The way that a blow from this event throws things: away from the attacker, or else backwards.
   away(e,out){
@@ -196,7 +237,8 @@ export class Body{
   // A lost zone breaks off in the pose of this very tick.
   shed(zone,e){
     const {view,fighter,scale}=this,{drive}=fighter,names=zone.parts.map(p=>p.name),away=this.away(e,V())
-    view.apply(drive);view.mark({char:.55,flash:0},names);zone.flash=0;zone.gone=true
+    view.apply(drive);view.mark({char:1,flash:0},names);zone.gone=true
+    for(const name of names)this.glow.delete(name)
     for(const group of clusters(zone.parts)){
       const piece=this.release(group),out=piece.pos.clone().sub(drive.pos).setY(0)
       if(out.lengthSq()>.01)out.normalize()
@@ -278,13 +320,13 @@ export class Body{
   chance(perSecond,dt){return random()<perSecond*dt}
   // Hit flashes, the smoke of dead parts, and the trail of a badly damaged mech.
   suffer(dt){
-    const {fighter,view,fx,at,spare}=this
+    const {fighter,view,fx,at,spare,glow}=this
+    for(const [name,level] of glow){
+      const left=level*exp(-dt*15),out=left<.006
+      out?glow.delete(name):glow.set(name,left)
+      view.mark({flash:out?0:left},[name])
+    }
     for(const zone of Object.values(this.zones)){
-      if(zone.flash>0){
-        zone.flash=max(0,zone.flash-dt)
-        if(!zone.flash)zone.power=0
-        view.mark({flash:zone.power*zone.flash/.12},zone.parts.map(p=>p.name))
-      }
       if(zone.lost&&this.chance(3,dt)){
         this.where(zone.parts[Math.floor(random()*zone.parts.length)].name,at)
         fx.burst('smoke',at,{size:.55*this.scale})
@@ -295,17 +337,19 @@ export class Body{
     if(hurt<=0)return
     const core=Object.values(this.zones).find(z=>fighter.zones[z.name].vital)
     if(!this.chance(4+7*hurt,dt))return
-    this.where(core.parts[Math.floor(random()*core.parts.length)].name,at)
+    this.where(core.parts[Math.floor(random()*core.parts.length)].name,at).y+=.8*this.scale
     fx.burst(random()<.5?'smoke':'trail',at,{size:(.65+.5*hurt)*this.scale,v:fighter.drive.vel})
     if(random()<.12)fx.burst('sparks',at,{size:1,v:spare.set(between(-1,1),.6,between(-1,1))})
     if(hurt>.5&&random()<.3)fx.burst('flame',at,{size:.9*this.scale,v:fighter.drive.vel})
   }
   // The last moment on its feet: it goes black, sags, and blasts run along the body.
   die(dt){
-    const {dying,view,fx,at,fighter:{mech}}=this,parts=Object.values(this.zones).filter(z=>!z.gone).flatMap(z=>z.parts)
+    const {dying,view,fx,at,fighter:{mech}}=this,zones=Object.values(this.zones).filter(z=>!z.gone),parts=zones.flatMap(z=>z.parts)
     dying.t+=dt
     const t=min(1,dying.t/dying.length)
-    view.mark({char:.45+.5*t,flash:max(0,.08-t*.4)},parts.map(p=>p.name))
+    for(const z of zones)view.mark({char:max(z.char,.45+.5*t),flash:0},z.parts.map(p=>p.name))
+    // Char alone leaves pale paint clean.
+    view.materials[0].color.setScalar(1-.6*t)
     const lean=t*t*.1
     view.root.quaternion.premultiply(spun.setFromAxisAngle(way.set(dying.away.z,0,-dying.away.x),lean))
     view.root.updateMatrixWorld()
@@ -326,7 +370,7 @@ export class Body{
     }
   }
   move(piece,dt){
-    const {fx,at,spare,scale}=this,{battle}=fx.match
+    const {fx,at,spare}=this,{battle}=fx.match
     piece.age+=dt;piece.quiet-=dt
     if(!piece.asleep){
       const steps=Math.ceil(dt*110)
@@ -347,7 +391,8 @@ export class Body{
       if(!piece.scorched&&!piece.brief){piece.scorched=true;fx.burst('scorch',at.copy(piece.pos),{size:piece.reach*between(.95,1.2)})}
     }
     if(lit){
-      if(this.chance(26*lit,dt))fx.burst('flame',piece.spot(at),{size:wide*between(.5,.95)*(.5+.5*lit)})
+      // Fire stands up on wreckage that lies, and is torn off along the way of a piece in the air.
+      if(this.chance(26*lit,dt))fx.burst(piece.v.lengthSq()>6?'streamer':'flame',piece.spot(at),{size:wide*between(.5,.95)*(.5+.5*lit),v:piece.v})
       if(this.chance(3.5*lit,dt))fx.burst('ember',piece.spot(at),{size:piece.reach*.3})
       if(this.chance(6,dt)&&piece.pos.y<piece.reach*1.4)fx.burst('sheen',piece.pos,{size:(piece.reach*1.4+1.5)*(.5+.5*lit)})
     }
