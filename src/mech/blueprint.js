@@ -103,7 +103,8 @@ export function defineMech(spec){
   for(const [name,p] of Object.entries(spec.parts||{})){
     const joint=known(joints,p.joint,'part '+name)
     if(p.at)point(p.at,'part '+name)
-    parts[name]={name,joint:p.joint,frame:frameOf({...p,at:p.at||joint.at})}
+    const base=frameOf({...p,at:p.at||joint.at}),fit=p.fit||null
+    parts[name]={name,joint:p.joint,base,fit,frame:fit?fit.matrix.clone().multiply(base):base}
   }
   need(Object.keys(parts).length,'parts is empty')
 

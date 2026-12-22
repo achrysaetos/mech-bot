@@ -52,10 +52,12 @@ const GLYPHS={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc
   A:'abcefg',B:'cdefg',C:'afed',D:'bcdeg',E:'afged',F:'afge',H:'fegbc',L:'fed',P:'abfge',U:'fedcb','-':'g'}
 
 export class Forge{
-  constructor(kit,unit=null,matrix=new Matrix4()){
-    Object.assign(this,{kit,unit,matrix})
-    if(kit.lite)this.grow=matrix.getMaxScaleOnAxis()
-  }
+  // matrix takes local points to the pose the part was drawn in, and fit takes that pose to the
+  // proportions of this mech.
+  constructor(kit){Object.assign(this,{kit,unit:null,matrix:new Matrix4(),fit:null,layer:'armour',shown:null})}
+  with(changes){return Object.assign(new Forge(this.kit),this,changes)}
+  get world(){return this.fit?this.fit.matrix.clone().multiply(this.matrix):this.matrix}
+  get grow(){return this.world.getMaxScaleOnAxis()}
   get parts(){return this.kit.parts}
   // True while the fight version is built. Skip what nobody can see from 25 m.
   get lite(){return !!this.kit.lite}
@@ -63,19 +65,34 @@ export class Forge{
   part(name){
     const part=this.kit.mech.parts[name]
     if(!part)throw Error(this.kit.mech.id+' has no part '+name)
-    return new Forge(this.kit,name,part.frame.clone())
+    return this.with({unit:name,matrix:part.base.clone(),fit:part.fit})
   }
   // Rest position of a joint, in the coordinates of this frame. Rounded to a nanometre so
   // that undoing the frame returns the number the blueprint was written with.
   joint(name){
     const joint=this.kit.mech.joints[name]
     if(!joint)throw Error(this.kit.mech.id+' has no joint '+name)
-    return V(joint.at).applyMatrix4(this.matrix.clone().invert()).toArray().map(n=>Math.round(n*1e9)/1e9)
+    return V(joint.at).applyMatrix4(this.world.clone().invert()).toArray().map(n=>Math.round(n*1e9)/1e9)
   }
   at(p=O,r=O,s=[1,1,1]){
     const q=r.isQuaternion?r:new Quaternion().setFromEuler(new Euler(...r))
-    return new Forge(this.kit,this.unit,this.matrix.clone().multiply(new Matrix4().compose(V(p),q,V(s))))
+    return this.with({matrix:this.matrix.clone().multiply(new Matrix4().compose(V(p),q,V(s)))})
   }
+  // What this draws belongs to the inner body that all bipeds share, under the armour.
+  get bone(){return this.with({layer:'bone'})}
+  // Keep one layer of what is drawn: 'bone' or 'armour'.
+  only(layer){return this.with({shown:layer})}
+  get hidden(){return this.shown&&this.shown!==this.layer}
+  // A longer limb stretches its plates. Round things only move with it: this frame has p in the
+  // same place, without the stretch around it.
+  round(p){
+    if(!this.fit?.turn)return this
+    const drawn=V(p).applyMatrix4(this.matrix),at=drawn.clone().applyMatrix4(this.fit.matrix)
+    const matrix=new Matrix4().makeTranslation(at).multiply(this.fit.turn).multiply(new Matrix4().makeTranslation(drawn.negate()))
+    return this.with({fit:{matrix,turn:null}})
+  }
+  // Where a point of the frame f is in this frame.
+  from(f,p){return f===this?p:V(p).applyMatrix4(f.world).applyMatrix4(this.world.clone().invert()).toArray()}
   flip(sign){return this.at(O,O,[sign,1,1])}
   // Transform the local Z-axis into the outward normal, keeping Y upright where possible.
   face(p,a='z',sign=1){
@@ -85,19 +102,21 @@ export class Forge{
   add(mat,m,tag){
     if(!this.unit)throw Error('Open a part before adding geometry')
     if(this.lite&&!this.kit.mech.finishes[mat]?.[4]){
+      const grow=this.grow
       let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
       for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
-      if(Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*this.grow<SPECK)return this
+      if(Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*grow<SPECK)return this
     }
     m.frame='y-up'
-    const pt=new Vector3()
-    m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(this.matrix).toArray())
-    if(this.matrix.determinant()<0)m.faces.forEach(f=>f.reverse())
+    const pt=new Vector3(),world=this.world
+    m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(world).toArray())
+    if(world.determinant()<0)m.faces.forEach(f=>f.reverse())
     this.parts.push({mat,m,unit:this.unit,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
     return this
   }
   // Profiles in z: x/y, in y: x/z, in x: z/y. Stations can shift and change section.
   hull(mat,a,stations,bevel=.02,angle=25,tag='shell'){
+    if(this.hidden)return this
     if(this.lite)bevel=0
     const rings=stations.map(s=>ring(s,bevel*.72))
     if(rings.some(r=>r.length!==rings[0].length))throw Error('Mismatched section count in '+this.unit)
@@ -116,6 +135,7 @@ export class Forge{
     return this.add(mat,smoothShade(m,angle),tag)
   }
   plate(mat,a,poly,lo,hi,b=.012,tag='plate'){
+    if(this.hidden)return this
     if(this.lite)return this.add(mat,orient(smoothShade(prism(square(poly,.075/this.grow),lo,hi),26),a),tag)
     const m=beveledPrismMesh(ccw(poly),lo,hi,Math.min(b,(hi-lo)*.4),1)
     return this.add(mat,orient(smoothShade(m,26),a),tag)
@@ -124,6 +144,7 @@ export class Forge{
     return this.at(p).plate(mat,a,shape(w,h,c),-t/2,t/2,b)
   }
   border(mat,poly,z0,z1,width,b=.006,a='z'){
+    if(this.hidden)return this
     const o=this.lite?square(poly,.12/this.grow):ccw(poly), i=insetPoly(o,width)
     if(this.lite)b=0
     return this.add(mat,orient(smoothShade(annularPrism(o,i,z0,z1,Math.min(b,width*.36),1),26),a),'rim')
@@ -136,9 +157,10 @@ export class Forge{
     return this.plate(mat,a,i,z1-depth-.009,z1,b,'lid')
   }
   turn(mat,p,a,profile,n,tag='hub'){
-    const r=Math.max(...profile.map(e=>e[0]))
-    const segs=this.lite?Math.min(n||99,coarse(r*this.grow)):n||detail(r)
-    return this.at(p).add(mat,revolve(profile,segs,{axis:a,smooth:segs<12?20:32}),tag)
+    if(this.hidden)return this
+    const f=this.round(p),r=Math.max(...profile.map(e=>e[0]))
+    const segs=this.lite?Math.min(n||99,coarse(r*f.grow)):n||detail(r)
+    return f.at(p).add(mat,revolve(profile,segs,{axis:a,smooth:segs<12?20:32}),tag)
   }
   disk(mat,p,a,r,l,b=.009,n,tag){
     const f=Math.min(r*.24,l*.35,b), t=l/2
@@ -146,23 +168,28 @@ export class Forge{
     return this.turn(mat,p,a,[[r-f,-t],[r,-t+f],[r,t-f],[r-f,t]],n,tag)
   }
   hoop(mat,p,a,r,inner,l,b=.007,n=detail(r)){
-    if(this.lite){n=Math.min(n,coarse(r*this.grow));b=0}
-    return this.at(p).add(mat,orient(smoothShade(annularPrism(radial(r,n),radial(inner,n),-l/2,l/2,Math.min((r-inner)*.3,l*.3,b),1),n<12?22:33),a),'race')
+    if(this.hidden)return this
+    const f=this.round(p)
+    if(this.lite){n=Math.min(n,coarse(r*f.grow));b=0}
+    return f.at(p).add(mat,orient(smoothShade(annularPrism(radial(r,n),radial(inner,n),-l/2,l/2,Math.min((r-inner)*.3,l*.3,b),1),n<12?22:33),a),'race')
   }
   link(mat,p,q,r,b=.008,n){
+    const f=this.round(p)
+    q=f.from(this,q)
     const v=V(q).sub(V(p)),len=v.length(),rot=new Quaternion().setFromUnitVectors(V(Z),v.normalize())
-    return this.at(mix(p,q,.5),rot).disk(mat,O,'z',r,len,b,n,'shaft')
+    return f.at(mix(p,q,.5),rot).disk(mat,O,'z',r,len,b,n,'shaft')
   }
   hose(mat,pts,r=.035){
-    const path=new CatmullRomCurve3(pts.map(V)).getPoints(this.lite?pts.length+2:Math.max(12,4*pts.length)).map(v=>v.toArray())
+    if(this.hidden)return this
+    const f=this.round(pts[0]),path=new CatmullRomCurve3(pts.map(p=>V(f.from(this,p)))).getPoints(this.lite?pts.length+2:Math.max(12,4*pts.length)).map(v=>v.toArray())
     const m=tubeAlong(path,radial(r,this.lite?4:10),{up:[0,1,0]})
-    return this.add(mat,smoothShade(m,50),'line')
+    return f.add(mat,smoothShade(m,50),'line')
   }
   ram(p,q,r=.1){
-    const s=f=>mix(p,q,f)
-    this.link('chrome',s(.08),s(.917),r*.68)
-    if(this.lite){this.link('bronze',s(0),s(.5),r*1.15);this.link('frame',s(.88),s(1),r*1.15);return}
-    for(const [a,b,k,m] of [[.025,.48,1.13,'bronze'],[0,.135,1.31,'frame'],[.32,.362,1.16,'dark'],[.42,.51,1.21,'nickel'],[.51,.55,.9,'gap'],[.82,.96,.96,'bronze'],[.915,1,1.18,'frame']])this.link(m,s(a),s(b),r*k)
+    const g=this.round(p),end=g.from(this,q),s=f=>mix(p,end,f)
+    g.link('chrome',s(.08),s(.917),r*.68)
+    if(this.lite){g.link('bronze',s(0),s(.5),r*1.15);g.link('frame',s(.88),s(1),r*1.15);return}
+    for(const [a,b,k,m] of [[.025,.48,1.13,'bronze'],[0,.135,1.31,'frame'],[.32,.362,1.16,'dark'],[.42,.51,1.21,'nickel'],[.51,.55,.9,'gap'],[.82,.96,.96,'bronze'],[.915,1,1.18,'frame']])g.link(m,s(a),s(b),r*k)
   }
   // The two halves of a ram that extends. Build the barrel on a joint at p that looks at q, and the
   // rod on a joint at q that looks at p. The rod slides inside the barrel.
@@ -176,13 +203,14 @@ export class Forge{
     this.link('frame',s(.9),s(1),r*1.18)
   }
   bolt(x,y,z,r=.026,mat='nickel'){
-    if(this.lite&&r*this.grow<.07)return
-    this.disk('gap',[x,y,z],'z',r*1.34,r*.39,r*.12,12,'seat')
-    this.disk(mat,[x,y,z+r*.22],'z',r,r*.47,r*.09,6,'fastener')
-    if(r>.033)this.disk('dark',[x,y,z+r*.455],'z',r*.49,r*.13,r*.022,6,'socket')
+    const f=this.round([x,y,z])
+    if(this.lite&&r*f.grow<.07)return
+    f.disk('gap',[x,y,z],'z',r*1.34,r*.39,r*.12,12,'seat')
+    f.disk(mat,[x,y,z+r*.22],'z',r,r*.47,r*.09,6,'fastener')
+    if(r>.033)f.disk('dark',[x,y,z+r*.455],'z',r*.49,r*.13,r*.022,6,'socket')
   }
   hub(p,r,mat='mid',count=6){
-    const f=this.at(p,O,[r,r,r])
+    const f=this.round(p).at(p,O,[r,r,r])
     if(this.lite){
       f.disk(mat,[0,0,-.075],'z',.98,.44)
       f.disk('bronze',[0,0,.1],'z',.66,.12)
@@ -207,7 +235,7 @@ export class Forge{
     for(let i=0;i<rows;i++)f.at([0,(i-(rows-1)/2)*pitch,depth*.29],[-.34,0,0]).pad('frame',O,w-2.45*gap,pitch*.56,depth*.62,pitch*.13,.004)
   }
   lens(p,r,mat='signal'){
-    const g=this.at(p,O,[r,r,r])
+    const g=this.round(p).at(p,O,[r,r,r])
     if(this.lite){g.disk('nickel',[0,0,-.12],'z',1.08,.5);g.disk(mat,[0,0,.12],'z',.66,.2);g.disk('hot',[0,0,.2],'z',.32,.07);return}
     g.disk('gap',[0,0,-.17],'z',1.18,.46,.11,32)
     g.hoop('nickel',[0,0,.06],'z',1,.81,.17,.032,32)

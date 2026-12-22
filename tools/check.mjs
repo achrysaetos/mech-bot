@@ -91,7 +91,7 @@ if(mech.hit.length){
 // Mounts sit on the geometry and look outwards.
 const tri=new Triangle(),spot=new Vector3(),ray=new Ray(),away=new Vector3()
 const triangles=function*(part){for(const {geometry:g} of part.children)for(let i=0;i<g.index.count;i+=3){tri.setFromAttributeAndIndices(g.attributes.position,g.index.array[i],g.index.array[i+1],g.index.array[i+2]);yield tri}}
-for(const mount of Object.values(mech.mounts)){
+for(const mount of new Set(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m=>mech.mounts[m])))){
   const at=new Vector3(...mount.at),dir=new Vector3(...mount.dir)
   let near=Infinity,block=''
   ray.set(at.clone().addScaledVector(dir,.1),dir)
