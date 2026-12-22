@@ -37,9 +37,28 @@ function box(from,step,v,r,best){
   }
   return enter
 }
+// Upright and round, from the floor to v.height.
+function pillar(from,step,v,r,best){
+  const x=from.x-v.x,z=from.z-v.z,reach=v.r+r,k=step.x*step.x+step.z*step.z,h=x*step.x+z*step.z,l=x*x+z*z-reach*reach
+  let enter=0,leave=best
+  if(k<1e-12){if(l>0)return best}
+  else{
+    const root=h*h-k*l
+    if(root<0)return best
+    enter=Math.max(0,(-h-Math.sqrt(root))/k);leave=Math.min(best,(-h+Math.sqrt(root))/k)
+  }
+  const low=-r-from.y,high=v.height+r-from.y
+  if(Math.abs(step.y)<1e-12){if(low>0||high<0)return best}
+  else{const u=low/step.y,w=high/step.y;enter=Math.max(enter,Math.min(u,w));leave=Math.min(leave,Math.max(u,w))}
+  return enter>leave?best:enter
+}
 // First contact of a ball of radius r that moves from `from` by `step`, as a fraction of the
-// step. Returns `best` when it stays clear or touches later than that.
-export const cast=(from,step,v,r=0,best=Infinity)=>v.shape==='box'?box(from,step,v,r,best):capsule(from,step,v,v.r+r,best)
+// step. Returns `best` when it stays clear or touches later than that. Boxes grow by r with
+// square corners, so a ball that passes a corner can count as touching up to .73 r early.
+export function cast(from,step,v,r=0,best=Infinity){
+  if(v.shape==='box')return box(from,step,v,r,best)
+  return v.shape==='pillar'?pillar(from,step,v,r,best):capsule(from,step,v,v.r+r,best)
+}
 
 // Distance from a point to the surface of a volume. Zero inside.
 export function gap(p,v){
@@ -49,4 +68,19 @@ export function gap(p,v){
   }
   const axis=b.copy(v.b).sub(v.a),t=clamp(c.copy(p).sub(v.a).dot(axis)/(axis.lengthSq()||1),0,1)
   return Math.max(0,d.copy(v.a).addScaledVector(axis,t).distanceTo(p)-v.r)
+}
+// The volume closest to a point: how far it is, its zone and its middle.
+export function nearest(p,volumes){
+  let best={near:Infinity,zone:null,at:p}
+  for(const v of volumes){
+    const near=gap(p,v)
+    if(near<best.near)best={near,zone:v.zone,at:v.shape==='box'?v.at:v.a.clone().lerp(v.b,.5)}
+  }
+  return best
+}
+// Scenery as it is written in the arena: {at:[x,z],size:[w,h,d],yaw} or {at:[x,z],r,height}
+export function solid({at:[x,z],size,yaw=0,r,height}){
+  return size
+    ?{shape:'box',x,z,yaw,height:size[1],half:size.map(n=>n/2),at:new Vector3(x,size[1]/2,z),turn:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw)}
+    :{shape:'pillar',x,z,yaw:0,r,height}
 }

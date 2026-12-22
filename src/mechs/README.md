@@ -24,6 +24,7 @@ The unit is the metre. +Y is up, +Z is the nose and +X is the mech's own left. T
 | `jets` | Thruster flames that appear while boosting or climbing |
 | `signals` | Extra motion inputs, for movement that the built-in signals do not cover |
 | `cooling` | Heat lost per second. 20 by default. A mech overheats at 100 |
+| `pilot` | Optional advice for computer pilots: `{range:[near,far]}`, the distance in metres that the mech fights best at |
 | `lamp`, `shots` | Optional inspector details: an eye light `{at,color}` and camera presets |
 
 `defineMech` rejects a blueprint that names a missing joint, part, mount, weapon or signal, and the message says which one.
@@ -40,11 +41,13 @@ joints:{
 
 `at` is the rest position in model coordinates, not relative to the parent. `both` makes a right copy with `s` = -1 and a left copy with `s` = 1.
 
+The root joint needs `move:{y:{lift:1}}` if the mech jumps, hovers or flies. Without it the feet leave the ground and the body stays down.
+
 `turn` and `move` are gain tables. Each axis lists signals and how many radians or metres one unit of that signal adds. The result is relative to the parent joint. `blend([table,k],...)` adds tables together.
 
 Other joint fields:
 
-- `aim:{mount,yaw:[min,max],pitch:[min,max],rate}` turns the joint until that mount points at the target. Leave out an axis to lock it. A turret uses yaw on the ring and pitch on the trunnion. Several joints can aim the same mount.
+- `aim:{mount,yaw:[min,max],pitch:[min,max],rate}` turns the joint until that mount points at the target. Leave out an axis to lock it. A turret uses yaw on the ring and pitch on the trunnion. `yaw:[-Math.PI,Math.PI]` is a ring without stops. When two joints on one chain aim the same mount they share the turn, so let a body joint aim the weapon that has no yaw of its own.
 - `follow:{joint,by}` takes an orientation part of the way between the parent and another joint. Kestrel's kneecaps use it.
 - `look:'other'` keeps the joint pointing at another joint. For a ram that extends, put a joint at each end that looks at the other, `f.barrel` on one and `f.rod` on the other.
 
@@ -62,8 +65,10 @@ Other joint fields:
 | `load`, `land` | 0 to 1: crouch before a jump, and the give after landing |
 | `idle`, `time`, `jet` | A slow breathing sine from -1 to 1, seconds, and thruster level |
 | `rollL`, `rollR` | Metres rolled by the left and right wheels. A wheel turns by `{x:{rollL:1/radius}}` |
+| `down` | 0 to 1 over about a second when the mech is beaten. Use it to let the body sink and slump |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
-| `strike.<weapon>` | Melee swing: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
+| `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
+| `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0 |
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
 
@@ -84,43 +89,76 @@ A part's frame is `at`, `turn` and `scale`. `at` defaults to the joint. Write th
 
 `mounts`, `hit` and `jets` give coordinates in the frame of the part they name.
 
-Inside `build`, `f.lite` is true when the fight version is being made. Forge already simplifies its own shapes then. Use `f.lite` to skip fittings that nobody can see from 40 m.
+A [Forge](../mech/forge.js) draws closed solids. The first argument is a finish from [palette.js](../mech/palette.js) or your own `finishes`. `p` is a point and `axis` is `'x'`, `'y'` or `'z'`. Points in a `poly` are `[u,v]`: x and y for axis z, x and z for axis y, z and y for axis x.
 
-`f.code(x,y,z,h,finish,'42')` paints a number.
+| Method | Draws |
+| --- | --- |
+| `hull(finish,axis,[[at,u,v,width,height,chamfer],...],bevel)` | An armour shell, lofted through sections with cut corners. `chamfer` can be a polygon for another section |
+| `plate(finish,axis,poly,from,to,bevel)` | A bevelled plate |
+| `panel(finish,poly,from,to,seam,depth,bevel,axis)` | A plate set in a gasket, with a visible seam |
+| `pad(finish,p,width,height,thickness,chamfer,bevel,axis)` | A plate with cut corners |
+| `border(finish,poly,from,to,width,bevel,axis)` | A frame around a polygon |
+| `disk(finish,p,axis,radius,length)`, `hoop(finish,p,axis,outer,inner,length)` | A cylinder, a ring |
+| `turn(finish,p,axis,[[radius,at],...])` | A turned shape |
+| `link(finish,p,q,radius)`, `hose(finish,[p,...],radius)` | A rod between two points, a curved line |
+| `ram(p,q,radius)`, `barrel`, `rod` | A fixed hydraulic ram, and the two halves of one that extends |
+| `hub(p,radius,finish,bolts)`, `bolt(x,y,z,radius)`, `lens(p,radius)`, `grille(p,width,height,rows)` | Joint cover, bolt, eye, louvred vent |
+| `code(x,y,z,height,finish,'42')`, `slash`, `warning`, `ticks` | Painted number and service marks |
+| `at(p,[x,y,z])`, `face(p,axis,sign)`, `flip(sign)` | A new frame: moved and turned, facing out along an axis, mirrored across x |
+
+Hubs, bolts, lenses, vents and marks face +z of the frame they are drawn in. Use `face` to put them on a side: `f.face([.95,0,0],'x').bolt(0,0,0)`.
+
+Inside `build`, `f.lite` is true when the fight version is being made. Forge already simplifies its own shapes then. Use `f.lite` to skip fittings that nobody can see from 25 m.
 
 ### Chassis
 
 | Field | Meaning |
 | --- | --- |
 | `kind` | `legs`, `rolling`, `hover` or `custom` |
-| `radius`, `mass` | Footprint for collisions in metres, and weight relative to Kestrel |
-| `walk`, `boost` | Top speeds in m/s |
-| `strafe`, `boostStrafe` | Sideways speed as a fraction. 0 stops it strafing |
-| `turn`, `grip`, `accel`, `boostAccel` | Turn rate in rad/s, how fast turning responds, how fast speed responds |
-| `jump:{speed,windup}`, `gravity` | Leave `jump` out for a mech that stays down |
-| `hover` | Metres it rises while boosting |
-| `cruise`, `climb` | For fliers: normal height, and extra height while jump is held |
+| `radius`, `mass` | Footprint for collisions in metres, and weight relative to Kestrel (1) |
+| `walk`, `boost` | Top speeds in m/s. `boost` is `walk` if you leave it out |
+| `strafe`, `boostStrafe` | Sideways speed as a fraction, .7 by default. 0 stops it strafing, which is the default for `rolling` |
+| `turn`, `grip`, `accel`, `boostAccel` | Turn rate in rad/s (1.4), how fast turning responds (11), how fast speed responds (9 and 8.4) |
+| `jump:{speed,windup}`, `gravity` | 10.5 m/s, .155 s and 18 m/s². Leave `jump` out for a mech that stays down |
+| `hover` | Metres it rises on its thrusters while boosting. Leave it out for a mech that runs when it boosts |
+| `cruise`, `climb` | For fliers: how high y = 0 of the model flies above the floor, and extra height while jump is held |
+| `flight:{time,rest}` | A flier that tires: it lands after `time` seconds, and rests for `rest` seconds with its weapons silent |
 
-**legs.** Any number of legs, each `{id,joints:[hip,knee,ankle]}` or `[hip,knee,hock,ankle]`. Each joint must be the child of the one before. The rest pose sets which way the knee bends. A leg that is straight at rest needs `bend`, the direction its knee points. `sole` is the contact point relative to the ankle. `trail:{x,y,z,tilt}` moves the foot by gain tables, mostly for boosting and jumping. `gait.groups` lists which legs step together, in order: `[['FL','BR'],['FR','BL']]` is a trot. The other gait numbers scale with leg length and are listed in [blueprint.js](../mech/blueprint.js).
+**legs.** Any number of legs, each `{id,joints:[hip,knee,ankle]}` or `[hip,knee,hock,ankle]`. Each joint must be the child of the one before. The rest pose sets which way the knee bends. A leg that is straight at rest needs `bend`, the direction its knee points. Keep the distance from hip to ankle (or hock) at or below .92 of the thigh plus the shin, or the leg locks straight in a turn and the knee snaps. `sole` is the contact point relative to the ankle. `trail:{x,y,z,tilt}` moves the foot by gain tables. It takes every signal, so it tucks the legs in a jump, and `raise.<weapon>` with `strike.<weapon>` makes a leg punch or kick and then walk on. The leg's own joints cannot have `turn` or `aim`. `gait.groups` lists which legs step together, in order: `[['FL','BR'],['FR','BL']]` is a trot. The other gait numbers scale with the shortest leg and are listed in [blueprint.js](../mech/blueprint.js). If the body sinks at speed, the feet are falling behind: shorten `gait.time`. A mech with `hover` glides on its thrusters above `gait.glide` times its walking speed. One without it takes quicker steps, which looks right up to twice its walking speed.
 
-**rolling.** `track` is the distance between the left and right wheels. `belt()` in [belt.js](../mech/belt.js) makes the joints and parts of a crawler track.
+**rolling.** `track` is the distance between the left and right wheels. `belt()` in [belt.js](../mech/belt.js) makes the joints and parts of a crawler track:
+
+```js
+const L=belt({side:'L',parent:'base',x:2.2,links:44,wheels:[[.9,-3,.9],[1.6,2.8,.8],[.6,3,.6],[.6,-1,.6]]})
+// joints:{...L.joints}, parts:{...L.parts}, and in build(): for(const name of L.names)link(f.part(name),L.pitch)
+```
+
+A wheel is `[y,z,radius]`, and its radius runs through the middle of the links. The road wheel inside turns by `{x:{rollL:1/radius}}` with that same radius. Every wheel must touch the outside of the loop. Hang the belt on a joint that does not lean, or its links dip into the floor. Put the hit volume of a track on a fixed part, because one on a wheel or a link turns with it. [tools/fixtures/crawler](../../tools/fixtures/crawler/mech.js) is a complete example.
 
 **hover.** Nothing touches the ground. Model it at its resting height.
 
-**custom.** `mover` is a class in your own folder, for gaits such as hopping or tumbling. `signals` lists the names it adds.
+**custom.** `mover` is a class in your own folder, for gaits such as hopping or tumbling. `signals` lists the names it adds. [tools/fixtures/hopper](../../tools/fixtures/hopper/mech.js) is a complete example.
 
 ```js
 class Mover{
-  constructor(drive){this.driven=['ball']}  // joints that pose() places itself
+  constructor(drive){this.drive=drive;this.driven=['ball']}  // joints that pose() places itself
   reset(){}
-  step(dt,free,input){}      // after drive.pos, yaw and altitude have moved. May set drive.vel or drive.vy
-  signals(s){s.hop=...}      // add to the signals before anything is solved
-  before(s){}                // place joints listed in this.lead, which other joints hang from
-  pose(s){}                  // place joints listed in this.driven, in this.drive.joints[name].p and .q
+  step(dt,free,input){}      // after drive.pos, yaw and altitude have moved
+  pose(s){}                  // write drive.joints[name].p and .q for each joint in this.driven
+  signals(s){s.hop=...}      // optional: add to the signals before anything is solved
+  before(s){}                // optional: place the joints in this.lead, which table joints hang from
 }
 ```
 
-Set `this.legs` to an array made with `limb()` from [legs.js](../mech/legs.js) to get foot shadows, and call `bendLimb()` to reuse the knee solver.
+- `free` is true while the feet should be off the ground: in the air, on thrusters or when shoved.
+- Collisions move `drive.pos` between `step` and `pose`. Work out where a planted foot is in `pose`, from its world position and `drive.pos`.
+- `drive.solve(name,s)` places a joint by its own `turn` and `move` tables. A joint in `lead` must be the root or hang from another joint in `lead`.
+- On each footfall do `drive.steps++` and set `drive.landed=[{id,at}]`, which the battle reports.
+- Advance `drive.phase` by 2π per stride. It drives `swing`, `sway`, `step` and `pace`.
+- A mover that leaves the ground itself leaves `jump` out of the chassis, reads `input.jump` and sets `drive.vy`. Ask `drive.limp.jump` and `drive.limp.fallen` first.
+- While `drive.holds` is true the weapons are silent.
+
+To reuse the knee solver, list the legs in `chassis.legs` as for `legs`. Call `limb(drive.mech,drive.mech.chassis.legs[0])` from [legs.js](../mech/legs.js) for each one, keep them in `this.legs`, and add their joints to `driven`. In `pose`, set `hip`, `goal`, `ankle`, `footQ` and `turn` of a leg, with `s.lift` added to the ankle height, then call `bendLimb(drive,leg)`.
 
 ### Weapons, zones and hit volumes
 
@@ -131,10 +169,21 @@ Set `this.legs` to an array made with `limb()` from [legs.js](../mech/legs.js) t
 Run `npm run check -- <id>` before you open a pull request. It must pass. It checks:
 
 - closed, clean meshes, no coincident faces and no floating parts, the same audits Kestrel passes
-- no foot below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting and jumping
-- `height`, mounts that sit on the geometry, and hit volumes that cover the body without large empty areas
-- the triangle budgets: 450,000 at full detail and 48,000 in the fight version
+- no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting and jumping
+- `height`, and hit volumes that cover at least 80% of the silhouette and are at most 30% empty
+- mounts that sit on the geometry with a clear line of fire, and weapons that each hit a Kestrel that stands still
+- the triangle budgets: 450,000 at full detail and 48,000 in the fight version, whose silhouette must match the full one
 
-Then look at it. `npm run render -- --mech=<id> main:final front:final back:final` saves pictures under `checks/`, and `index.html?mech=<id>` opens it in the inspector and the drive hall.
+The checks cannot tell whether a mech looks good. Kestrel has 3,195 pieces and 382,000 triangles: layered armour over a dark frame, seams and bolts along the panels, rams and hoses at the joints, and a few bright accents. Put renders of your mech beside Kestrel's and match that finish.
 
-Do not commit `docs/index.html` or `index.html` from a mech branch. Every branch would change the same 1 MB file. It is rebuilt once after merging.
+```sh
+npm run page                                                    # builds index.html, which Git ignores
+npm run render -- --mech=<id> main:final front:final back:final head:final legs:clay
+PARAM='{"fight":true}' FILE=fight npm run render -- --mech=<id>  # the fight version
+PARAM='{"pose":{"cues":{"strike.blade":-1}}}' FILE=windup npm run render -- --mech=<id>
+node tools/capture.mjs --mech=<id>                              # nine frames of the demo lap
+```
+
+The pictures go to `checks/`. `pose` also takes `input` and `seconds`, to drive the mech first. Open `index.html?mech=<id>` to drive the mech yourself, and add `#gallery` for the inspector.
+
+Do not commit `docs/index.html` from a mech branch. Every branch would change the same file. It is rebuilt once after merging.

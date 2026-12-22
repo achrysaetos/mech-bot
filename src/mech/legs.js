@@ -16,9 +16,14 @@ export function limb(mech,spec){
     footQ:new Quaternion(),shankQ:new Quaternion(),pitch:0,turn:0,error:0}
 }
 const frame=new Matrix4(),third=vector()
-const basis=(along,normal)=>new Quaternion().setFromRotationMatrix(frame.makeBasis(along,normal,third.crossVectors(along,normal)))
+const basis=(along,pin)=>{
+  const normal=pin.clone().addScaledVector(along,-along.dot(pin)).normalize()
+  return new Quaternion().setFromRotationMatrix(frame.makeBasis(along,normal,third.crossVectors(along,normal)))
+}
 // Turn a bone so that it lies along `now` and its hinge pin lies along `normal`.
 const hinged=(rest,restNormal,now,normal)=>basis(now,normal).multiply(basis(rest,restNormal).invert())
+// The knee follows this fraction of the foot's turn.
+const TWIST=.34,poleOf=l=>forward(l.bend.clone(),l.turn*TWIST)
 const gain=(rows,s,axis)=>rows.reduce((sum,[i,signal,k])=>i===axis?sum+k*(s[signal]??0):sum,0)
 
 // Planted feet that step in groups. Works for any number of legs.
@@ -34,6 +39,11 @@ export class Legs{
   reset(){
     this.active=null;this.next=0;this.gliding=false
     for(const l of this.legs){l.sole.copy(this.anchor(l));l.footYaw=this.drive.yaw;l.pitch=0}
+  }
+  // Without thrusters to glide on, a boosting mech runs: same stride, quicker steps.
+  hurry(){
+    const {vel,mech:{chassis:c}}=this.drive
+    return c.hover>0?1:Math.min(1,1.3*c.walk/vel.length())
   }
   anchor(leg,dt=0){
     const {yaw,angular,pos,vel}=this.drive
@@ -62,7 +72,7 @@ export class Legs{
       const worst=Math.max(...errors)
       if(moving||worst>gait.slack){
         const id=moving?this.next:errors.lastIndexOf(worst)
-        this.active={id,elapsed:0,duration:moving?gait.time:gait.settle,from:this.groups[id].map(l=>({sole:l.sole.clone(),yaw:l.footYaw}))}
+        this.active={id,elapsed:0,duration:moving?gait.time*this.hurry():gait.settle,from:this.groups[id].map(l=>({sole:l.sole.clone(),yaw:l.footYaw}))}
         this.next=(id+1)%this.groups.length
       }
     }
@@ -84,7 +94,10 @@ export class Legs{
       if(t===1){l.sole.y=0;l.pitch=0}
     })
     drive.phase=2*PI/this.groups.length*(t+a.id)
-    if(t===1){this.active=null;drive.steps++}
+    if(t===1){
+      this.active=null;drive.steps++
+      drive.landed=this.groups[a.id].map(l=>({id:l.id,at:l.sole}))
+    }
   }
   // Place the feet, lower the body until every leg can reach, then solve the links.
   pose(s){
@@ -106,20 +119,25 @@ export class Legs{
     for(const n of early)joints[n].p.y+=drop
     for(const l of this.legs){l.hip.y+=drop;bendLimb(drive,l)}
   }
-  // The shank above the foot leans further over as the leg folds.
+  // The shank above the foot leans further over as the leg folds. It stays in the plane of the
+  // thigh and the shin, so that the hock hinges and the ankle takes the turn of the foot.
   hock(l){
     const fold=clamp(1-l.ankle.distanceTo(l.hip)/l.a.distanceTo(l.h),-.2,.5)
-    quat(l.pitch*.6+Math.sign(l.end.z-l.a.z)*fold*1.3,l.turn,0,l.shankQ)
-    return l.end.clone().sub(l.a).applyQuaternion(l.shankQ).add(l.ankle)
+    quat(l.pitch*.6+Math.sign(l.end.z-l.a.z)*fold*1.3,l.turn*TWIST,0,l.shankQ)
+    const rest=l.end.clone().sub(l.a),now=rest.clone().applyQuaternion(l.shankQ)
+    const normal=l.ankle.clone().sub(l.hip).cross(poleOf(l)).normalize(),length=rest.length()
+    now.addScaledVector(normal,rest.dot(l.normal)-now.dot(normal)).setLength(length)
+    l.shankQ.copy(hinged(rest.clone().normalize(),l.normal,now.clone().normalize(),normal))
+    return now.add(l.ankle)
   }
 }
 // Bend one leg from l.hip to l.goal and write its joints. The caller sets hip, goal, ankle, footQ
 // and turn, and shankQ for a leg with a hock. A custom mover can call this directly.
 export function bendLimb({joints},l){
-  const {hip,goal,l1,l2,upper,lower,bend}=l,names=l.spec.joints
+  const {hip,goal,l1,l2,upper,lower}=l,names=l.spec.joints
   const line=goal.clone().sub(hip),distance=line.length()
   line.normalize()
-  const pole=forward(bend.clone(),l.turn*.34)
+  const pole=poleOf(l)
   pole.addScaledVector(line,-pole.dot(line)).normalize()
   const along=clamp((l1*l1-l2*l2+distance*distance)/(2*distance),-l1,l1)
   const rise=Math.sqrt(Math.max(0,l1*l1-along*along))

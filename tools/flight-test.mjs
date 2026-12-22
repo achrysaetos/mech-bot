@@ -1,11 +1,9 @@
-import { chromium } from 'playwright'
-import { existsSync,mkdirSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { mkdirSync } from 'node:fs'
+import {launch, pageURL} from './browser.mjs'
 import assert from 'node:assert/strict'
-const exe=process.env.LOCALAPPDATA+'/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe'
-const browser=await chromium.launch({executablePath:existsSync(exe)?exe:undefined,args:['--enable-gpu','--use-angle=d3d11','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await launch()
 const remote=process.env.SITE
-const url=(remote||pathToFileURL(process.cwd()+'/docs/index.html').href)+'?verify'
+const url=remote?remote+'?verify':pageURL('?verify','docs/index.html')
 mkdirSync('checks',{recursive:true})
 try{
  const p=await browser.newPage({viewport:{width:1440,height:900},hasTouch:true,offline:!remote})

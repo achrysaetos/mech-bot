@@ -44,10 +44,10 @@ export default defineMech({
   },
 
   joints:{
-    base:{at:[0,0,0],move:{x:{sway:.218},y:{lift:1,move:-.17,step:.126,load:-.31,land:-.32,fly:-.21,boost:-.233,idle:.024}}},
+    base:{at:[0,0,0],move:{x:{sway:.218},y:{lift:1,move:-.17,step:.126,load:-.31,land:-.32,fly:-.21,boost:-.233,idle:.024,down:-2.6}}},
     waist:{at:[0,5.5,-.178],parent:'base',turn:{y:{pace:-.079},z:{sway:-.018*.218}}},
-    chest:{at:[0,6.425,0],parent:'base',turn:{x:lean,y:{pace:.089,steer:.092},z:{strafe:-.067,steer:-.023,sway:-.023*.218}},
-      aim:{mount:'pike',yaw:[-.7,.7],rate:2.2}},
+    chest:{at:[0,6.425,0],parent:'base',turn:{x:{...lean,down:.55},y:{pace:.089,steer:.092},z:{strafe:-.067,steer:-.023,sway:-.023*.218}},
+      aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
     neck:{at:[0,8.592,.214],parent:'chest',turn:{x:blend([lean,-.6],[{idle:.024},.27]),y:{steer:.18,strafe:.074}}},
     guns:{at:offset([-1.602,9.944,-2.144],torso),parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}},
     ...both((side,s)=>({
@@ -96,8 +96,9 @@ export default defineMech({
     rackA:{part:'13_Cassette_A',at:[0,.1,1.25]},
     rackB:{part:'13_Cassette_B',at:[0,.1,1.25]}
   },
+  pilot:{range:[25,60]},
   weapons:{
-    pike:{name:'Survey pike',kind:'shell',slot:'primary',mount:'pike',damage:38,cooldown:.85,speed:150,range:130,heat:9,spread:.004,shove:1.2,kick:.35},
+    pike:{name:'Survey pike',kind:'shell',slot:'primary',mount:'pike',damage:38,cooldown:.85,speed:150,range:130,heat:9,spread:.004,shove:.13,kick:.35},
     guns:{name:'Twin guns',kind:'beam',slot:'secondary',mount:['gunHigh','gunLow'],damage:17,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
     rack:{name:'Cassette rack',kind:'missile',slot:'special',mount:['rackA','rackB'],damage:14,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26}
   },
@@ -146,6 +147,6 @@ export default defineMech({
     legs:[-1,1].map(s=>({id:s>0?'L':'R',joints:['hip','knee','ankle'].map(j=>j+(s>0?'.L':'.R')),hinge:false,sole:[0,-.788,.32],
       trail:{x:{boost:-.178*s,fly:-.105*s},y:{fly:s>0?.885:.492},z:{boost:.808*s,fly:.594*s-.34,thrust:-.413},
         tilt:s>0?{air:-.065}:{air:.388,boost:.102}}})),
-    gait:{groups:[['R'],['L']],time:.394,settle:.283,lift:.115,arch:.59,reach:.59,slack:.075,stance:2.35}
+    gait:{groups:[['R'],['L']],time:.394,settle:.283,lift:.115,arch:.59,reach:.59,slack:.075,stance:2.35,glide:1.9}
   }
 })

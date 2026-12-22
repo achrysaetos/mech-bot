@@ -6,13 +6,15 @@ import {loadMech, mechsPlugin, pick} from './mechs.mjs'
 
 // node tools/build.mjs            the page, and Kestrel-07.glb
 // node tools/build.mjs --view     the page only
+// node tools/build.mjs --page     index.html only, which Git ignores: for looking at your work
 // node tools/build.mjs --mech=id  one mech as checks/<id>.glb
 const {id,rest}=pick(),only=process.argv.some(a=>a.startsWith('--mech='))
 mkdirSync('checks',{recursive:true})
 globalThis.FileReader=class{
   readAsArrayBuffer(blob){blob.arrayBuffer().then(r=>{this.result=r;this.onloadend()})}
 }
-if(only||!rest.includes('--view')){
+const trial=rest.includes('--page')
+if(only||!trial&&!rest.includes('--view')){
   const {root,stats}=compile(await loadMech(id))
   console.log(stats)
   const data=await new GLTFExporter().parseAsync(root,{binary:true,trs:true})
@@ -29,8 +31,10 @@ if(!only){
   const html=readFileSync('src/page.html','utf8').replace('/* HUD */',()=>readFileSync('src/hud.css','utf8')).replace('</head>',()=> '<!-- Three.js\n'+readFileSync('node_modules/three/LICENSE','utf8')+'\n-->\n</head>')
     .replace('<!--CODE-->',()=>bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
   writeFileSync('index.html',html)
-  mkdirSync('docs',{recursive:true})
-  writeFileSync('docs/index.html',html)
-  writeFileSync('docs/.nojekyll','')
+  if(!trial){
+    mkdirSync('docs',{recursive:true})
+    writeFileSync('docs/index.html',html)
+    writeFileSync('docs/.nojekyll','')
+  }
   console.log('Page',Math.round(html.length/1024),'KiB')
 }

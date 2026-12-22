@@ -1,15 +1,13 @@
-import {chromium} from 'playwright'
-import {existsSync,writeFileSync,readFileSync} from 'node:fs'
-import {pathToFileURL} from 'node:url'
-const trial=process.env.LOCALAPPDATA+'/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe'
+import {writeFileSync,readFileSync} from 'node:fs'
+import {launch, pageURL} from './browser.mjs'
 const layers=['main-albedo','main-clay','main-base','main-ao','main-paint','main-roughness','main-normal','main-wire','main-pregrade','main-final','alt-final','seed','front-clay','side-clay','back-clay','left-clay','top-clay','bottom-clay','near-final','far-final']
 const card=key=>'<figure><img src="'+key+'.png"><figcaption>'+key+'</figcaption></figure>'
 const html='<!doctype html><meta charset="utf-8"><title>Kestrel 07 — Inspection</title><style>body{background:#14161a;color:#ccc;font:12px monospace;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}figure{margin:0}img{width:100%;display:block}figcaption{padding:6px 1px}</style>'+layers.map(card).join('')
 writeFileSync('checks/passes.html',html)
-const browser=await chromium.launch({executablePath:existsSync(trial)?trial:undefined})
+const browser=await launch()
 try{
  const p=await browser.newPage({viewport:{width:1200,height:600}})
- await p.goto(pathToFileURL(process.cwd()+'/checks/passes.html').href)
+ await p.goto(pageURL('','checks/passes.html'))
  await p.screenshot({path:'checks/passes.png',fullPage:true})
  const metrics=await p.evaluate(async frames=>{
    const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true})

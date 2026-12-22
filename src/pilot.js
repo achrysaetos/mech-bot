@@ -12,7 +12,7 @@ const cycle=DEMO/TIMESTEP
 function waitCursor(){document.activeElement?.blur()}
 export function createPilot({view,scene,r,canvas,pipeline,software,select,record}){
   const {mech}=view,drive=new Drive(mech),size=mech.height/13.4887
-  const room=deck(scene),wake=new Wake(mech)
+  const room=deck(scene,mech.mark),wake=new Wake(mech)
   room.root.add(wake.root)
   room.root.visible=false
   const camera=new T.PerspectiveCamera(33,1,.23,245)
