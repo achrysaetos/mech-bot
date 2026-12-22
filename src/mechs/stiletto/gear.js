@@ -51,7 +51,7 @@ export function smg(f,s){
 // Folded wing, hung from a trunnion on the back. +y runs along the raised blade and -z is aft.
 // Micro missiles sit in a cell block at the root, and the thruster is under it.
 export const CELLS={cols:2,rows:4,at:[0,.62,.36],turn:[-.2,.6,0]}
-export const NOZZLE={at:[-.3,-.46,-.42],turn:[.5,.42]}
+export const NOZZLE={at:[-.3,-.46,-.42],turn:[.95,.42]}
 export function wing(f,s){
   f.disk(F,O,'x',.36,.62,.03,36);f.face([.31,0,0],'x').hub(O,.27,M,8)
   f.hull(D,'y',[[-.78,.02,-.06,.4,.5,.12],[-.2,.02,-.04,.52,.66,.16],[.7,.02,-.02,.5,.62,.14],[1.24,.02,-.04,.34,.4,.1]],.024)
