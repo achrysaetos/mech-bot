@@ -40,12 +40,12 @@ export default biped({
   mounts:{rail:{part:'rifle',at:[0,.5,10.2]},wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   chassis:{walk:5.3,boost:21,mass:.85},
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
-  zones:{rifle:{hp:210,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
+  zones:{rifle:{hp:260,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
   jets:[-1,1].map(s=>({part:'back',at:[.476*s,6.692,-.974],dir:[0,-.992,-.404],radius:.22,length:3.4})),
-  pilot:{range:[60,110]},lamp:{at:[0,10.76,1.36],color:0x38d8ff,power:.11},
+  pilot:{range:[45,85]},lamp:{at:[0,10.76,1.36],color:0x38d8ff,power:.11},
   weapons:{
-    rail:{name:'Rail rifle',kind:'shell',slot:'primary',mount:'rail',damage:145,cooldown:2.6,windup:.6,speed:320,range:200,heat:26,spread:.001,shove:.6,slow:{factor:.6,time:1.4},kick:.55},
+    rail:{name:'Rail rifle',kind:'shell',slot:'primary',mount:'rail',damage:145,cooldown:2.6,windup:.6,speed:320,range:200,heat:26,spread:.001,shove:.6,radius:.3,slow:{factor:.6,time:1.4},kick:.55},
     wrist:{name:'Wrist guns',kind:'shell',slot:'secondary',mount:'wrist',damage:3.9,burst:6,gap:.07,cooldown:.9,speed:160,range:60,spread:.02,heat:6,kick:.12},
     overcharge:{name:'Overcharge',kind:'shell',slot:'special',mount:'rail',damage:194,cooldown:14,windup:1.4,speed:420,range:220,heat:60,shove:.8,radius:.3,kick:.8}
   }
