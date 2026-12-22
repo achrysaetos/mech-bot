@@ -42,7 +42,7 @@ export default biped({
   pilot:{range:[20,50]},
   weapons:{
     plasma:{name:'Plasma cannon',kind:'shell',slot:'primary',mount:'muzzle',damage:46,windup:.25,cooldown:.8,speed:100,range:80,radius:.35,splash:1.5,heat:12,shove:.1,kick:.4},
-    ...both(side=>({['lamp'+side]:{name:'Shoulder lamp',kind:'beam',slot:'secondary',mount:'lamp'+side,damage:17,cooldown:1.4,range:52,heat:5.5,gimbal:.3}})),
+    ...both(side=>({['lamp'+side]:{name:(side==='L'?'Left':'Right')+' lamp',kind:'beam',slot:'secondary',mount:'lamp'+side,damage:17,cooldown:1.4,range:52,heat:5.5,gimbal:.3}})),
     arc:{name:'Arc projector',kind:'beam',slot:'special',mount:'tines',damage:11,burst:6,gap:.06,range:35,stun:.3,cooldown:8,heat:24}
   },
   zones:{core:{hp:400},head:{hp:100},armL:{hp:180},armR:{hp:180},legL:{hp:200},legR:{hp:200}},
