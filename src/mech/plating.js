@@ -1,4 +1,3 @@
-// Armour outlines and shells that know where their own faces are. Import what you need next to a Forge.
 import {Vector3, Matrix4, Quaternion} from 'three'
 import {ccw, insetPoly} from '../../geometry-quality-kit/procedural-mesh.js'
 
@@ -52,12 +51,31 @@ export class Shell{
   // Bolts along a face at t, one at each fraction in `us`.
   rivets(f,edge,t,us,r=.024,mat){for(const u of us)this.on(f,edge,t,u).bolt(0,0,0,r,mat);return this}
 }
-// A thick armour slab with any outline, facing +z, with a deep chamfer all round and a dark backing
-// that shows as a shadow line. Its front face is at z = 0.
-export function slab(f,mat,outline,{t=.3,c=.1,back=.05,b=.014,under='gap'}={}){
-  const p=ccw(outline)
-  if(under)f.hull(under,'z',[[-t-back,0,0,0,0,insetPoly(p,.05)],[-t+.05,0,0,0,0,insetPoly(p,.05)]],.01)
-  f.hull(mat,'z',[[-t,0,0,0,0,p],[-c*.8,0,0,0,0,p],[0,0,0,0,0,insetPoly(p,c)]],b)
+// The largest inset, up to c, that keeps every edge of the outline pointing the same way.
+function safe(p,c){
+  const ok=d=>{
+    const q=insetPoly(p,d)
+    return p.every(([x,y],i)=>{
+      const k=(i+1)%p.length,[u,v]=[p[k][0]-x,p[k][1]-y],length=Math.hypot(u,v)
+      return (u*(q[k][0]-q[i][0])+v*(q[k][1]-q[i][1]))/length>Math.min(.012,length*.3)
+    })
+  }
+  while(c>.004&&!ok(c))c*=.8
+  return c
+}
+// A thick armour slab with any convex outline, facing +z, with a deep chamfer all round and a dark
+// backing that shows as a shadow line. Its front face is at z = 0.
+export function slab(f,mat,outline,{t=.3,c=.1,back=.05,b=.012,under='gap'}={}){
+  const p=ccw(outline),n=p.length
+  // Sharp points leave no room for the extra edge facet.
+  const sharp=p.some((q,i)=>{
+    const a=p[(i+n-1)%n],d=p[(i+1)%n],u=[q[0]-a[0],q[1]-a[1]],v=[d[0]-q[0],d[1]-q[1]]
+    return u[0]*v[0]+u[1]*v[1]<-.12*Math.hypot(...u)*Math.hypot(...v)||Math.hypot(...u)<b*4
+  })
+  let k=safe(p,c+b)-b
+  if(k<.004){k=safe(p,c)*.6;b=k*.4}
+  if(under)f.plate(under,'z',insetPoly(p,safe(p,.05)),-t-back,-t+.05,.006)
+  f.hull(mat,'z',[[-t,0,0,0,0,p],[-Math.min(c,t*.7)*.8,0,0,0,0,p],[0,0,0,0,0,insetPoly(p,k)]],sharp?0:b*.8)
   return f
 }
 // An octagon for limbs: half width, front, back, corner cut, and a sideways shift.
@@ -66,3 +84,16 @@ export const oct=(w,front,back,c=.3,x=0)=>[[x-w+c,front],[x-w,front-c],[x-w,back
 export const mirrorX=p=>[...p,...p.filter(q=>Math.abs(q[0])>1e-6).map(([x,y])=>[-x,y]).reverse()]
 // Scale and shift an outline.
 export const fit=(p,sx,sy=sx,dx=0,dy=0)=>p.map(([x,y])=>[x*sx+dx,y*sy+dy])
+// Which edge of a shell faces which way, for Shell.on: edges(shell).out is the outward one.
+const WAYS={up:[0,1],out:[1,0],in:[-1,0],down:[0,-1],upout:[.707,.707],downout:[.707,-.707],upin:[-.707,.707],downin:[-.707,-.707]}
+export function edges(shell){
+  const p=shell.cut((shell.lo+shell.hi)/2),n=p.length,mid=p.reduce((s,q)=>[s[0]+q[0]/n,s[1]+q[1]/n],[0,0])
+  const normals=p.map((a,i)=>{
+    const b=p[(i+1)%n],l=Math.hypot(b[1]-a[1],a[0]-b[0]),m=[(b[1]-a[1])/l,(a[0]-b[0])/l]
+    return m[0]*((a[0]+b[0])/2-mid[0])+m[1]*((a[1]+b[1])/2-mid[1])<0?m.map(v=>-v):m
+  })
+  return Object.fromEntries(Object.entries(WAYS).map(([name,[u,v]])=>{
+    const facing=normals.map(m=>m[0]*u+m[1]*v)
+    return [name,facing.indexOf(Math.max(...facing))]
+  }))
+}

@@ -29,12 +29,12 @@ export function blend(...terms){
 export const offset=(a,b)=>a.map((n,i)=>n+b[i])
 
 // Part geometry is written once for the left side. A mirrored part flips it across local x.
-function frameOf({at,turn=[0,0,0],scale=[1,1,1],mirror=false}){
+export function frameOf({at,turn=[0,0,0],scale=[1,1,1],mirror=false}){
   const local=new Matrix4().compose(new Vector3(),new Quaternion().setFromEuler(new Euler(...turn)),new Vector3(...scale))
   return new Matrix4().makeTranslation(...at).multiply(new Matrix4().makeScale(mirror?-1:1,1,1)).multiply(local)
 }
-const place=(frame,p)=>new Vector3(...p).applyMatrix4(frame).toArray()
-const direct=(frame,d)=>new Vector3(...d).transformDirection(frame).toArray()
+export const place=(frame,p)=>new Vector3(...p).applyMatrix4(frame).toArray()
+export const direct=(frame,d)=>new Vector3(...d).transformDirection(frame).toArray()
 
 export function defineMech(spec){
   const fail=message=>{throw Error('Mech '+(spec.id||'?')+': '+message)}
@@ -58,16 +58,17 @@ export function defineMech(spec){
     weapons[id]={windup:0,burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,recover:.3,arm:1,stun:0,slow:null,leaves:null,pick:'turns',returns:!!w.throws,throws:null,...w,id,mounts}
   }
   const signals=spec.signals||{}
-  const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>['recoil.'+id,'strike.'+id,'raise.'+id])])
+  const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>['recoil.'+id,'strike.'+id,'raise.'+id,'spun.'+id])])
+  const levels=(row,what)=>Object.entries(row||{}).map(([signal,gain])=>{
+    need(allowed.has(signal),what+' uses unknown signal '+signal)
+    need(Number.isFinite(gain),what+' gain for '+signal+' is not a number')
+    return [signal,gain]
+  })
   function gains(table,what){
     return Object.entries(table||{}).flatMap(([axis,row])=>{
       const i=AXES.indexOf(axis)
       need(i>=0,what+' has axis '+axis+', expected x, y or z')
-      return Object.entries(row).map(([signal,gain])=>{
-        need(allowed.has(signal),what+' uses unknown signal '+signal)
-        need(Number.isFinite(gain),what+' gain for '+signal+' is not a number')
-        return [i,signal,gain]
-      })
+      return levels(row,what).map(row=>[i,...row])
     })
   }
 
@@ -78,8 +79,10 @@ export function defineMech(spec){
     if(j.follow)known(spec.joints,j.follow.joint,'joint '+name)
     if(j.look)known(spec.joints,j.look,'joint '+name)
     if(j.aim)known(spec.mounts||{},j.aim.mount,'joint '+name)
+    if(j.spin)point(j.spin.axis,'joint '+name+' spin')
     joints[name]={name,at:j.at,parent:j.parent||null,follow:j.follow||null,look:j.look||null,
       aim:j.aim?{yaw:[0,0],pitch:[0,0],rate:3,...j.aim}:null,
+      spin:j.spin?{axis:new Vector3(...j.spin.axis).normalize().toArray(),by:levels(j.spin.by,'joint '+name+' spin')}:null,
       turn:gains(j.turn,'joint '+name+' turn'),move:gains(j.move,'joint '+name+' move')}
   }
   const roots=Object.values(joints).filter(j=>!j.parent)

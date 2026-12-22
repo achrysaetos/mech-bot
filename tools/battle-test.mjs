@@ -112,6 +112,12 @@ const tests={
     const stunned=fight(mech,block({weapons:{w:{...beam,stun:3,damage:1,cooldown:60}}}),{ticks:200,reply:(b,i)=>({primary:i===30})})
     assert.equal(stunned.of('charge',0).length,1);assert.equal(stunned.of('fire',0).length,0)
   },
+  'barrels spin up, turn round their own axis and run down'(){
+    const mech=block({weapons:{w:{...shell,damage:1,burst:20,gap:.05,windup:.3,cooldown:9}},joints:{drum:{parent:'base',at:[0,3,0],spin:{axis:[0,3,4],by:{'spun.w':30}}}},parts:{drum:{joint:'drum'}}}),spun=[]
+    fight(mech,target,{ticks:900,each:b=>{const {drive}=b.fighters[0];spun.push(drive.cues['spun.w']||0);assert.ok(drive.heading('drum',[0,.6,.8]).distanceTo({x:0,y:.6,z:.8})<1e-6)}})
+    const pace=i=>(spun[i+1]-spun[i])*120
+    assert.ok(pace(2)<.3&&pace(100)>.95&&pace(400)<.1&&pace(898)===0)
+  },
   'a stunned mech stops a burst and cannot act'(){
     const {of}=fight(block({weapons:{w:{...beam,cooldown:60,stun:1,damage:1}}}),block({weapons:{w:{...shell,burst:50,gap:.05}}}),{reply:TRIGGER,ticks:110,input:(b,i)=>({primary:i>=30})})
     assert.ok(of('fire',1).length&&of('fire',1).every(e=>e.tick<=30))

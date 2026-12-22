@@ -100,6 +100,15 @@ Always draw in the standard size below, whatever your `frame` says. The region i
 
 Armour may be much bigger than Kestrel's. Pauldrons, forearms and shins are where mechs differ most.
 
+A region is drawn at Kestrel's size and then stretched to your frame. That suits a build near Kestrel's. For one that is much bulkier or longer, draw in metres with `tailor` from [tailor.js](../mech/tailor.js), and nothing is stretched:
+
+```js
+const frame={hip:[1.32,6.2,-.18],knee:[1.68,3.92,.86], ...}        // every joint
+biped({frame,armour:{...kestrel,...tailor(frame,{chest,back,forearm,shin})}, ...})
+```
+
+There, `chest`, `back`, `waist` and `upperarm` are drawn in model coordinates. The other regions keep the frames in the table, with each limb's y axis along its bone, and get the bone's length as a third argument: `shin=(f,s,length)=>...`. The feet are 1.06 times the size drawn unless you pass `{foot:1}`. `bone(frame.elbow,frame.wrist,{down:true})` gives gear the frame of a limb: `cannon:{joint:'elbow.L',...bone(...),draw}`.
+
 The neck, waist and knees turn, the shoulders lift and the kneecap slides over the thigh. Leave the mechanics visible there, or the plates run into each other. A collar or a skirt plate belongs to `chest` or `waist`.
 
 ### Drawing
@@ -122,14 +131,16 @@ A [Forge](../mech/forge.js) draws closed solids. The first argument is a finish 
 | `at(p,[x,y,z])`, `face(p,axis,sign)`, `flip(sign)` | A new frame: moved and turned, facing out along an axis, mirrored across x |
 | `round(p)` | A new frame that keeps its shape when the region stretches, held at `p`. Use it for an assembly such as a thruster: `f.round(p).at(p)` |
 
-[shell.js](../mech/shell.js) adds shapes for big slanted plates:
+[plating.js](../mech/plating.js) adds shapes for big slanted plates:
 
 | Call | Draws |
 | --- | --- |
 | `new Shell('y',[[t,outline],...])` | A lofted shell that knows its own faces. `.piece(f,finish)` draws it whole, `.stack(f,finishes,[cuts])` as separate plates with open joints, `.band(f,finish,t0,t1)` as a belt around it |
-| `shell.on(f,edge,t,u)` | A frame that lies on one face of the shell, for a panel, a vent or a mark. `shell.rivets(f,edge,t,[.2,.8])` puts bolts there |
+| `shell.on(f,edge,t,u)` | A frame that lies on one face of the shell, for a panel, a vent or a mark. `shell.rivets(f,edge,t,[.2,.8])` puts bolts there. `edges(shell)` finds the faces by direction: `{up,down,out,in}`, or `front` and `back` in place of `up` and `down` for axis y |
 | `slab(f,finish,outline,{t,c})` | A thick plate with a deep chamfer and a dark shadow line behind it, facing +z |
 | `oct`, `mirrorX`, `fit` | Outlines: an octagon, a mirrored half, a scaled and shifted copy |
+
+[fittings.js](../mech/fittings.js) has finished pieces to put on a mech: `barrel`, `brake` and `receiver` for guns, a `rotary` cannon, a rocket `pod`, a `tank`, a `nozzle` and a heavy fist, `gauntlet`. Restyle them, so that two mechs do not carry the same gun.
 
 Hubs, bolts, lenses, vents and marks face +z of the frame they are drawn in. Use `face` to put them on a side: `f.face([.95,0,0],'x').bolt(0,0,0)`.
 
@@ -179,10 +190,21 @@ joints:{
 }
 ```
 
-`off` is the position from the parent, and `at` is a model position. `turn` and `move` are gain tables. Each axis lists signals and how many radians or metres one unit of that signal adds. `blend([table,k],...)` from [blueprint.js](../mech/blueprint.js) adds tables together.
+`off` is the position from the parent, and `at` is a model position. With `part:'cannon.L'`, `at` and the axis of `spin` are in the coordinates of that piece of gear instead, and the joint hangs from the same parent. A rotary gun is then:
+
+```js
+parts:{
+  'cannon.L':{...grip,joint:'elbow.L',draw:f=>rotary(f,1,{turning:false})},
+  'barrels.L':{...grip,joint:'spindle.L',draw:f=>barrels(f)}          // grip is the same {at,turn} for both
+},
+joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
+```
+
+`turn` and `move` are gain tables. Each axis lists signals and how many radians or metres one unit of that signal adds. `blend([table,k],...)` from [blueprint.js](../mech/blueprint.js) adds tables together.
 
 - `aim:{mount,yaw:[min,max],pitch:[min,max],rate}` turns the joint until that mount points at the target. Leave out an axis to lock it. `yaw:[-Math.PI,Math.PI]` is a ring without stops.
 - `follow:{joint,by}` takes an orientation part of the way between the parent and another joint. The kneecaps use it.
+- `spin:{axis:[x,y,z],by:{...}}` turns the joint round any axis, by a gain table. Use it for barrels and drums.
 - `look:'other'` keeps the joint pointing at another joint. For a ram that extends, put a joint at each end that looks at the other, `f.barrel` on one and `f.rod` on the other.
 
 | Signal | Value |
@@ -198,6 +220,7 @@ joints:{
 | `idle`, `time`, `jet` | A slow breathing sine from -1 to 1, seconds, and thruster level |
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
+| `spun.<weapon>` | Seconds that its barrels have turned: they speed up as it winds up and fires, and run down after |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
 | `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |
 

@@ -2,7 +2,7 @@
 // supplies those, fitted to the proportions a mech asks for, along with health zones and hit
 // volumes. The mech brings its armour, weapons and colours. Guide: src/mechs/README.md
 import {Matrix4, Quaternion, Euler, Color} from 'three'
-import {defineMech, both, blend, offset} from './blueprint.js'
+import {defineMech, both, blend, offset, frameOf, place, direct} from './blueprint.js'
 import {kestrel} from '../mechs/kestrel/armour.js'
 
 const PI=Math.PI,O=[0,0,0]
@@ -12,14 +12,14 @@ export const STANDARD={
   waist:[0,5.5,-.178],chest:[0,6.425,0],neck:[0,8.592,.214],
   shoulder:[2.608,8.261,-.143],elbow:[3.235,6.808,-.156],wrist:[3.425,5.312,.693]
 }
-const PAIRED=['pauldron','upperarm','forearm','hand','thigh','knee','shin','foot'],SINGLE=['head','chest','back','waist']
+export const PAIRED=['pauldron','upperarm','forearm','hand','thigh','knee','shin','foot'],SINGLE=['head','chest','back','waist']
 export const REGIONS=[...SINGLE,...PAIRED]
 const GROUP={head:'head',chest:'torso',back:'torso',waist:'torso',...Object.fromEntries(PAIRED.map((r,i)=>[r,i<4?'arms':'legs']))}
 const JOINT={head:'neck',chest:'chest',back:'chest',waist:'waist',pauldron:'pauldron',upperarm:'shoulder',forearm:'elbow',hand:'wrist',thigh:'hip',knee:'kneecap',shin:'knee',foot:'ankle'}
 
 const less=(a,b)=>a.map((n,i)=>n-b[i]),size=v=>Math.hypot(...v),span=(a,b)=>size(less(b,a))
 // Anything given as {L,R} differs between the sides.
-const pick=(v,side)=>v&&!Array.isArray(v)&&typeof v==='object'&&('L' in v||'R' in v)?v[side]:v
+export const pick=(v,side)=>v&&!Array.isArray(v)&&typeof v==='object'&&('L' in v||'R' in v)?v[side]:v
 const sided=name=>PAIRED.includes(name)?['L','R']:['']
 
 // The turn that lays a downward limb along v.
@@ -63,7 +63,7 @@ function skeleton(given={},side){
 const sum=(a={},b={})=>Object.fromEntries([...new Set([...Object.keys(a),...Object.keys(b)])].map(axis=>[axis,blend([a[axis]||{},1],[b[axis]||{},1])]))
 function extend(joint,more){
   for(const key of ['turn','move'])if(more[key])joint[key]=sum(joint[key],more[key])
-  for(const key of ['at','aim','parent','follow','look'])if(more[key]!==undefined)joint[key]=more[key]
+  for(const key of ['at','aim','parent','follow','look','spin'])if(more[key]!==undefined)joint[key]=more[key]
 }
 
 // Kestrel's bearing: how the body leans, crouches and swings its arms as it moves.
@@ -186,7 +186,14 @@ export function biped(spec){
     for(const [name,more] of Object.entries(act(s,spec.weapons||{})))extend(joints[joints[name]?name:name+'.'+side]||fail('arms.'+side+' moves '+name+', which is not a joint'),more)
   }
   for(const [name,j] of Object.entries(spec.joints||{})){
-    const {off,...rest}=j
+    const {off,part,...rest}=j
+    if(part){
+      // In the coordinates of a piece of gear, as a mount is.
+      const {off=O,...gear}=spec.parts?.[part]||fail('joint '+name+' sits on '+part+', which is not in parts')
+      const frame=frameOf({...gear,at:gear.at||offset((joints[gear.joint]||fail('part '+part+' hangs from '+gear.joint+', which is not a joint')).at,off)})
+      rest.at=place(frame,rest.at||O);rest.parent||=gear.joint
+      if(rest.spin)rest.spin={...rest.spin,axis:direct(frame,rest.spin.axis)}
+    }
     if(joints[name])extend(joints[name],rest)
     else joints[name]={...rest,at:rest.at||offset((joints[rest.parent]||fail('joint '+name+' needs a parent')).at,off||O)}
   }

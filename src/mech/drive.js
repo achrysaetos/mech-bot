@@ -23,7 +23,7 @@ export const SKID=9
 // joint, and a view or a battle reads the result.
 //   pos, yaw        where the mech stands in the world
 //   joints[name]    {p,q} of each joint in the model frame, which sits at pos and faces yaw
-//   cues            recoil., strike. and raise.<weapon> levels, written by the battle
+//   cues            recoil., strike., raise. and spun.<weapon> levels, written by the battle
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
@@ -167,6 +167,7 @@ export class Drive{
     const sum=[0,0,0],offset=this.offsets[name]
     for(const [axis,signal,gain] of j.turn)sum[axis]+=gain*(s[signal]??0)
     quat(...sum,out.q)
+    if(j.spin)out.q.multiply(spare.setFromAxisAngle(arm.fromArray(j.spin.axis),j.spin.by.reduce((a,[signal,gain])=>a+gain*(s[signal]??0),0)))
     if(offset)out.q.premultiply(quat(offset.pitch,offset.yaw,0,spare))
     if(parent)out.q.premultiply(parent.q)
   }

@@ -73,8 +73,11 @@ export class Battle{
   // Weapon phases: ready -> (windup ->) firing (a burst) -> ready, or windup -> active -> recover ->
   // ready for melee and slam. A thrown weapon that comes back is away between firing and ready.
   operate(f,w,dt){
-    const {spec,id}=w,{cues}=f.drive,recoil='recoil.'+id,strike='strike.'+id,raise='raise.'+id
+    const {spec,id}=w,{cues}=f.drive,recoil='recoil.'+id,strike='strike.'+id,raise='raise.'+id,spun='spun.'+id
     w.clock=tock(w.clock,dt)
+    const live=cues[raise]>0||cues[recoil]>0
+    w.pace=MathUtils.damp(w.pace||0,live?1:0,live?10:1.5,dt)
+    if(w.pace>1e-3)cues[spun]=(cues[spun]||0)+w.pace*dt
     if(cues[recoil])cues[recoil]=Math.max(0,cues[recoil]-dt/spec.kick)
     if(spec.kind==='ram')return
     if(w.disabled||!f.alive||f.stun>0){

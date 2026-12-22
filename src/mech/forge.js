@@ -140,8 +140,9 @@ export class Forge{
     const m=beveledPrismMesh(ccw(poly),lo,hi,Math.min(b,(hi-lo)*.4),1)
     return this.add(mat,orient(smoothShade(m,26),a),tag)
   }
-  pad(mat,p,w,h,t,c,b=.012,a='z'){
-    return this.at(p).plate(mat,a,shape(w,h,c),-t/2,t/2,b)
+  // Cuts that meet on a thin pad leave no edge for the bevel, so they stop short of that.
+  pad(mat,p,w,h,t,c=.16*Math.min(w,h),b=.012,a='z'){
+    return this.at(p).plate(mat,a,shape(w,h,Math.min(c,Math.min(w,h)/2-.42*b)),-t/2,t/2,b)
   }
   border(mat,poly,z0,z1,width,b=.006,a='z'){
     if(this.hidden)return this

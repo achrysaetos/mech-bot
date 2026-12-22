@@ -34,24 +34,32 @@ function stock(rows){
   return g
 }
 
+// Where a faulty piece is and how big it is, to find the call that drew it.
+function flaw({name,mat,m},{message}){
+  const axes=[0,1,2].map(i=>{const at=m.verts.map(v=>v[i]);return [Math.min(...at),Math.max(...at)]})
+  const list=f=>axes.map(([a,b])=>f(a,b).toFixed(2)).join(', ')
+  return `${name} (${mat}) at [${list((a,b)=>(a+b)/2)}], size [${list((a,b)=>b-a)}]: ${message}`
+}
+
 // The full-detail model: one group per part, one mesh per finish inside it.
 export function compile(mech,{named=false,audit=true}={}){
-  const parts=design(mech),root=new Group()
+  const parts=design(mech),root=new Group(),flaws=[]
   root.name=mech.name.replace(/\W+/g,'_')
   const materials=Object.fromEntries(Object.entries(mech.finishes).map(([name,[color,metalness,roughness,emissive=0,emissiveIntensity=1]])=>[name,new MeshStandardMaterial({name,color,metalness,roughness,emissive,emissiveIntensity})]))
   const stats={parts:parts.length,triangles:0,vertices:0,units:{},materials:Object.keys(materials).length}
   for(const p of parts){
     if(!materials[p.mat])throw Error(p.name+' uses unknown finish '+p.mat)
     if(audit){
-      const r=auditMeshData(p.m)
-      if(!r.ok)throw Error(p.name+JSON.stringify(r.issues[0]))
+      const {ok,issues}=auditMeshData(p.m)
+      if(!ok){flaws.push(flaw(p,issues[0]));continue}
     }
     p.soup=toTriangles(p.m)
     if(audit){
-      const a=auditTriangleSoup(p.soup)
-      if(!a.ok)throw Error(p.name+JSON.stringify(a.issues[0]))
+      const {ok,issues}=auditTriangleSoup(p.soup)
+      if(!ok)flaws.push(flaw(p,issues[0]))
     }
   }
+  if(flaws.length)throw Error(flaws.length+' pieces have a faulty mesh:\n'+flaws.join('\n'))
   for(const [unit,sub] of Object.entries(Object.groupBy(parts,p=>p.unit))){
     const assembly=new Group();assembly.name=unit;root.add(assembly)
     let n=0
