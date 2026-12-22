@@ -62,17 +62,16 @@ function setLighting(r,scene){
     return l
   }
   const key=softbox(0xfff2e5,[-6.3,18.2,10],2.06,true)
-  const cool=softbox(0xc5e0ff,[6.2,12.5,-8],2.63)
-  const rim=softbox(0xf9e0d2,[-6,8.5,-9],.91)
-  const sky=new T.HemisphereLight(0xf2f4ff,0xe8d6cd,.48)
-  scene.add(sky)
+  softbox(0xc5e0ff,[6.2,12.5,-8],2.63)
+  softbox(0xf9e0d2,[-6,8.5,-9],.91)
+  scene.add(new T.HemisphereLight(0xf2f4ff,0xe8d6cd,.48))
   const lamp=new T.PointLight(0xff0923,0,.76,2)
   scene.add(lamp)
   r.toneMapping=T.ACESFilmicToneMapping
   r.toneMappingExposure=.962
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap
   r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true
-  return {key,cool,rim,sky,lamp}
+  return {key,lamp}
 }
 
 const vertexShader=`
@@ -128,7 +127,7 @@ export function studio(r,scene,seed){
     wire:new T.MeshBasicMaterial({color:0xbed5e0,wireframe:true}),
     normal:new T.MeshNormalMaterial()
   }
-  const lights=setLighting(r,scene),{key,lamp}=lights
+  const {key,lamp}=setLighting(r,scene)
   let driving=false,matte=null
   // Give a mech view the shared wear, ambient occlusion and shading modes.
   function adopt(view){
@@ -200,5 +199,5 @@ export function studio(r,scene,seed){
     r.setRenderTarget(null);r.render(finish,fullscreen)
     return geometry
   }
-  return {settings,draw,pilot,adopt,stage,shadow,lights}
+  return {settings,draw,pilot,adopt,stage,shadow}
 }

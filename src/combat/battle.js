@@ -1,11 +1,11 @@
 // The rules of a fight, without a browser. Interface reference: src/combat/README.md
 import {Vector3, MathUtils} from 'three'
-import {TIMESTEP, LIMIT, SKID, forward, loft} from '../mech/drive.js'
-import {cast, nearest, solid} from './shapes.js'
+import {TIMESTEP, LIMIT, SKID, turned, loft} from '../mech/drive.js'
+import {cast, first, nearest, solid} from './shapes.js'
 import {settle} from './contact.js'
 import {Fighter} from './fighter.js'
 
-const vector=(...v)=>new Vector3(...v),clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n)),DOWN=vector(0,-1,0)
+const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,DOWN=vector(0,-1,0)
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 const HOT=100,COOLED=40,WRECK=.5,PULSE=.25,CLEAR={t:Infinity,who:null,zone:null}
 // Count down without leaving a rounding residue that would cost an extra tick.
@@ -33,7 +33,8 @@ export class Battle{
   }
   emit(type,detail){this.events.push({type,time:Math.round(this.time*1e4)/1e4,...detail})}
   // Advance one tick. inputs[i] drives fighters[i]. Returns what happened, oldest first.
-  step(inputs=[],dt=TIMESTEP){
+  step(inputs=[]){
+    const dt=TIMESTEP
     this.events=[];this.time+=dt;this.tick++
     for(const f of this.fighters){f.obey(inputs[f.id]);this.move(f,dt)}
     settle(this)
@@ -82,14 +83,15 @@ export class Battle{
     if(spec.kind==='ram')return
     if(w.disabled||!f.alive||f.stun>0){
       for(const cue of [strike,raise])if(cues[cue])cues[cue]=MathUtils.damp(cues[cue],0,9,dt)
+      if(['firing','active','recover'].includes(w.phase))w.clock=spec.cooldown
       if(w.phase!=='away')w.phase='ready'
       return
     }
     const swings=spec.kind==='melee'||spec.kind==='slam'
-    if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.altitude===0)){
+    if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)){
       f.heat+=spec.heat
       if(f.heat>=HOT){f.overheated=true;this.emit('overheat',{who:f.id})}
-      if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last=null;this.emit('swing',{who:f.id,weapon:id})}
+      if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last={};this.emit('swing',{who:f.id,weapon:id})}
       else if(spec.windup){w.phase='windup';w.clock=spec.windup;this.emit('charge',{who:f.id,weapon:id,windup:spec.windup})}
       else{w.phase='firing';w.left=spec.burst}
     }
@@ -103,7 +105,8 @@ export class Battle{
       if(!w.left)w.phase=spec.returns?'away':'ready'
     }
     if(!swings)return
-    if(w.phase==='windup'){
+    if(w.phase==='ready')cues[strike]=cues[raise]=MathUtils.damp(cues[raise],0,9,dt)
+    else if(w.phase==='windup'){
       cues[strike]=-1+w.clock/spec.windup;cues[raise]=-cues[strike]
       if(w.clock)return
       w.phase='active'
@@ -112,7 +115,7 @@ export class Battle{
     }else if(w.phase==='active'){
       if(spec.kind==='melee'){
         cues[strike]=1-2*w.clock/spec.active
-        this.slash(f,w)
+        for(const m of spec.mounts)this.slash(f,w,m)
         if(w.clock)return
       }else{
         // The blow falls when and where the mech does.
@@ -202,27 +205,28 @@ export class Battle{
     w.phase='ready';w.clock=s.spec.cooldown;owner.away.delete(s.spec.throws);owner.touch()
     this.emit('catch',{who:s.who,weapon:s.weapon,shot:s.id,at:round(home)})
   }
-  lay(f,spec,kind,at,{radius,left,arm=0}){
+  lay(f,spec,kind,at,{radius,left,arm=0},source={}){
     const field={id:++this.count,kind,who:f.id,team:f.team,weapon:spec.id,spec,at:at.clone().setY(0),radius,left,arm,pulse:0,spent:false}
     this.fields.push(field)
-    this.emit('field',{field:field.id,kind,who:f.id,weapon:spec.id,at:round(field.at),radius,life:left})
+    this.emit('field',{...source,field:field.id,kind,who:f.id,weapon:spec.id,at:round(field.at),radius,life:left})
   }
   // Mines wait for an enemy. Pools burn every enemy that stands in them, four times a second.
   linger(p,dt){
     const {spec}=p,owner=this.fighters[p.who],source={field:p.id}
-    const inside=this.fighters.filter(e=>e.alive&&e.team!==p.team&&e.drive.altitude<1&&Math.hypot(e.drive.pos.x-p.at.x,e.drive.pos.z-p.at.z)<p.radius+e.mech.chassis.radius*.6)
+    const near=e=>e.drive.pos.distanceTo(p.at)
+    const inside=this.fighters.filter(e=>e.alive&&e.team!==p.team&&e.drive.altitude<1&&near(e)<p.radius+e.mech.chassis.radius*.6)
     p.arm=tock(p.arm,dt);p.pulse=tock(p.pulse,dt)
     if(p.kind==='mine'&&!p.arm&&inside.length){
-      const [e]=inside
+      const e=inside.reduce((a,b)=>near(b)<near(a)?b:a)
       p.spent=true
-      this.strike(owner,{...spec,splash:Math.max(spec.splash,p.radius+3)},{t:0,who:e.id,zone:nearest(p.at,e.volumes).zone},p.at,e.drive.pos.clone().sub(p.at).normalize(),source)
+      this.strike(owner,spec,{t:0,who:e.id,zone:nearest(p.at,e.volumes).zone},p.at,e.drive.pos.clone().sub(p.at).normalize(),source)
     }
     if(p.kind==='pool'&&!p.pulse){
       p.pulse=PULSE
       for(const e of inside){
         const {zone,at}=nearest(p.at,e.volumes)
         this.damage(owner,e,zone,spec.leaves.dps*PULSE,spec.id,at,vector(0,1,0),source)
-        if(spec.leaves.slow)this.hinder(owner,e,{slow:{factor:spec.leaves.slow,time:.4}})
+        if(spec.leaves.slow)this.hinder(owner,e,{slow:{factor:spec.leaves.slow,time:.4}},source)
       }
     }
     p.left=tock(p.left,dt)
@@ -242,29 +246,26 @@ export class Battle{
       if(!f.alive||f.team===owner.team)continue
       const {volumes}=f,to=f.middle.sub(from),along=clamp(to.dot(step)/length,0,length)
       if(to.addScaledVector(step,-along/length).length()>f.reach+r)continue
-      for(const v of volumes){
-        const t=cast(from,step,v,r,hit.t)
-        if(t<hit.t)hit={t,who:f.id,zone:v.zone}
-      }
+      const struck=first(from,step,volumes,r,hit.t)
+      if(struck)hit={...struck,who:f.id}
     }
     return hit
   }
-  slash(f,w){
-    const {spec}=w,{at,dir}=f.drive.muzzle(spec.mounts[0]),step=dir.multiplyScalar(spec.reach)
+  slash(f,w,mount){
+    const {spec}=w,{at,dir}=f.drive.muzzle(mount),step=dir.multiplyScalar(spec.reach)
     // A fast blade moves metres per tick. Fill in the strokes between the last tick and this one.
-    const last=w.last||{at,step},tip=at.clone().add(step).distanceTo(last.at.clone().add(last.step)),strokes=Math.max(1,Math.ceil(tip/(spec.radius*2)))
-    w.last={at,step}
+    const last=w.last[mount]||{at,step},tip=at.clone().add(step).distanceTo(last.at.clone().add(last.step)),strokes=Math.max(1,Math.ceil(tip/(spec.radius*2)))
+    w.last[mount]={at,step}
     const root=f.drive.pos.clone().setY(at.y),wall=(from,by)=>Math.min(Infinity,...this.solids.map(s=>cast(from,by,s)))
     if(wall(root,at.clone().sub(root))<=1)return
     for(let k=1;k<=strokes;k++){
       const from=last.at.clone().lerp(at,k/strokes),by=last.step.clone().lerp(step,k/strokes),cover=wall(from,by)
       for(const e of this.fighters){
         if(!e.alive||e.team===f.team||w.struck.has(e.id))continue
-        let hit={...CLEAR,t:cover}
-        for(const v of e.volumes){const t=cast(from,by,v,spec.radius,hit.t);if(t<hit.t)hit={t,who:e.id,zone:v.zone}}
-        if(hit.t>1||hit.who===null)continue
+        const hit=first(from,by,e.volumes,spec.radius,Math.min(1,cover))
+        if(!hit)continue
         w.struck.add(e.id)
-        this.strike(f,spec,hit,from.clone().addScaledVector(by,hit.t),e.drive.pos.clone().sub(f.drive.pos).setY(0).normalize())
+        this.strike(f,spec,{...hit,who:e.id},from.clone().addScaledVector(by,hit.t),e.drive.pos.clone().sub(f.drive.pos).setY(0).normalize())
       }
     }
   }
@@ -276,23 +277,23 @@ export class Battle{
     if(hit.who!==null){
       const e=this.fighters[hit.who]
       if(spec.shove)this.shove(e,dir,spec.shove)
-      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source);this.hinder(f,e,spec)
+      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source);this.hinder(f,e,spec,source)
     }
     if(spec.splash)for(const e of this.fighters){
       if(!e.alive||e.team===f.team||e.id===hit.who)continue
       const spot=nearest(at,e.volumes),share=1-spot.near/spec.splash
       if(share<=0)continue
       if(spec.shove)this.shove(e,e.drive.pos.clone().sub(at),spec.shove*share)
-      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source);this.hinder(f,e,spec)
+      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source);this.hinder(f,e,spec,source)
     }
     const left=spec.leaves
     if(!left||this.random()>=(left.chance??1))return
-    if(left.mine)this.lay(f,{...spec,...left,leaves:null},'mine',at,{radius:left.trigger,left:left.life,arm:left.arm??1})
-    else this.lay(f,spec,'pool',at,{radius:left.radius,left:left.time})
+    if(left.mine)this.lay(f,{...spec,...left,leaves:null},'mine',at,{radius:left.trigger,left:left.life,arm:left.arm},source)
+    else this.lay(f,spec,'pool',at,{radius:left.radius,left:left.time},source)
   }
   // Push a mech along the ground. One of mass 1 slides `metres`, a heavier one less.
   shove(f,dir,metres){f.drive.push.addScaledVector(dir.clone().setY(0).normalize(),metres*SKID/f.mech.chassis.mass)}
-  hinder(f,e,{stun=0,slow=null}){
+  hinder(f,e,{stun=0,slow=null},source={}){
     if(!e.alive||!stun&&!slow)return
     const fresh=stun>e.stun||slow&&!e.slow
     e.stun=Math.max(e.stun,stun)
@@ -300,12 +301,12 @@ export class Battle{
       e.slows=e.slows.filter(s=>s.factor!==slow.factor||s.left>slow.time)
       e.slows.push({factor:slow.factor,left:slow.time})
     }
-    if(fresh)this.emit('hinder',{who:e.id,by:f.id,stun,slow:slow?slow.factor:1})
+    if(fresh)this.emit('hinder',{who:e.id,by:f.id,...source,stun,slow:slow?slow.factor:1})
   }
   damage(f,e,struck,amount,weapon,at,dir,source={}){
     if(!e.alive)return
     let z=e.zones[struck]
-    const {armor}=e.mech.zones[struck],facing=-dir.dot(forward(vector(0,0,1),e.drive.yaw))
+    const {armor}=e.mech.zones[struck],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
     const side=dir.y<-.7?'top':facing>.5?'front':facing<-.5?'rear':'side'
     amount*=armor[side]
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
@@ -316,8 +317,8 @@ export class Battle{
     const {lost,weapons,sheds}=e.mech.zones[z.name],limp=e.wounds
     for(const id of weapons)e.weapons[id].disabled=true
     limp.speed*=lost.speed??1;limp.turn*=lost.turn??1;limp.jump&&=lost.jump??true
-    this.emit('zone',{who:e.id,by:f.id,zone:z.name,sheds,at:round(at)})
-    if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,at:round(e.middle)})}
+    this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at)})
+    if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,...source,at:round(e.middle)})}
   }
   // Plain data for a scoreboard or a log.
   snapshot(){
