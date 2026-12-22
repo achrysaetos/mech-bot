@@ -1,5 +1,5 @@
 import { mkdirSync,writeFileSync } from 'node:fs'
-import { launch,pageURL } from './browser.mjs'
+import { launch,open } from './browser.mjs'
 import { pick } from './mechs.mjs'
 
 // npm run render -- [--mech=id] [shot:mode ...]   Pictures of a mech under checks/. Build the page first.
@@ -30,8 +30,7 @@ const frame=shot=>{
   return angle
 }
 try{
- await page.goto(pageURL('?test&mech='+id+'&seed='+(process.env.SEED||7007)))
- await page.waitForFunction(()=>typeof window.inspectModel==='function',null,{timeout:60000})
+ await open(page,'?test&mech='+id+'&seed='+(process.env.SEED||7007),'inspectModel')
  console.log(await page.evaluate(()=>{let g=document.querySelector('canvas').getContext('webgl2');return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}))
  mkdirSync(process.env.DIR||'checks',{recursive:true})
  for(let item of rest.length?rest:['main:final']){
