@@ -24,7 +24,7 @@ function girth(mech){
   }
   return girths.get(mech)
 }
-const cycle=s=>s.cooldown+(s.burst-1)*s.gap
+const cycle=s=>s.windup+s.cooldown+(s.burst-1)*s.gap
 // Seconds that a shot needs to a point d metres away and h metres up.
 function flight(s,d,h=0){
   if(s.kind==='beam')return 0
@@ -149,6 +149,11 @@ export class Autopilot{
     const at=foe.drive.pos.clone().addScaledVector(this.drift,.7)
     const shots=battle.shots.filter(s=>battle.fighters[s.who].team!==f.team&&s.at.distanceTo(pos)<70)
     const others=battle.fighters.filter(e=>e.alive&&e!==f)
+    // Guns that are winding up with this mech in their line.
+    const drawn=others.flatMap(e=>e.team===f.team?[]:guns(e).filter(w=>w.phase==='windup').flatMap(w=>{
+      const {at,dir}=e.drive.muzzle(w.spec.mounts[0]),to=f.centre.sub(at),d=to.length()
+      return d<w.spec.range&&dir.angleTo(to)*d<girth(mech)*2?[{clock:w.clock,from:atan2(to.x,to.z)}]:[]
+    }))
     const edge=match.ring-c.radius
     const range=d=>value[clamp(Math.round(d/STEP),0,BANDS-1)]-abs(d-this.ideal)*.011
     let best={score:-Infinity}
@@ -189,6 +194,7 @@ export class Autopilot{
         const reach=girth(mech)+s.spec.splash*.8+.8
         if(t>.08&&miss<reach)score-=.55*this.skill*min(1,s.spec.damage/45)*(1-miss/reach*.6)
       }
+      for(const q of drawn)score+=.5*this.skill*abs(sin(way-q.from))*min(1,speed/8)
       score+=(this.random()-.5)*mix(.3,.06,this.skill)
       if(score>best.score)best={score,way,gear}
     }
@@ -202,7 +208,7 @@ export class Autopilot{
     this.way=best.way;this.gear=best.gear
     const pool=battle.fields.some(q=>q.team!==f.team&&hypot(q.at.x-pos.x,q.at.z-pos.z)<q.radius+c.radius+2.5)
     const heavy=shots.some(s=>s.spec.damage+s.spec.splash*6>30&&s.at.distanceTo(pos)/s.vel.length()<.5&&s.vel.clone().normalize().dot(pos.clone().sub(s.at).setY(0).normalize())>.93)
-    this.hop=!!c.jump&&(pool&&moving>3||heavy&&this.random()<this.skill*.45||this.random()<.015)
+    this.hop=!!c.jump&&(pool&&moving>3||(heavy||drawn.some(q=>q.clock<.25))&&this.random()<this.skill*.45||this.random()<.015)
   }
   step(){
     const {f,battle}=this,{drive,mech}=f,{chassis:c}=mech,dt=TIMESTEP
