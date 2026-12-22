@@ -25,7 +25,7 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `forward`, `side`, `steer` | -1 to 1. `side` and `steer` are positive to the mech's left |
 | `boost`, `jump` | true while held |
 | `aim` | World point `[x,y,z]` to point every weapon at, or null |
-| `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire |
+| `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire, up to 50 degrees off it, or fly straight |
 | `primary`, `secondary`, `special` | true while the trigger is held |
 
 The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
@@ -39,16 +39,16 @@ mounts:{muzzle:{part:'rifle',at:[0,0,5.5],dir:[0,0,1]}},
 weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',damage:38,cooldown:.85,speed:150,range:130}}
 ```
 
-`slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires.
+`slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
 
 | Kind | Needs | What it does |
 | --- | --- | --- |
-| `shell` | `speed`, `range` | A travelling shot. `drop` in m/s² makes it fall, and the barrel rises to reach the aim point. `lob:true` takes the higher of the two arcs, over cover. The barrel then needs about 80 degrees of elevation |
+| `shell` | `speed`, `range` | A travelling shot. `range` is the length of its path. `drop` in m/s² makes it fall, and the barrel rises to reach the aim point. `lob:true` takes the higher of the two arcs, over cover. The barrel then needs about 80 degrees of elevation, and the range about twice the distance |
 | `beam` | `range` | Hits at once |
 | `missile` | `speed`, `range`, `homing` in rad/s | Turns towards its target |
 | `melee` | `reach`, `windup`, `active` | Strikes along `reach` metres from the mount while active. Each enemy is hit once per swing |
-| `slam` | `windup`, `leap` in m/s, `splash` | Leaps, and strikes everything within `splash` metres of where it lands. No mount |
-| `mine` | `trigger` radius, `life` | Left on the floor under the mount |
+| `slam` | `windup`, `leap` in m/s, `splash` | Leaps, and strikes everything within `splash` metres of where it lands. No mount. A mech that has lost its jump cannot do it |
+| `mine` | `trigger` radius, `life` | Left on the floor under the mount. It strikes the nearest enemy in reach, and `splash` is `trigger` + 3 unless you set it |
 | `ram` | `min` closing speed | No trigger and no mount. `damage` is per m/s above `min`, when it runs into an enemy nose first |
 
 All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after the last shot of a burst, or after a swing has recovered. Optional fields:
@@ -63,10 +63,10 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |
 | `shove` | 0 | Metres that a hit slides a mech of mass 1. Negative pulls. A gun pushes its own mech back by half |
-| `stun` | 0 | Seconds. A stunned mech cannot move, aim or fire. A burst or a swing in progress stops |
+| `stun` | 0 | Seconds. A stunned mech cannot move, aim or fire. A burst or a swing in progress stops, and its cooldown starts |
 | `slow` | none | `{factor,time}`. The strongest one counts |
 | `leaves` | none | `{radius,time,dps,slow}` for a burning pool, or `{mine:true,trigger,life,damage}`. `chance` makes it happen only sometimes |
-| `throws` | none | A zone that flies off as the shot and is gone until the shot is back. For a shield that is thrown. `returns:true` alone makes a shot come back |
+| `throws` | none | A zone that flies off as the shot and is gone until the shot is back. For a shield that is thrown. `returns:true` alone makes a shot come back. Both need a shell or a missile without a burst |
 | `arm`, `recover`, `kick` | 1, .3, .3 | Seconds until a mine is live, for a mech to lower its arm after an attack, and for the `recoil` signal to fade |
 
 Kestrel deals about 55 damage a second to another Kestrel at 40 m with every trigger held, heat included, and its core has 420 health. Stay near that ratio. `npm run check -- <id>` prints what each weapon does.
@@ -91,7 +91,7 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 
 ## Events
 
-`step` returns what happened, in order. Every event has `type` and `time` in seconds. Positions are world coordinates in metres. `who` is the fighter it happened to or who did it, and `by` is the attacker. An event that a shot caused also has `shot`, its id. One that a mine or a pool caused has `field`.
+`step` returns what happened, in order. Every event has `type` and `time` in seconds. Positions are world coordinates in metres. `who` is the fighter it happened to or who did it, and `by` is the attacker. An event that a shot caused also has `shot`, its id, and one that a mine or a pool caused has `field`.
 
 | Type | Fields |
 | --- | --- |

@@ -15,7 +15,7 @@ function shadowTexture(){
 // flames. `root` stands at the mech's position with world axes.
 export class Wake{
   constructor(mech){
-    this.mech=mech;this.size=mech.height/13.4887
+    this.mech=mech;this.size=mech.scale
     this.root=new T.Group()
     const decal=(y,order)=>{
       const o=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x08090a,transparent:true,depthWrite:false,map:shadowTexture()}))
@@ -23,12 +23,12 @@ export class Wake{
       this.root.add(o);return o
     }
     this.ambient=decal(.001,2)
-    this.feet=(mech.chassis.legs||[]).map(()=>decal(.005,3))
+    this.feet=mech.chassis.legs.map(()=>decal(.005,3))
     this.flames=new T.Group();this.root.add(this.flames)
     this.nozzles=mech.jets.map(j=>nozzle(j,this.flames))
     if(mech.jets.length){
       const at=mech.jets.reduce((sum,j)=>sum.add(V(...j.at)),V(0,0,0)).divideScalar(mech.jets.length)
-      this.lamp=new T.PointLight(0xff963e,0,9*this.size,2);this.flames.add(this.lamp)
+      this.lamp=new T.PointLight(0xff963e,0,9*this.size,2);this.root.add(this.lamp)
       this.lampAt=at.addScaledVector(V(...mech.jets[0].dir),1.4*this.size).toArray();this.lampJoint=mech.jets[0].joint
     }
   }
@@ -40,7 +40,6 @@ export class Wake{
     this.ambient.material.opacity=.64/(1+height*.41)
     drive.legs.forEach((l,i)=>{
       const p=this.feet[i],v=l.contact.clone().applyAxisAngle(V(0,1,0),drive.yaw)
-      if(!p)return
       p.position.set(v.x,.008,v.z+.22*size)
       p.rotation.set(-Math.PI/2,drive.yaw+l.turn+l.s*.244,0,'YXZ')
       const gap=Math.max(0,v.y)
@@ -48,8 +47,10 @@ export class Wake{
       p.material.opacity=.97*Math.exp(-gap*2.47)
     })
     this.flames.visible=drive.jet>.012&&!!this.nozzles.length
+    // It stays in the scene when it is dark. A new number of lights makes three.js compile every material again.
+    if(this.lamp)this.lamp.intensity=this.flames.visible?28*drive.jet*size*size:0
     if(!this.flames.visible)return
-    this.lamp.position.copy(this.local(drive,this.lampJoint,this.lampAt));this.lamp.intensity=28*drive.jet*size*size
+    this.lamp.position.copy(this.local(drive,this.lampJoint,this.lampAt))
     const q=new T.Quaternion(),heading=new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw)
     this.nozzles.forEach((n,i)=>{
       n.group.position.copy(this.local(drive,n.joint,n.at))

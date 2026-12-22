@@ -2,7 +2,7 @@ import {writeFileSync, readFileSync, existsSync, mkdirSync} from 'node:fs'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {build} from 'esbuild'
 import {compile} from '../src/mech/build.js'
-import {loadMech, mechsPlugin, pick} from './mechs.mjs'
+import {loadMech, mechIds, mechsPlugin, pick} from './mechs.mjs'
 
 // node tools/build.mjs            the page, and Kestrel-07.glb
 // node tools/build.mjs --view     the page only
@@ -24,6 +24,8 @@ if(only||!trial&&!rest.includes('--view')){
   writeFileSync('checks/mesh.json',JSON.stringify(stats,null,2))
 }
 if(!only){
+  // A blueprint that is refused would stop the page for every mech.
+  await Promise.all(mechIds().map(loadMech))
   // The arena is optional. Without src/arena/arena.js the page has no Arena button.
   const arena={name:'arena',setup(b){
     b.onResolve({filter:/^arena$/},()=>existsSync('src/arena/arena.js')?{path:process.cwd()+'/src/arena/arena.js'}:{path:'none',namespace:'arena'})

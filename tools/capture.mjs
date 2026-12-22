@@ -1,5 +1,5 @@
 import {writeFileSync,mkdirSync} from 'node:fs'
-import {launch, pageURL} from './browser.mjs'
+import {launch, open, pageURL} from './browser.mjs'
 import {DEMO} from '../src/mech/demo.js'
 import {pick} from './mechs.mjs'
 
@@ -16,8 +16,7 @@ try{
  page.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
  page.on('console',m=>{if(m.type()==='error'){console.log(m.text());errors.push(m.text())}})
  const query='&mech='+pick().id
- await page.goto(pageURL('?film'+query))
- await page.waitForFunction(()=>!!window.film,null,{timeout:25000})
+ await open(page,'?film'+query,'film')
  console.log(await page.evaluate(()=>{let gl=document.querySelector('canvas').getContext('webgl2');return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}))
  const t0=Date.now()
  for(let [i,t] of times.entries()){
