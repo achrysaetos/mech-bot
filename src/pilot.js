@@ -200,7 +200,6 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
     e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.49)
     if(paused)paint()
   },{passive:false})
-  $('garage').onclick=()=>select(false)
   $('chase').onclick=()=>{follow();suspend(false);waitCursor()}
   $('restart').onclick=()=>{reset();intro(false);suspend(false);waitCursor()}
   $('demoplay').onclick=()=>{intro(!demo);suspend(false);waitCursor()}
@@ -216,5 +215,5 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
       }
     }
   }
-  return {switchOn,resize,suspend,get paused(){return paused},get running(){return running},state:()=>({running,paused,demo,chase,steps:drive.steps,speed:drive.vel.length(),pos:drive.pos.toArray(),yaw:drive.yaw,altitude:drive.altitude,status:drive.status,tick:drive.tick})}
+  return {switchOn,resize,suspend,get paused(){return paused},state:()=>({running,paused,demo,chase,steps:drive.steps,speed:drive.vel.length(),pos:drive.pos.toArray(),yaw:drive.yaw,altitude:drive.altitude,status:drive.status,tick:drive.tick})}
 }

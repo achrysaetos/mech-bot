@@ -56,6 +56,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `heat` | 0 | Heat per use. At 100 the mech overheats and cannot start an attack until it is down to 40 |
+| `windup` | 0 | Seconds between the trigger and the shot of a gun, so that an enemy can see it coming. A stun cancels it |
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
@@ -66,7 +67,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `slow` | none | `{factor,time}`. The strongest one counts |
 | `leaves` | none | `{radius,time,dps,slow}` for a burning pool, or `{mine:true,trigger,life,damage}`. `chance` makes it happen only sometimes |
 | `throws` | none | A zone that flies off as the shot and is gone until the shot is back. For a shield that is thrown. `returns:true` alone makes a shot come back |
-| `arm`, `recover`, `kick` | 1, .3, .3 | Seconds until a mine is live, after a swing, and for the `recoil` signal to fade |
+| `arm`, `recover`, `kick` | 1, .3, .3 | Seconds until a mine is live, for a mech to lower its arm after an attack, and for the `recoil` signal to fade |
 
 Kestrel deals about 55 damage a second to another Kestrel at 40 m with every trigger held, heat included, and its core has 420 health. Stay near that ratio. `npm run check -- <id>` prints what each weapon does.
 
@@ -95,6 +96,7 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 | Type | Fields |
 | --- | --- |
 | `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines |
+| `charge` | `who, weapon, windup`: a gun with a `windup` started to aim. Until the shot, its `phase` is `windup` and its `clock` counts down |
 | `beam` | `who, weapon, from, to` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery |

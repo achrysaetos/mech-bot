@@ -56,7 +56,7 @@ export function defineMech(spec){
     if(w.throws)known(spec.zones||{},w.throws,'weapon '+id)
     if(w.leaves)for(const key of w.leaves.mine?['trigger','life','damage']:['radius','time','dps'])need(w.leaves[key]>0,'weapon '+id+' leaves needs '+key)
     mounts.forEach(m=>known(spec.mounts||{},m,'weapon '+id))
-    weapons[id]={burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,recover:.3,arm:1,stun:0,slow:null,leaves:null,pick:'turns',returns:!!w.throws,throws:null,...w,id,mounts}
+    weapons[id]={windup:0,burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,recover:.3,arm:1,stun:0,slow:null,leaves:null,pick:'turns',returns:!!w.throws,throws:null,...w,id,mounts}
   }
   const signals=spec.signals||{}
   const allowed=new Set([...SIGNALS,...Object.keys(signals),...(spec.chassis?.signals||[]),...Object.keys(weapons).flatMap(id=>['recoil.'+id,'strike.'+id,'raise.'+id])])
@@ -103,7 +103,8 @@ export function defineMech(spec){
   for(const [name,p] of Object.entries(spec.parts||{})){
     const joint=known(joints,p.joint,'part '+name)
     if(p.at)point(p.at,'part '+name)
-    parts[name]={name,joint:p.joint,frame:frameOf({...p,at:p.at||joint.at})}
+    const base=frameOf({...p,at:p.at||joint.at}),fit=p.fit||null
+    parts[name]={name,joint:p.joint,base,fit,frame:fit?fit.matrix.clone().multiply(base):base}
   }
   need(Object.keys(parts).length,'parts is empty')
 

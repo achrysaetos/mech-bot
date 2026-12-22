@@ -38,7 +38,8 @@ async function boot(){
   scene.add(view.root)
   const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
   pipeline.adopt(view);pipeline.stage(view)
-  let pilot, gallerySettings
+  // The pilot or the arena, while one of them has the screen. Null in the inspector.
+  let stage=null,pilot,arena,gallerySettings
   let turning=false,transition=null,dirty=false,active='main',viewLocked=false,dragging=false
   let request=0,lastTime=0,fullTimer=0
   const motionOK=!matchMedia('(prefers-reduced-motion:reduce)').matches&&!software
@@ -90,10 +91,10 @@ async function boot(){
     $('rotate')?.setAttribute('aria-pressed',String(turning))
     if(turning){transition=null;active=null;clearShot();queue()}
   }
-  function queue(){if(pilot?.running)return;dirty=true;if(!request)request=requestAnimationFrame(frame)}
+  function queue(){if(stage)return;dirty=true;if(!request)request=requestAnimationFrame(frame)}
   function frame(now){
     request=0
-    if(pilot?.running)return
+    if(stage)return
     const dt=lastTime?Math.min(.15,(now-lastTime)*.001):.016
     lastTime=now
     if(transition){
@@ -116,39 +117,48 @@ async function boot(){
     return
   }
   const record=params.has('film')
-  function select(flight){
-    if(flight){
-      if(!pilot)pilot=createPilot({view,scene,r,canvas,pipeline,software,select,record})
-      if(pilot.running)return
-      auto(false);transition=null;clearTimeout(fullTimer)
-      controls.enabled=false;enabledGarage(false)
-      gallerySettings={...settings}
-      pilot.switchOn(true)
-    }else{
-      if(pilot?.running){
-        pilot.switchOn(false)
-        Object.assign(settings,gallerySettings)
-        document.body.classList.toggle('light',settings.light)
-      }
-      enabledGarage(true)
-      controls.enabled=true;focus('main',true);render();dirty=false
-    }
-    document.activeElement?.blur()
+  const stages={
+    pilot:()=>pilot??=createPilot({view,scene,r,canvas,pipeline,software,select,record}),
+    arena:()=>arena??=createArena({scene,r,canvas,pipeline,software,select,mechs})
   }
-  function enabledGarage(enabled){
-    document.body.classList.toggle('garageMode',enabled)
+  // 'pilot', 'arena', or false for the inspector.
+  function select(name){
+    const next=name?stages[name]():null
+    if(next&&next===stage)return
+    if(stage){
+      stage.switchOn(false)
+      Object.assign(settings,gallerySettings)
+      document.body.classList.toggle('light',settings.light)
+    }else gallerySettings={...settings}
+    stage=next
+    const fight=name==='arena'
+    view.root.visible=!fight
+    document.querySelector('h1 span').textContent=fight?'Arena':mech.name
+    document.body.classList.toggle('garageMode',!stage)
+    document.body.classList.toggle('inArena',fight)
+    controls.enabled=!stage
+    if(stage){
+      auto(false);transition=null;clearTimeout(fullTimer)
+      stage.switchOn(true)
+    }else{focus('main',true);render();dirty=false}
+    document.activeElement?.blur()
   }
   let resume=false
   function help(){
-    resume=pilot?.running&&!pilot.paused
-    if(resume)pilot.suspend(true)
+    resume=stage&&!stage.paused
+    if(resume)stage.suspend(true)
     $('manual').showModal()
   }
-  $('manual').addEventListener('close',()=>{if(resume)pilot.suspend(false);waitFocus()})
+  $('manual').addEventListener('close',()=>{if(resume)stage.suspend(false);waitFocus()})
   function waitFocus(){document.activeElement?.blur()}
   $('help').onclick=help
   $('closeHelp').onclick=()=>$('manual').close()
-  $('pilot').onclick=()=>select(true)
+  $('pilot').onclick=()=>select('pilot')
+  $('garage').onclick=()=>select(false)
+  for(const b of document.querySelectorAll('[data-arena]')){b.hidden=!createArena;b.onclick=()=>select('arena')}
+  $('hangar').hidden=mechs.length<2
+  $('mech').append(...mechs.map(m=>new Option(m.name,m.id,false,m===mech)))
+  $('mech').onchange=e=>{location.href='?mech='+e.target.value+'#gallery'}
   controls.addEventListener('start',()=>{dragging=true;auto(false);transition=null;active=null;clearShot()})
   controls.addEventListener('end',()=>{clearTimeout(fullTimer);fullTimer=setTimeout(()=>{dragging=false;queue()},130)})
   controls.addEventListener('change',()=>{if(!viewLocked)queue()})
@@ -173,17 +183,17 @@ async function boot(){
   addEventListener('keydown',e=>{
     if($('manual').open)return
     if(e.key==='?'&&!document.body.classList.contains('clean')){help();return}
-    if(pilot?.running)return
-    if(e.key.toLowerCase()==='g'){e.stopImmediatePropagation();select(true);return}
+    if(stage)return
+    if(e.key.toLowerCase()==='g'){e.stopImmediatePropagation();select('pilot');return}
     if(e.target.tagName==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return
     if(e.key.toLowerCase()==='h')$('hide').click()
     if(e.key.toLowerCase()==='r')focus('main')
     if(e.key==='Escape')document.body.classList.remove('clean')
     if(+e.key>=1&&+e.key<=buttons.length)buttons[+e.key-1].click()
   })
-  canvas.addEventListener('dblclick',()=>{if(!pilot?.running)focus('main')})
-  addEventListener('resize',()=>{if(pilot?.running){pilot.resize();return}if(active)focus(active,true);else queue()})
-  select(record||location.hash!=='#gallery')
+  canvas.addEventListener('dblclick',()=>{if(!stage)focus('main')})
+  addEventListener('resize',()=>{if(stage){stage.resize();return}if(active)focus(active,true);else queue()})
+  select(location.hash==='#arena'&&createArena?'arena':(record||location.hash!=='#gallery')&&'pilot')
   if(record)document.body.classList.add('test','clean')
   if(params.has('verify'))window.pilotState=()=>pilot?.state()
   document.body.classList.add('ready')
