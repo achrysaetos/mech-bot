@@ -3,7 +3,7 @@
 import {look, el, key, ticks} from '../ui/look.js'
 import {BREAK, gone, gunsOf, returns} from './crew.js'
 import {chief} from './chief.js'
-import {partName, plain} from './names.js'
+import {partName, plain, repair} from './names.js'
 import {SYSTEMS} from '../combat/support.js'
 
 const css=`
@@ -110,14 +110,13 @@ const say=(node,text)=>{if(node.said!==text)node.textContent=node.said=text}
 const bar=(now,gain=0)=>el('span.bar',{},el('b.gain',{style:`width:${Math.round((now+gain)*100)}%`}),el('b',{style:`width:${Math.round(now*100)}%`}))
 
 // A job in words: as an order, while it goes on, and when it is done.
-const part=(f,j)=>partName(f.mech,j.zone).toLowerCase()
 // What a crew can load: every system that still has its box, and a gun from the crane.
 const stores=(f,{load})=>{
   const boxes=f.support.filter(s=>!s.lost).map(s=>system(s.id)),guns=load?[plain(f.mech.weapons[load].name)]:[]
   return list([...boxes.length>1&&boxes.length===f.support.length?['support systems']:boxes,...guns])
 }
 const WORDS={
-  patch:{order:(f,j)=>'Patch the '+part(f,j),doing:(f,j)=>'patching the '+part(f,j),done:(f,j)=>`The ${part(f,j)} ${is(part(f,j))} back in shape.`},
+  patch:Object.fromEntries(['order','doing','done'].map(form=>[form,(f,j)=>repair(f.mech,j)[form]])),
   rearm:{order:(f,j)=>j.load?'Load the systems and the gun':'Load the support systems',doing:(f,j)=>'loading the '+stores(f,j),done:(f,j)=>`The ${stores(f,j)} ${is(stores(f,j))} full again.`},
   refit:{order:(f,j)=>'Fit the '+system(j.take),doing:(f,j)=>'fitting the '+system(j.take),done:(f,j)=>`The ${system(j.take)} ${is(system(j.take))} on.`}
 }
@@ -132,10 +131,11 @@ const supply=(name,full,left)=>{
 // The three rows. `why` says why there is nothing to do, and `show` what a job changes.
 const KINDS=[
   {kind:'patch',name:'Patch',label:(j,f)=>partName(f.mech,j.zone),
-    why:f=>`Nothing that a crew can weld is below ${BREAK.broken*100}%.${f.health<BREAK.broken?' The core cannot be patched.':''}`,
+    why:f=>`Nothing is failing, and no armour is open.${f.health<BREAK.broken?' The frame of the core cannot be patched.':''}`,
     show(f,{zone}){
       const z=f.zones[zone],off=gone(f,zone),name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
       const gains=returns(f,zone)?[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]:[]
+      if(z.vital)return [el('p',{},'New armour and new machinery. The frame stays as it is.')]
       const now=off?0:z.hp/z.max
       return [bar(now,1-now),el('p',{},off?`Comes back as new${gains.length?', with '+list(gains):''}.`:`Goes from ${percent(z)}% to full armour${gains.length?`, with ${list(gains)} back in its hand`:''}.`)]
     }},

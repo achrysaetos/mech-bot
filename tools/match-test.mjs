@@ -103,7 +103,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
 {
   // Damage stays, and one job each: the healthier mech chooses first.
   const m=until(hands(),'fight'),[a,b]=m.battle.fighters
-  hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',200)
+  hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',90)
   m.step()
   assert.ok(a.weapons.pike.disabled&&a.wounds.speed<1&&!a.wounds.jump)
   a.drive.pos.set(10,0,0)

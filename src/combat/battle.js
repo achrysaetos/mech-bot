@@ -1,6 +1,6 @@
 // The rules of a fight, without a browser. Interface reference: src/combat/README.md
 import {Vector3, MathUtils} from 'three'
-import {TIMESTEP, LIMIT, SKID, turned, loft} from '../mech/drive.js'
+import {TIMESTEP, LIMIT, SKID, loft} from '../mech/drive.js'
 import {cast, first, nearest, solid} from './shapes.js'
 import {settle} from './contact.js'
 import {Fighter} from './fighter.js'
@@ -349,8 +349,7 @@ export class Battle{
     if(!e.alive)return
     const zone=this.ask('zone',struck,{who:e,spec,amount})
     let z=e.zones[zone]
-    const {armor,bolted}=e.mech.zones[zone],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
-    const side=dir.y<-.7?'top':facing>.5?'front':facing<-.5?'rear':'side'
+    const {armor,bolted}=e.mech.zones[zone],side=e.facing(zone,dir)
     amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source})
     if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
