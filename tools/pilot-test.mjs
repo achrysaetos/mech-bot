@@ -1,6 +1,8 @@
 // The rival pilots without a browser: what they know, how long they keep a plan, and whether they use
 // what lies around. tools/rivals.mjs measures how well a person could read them.
 import assert from 'node:assert/strict'
+import {availableParallelism} from 'node:os'
+import {Worker, isMainThread, parentPort} from 'node:worker_threads'
 import {Vector3} from 'three'
 import {crane} from '../src/arsenal/index.js'
 import {RACK} from '../src/combat/racks.js'
@@ -265,5 +267,11 @@ const tests={
     assert.ok(dashes.length>1,'it never dodges');assert.ok(Math.min(...gaps)>2.4,'it dodges everything')
   }
 }
-const only=process.argv[2]
-for(const [name,test] of Object.entries(tests)){if(only&&!only.split('|').some(part=>name.includes(part)))continue;test();console.log('ok  ',name)}
+// Each processor takes the next test. An argument picks the tests by a part of their name, or `|` parts.
+if(isMainThread){
+  const wanted=process.argv[2]?.split('|')??[''],names=Object.keys(tests).filter(name=>wanted.some(part=>name.includes(part)))
+  await Promise.all(Array.from({length:Math.min(availableParallelism(),names.length)},()=>new Promise((done,fail)=>{
+    const worker=new Worker(new URL(import.meta.url)),next=()=>names.length?worker.postMessage(names.shift()):worker.terminate().then(done)
+    worker.on('message',name=>{console.log('ok  ',name);next()});worker.on('error',fail);next()
+  })))
+}else parentPort.on('message',name=>{tests[name]();parentPort.postMessage(name)})
