@@ -2,7 +2,7 @@
 // of them knows how much light it sends to the eye when it is lit from each of six sides. So one
 // large sprite takes the light of the place, of the sky and of every flash around it.
 import * as T from 'three'
-import {world, worldGLSL} from '../render/world.js'
+import {POOL, FLOODS, world, worldGLSL} from '../render/world.js'
 import {Rows, between, clouds} from './particles.js'
 import {size as CELL, grid as GRID, small as SMALL, hot as HOT, mean, basis, looks} from './gas/table.js'
 import motion from './gas/motion.avif'
@@ -19,7 +19,7 @@ import plumeBody from './gas/plume-body.avif'
 
 const {min,max,exp,random,floor}=Math,{smoothstep}=T.MathUtils
 const PICTURES=[[blastLight,blastBody],[jetLight,jetBody],[puffLight,puffBody],[flameLight,flameBody],[plumeLight,plumeBody]]
-const FRAMES=GRID*GRID,LAST=FRAMES-1,WIDTH=24,FLASHES=6
+const FRAMES=GRID*GRID,LAST=FRAMES-1,WIDTH=24
 const FACING=0,UPRIGHT=1,ALONG=2
 // `from` is the point of the sprite that sits at the place it is put, in parts of the simulated box.
 // `size` of a sprite is what `grown` measures in frame `at`: a radius, a reach or a height, in metres.
@@ -36,13 +36,12 @@ export const BLAST=0,JET=1,PUFF=2,FLAME=3,PLUME=4
 const rect=(name,i)=>looks[name].rects.slice(i*4,i*4+4)
 
 const vertex=`
-precision highp sampler2D;
+#define VERTEX
+${worldGLSL}
 attribute vec4 place,way,tone,state;
 uniform sampler2D rects;
 uniform vec4 stand[${NAMES.length}];
 uniform vec4 share[6];uniform float plain[6];
-uniform vec4 flashAt[${FLASHES}];uniform vec3 flashHue[${FLASHES}];
-uniform vec3 keyDir,keyColor,skyColor,groundColor;
 varying vec4 st;varying vec4 body;varying vec3 l0,l1,l2,l3,l4,where;varying float ahead,above;
 flat varying vec4 cells;flat varying vec4 spread;flat varying vec4 fire;flat varying float left;
 vec3 X,Y,Z;
@@ -79,15 +78,18 @@ void main(){
   where=place.xyz+X*p.x*reach+Y*p.y;
   above=s.w>1.5||look==${PLUME}?1.:where.y/(place.w*.2+.05);
   l0=l1=l2=l3=l4=vec3(0.);
-  lit(keyDir,keyColor);
-  vec3 sky=skyColor;
-  lit(vec3(0.,1.,0.),sky*.7);lit(vec3(0.,-1.,0.),groundColor);
-  lit(right,sky*.3);lit(-right,sky*.3);lit(Z,sky*.3);
-  for(int i=0;i<${FLASHES};i++){
-    vec3 d=flashAt[i].xyz-place.xyz;
-    float far=dot(d,d);
+  // Half way out to this corner, so that a large cloud can stand half in the shadow.
+  vec3 at3=mix(place.xyz,where,.5),d;
+  lit(keyDir,keyColor*keyReach(at3)*keyOnce(at3)*.85);
+  lit(vec3(0.,1.,0.),skyColor*.7);lit(vec3(0.,-1.,0.),groundColor);
+  lit(right,skyColor*.3);lit(-right,skyColor*.3);lit(Z,skyColor*.3);
+  for(int i=0;i<${FLOODS};i++){if(i>=floodCount)break;vec3 hue=floodLight(i,at3,d);lit(d,hue*.5);}
+  for(int i=0;i<${POOL};i++){
+    if(i>=poolCount)break;
+    vec4 lamp=poolAt[i];d=lamp.xyz-place.xyz;
+    float far=dot(d,d),edge=max(0.,1.-far*far/(lamp.w*lamp.w*lamp.w*lamp.w));
     // Close to a large cloud the light comes from all around the near side.
-    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far*1.5+place.w*place.w*3.+30.));
+    lit(normalize(d+Z*place.w*.35),poolColor[i]*edge*edge/(far*1.5+place.w*place.w*3.+30.));
   }
   // One number carries two: how thick the cloud is, in hundredths, and what is left of it.
   left=fract(tone.a);body=vec4(tone.rgb,floor(tone.a)*.01);
@@ -136,11 +138,11 @@ void main(){
   float wa=pa.a*(1.-k)+.0001,wb=pb.a*k+.0001;
   vec4 c=(vec4(pa.rgb,qa.g)*wa+vec4(pb.rgb,qb.g)*wb)/(wa+wb)*2.-1.;
   vec3 light=max(vec3(0.),l0+l1*c.x+l2*c.y+l3*c.z+l4*c.w)*(.72+.56*rough);
-  float e=pow(heat,2.5)*${HOT}.*fire.x*(.6+.8*n2.b);
+  float e=pow(heat,3.)*${HOT*4}.*fire.x*(.45+1.1*n2.b);
   // Fire deep in the cloud shines through the smoke around it.
   float deep=textureLod(core,vec3(ua,tall),4.).r*ia;
   light+=vec3(1.,.36,.09)*pow(deep,2.5)*fire.x*${HOT}.*.5;
-  vec3 hot=e*mix(mix(vec3(1.,.17,.02),vec3(1.,.36,.075),clamp(e*1.4,0.,1.)),vec3(1.,.78,.5),clamp(e/9.,0.,1.));
+  vec3 hot=e*mix(mix(vec3(1.,.1,.004),vec3(1.,.36,.02),clamp(e*.3,0.,1.)),vec3(1.,.72,.3),clamp(e/40.,0.,1.));
   float touch=smoothstep(0.,1.,above)*soften(ahead,max(.35,min(3.,.3/spread.x)));
   float clear=clearness(where),alpha=cover*touch*body.a;
   gl_FragColor=vec4(hazed(body.rgb*light,where)*alpha+hot*touch*clear*smoothstep(0.,.25,left),alpha);
@@ -162,7 +164,6 @@ export class Gas{
     NAMES.forEach((name,i)=>table.set(looks[name].rects,i*FRAMES*4))
     const rects=new T.DataTexture(table,FRAMES,NAMES.length,T.RGBAFormat,T.FloatType);rects.needsUpdate=true
     this.bulk=store(T.RGBAFormat);this.core=store(T.RGFormat)
-    this.flashes=Array.from({length:FLASHES},()=>({at:new T.Vector4(0,-99,0,0),hue:new T.Color(0,0,0),now:new T.Color(0,0,0),left:0,life:1}))
     const g=this.geometry=new T.InstancedBufferGeometry(),buffer=this.buffer=new T.InstancedInterleavedBuffer(new Float32Array(most*16),16)
     buffer.setUsage(T.DynamicDrawUsage)
     g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));g.setIndex([0,1,2,2,1,3])
@@ -170,8 +171,7 @@ export class Gas{
     this.uniforms={...world,rects:{value:rects},bulk:{value:this.bulk.texture},core:{value:this.core.texture},motion:{value:null},clouds:{value:clouds()},
       stand:{value:NAMES.map(name=>{const {from,stand,at,grown}=LOOKS[name];return new T.Vector4(...from,1/grown(rect(name,at)),stand)})},
       push:{value:NAMES.map(name=>looks[name].push)},plain:{value:mean},
-      share:{value:mean.map((_,i)=>new T.Vector4(...basis.slice(i*4,i*4+4)))},
-      flashAt:{value:this.flashes.map(f=>f.at)},flashHue:{value:this.flashes.map(f=>f.now)}}
+      share:{value:mean.map((_,i)=>new T.Vector4(...basis.slice(i*4,i*4+4)))}}
     this.mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:this.uniforms,vertexShader:vertex,fragmentShader:fragment,
       transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}))
     this.mesh.frustumCulled=false;this.mesh.renderOrder=8;this.mesh.visible=false
@@ -213,15 +213,8 @@ export class Gas{
     d[i+20]=look;d[i+21]=swell;d[i+22]=wind
     if(way){d[i+17]=way[0];d[i+18]=way[1];d[i+23]=way[2]}
   }
-  // Light from a flash, on the smoke around it. `power` is the light on white paint at one metre.
-  flash(x,y,z,hue,power,life){
-    let f=this.flashes[0]
-    for(const g of this.flashes)if(g.left<=0||g.left/g.life*g.at.w<f.left/f.life*f.at.w)f=g
-    f.at.set(x,y,z,power);f.hue.copy(hue).multiplyScalar(power);f.left=f.life=life
-  }
   step(dt){
     const {rows}=this,d=rows.data
-    for(const f of this.flashes){f.left=max(0,f.left-dt);f.now.copy(f.hue).multiplyScalar((f.left/f.life)**1.6)}
     for(let k=rows.count-1;k>=0;k--){
       const i=k*WIDTH
       if((d[i+6]+=dt)>=d[i+7]){rows.drop(k);continue}
@@ -281,7 +274,7 @@ export class Gas{
     }
     return 1-clear
   }
-  clear(){this.rows.count=this.cover=this.full=0;for(const f of this.flashes){f.left=0;f.now.setRGB(0,0,0)}}
+  clear(){this.rows.count=this.cover=this.full=0}
 }
 // How wide the picture of a look is on average, as a share of twice its size.
 const FILL=[.76,.34,.86,.53,.44],overlap=(size,at,edge)=>max(0,min(edge,at+size)-max(-edge,at-size))
