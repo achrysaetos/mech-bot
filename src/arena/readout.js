@@ -11,6 +11,7 @@ import {gear} from './gauges.js'
 const {max,min,hypot,tan}=Math
 export const HOT=100,COOLED=40,CRACK=15
 const GUNS=['shell','beam','missile']
+const POURS=.35                // seconds between two bursts below which a gun is a stream
 
 const HANDS={L:'left ',R:'right '},PLAIN={spade:'heel spade',lock:'knee lock',belt:'ammo belt'}
 // The words for a zone: 'armL' is the left arm, 'brick2' the third brick.
@@ -50,8 +51,10 @@ export function triggers(f){
     const next=(free.length?free:armed).reduce((a,b)=>a&&a.clock<=b.clock?a:b,null)
     const main=strongest(armed.length?armed:kit)
     const busy=free.find(w=>w.phase!=='ready'),cost=free.reduce((sum,w)=>sum+(w.clock||w.phase!=='ready'?0:w.spec.heat*(w.spec.row?w.spec.row/w.spec.burst:1)),0)
-    const state=!live.length?'lost':!armed.length?'empty':stuck?'jam':busy?'wind':f.overheated||f.venting?'hot':next.clock?'load':'ready'
-    const full=stuck?stuck.time:busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=stuck?stuck.left:busy?busy.phase==='windup'?busy.clock:0:next?.clock??0
+    // A gun that pours is not told to load between two bursts.
+    const pours=next?.clock&&next.spec.cooldown<POURS
+    const state=!live.length?'lost':!armed.length?'empty':stuck?'jam':busy||pours&&f.input[slot]?'wind':f.overheated||f.venting?'hot':next.clock&&!pours?'load':'ready'
+    const full=stuck?stuck.time:busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=stuck?stuck.left:busy?busy.phase==='windup'?busy.clock:0:pours?0:next?.clock??0
     return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),
       throws:pull(f,armed)>1,big:all.find(w=>w.spec.stance&&!kit.includes(w)&&!w.disabled&&!w.clock&&w.shots!==0)??null,glow:main.warm??0,supply:main.pressure??1}]
   })
@@ -84,6 +87,8 @@ export function impact(battle,f,sight,gun){
   const far=want.length(),flat=hypot(want.x,want.z),way=flown(spec,flat,want.y)
   if(spec.drop)loft(want,spec)
   off.copy(line).sub(want.normalize())
+  // What steers itself may leave its tube in any direction.
+  if(homes(spec))off.set(0,0,0)
   return {point:sight.goal.clone().addScaledVector(off,far),radius:far*tan(battle.ask('spread',spec.spread,f,spec,mount)*(homes(spec)?.3:1)),
     reach:way<spec.range,over:flat-farthest(spec),bears:off.length()<.05}
 }
