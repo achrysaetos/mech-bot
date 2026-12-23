@@ -77,10 +77,13 @@ export default biped({
     wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
     // Standing still behind the wall it sinks, and the skirt bites into the floor.
     plant:s=>s.wall*(1-Math.min(1,2.5*s.move))*(1-Math.min(1,s.fly)),
-    // How far the floor holds the skirt back, from where its teeth stood a moment ago.
+    // How far the floor holds the skirt back, from where its teeth stood a moment ago. At most all of the
+    // way that it has come out, and a wall that lies flat never pushes against the floor.
     floor:(s,{joints:{slab,skirt}})=>{
+      const out=SKIRT*s.wall+DEEP*s.plant
+      if(out<=0)return 0
       const [a,b]=TEETH.map(p=>spot.copy(p).applyQuaternion(skirt.q).y+skirt.p.y),up=spot.set(0,1,0).applyQuaternion(skirt.q).y
-      return Math.max(0,SKIRT*s.wall+DEEP*s.plant-slab.p.distanceTo(skirt.p)-Math.min(a,b)/up+.03)
+      return up<.3?0:Math.min(out,Math.max(0,out-slab.p.distanceTo(skirt.p)-Math.min(a,b)/up+.03))
     },
     // The jolt that goes through the body once the claws have slammed shut on a gun.
     clack:s=>s['swap.wake']>0?Math.exp(-7*s['swap.wake'])*Math.sin(16*s['swap.wake']):0
