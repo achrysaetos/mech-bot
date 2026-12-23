@@ -54,6 +54,28 @@ export function bench({mode,r,pipeline,canvas}){
       move:{mean:round(moves.reduce((a,b)=>a+b,0)/moves.length),worst:round(Math.max(...moves))},
       curve:ms.map(n=>round(n,1))}
   }
-  return {card,loading,cost,steps,skip,begin,fight,finish,r,gl,pipeline,canvas,
+  // Every picture of a fight, one by one, to find the moments when the game would stutter: a new
+  // shader, a new geometry, or too much work at once. `after` tells what the card still had to do.
+  async function smooth({entries=['kestrel','thunderhead'],seed=7,limit=70,draw=true}={}){
+    await begin(entries,seed)
+    const {memory}=r.info,made=()=>[r.info.programs.length,memory.geometries,memory.textures]
+    const all={move:[],submit:[],after:[]},stops=[],start=made()
+    let had=start,seen=0
+    for(let i=0;i<limit/TICK&&mode.match.phase!=='over';i++){
+      const t0=performance.now();mode.advance(TICK)
+      const t1=performance.now();if(draw)mode.paint()
+      const t2=performance.now();if(draw)finish()
+      const now=made(),t3=performance.now(),row=[t1-t0,t2-t1,t3-t2]
+      all.move.push(row[0]);all.submit.push(row[1]);all.after.push(row[2])
+      if(row[0]+row[1]>8||now.some((n,k)=>n>had[k]))stops.push({at:round(i*TICK,1),move:round(row[0],1),submit:round(row[1],1),after:round(row[2],1),
+        ...(now.some((n,k)=>n>had[k])?{shaders:now[0]-had[0],geometries:now[1]-had[1],textures:now[2]-had[2]}:{})})
+      had=now
+      if(performance.now()-seen>200){await sleep(0);seen=performance.now()}
+    }
+    const line=list=>({mean:round(list.reduce((a,b)=>a+b,0)/list.length),p99:round(share(list,.99)),worst:round(Math.max(...list))})
+    return {entries,pictures:all.move.length,move:line(all.move),submit:line(all.submit),after:line(all.after),before:start,end:had,
+      stops:stops.sort((a,b)=>b.move+b.submit-a.move-a.submit).slice(0,25)}
+  }
+  return {card,loading,cost,smooth,steps,skip,begin,fight,finish,r,gl,pipeline,canvas,
     size:()=>[canvas.width,canvas.height]}
 }
