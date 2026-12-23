@@ -4,6 +4,7 @@ import { pick } from './mechs.mjs'
 
 // npm run render -- [--mech=id] [shot:mode ...]   Pictures of a mech under checks/. Build the page first.
 // PARAM='{"fight":true}' shows the fight version. PARAM='{"pose":{"cues":{"strike.blade":-1}}}' poses it.
+// PARAM='{"support":["smoke","bricks"]}' puts those support systems on, and [{"id":"smoke","left":1}] shows what is left.
 const {id,rest}=pick(),kestrel=id==='kestrel'
 const browser=await launch()
 const width=+(process.env.W||1100),height=+(process.env.H||1200)
