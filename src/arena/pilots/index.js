@@ -15,6 +15,7 @@
 //     main    the guns this plan is about. The others leave room for their heat
 //     firm    does not dodge                   brace   takes the stance of its machine
 //     blind   shells a target it cannot see    face    'way' turns its back to run
+//     step    ends its run just where it should stand    home    dodges back to there
 //     through shoots at a wall that breaks, to get at the target behind it
 //     smoke   lets one canister go             swap    takes the gun of a rack in reach
 //     reckless  fires a main gun even if it throws the mech on its back

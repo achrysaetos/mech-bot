@@ -17,7 +17,7 @@ export const stiletto={
       begin:(s,p)=>{p.side=-p.side;p.baits=(p.baits||0)+1},
       orders:(s,p)=>({band:[38,55],pace:'walk',side:.5*p.side,care:0,fire:w=>!smg(w)&&!swarm(w),heat:50})},
     // Your guns are empty, or you did not take the bait twice. It goes for your back.
-    dive:{hold:[2,4],say:'Behind you.',want:(s,p)=>s.seen&&s.d<70&&s.heat<55&&(s.open||s.threat<.45||p.baits>1)?1:0,
+    dive:{hold:[2,4],say:'Behind you.',want:(s,p)=>(s.seen||s.camps>1&&s.lost<3)&&s.d<70&&s.heat<55&&(s.open||s.threat<.45||s.camps>1||p.baits>1)?1:0,
       begin:(s,p)=>{p.baits=0},done:s=>s.heat>85||s.threat>.8&&s.behind<1.2&&s.d<30,
       orders:(s,p)=>s.d>22||s.behind<1.6?{at:behind(p,13),pace:'run',heat:97}:{band:[9,18],pace:'run',side:.6*p.book.side,care:0,heat:97}},
     // In and out. It leaves to the same side every time.

@@ -25,7 +25,7 @@ const flank={begin:(s,p)=>beside(p,s,p.side||1,32),orders:(s,p)=>({at:p.read.at,
 const hide={begin:(s,p)=>shelter(p,30),orders:(s,p)=>({at:p.read.at,pace:'run',show:-1,heat:60})}
 const run=orders=>({orders:()=>orders}),slip=(near,far)=>({orders:(s,p)=>({band:[near,far],pace:'run',side:.6*p.side,heat:75})})
 const rush=run(chase)
-const COMMON={cover:rush,fetch:rush,wall:flank,veil:slip(35,60),
+const COMMON={cover:rush,corner:flank,fetch:rush,wall:flank,veil:slip(35,60),
   spend:{orders:(s,p)=>p.foe.hand?.gun?.id==='breach'?away(45,90):{band:[25,60],pace:'run',side:.7*p.side,heat:75}}}
 export const ANSWERS={
   thunderhead:{...COMMON,dig:flank,shell:flank,move:run({...chase,band:[25,45]}),shove:rush,last:slip(45,75)},

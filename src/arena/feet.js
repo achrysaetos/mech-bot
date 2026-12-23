@@ -23,7 +23,7 @@ export function coast({pos,vel},{thrust=Infinity,boostThrust=thrust,brake=Infini
 
 // Weigh 16 directions at two speeds, and standing still. It keeps a course for a while, so that a
 // person can read it.
-export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1},s){
+export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1,step=false},s){
   const {f,foe,battle,match,mind}=p,{drive,mech}=f,{chassis:c}=mech,{pos}=drive,slow=drive.limp.speed
   const fast=f.heat>86?min(1,GEARS[pace]):GEARS[pace],left=at?flat(at,pos):0
   const mine=yields(f,foe,p.sway*1.4,true),theirs=yields(foe,f,.022,false),peak=max(1,...mine,...theirs)
@@ -34,6 +34,8 @@ export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1}
   p.ideal=max(contact,ideal*STEP)
   const goal=at||((show>0&&!s.seen||s.d>p.ideal+10)&&mind.pos)
   const lane=goal&&p.paths.next(pos,goal).at,along=lane&&bearing(pos,lane)
+  // One step out of cover is a burst of the thrusters that ends where it should stand.
+  const skid=(drive.vel.length()**2)/2/(c.brake??Infinity),haste=step?left>skid+2.5:left>14
   const others=battle.fighters.filter(e=>e.alive&&e!==f),edge=match.ring-c.radius
   const {solids}=battle,falling=battle.falling||[]
   const judge=(way,gear)=>{
@@ -43,7 +45,8 @@ export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1}
     let score=0
     if(at){
       if(gear)score+=left<2.5?-.4:1.1*cos(way-along)*min(1,left/8)
-      if(gear===2)score+=left>14?.25:-.4
+      if(gear===2)score+=haste?.25:-.4
+      if(show<0&&gear&&!p.sees(p.eye(to),p.eye(mind.pos,foe)))score+=.3
     }else{
       score+=value[clamp(Math.round(d/STEP),0,BANDS-1)]-abs(d-p.ideal)*.011
       score+=p.sees(p.eye(to),p.eye(mind.pos,foe))?.22*show:-.25*show
@@ -125,7 +128,8 @@ export function dodge(p){
     const way=from-side*PI/2,x=pos.x+sin(way)*9,z=pos.z+cos(way)*9
     return hypot(x,z)<p.match.ring-c.radius&&battle.solids.every(s=>clearance(s,x,z)>c.radius&&clearance(s,(x+pos.x)/2,(z+pos.z)/2)>c.radius)
   }
-  const habit=p.random()<.75?p.book.side:-p.book.side,side=[habit,-habit].find(free)
+  // Back behind its cover if it came from there.
+  const {home}=p.orders,habit=home?(sin(from-bearing(pos,home))>0?1:-1):p.random()<.75?p.book.side:-p.book.side,side=[habit,-habit].find(free)
   p.nerve=time+mix(4.5,2.6,p.skill)
   if(side)p.dash={way:from-side*PI/2,until:time+DASH}
 }

@@ -21,7 +21,7 @@ export const behind=(p,d)=>{const {yaw}=p.mind;return new Vector3(p.mind.pos.x-s
 
 // How each of the crane's guns wants to be used.
 const USE={
-  breach:{band:[8,22],say:'Breach cannon. Coming in.',pace:'run',care:.1},
+  breach:{band:[14,30],say:'Breach cannon. Coming in.',pace:'run',care:.1},
   cutter:{band:[25,60],say:'Hold still for this.',pace:'walk',care:.4},
   siege:{band:[45,110],say:'Siege tube up.',pace:'walk',care:.5}
 }
@@ -31,18 +31,18 @@ export const drills=({near=30,hot=68,cover='Falling back.',wall='That will not s
     begin:(s,p)=>{p.at=shelter(p,near)},
     orders:(s,p)=>({at:p.at,pace:'run',show:-1,fire:light,heat:45})},
   // You hide behind something that breaks. It stands still and takes the wall away.
-  wall:{hold:[1.6,5],say:wall,want:(s,p)=>{const t=s.met&&s.lost>.35&&s.lost<7&&s.heat<60?p.wall():0;return t&&t<4.5?.92-t*.05:0},
+  wall:{hold:[1.6,5],say:wall,want:(s,p)=>{const t=s.hid&&s.lost>.35&&s.lost<7&&s.heat<60?p.wall():0;return t&&t<4.5?.92-t*.05:0},
     done:s=>s.lost===0,fail:s=>s.lost>9,
     begin:(s,p)=>{p.at=p.f.drive.pos.clone()},
     orders:(s,p)=>({at:p.at,pace:'still',brace:true,through:true,heat:90})},
   // Go and get a gun, or its own one back. It stands still for more than a second to take it.
   fetch:{own:true,hold:[1.5,9],say:(s,p)=>p.rack()?.own?'Getting my gun back.':fetch,
-    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.4)?0:p.bare?1:(r.d<14?1:.8)*(s.pain>.2?.5:1)*(s.seen&&s.threat>.6?.85:1)},
+    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.4)?0:p.bare?1:(r.d<14?1:.7)*(s.pain>.2?.5:1)*(s.seen&&s.threat>.6?.85:1)},
     begin:(s,p)=>{p.at=p.rack().at},
     done:(s,p)=>!p.f.swap&&(!!p.borrowed||!p.rack()),fail:(s,p)=>!p.f.swap&&!p.rack(),
-    orders:(s,p)=>({at:p.at=p.rack()?.at??p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,fire:light,heat:60,firm:!!p.f.swap})},
+    orders:(s,p)=>({at:p.at=p.rack()?.at??p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,show:-1,heat:55,firm:!!p.f.swap})},
   // It holds a gun that is not its own, with a few shots in it. Those are for now.
-  spend:{hold:[3,14],say:(s,p)=>USE[p.borrowed.id]?.say??'Let us see what this does.',want:(s,p)=>p.borrowed?.78:0,fail:(s,p)=>!p.borrowed,
+  spend:{hold:[3,14],say:(s,p)=>USE[p.borrowed.id]?.say??'Let us see what this does.',want:(s,p)=>!p.borrowed?0:s.open||s.threat<.5||s.d<(USE[p.borrowed.id]?.band[1]??near*2)?.78:.55,fail:(s,p)=>!p.borrowed,
     begin:(s,p)=>{p.side=p.random()<.7?p.book.side:-p.book.side},
     orders:(s,p)=>{
       const {band,pace,care}=USE[p.borrowed?.id]||{band:[near,near*2],pace:'run',care:.4}

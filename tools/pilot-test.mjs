@@ -32,7 +32,7 @@ const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
 
 const tests={
   'every plan can be told, wanted and carried out'(){
-    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless'])
+    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless','step','home'])
     const books=[...Object.values(mechs),Object.create(mechs.kestrel,{id:{value:'stranger'}})]
     for(const mech of books){
       const book=playbook(mech),{plans,side,needs=[],likes={}}=book,most={}
@@ -107,6 +107,36 @@ const tests={
     }})
     const {behind,threat}=me.survey()
     assert.ok(behind<1,'it knows that the hidden mech has turned round');assert.ok(threat>.9,'it knows that the hidden guns are empty: '+threat)
+  },
+  'it fights from behind a corner: loads out of sight, steps out, shoots, steps back'(){
+    for(const id of ['kestrel','thunderhead','longreach','broadside']){
+      const tower={at:[6,0],size:[8,15,5],kind:'pylon',material:'steel'},turns=[],hits=[]
+      duel(id,'stiletto',{ground:{...open,solids:[tower],pads:[]},seconds:34,before:({pilots:[p]})=>{const {corner,cover}=p.book.plans;p.book={...p.book,plans:{corner,cover}}},each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters
+        if(battle.time<5){place(a,0,-12);place(b,0,58,Math.PI)}
+        b.health===0||Object.values(b.zones).forEach(z=>{z.hp=z.max})
+        p.left=null
+        if(phase!=='fight'||battle.time<5||!p.mind.met)return
+        for(const e of battle.events)if(e.type==='fire'&&e.who===0)hits.push(p.mind.seen)
+        const last=turns.at(-1)
+        if(last?.seen===p.mind.seen)last.time+=1/120;else turns.push({seen:p.mind.seen,time:0})
+      }})
+      const out=turns.filter(t=>t.seen&&t.time>.5),back=turns.filter(t=>!t.seen&&t.time>.5),sum=l=>l.reduce((n,t)=>n+t.time,0)
+      assert.ok(out.length>=3&&back.length>=3,`${id} does not come and go: ${turns.map(t=>(t.seen?'+':'-')+t.time.toFixed(1))}`)
+      assert.ok(sum(back)>sum(turns)*.3,`${id} is hidden for only ${sum(back).toFixed(0)} s of ${sum(turns).toFixed(0)}`)
+      assert.ok(hits.length>=3&&hits.filter(Boolean).length>=hits.length*.8,id+' does not shoot out there')
+    }
+  },
+  'it comes round the side of someone who keeps using one corner'(){
+    const {me}=duel('kestrel','longreach',{ground:{...open,solids:[{at:[0,50],size:[8,15,5],kind:'pylon',material:'steel'}],pads:[]},seconds:22,each:({battle,pilots:[p]})=>{
+      const [a,b]=battle.fighters,t=battle.time
+      if(t<17)place(a,0,0)
+      place(b,t%4<2?0:9,58,Math.PI)
+      p.most=Math.max(p.most??0,p.s?.camps??0)
+    }})
+    const {flank}=me.book.plans,s={...me.s,met:true,seen:false,lost:1,still:false,dug:false,behind:0,heat:0}
+    assert.ok(me.most>1,'it did not notice the habit')
+    assert.ok(flank.want({...s,camps:me.most},me)>.6&&!flank.want({...s,camps:1},me),'it does nothing about the habit')
   },
   'it takes a moment to shoot at someone who comes out of cover'(){
     const steel={at:[0,20],size:[60,30,4]},first=skill=>{

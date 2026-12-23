@@ -7,6 +7,7 @@ import {HEAT} from '../combat/heat.js'
 import {cast} from '../combat/shapes.js'
 import {gone} from './crew.js'
 import {clearance, pathsIn} from './paths.js'
+import {corner} from './corners.js'
 import {bearing, dodge, flat, steer} from './feet.js'
 import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, tunnel, volley, yields} from './gunnery.js'
 import {playbook} from './pilots/index.js'
@@ -18,10 +19,19 @@ const HOT=97
 const FADE=.8                            // seconds that a pilot trusts the course of a target it lost
 const RUMOUR=4                           // seconds until it hears roughly where a lost target went
 const GLANCE=.4                          // seconds out of sight after which it has to find the target again
+const SURE=1                             // seconds that it holds on to a corner it has found, before it looks again
+const BESIDE=10                          // metres from a piece of cover at which it is a step away
+const HAUNT=14                           // metres round the place where a target went out of sight before
 const CLOSE=8                            // metres to the closing ring at which it drops everything and walks in
 
 // A rack can come down inside a piece of cover, where nobody can get at it.
 const buried=({solids},{at:[x,z]})=>solids.some(s=>s.rack===undefined&&clearance(s,x,z)<0)
+
+// Is a solid too far to the side of a line to touch it? Pilots look along thousands of lines.
+function aside(s,{x,z},{x:u,z:w}){
+  const p=s.x-x,q=s.z-z,t=clamp((p*u+q*w)/(u*u+w*w||1),0,1),r=(s.half?hypot(s.half[0],s.half[2]):s.r)+.3
+  return (p-u*t)**2+(q-w*t)**2>r*r
+}
 
 export class Autopilot{
   // skill: 0 to 1, how steady, how quick and how sharp.
@@ -30,11 +40,11 @@ export class Autopilot{
     Object.assign(this,{match,battle,f,id,skill,seed:(seed*2654435761)>>>0})
     this.sway=mix(.12,.008,skill);this.react=mix(.6,.2,skill);this.book=playbook(f.mech)
     this.tick=id*5%THINK;this.core=max(...Object.values(f.zones).filter(z=>z.vital).map(z=>z.max))
-    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),yaw:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
+    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),den:vector(),camps:0,hid:false,yaw:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
     this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={};this.pain=0
     this.way=0;this.gear=0;this.since=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
     this.pull={};this.gun=null;this.lead=0;this.mark=null;this.part=null
-    this.plan=null;this.at=null;this.news=null;this.said=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.vent=false;this.puff=0;this.press=0
+    this.plan=null;this.at=null;this.news=null;this.said=null;this.nook=null;this.left=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.vent=false;this.puff=0;this.press=0
     for(let i=0;i<5;i++)this.random()
     this.side=this.random()<.5?1:-1
   }
@@ -47,7 +57,7 @@ export class Autopilot{
   get paths(){return pathsIn(this.battle,this.f.mech.chassis.radius)}
   sees(from,to){
     const step=to.clone().sub(from)
-    return !this.battle.solids.some(s=>cast(from,step,s,.25,1)<1)
+    return !this.battle.solids.some(s=>!aside(s,from,step)&&cast(from,step,s,.25,1)<1)
   }
   // Seconds of fire that would open the wall between it and where it believes the target is. 0 is a free
   // line, Infinity is steel.
@@ -85,7 +95,7 @@ export class Autopilot{
     if(!this.book.plans[this.plan?.id]?.own)this.plan=null
     if(!pick)return
     const {mind}=this,{pos}=pick.drive
-    Object.assign(mind,{lost:0,view:0,met:false,dug:false,yaw:bearing(pos,this.f.drive.pos)})
+    Object.assign(mind,{lost:0,view:0,met:false,dug:false,camps:0,yaw:bearing(pos,this.f.drive.pos)})
     mind.pos.copy(pos);mind.vel.set(0,0,0);this.watch(0);this.drift.copy(mind.vel)
   }
   // Follow the target by eye. Out of sight, it only guesses on from where the target was last seen.
@@ -99,6 +109,11 @@ export class Autopilot{
       mind.view=mind.lost>GLANCE?0:mind.view+dt
       mind.pos.copy(pos);mind.vel.copy(vel);Object.assign(mind,{yaw,y:altitude,lost:0,met:true,dug:foe.braceState?.level>.5})
       return
+    }
+    if(!mind.lost){
+      // Did the target step behind something, or was it me? Behind the same piece again means it fights from there.
+      mind.hid=battle.solids.some(s=>clearance(s,mind.pos.x,mind.pos.z)<BESIDE)&&!battle.solids.some(s=>clearance(s,f.drive.pos.x,f.drive.pos.z)<BESIDE&&!aside(s,f.drive.pos,mind.pos.clone().sub(f.drive.pos)))
+      if(mind.hid){mind.camps=flat(mind.den,mind.pos)<HAUNT?mind.camps+1:1;mind.den.copy(mind.pos)}
     }
     mind.lost+=dt;mind.y=0
     mind.pos.addScaledVector(mind.vel,dt);mind.vel.multiplyScalar(exp(-dt/FADE))
@@ -123,6 +138,8 @@ export class Autopilot{
       seen:mind.seen,lost:mind.lost,met:mind.met,
       still:mind.vel.length()<2.5,
       dug:mind.dug,                                           // it was in its stance when last seen
+      hid:mind.lost>0&&mind.hid,                              // it went behind something, and not I
+      camps:flat(mind.den,mind.pos)<HAUNT*1.5?mind.camps:0,   // how often it has gone out of sight just there
       open:this.noticed>=this.react,                          // the target cannot hit back just now, and it was noticed
       behind:abs(wrap(bearing(mind.pos,pos)-mind.yaw)),  // how far round the target I am: 0 in front, PI behind
       beside:abs(wrap(to-yaw)),                               // how far off my own nose the target is
@@ -146,6 +163,12 @@ export class Autopilot{
       if(worth&&(!best||score>best.score))best={id,at,d,ahead,worth,score,own:id===hand.home}
     }
     return best
+  }
+  // The corner that it could fight from now, see corners.js.
+  post(near,far){
+    const {time}=this.battle
+    if(!(time<this.nooks?.until&&this.nooks.near===near))this.nooks={near,until:time+SURE,pick:corner(this,near,far)}
+    return this.nooks.pick
   }
   // The best place to stand. `rate` gets {at, d, walk, line, wall}: metres to the target and to me,
   // whether the target can be seen from there, and whether something solid covers the back.
@@ -185,7 +208,7 @@ export class Autopilot{
   }
   adopt(id,s){
     const plan=this.book.plans[id],[least,most]=plan.hold,again=this.said===id
-    this.at=null
+    this.at=this.nook=null
     plan.begin?.(s,this)
     const say=typeof plan.say==='function'?plan.say(s,this):plan.say
     this.plan={id,say,since:this.battle.time,least,most:most*(1+this.normal()*.12)}
@@ -327,7 +350,7 @@ export class Autopilot{
   }
   // It stands in its corner again, everybody has moved, and so has the cover.
   regroup(){
-    this.foe=this.plan=this.said=this.dash=this.mark=this.at=null;this.vent=this.hop=false;this.pull={}
+    this.foe=this.plan=this.nook=this.nooks=this.left=this.said=this.dash=this.mark=this.at=null;this.vent=this.hop=false;this.pull={}
     this.gear=this.stuck=this.detour=this.nerve=this.pain=this.noticed=this.review=0
     this.drift.set(0,0,0)
   }

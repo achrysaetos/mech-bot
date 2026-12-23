@@ -79,10 +79,11 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 | | `wall` | Stops and fires at the concrete you hide behind | Leave before it opens, or hide behind steel |
 | | `fetch` | Walks straight to a rack | Shoot the arm while it stands there: it takes double damage |
 | | `spend` | Holds a gun that is not its own | Stay past 50 m from a breach cannon. Keep moving across a cutting beam |
-| | `veil` | Smoke, then silence | It comes out on the side it does not favour |
+| All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side | Aim at that side and be first, come round it, or break the concrete |
+| Every mech | `veil` | Smoke, then silence | It comes out on the side it does not favour |
 | Kestrel | `trade` | Walks, square to you, shield up while your guns are loaded | Run across. Walking is not enough, it turns with you |
 | | `drive` | Stops dead, then the missile rack fires | Put steel between you and it, and dodge late |
-| | `flank` | Runs wide round you | Turn with it and hit it on the way |
+| | `flank` | Runs wide round you, also when you use one corner twice | Turn with it and hit it on the way |
 | | `hunt` | Has lost you, and runs wide round the corner | Wait for it there |
 | | `punish` | Comes at you when your guns are empty or your vents are open | Do both out of its sight |
 | Thunderhead | `move` | Walks to new ground | Attack now. It cannot use its howitzers well |
