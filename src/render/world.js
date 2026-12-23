@@ -10,7 +10,7 @@ export const blank={
   away:dot(new Float32Array([4000]),RedFormat,FloatType),                   // no solid in sight
   bright:dot(new Float32Array([1]),RedFormat,FloatType)                     // nothing in the way of the key light
 }
-export const POOL=16,FLOODS=12
+export const POOL=16,FLOODS=12,BANKS=4
 export const world={
   keyDir:v(new Vector3(-.314,.843,.436)),keyColor:v(new Color(1,1,1)),keySize:v(.01),
   keyAt:v(new Vector4(0,0,0,0)),                                            // a lamp instead of a sun: where, and 1/cos of its cone
@@ -24,6 +24,8 @@ export const world={
   nearFacts:v(new Vector4(1,1,1,0)),farFacts:v(new Vector4(1,1,1,0)),      // one texel in uv, width and depth in metres, in use
   poolAt:v(new Float32Array(POOL*4)),poolColor:v(new Float32Array(POOL*3)),poolCount:v(0),
   floodAt:v(new Float32Array(FLOODS*4)),floodDir:v(new Float32Array(FLOODS*4)),floodColor:v(new Float32Array(FLOODS*3)),floodCount:v(0),
+  bankAt:v(new Float32Array(BANKS*4)),bankIs:v(new Float32Array(BANKS*2)),bankCount:v(0),   // smoke: middle and radius, how thick and how worn
+  aisle:v(new Vector4(0,0,0,0)),                                            // what the camera follows, and how wide the smoke in front of it stays thin
   wetness:v(0),raining:v(0),
   seeing:v(0)                                                               // 1 while solids holds the depth of this picture
 }
@@ -38,7 +40,9 @@ uniform highp sampler2D solids,surfaces,nearShade,farShade;
 uniform mat4 nearBox,farBox;
 uniform vec4 poolAt[${POOL}],floodAt[${FLOODS}],floodDir[${FLOODS}];
 uniform vec3 poolColor[${POOL}],floodColor[${FLOODS}];
-uniform int poolCount,floodCount;
+uniform vec4 bankAt[${BANKS}],aisle;
+uniform vec2 bankIs[${BANKS}];
+uniform int poolCount,floodCount,bankCount;
 
 // Metres along the view axis to the solid behind this pixel. uv is gl_FragCoord.xy*pixel.
 float solidDepth(vec2 uv){return texture2D(solids,uv).r;}
@@ -59,17 +63,49 @@ float soften(float viewDistance,float metres){
 
 // What is left of the light after the air between the eye and a point. hazeShape is the density at the
 // floor, the height over which it falls to a third, and the density that stays at any height.
-float clearness(vec3 at){
+float clearAir(vec3 at){
   vec3 d=at-eyeAt;
   float far=length(d),h=max(hazeShape.y,.1),b=clamp(d.y/h,-30.,30.),fall=abs(b)<.001?1.:(1.-exp(-b))/b;
   return exp(-far*(hazeShape.x*exp(-max(eyeAt.y/h,-1.))*fall+hazeShape.z));
 }
+// Air between the camera and the machine it follows is kept thin, or its pilot could not see their own mech.
+// Behind that machine the smoke closes at once, or it would not hide the enemy from the pilot.
+float parted(vec3 at){
+  if(aisle.w<=0.)return 1.;
+  vec3 way=aisle.xyz-eyeAt,d=at-eyeAt;
+  float far=max(.001,length(way)),along=dot(d,way)/far;
+  return mix(.03,1.,smoothstep(aisle.w*.7,aisle.w*1.4,length(d-way*max(along,0.)/far)+max(0.,along-far)*1.6));
+}
+// What is left after the banks of smoke between the eye and a point. The banks themselves are in
+// src/arena/smokescreen.js, and this knows only their round shape.
+float throughSmoke(vec3 at){
+  if(bankCount==0)return 1.;
+  vec3 way=at-eyeAt;
+  float far=length(way),lost=0.;way/=max(far,.001);
+  for(int i=0;i<${BANKS};i++){
+    if(i>=bankCount)break;
+    vec4 k=bankAt[i];vec3 o=eyeAt-k.xyz;
+    float b=dot(o,way),root=b*b-dot(o,o)+k.w*k.w;
+    if(root<=0.)continue;
+    root=sqrt(root);
+    float t=max(0.,-b-root),e=min(far,root-b),l=e-t;
+    if(l<=0.)continue;
+    for(int j=0;j<3;j++){
+      float s=t+l*(float(j)+.5)/3.;vec3 p=eyeAt+way*s;
+      lost+=clamp((1.-length(p-k.xyz)/k.w)*2.7-bankIs[i].y,0.,1.)*parted(p)*smoothstep(.5,5.,s)*l*bankIs[i].x/3.;
+    }
+  }
+  return exp(-lost);
+}
+// For light. A cloud or anything else that covers what is behind it uses hazed(), and multiplies its colour
+// and its alpha by throughSmoke().
+float clearness(vec3 at){return clearAir(at)*throughSmoke(at);}
 // The haze itself: skylight from all sides, and the key light, which shines through it towards the eye.
 // Dust throws light mostly onward, so the air is bright towards the sun and clear with the sun behind the eye.
 float forward(float c){float f=max(c,0.);return .2+.08*c*c+.44*f*f+1.5*pow(f,14.);}
 vec3 hazeLight(vec3 toward){return hazeColor+hazeSun*forward(dot(toward,keyDir))*.6;}
 vec3 hazed(vec3 color,vec3 at){
-  float t=clearness(at);
+  float t=clearAir(at);
   return color*t+hazeLight(normalize(at-eyeAt))*(1.-t);
 }
 

@@ -115,7 +115,7 @@ hit:[
 ]
 ```
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. A zone that `sheds` breaks off: its parts disappear and shots pass through. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull reaches up to 1.1 m out past it. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
@@ -127,13 +127,13 @@ A mech carries two of three systems as boxes on its body. The rules are in [supp
 | --- | --- | --- |
 | `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
 | `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It takes one round of a `big` gun, or one explosion of 30 damage or more. Light fire and small rockets only take its few health points |
-| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Bullets, beams and rail shots pass |
+| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
 
 A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
 
 `fighters:[{mech,support:['smoke','bricks']}]` picks the two. Without it the mech carries its own standard pair, `mech.support.carry`. `mech.support.fits` lists everything it has a place for, and `SYSTEMS` in support.js has a name and a line of text for each. To carry over what is left into another battle, pass the old `fighter.support` as it is.
 
-Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off. `fighter.refit('smoke','bricks')` takes one system off and puts another on, complete and full. `fighter.spare` is the id of the one left behind, or null.
+Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off. `fighter.refit('smoke','bricks')` takes one system off and puts another on, complete and full. The other one stays as it is, worn or not. `fighter.spare` is the id of the one left behind, or null.
 
 Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
 

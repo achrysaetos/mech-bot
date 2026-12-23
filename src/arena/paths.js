@@ -1,7 +1,8 @@
 // Ways round the scenery for one size of mech: the corners of every solid, and the shortest
-// walk between any two of them. The scenery never moves, so all of it is worked out once.
+// walk between any two of them, worked out once for the whole cover. What has broken since only opens the
+// straight way.
 import {Vector3} from 'three'
-import {cast} from '../combat/shapes.js'
+import {cast, solid} from '../combat/shapes.js'
 
 const {PI,hypot,cos,sin,max,min}=Math
 const MARGIN=1.1
@@ -64,12 +65,13 @@ class Paths{
   }
 }
 
-// Mechs of about the same size share one map, and so do all matches on the same ground.
+// Mechs of about the same size share one map, and so do all matches on the same ground. The solids are
+// those of this battle, because its cover breaks.
 const maps=new WeakMap()
 export function pathsIn(ground,solids,radius){
   const size=Math.ceil(radius)
   if(!maps.has(ground))maps.set(ground,new Map())
   const known=maps.get(ground)
-  if(!known.has(size))known.set(size,new Paths(solids,size,ground.radius))
-  return known.get(size)
+  if(!known.has(size))known.set(size,new Paths(ground.solids.map(solid),size,ground.radius))
+  return Object.assign(Object.create(known.get(size)),{solids})
 }
