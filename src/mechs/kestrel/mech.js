@@ -59,7 +59,6 @@ export default biped({
   bones:{hand:palm},
   coupling,gun:{...pike,slot:'primary'},swap:{pace:.5,zone:'shield'},
   signals:{
-    vent:s=>s.vent??0,
     // The arm is across the body before the plates slide out.
     wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
     // The jolt that goes through the body once the claws have slammed shut on a gun.
@@ -113,6 +112,12 @@ export default biped({
   weapons:{
     guns:{name:'Twin guns',kind:'beam',slot:'secondary',mount:['gunHigh','gunLow'],damage:17,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
     rack:{name:'Cassette rack',kind:'missile',slot:'special',mount:['rackA','rackB'],damage:14,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26}
+  },
+  support:{
+    carry:['smoke','interceptor'],
+    smoke:{joint:'waist',at:[1.75,5.3,-.75],turn:[0,Math.PI,0],mirror:true,side:true},
+    interceptor:{joint:'waist',at:[-1.75,5.3,-.75],mirror:true,side:true},
+    bricks:[[.98,7.78,1.62,.12],[.95,7.22,1.42,.5]].flatMap(([x,y,z,tip])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,.72*k,0]})))
   },
   zones:{guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.

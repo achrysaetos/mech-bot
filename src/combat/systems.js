@@ -3,5 +3,11 @@
 import {recoil} from './recoil.js'
 import {hands} from './hands.js'
 import {racks} from './racks.js'
+import {support} from './support.js'
 
-export const systems=[racks,hands,recoil]
+export const systems=[
+  racks,
+  hands,
+  recoil,
+  support
+]

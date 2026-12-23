@@ -30,6 +30,7 @@ export const SKID=9
 //   stand           the stance it takes and how it rocks under its own guns, see brace.js
 //   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
 //   point           {mount: world position} where an aimed arm points instead of at the target
+//   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   constructor(mech){
@@ -52,7 +53,7 @@ export class Drive{
   reset({at=[0,0],yaw=0}={}){
     const {mech}=this
     Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,tread:0,yaw,angular:0,move:0,
-      boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,phase:0,prelaunch:0,latched:false,
+      boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
       forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
     for(const a of this.aimed)a.yaw=a.pitch=0
@@ -170,7 +171,7 @@ export class Drive{
       stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),
       jet:this.jet,aiming:this.aiming,down:this.down,brace:stand.eased,bite:stand.bite,kickX:stand.kick.x,kickZ:stand.kick.z,
-      tread:4*tread*(1-tread),carve:this.steering,drift:clamp(turned(arm.copy(this.vel),-this.yaw).x/mech.chassis.walk,-1,1),...this.cues}
+      tread:4*tread*(1-tread),carve:this.steering,drift:clamp(turned(arm.copy(this.vel),-this.yaw).x/mech.chassis.walk,-1,1),vent:this.vent,heat:this.heat,...this.cues}
     for(const [name,read] of Object.entries(mech.signals))s[name]=read(s,this)
     return s
   }
