@@ -46,6 +46,17 @@ const tests={
     const [breach]=battle.events.filter(e=>e.type==='breach');assert.deepEqual([breach.zone,breach.side],['legL','front'])
     const bare=e.works['knee.L'].wear;shoot(battle,'knee.L',14);assert.ok(e.works['knee.L'].wear-bare>2*through[3])
   },
+  'softened plate stops as much as plate worn that far, and is used up faster'(){
+    const shot=(hard,left=1)=>{
+      const battle=meet(),e=battle.fighters[1],{plate}=e.zones.legL,full=plate.front*=left
+      battle.systems.push({hard:n=>n*hard});shoot(battle,'knee.L',14)
+      return {gone:full-plate.front,wear:e.works['knee.L'].wear}
+    }
+    const cold=shot(1),soft=shot(.5),worn=shot(1,.5)
+    assert.ok(Math.abs(soft.wear-worn.wear)<1e-9&&soft.wear>1.5*cold.wear);assert.ok(Math.abs(soft.gone-2*cold.gone)<1e-9)
+    const battle=meet(),e=battle.fighters[1],{plate}=e.zones.legL;battle.systems.push({hard:()=>.5})
+    for(let i=0;i<8;i++)shoot(battle,'knee.L',plate.front*.5-1e-9);assert.ok(plate.front>=0);assert.ok(battle.events.filter(e=>e.type==='breach').length<=1)
+  },
   'a shot hurts what it hits: the knee, not the hip'(){
     const e=(battle=>{for(let i=0;i<6;i++)shoot(battle,'knee.L',20);return battle.fighters[1]})(meet())
     assert.ok(e.works['knee.L'].wear>5*e.works['hip.L'].wear);assert.equal(e.works['knee.R'].wear,0);assert.ok(e.strain.speed===1||e.dirty)
