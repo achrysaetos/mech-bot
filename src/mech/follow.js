@@ -19,6 +19,13 @@ const LOOSE={
   pauldron:{hz:3.1,damp:.2,share:.3,most:.11,steady:1},
   gear:{hz:3.6,damp:.17,share:.22,most:.09,steady:.25}
 }
+// The same for a joint whose own drive is dead: nothing but its bearing holds it. In between it is as loose as the
+// drive is worn.
+const DEAD={
+  shoulder:{hz:.62,damp:.17,share:.62,most:.5,steady:.3},
+  elbow:{hz:1,damp:.17,share:.5,most:.42,steady:.4},
+  gear:{hz:1.5,damp:.15,share:.6,most:.2,steady:.9}
+}
 const LIMBS={neck:1,shoulder:1,elbow:1}
 const force=vector(),lag=vector(),now=vector(),axis=vector(),facing=new Quaternion(),frame=new Quaternion(),change=new Quaternion()
 
@@ -46,7 +53,7 @@ export function follow(drive){
     const set={...LOOSE[kind],...own[kind],...own[j.name]}
     // The forearm points the gun together with the shoulder above it.
     const aims=!!(j.aim||(kind==='elbow'&&mech.joints[j.parent].aim))
-    return set.share?[{joint:j,set,aims,firm:firm.has(j.name),limb:kind in LIMBS,springs:AXES.map(()=>new Spring({hz:set.hz/tempo,damp:set.damp}))}]:[]
+    return set.share?[{joint:j,set,whole:set,drive:['motor.'+j.name,j.name].find(id=>mech.works?.[id]),gone:0,dead:DEAD[kind],aims,firm:firm.has(j.name),limb:kind in LIMBS,springs:AXES.map(()=>new Spring({hz:set.hz/tempo,damp:set.damp}))}]:[]
   })
   const track=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),v:vector(),dv:vector()}]))
   const spins=Object.fromEntries([...new Set(hangs.map(h=>h.joint.parent))].map(n=>[n,{q:new Quaternion(),w:vector(),dw:vector()}]))
@@ -87,7 +94,16 @@ export function follow(drive){
         h.springs.forEach((s,i)=>s.kick(axis.getComponent(i)*h.set.share))
       }
     },
-    step(dt){for(const h of hangs)for(const s of h.springs)s.step(0,dt)},
+    step(dt){
+      for(const h of hangs){
+        const gone=drive.strain.k[h.drive]??0
+        if(gone!==h.gone){
+          h.gone=gone;h.set=Object.fromEntries(Object.entries(h.whole).map(([key,n])=>[key,n+((h.dead[key]??n)-n)*gone]))
+          for(const s of h.springs)Object.assign(s,{hz:h.set.hz/tempo,damp:h.set.damp})
+        }
+        for(const s of h.springs)s.step(0,dt)
+      }
+    },
     pose(rig){
       const free=1-drive.stand.eased
       for(const {joint,set,aims,firm,limb,springs} of hangs){

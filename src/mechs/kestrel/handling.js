@@ -38,6 +38,8 @@ export const handling={
       {t:.74},{t:.8,ease:'out',chest:[.03,-.04,.06],'pauldron.L':[0,0,.08]},{t:.84,ease:'hit',chest:[-.03,.03,-.05],'pauldron.L':[0,0,-.05]},{t:.92},{t:1}
     ]})}
   },
+  // The arm hangs straight, and the shield plumb from its bearing: beside the leg, where it covers nothing.
+  limp:{L:{'shoulder.L':[.1,0,.06],'elbow.L':[.5,0,-.05],bearing:[-.62,0,0]}},
   thump:.07,
   brace:{
     // The shield stands on the floor.

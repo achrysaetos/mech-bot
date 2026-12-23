@@ -79,5 +79,6 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
   return works
 }
 
-// How a body without a scratch works: factors on what it can do, and how far each piece of machinery is gone.
-export const SOUND=Object.freeze({speed:1,turn:1,grip:1,leap:1,boost:1,veer:0,kick:1,cooling:1,heat:1,sight:1,sway:1,lame:Object.freeze({L:0,R:0}),servo:Object.freeze({}),k:Object.freeze({})})
+// How a body without a scratch works: factors on what it can do, for each mount how many radians its barrel points
+// to the left and up of the line it is aimed along, and how far each piece of machinery is gone.
+export const SOUND=Object.freeze({speed:1,turn:1,grip:1,leap:1,boost:1,veer:0,kick:1,cooling:1,heat:1,sight:1,sway:1,lame:Object.freeze({L:0,R:0}),servo:Object.freeze({}),bend:Object.freeze({}),k:Object.freeze({})})

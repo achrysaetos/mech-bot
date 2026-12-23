@@ -3,13 +3,15 @@
 // `extra` are the layers of one drive alone, such as a mech in the garage:
 //   carriage    walking, turning, boosting, landing, standing
 //   handling    aiming, firing, reloads, gun changes, stances
+//   slack       worn arms, turrets and barrels
 //   reactions   hits, stumbles, falls, getting up, limping
 //   scene       entrances, crew breaks, finishing blows, victory
 //   follow      loose parts swing after the body
 import {carriage} from './carriage.js'
 import {handling} from './handling.js'
+import {slack} from './slack.js'
 import {reactions} from './reactions.js'
 import {scene} from './scene.js'
 import {follow} from './follow.js'
 
-export const stack=(extra=[])=>[carriage,handling,reactions,scene,...extra,follow]
+export const stack=(extra=[])=>[carriage,handling,slack,reactions,scene,...extra,follow]
