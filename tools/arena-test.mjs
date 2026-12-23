@@ -73,7 +73,7 @@ for(const mech of mechs){
 const uneven=run(new Match({entries:[0,1,1].map(team=>({mech:kestrel,team})),seed:3}))
 assert.equal(uneven.mode,'teams');assert.equal(uneven.winner,1,'two against one')
 let better=0,looks=0,inside=0,jammed=0
-const bouts=16
+const bouts=40
 for(let i=0;i<bouts;i++){
   const mech=mechs[i%mechs.length]
   const m=run(new Match({entries:[{mech,pilot:levels[i%2]},{mech,pilot:levels[1-i%2]}],seed:30+i}),420,(_,m)=>{
