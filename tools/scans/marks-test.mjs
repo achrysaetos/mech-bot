@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {compact} from '../../src/mech/build.js'
 import {sheet} from '../../src/render/marks-sheet.js'
+import {crane} from '../../src/arsenal/index.js'
 import {loadMech, mechIds} from '../mechs.mjs'
 
 const ids=process.argv.slice(2)
@@ -18,7 +19,10 @@ for(const id of ids.length?ids:mechIds()){
   const was=measure(plain),is=measure(painted)
   assert(Math.abs(was.area-is.area)<1e-5*was.area&&Math.abs(was.volume-is.volume)<1e-5*was.volume,id+' changes its shape under the marks')
   assert(painted.stats.triangles<plain.stats.triangles*1.02,id+' gets too many triangles from its marks')
-  assert.deepEqual(compact(mech).marks.map(m=>[m.name,m.x,m.y]),painted.marks.map(m=>[m.name,m.x,m.y]),id+' gets other marks each time')
+  // With another gun in its hand the rest of it looks the same.
+  const other=mech.refit?mech.refit([],{instead:crane.breach}):mech
+  const body=({marks})=>marks.filter(({piece:{part}})=>![mech,other].some(m=>m.hand?.guns[part.split(':')[0]])).map(m=>[m.piece.part,m.name,m.x.toFixed(3),m.y.toFixed(3)].join(' '))
+  assert.deepEqual(body(compact(other)),body(painted),id+' gets other marks with another gun')
   assert(painted.marks.length>=20&&painted.marks.every(m=>sheet[m.name]),id+' has too few marks')
   // Pieces still say which triangles are theirs, for damage that tears them off.
   let next=0;for(const {indices:[from,count]} of painted.pieces){assert.equal(from,next);next+=count}

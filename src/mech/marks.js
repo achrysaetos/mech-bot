@@ -12,6 +12,8 @@ import {sheet} from '../render/marks-sheet.js'
 
 export const TINTS={white:[.6,.58,.53],black:[.018,.018,.02],yellow:[.56,.33,.03],red:[.34,.03,.02],orange:[.55,.17,.03],grey:[.2,.2,.2]}
 const TINT=Object.keys(TINTS)
+// Marks on a part with one square metre of plate in sight. Large parts get more, but not in proportion.
+const RATE=.6
 const PAINTED=['light','armor','mid','white','ivory','amber','enamel','paint']
 const {abs,min,max,hypot,round,floor,sqrt}=Math
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
@@ -103,17 +105,17 @@ function fits(f,x,y,w,h){
   return true
 }
 // Everything on the mech, sorted into cells, to ask whether something stands in front of a plate.
-function cover(meshes){
+function cover(meshes,gun){
   const CELL=.5,grid=new Map(),name=(x,y,z)=>(x+512)*1048576+(y+512)*1024+z+512,cell=n=>floor(n/CELL)
-  for(const {geometry:{attributes:{position:{array:p}},index:{array:ids}},pieces} of meshes)for(const {indices:[from,count]} of pieces)for(let i=from;i<from+count;i+=3){
+  for(const {geometry:{attributes:{position:{array:p}},index:{array:ids}},pieces} of meshes)for(const {part,indices:[from,count]} of pieces)for(let i=from,of=gun(part);i<from+count;i+=3){
     const a=ids[i]*3,b=ids[i+1]*3,c=ids[i+2]*3
     const [x0,y0,z0]=[0,1,2].map(k=>cell(min(p[a+k],p[b+k],p[c+k]))),[x1,y1,z1]=[0,1,2].map(k=>cell(max(p[a+k],p[b+k],p[c+k])))
     if((x1-x0+1)*(y1-y0+1)*(z1-z0+1)>400)continue
-    const t={o:[p[a],p[a+1],p[a+2]],e:[p[b]-p[a],p[b+1]-p[a+1],p[b+2]-p[a+2]],g:[p[c]-p[a],p[c+1]-p[a+1],p[c+2]-p[a+2]],asked:0}
+    const t={o:[p[a],p[a+1],p[a+2]],e:[p[b]-p[a],p[b+1]-p[a+1],p[b+2]-p[a+2]],g:[p[c]-p[a],p[c+1]-p[a+1],p[c+2]-p[a+2]],of,asked:0}
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++){const k=name(x,y,z),list=grid.get(k);list?list.push(t):grid.set(k,[t])}
   }
   let ask=0
-  return ([x,y,z],[u,v,w],reach)=>{
+  return ([x,y,z],[u,v,w],reach,mine)=>{
     let before
     ask++
     for(let s=0;s<=reach;s+=CELL/3){
@@ -121,7 +123,7 @@ function cover(meshes){
       if(k===before)continue
       before=k
       for(const t of grid.get(k)||[]){
-        if(t.asked===ask)continue
+        if(t.asked===ask||t.of&&t.of!==mine)continue
         t.asked=ask
         const {o,e,g}=t,hx=v*g[2]-w*g[1],hy=w*g[0]-u*g[2],hz=u*g[1]-v*g[0],det=e[0]*hx+e[1]*hy+e[2]*hz
         if(abs(det)<1e-9)continue
@@ -139,7 +141,11 @@ function cover(meshes){
 const world=(f,x,y,lift=0)=>[0,1,2].map(i=>f.u[i]*x+f.v[i]*y+f.n[i]*(f.d+lift))
 
 function choose(mech,meshes){
-  const plan={amount:1,seed:0,place:[],emblem:'emblem-'+mech.id,...mech.marks},random=dice(hash(mech.id,plan.seed)),hidden=cover(meshes),marks=[],taken=[]
+  const plan={amount:1,seed:0,place:[],emblem:'emblem-'+mech.id,...mech.marks},marks=[],taken=[]
+  // Guns that change hands all hang in one place. They do not hide each other, and the body looks the same behind each.
+  const gun=part=>{const [id]=part.split(':');return mech.hand?.guns[id]?id:null},hidden=cover(meshes,gun)
+  // Every part draws its own lots, so a mech keeps its marks when it gets another gun.
+  let random=dice(hash(mech.id,plan.seed))
   // Where black letters show better than white ones.
   const light=({mat})=>{const c=new Color(mech.finishes[mat][0]);return c.r*.21+c.g*.72+c.b*.07>.157}
   const pieces=meshes.flatMap(({geometry,pieces})=>pieces.map(piece=>({geometry,piece})))
@@ -149,7 +155,7 @@ function choose(mech,meshes){
     // Painted figures that are part of the model stand out by a centimetre or two, and have holes.
     for(let i=0;i<(w?7:1);i++)for(let j=0;j<(h?5:1);j++){
       const a=x+w*(i/6-.5),b=y+h*(j/4-.5)
-      if(hidden(world(f,a,b,lift(f,a,b)+.001),f.n,.45))return false
+      if(hidden(world(f,a,b,lift(f,a,b)+.001),f.n,.45,gun(part)))return false
     }
     return true
   }
@@ -179,14 +185,17 @@ function choose(mech,meshes){
     put(best.g,best.piece,want.mark,...best.q,want.size??.6,want.tint??(light(best.piece)?'black':'white'))
   }
   if(!plan.amount)return marks
-  const plates=pieces.filter(({piece})=>PAINTED.includes(piece.mat)&&mech.finishes[piece.mat]&&!mech.finishes[piece.mat][4])
-    .flatMap(({geometry,piece})=>facets(geometry,piece).filter(f=>f.area>.06).map(f=>({f,piece})))
-    // Much of the armour lies in layers, with whole plates out of sight.
-    .filter(({f,piece})=>{
-      const g=framed(f);let open=0
-      for(let n=0;n<8;n++){const [x,y]=inside(g);if(free(g,x,y,0,0,piece.part))open++}
-      return open>1
-    }).sort((a,b)=>b.f.area-a.f.area)
+  const parts=Object.values(Object.groupBy(pieces.filter(({piece:{mat}})=>PAINTED.includes(mat)&&mech.finishes[mat]&&!mech.finishes[mat][4]),({piece})=>piece.part)).map(list=>{
+    const {part}=list[0].piece,lots=random=dice(hash(mech.id,plan.seed,part))
+    const plates=list.flatMap(({geometry,piece})=>facets(geometry,piece).filter(f=>f.area>.06).map(f=>({f,piece})))
+      // Much of the armour lies in layers, with whole plates out of sight.
+      .filter(({f})=>{
+        const g=framed(f);let open=0
+        for(let n=0;n<8;n++){const [x,y]=inside(g);if(free(g,x,y,0,0,part))open++}
+        return open>1
+      }).sort((a,b)=>b.f.area-a.f.area)
+    return {part,plates,lots,area:plates.reduce((n,{f})=>n+f.area,0)}
+  })
   const bag=KINDS.flatMap(([names,size,share,dark,pale])=>[...Array(round(share*1.25))].map(()=>({names,size,dark,pale})))
   // The best of a few points. It leaves the mark near its size and close to an edge, as crews paint them.
   const spot=(g,piece,w,h,tries,least)=>{
@@ -205,19 +214,23 @@ function choose(mech,meshes){
   // The emblem goes on the upright plate that has the most room for it.
   if(sheet[plan.emblem]){
     let best=null
-    for(const {f,piece} of plates)if(f.area>.2&&abs(f.n[1])<.8){
+    for(const {part,plates,lots} of parts)if(!gun(part))for(const {f,piece} of plates)if(f.area>.2&&abs(f.n[1])<.8){
+      random=lots
       const g=framed(f),at=spot(g,piece,1.3,1.3,40,.25)
       if(at&&(!best||at.k>best.at.k))best={g,piece,at}
     }
     if(best)put(best.g,best.piece,plan.emblem,best.at.x,best.at.y,1.3*best.at.k,plan.tint??(light(best.piece)?'black':'white'))
   }
-  const goal=round(46*plan.amount)+marks.length
-  for(let turn=0;turn<6&&marks.length<goal;turn++)for(const {f,piece} of plates){
-    if(marks.length>=goal)break
-    if(random()>min(.9,.25+f.area*.5))continue
-    const {names,size,pale,dark}=bag[floor(random()*bag.length)],name=names[floor(random()*names.length)],[,,,sw,sh]=sheet[name]
-    const w=size*(.85+random()*.3),g=framed(f,'edge'),at=spot(g,piece,w,w*sh/sw,14,.5)
-    if(at)put(g,piece,name,at.x,at.y,w*at.k,light(piece)?pale:dark)
+  for(const {part,plates,lots,area} of parts){
+    let left=round(RATE*area**.7*plan.amount)
+    random=lots
+    for(let turn=0;turn<6&&left>0;turn++)for(const {f,piece} of plates){
+      if(left<1)break
+      if(random()>min(.9,.25+f.area*.5))continue
+      const {names,size,pale,dark}=bag[floor(random()*bag.length)],name=names[floor(random()*names.length)],[,,,sw,sh]=sheet[name]
+      const w=size*(.85+random()*.3),g=framed(f,'edge'),at=spot(g,piece,w,w*sh/sw,14,.5)
+      if(at){put(g,piece,name,at.x,at.y,w*at.k,light(piece)?pale:dark);left--}
+    }
   }
   return marks
 }

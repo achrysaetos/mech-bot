@@ -5,7 +5,8 @@ import { pick } from './mechs.mjs'
 // npm run render -- [--mech=id] [shot:mode ...]   Pictures of a mech under checks/. Build the page first.
 // PARAM='{"fight":true}' shows the fight version. PARAM='{"pose":{"cues":{"strike.blade":-1}}}' poses it.
 // PARAM='{"support":["smoke","bricks"]}' puts those support systems on, and [{"id":"smoke","left":1}] shows what is left.
-const {id,rest}=pick(),kestrel=id==='kestrel'
+// --gun=breach puts another gun in its hand.
+const {id,gun,rest}=pick(),kestrel=id==='kestrel'
 const browser=await launch()
 const width=+(process.env.W||1100),height=+(process.env.H||1200)
 const page=await browser.newPage({viewport:{width,height}})
@@ -31,7 +32,7 @@ const frame=shot=>{
   return angle
 }
 try{
- await open(page,'?test&mech='+id+'&seed='+(process.env.SEED||7007),'inspectModel')
+ await open(page,'?test&mech='+id+(gun?'&gun='+gun:'')+'&seed='+(process.env.SEED||7007),'inspectModel')
  await page.waitForSelector('body[data-scans]')
  console.log(await page.evaluate(()=>{let g=document.querySelector('canvas').getContext('webgl2');return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}))
  mkdirSync(process.env.DIR||'checks',{recursive:true})
@@ -40,7 +41,7 @@ try{
    const config={...frame(shot),mode:mode||'clay',...JSON.parse(process.env.PARAM||'{}')}
    const t=Date.now()
    let details=await page.evaluate(q=>window.inspectModel(q),config)
-   const path=(process.env.DIR||'checks')+'/'+(process.env.FILE||(kestrel?'':id+'-')+item.replace(':','-'))+'.png'
+   const path=(process.env.DIR||'checks')+'/'+(process.env.FILE||(kestrel?'':id+'-')+(gun?gun+'-':'')+item.replace(':','-'))+'.png'
    if(config.cutout){
      const uri=await page.evaluate(()=>document.querySelector('canvas').toDataURL())
      writeFileSync(path,Buffer.from(uri.split(',')[1],'base64'))

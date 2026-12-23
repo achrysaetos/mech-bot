@@ -1,5 +1,6 @@
 import {writeFileSync, readFileSync, existsSync, mkdirSync} from 'node:fs'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
+import {resolve} from 'node:path'
 import {build} from 'esbuild'
 import {compile} from '../src/mech/build.js'
 import {loadMech, mechIds, mechsPlugin, pick} from './mechs.mjs'
@@ -31,7 +32,15 @@ if(!only){
     b.onResolve({filter:/^arena$/},()=>existsSync('src/arena/arena.js')?{path:process.cwd()+'/src/arena/arena.js'}:{path:'none',namespace:'arena'})
     b.onLoad({filter:/.*/,namespace:'arena'},()=>({contents:'export const createArena=null'}))
   }}
-  const bundle=await build({entryPoints:['src/viewer.js'],write:false,minify:true,bundle:true,format:'iife',target:'es2022',loader:{'.woff2':'dataurl','.avif':'binary'},plugins:[mechsPlugin,arena]})
+  // `import code from 'worker:./file.js'` gives a whole worker as text, so that the page stays one file.
+  const worker={name:'worker',setup(b){
+    b.onResolve({filter:/^worker:/},({path,resolveDir})=>({path:resolve(resolveDir,path.slice(7)),namespace:'worker'}))
+    b.onLoad({filter:/.*/,namespace:'worker'},async({path})=>{
+      const {outputFiles,metafile}=await build({entryPoints:[path],write:false,minify:true,bundle:true,format:'iife',target:'es2022',metafile:true})
+      return {contents:outputFiles[0].text,loader:'text',watchFiles:Object.keys(metafile.inputs).map(f=>resolve(f))}
+    })
+  }}
+  const bundle=await build({entryPoints:['src/viewer.js'],write:false,minify:true,bundle:true,format:'iife',target:'es2022',loader:{'.avif':'binary','.woff2':'dataurl'},plugins:[mechsPlugin,arena,worker]})
   const html=readFileSync('src/page.html','utf8').replace('/* HUD */',()=>readFileSync('src/hud.css','utf8')).replace('</head>',()=> '<!-- Three.js\n'+readFileSync('node_modules/three/LICENSE','utf8')+'\n\nBarlow Condensed\n'+readFileSync('src/ui/barlow-condensed-LICENSE.txt','utf8').replaceAll('--','==')+'\n-->\n</head>')
     .replace('<!--CODE-->',()=>bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
   writeFileSync('index.html',html)
