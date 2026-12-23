@@ -24,7 +24,7 @@ A fight has three stages, and a new part belongs in one or two of them.
 | Cover that breaks | a system. `battle.solids` is what stops shots and mechs | `cover.js`, a layer |
 | Shots in flight and their trails | none: speed, drop and range are the gun's numbers | a layer, taken out of `effects.js` |
 | Muzzle blasts, explosions, sparks, dust, camera | | `effects.js`, `particles.js`, `director.js` |
-| Armour that dents and tears, limbs that come off, wrecks | none: `zones` decide what is lost | `wreck.js` |
+| Armour that dents and tears, limbs that come off, wrecks | none: `zones` decide what is lost | `src/damage/` for the armour, `wreck.js` for the body and the pieces on the floor |
 | Light, materials, final picture | | `src/studio.js`, `src/render/` |
 | Surface textures | | `src/render/scans/` |
 | Controls and display in a fight | `src/arena/player.js` | `hud.js`, `cockpit.js` |

@@ -12,10 +12,7 @@ export function support({root}){
         if(!fighter.alive)continue
         // The crew hung up a new brick or box in the place of one that broke off.
         for(const {zone,name} of fighter.support)for(const z of Object.values(body.zones)){
-          if(!z.gone||fighter.zones[z.name]?.lost!==false||!(zone===z.name||z.name.startsWith('brick')))continue
-          body.pieces=body.pieces.filter(p=>!p.parts.some(q=>z.parts.includes(q)))
-          for(const p of z.parts)view.retrieve(p.name)
-          z.gone=false;z.char=0
+          if(z.gone&&fighter.zones[z.name]?.lost===false&&(zone===z.name||z.name.startsWith('brick')))body.mend(z.name,0)
         }
         view.equip(fighter.support)
       }
