@@ -76,7 +76,8 @@ const light=`
     keyFace=min(keyFace,dot(LIT_NORMAL,keyDir)*8.);
   #endif
   if(keyFace>0.){
-    keyLit=min(keyShade(spotAt,faceN),corner.y)*keyReach(spotAt);
+    keyLit=keyReach(spotAt);
+    if(keyLit>0.)keyLit*=min(keyShade(spotAt,faceN),corner.y);
     if(keyLit>0.){
       directLight.direction=normalize((viewMatrix*vec4(keyDir,0.)).xyz);directLight.color=keyColor*keyLit*PI;
       RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
@@ -98,7 +99,8 @@ const light=`
     if(face<=0.||along<=0.||along*along<=beam.w*beam.w*far)continue;
     lamp(floodColor[i]*smoothstep(beam.w,mix(beam.w,1.,.5),along*inversesqrt(far))/max(far,1.),way*inversesqrt(far),faceN,toEye,gloss,lampColor,lampShine);
   }
-  for(int i=0;i<${POOL};i++){
+  // One box holds the reach of all of them, and most of the picture lies outside.
+  if(all(lessThan(abs(spotAt-poolMiddle),poolSize)))for(int i=0;i<${POOL};i++){
     if(i>=poolCount)break;
     vec4 l=poolAt[i];vec3 way=l.xyz-spotAt;
     float face=dot(way,faceN),far=dot(way,way),edge=far/(l.w*l.w);
