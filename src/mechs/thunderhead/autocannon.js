@@ -34,10 +34,6 @@ function body(f,fit){
     // Where the piston of this barrel comes out behind.
     tube(b,D,[[.125,REAR-.12],[.2,REAR-.12],[.215,REAR-.09],[.215,REAR+.1],[.125,REAR+.1]],24,10)
   }
-  // The spine that guides both barrels, with a yoke at its end.
-  g.hull(C,'z',[[HOUSE[1]-.02,0,0,.26,.13,.03],[2.86,0,0,.2,.11,.03]],.012)
-  for(const k of [-1,1])tube(g.at([0,k*SPREAD,0]),C,[[.17,2.74],[.235,2.74],[.25,2.76],[.25,2.88],[.235,2.9],[.17,2.9]],26,10)
-  for(const k of [-1,1])g.pad(C,[k*.15,0,2.82],.1,.36,.13,.03,.01)
   if(fit){
     const [a,b,c]=fit.feed
     chute(f,[[a-.02,b,c],[a-.24,b+.02,c-.02],[-.3,b+.3,c+.12],[-.36,.72,-.62],[X+.3,.8,-.34]],11,.28,.14)
@@ -61,6 +57,14 @@ function body(f,fit){
   bolts(g.at([0,0,HOUSE[1]]),[[-.33,0],[.33,0],[-.33,.44],[.33,.44],[-.33,-.44],[.33,-.44]],.0,.036)
   const cheek=g.at([-.45,0,(HOUSE[0]+HOUSE[1])/2-.05],[0,-PI/2,0]);cheek.slash(-.05,0,.004,.05,.34,'ivory',3)
   for(const k of [-1,1])for(const z of [DRUM[0]-.2,DRUM[1]+.12])for(const x of [-.17,.17])stud(g.at([x,k*.716,z],[-k*PI/2,0,0]),0,0,0,.03)
+}
+
+// The spine that guides both barrels, with two rings at its end. A hit bends it, and the barrels with it.
+function yoke(f){
+  const g=f.at([X,0,0])
+  g.hull(C,'z',[[HOUSE[1]-.02,0,0,.26,.13,.03],[2.86,0,0,.2,.11,.03]],.012)
+  for(const k of [-1,1])tube(g.at([0,k*SPREAD,0]),C,[[.17,2.74],[.235,2.74],[.25,2.76],[.25,2.88],[.235,2.9],[.17,2.9]],26,10)
+  for(const k of [-1,1])g.pad(C,[k*.15,0,2.82],.1,.36,.13,.03,.01)
 }
 
 // The drum. Its rear half is a plain ring with the feet of the shells, its front half is cut like that of a revolver.
@@ -92,9 +96,13 @@ const barrel=k=>f=>{
   g.plate(C,'z',shape(.48,.42,.11),3.16,3.3,bevel(.02))
   if(!far(f))g.plate('scorched','z',shape(.56,.44,.12),3.5,3.61,bevel(.02))
   g.border('scorched',shape(.62,.46,.13),TIP-.15,TIP,.1,bevel(.022))
-  // The piston behind.
+  if(!far(f))ringOf(g.at([0,0,COLLAR+.13]),O,.19,8,.02)
+}
+// The piston that it drives out behind.
+const rod=k=>f=>{
+  const g=f.at([X,k*SPREAD,0])
   tube(g,'chrome',[[.02,REAR+.05],[.115,REAR+.05],[.115,REAR-.2],[.09,REAR-.225],[.02,REAR-.225]],24,10)
-  if(!far(f)){g.disk('hazard',[0,0,REAR-.17],'z',.121,.045,.008,24);ringOf(g.at([0,0,COLLAR+.13]),O,.19,8,.02)}
+  if(!far(f))g.disk('hazard',[0,0,REAR-.17],'z',.121,.045,.008,24)
 }
 const spring=(k,i)=>f=>{
   const g=f.at([X,k*SPREAD,0]),long=(COLLAR-MOUTH)/COILS,z=MOUTH+i*long
@@ -112,16 +120,16 @@ export default {
     brass:[0xa87f3c,.82,.33],scorched:[0x2a2629,.8,.38],bore:[0x040405,.1,.95]
   },
   weapon:{kind:'shell',round:'slug',damage:12.5,cooldown:.95,burst:4,gap:.17,speed:200,range:110,heat:12,spread:.007,shove:.07,kick:.16},
-  muzzle:sides.map(([,k])=>[X,k*SPREAD,TIP]),
+  muzzle:sides.map(([,k])=>[X,k*SPREAD,TIP]),tip:'yoke',
   joints:{
-    drum:{at:[X,0,0],turn:{z:{notch:-2*PI/CHAMBERS,jam:-2*PI}}},
-    ...Object.fromEntries(sides.flatMap(([name])=>[[name,{at:[X,0,0],move:{z:{[name]:-BACK}}}],
-      ...coils.map(i=>[name+i,{at:[X,0,0],move:{z:{[name]:-BACK*(i+.5)/COILS}}}])]))
+    yoke:{at:[X,0,HOUSE[1]]},drum:{at:[X,0,0],turn:{z:{notch:-2*PI/CHAMBERS,jam:-2*PI}}},
+    ...Object.fromEntries(sides.flatMap(([name])=>[[name,{parent:'yoke',at:[X,0,0],move:{z:{[name]:-BACK}}}],[name+'rod',{at:[X,0,0],move:{z:{[name]:-BACK}}}],
+      ...coils.map(i=>[name+i,{parent:'yoke',at:[X,0,0],move:{z:{[name]:-BACK*(i+.5)/COILS}}}])]))
   },
   signals:Object.fromEntries(['upper','lower','notch'].map(name=>[name,level=>level(name)])),
   parts:{
-    body:{draw:body,hit:[{box:[[X,.02,-.15],[1,1.42,2.7]]}]},drum:{joint:'drum',draw:drum},
-    ...Object.fromEntries(sides.flatMap(([name,k])=>[[name,{joint:name,draw:barrel(k),hit:[{capsule:[[X,k*SPREAD,HOUSE[1]],[X,k*SPREAD,TIP-.15]],r:.22}]}],
+    body:{draw:body,hit:[{box:[[X,.02,-.15],[1,1.42,2.7]]}]},yoke:{joint:'yoke',draw:yoke},drum:{joint:'drum',draw:drum},
+    ...Object.fromEntries(sides.flatMap(([name,k])=>[[name,{joint:name,draw:barrel(k),hit:[{capsule:[[X,k*SPREAD,HOUSE[1]],[X,k*SPREAD,TIP-.15]],r:.22}]}],[name+'rod',{joint:name+'rod',draw:rod(k)}],
       ...coils.map(i=>[name+i,{joint:name+i,draw:spring(k,i)}])]))
   }
 }
