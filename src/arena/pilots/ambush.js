@@ -31,13 +31,15 @@ export const ambush=({near,far,say,main,out=3,cap=72,brace=false,want=.82,fire=(
       // The cover is gone, or somebody came round it.
       n.lost=now&&(n.open||!s.seen||since<1.5||s.there>4)?0:n.lost+.1
       if(now)Object.assign(n,now)
+      // With the target in view it plants its feet. The spot moves on with the target, and who follows it never aims.
+      n.set=n.open&&s.seen&&(n.set||s.there<2.5)
       if(n.open)n.fired||=guns.some(w=>w.phase!=='ready'||w.clock>.4)
       if(n.open?back(n,s,guns,since):go(p,s,guns,since)){
         if(n.open){n.times++;n.blank+=!n.fired;p.left=n.cover}
         Object.assign(n,{open:!n.open,since:battle.time,pain:s.pain,fired:false})
       }
       p.at=n.open?n.out:n.hide
-      return n.open?{at:p.at,pace:'run',step:true,main:w=>guns.includes(w),fire,heat:cap+12,brace:brace&&s.there<2.5,home:n.hide}
+      return n.open?{at:p.at,pace:n.set?'still':'run',step:true,main:w=>guns.includes(w),fire,heat:cap+12,brace:brace&&n.set,firm:brace&&n.set,home:n.hide}
         :{at:p.at,pace:'run',step:true,show:-1,fire,heat:cap*.8}
     }
   }
