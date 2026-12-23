@@ -1,6 +1,7 @@
 import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
 import {climate} from './worn.js'
+import {dress} from './support.js'
 
 const UP=new Vector3(0,1,0)
 const built=new Map()
@@ -18,13 +19,14 @@ export class MechView{
     this.mech=mech
     this.names=Object.keys(mech.parts)
     this.root=new Group();this.root.name=mech.id
-    this.loose=new Set()
+    this.loose=new Set();this.hidden=new Set()
     if(detail==='full'){
       const {root,stats}=compile(mech,{audit:false,worn:true})
       this.model=root;this.root.add(root);this.stats=stats
       this.nodes=this.names.map(n=>root.getObjectByName(n))
       this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]
       for(const m of this.materials)m.userData.weather=climate(mech)
+      this.equip()
       return
     }
     const {geometry,stats,centres}=light(mech,detail)
@@ -41,7 +43,10 @@ export class MechView{
     mesh.castShadow=mesh.receiveShadow=true
     mesh.boundingSphere=new Sphere(new Vector3(0,mech.height*.5,0),mech.height*1.3)
     this.root.add(mesh,...this.nodes)
+    this.equip()
   }
+  // Show the support systems that it carries, with what is left of them. Takes ids or fighter.support.
+  equip(systems=this.mech.support?.carry){dress(this,systems)}
   apply(drive,{world=true}={}){
     this.names.forEach((name,i)=>{
       if(this.loose.has(name))return
@@ -59,6 +64,7 @@ export class MechView{
   }
   hide(part,hidden=true){
     const node=this.node(part)
+    this.hidden[hidden?'add':'delete'](part)
     if(this.wear)node.scale.setScalar(hidden?0:1)
     else node.visible=!hidden
   }
@@ -69,6 +75,11 @@ export class MechView{
     this.root.updateWorldMatrix(true,true)
     this.root.parent.attach(node);this.loose.add(part)
     return {node,centre:this.centres?.[part].clone()}
+  }
+  // Put a part that broke off back on the mech.
+  retrieve(part){
+    if(!this.loose.delete(part))return
+    this.root.add(this.node(part));this.hide(part,false);this.mark({char:0,flash:0},[part]);this.dressed=null
   }
   // char darkens a part and puts out its lights, flash makes it glow. Both run from 0 to 1.
   mark({char,flash},parts=this.names){
@@ -84,10 +95,11 @@ export class MechView{
   // Undo release, hide and mark, and return to the pose the geometry was modelled in.
   restore(){
     for(const part of this.loose)this.root.add(this.node(part))
-    this.loose.clear()
+    this.loose.clear();this.hidden.clear()
     for(const n of this.nodes){n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true}
     this.root.position.set(0,0,0);this.root.quaternion.identity()
     this.mark({char:0,flash:0})
+    this.dressed=null;this.equip()
   }
   // The pose has jumped, for one part or for all. The picture then forgets where it was before.
   cut(part){this.jumped=part&&this.jumped!==true?[...this.jumped||[],part]:true}

@@ -10,13 +10,14 @@ import {deck} from './deck.js'
 export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
   const {settings}=pipeline
   let light=null
-  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null}){
+  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null,support}){
     const [a,p,height,t,width]=shots[shot],h=Math.max(height,width/camera.aspect)
     if(fight&&!light){light=new MechView(view.mech);pipeline.adopt(light);scene.add(light.root)}
     if(light)light.root.visible=fight
     view.root.visible=!fight
     const shown=fight?light:view
     shown.restore()
+    if(support)shown.equip(support)
     if(pose){
       // {input,seconds} drives the mech first. {cues} sets attack signals, such as strike.blade.
       const drive=new Drive(view.mech)
@@ -40,7 +41,7 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
     pipeline.pilot(true);pipeline.shadow(new Vector3(),26,90)
     scene.background=new Color(0x566576);scene.fog=room.fog
     Object.assign(settings,{mode:'final',light:false,occlusion:ao,bloom:.37,shadow:true,cutout:false})
-    const advance=ticks=>{for(let k=0;k<ticks;k++)for(const c of cast)c.drive.step(sequence((c.drive.time+c.phase)%8))}
+    const advance=ticks=>{for(let k=0;k<ticks;k++)for(const c of cast)c.drive.step(sequence((c.drive.time+c.phase)%12))}
     advance(Math.round(time/TIMESTEP))
     render()
     const eye=new PerspectiveCamera(36,camera.aspect,1,240),y=yaw*Math.PI/180,p=pitch*Math.PI/180
