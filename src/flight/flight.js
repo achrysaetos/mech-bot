@@ -152,8 +152,11 @@ export function flight({root,pipeline,software}){
   function finish(s,at,time){
     const {trail,wake}=s
     if(at){
-      if(trail&&s.round.motor)s.lit&&draw(trail,...at,time)
-      else if(s.at.distanceTo(q.fromArray(at))>.01)move(s,...at,time)
+      if(trail&&s.round.motor){
+        // It lit and ended between two pictures.
+        if(!s.lit&&time-s.born>s.round.motor.lights){s.lit=true;begin(trail,s.at.x,s.at.y,s.at.z,s.dir,s.time)}
+        if(s.lit)draw(trail,...at,time)
+      }else if(s.at.distanceTo(q.fromArray(at))>.01)move(s,...at,time)
       wake?.to.fromArray(at)
     }
     if(trail){trail.open=false;trail.shot=null}
