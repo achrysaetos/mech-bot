@@ -25,7 +25,8 @@ export const bricksOf=mech=>Object.keys(mech.zones).filter(n=>/^brick\d+$/.test(
 export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):[id]
 // What a shot counts as. A blueprint can say so itself with `family`.
 export const family=s=>s.family||(s.kind==='missile'||s.kind==='shell'&&s.splash>0?'explosive':s.damage>=BIG?'big':'stream')
-const catchable=s=>['missile','shell'].includes(s.kind)&&!s.throws&&!s.returns&&family(s)==='explosive'
+// The siege tube's rocket wears a steel nose that these small rounds bounce off.
+const catchable=s=>!s.armoured&&['missile','shell'].includes(s.kind)&&!s.throws&&!s.returns&&family(s)==='explosive'
 
 // One carried system. The zones of the fighter say whether it is still there.
 class System{
