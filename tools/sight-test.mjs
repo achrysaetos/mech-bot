@@ -30,7 +30,7 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
 }
 { // It does not aim by itself: off the enemy it stays off, and far off it lets go.
   const {sight,foe,go}=stand()
-  sight.turn(6*deg,0);go(1,{});assert.ok(sight.off(foe.centre)>4*deg)     // the eye swings with the view, which takes off a third
+  sight.turn(6*deg,0);go(1,{});assert.ok(sight.off(foe.centre)>3.4*deg)   // the eye swings with the view, which takes off a third, and the enemy shifts on its feet
   sight.turn(40*deg,0);go(.1,{});assert.equal(sight.lock,null)
   sight.next();go(.5,{});assert.equal(sight.lock,foe.id);assert.ok(sight.off(foe.centre)<2*deg)
 }
