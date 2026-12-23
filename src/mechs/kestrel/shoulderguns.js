@@ -17,7 +17,8 @@ function studs(f,pts,z=0,r=.024){
 
 // ---- Missile rack: two cassettes that a crane lifts off one at a time ----
 // Drawn with the outward side at +x, so the other cassette stands at -x.
-const COLS=[-.187,.187],ROWS=[.38,-.03,-.44],MID=-.03
+export const COLS=[-.187,.187],ROWS=[.38,-.03,-.44]
+const MID=-.03
 // Height and z of the locking dogs between the cassettes, on the inner one. The outer one stands 1.023 m
 // beside it and .077 m further forward.
 const DOGS=[[.36,-.72],[.36,.6],[-.42,-.72],[-.42,.6]]
@@ -26,13 +27,12 @@ function tube(f){
   if(!f.lite)f.hoop('mid',[0,0,1.165],'z',.176,.15,.11,.008,20)
   f.turn('dark',O,'z',[[.172,.64],[.172,f.lite?1.22:1.2],[.153,f.lite?1.22:1.2],[.153,.68]],N(f))
 }
-function missile(f){
+export function missile(f){
   const nose=[[.116,.67],[.12,.9],[.108,.995],[.085,1.09],[.058,1.17],[.024,1.24],[.008,1.256]]
   f.turn('ivory',O,'z',crowd(f)?[nose[1],nose[3],nose[6]]:f.lite?nose.filter((_,i)=>i%3!==1):nose,N(f))
   f.turn('rubber',O,'z',[[.108,1.005],[.0868,1.092],[.0715,1.138]],N(f))
 }
-// Both ends of a tube are shut with a scored cover. The missile breaks the front one into four, its
-// exhaust the rear one.
+// The rear end of a tube is shut with a scored cover, which the exhaust breaks into four.
 function cover(f,z,r=.149){
   f.turn('graphite',[0,0,z],'z',[[r,-.03],[r,.004],[r*.86,.014]].slice(f.lite?1:0),N(f))
   if(crowd(f))return
@@ -61,7 +61,7 @@ export function pod(root,i){
     f.plate('frame','z',[[-.155,0],[0,-.17],[.155,0],[0,.17]].map(([u,v])=>[clamp(x+u,.42),MID+clamp(y+v,.66)]).filter(([u,v],k,p)=>!k||Math.hypot(u-p[k-1][0],v-p[k-1][1])>.01),.98,1.19,f.lite?0:.008)
   if(!f.lite)for(const y of [.175,-.235,-.637])f.at([0,y,1.08]).plate('frame','z',rect(.82,.058),-.08,.095,.006)
   studs(f,[[0,.175],[0,-.235]],1.19,.028)
-  ROWS.forEach((y,j)=>COLS.forEach((x,k)=>{const t=f.at([x,y,0]);tube(t);j===2&&k===i?cover(t,1.2):missile(t)}))
+  for(const y of ROWS)for(const x of COLS)tube(f.at([x,y,0]))
   // Armour: roof, outer side with the skid plate under it, inner side, floor.
   f.plate('light','y',[[-.36,-1.04],[-.43,-.92],[-.43,.93],[-.38,.99],[.38,.99],[.43,.93],[.43,-.92],[.36,-1.04]],.587,.66,.014)
   f.plate('armor','x',[[-1.04,-.36],[-1.04,.42],[-.9,.56],[.86,.56],[.99,.43],[.99,-.36]],.38,.46,.014)

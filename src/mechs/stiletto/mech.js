@@ -3,7 +3,7 @@ import {biped} from '../../mech/biped.js'
 import {both, offset} from '../../mech/blueprint.js'
 import {tailor, bone} from '../../mech/tailor.js'
 import * as armour from './armour.js'
-import {pod, fin, vane, vent, skeg, burner, cradle, CELLS, NOZZLE, FIN, VANE, STRUT, VENT, SKEG, LIFT} from './gear.js'
+import {pod, fin, vane, vent, skeg, burner, cradle, NOZZLE, FIN, VANE, STRUT, VENT, SKEG, LIFT} from './gear.js'
 import {manner, gait} from './manner.js'
 import {paint} from './paint.js'
 import {slide} from './slide.js'
@@ -51,7 +51,7 @@ export default biped({
   glow:0xff3fb4,
   finishes:{
     ...paint,white:[0x8f897b,.2,.52],bronze:[0x6b503d,.72,.44],
-    warhead:[0x8f2a35,.2,.45],ember:[0x3a130a,.2,.6,0xff5a1c,1.5],glow:[0xffe6f5,.1,.2,0xff3fb4,4.2]
+    ember:[0x3a130a,.2,.6,0xff5a1c,1.5],glow:[0xffe6f5,.1,.2,0xff3fb4,4.2]
   },
 
   // Dust stops at the knee. The blades take the scrapes.
@@ -63,8 +63,7 @@ export default biped({
     limit:32,stock:{right:'smg',left:'smg',shoulders:'swarm',back:null,hip:'smoke',armor:null},
     slots:{
       right:{fixed:true},left:{},
-      // The missile swarm sits in the cells that its pods have anyway.
-      shoulders:{joint:'chest',at:[1.3,9.7,-1.3],turn:[-.5,0,0],scale:.75,fits:{swarm:{mounts:['cellL','cellR']}}},
+      shoulders:{joint:'chest',at:[1.3,9.7,-1.3],turn:[-.5,0,0],scale:.75},
       back:{joint:'chest',at:[0,8,-1.5],scale:.8},
       // On top of the hips, ahead of the jets.
       hip:{joint:'waist',at:[1.42,6.78,0],scale:.8,fits:{interceptor:{at:[-1.42,6.78,0],mirror:true}}},
@@ -122,7 +121,6 @@ export default biped({
     {part:'burner.'+k,at:burn,dir:lift,radius:.12,length:1.5}
   ]).sort((a,b)=>b.radius-a.radius),
 
-  mounts:both(k=>({['cell'+k]:{part:'pod.'+k,at:offset(CELLS.at,[0,.06,.3]),dir:turned([0,0,1],CELLS.turn)}})),
   pilot:{range:[12,26]},
   zones:{core:{hp:334},head:{hp:90},armL:{hp:170},armR:{hp:170},legL:{hp:170},legR:{hp:170},wings:{hp:140,sheds:true,lost:{turn:.8}}}
 })

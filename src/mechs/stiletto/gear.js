@@ -2,32 +2,24 @@ import {O, shape} from '../../mech/forge.js'
 import {Shell, slab, fit, edges} from '../../mech/plating.js'
 import {nozzle} from '../../mech/fittings.js'
 import {blade} from './blade.js'
-import {collar, eye, hatch, jack, loom, louvre, pin, seam} from './detail.js'
+import {collar, eye, hatch, loom, louvre, pin, seam} from './detail.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',E='edge',T='tint',S='straw'
 const {PI}=Math
 
 // Pod on the back that carries a pair of raised and a pair of lowered blades. +y runs along the raised
-// blade and -z is aft. Micro missiles sit in a cell block at its root, and the thruster is under it.
-export const CELLS={cols:2,rows:4,at:[0,.62,.36],turn:[-.2,.6,0]}
+// blade and -z is aft. The thruster is under its root.
 export const NOZZLE={at:[-.3,-.46,-.42],turn:[.95,.42]}
 // Hinges of the blades, and the ends of the strut that turns the lowered pair.
 export const FIN=[.2,.6,-.3],VANE=[.16,-.42,-.34],STRUT={pod:[.34,.34,-.02],vane:[.42,-.86,-.52]}
 export function pod(f,s){
   f.disk(F,O,'x',.36,.62,.03,36);f.disk('bronze',[-.2,0,0],'x',.38,.05,.012,36);f.face([.31,0,0],'x').hub(O,.27,M,8)
   f.hull(D,'y',[[-.78,.02,-.06,.4,.5,.12],[-.2,.02,-.04,.52,.66,.16],[.7,.02,-.02,.5,.62,.14],[1.24,.02,-.04,.34,.4,.1]],.024)
-  // Cell block.
-  const {cols,rows}=CELLS,c=f.at(CELLS.at,CELLS.turn),pitch=.235,w=cols*pitch+.15,h=rows*pitch+.15
-  const P=shape(w,h,.1),b=new Shell('z',[[-.62,fit(P,.8)],[-.44,P],[.1,P]]),e=edges(b)
-  b.piece(c,G,-.62,-.18,{bevel:.018}).piece(c,L,-.14,.1,{bevel:.02});c.pad('gap',[0,0,.1],w-.09,h-.09,.03,.07,.005);c.border(E,P,.095,.108,.02,.003)
-  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
-    const q=c.at([(i-(cols-1)/2)*pitch,(j-(rows-1)/2)*pitch,.12])
-    q.hoop(M,O,'z',.1,.078,.08,.008,24);q.turn('warhead',[0,0,-.01],'z',[[.06,-.02],[.06,.05],[.045,.1],[.02,.135],[.006,.145]],18);q.disk(W,[0,0,.012],'z',.064,.022,.003,18)
-  }
-  b.rivets(c,e.out,-.02,[.08,.36,.64,.92],.014).rivets(c,e.in,-.02,[.08,.36,.64,.92],.014);b.on(c,e.out,-.31,.5).grille(O,.2,h-.34,8,M,.045);b.on(c,e.in,-.31,.5).grille(O,.2,h-.34,8,M,.045)
-  // Blast door of the cell block, folded up over its top on two arms.
-  const lid=c.at([0,h/2+.2,-.14],[-1.02,0,0]);lid.panel(A,shape(w*.94,.6,.08),-.02,.035,.018,.022,.008);lid.warning([.02,.12,.036],1.1);lid.bolt(-.2,-.24,.035,.014);lid.bolt(.2,-.24,.035,.014)
-  for(const k of [-1,1])jack(c,[k*w*.46,h/2-.12,-.3],[k*w*.46,h/2+.3,-.22],.026)
+  // Its front is closed: a thick plate over the pumps, with the intake of the thruster in it.
+  const c=f.at([0,.62,.36],[-.2,.6,0]),w=.62,h=1.09,P=shape(w,h,.1),b=new Shell('z',[[-.62,fit(P,.8)],[-.44,P],[.02,P],[.1,fit(P,.9)]]),e=edges(b)
+  b.piece(c,G,-.62,-.18,{bevel:.018}).piece(c,L,-.14,.1,{bevel:.02});b.rivets(c,e.out,-.02,[.08,.36,.64,.92],.014).rivets(c,e.in,-.02,[.08,.36,.64,.92],.014)
+  b.on(c,e.out,-.31,.5).grille(O,.2,h-.34,8,M,.045);b.on(c,e.in,-.31,.5).grille(O,.2,h-.34,8,M,.045)
+  const n0=c.at([0,0,.1]);n0.at([0,-.12,0]).grille(O,.34,.5,6,M,.05);n0.at([0,.32,0]).panel(A,shape(.42,.2,.04),-.01,.02,.012,.012,.006);n0.at([0,.32,.022]).warning(O,1)
   // Lugs and pins of the two hinges.
   const hi=f.at([.08,.5,0],[0,0,-.3]).at([.1,.15,-.44]),lo=f.at([.1,-.35,0],[0,0,.34]).at([.1,-.15,-.42])
   for(const [q,y0,y1] of [[hi,-.4,.34],[lo,-.42,.4]]){
