@@ -22,27 +22,31 @@ export function drum(f){
   }
   f.disk('dark',O,'z',.9,1.02,.03,48)
   for(const k of [-1,1]){f.disk('graphite',[0,0,k*.42],'z',1.05,.17,.03,48);f.hoop('mid',[0,0,k*.42],'z',1.075,1.03,.06,.01,48)}
-  // The rounds show through the gaps between the armour segments.
-  around(f.lite?16:30,a=>round(f.at([.93*Math.cos(a),.93*Math.sin(a),0],[0,PI/2,0]),.6,f.lite?.09:.075))
   for(let i=0;i<9;i++){
     const a=PI*.86+i*PI*.18,q=f.at([1.08*Math.cos(a),1.08*Math.sin(a),0],[0,0,a-PI/2]).at(O,[-PI/2,0,0])
     slab(q,i%3===1?'armor':'light',shape(.56,.62,.09),{t:.13,c:.04,back:.02});pin(q,f.lite?[[-.2,.22],[.2,-.22]]:[[-.2,.22],[.2,-.22],[-.2,-.22],[.2,.22]],0,.026)
-    if(i%3===1)q.grille(O,.34,.3,3,'mid',.05)
   }
   // Rear face: an eight-sided armour door on a ring of bolts, with the drive in the middle.
   f.plate('graphite','z',ring(.99),.49,.55,.014)
   slab(f.at([0,0,.68]),'light',ring(.86),{t:.16,c:.06,back:.03})
   for(let i=0;i<8;i++){const a=i*PI/4;f.at([0,0,.55],[0,0,a]).at([.935,0,0]).bolt(0,0,0,.05)}
   const face=f.at([0,0,.68])
-  face.panel('armor',ring(.62),-.05,.035,.026,.034,.012);face.hoop('mid',[0,0,.05],'z',.4,.3,.07,.014,40)
-  boss(face,[0,0,.07],.29);around(8,(a,i)=>{const q=face.at(O,[0,0,a]);q.bolt(.35,0,.085,.034);if(i%2)q.at([.5,0,.035]).pad('gap',O,.13,.05,.02,.015,.004)})
-  face.code(-.01,.51,.036,.21,'ivory','12-30');face.at([.0,-.53,.036]).slash(-.13,0,0,.04,.11,'ivory',4)
+  face.panel('armor',ring(.62),-.05,.035,.026,.034,.012);face.hoop('mid',[0,0,.05],'z',.4,.32,.07,.014,40)
+  around(8,(a,i)=>{const q=face.at(O,[0,0,a]);q.bolt(.36,0,.085,.028);if(i%2)q.at([.5,0,.035]).pad('gap',O,.13,.05,.02,.015,.004)})
+  face.code(-.01,.53,.036,.19,'ivory','12-30')
   for(const x of [-.56,.56]){const h=face.at([x,-.5,0],[0,0,x>0?.78:-.78]);h.link('nickel',[-.12,0,.1],[.12,0,.1],.02);for(const k of [-1,1])h.link('nickel',[k*.12,0,-.01],[k*.12,0,.1],.02)}
   // Drive motor and its cable, low on the left.
   f.disk('frame',[-.78,-.74,.2],'z',.2,.56,.03,28);f.disk('bronze',[-.78,-.74,.44],'z',.15,.12,.014,24);f.disk('nickel',[-.78,-.74,.52],'z',.07,.06,.01,12)
   f.hose('rubber',[[-.78,-.92,.3],[-.8,-1.2,.1],[-.7,-1.2,-.5],[-.56,-.95,-1.0]],.055);f.hose('bronze',[[-.94,-.7,.2],[-1.2,-.6,-.1],[-1.16,-.4,-.6],[-.9,-.3,-1.1]],.04)
   for(const x of [-.36,.3]){f.pad('frame',[x,1.1,-.3],.1,.2,.2,.03,.01);f.hoop('nickel',[x,1.26,-.3],'x',.1,.06,.05,.01,20)}
   chute(f)
+}
+// What turns inside the drum as the belt runs out: the rounds, seen through the gaps between the armour
+// segments, and the end of the shaft in the middle of the door.
+export function reel(f){
+  around(f.lite?16:30,a=>round(f.at([.93*Math.cos(a),.93*Math.sin(a),0],[0,PI/2,0]),.6,f.lite?.09:.075))
+  const end=f.at([0,0,.74]);end.disk('dark',O,'z',.31,.1,.014,32);boss(end,[0,0,.05],.2)
+  around(3,a=>{const q=end.at(O,[0,0,a]);q.pad('frame',[.2,0,.08],.2,.09,.07,.02,.01);q.bolt(.25,0,.115,.026)})
 }
 // The fixed part of the belt's way, from the top of the drum to the right.
 function chute(f){
@@ -82,7 +86,7 @@ export function guide(f){
     for(const z of [-.24,.24])f.bolt(k*.3,-.155,z,.03)
   }
   for(const z of [-.17,.17])f.disk('nickel',[0,.21,z],'x',.05,.76,.01,16)
-  f.pad('light',[0,.27,0],.84,.5,.05,.08,.014,'y');f.at([0,.296,0],[-PI/2,0,0]).slash(-.13,0,0,.05,.2,'ivory',3)
+  f.pad('light',[0,.27,0],.84,.5,.05,.08,.014,'y')
 }
 // The end of the belt, on top of the forearm at the elbow. In the frame of the right forearm.
 export const INLET=[.3,-.04,.86]
@@ -114,4 +118,6 @@ export function route(shoulder,forearm){
     knot('elbow.R',forearm,INLET.map((n,i)=>i===2?n-.34:n),[0,0,-1],[1,0,0])
   ]
 }
-export const belt=through=>({zone:'belt',pitch:PITCH,slack:.05,run:{'spun.rotaryR':1.7},through,draw:link,hit:i=>i%3===1?[{capsule:[[0,0,-.3],[0,0,.3]],r:.32}]:[]})
+// Metres of belt that one turn of the barrels pulls through.
+export const FEED=1.7
+export const belt=through=>({zone:'belt',pitch:PITCH,slack:.05,run:{fed:FEED},through,draw:link,hit:i=>i%3===1?[{capsule:[[0,0,-.3],[0,0,.3]],r:.32}]:[]})

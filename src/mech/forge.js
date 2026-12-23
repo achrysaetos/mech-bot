@@ -2,6 +2,7 @@
 // Each Forge owns one datum: transforms are baked once, before the mesh audits.
 import { Vector3, Euler, Matrix4, Quaternion, CatmullRomCurve3 } from 'three'
 import { ccw, insetPoly, chamferRect, beveledPrismMesh, prism, annularPrism, loft, revolve, tubeAlong, smoothShade, recalcNormals } from '../../geometry-quality-kit/procedural-mesh.js'
+import { stencil } from './stencil.js'
 
 export const PI = Math.PI, V=p=>new Vector3(...p), Z=[0,0,1], O=[0,0,0]
 export const mix=(a,b,f)=>a.map((n,i)=>n+(b[i]-n)*f)
@@ -50,16 +51,6 @@ function ring(st,edge){
     return (edge>0?[ptAt(-1),ptAt(1)]:[pt]).map(([u,v])=>[u+x,v+y,t])
   })
 }
-// Seven bars with cut ends and gaps between them, like a stencil. Drawn 0.6 wide and 1 tall.
-const SEGMENTS=Object.fromEntries(Object.entries({
-  a:[[-.27,.5],[.27,.5],[.14,.36],[-.14,.36]],b:[[.3,.47],[.3,.03],[.24,.03],[.16,.1],[.16,.33]],
-  c:[[.3,-.03],[.3,-.47],[.16,-.33],[.16,-.1],[.24,-.03]],d:[[-.27,-.5],[.27,-.5],[.14,-.36],[-.14,-.36]],
-  e:[[-.3,-.03],[-.3,-.47],[-.16,-.33],[-.16,-.1],[-.24,-.03]],f:[[-.3,.47],[-.3,.03],[-.24,.03],[-.16,.1],[-.16,.33]],
-  g:[[-.2,0],[-.13,.07],[.13,.07],[.2,0],[.13,-.07],[-.13,-.07]]
-}).map(([k,p])=>[k,ccw(p)]))
-const GLYPHS={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg',
-  A:'abcefg',B:'cdefg',C:'afed',D:'bcdeg',E:'afged',F:'afge',H:'fegbc',L:'fed',P:'abfge',U:'fedcb','-':'g'}
-
 export class Forge{
   // matrix takes local points to the pose the part was drawn in, and fit takes that pose to the
   // proportions of this mech.
@@ -282,10 +273,10 @@ export class Forge{
       return
     }
     [...text].forEach((c,i)=>{
-      const strokes=GLYPHS[c]
+      const strokes=stencil[c]
       if(!strokes)throw Error('code() can draw 0 to 9, A to F, H, L, P, U and -, not '+c)
       const at=(i-(text.length-1)/2)*.78
-      for(const k of strokes)f.plate(mat,'z',SEGMENTS[k].map(([u,v])=>[u+at+v*.11,v]),-.008,.018,.002,'digit')
+      for(const shape of strokes)f.plate(mat,'z',shape.map(([u,v])=>[u+at,v]),-.008,.018,.002,'digit')
     })
   }
   // Photo-etched service marks. The break between the lines is sized against the panel.

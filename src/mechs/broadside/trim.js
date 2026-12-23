@@ -1,4 +1,4 @@
-import {O} from '../../mech/forge.js'
+import {O, shape} from '../../mech/forge.js'
 import {nozzle} from '../../mech/fittings.js'
 
 // The right side is a mirror image. In this frame, writing still reads forwards there.
@@ -40,6 +40,33 @@ export function hatch(f){
   f.hoop('dark',[0,0,.02],'z',.36,.29,.07,.012,32);f.disk('armor',[0,0,.03],'z',.3,.08,.016,32)
   f.hoop('nickel',[0,0,.13],'z',.12,.095,.025,.006,24);for(let i=0;i<3;i++){const a=i*Math.PI/1.5+.5;f.link('nickel',[0,0,.12],[.11*Math.cos(a),.11*Math.sin(a),.13],.012)}f.disk('frame',[0,0,.09],'z',.04,.08,.006,12)
   for(const y of [-.12,.12]){f.pad('frame',[.35,y,.05],.14,.07,.06,.02,.006);f.disk('nickel',[.4,y,.075],'y',.022,.09,.004,10)}
+}
+// A door in the plate for the ground crew, w by h. Its hinges are on the inside edge, its handle on the other.
+export function door(f,w,h,mat='armor'){
+  f.panel(mat,shape(w,h,.05),-.05,.034,.022,.026,.009)
+  for(const y of [-.27,.27])f.pad('frame',[-w/2+.015,y*h,.036],.07,h*.2,.05,.012,.005)
+  if(f.crowd)return
+  f.pad('gap',[w/2-.1,0,.032],.08,.2,.014,.02,.003);f.link('nickel',[w/2-.1,-.075,.052],[w/2-.1,.075,.052],.012)
+  for(const y of [-1,1])f.bolt(w/2-.09,y*(h/2-.08),.034,.022)
+}
+// A pressed panel: two crossed ribs keep a large thin plate from drumming.
+export function pressed(f,w,h,mat='armor'){
+  f.panel(mat,shape(w,h,.07),-.05,.03,.022,.026,.009)
+  const a=Math.atan2(h-.24,w-.24),l=Math.hypot(w-.24,h-.24)
+  for(const k of [-1,1])f.at([0,0,.03],[0,0,k*a]).pad(mat,O,l,.085,.05+.004*k,.035,.014)
+  if(!f.lite)f.disk('frame',[0,0,.05],'z',.06,.03,.008,16)
+}
+// The joint between two welded plates, as a dark line through the points.
+export function seam(f,...points){
+  if(f.crowd)return
+  for(let i=1;i<points.length;i++){
+    const [a,b]=[points[i-1],points[i]],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=[(a[1]-b[1])/l*.011,(b[0]-a[0])/l*.011],z=.006+.001*(i%2)
+    f.plate('gap','z',[[a[0]-n[0],a[1]-n[1]],[b[0]-n[0],b[1]-n[1]],[b[0]+n[0],b[1]+n[1]],[a[0]+n[0],a[1]+n[1]]],-.04-z,z,.0004,'seam')
+  }
+}
+// A filler neck with its cap and a bar to turn it.
+export function filler(f,r=.13){
+  f.disk('dark',[0,0,.0],'z',r*1.35,.05,.012,20);f.disk('mid',[0,0,.045],'z',r,.07,.014,16);f.pad('frame',[0,0,.09],r*1.5,r*.36,.05,.014,.008)
 }
 // A towing eye on a welded foot.
 export function eye(f,r=.12){

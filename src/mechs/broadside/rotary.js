@@ -27,7 +27,7 @@ export default {
         // Where the rounds go in, under a hinged lid.
         const tray=f.at([X+.2,.62,Z-.42])
         tray.hull('graphite','z',[[-.5,0,.02,.62,.3,.08],[.46,0,.02,.62,.34,.08],[.7,0,-.06,.44,.2,.05]],.018)
-        slab(tray.at([0,.21,-.04],[-PI/2,0,0]),'light',shape(.52,.8,.1),{t:.09,c:.03,back:.02});tray.at([0,.21,-.04],[-PI/2,0,0]).slash(-.12,.2,0,.045,.16,'ivory',3);pin(tray.at([0,.21,-.04],[-PI/2,0,0]),[[-.18,-.3],[.18,-.3]],0,.022)
+        slab(tray.at([0,.21,-.04],[-PI/2,0,0]),'light',shape(.52,.8,.1),{t:.09,c:.03,back:.02});pin(tray.at([0,.21,-.04],[-PI/2,0,0]),[[-.18,-.3],[.18,-.3]],0,.022)
         for(const z of [-.36,.02])tray.disk('nickel',[.31,.17,z],'z',.035,.2,.008,14)
         // Spent cases leave at the bottom.
         f.hull('dark','y',[[-1.02,X-.06,Z+.1,.34,.44,.05],[-.6,X,Z+.06,.44,.56,.07]],.016);f.at([X-.06,-1.03,Z+.1]).pad('gap',O,.24,.02,.32,.03,.005,'z')

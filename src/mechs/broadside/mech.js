@@ -8,9 +8,9 @@ import {head} from './head.js'
 import {chest, back, waist, skirt} from './torso.js'
 import {pauldron, forearm, hand} from './arms.js'
 import {thigh, knee, shin, foot, PINS} from './legs.js'
-import {cannon, barrels, pod, cradle, tubes, PIVOT, MUZZLE} from './guns.js'
+import {cannon, barrels, reel, pod, cradle, tubes, PIVOT, MUZZLE, DRUM as WHEEL} from './guns.js'
 import {pointing} from '../../arsenal/carry.js'
-import {drum, belt, route, DRUM} from './belt.js'
+import {drum, reel as spool, belt, route, DRUM, FEED} from './belt.js'
 import {SEAT} from './arms.js'
 import rotary from './rotary.js'
 import {thruster} from './trim.js'
@@ -56,13 +56,21 @@ export default biped({
   armour:tailor(frame,{head,chest,back,waist,pauldron,forearm,hand,thigh,knee,shin,foot},{toe:TOE,foot:SOLE,hand:HAND}),
   coupling:{joint:'elbow.R',at:plate,turn:pointing(right(frame.elbow),right(frame.wrist)),feed:[.16,.1,-1.34],grip:[WIDE+.1,0,1.62]},
   gun:{...rotary,slot:'primary'},
+  // How far the right gun has turned. With another gun in the hand nothing pulls at the belt.
+  signals:{fed:s=>s['spun.rotaryR']??0},
   chains:{belt:belt(route({at:frame.shoulder,turn:[0,0,-.14]},down))},
-  joints:{'spindle.L':{part:'cannon.L',at:GUN,spin:{axis:[0,1,0],by:{'spun.rotaryL':30}}},...both((side,s)=>({
+  joints:{
+    'spindle.L':{part:'cannon.L',at:GUN,spin:{axis:[0,1,0],by:{'spun.rotaryL':30}}},
+    // The drums turn as fast as the rounds leave them.
+    'reel.L':{part:'cannon.L',at:offset(GUN,WHEEL),spin:{axis:[1,0,0],by:{'spun.rotaryL':FEED/.7}}},
+    spool:{part:'drum',at:O,spin:{axis:[0,0,-1],by:{fed:FEED/.93}}},...both((side,s)=>({
     ['pods.'+side]:{at:place({at:FOOT},PIVOT,s),parent:'chest',aim:{mount:'pod'+side+4,pitch:[-.3,.3],rate:1.6}},
     ...Object.fromEntries(rams(side,s).flatMap(({a,b,from,to,p,q})=>[[a,{at:p,parent:from,look:b}],[b,{at:q,parent:to,look:a}]]))
   }))},
   parts:{
     drum:{joint:'chest',at:DRUM,turn:[0,Math.PI,0],draw:drum,hit:[{box:[[0,0,0],[2.1,2.1,1.3]]}]},
+    spool:{joint:'spool',at:DRUM,turn:[0,Math.PI,0],draw:spool},
+    'reel.L':{joint:'reel.L',...down,draw:f=>reel(f.at(offset(GUN,WHEEL)))},
     'cannon.L':{joint:'elbow.L',...down,draw:f=>cannon(f.at(GUN)),hit:[{box:[offset(GUN,[0,-.2,0]),[1.3,2.2,1.4]]},{box:[offset(GUN,[0,1.5,-.16]),[1,1.7,1.7]]}]},
     'barrels.L':{joint:'spindle.L',...down,draw:f=>barrels(f.at(GUN)),hit:[{capsule:[offset(GUN,[0,-1.6,0]),offset(GUN,[0,-4.7,0])],r:.5}]},
     ...both((side,s)=>({

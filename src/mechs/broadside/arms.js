@@ -1,7 +1,7 @@
 import {O, shape} from '../../mech/forge.js'
 import {Shell, slab, fit, edges} from '../../mech/plating.js'
 import {pin, gauntlet} from '../../mech/fittings.js'
-import {text, rail} from './trim.js'
+import {text, rail, door, pressed, filler, seam} from './trim.js'
 import {guide, inlet, along, GUIDES} from './belt.js'
 
 // Shoulder guard, x outwards. It flares up and out, and tapers towards the front. The belt of the right
@@ -24,17 +24,17 @@ export function pauldron(f,s){
   const roof=guard.on(f,e.up,-.34,.5)
   if(!fed){
   roof.panel('armor',[[-.56,-.42],[-.56,.3],[-.42,.44],[.42,.44],[.56,.3],[.56,-.42]],-.06,.045,.026,.034,.012)
-  roof.grille([-.08,.02,.045],.66,.44,5,'mid',.07);roof.slash(.38,.02,.045,.045,.28,'ivory',2);pin(roof,[[-.46,-.32],[.46,-.32],[-.42,.32],[.42,.32]],.045,.026)
+  roof.grille([-.08,.02,.045],.66,.44,5,'mid',.07);pin(roof,[[-.46,-.32],[.46,-.32],[-.42,.32],[.42,.32]],.045,.026)
   for(const x of [-.72,.72]){const lug=roof.at([x,0,0]);lug.pad('frame',[0,0,.02],.12,.3,.07,.03,.01);lug.hoop('nickel',[0,0,.07],'x',.085,.05,.05,.01,20)}
   }
-  const slope=guard.on(f,e.upout,-.34,.5),note=text(slope);note.warning([-.32,0,0],1.7,'ivory');note.ticks([.3,.03,0],.3,'ivory');pin(slope,[[-.62,0],[.62,0]],0,.028)
+  const slope=guard.on(f,e.upout,-.34,.5);seam(slope,[-.7,-.02],[.24,-.02],[.24,.3]);pin(slope,[[-.62,0],[.62,0]],0,.028)
   if(!fed)rail(f,[[-.28,.96,.26],[-.3,.95,-.34],[-.3,.95,-.96],[.24,1.14,-1.0],[.74,1.31,-1.0]])
   // Front: bearing cover, running lamp and a hatch.
   const nose=f.face([.36,.06,1.62],'z')
   nose.disk('dark',[0,0,-.05],'z',.4,.16,.03,40);nose.hub([0,0,.04],.31,'mid',8)
-  const lamp=guard.on(f,e.out,1.12,.5);lamp.panel('graphite',shape(.5,.42,.08),-.05,.04,.022,.028,.01);if(fed)lamp.grille([0,0,.04],.3,.24,3,'mid',.05);else lamp.pad('signal',[0,.07,.05],.07,.07,.03,.02,.004)
-  const hatch=guard.on(f,e.up,1.1,.5);hatch.panel('armor',[[-.4,-.22],[-.36,.2],[.36,.2],[.4,-.22],[.28,-.3],[-.28,-.3]],-.05,.035,.022,.026,.009);hatch.grille([0,-.03,.035],.44,.22,3,'mid',.05);pin(hatch,[[-.3,.12],[.3,.12]],.035,.022)
-  const bevel=guard.on(f,e.upout,1.12,.5);bevel.panel('armor',shape(.52,.3,.07),-.05,.03,.02,.024,.008);text(bevel).warning([0,0,.03],1.1,'ivory')
+  const lamp=guard.on(f,e.out,1.12,.5);lamp.panel('graphite',shape(.5,.42,.08),-.05,.04,.022,.028,.01);if(fed)filler(lamp.at([0,0,.04]));else lamp.pad('signal',[0,.07,.05],.07,.07,.03,.02,.004)
+  const hatch=guard.on(f,e.up,1.1,.5);door(hatch,.74,.46)
+  const bevel=guard.on(f,e.upout,1.12,.5);bevel.panel('armor',shape(.52,.3,.07),-.05,.03,.02,.024,.008);
   for(const k of [e.up,e.upout,e.out,e.downout])guard.rivets(f,k,.74,[.12,.88],.023)
   for(const k of [e.upout,e.out,e.downout])guard.rivets(f,k,-1.2,[.2,.8],.023)
   const stern=f.face([.4,.3,-1.56],'z',-1);stern.panel('graphite',shape(1,.78,.16),-.06,.05,.028,.036,.012);stern.grille([0,.08,.05],.74,.44,5,'mid',.07);pin(stern,[[-.4,-.29],[.4,-.29]],.05,.026)
@@ -42,7 +42,7 @@ export function pauldron(f,s){
   // Skirt plates cover the upper arm, each tucked under the one above. The belt takes their place.
   else for(let i=0;i<3;i++){
     const q=f.at([1.22-.07*i,-.55-.34*i,-.02],[0,Math.PI/2,0]).at(O,[.14+.06*i,0,0]),w=1.08-.13*i
-    slab(q,i===1?'graphite':'armor',[[-w,.22],[w,.22],[w-.07,-.1],[w-.34,-.24],[-w+.34,-.24],[-w+.07,-.1]],{t:.18,c:.05});pin(q,[[-w+.24,.04],[w-.24,.04]],0,.028);if(i===2)q.slash(-.2,-.01,0,.06,.18,'ivory',3)
+    slab(q,i===1?'graphite':'armor',[[-w,.22],[w,.22],[w-.07,-.1],[w-.34,-.24],[-w+.34,-.24],[-w+.07,-.1]],{t:.18,c:.05});pin(q,[[-w+.24,.04],[w-.24,.04]],0,.028);
   }
   for(let i=0;i<2;i++)for(const k of [-1,1]){
     const n=f.at([.42,-.62-.34*i,k*(1.04-.08*i)],[k*.2,k>0?.18:Math.PI-.18,0])
@@ -65,7 +65,7 @@ export function forearm(f,s,l){
   const e=edges(shell),mid=(-l+.745-.66)/2
   for(const k of [e.upout,e.upin]){
     const q=shell.on(f,k,mid,.5)
-    q.panel('armor',[[-.26,-.34],[-.26,.26],[-.16,.37],[.26,.37],[.26,-.26],[.16,-.37]],-.05,.036,.022,.028,.01);q.grille([0,.08,.036],.34,.4,5,'mid',.055);q.slash(-.05,-.235,.036,.03,.07,'ivory',3);pin(q,[[-.19,.27],[.19,-.27]],.036,.02)
+    if(k===e.upout)door(q,.5,.7);else pressed(q,.5,.7)
     shell.rivets(f,k,-.34,[.24,.76],.028).rivets(f,k,-l+.48,[.24,.76],.023)
     shell.on(f,k,-.36,.5).pad('mid',O,.16,.3,.05,.04,.01)
   }
@@ -82,7 +82,7 @@ export function forearm(f,s,l){
   }
   // Spur over the elbow.
   const spur=f.at([0,-.22,-.74],[.24,Math.PI,0])
-  slab(spur,'light',[[-.32,-.62],[-.42,.1],[-.14,.94],[.14,.94],[.42,.1],[.32,-.62]],{t:.26,c:.075});spur.panel('armor',[[-.18,-.42],[-.24,.08],[-.08,.56],[.08,.56],[.24,.08],[.18,-.42]],-.05,.03,.02,.022,.008);spur.slash(-.1,.02,.03,.05,.2,'ivory',3);pin(spur,[[-.22,-.5],[.22,-.5],[0,.74]],0,.026)
+  slab(spur,'light',[[-.32,-.62],[-.42,.1],[-.14,.94],[.14,.94],[.42,.1],[.32,-.62]],{t:.26,c:.075});spur.panel('armor',[[-.18,-.42],[-.24,.08],[-.08,.56],[.08,.56],[.24,.08],[.18,-.42]],-.05,.03,.02,.022,.008);pin(spur,[[-.22,-.5],[.22,-.5],[0,.74]],0,.026)
 }
 export function hand(f,s){
   // The right fist closes round the handle of a gun.
@@ -92,5 +92,5 @@ export function hand(f,s){
   for(let i=0;i<4;i++)f.at([.06,-1.22,-.38+i*.255]).pad('frame',O,.27,.12,.16,.04,.02)
   // Plate over the back of the hand.
   const b=f.at([.63,-.5,0],[0,Math.PI/2,0])
-  slab(b,'light',[[-.42,-.32],[-.5,.18],[-.3,.38],[.3,.38],[.5,.18],[.42,-.32]],{t:.22,c:.05});b.panel('armor',[[-.24,-.2],[-.3,.1],[-.18,.24],[.18,.24],[.3,.1],[.24,-.2]],-.04,.026,.018,.02,.007);b.slash(-.09,.02,.026,.045,.16,'ivory',3);pin(b,[[-.37,.1],[.37,.1]],0,.022)
+  slab(b,'light',[[-.42,-.32],[-.5,.18],[-.3,.38],[.3,.38],[.5,.18],[.42,-.32]],{t:.22,c:.05});b.panel('armor',[[-.24,-.2],[-.3,.1],[-.18,.24],[.18,.24],[.3,.1],[.24,-.2]],-.04,.026,.018,.02,.007);pin(b,[[-.37,.1],[.37,.1]],0,.022)
 }

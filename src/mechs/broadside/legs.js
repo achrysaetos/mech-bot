@@ -1,7 +1,7 @@
 import {O} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
 import {pin, ridge} from '../../mech/fittings.js'
-import {boss, clevis, rungs, eye} from './trim.js'
+import {boss, clevis, rungs, eye, door, pressed, filler, seam} from './trim.js'
 
 // The bone runs up +y from the lower joint. l is its length.
 // Where the rams of the leg are pinned, in the frames of the thigh, the shin and the foot.
@@ -16,12 +16,11 @@ export function thigh(f,s,l){
   const e=edges(plate)
   for(const k of [e.upout,e.upin]){
     const q=plate.on(f,k,1.28,.5)
-    q.panel('armor',[[-.26,-.26],[-.3,.14],[-.18,.28],[.28,.28],[.28,-.14],[.16,-.26]],-.045,.034,.022,.026,.009);pin(q,[[-.2,.16],[.18,-.16]],.034,.02)
-    if(k===e.upout){q.grille([.0,.06,.034],.3,.2,3,'mid',.045);q.slash(-.07,-.13,.034,.03,.07,'ivory',3)}else q.slash(-.08,0,.034,.045,.2,'ivory',3)
+    if(k===e.upout)door(q,.54,.5);else pressed(q,.54,.52)
     plate.rivets(f,k,1.58,[.2,.8],.023).rivets(f,k,1.86,[.2,.8],.023)
     plate.on(f,k,l-.46,.5).pad('mid',O,.34,.2,.05,.05,.01)
   }
-  const side=plate.on(f,e.out,1.26,.5);side.panel('armor',[[-.4,-.28],[-.44,.18],[-.3,.3],[.4,.3],[.44,-.14],[.3,-.28]],-.06,.04,.026,.032,.011);side.grille([0,0,.04],.5,.32,4,'mid',.06);pin(side,[[-.34,-.2],[.34,.22]],.04,.022)
+  const side=plate.on(f,e.out,1.26,.5);side.panel('armor',[[-.4,-.28],[-.44,.18],[-.3,.3],[.4,.3],[.44,-.14],[.3,-.28]],-.06,.04,.026,.032,.011);pin(side,[[-.34,-.2],[.34,.22]],.04,.022)
   f.face([.76,l-.42,.05],'x').hub(O,.38,'mid',8);plate.on(f,e.down,1.3,.5).grille(O,.6,.6,5,'frame',.07);plate.on(f,e.in,1.3,.5).grille(O,.5,.44,4,'mid',.06)
 }
 export function knee(f){
@@ -46,17 +45,18 @@ export function shin(f,s,l){
   // Knee shield: two plates, one lying on the other.
   const guard=f.at([0,l-.6,1.04],[-.07,0,0])
   slab(guard,'light',mirrorX([[.26,.96],[.58,.46],[.54,-.3],[.24,-1.06]]),{t:.42,c:.12})
-  guard.panel('armor',mirrorX([[.16,.66],[.38,.32],[.35,-.18],[.15,-.72]]),-.05,.045,.024,.032,.012);guard.slash(-.11,.14,.045,.06,.22,'ivory',3)
+  guard.panel('armor',mirrorX([[.16,.66],[.38,.32],[.35,-.18],[.15,-.72]]),-.05,.045,.024,.032,.012);guard.slash(-.07,.2,.045,.15,.5,'ivory');guard.slash(.11,.2,.045,.05,.5,'ivory')
   guard.pad('gap',[0,-.2,.04],.34,.05,.03,.02,.004);guard.pad('gap',[0,-.3,.04],.28,.05,.03,.02,.004);pin(guard,[[0,.52],[0,-.56]],.045,.024);pin(guard,[[-.42,.34],[.42,.34],[-.38,-.3],[.38,-.3]],0,.026)
   for(const k of [e.upout,e.upin]){
     const q=greave.on(f,k,1,.5)
-    q.panel('armor',[[-.28,-.32],[-.32,.22],[-.2,.34],[.3,.34],[.3,-.2],[.18,-.32]],-.05,.04,.024,.03,.011);q.grille([-.01,.06,.04],.36,.3,4,'mid',.055);pin(q,[[-.21,-.23],[.22,.25],[-.23,.2],[.2,-.2]],.04,.02)
+    if(k===e.upout)pressed(q,.58,.62);else door(q,.56,.62)
+    const plain=greave.on(f,k,1.98,.5);seam(plain,[-.5,.12],[.02,.12],[.02,-.4]);
     greave.rivets(f,k,1.36,[.14,.86],.023).rivets(f,k,.43,[.26,.74],.023).rivets(f,k,1.64,[.14],.028)
   }
   const side=greave.on(f,e.out,1.02,.46)
-  side.panel('armor',[[-.54,-.36],[-.6,.2],[-.42,.38],[.48,.38],[.6,.24],[.6,-.2],[.4,-.36]],-.07,.05,.028,.038,.013);boss(side,[.24,.04,.05],.21);side.slash(-.38,.02,.05,.065,.24,'ivory',3);pin(side,[[-.44,-.27],[.46,-.24],[-.42,.28],[.47,.28]],.05,.024)
+  side.panel('armor',[[-.54,-.36],[-.6,.2],[-.42,.38],[.48,.38],[.6,.24],[.6,-.2],[.4,-.36]],-.07,.05,.028,.038,.013);boss(side,[.24,.04,.05],.21);filler(side.at([-.3,.02,.05]),.12);pin(side,[[-.44,-.27],[.46,-.24],[-.42,.28],[.47,.28]],.05,.024)
   // Strut plate that ties the calf to the knee.
-  const strap=greave.on(f,e.out,1.98,.46);strap.panel('mid',[[-.34,-.36],[-.26,.36],[.26,.36],[.34,-.36]],-.05,.04,.024,.03,.01);strap.grille([0,.04,.04],.36,.4,5,'frame',.055);pin(strap,[[-.24,-.28],[.24,-.28]],.04,.024)
+  const strap=greave.on(f,e.out,1.98,.46);pressed(strap,.6,.7,'mid')
   greave.on(f,e.in,1,.5).grille(O,.8,.6,5,'mid',.07)
   rungs(greave.on(f,e.downout,.78,.5),5,.26,.32)
   // Calf thruster.
@@ -80,16 +80,16 @@ export function foot(f){
     const cap=new Shell('z',[[1,[[.045,.36],[.84,.36],[.84,.5],[.46,.8],[.045,.76]]],[1.5,[[.045,.34],[.88,.34],[.88,.45],[.48,.68],[.045,.62]]],[2.2,[[.07,.21],[.58,.21],[.58,.29],[.36,.38],[.07,.35]]]])
     cap.piece(q,'armor',1,1.24,{bevel:.024}).piece(q,'light',1.28,2.2,{bevel:.034})
     const t=edges(cap),top=cap.on(q,t.up,1.68,.5)
-    top.panel('armor',[[-.12,-.24],[-.14,.2],[.12,.24],[.14,-.2]],-.04,.022,.016,.018,.006);cap.rivets(q,t.up,1.36,[.3,.75],.022);if(k<0)top.slash(-.03,0,.022,.03,.12,'ivory',2)
+    top.panel('armor',[[-.12,-.24],[-.14,.2],[.12,.24],[.14,-.2]],-.04,.022,.016,.018,.006);cap.rivets(q,t.up,1.36,[.3,.75],.022);
     // Side fender with the ankle bearing.
     q.panel('light',[[-.9,.32],[-.76,.84],[-.36,1],[.42,.84],[.9,.58],[.9,.32]],.66,.82,.034,.05,.016,'x')
     q.panel('armor',[[-.68,.42],[-.58,.76],[-.32,.86],[.3,.74],[.66,.54],[.66,.42]],.8,.87,.022,.028,.01,'x')
-    const w=q.face([.87,.6,-.24],'x');if(k>0)w.hub(O,.2,'mid',6);else boss(w,O,.2);q.face([.87,.57,.3],'x').grille(O,.36,.18,3,'mid',.05);pin(q.face([.82,0,0],'x'),[[.78,.44],[-.8,.44],[.36,.9]],0,.022)
+    const w=q.face([.87,.6,-.24],'x');if(k>0)w.hub(O,.2,'mid',6);else boss(w,O,.2);pin(q.face([.82,0,0],'x'),[[.78,.44],[-.8,.44],[.36,.9]],0,.022)
     for(let i=0;i<4;i++)q.pad('rubber',[.76,.12,-.72+i*.46],.1,.15,.3,.04,.01)
   }
   // Instep guard, from the toes up to the ankle.
   const guard=f.at([0,1.02,.76],[-.88,0,0])
-  slab(guard,'light',mirrorX([[.5,.1],[.6,-.1],[.5,-.46]]),{t:.32,c:.085});guard.panel('armor',mirrorX([[.33,-.02],[.4,-.12],[.33,-.34]]),-.05,.034,.022,.026,.009);guard.slash(-.11,-.18,.034,.05,.14,'ivory',3);pin(guard,[[-.5,-.1],[.5,-.1]],0,.026)
+  slab(guard,'light',mirrorX([[.5,.1],[.6,-.1],[.5,-.46]]),{t:.32,c:.085});guard.panel('armor',mirrorX([[.33,-.02],[.4,-.12],[.33,-.34]]),-.05,.034,.022,.026,.009);pin(guard,[[-.5,-.1],[.5,-.1]],0,.026)
   f.face([0,.42,-1.2],'z',-1).grille(O,.72,.28,3,'dark',.06);for(const x of [-.55,.55])eye(f.face([x,.42,-1.0],'z',-1),.1)
   // Heel cheeks on both sides of the ram.
   clevis(f,PINS.heel)
