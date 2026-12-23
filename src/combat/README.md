@@ -136,7 +136,7 @@ The health of a zone is its structure. What the pilot notices is what sits insid
 | Kind | What gets worse with its wear |
 | --- | --- |
 | `hip` | Walking speed, turning |
-| `knee` | Walking speed, height of a jump, the kick that the mech can take. From two fifths on it gives way (`buckle`) when the mech lands: a stumble, and near its end one knee on the floor. It also gives way, never more than a stumble and at most once in 6 seconds, when the thrusters go out at speed and the legs have to stop the mech, and when a heavy shove catches it on its feet. The worse the knee, the less it takes |
+| `knee` | Walking speed, height of a jump, the kick that the mech can take. From two fifths on it gives way (`buckle`) when the mech lands: a stumble, and near its end one knee on the floor. It also gives way, never more than a stumble and at most once in 8 seconds, when the thrusters go out at speed and the legs have to stop the mech, and when a heavy shove catches it on its feet. The worse the knee, the less it takes |
 | `ankle` | Grip: the mech starts late and slides on when it stops or turns. One dead ankle doubles the way that it needs to stop from full thrust. Height of a jump |
 | `shoulder` | The arm turns slower, sticks and jerks. Its guns also lose their `gimbal`, the last degrees to the target, down to a sixth |
 | `elbow` | The guns of that arm shake |

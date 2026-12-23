@@ -94,7 +94,7 @@ export default biped({
     gunL:{part:'barrels.L',at:offset(GUN,[0,-MUZZLE,0]),dir:[0,-1,0]},
     ...Object.fromEntries(['L','R'].flatMap(side=>tubes.map((p,i)=>['pod'+side+i,{part:'pod.'+side,at:p}])))
   },
-  zones:{core:{hp:480},head:{hp:130},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:250}})),pods:{hp:190,sheds:true},belt:{hp:110,sheds:true,lost:{feed:{rotaryR:1.8}}}},
+  zones:{core:{hp:440},head:{hp:130},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:250}})),pods:{hp:190,sheds:true},belt:{hp:110,sheds:true,lost:{feed:{rotaryR:1.8}}}},
   // Closer than the usual volumes, so that a shot at a pod is not caught by the back or the shoulder below it.
   hit:{
     back:[{box:[[0,7.74,-1.74],[3.68,2.35,1.55]]},{box:[[0,9.1,-1.1],[1.6,.5,.75]]}],waist:[{box:[[0,5.47,-.12],[2.4,2.5,2.4]]}],

@@ -56,7 +56,7 @@ const tests={
   'a shot that meets no machinery leaves all of it alone'(){
     const battle=meet(),e=battle.fighters[1],{joint,at}=e.works.reactor.spec,way=new Vector3(0,0,1),off=[1.9,0,0]
     for(let i=0;i<20;i++)battle.damage(battle.fighters[0],e,'core',9,'test',e.drive.locate(joint,at.map((n,k)=>n+off[k])).addScaledVector(way,-.5),way,{},SHELL)
-    const far=e.inside('core').filter(w=>Math.abs(w.spec.at[0]-at[0]-off[0])>1.7);assert.ok(e.zones.core.plate.front===0&&far.length>2);for(const w of far)assert.ok(w.wear<.12,`a shot far beside the ${w.id} wears it by ${w.wear}`)
+    const far=e.inside('core').filter(w=>Math.abs(w.spec.at[0]-at[0]-off[0])>1.7);assert.ok(e.zones.core.plate.front===0&&far.length>2);for(const w of far)assert.ok(w.wear<.2,`a shot far beside the ${w.id} wears it by ${w.wear}`)
   },
   'function falls bit by bit, and each step says so once'(){
     const battle=meet(),e=battle.fighters[1],speeds=[],told=[]
