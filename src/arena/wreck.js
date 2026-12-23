@@ -198,7 +198,7 @@ export class Body{
     Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),dying:null,fallen:0,at:V(),spare:V()})
     this.parts=anatomy(view)
     this.scale=sqrt(fighter.mech.height/13.5)
-    this.zones=Object.fromEntries(Object.keys(fighter.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
+    this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
     wake.lamp?.removeFromParent()
   }
@@ -239,7 +239,7 @@ export class Body{
     const {view,fighter,scale}=this,{drive}=fighter,names=zone.parts.map(p=>p.name),away=this.away(e,V())
     view.apply(drive);view.mark({char:1,flash:0},names);zone.gone=true
     for(const name of names)this.glow.delete(name)
-    for(const group of clusters(zone.parts)){
+    for(const group of clusters(this.shown(zone))){
       const piece=this.release(group),out=piece.pos.clone().sub(drive.pos).setY(0)
       if(out.lengthSq()>.01)out.normalize()
       piece.v.copy(drive.vel).multiplyScalar(.8).addScaledVector(away,between(4,6.5)*scale).addScaledVector(out,between(2,4)*scale);piece.v.y=between(4.5,7)*scale
@@ -247,6 +247,8 @@ export class Body{
       piece.smoke=between(9,14);piece.brief=true
     }
   }
+  // The parts of a zone that are really there. Support systems that are left behind or used up are not.
+  shown(zone){return zone.parts.filter(p=>!this.view.hidden.has(p.name))}
   release(group){
     const piece=new Piece(this.view,group)
     // Loose parts leave the sphere that the camera culls the whole mech by.
@@ -259,12 +261,12 @@ export class Body{
     const {fighter,fighter:{mech,drive},fx,scale,zones,view,dying}=this,middle=V(),heavy=[]
     const parts=Object.values(zones).filter(z=>!z.gone&&!fighter.stowed.has(z.name))
     let mass=0
-    for(const z of parts)for(const p of z.parts){this.where(p.name,this.at);middle.addScaledVector(this.at,p.mass);mass+=p.mass}
+    for(const z of parts)for(const p of this.shown(z)){this.where(p.name,this.at);middle.addScaledVector(this.at,p.mass);mass+=p.mass}
     middle.divideScalar(mass)
     this.fallen=1e-6;this.wake.root.visible=false
     view.mark({char:1,flash:0},parts.flatMap(z=>z.parts.map(p=>p.name)))
     fx.burst('boom',middle,{size:2+mech.height*.4})
-    for(const z of parts)for(const group of clusters(z.parts)){
+    for(const z of parts)for(const group of clusters(this.shown(z))){
       const piece=this.release(group),core=mech.zones[z.name].vital,out=piece.pos.clone().sub(middle),high=out.y/mech.height
       out.setY(0)
       const side=out.length()/(mech.chassis.radius||1)

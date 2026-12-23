@@ -36,7 +36,7 @@ export class Match{
     order.forEach((who,k)=>place[who]=places[k])
     const mechs=outfit(entries)
     this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids},toughness:this.rules.toughness[mode],
-      fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,team:teams[i],...place[i]}))})
+      fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
     this.supply=supply(this)
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined

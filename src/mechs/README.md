@@ -50,6 +50,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `joints` | Extra joints for turrets and moving gear, and changes to the standard joints |
 | `arms` | How each arm fights: `aim`, `punch`, `chop`, `sweep` |
 | `mounts`, `weapons` | Where shots leave from and what they do. See [the combat interface](../combat/README.md) |
+| `support` | Where the smoke canisters, the interceptor, the reactive bricks and the heat vents sit. See [below](#support-systems) |
 | `zones`, `hit` | Changes to health and to the volumes that shots strike |
 | `glow` | One colour for eyes, lenses and lights |
 | `finishes` | Paint. `{armor:[0x7f786f,.36,.487]}` is sRGB colour, metalness, roughness, and optionally emissive colour and strength. `light`, `armor` and `mid` are the three armour tones of [palette.js](../mech/palette.js), and `ivory` and `amber` are its markings. You can add your own names |
@@ -180,6 +181,31 @@ The three strokes need a weapon with a wind-up: `melee`, `slam`, or a gun with `
 
 The chest turns towards the target by itself. If a weapon is fixed to the chest and points somewhere else, aim the chest with it: `joints:{chest:{aim:{mount:'muzzle',yaw:[-.7,.7],rate:2.2}}}`.
 
+### Support systems
+
+```js
+support:{
+  carry:['smoke','interceptor'],                                   // the pair it wears unless the player picks another
+  smoke:{joint:'waist',at:[1.75,5.3,-.75],turn:[0,Math.PI,0],mirror:true,side:true},
+  interceptor:{joint:'waist',at:[-1.75,5.3,-.75],mirror:true,side:true},
+  bricks:[{joint:'chest',at:[.98,7.78,1.62],turn:[.12,.72,0]}, ...],
+  vents:[{joint:'chest',at:[0,8,-1.9],turn:[0,Math.PI,0]}]
+}
+```
+
+You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
+
+Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip.
+
+| Field | Size (x, y, z) | Origin and axes |
+| --- | --- | --- |
+| `smoke` | .76, .94, .84 | Middle of the underside. The canisters fly up and to +z |
+| `interceptor` | .96, 1.1, .8 | Middle of the underside. The turret turns all the way round, so leave it room and a view |
+| `bricks` | .72, .46, .26 each | On the armour, +z out. All on one joint, and usually four. Two short posts reach .3 m into the hull, so the armour under them may be curved |
+| `vents` | .84, .96, .1 each | On the back, +z out. The flaps open with the signal `vent` |
+
+To see a pair, or what is left of it, use `PARAM='{"support":["smoke","bricks"]}' npm run render -- --mech=<id>`.
+
 ### Joints and gain tables
 
 ```js
@@ -217,9 +243,15 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `stride`, `thrust` | `move` and `boost` multiplied by `forward` |
 | `lift`, `air` | Height above the ground in metres, and an eased 0 to 1 once properly airborne |
 | `load`, `land` | 0 to 1: crouch before a jump, and the give after landing |
+| `tread` | Rises to 1 as a foot comes down, and fades |
+| `kickZ`, `kickX` | The body rocking under its own guns: 1 is a shot at its limit. `kickZ` is negative when it is thrown backwards |
+| `brace`, `bite` | 0 to 1: how far it is in its stance, and how deep its spades are in the floor |
+| `carve`, `drift` | -1 to 1: how hard it steers, and its speed across the way it faces |
 | `idle`, `time`, `jet` | A slow breathing sine from -1 to 1, seconds, and thruster level |
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
+| `vent`, `heat` | 0 to 1: how far the heat vents are open, and how hot the mech is |
+| `guard.yaw`, `guard.pitch`, `guard.recoil` | The interceptor's turret, in radians, and 1 when it fires |
 | `spun.<weapon>` | Seconds that its barrels have turned: they speed up as it winds up and fires, and run down after |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
 | `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |
@@ -234,13 +266,38 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | --- | --- | --- |
 | `walk`, `boost` | 4.72, 17.6 | Top speeds in m/s |
 | `strafe`, `boostStrafe` | .72, .97 | Sideways speed as a fraction |
-| `turn`, `grip` | 1.4, 11 | Turn rate in rad/s, and how fast turning responds |
-| `accel`, `boostAccel` | 9, 8.4 | How fast speed responds |
-| `mass`, `radius` | 1, 2.9 | Weight, and footprint for collisions in metres. The radius grows with the width |
-| `jump`, `gravity` | `{speed:10.5,windup:.155}`, 18 | `jump:null` for a mech that stays down |
+| `mass`, `radius` | 1, 2.9 | Weight, where 1 is 40 tonnes, and footprint for collisions in metres. The radius grows with the width |
+| `turn`, `grip` | 1.2, 5 | Turn rate in rad/s, and how fast turning responds |
+| `accel`, `boostAccel` | 4.5, 4.2 | How eagerly it goes for the speed asked for |
+| `thrust`, `boostThrust`, `brake` | 7.5, 26, 19 | The most its speed can change in m/s²: on foot, on thrusters, and as it comes off them |
+| `jump`, `gravity` | `{speed:8.2,windup:.26}`, 11 | `jump:null` for a mech that stays down |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
-| `gait` | scaled to the legs | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
+| `gait` | scaled to the legs and the mass | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
 | `trail` | | Extra foot motion by side: `{R:{y:{'raise.kick':1.5},z:{'strike.kick':2},tilt:{...}}}` makes a kick |
+
+Mass sets the numbers from `turn` to `jump`, and the time a step takes, in `heft` of [brace.js](../mech/brace.js). A mech of twice the mass starts and stops half as fast. Give one of them yourself only when the mech should differ from its weight.
+
+### The stance
+
+Guns can be swapped between mechs. The way a body takes their kick cannot. `brace` declares it:
+
+```js
+brace:{
+  name:'Dig in',kind:'dig',              // the word on the display, and dig | kneel | lean | slide | trade for sound and effects
+  start:'hold',                          // hold: the pilot's button | fire: while it fires and walks forward | dash: on thrusters or in the air
+  in:1,out:1.2,                          // seconds
+  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet
+  limit:2.2,                             // times the kick it takes standing
+  feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
+                                         // A foot can also have heel, radians it is raised, and knee, radians the knee turns out
+  bite:[.18,.5],                         // spades: seconds down and up, once the feet are there. Mounts `bite.L` and `bite.R` mark the tips
+  gives:{cooldown:.55,spread:.6},        // factors on any gun it holds: cooldown, spread, windup, heat, swap
+  carried:{spadeL:{limit:.5,off:.5}},    // what losing a zone does to in, out and limit. `off` adds up, and at 1 there is no stance
+  move(drive,dt,{want,level}){}          // its own way of moving. It returns true when it has changed drive.vel
+}
+```
+
+The pose is yours: give joints gains on `brace` and `bite`, such as `base:{move:{y:{brace:-.7}}}`.
 
 ## Health
 

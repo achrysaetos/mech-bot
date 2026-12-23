@@ -1,36 +1,70 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {Drive} from '../mech/drive.js'
+import {fit, rearm} from './support.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
 export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false,
-  brace:false,vent:false,swap:false,smoke:false,guard:false})
+  brace:false,vent:false,swap:false,smoke:false,guard:null})
 
 // One mech in a battle: its movement, zones, weapons and what ails it.
 export class Fighter{
-  constructor({mech,team,name,at=[0,0],yaw=0},id,toughness){
+  // support: the ids of the systems it carries, or those of an earlier fighter with what they had left.
+  constructor({mech,team,name,at=[0,0],yaw=0,support=mech.support?.carry},id,toughness){
     Object.assign(this,{id,team:team??id,mech,name:name||mech.name,alive:true,heat:0,overheated:false,input:IDLE,
-      stun:0,slows:[],away:new Set(),stowed:new Set(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
+      toughness,stun:0,slows:[],away:new Set(),stowed:new Set(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
     this.drive=new Drive(mech);this.drive.reset({at,yaw})
-    this.zones=Object.fromEntries(Object.values(mech.zones).map(z=>[z.name,{name:z.name,hp:z.hp*toughness,max:z.hp*toughness,vital:z.vital,lost:false}]))
+    this.zones=Object.fromEntries(Object.keys(mech.zones).map(name=>[name,this.whole(name)]))
     this.weapons=Object.fromEntries(Object.values(mech.weapons).map(w=>[w.id,{id:w.id,spec:w,phase:'ready',clock:0,left:0,turn:0,disabled:false,struck:null,last:null}]))
     this.stamp=-1
+    fit(this,support)
   }
+  // A zone without a scratch.
+  whole(name){
+    const {hp,vital}=this.mech.zones[name],max=hp*this.toughness
+    return {name,hp:max,max,vital,lost:false}
+  }
+  system(id){return this.support.find(s=>s.id===id)}
+  // The system that it could carry and left behind.
+  get spare(){return this.mech.support?.fits.find(id=>!this.system(id))??null}
+  rearm(){rearm(this)}
+  refit(from,to){fit(this,this.support.map(s=>s.id===from?to:s))}
   // Remaining health of the weakest vital zone, from 1 to 0.
   get health(){
     return this.alive?Math.min(...Object.values(this.zones).filter(z=>z.vital).map(z=>z.hp/z.max)):0
   }
   // The strongest slow that has not run out.
   get slow(){return this.slows.reduce((a,b)=>a&&a.factor<=b.factor?a:b,null)}
+  // Its stance, for pilots and the display, or null for a mech without one.
+  get braceState(){
+    const {stand}=this.drive,{spec}=stand
+    return spec&&{name:spec.name,kind:spec.kind,phase:stand.phase,clock:stand.clock,level:stand.eased,bite:stand.bite}
+  }
+  // What the stance does to 'cooldown', 'spread', 'windup', 'heat' or 'swap' right now. 1 is no change.
+  given(name){return this.drive.stand.given(name)}
+  // The kick in kN·s that the mech can take on its feet and right now. A gun's is spec.impulse.
+  get kick(){const {standing,limit}=this.drive.stand;return {standing,now:limit}}
+  // Ask for the stance for some seconds, as the pilot's button does.
+  askBrace(seconds){if(this.recoil)this.recoil.asked=Math.max(this.recoil.asked,seconds)}
+  // Why it cannot act or defend itself, and for how long, or null.
+  get open(){
+    const {drive}=this,{stand}=drive,left=this.recoil?.left||0
+    if(drive.fallen)return {why:'fallen',left:drive.fallen}
+    if(left)return {why:'thrown',left}
+    if(drive.staggered)return {why:'staggered',left:drive.staggered}
+    if(stand.phase==='out'&&stand.spec.speed===0)return {why:'rising',left:stand.clock}
+    if(this.venting)return {why:'vent',left:this.ventLeft||0}
+    return this.overheated?{why:'heat',left:Math.max(0,this.heat-40)/this.mech.cooling}:null
+  }
   // The hit volumes changed, or the joints moved within a tick.
   touch(){this.stamp=-1}
-  // Hit volumes in world space at this tick. Zones that broke off or were thrown are left out,
+  // Hit volumes in world space at this tick. Zones that broke off, were thrown or are not carried are left out,
   // and so are the guns that the hand does not hold.
   get volumes(){
     const {drive,mech}=this
     if(this.stamp===drive.tick)return this.cache
     this.stamp=drive.tick
     const heading=new Quaternion().setFromAxisAngle(UP,drive.yaw)
-    this.cache=mech.hit.filter(({zone})=>!this.away.has(zone)&&!this.stowed.has(zone)&&!(this.zones[zone].lost&&mech.zones[zone].sheds)).map(v=>v.shape==='box'
+    this.cache=mech.hit.filter(({zone})=>this.zones[zone]&&!this.away.has(zone)&&!this.stowed.has(zone)&&!(this.zones[zone].lost&&mech.zones[zone].sheds)).map(v=>v.shape==='box'
       ?{shape:'box',zone:v.zone,at:drive.locate(v.joint,v.at),half:v.half,turn:heading.clone().multiply(drive.joints[v.joint].q).multiply(new Quaternion(...v.turn))}
       :{shape:'capsule',zone:v.zone,a:drive.locate(v.joint,v.a),b:drive.locate(v.joint,v.b),r:v.r})
     const {middle}=this
@@ -46,7 +80,7 @@ export class Fighter{
   }
   // What the pilot asks for, within what the mech can do.
   obey(input){
-    if(!this.alive||this.stun>0){this.input=IDLE;return}
+    if(!this.alive||this.stun>0){this.input={...IDLE,brace:!!this.alive&&this.input.brace};return}
     const i={...IDLE,...input},axis=n=>Number.isFinite(n)?clamp(n,-1,1):0
     if(i.aim&&!i.aim.every(Number.isFinite))i.aim=null
     if(Object.values(this.weapons).some(w=>w.spec.kind==='slam'&&w.phase==='windup'))i.jump=false
