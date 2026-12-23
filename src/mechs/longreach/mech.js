@@ -19,7 +19,7 @@ const frame={hip:[1.08,6.9,-.18],knee:[1.36,4.25,1.1],ankle:[1.56,.86,-.2],waist
 // The feet turn out by this much. The toes hinge at the ball of the foot.
 const TOE=.2,BALL=[frame.ankle[0]+.66*Math.sin(TOE),.3,frame.ankle[2]+.66*Math.cos(TOE)]
 // The ground spade of the left leg runs this far down the shin, behind the heel, and swings out by this angle.
-const RUN=1.49,SWING=.24
+const RUN=1.57,SWING=.24
 // The hinge of the shoulder pocket, and the middle of the sole of the knee lock while the leg is straight.
 const POCKET=[-3.82,9.85,-.6],LOCK=[-1.42,frame.knee[1]-.9,frame.knee[2]+.87]
 
