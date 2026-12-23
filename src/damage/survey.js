@@ -77,19 +77,22 @@ function bonds(all,body){
   order.forEach((p,i)=>{for(let k=i+1;k<order.length&&order[k].box.min.y<p.box.max.y+TOUCH;k++)if(meets(p,order[k]))tie(p,order[k])})
   const frame=all.filter(p=>own.has(p.part)).sort((p,q)=>(q.layer==='bone')-(p.layer==='bone')||q.area-p.area),roots=frame.slice(0,3).map(p=>p.id)
   // Some pieces touch nothing even on a whole mech. The nearest piece that is held holds them.
-  for(let held=reach(links,roots);held.size<all.length;held=reach(links,roots)){
+  for(;;){
+    const held=reach(links,roots),out=all.filter(p=>!held[p.id])
+    if(!out.length)break
     let least=Infinity,pair=null
-    for(const p of all)if(!held.has(p.id))for(const id of held){
-      const d=p.centre.distanceToSquared(all[id].centre)
-      if(d<least){least=d;pair=[p,all[id]]}
+    for(const p of out)for(const q of all)if(held[q.id]){
+      const d=p.centre.distanceToSquared(q.centre)
+      if(d<least){least=d;pair=[p,q]}
     }
     tie(...pair)
   }
   return {links,roots}
 }
-// Every piece with a way to the roots that does not lead through `cut`.
-export function reach(links,roots,cut=()=>false){
-  const held=new Set(roots.filter(id=>!cut(id)))
-  for(const id of held)for(const next of links[id])if(!held.has(next)&&!cut(next))held.add(next)
+// Marks every piece with a way to the roots that does not lead through one with a mark in `cut`.
+export function reach(links,roots,cut=null){
+  const held=new Uint8Array(links.length),next=[]
+  for(const id of roots)if(!cut?.[id]&&!held[id]){held[id]=1;next.push(id)}
+  while(next.length)for(const id of links[next.pop()])if(!held[id]&&!cut?.[id]){held[id]=1;next.push(id)}
   return held
 }

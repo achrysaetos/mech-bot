@@ -57,7 +57,8 @@ uniform sampler3D billows;
 uniform vec4 bank,lampAt[${LAMPS}],holes[${HOLES}];
 uniform vec3 lampHue[${LAMPS}],ahead;
 uniform float erosion,thick,seed,age,steps;
-// Smoke at a point, 0 to 1. The billows grow with the bank, and later they drift and rise.
+// Smoke at a point: none at 0 and below, full from 1 up. The billows grow with the bank, and later they drift
+// and rise. fine is 0 for a rough answer from one look at the noise.
 float smoke(vec3 p,float fine){
   vec3 q=(p-bank.xyz)/bank.w;
   q.y*=q.y>0.?1.:.82;
@@ -65,15 +66,19 @@ float smoke(vec3 p,float fine){
   if(r>1.02||p.y<0.)return 0.;
   // A small cloud has all its billows already. They grow with it.
   vec3 s=q*max(bank.w,12.)*.036+vec3(seed,-age*.021,seed*1.7+age*.013);
-  float n=texture(billows,s).r;
-  float m=mix(.5,texture(billows,s*3.3+vec3(n*.12,-age*.05,0.)).g,fine);
-  float d=(1.-r)*2.7+(n-.54)*3.4+(m-.45)*1.15*fine-1.5*smoothstep(.62,1.,r)-erosion;
+  float n=texture(billows,s).r,d=(1.-r)*2.7+(n-.54)*3.4-1.5*smoothstep(.62,1.,r)-erosion;
+  // Most of the way through the rim is clear air, whatever the finer billows say.
+  if(fine>0.&&d>-.64)d+=(texture(billows,s*3.3+vec3(n*.12,-age*.05,0.)).g-.45)*1.15*fine;
+  return d;
+}
+// How much of it the blasts took away.
+float torn(vec3 p){
+  float gone=0.;
   for(int i=0;i<${HOLES};i++){
     if(holes[i].w<=0.)continue;
-    float k=length(p-holes[i].xyz)/holes[i].w;
-    d-=2.4*(1.-smoothstep(.35,1.15,k));
+    gone+=2.4*(1.-smoothstep(.35,1.15,length(p-holes[i].xyz)/holes[i].w));
   }
-  return clamp(d,0.,1.);
+  return gone;
 }
 void main(){
   vec3 ray=normalize(at-eyeAt),from=eyeAt;
@@ -82,26 +87,31 @@ void main(){
   if(root<=0.)discard;
   root=sqrt(root);
   float cosine=max(.05,dot(ray,ahead));
-  float t=max(.3,(-b-root)*bank.w),end=min((-b+root)*bank.w,solidDepth(gl_FragCoord.xy*pixel)/cosine);
+  float solid=solidDepth(gl_FragCoord.xy*pixel)/cosine,t=max(.3,(-b-root)*bank.w),end=min((-b+root)*bank.w,solid);
   if(ray.y<0.)end=min(end,-from.y/ray.y);
   if(end<=t)discard;
   // Short strides through the thin rim, where each of them would show.
   float stride=max(bank.w*.9,end-t)/steps;
   float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy+turnBy,vec2(.06711056,.00583715))));
-  t+=stride*dither;
+  float past=t;t+=stride*dither;
   float cosSun=dot(ray,keyDir),through=1.;
   // Smoke throws light mostly forward: a bright rim against the light, and an even face in front of it.
   float phase=.62+.38*cosSun*cosSun+1.5*pow(max(cosSun,0.),9.);
   vec3 sum=vec3(0.);
-  for(float i=0.;i<steps;i++){
-    if(t>=end||through<.02)break;
+  float was=0.;
+  for(float i=0.;i<=steps;i++){
+    // The last stride ends where the ray does, so that a machine in the smoke is covered evenly.
+    t=min(t,end);
     vec3 p=from+ray*t;
-    float d=smoke(p,1.)*parted(p)*smoothstep(.5,5.,t);
-    if(d>.004){
+    float d=clamp(smoke(p,1.)-torn(p),0.,1.)*parted(p)*smoothstep(.5,5.,t);
+    // The mean of the two ends of a stride keeps the rim free of grain.
+    float mean=(was+d)*.5;was=d;
+    if(mean>.004){
+      p-=ray*(t-past)*.5;
       vec3 q=(p-bank.xyz)/bank.w;
       float g=dot(q,keyDir),deep=max(0.,-g+sqrt(max(0.,g*g-dot(q,q)+1.)))*bank.w;
       // How much smoke lies between here and the light: the billow in front, and the bank behind it.
-      float lee=smoke(p+keyDir*1.3,1.)+smoke(p+keyDir*3.4,0.)*1.6;
+      float lee=clamp(smoke(p+keyDir*1.3,1.),0.,1.)+clamp(smoke(p+keyDir*3.4,0.),0.,1.)*1.6;
       float sun=exp(-deep*.085-lee*1.25)+.16*exp(-deep*.03-lee*.3);
       // Hollows between the billows see less of the sky.
       float open=exp(-1.5*d)*.75+.25;
@@ -115,24 +125,33 @@ void main(){
         float far2=dot(l,l);
         light+=lampHue[j]*exp(-sqrt(far2)*(j<2?.3:.13))/(far2+lampAt[j].w);
       }
-      float a=1.-exp(-d*thick*stride);
+      float a=1.-exp(-mean*thick*(t-past));
       sum+=light*a*through;through*=1.-a;
     }
-    t+=stride;
+    if(t>=end||through<.03)break;
+    // The less there is left to see, the longer the strides.
+    past=t;t+=stride*(2.-through);
+  }
+  // A machine that glows stands as a dark shape before the smoke that it lights.
+  vec3 hit=from+ray*end;
+  for(int j=0;j<2;j++){
+    if(lampAt[j].w<=0.||solid>end)continue;
+    vec3 l=lampAt[j].xyz-hit;
+    sum*=1.-.3*min(1.,lampHue[j].r*.02)*smoothstep(6.8,4.6,length(l.xz))*smoothstep(-9.,-7.5,l.y)*smoothstep(.1,.9,hit.y);
   }
   float cover=1.-through;
   if(cover<.004)discard;
-  vec3 mean=from+ray*min(t,end);
-  gl_FragColor=vec4(hazed(sum/cover,mean)*cover,cover);
+  vec3 back=from+ray*min(t,end);
+  gl_FragColor=vec4(hazed(sum/cover,back)*cover,cover);
 }`
 
-export function smokescreen({root,software}){
+export function smokescreen({root}){
   const group=new T.Group(),box=new T.SphereGeometry(1.06,20,14),banks=[],spare=[],ahead=new T.Vector3()
   const lamps=Array.from({length:LAMPS},()=>({at:new T.Vector4(),hue:new T.Vector3()}))
   const holes=[],{bankAt,bankIs,bankCount,aisle}=world
   root.add(group)
   const shared={
-    billows:{value:noise()},ahead:{value:ahead},steps:{value:software?14:20},
+    billows:{value:noise()},ahead:{value:ahead},steps:{value:14},
     lampAt:{value:lamps.map(l=>l.at)},lampHue:{value:lamps.map(l=>l.hue)},holes:{value:Array.from({length:HOLES},()=>new T.Vector4())}
   }
   function make(){
@@ -202,11 +221,11 @@ export function smokescreen({root,software}){
         it.mesh.position.set(u.bank.value.x,u.bank.value.y,u.bank.value.z);it.mesh.scale.setScalar(size);it.mesh.visible=true
       }
     },
-    // `detail` is that of pipeline.quality.
-    face(camera,detail=1){
+    // `steps` is how many strides the shader takes through a bank.
+    face(camera,steps=14){
       if(!fresh&&spare.includes(first))first.mesh.visible=false
       fresh=false
-      shared.steps.value=software||!detail?14:20;camera.getWorldDirection(ahead)
+      shared.steps.value=steps;camera.getWorldDirection(ahead)
       banks.forEach(b=>b.mesh.renderOrder=7-min(.9,b.mesh.position.distanceTo(camera.position)*.002))
       const seen=banks.filter(b=>b.mesh.visible).slice(-BANKS)
       seen.forEach(({material:{uniforms:u}},i)=>{u.bank.value.toArray(bankAt.value,i*4);bankIs.value[i*2]=u.thick.value;bankIs.value[i*2+1]=u.erosion.value})

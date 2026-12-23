@@ -5,7 +5,7 @@ import {order, recipes} from '../src/sound/bake.js'
 import {Score} from '../src/sound/score.js'
 import {Match} from '../src/arena/match.js'
 import {sky} from '../src/arena/place/weather.js'
-import {loadMech} from './mechs.mjs'
+import {loadMech, mechIds} from './mechs.mjs'
 
 const broken=[];console.error=(...x)=>broken.push(x.map(String).join(' '))
 const calm=()=>({noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}})
@@ -21,21 +21,26 @@ function desk(stock,match){
 }
 const eye={camera:new T.PerspectiveCamera(),pace:1,watch:0}
 
-async function duel(names,{seed=7,seconds,hurt=false}){
+// `stun` hits everybody who has wound up a gun for a quarter of a second, every other time. `hurt` leaves the first mech
+// a fifth of its core, in a round that is over after ten seconds. So no test hangs on how one fight happens to go.
+async function duel(names,{seed=7,seconds,hurt=false,stun=false}){
   const mechs=await Promise.all(names.map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed})
   if(hurt)Object.defineProperty(match,'player',{get:()=>0})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),events=[],dropped=[],wound=new Map()
+  let charges=0
   score.reset(match)
   while(match.phase!=='over'&&match.battle.time<seconds&&!(hurt&&match.phase==='fight'&&match.round===2)){
     for(let i=0;i<2;i++){
       for(const e of match.step()){
         score.event(e);events.push(e)
-        if(e.type==='charge')wound.set(e.who+e.weapon,e)
+        if(e.type==='charge')wound.set(e.who+e.weapon,{...e,stop:stun&&++charges%2&&e.windup>.3})
         if(e.type==='fire')wound.delete(e.who+e.weapon)
       }
+      for(const e of wound.values())if(e.stop&&match.battle.time-e.time>.25)match.battle.fighters[e.who].stun=.2
       for(const [key,e] of wound)if(match.battle.fighters[e.who].weapons[e.weapon]?.phase!=='windup'){dropped.push(e);wound.delete(key)}
       const f=match.battle.fighters[0],core=hurt&&f.alive&&Object.values(f.zones).find(z=>z.vital)
       if(core)core.hp=core.max*.2
+      if(hurt&&match.phase==='fight'&&match.round===1&&match.battle.time>10)match.clock=Math.min(match.clock,1)
     }
     score.update(1/60,match,1/60)
   }
@@ -48,11 +53,11 @@ assert.ok(named(first.played,'hit.sear').length,'beams never burn what they stri
 assert.deepEqual(named(first.played,'place.count').filter(v=>v.phase==='ready').map(v=>Math.ceil(v.clock-1e-6)),[3,2,1],'the opening countdown')
 assert.ok(first.events.some(e=>e.type==='impact'&&e.material==='steel'),'no shot tells that it met steel')
 
-const second=await duel(['longreach','thunderhead'],{seconds:100})
-assert.ok(second.dropped.length,'this duel has no charge that is stopped, choose another')
+const second=await duel(['longreach','thunderhead'],{seconds:50,stun:true})
+assert.ok(second.dropped.length>2,'nobody winds up a gun')
 assert.equal(named(second.cuts,'gun.').length,second.dropped.length,'charges that are stopped go on, or others are cut')
 
-const third=await duel(['kestrel','thunderhead'],{seconds:140,hurt:true}),alarms=named(third.played,'pit.core').map(v=>v.phase)
+const third=await duel(['kestrel','thunderhead'],{seconds:60,hurt:true}),alarms=named(third.played,'pit.core').map(v=>v.phase)
 assert.ok(alarms.includes('fight')&&!alarms.includes('break'),'the core alarm belongs to the fight, not to the break')
 assert.ok(third.played.some(v=>v.phase==='break'),'this duel never gets to a break')
 assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it counts down after the bell')
@@ -62,7 +67,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
   const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),quiet=[]
   score.reset(match)
-  const stages={entrance:['dark','arrive','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
+  const stages={entrance:['dark','arrive','gate','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
   for(const scene in stages)for(const stage of stages[scene]){
     const before=mixer.played.length
     score.event({type:'scene',scene,stage,who:0,at:[0,0,0],time:0});score.update(1/60,match,1/60)
@@ -70,6 +75,12 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
     if(!/end|fatal|aim|fire|grip|start/.test(stage))assert.ok(mixer.played.length>before,scene+' '+stage+' is silent')
   }
   assert.deepEqual(quiet,['kneel','aim','fire'])
+}
+
+// The first visit to the garage has no fight to take sounds from.
+{
+  const all=recipes(order([]))
+  for(const id of mechIds())for(const what of ['step','creak','wake','dead'])assert.ok(all[id+'.'+what],`no ${id}.${what} in the garage`)
 }
 
 // Every strike over the sea is one thunder, at any frame rate and in slow motion.
