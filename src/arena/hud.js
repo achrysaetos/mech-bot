@@ -4,6 +4,7 @@
 import {Matrix4} from 'three'
 import {css} from './style.js'
 import {cockpit} from './cockpit.js'
+import {coreLevel, coreWord} from './condition.js'
 import {el, icon, button, paint, short, verdict, chooser, results, SIDES} from './card.js'
 
 const {min,max,abs,round,exp}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
@@ -14,16 +15,6 @@ const put=(node,text)=>{if(node.seen!==text)node.textContent=node.seen=text}
 const VIEW={high:'Camera from above',shoulder:'Camera at the shoulder'}
 const flag=(node,name,on)=>{if(node.classList.contains('ar-'+name)!==on)node.classList.toggle('ar-'+name,on)}
 
-// A level from 0 to 1. The page is touched only when the bar moves by a visible amount.
-function bar(cls=''){
-  const fill=el('b'),node=el('i.ar-bar'+cls,{},fill)
-  let at=-1,tone
-  return {node,set(value,name){
-    const next=round(value*240)/240
-    if(next!==at)fill.style.transform=`scaleX(${at=next})`
-    if(name!==tone)node.dataset.tone=tone=name
-  }}
-}
 // How high the mech reaches right now, so that its tag sits on what is left of it.
 function crown({volumes}){
   let top=0
@@ -34,7 +25,8 @@ function crown({volumes}){
   }
   return top
 }
-const grade=health=>health>.5?'good':health>.25?'fair':'poor'
+// How a mech is doing, for those who watch: nothing while its core holds.
+const doing=f=>f.alive&&coreLevel(f)?coreWord(f):''
 
 export function hud({mechs,stills,actions}){
   let match=null,shown=false,clean=false,paused=false,held=false,watch=null,last=null,resume=false
@@ -104,9 +96,8 @@ export function hud({mechs,stills,actions}){
     if(act){e.preventDefault();e.stopImmediatePropagation();act()}
   },true)
 
-  // Sides have fixed colours. In a brawl the colour of a bar is the health of the fighter.
+  // Sides have fixed colours.
   const toneOf=f=>f&&match.mode!=='brawl'?'ab'[sides.indexOf(f.team)]:'good'
-  const tint=f=>match.mode==='brawl'?grade(f.health):toneOf(f)
 
   function reset(next){
     match=next
@@ -117,9 +108,9 @@ export function hud({mechs,stills,actions}){
     root.dataset.mode=mode
     flag(root,'playing',match.player>=0);flag(root,'over',false)
     seats=fighters.map(f=>{
-      const life=bar(),kos=el('span.ar-kos'),row=el('button.ar-row',{type:'button',title:'Follow '+full[f.id],onclick:()=>track(f.id),ariaPressed:'false'},
-        el('b.ar-mark',{},f.mech.mark),el('span.ar-name',{},brief[f.id]),kos,life.node)
-      const line=bar(),hot=icon('heat'),dazed=icon('stun'),tag=el('div.ar-tag',{},el('div',{},el('span',{},brief[f.id]),line.node,el('em',{},hot,dazed)))
+      const life=el('span.ar-state'),kos=el('span.ar-kos'),row=el('button.ar-row',{type:'button',title:'Follow '+full[f.id],onclick:()=>track(f.id),ariaPressed:'false'},
+        el('b.ar-mark',{},f.mech.mark),el('span.ar-name',{},brief[f.id]),life,kos)
+      const line=el('span.ar-state'),hot=icon('heat'),dazed=icon('stun'),tag=el('div.ar-tag',{},el('div',{},el('span',{},brief[f.id]),line,el('em',{},hot,dazed)))
       row.style.setProperty('--paint',paint(f.mech))
       if(mode!=='brawl')row.dataset.side=tag.dataset.side=toneOf(f)
       hot.classList.add('ar-hot');dazed.classList.add('ar-dazed')
@@ -196,7 +187,7 @@ export function hud({mechs,stills,actions}){
   function standings(now){
     const {tally,mode}=match
     for(const s of seats){
-      s.life.set(s.f.health,tint(s.f))
+      put(s.life,doing(s.f))
       const {downs}=tally[s.f.id]
       put(s.kos,downs?String(downs):'')
       flag(s.row,'dead',!s.f.alive)
@@ -275,7 +266,7 @@ export function hud({mechs,stills,actions}){
       s.on=on
       if(!on)continue
       s.tag.style.transform=`translate3d(${s.px.toFixed(1)}px,${(s.py-s.lift).toFixed(1)}px,0) scale(${s.scale.toFixed(2)})`
-      s.line.set(s.f.health,tint(s.f))
+      put(s.line,doing(s.f))
       flag(s.tag,'hot',s.f.overheated);flag(s.tag,'dazed',s.f.stun>0);flag(s.tag,'watched',s.f.id===watch)
     }
   }

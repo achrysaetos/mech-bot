@@ -137,6 +137,24 @@ Holding every button must lose to a veteran pilot, and careful play must beat bo
 
 Scenery that comes between the eye and the player's mech dissolves, and in the raised view everything in front of the mech above 5.5 m. A material that draws scenery takes part with `peep` and `peepGLSL` from [render/peep.js](../render/peep.js).
 
+## How damage is shown
+
+No screen has a bar or a number for the health of a mech. It is read off the machine, as on the arena floor.
+
+- **Own mech.** The figure in the corner is a cutaway of this very mech. `keep()` in [cutaway.js](cutaway.js) gets its triangles while it is built, and the drawing has its real plates and its real frame. The light skin is the armour. Front plates crack and get darker, side and top plates get thinner, and a plate that breaks falls off and leaves the frame open. The signs are the machinery, where it sits in the mech: a bearing for a joint, a muzzle for a barrel, rounds for a loader, a ring for the reactor, fins for the radiator, a nozzle, a wheel for the balance and a lens. A sign appears when its piece is worn, and it breaks as the piece does, so that it can be read without its colour. The figure moves as the mech does.
+- **Words.** At most three lines name what is wrong, each with a line to its part. A new one comes first for five seconds, then the worst.
+- **Core.** It holds, is cracked, breached or going. From breached on, a lamp lights the lower edge of the picture. The instruments swing with a hit, go out when the reactor stutters, and worn sensors send noise from the sides.
+- **Rival.** Under its name stands what its gunner would call out: what just broke, or else the worst that can be seen from outside. What is only worn does not show from outside, so it is not told.
+
+Every word comes from the tables in [condition.js](condition.js). `condition(f,zone)` gives a short text for one part, or "" while it is whole. `faults(f)` gives all that is wrong, the worst first, `broken(f)` a list for a result, and `news(e,f)` the line for an event. A new kind of machinery in [mech/works.js](../mech/works.js) needs a row in `WORKS` there and a sign in `SIGNS`.
+
+A limb is drawn again only when a step of its damage can be seen, and the figure at most 24 times a second.
+
+```sh
+node tools/condition-test.mjs          # the words
+node tools/display-lab.mjs script.mjs  # the display without the arena, for pictures of any damage, see the file
+```
+
 ## Balancing
 
 ```sh
@@ -193,5 +211,7 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
 | [sight.js](sight.js), [overview.js](overview.js), [shoulder.js](shoulder.js) | What the player looks and aims at, from the shoulder and from above, and where the eye is |
 | [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
-| [cockpit.js](cockpit.js) | The instruments at the edges: clock, cores, both mechs as figures, guns, support, stance, swaps, and what the rival says |
+| [cockpit.js](cockpit.js) | The instruments at the edges: clock, the own mech with what is wrong with it, the rival as its gunner sees it, guns, support, stance, swaps, and what the rival says |
+| [cutaway.js](cutaway.js) | The drawing of the own mech: its armour, its frame and its machinery |
+| [condition.js](condition.js) | Damage in words, for every screen |
 | [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | Standings and tags for those who watch, big calls, menu buttons, dialogs and their style |

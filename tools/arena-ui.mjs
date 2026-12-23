@@ -44,7 +44,9 @@ try{
   assert.ok(await page.evaluate(i=>arena.match.tally[i].fired,me)>0,'J does not fire')
   // The display follows the fight: a broken arm, an open rack in reach, and the swap.
   const shown=q=>page.evaluate(q=>{const n=document.querySelector(q);return !!n&&n.checkVisibility({visibilityProperty:true})},q),words=q=>page.textContent(q)
-  assert.ok(await shown('.dk-guns')&&await shown('.dk-own')&&await shown('.dk-rival'))
+  assert.ok(await shown('.dk-guns')&&await shown('.dk-own canvas'))
+  // No bar and no number says how a mech is doing. The core has a word.
+  assert.match(await words('.dk-hull'),/^Core (holds|cracked)$/);assert.ok(!/%|\d(?!.* s$)/.test(await words('.dk-foe .dk-state'))&&!await page.$('.dk-top .bar,.dk-core'))
   assert.ok(!await shown('#arenaPad')&&!await shown('.ar-toggle')||(await state()).paused,'buttons for a finger show to a mouse')
   const gun=await page.evaluate(()=>{
     const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
@@ -54,7 +56,12 @@ try{
     return guns[fresh].name.toLowerCase()
   })
   await run(.1);await page.evaluate(()=>arena.match.battle.racks.forEach(r=>r.left=.01));await run(.2)
-  assert.equal(await page.evaluate(()=>document.querySelector('.dk-rival [data-zone="'+broken+'"]').dataset.level),'lost')
+  assert.match(await words('.dk-foe .dk-state'),/arm (gone|is dead)/,'the gunner does not see that the arm is lost')
+  // What is wrong with the own mech stands beside its figure: three lines at most, the worst among them, and none once it is mended.
+  const faults=()=>page.$$eval('.dk-faults p',list=>list.map(p=>[p.textContent,+p.dataset.stage])),own=works=>page.evaluate(([i,works])=>arena.match.battle.fighters[i].wound(works),[me,works])
+  await own({'knee.R':.6,cooling:1,'barrel.guns':.7,'hip.L':.3,'ankle.L':.2});await run(.4)
+  assert.deepEqual((await faults()).map(f=>f[0]).sort(),['Radiator dead','Right knee slipping','Twin guns barrel bent, shoots left']);await snap('hurt')
+  await own({'knee.R':0,cooling:0,'barrel.guns':0,'hip.L':0,'ankle.L':0});await run(.4);assert.deepEqual(await faults(),[])
   assert.ok((await words('.dk-ask')).includes('Take the '+gun),'the rack in reach is not offered')
   await page.keyboard.down('g');await run(.4);await page.keyboard.up('g');assert.match(await words('.dk-ask'),/Reaching|Locking|away/)
   await run(2.6);assert.ok((await words('.dk-guns')).toLowerCase().includes(gun),'the new gun is not in the list')
@@ -69,7 +76,8 @@ try{
   await page.setViewportSize({width:1280,height:720})
   // The view from above: Q and E turn it, the mouse moves only the crosshair, and V goes down to the shoulder.
   const look=()=>page.evaluate(()=>{const {sight:s,view}=arena.hands;return {view,yaw:s.yaw,x:s.x,y:s.y,up:s.eye.y}})
-  await page.mouse.move(400,300);await run(.2);const rest=await look();assert.equal(rest.view,'high')
+  // The first move comes off the enemy that held the crosshair, the second one is free.
+  for(const x of [900,400]){await page.mouse.move(x,300);await run(.2)}const rest=await look();assert.equal(rest.view,'high')
   await page.mouse.move(900,250,{steps:6});await run(.1);const aside=await look()
   assert.ok(aside.x>rest.x+200,'the crosshair does not follow the mouse');assert.ok(Math.abs(aside.yaw-rest.yaw)<1e-6,'the mouse turns the view from above')
   await page.keyboard.down('q');await run(.5);await page.keyboard.up('q');await run(.4);const turned=await look()
@@ -87,17 +95,19 @@ try{
   await page.keyboard.press('Escape');await hold()
   // The rival falls. The sound button comes back, and the list of guns makes room for it.
   await page.evaluate(i=>{const {battle}=arena.match,f=battle.fighters[1-i];battle.damage(battle.fighters[i],f,Object.values(f.zones).find(z=>z.vital).name,1e6,'test',f.centre,f.centre.set(0,0,1))},me);await run(.2)
-  // All in one look, because the result comes up a few seconds later and hides both.
+  // All in one look, and the fight stands still again in the same moment, because the result comes up a few seconds later and hides both.
   await page.evaluate(()=>arena.suspend(false));await page.waitForFunction(()=>{
     const guns=document.querySelector('#arenaHud:not(.ar-halted):not(.ar-playing) .dk-guns'),sound=document.querySelector('#sound button')
-    return guns?.checkVisibility({visibilityProperty:true})&&sound.checkVisibility({visibilityProperty:true})&&guns.getBoundingClientRect().bottom<=sound.getBoundingClientRect().top
-  },null,{timeout:60000}).catch(()=>assert.fail('the sound button is gone, or covers a gun'));await hold()
+    const good=guns?.checkVisibility({visibilityProperty:true})&&sound.checkVisibility({visibilityProperty:true})&&guns.getBoundingClientRect().bottom<=sound.getBoundingClientRect().top
+    if(good)arena.suspend(true)
+    return good
+  },null,{timeout:60000}).catch(()=>assert.fail('the sound button is gone, or covers a gun'))
   // Two of the same mech, seen from one side and the other, and a crew that puts another support system on.
   await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
   await page.evaluate(()=>{for(const f of arena.match.battle.fighters)f.refit(f.support[0].id,f.spare)});await run(.1)
-  assert.match(await words('.dk-own'),/Bricks/);assert.match(await words('.dk-rival'),/Bricks/)
-  await page.click('.ar-leave');await page.waitForSelector('body.inGarage')
+  assert.match(await words('.dk-own'),/Bricks/)
+  await page.click('.ar-leave');await page.waitForSelector('body.inGarage',{timeout:120000})
   assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('.gm-title'),'the way out of a fight does not lead to the garage')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
   console.log('Arena mode, dialogs, controls, phone screens, offline requests and console checked')

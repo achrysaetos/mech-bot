@@ -17,11 +17,7 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 [data-side=a],[data-tone=a]{--side:var(--ice)}
 [data-side=b],[data-tone=b]{--side:var(--accent)}
 .ar-bar{display:block;position:relative;height:5px;background:var(--dim);overflow:hidden}
-.ar-bar b{position:absolute;inset:0;transform-origin:left;background:var(--fill,var(--ice))}
-.ar-bar[data-tone=a],.ar-bar[data-tone=b]{--fill:var(--side)}
-.ar-bar[data-tone=fair]{--fill:var(--ochre)}
-.ar-bar[data-tone=poor],.ar-bar[data-tone=over]{--fill:var(--red)}
-.ar-bar[data-tone=warm]{--fill:var(--ochre)}
+.ar-bar b{position:absolute;inset:0;transform-origin:left;background:var(--fill)}
 
 /* Everything over the fight is flat ink straight on the picture, as in src/ui/look.js. */
 .ar-rack{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:2px;z-index:3;transition:opacity .16s}
@@ -46,15 +42,14 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
 #arenaHud .ar-row,.ar-side{position:absolute;left:0;top:0;width:100%;transform:translateY(calc(var(--i,0)*var(--pitch)));transition:transform .5s cubic-bezier(.3,.8,.2,1),opacity .3s}
 #arenaHud .ar-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;align-items:center;gap:6px;height:calc(var(--pitch) - 3px);padding:0 0 5px;text-align:left;font:500 17px/1 "Barlow Condensed",Arial Narrow,sans-serif;background:none;clip-path:none;text-shadow:0 0 2px #07090a,0 1px 4px #07090a}
 .ar-row .ar-mark{font:500 15px/1 "Barlow Condensed",Arial Narrow,sans-serif;letter-spacing:0;color:#ece8ddb3}
-.ar-row .ar-bar{position:absolute;left:0;right:0;bottom:2px;height:3px;background:#ece8dd3d}
-.ar-row .ar-bar b{background:var(--side,#ece8dd)}
+.ar-state{font-weight:500;color:#ece8ddb3}
+.ar-row .ar-state{font-size:15px}
 .ar-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
 .ar-kos{font:600 15px/1 "Barlow Condensed",Arial Narrow,sans-serif;font-variant-numeric:tabular-nums;color:#ff5b3a}
 #arenaHud .ar-row[aria-pressed=true]{color:#f0a63c}
 .ar-row[aria-pressed=true] .ar-mark{color:inherit}
 #arenaHud .ar-row.ar-dead{opacity:.45}
 .ar-row.ar-dead .ar-name{text-decoration:line-through}
-.ar-row.ar-dead .ar-bar{display:none}
 .ar-side{display:flex;align-items:center;justify-content:space-between;height:calc(var(--pitch)*.85);color:var(--side);font:600 17px/1 "Barlow Condensed",Arial Narrow,sans-serif;text-transform:uppercase;letter-spacing:.04em;text-shadow:0 1px 4px #07090a}
 .ar-side span:last-child{color:#ece8ddb3;font-weight:500;text-transform:none;letter-spacing:0}
 [data-mode=duel] .ar-table{display:none}
@@ -65,16 +60,13 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
 .ar-tags{position:absolute;inset:0;contain:strict}
 .ar-tag{position:absolute;left:0;top:0;width:0;height:0;will-change:transform;opacity:0;transition:opacity .18s}
 .ar-tag>div{position:absolute;left:0;bottom:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;min-width:58px;font:600 16px/1.1 "Barlow Condensed",Arial Narrow,sans-serif;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 3px #07090a,0 1px 3px #07090a}
-.ar-tag .ar-bar{width:58px;height:3px;background:#07090a99;outline:1px solid #07090a99}
-.ar-tag .ar-bar b{background:#ece8dd}
-.ar-tag[data-side=a] .ar-bar b{background:#f0a63c}.ar-tag[data-side=b] .ar-bar b{background:#ff5b3a}
+.ar-tag .ar-state{font-size:15px;text-transform:none;letter-spacing:0}.ar-tag .ar-state:empty{display:none}
 .ar-tag em{position:absolute;left:100%;bottom:3px;display:flex}
 .ar-tag em svg{display:none;width:15px;height:15px;stroke-width:2.4;filter:drop-shadow(0 0 2px #07090a)}
 .ar-tag .ar-hot{color:#ff5b3a}
 .ar-tag.ar-hot .ar-hot,.ar-tag.ar-dazed .ar-dazed{display:block}
 .ar-tag.ar-watched span{color:#f0a63c}
 
-.ar-figure{width:100%;height:100%;overflow:visible}
 .ar-title{display:flex;align-items:center;gap:9px;min-width:0}
 .ar-title strong{font:italic 700 19px/1.1 var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ar-title .ar-mark{font-size:25px;color:var(--side,var(--accent))}
