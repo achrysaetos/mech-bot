@@ -110,11 +110,12 @@ export class Hull{
     const mark={part:this.index[part],at:at.toArray(),normal:normal.toArray(),dir:along.toArray(),seed:Math.random(),born:this.clock,kind,
       r:clamp(size*(beam?1.15:burst?1.25:graze?.8:1)*(.8+.45*Math.random()),.13,1.15),stretch:graze?4.2:beam?1:1+1.1*(1-slant),heat:beam?1:graze?.5:heavy?.9:.55,
       wide:burst?1.1+size*2.6:.35+size*1.7,soot:burst?.5:beam?.34:.1+min(.3,damage*.006),strip:burst?.3:.16+min(.3,damage*.008)}
-    scars.add(mark)
-    const plate=plates[this.facts.pieces[piece].plate??-1]
-    if(!plate||plate.stage>=GONE)return this.facts.pieces[piece].layer==='bone'
+    const own=this.facts.pieces[piece],plate=plates[own.plate??-1]
+    if(!plate||plate.stage>=GONE){scars.add(mark);return own.layer==='bone'}
     plate.load+=damage/health;plate.since+=damage
-    this.stress(plate,{at,normal,dir,damage,burst,beam,heat:beam||burst})
+    // Metal that really gives way needs no painted hole.
+    if(this.stress(plate,{at,normal,dir,damage,burst,beam,heat:beam||burst}))mark.mark=false
+    scars.add(mark)
     return false
   }
   // What the plate does under its load.
@@ -122,13 +123,13 @@ export class Hull{
     const worn=plate.load/plate.strength
     if(worn>=1&&plate.thin&&plate.stage<GONE){
       // A plate that is held by its last bolts swings for a while, if a bone is left for it.
-      if(plate.stage<LOOSE&&worn<1.7&&plate.area>.8&&Math.random()<.45&&this.sag(plate,blow))return
+      if(plate.stage<LOOSE&&worn<1.7&&plate.area>.8&&Math.random()<.45&&this.sag(plate,blow))return false
       this.tear(plate,blow)
-      return
+      return false
     }
-    if(plate.stage>=LOOSE||plate.since<BITE*(plate.stage+.7)&&blow.damage<BITE)return
+    if(plate.stage>=LOOSE||plate.since<BITE*(plate.stage+.7)&&blow.damage<BITE)return false
     plate.since=0
-    this.bite(plate,blow,worn)
+    return this.bite(plate,blow,worn)
   }
   // Dent it, or go through it.
   bite(plate,{at,normal,damage,beam,burst},worn){
@@ -150,13 +151,14 @@ export class Hull{
       rings=[{r:r*1.55,h:0},{r:r*1.14,h:-.03,jag:.12},{r:r*.95,h:.045,jag:.16,out:.03,wild:1.5},{r:r*.7,h:-.62*depth,jag:.24},{r:r*.36,h:-depth,jag:.35}]
     }
     const recipe={plate:plate.id,at:at.toArray(),normal:normal.toArray(),rings,open,reach:plate.thin?.6:max(.5,rings.at(-1).h*-2.4),seed:floor(Math.random()*2**31)}
-    if(!this.carve(recipe))return
+    if(!this.carve(recipe))return false
     this.log.push(recipe)
     plate.stage=min(HOLED,plate.stage+1+(open&&plate.stage===WHOLE?1:0))
     const deep=!plate.thin||open
     this.scars.add({part:this.index[plate.part],at:at.toArray(),normal:normal.toArray(),dir:[0,0,0],seed:Math.random(),born:this.clock,kind:deep?TEAR:DENT,
       r:deep?r*1.35:r,stretch:1,heat:beam||burst?1:.55,wide:r*2.4,soot:deep?.4:.12,strip:deep?.45:.3})
     if(deep&&Math.random()<.5)this.leak(plate.part,at,normal,Math.random()<.35?'spark':'smoke',.5*power)
+    return true
   }
   carve({plate,at,normal,rings,open,reach,seed}){
     const p=this.plates[plate],ids=p.pieces.filter(id=>!this.skin.owned[id].gone)

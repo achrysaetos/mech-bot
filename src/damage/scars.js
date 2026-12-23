@@ -129,7 +129,8 @@ uniform vec3 scarLow,scarSpan;
 uniform float scarClock;
 vec4 scarGrain(sampler2D e,vec3 p,vec3 n){
   vec3 w=pow(abs(n),vec3(5.));w/=dot(w,vec3(1.))+1e-4;
-  return texture2D(e,p.zy)*w.x+texture2D(e,p.xz)*w.y+texture2D(e,p.xy)*w.z;
+  // A little blurred: paint comes off in flakes and not in dust.
+  return texture2D(e,p.zy,1.6)*w.x+texture2D(e,p.xz,1.6)*w.y+texture2D(e,p.xy,1.6)*w.z;
 }
 void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout vec3 lip,inout vec3 ember,vec3 p,vec3 n,float cavity,sampler2D enamel){
   vec4 field=texture(scarField,(p-scarLow)/scarSpan);
@@ -140,7 +141,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   // How far a point is into the bare steel, the primer, a hole and the soot.
   float peel=field.g*1.5-.62-big*.75-fine*.42;
   float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.17,-.1,peel),hole=0.,burnt=0.,soot=field.r*(1.05+big*.8+fine*.35),fresh=0.;
-  lip+=(small.yzw-vec3(.5,.5,0.))*.16*bare;
+  lip+=(small.yzw-vec3(.5,.5,0.))*.3*bare;
   for(int i=0;i<4;i++){
     int id=int(near[i]);
     if(id==0)continue;
@@ -161,10 +162,10 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
     float turn=atan(dot(way,up),dot(way,side)),seed=more.y*6.2832;
     float star=sin(turn*5.+seed)*.09+sin(turn*9.-seed*3.)*.07+sin(turn*17.+seed*7.)*.05;
     float l=raw*(1.+star+big*.22+fine*.3),kind=face.w;
-    float age=max(0.,scarClock-more.z),heat=more.w*exp(-age*.55);
+    float age=max(0.,scarClock-more.z),heat=more.w*exp(-age*(1.9-more.w));
     if(kind<1.5){
       // A shot that bit into the plate: a dark hole, a bright lip round it, and paint blown off.
-      float bite=kind<.5?.34:.4;
+      float bite=min(kind<.5?.34:.4,.17/r);
       hole=max(hole,1.-smoothstep(bite-.07,bite+.03,l));
       float rim=smoothstep(bite-.1,bite,l)*(1.-smoothstep(bite+.08,bite+.26,l));
       fresh=max(fresh,rim);
@@ -173,7 +174,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       bare=max(bare,scratch*.8);
       lip+=way*(-1.5*(1.-smoothstep(bite-.12,bite+.04,l))*smoothstep(.02,.14,l)+1.05*rim);
       soot=max(soot,(kind<.5?.45:.75)*exp(-raw*raw*1.7)*(.8+fine));
-      ember+=heat*(1.-smoothstep(bite-.05,bite+.12,l))*vec3(9.,2.1,.35);
+      ember+=heat*heat*(1.-smoothstep(bite-.12,bite+.04,l))*vec3(3.4,.62,.06);
     }else if(kind<2.5){
       // A beam: slag in the middle, a swollen rim, and paint boiled away to a brown edge.
       float slag=1.-smoothstep(.34,.46,l),rim=smoothstep(.3,.42,l)*(1.-smoothstep(.5,.66,l));
@@ -182,22 +183,22 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       bare=max(bare,rim);primer=max(primer,1.-smoothstep(.86,.98,l));
       lip+=way*(1.3*rim-1.1*slag*smoothstep(.02,.2,l))+(small.yzw-vec3(.5,.5,0.))*slag*.7;
       soot=max(soot,.85*exp(-raw*raw*1.1));
-      ember+=heat*(slag+.5*rim)*mix(vec3(6.,.9,.1),vec3(22.,8.,2.2),clamp(heat,0.,1.)*slag);
+      ember+=heat*heat*(slag+.35*rim)*mix(vec3(2.4,.3,.02),vec3(7.,2.2,.45),clamp(heat,0.,1.)*slag)*(.7+fine);
     }else if(kind<3.5){
       // Round a hole that is really there: torn, twisted steel.
       bare=max(bare,1.-smoothstep(.86,.95,l));primer=max(primer,1.-smoothstep(1.02,1.12,l));
       fresh=max(fresh,(1.-smoothstep(.5,.8,l))*.8);
       burnt=max(burnt,.55*(1.-smoothstep(.3,.75,l)));
-      lip+=(small.yzw-vec3(.5,.5,0.))*.5*(1.-smoothstep(.7,1.,l));
+      lip+=(small.yzw-vec3(.5,.5,0.))*.9*(1.-smoothstep(.7,1.,l));
       soot=max(soot,.8*exp(-raw*raw*.8)*(.75+fine*.8));
-      ember+=heat*(1.-smoothstep(.45,.7,l))*vec3(7.,1.5,.22);
+      ember+=heat*heat*smoothstep(.3,.5,l)*(1.-smoothstep(.55,.74,l))*vec3(2.6,.42,.04)*(.7+fine);
     }else if(kind<4.5){
       // A graze: a long bright scratch that is deepest where it starts.
       float cut=1.-smoothstep(.2,.32,l+.12*sin(along*40./r)*fine);
       fresh=max(fresh,cut);bare=max(bare,1.-smoothstep(.42,.52,l));primer=max(primer,1.-smoothstep(.62,.72,l));
       lip+=way*.8*(smoothstep(.22,.34,l)*(1.-smoothstep(.4,.6,l))-(1.-smoothstep(.1,.25,l)));
       soot=max(soot,.3*exp(-raw*raw*2.));
-      ember+=heat*cut*vec3(8.,2.,.4);
+      ember+=heat*heat*cut*vec3(3.,.6,.08);
     }else{
       // A dent: the paint has cracked along the folds.
       float fold=smoothstep(.1,.04,abs(l-.92))+smoothstep(.08,.03,abs(l-.55));
