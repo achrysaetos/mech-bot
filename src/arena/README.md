@@ -96,7 +96,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
 | [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
-| [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
+| [scenery.js](scenery.js), [cover.js](cover.js), [cover/](cover/README.md) | What the arena looks like, and the cover that breaks |
 | [effects.js](effects.js), [particles.js](particles.js), [wreck.js](wreck.js) | Shots, explosions and smoke, and mechs that lose parts and fall |
 | [director.js](director.js) | The camera |
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |

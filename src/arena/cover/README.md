@@ -16,6 +16,8 @@ The rules are [cover.js](../../combat/cover.js) in `src/combat/`. `KINDS` there 
 
 `cast()` in [shapes.js](../../combat/shapes.js) knows the holes, so `battle.trace` and `battle.sees` do as well.
 
+`battle.barrier(from,to,radius=.25)` tells a pilot what it takes to shoot through. It is null when the line is free. Otherwise it returns `at` (where the first wall begins), `hp` and `blocks` (what stands in the way, all pieces together) and `piece`. `hp` is Infinity when something on the line never breaks.
+
 ## Events
 
 All have `piece`, `kind`, `material`, `at`, `count` (blocks), `size` in metres, `blocks` (their numbers), and `by`, the mech to blame or null.
@@ -30,9 +32,16 @@ All have `piece`, `kind`, `material`, `at`, `count` (blocks), `size` in metres, 
 
 ## Rules of thumb
 
-- `breach` on a weapon multiplies what it does to cover. `splash` hurts every block in reach, less behind another block.
+- A block takes 32 to 56, on the scale of `damage`. `breach` on a weapon multiplies what it does to cover, and a shell with a `splash` over 3 m digs half as deep again. `splash` hurts every block in reach, less behind another block.
 - What a blow has left when a block breaks goes on into the next block behind it, and tears at the blocks beside it.
 - A mech that boosts into cover hurts it by its mass and the square of its speed. Where the wall gives way it goes through with the speed that is left. Remains under 2.4 m are trampled.
+- A mech that a wall has stopped and that keeps its thrusters lit leans in and shoves every half second. Thunderhead gets through the thickest wall in about two seconds. A mech that only walks stays where it is.
 - `Battle.restage(solids)` keeps the damage of pieces that stay, by `id`. The others sink or rise in six seconds.
 
-Test with `npm run test:cover`.
+## The drawing
+
+Each piece is one mesh. [shape.js](shape.js) cuts it out of a lattice of `hp`, and [forms.js](forms.js) puts the steel of its kind on it. A new shape takes a few milliseconds, so [index.js](index.js) works on it for about one millisecond per picture and fills buffers that are used again. [rubble.js](rubble.js) throws what breaks off, [scars.js](scars.js) keeps the marks on the floor and on the pieces, and [dents.js](dents.js) those on steel and glass that never break. The dust comes from [effects.js](../effects.js).
+
+- `npm run test:cover` tests the rules.
+- `node tools/cover-sim.mjs` prints what breaks in fights between computer pilots.
+- `node tools/cover-play.mjs list` names the staged scenes it can film, such as `wall`, `tower` and `charge`. Run `npm run page` first.

@@ -25,6 +25,8 @@ Object.assign(PLAYS,{
   // Mechs that run into cover: a light one through a barrier, a heavy one into a wall.
   ram:{seconds:4,mechs:'stiletto,thunderhead',eye:[-22,5,-58],look:[-29,4,-44],fov:52,shots:[],stand:[[0,-29,-14,Math.PI],[1,60,60,0]],drive:[[.3,4,0,{forward:1,boost:true}]]},
   charge:{seconds:5,mechs:'thunderhead,stiletto',eye:[-13,5,-56],look:[2,5,-64],fov:55,shots:[],stand:[[0,3,-30,Math.PI],[1,60,60,0]],drive:[[.2,5,0,{forward:1,boost:true}]]},
+  // The same wall from the other side: it bursts, and the mech comes through with the sun behind it.
+  through:{seconds:6,mechs:'thunderhead,stiletto',eye:[7,2.6,-40],look:[0,6.5,-66],fov:50,shots:[],stand:[[0,1,-102,0],[1,-80,60,0]],drive:[[.2,6,0,{forward:1,boost:true}]]},
   // The next round: old cover goes down, new cover comes up.
   restage:{seconds:8,eye:[2,6,-28],look:[14,5,-60],fov:62,shots:[],stages:[[.3,1]]},
   above:{...PLAYS.wall,eye:[-6,26,-44],look:[2,0,-62]}
