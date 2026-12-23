@@ -1,0 +1,104 @@
+// What the display says about guns and gear, without a browser: the crosshair of every gun, where a shell will land, the
+// five buttons, and the words for every part that a mech can carry.
+import assert from 'node:assert/strict'
+import {Battle} from '../src/combat/battle.js'
+import {solid} from '../src/combat/shapes.js'
+import {Overview} from '../src/arena/overview.js'
+import {rig} from '../src/arena/shoulder.js'
+import {controls, gunOn, impact} from '../src/arena/readout.js'
+import {kind, path, farthest} from '../src/arena/reticle.js'
+import {partName, workName} from '../src/arena/names.js'
+import {ITEMS} from '../src/armory/index.js'
+import {fits} from '../src/armory/loadout.js'
+import {SLOTS} from '../src/armory/slots.js'
+import {mechIds, loadMech} from './mechs.mjs'
+
+const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),{kestrel,thunderhead,longreach,broadside}=mechs
+const ok=(name,test)=>{test();console.log('ok   '+name)}
+function meet(mech,far=36,foe=thunderhead){
+  const battle=new Battle({seed:5,toughness:50,fighters:[{mech,at:[0,-far/2]},{mech:foe,at:[0,far/2],yaw:Math.PI}]}),[f,e]=battle.fighters
+  battle.solids.length=0
+  const sight=new Overview(battle,f,rig(mech,16/9,undefined,'high'))
+  sight.aspect=16/9;sight.begin()
+  const run=(seconds,input={},slot='primary')=>{const events=[];for(let i=0;i<seconds*120;i++){sight.track(1/120,gunOn(f,slot));events.push(...battle.step([{aim:sight.aim.toArray(),target:1,...input},{}]))}return events}
+  run(.6)
+  return {battle,f,e,sight,run}
+}
+
+ok('every gun has the crosshair that its shot asks for',()=>{
+  const want={lob:'mortars napalm grenades',blast:'siege plasma flak howitzerR howitzerL',cone:'breach',burn:'cutter',guided:'rack swarm',salvo:'rockets',point:'pike autocannon machinegun rail overcharge smg rotary harpoon guns hullgun'}
+  const by=Object.fromEntries(Object.entries(want).flatMap(([k,ids])=>ids.split(' ').map(id=>[id,k]))),seen=new Set()
+  for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const i of Object.values(ITEMS))if(fits(mech,slot,i))
+    for(const w of Object.values(mech.wear({[slot]:i.id}).weapons)){const id=w.id.replace(/L$/,'');seen.add(w.id);const k=by[w.id]??by[id];if(k)assert.equal(kind(w),k,w.id)}
+  for(const id in by)assert.ok(seen.has(id),'nobody carries '+id)
+})
+
+ok('the ring on the floor lies where the shell comes down, and the seconds beside it are right',()=>{
+  for(const [mech,id,slot,far] of [[kestrel.wear({right:'grenades'}),'grenades','primary',40],[kestrel.wear({right:'grenades'}),'grenades','primary',70],[kestrel.wear({shoulders:'napalm'}),'napalm','special',50],[thunderhead,'howitzerR','primary',60]]){
+    // A flat shell comes in at a low angle, so a little sway moves it further.
+    const {battle,f,sight,run}=meet(mech,far)
+    // Beside the enemy, so that it is the floor that is hit.
+    sight.move(.12,-.06);run(.3,{},slot);sight.lock=null
+    const gun=f.weapons[id],aim=[9,.3,far/2-6],step=input=>battle.step([{aim,...input},{}]);for(let i=0;i<120;i++)step({})
+    const say=path(battle,f,gun,{x:aim[0],y:aim[1],z:aim[2]});assert.ok(say.struck&&say.who===null&&!say.stopped,id+' does not reach the floor')
+    let shot=null,at=null,t=0
+    for(let i=0;i<120*6&&!at;i++)for(const e of step({[slot]:!shot})){if(e.type==='fire'&&e.weapon===id&&!shot){shot=e;t=battle.tick}if(e.type==='impact'&&shot&&e.shot===shot.shot){at=e.at;t=(battle.tick-t)/120}}
+    assert.ok(at,id+' never lands');const off=Math.hypot(at[0]-say.end.x,at[2]-say.end.z)
+    assert.ok(off<(gun.spec.drop>20?2.6:4),id+' lands '+off.toFixed(1)+' m beside its ring');assert.ok(Math.abs(t-say.time)<.12,id+' flies '+t.toFixed(2)+' s, not '+say.time.toFixed(2))
+  }
+})
+
+ok('a wall stops a flat shell and not a mortar',()=>{
+  const {battle,f,e}=meet(kestrel.wear({right:'siege',shoulders:'mortars'}),60)
+  const {siege,mortars}=f.weapons
+  assert.equal(path(battle,f,siege,e.centre).who,1)
+  battle.solids.push(solid({at:[0,0],size:[24,14,4]}))
+  assert.ok(path(battle,f,siege,e.centre).stopped);assert.ok(!path(battle,f,mortars,e.centre).stopped)
+})
+
+ok('a gun says how many metres are missing',()=>{
+  for(const [set,slot] of [[{right:'breach'},'primary'],[{right:'flamethrower'},'primary'],[{right:'grenades'},'primary'],[{shoulders:'mortars'},'special']]){
+    const mech=kestrel.wear(set),{battle,f,sight,run}=meet(mech,150),gun=gunOn(f,slot),hit=impact(battle,f,sight,gun)
+    assert.ok(!hit.reach&&hit.over>0,gun.id);assert.ok(Math.abs(hit.over+farthest(gun.spec)-150)<9,gun.id+' misses '+hit.over)
+    assert.ok(farthest(gun.spec)<=(gun.spec.drop?gun.spec.speed**2/gun.spec.drop:gun.spec.range)+1e-6)
+  }
+})
+
+ok('five buttons: each has one line, with the guns and the gear that are on it',()=>{
+  for(const mech of Object.values(mechs))for(const back of ['drones','overdrive','gunrack'])for(const hip of ['repair','smoke','charges']){
+    const m=mech.wear({back,hip}),{battle,f}=meet(m),list=controls(f,battle),keys=list.map(t=>t.key)
+    assert.equal(new Set(keys).size,keys.length);assert.ok(list.every(t=>t.name&&t.state==='ready'&&t.ready===1),m.id+' '+list.map(t=>t.name+' '+t.state))
+    for(const id of [hip,back])if(m.items.some(i=>i.id===id&&i.trigger))assert.ok(list.some(t=>t.id===id),m.id+' has no button for '+id)
+    for(const w of Object.values(f.weapons))w.disabled=true
+    assert.ok(controls(f,battle).filter(t=>t.kit).every(t=>t.state==='lost'))
+  }
+})
+
+ok('gear that is used loads, runs out and breaks in its line',()=>{
+  const {battle,f,run}=meet(kestrel.wear({hip:'smoke'})),line=()=>controls(f,battle).find(t=>t.id==='smoke'),{left}=line()
+  run(.1,{hip:true});assert.equal(line().left,left-1);assert.notEqual(line().state,'ready')
+  for(let i=0;i<20&&line().left;i++){run(line().wait+.1);run(.1,{hip:true})}
+  assert.equal(line().state,'empty');battle.damage(battle.fighters[1],f,'smoke',1e5,'test',f.centre,f.centre.set(0,0,-1));assert.equal(line().state,'lost')
+})
+
+ok('the gun for the stance takes over once the mech kneels, and until then the line says that it waits',()=>{
+  const {battle,f,run}=meet(longreach),line=()=>controls(f,battle)[0]
+  assert.equal(line().main.id,'rail');assert.equal(line().big.id,'overcharge');assert.equal(gunOn(f,'primary').id,'rail')
+  run(3,{brace:true});assert.ok(f.drive.stand.set);assert.equal(line().main.id,'overcharge');assert.equal(line().big,null);assert.equal(gunOn(f,'primary').id,'overcharge')
+})
+
+ok('an empty gun gives the crosshair to one that still fires',()=>{
+  const {f}=meet(broadside);f.weapons.rotary.shots=0
+  assert.equal(gunOn(f,'primary'),null);assert.ok(gunOn(f,'secondary'))
+})
+
+ok('every part and every piece of machinery has a name of its own, in words',()=>{
+  for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const i of Object.values(ITEMS)){
+    if(!fits(mech,slot,i))continue
+    const m=mech.wear({[slot]:i.id}),at=m.id+' '+slot+':'+i.id
+    for(const [of,names] of [['part',Object.keys(m.zones).map(z=>partName(m,z))],['machinery',Object.keys(m.works).map(w=>workName(m,w))]]){
+      for(const n of names)assert.ok(n&&!/undefined|[a-z][A-Z]|\.|_/.test(n),at+': '+n)
+      assert.equal(new Set(names).size,names.length,at+' has two of the same '+of+': '+names.filter((n,k)=>names.indexOf(n)!==k))
+    }
+  }
+})

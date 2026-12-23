@@ -5,6 +5,7 @@ import {Sight} from './sight.js'
 import {Overview} from './overview.js'
 import {rig, VIEWS} from './shoulder.js'
 import {pad} from './pad.js'
+import {gunOn} from './readout.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {INPUTS} from '../armory/slots.js'
 
@@ -75,12 +76,8 @@ export function player({canvas,pause,resume}){
     if(captured()){again=match.phase==='break';document.exitPointerLock()}
   }
   const down=code=>keys.has(code)||(taps.get(code)??0)>ticks||code.startsWith('Mouse')&&(mouse&+code.slice(5))>0||buttons.has(code)
-  // The gun that the aim is worked out for: the strongest one on the trigger that was pulled last.
-  function gun(){
-    const kit=Object.values(me.weapons).filter(w=>!w.disabled&&w.held!==false&&['shell','beam','missile'].includes(w.spec.kind))
-    const of=s=>kit.filter(w=>w.spec.slot===s).sort((a,b)=>b.spec.damage*b.spec.burst-a.spec.damage*a.spec.burst)[0]
-    return [slot,...Object.keys(TRIGGERS)].map(of).find(Boolean)??null
-  }
+  // The gun that the aim is worked out for: the one on the trigger that was pulled last.
+  const gun=()=>{for(const s of [slot,...Object.keys(TRIGGERS)]){const w=gunOn(me,s);if(w)return w}return null}
 
   function input(){
     ticks++;show();apart+=(back-apart)*(1-exp(-TIMESTEP*12))
@@ -113,7 +110,7 @@ export function player({canvas,pause,resume}){
     if(match.phase==='bell')for(const s in pull)pull[s]=false
     const state={...sight.steer({forward,side}),aim:sight.aim.toArray(),target:sight.lock,...pull}
     for(const name in KEYS)state[name]=down(KEYS[name])
-    if(ticks%4===0)buttons.draw(me,{offer:match.phase!=='bell'&&!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
+    if(ticks%4===0)buttons.draw(me,match.battle,{offer:match.phase!=='bell'&&!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
     return state
   }
   let lastArrow=-99
@@ -237,7 +234,7 @@ export function player({canvas,pause,resume}){
     reset(m){
       match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;spin=0;slot='primary';again=false;pressed.clear();fresh.clear();release()
       aspect=innerWidth/innerHeight;sight=me&&sighted()
-      if(me){sight.begin();round=match.round;buttons.build(me)}
+      if(me){sight.begin();round=match.round;buttons.build(me,m.battle)}
       if(matchMedia('(pointer:coarse)').matches)mode='touch'
       show()
     },
