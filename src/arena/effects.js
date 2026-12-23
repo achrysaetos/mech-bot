@@ -271,7 +271,8 @@ export function effects({software,pipeline,weather}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,2+2*s,1.4*s,5*s,.6+.4*s,{opacity:.34,life:1,delay:.05})
-      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
+      // The bomb of a mortar takes its charge along and leaves no case.
+      if(s<1.5&&!spec.lob&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       const [a,b,d]=e.to,[i,j,k]=e.from,s=heft(spec.damage)
@@ -287,7 +288,8 @@ export function effects({software,pipeline,weather}){
         blast=blow(e,e.who)
         if(e.struck!==null||y<=1)n.set(0,1,0)
         if(e.struck!==null)made='concrete'
-        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE})
+        // The bombs of a mortar land together. Each is drawn smaller than it reaches, or nobody would see the mech between them.
+        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08)*(spec?.lob?.7:1),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE})
         return
       }
       // A plain shot that meets a mech is drawn by its hit.
