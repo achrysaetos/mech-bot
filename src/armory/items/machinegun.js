@@ -49,7 +49,7 @@ const slide={at:[X,0,0],move:{z:{recoil:-.07}}},bays=[0,1,2]
 export default smith({
   id:'machinegun',name:'Heavy machine gun',text:'An endless belt that keeps them behind the wall. The barrel glows when it has had enough.',good:'parts without armor, bricks, light walls',cost:'fresh armor',
   family:'stream',mass:4,kick:.7,hp:150,
-  weapon:{kind:'shell',round:'stream',damage:3,burst:5,gap:.08,cooldown:.08,speed:180,range:80,spread:.007,heat:5,radius:.1,kick:.065}
+  weapon:{kind:'shell',round:'stream',damage:3.4,burst:5,gap:.08,cooldown:.08,speed:180,range:80,spread:.007,heat:5,radius:.1,kick:.065}
 },{
   slot:'hand',shots:null,rules,handling,
   finishes:{'olive/light':[0x4a4d31,.3,.54],'drab/armor':[0x32352a,.34,.52]},

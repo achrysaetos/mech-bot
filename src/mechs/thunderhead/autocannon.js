@@ -30,13 +30,13 @@ function body(f,fit){
   g.hull(L,'z',[[HOUSE[0],0,0,0,0,F],[HOUSE[1]-.1,0,0,0,0,F],[HOUSE[1],0,0,0,0,F.map(p=>p.map(n=>n*.9))]],.024)
   for(const k of [-1,1]){
     const b=g.at([0,k*SPREAD,0])
-    tube(b,C,[[.175,HOUSE[1]-.05],[.275,HOUSE[1]-.05],[.275,HOUSE[1]+.06],[.25,HOUSE[1]+.09],[.25,MOUTH-.03],[.235,MOUTH],[.175,MOUTH]],36,12)
+    tube(b,C,[[.175,HOUSE[1]-.05],[.275,HOUSE[1]-.05],[.275,HOUSE[1]+.06],[.25,HOUSE[1]+.09],[.25,MOUTH-.03],[.235,MOUTH],[.175,MOUTH]],28,10)
     // Where the piston of this barrel comes out behind.
-    tube(b,D,[[.125,REAR-.12],[.2,REAR-.12],[.215,REAR-.09],[.215,REAR+.1],[.125,REAR+.1]],30,10)
+    tube(b,D,[[.125,REAR-.12],[.2,REAR-.12],[.215,REAR-.09],[.215,REAR+.1],[.125,REAR+.1]],24,10)
   }
   // The spine that guides both barrels, with a yoke at its end.
   g.hull(C,'z',[[HOUSE[1]-.02,0,0,.26,.13,.03],[2.86,0,0,.2,.11,.03]],.012)
-  for(const k of [-1,1])tube(g.at([0,k*SPREAD,0]),C,[[.17,2.74],[.235,2.74],[.25,2.76],[.25,2.88],[.235,2.9],[.17,2.9]],32,10)
+  for(const k of [-1,1])tube(g.at([0,k*SPREAD,0]),C,[[.17,2.74],[.235,2.74],[.25,2.76],[.25,2.88],[.235,2.9],[.17,2.9]],26,10)
   for(const k of [-1,1])g.pad(C,[k*.15,0,2.82],.1,.36,.13,.03,.01)
   if(fit){
     const [a,b,c]=fit.feed
@@ -54,7 +54,7 @@ function body(f,fit){
   // Outer side of the breech block: vent, step and stencils.
   const out=h.on(g,e.in,-1.02,.5)
   out.panel(A,shape(.62,.74,.12),-.05,.034,.024,.028,.01);out.grille([0,.1,.034],.42,.36,4,'mid',.05)
-  stencil(out,'HE',[0,-.21,.036],.17,'stencil');bolts(out,[[-.25,.3],[.25,.3],[-.25,-.3],[.25,-.3]],.034,.026)
+  stencil(out,'HE',[0,-.21,.036],.17,'stencil');if(!f.lite)bolts(out,[[-.25,.3],[.25,.3],[-.25,-.3],[.25,-.3]],.034,.026)
   h.on(g,e.up,-1.05,.5).pad(L,[0,0,.03],.5,.62,.08,.09,.02)
   grab(h.on(g,e.in,-.76,.5),[0,-.26,.1],[0,.26,.1])
   // The front plate, with the ring nuts of the housing, and the paint of the house.
@@ -74,8 +74,8 @@ function drum(f){
   g.disk(D,[0,0,a+.06],'z',.46,.1,.012,32);g.disk('nickel',[0,0,b+.03],'z',.12,.08,.014,20)
   for(let k=0;k<CHAMBERS;k++){
     const [x,y]=arc(SPREAD,0,k),r=g.at(O,[0,0,k*turn])
-    g.disk('brass',[x,y,a-.02],'z',.108,.1,.014,20);g.disk('nickel',[x,y,a-.07],'z',.034,.02,.004,12)
-    g.disk('bore',[x,y,b],'z',.09,.02,.003,20)
+    g.disk('brass',[x,y,a-.02],'z',.108,.1,.014,18)
+    if(!f.lite){g.disk('nickel',[x,y,a-.07],'z',.034,.02,.004,10);g.disk('bore',[x,y,b],'z',.09,.02,.003,16)}
     r.pad('bore',[.503,0,b-.36],.02,.075,.42,.03,.003);r.pad('brass',[.5,0,b-.36],.03,.05,.38,.02,.006)
     r.at([.51,0,a+.25]).pad('nickel',O,.06,.1,.12,.02,.01)
   }
@@ -83,15 +83,15 @@ function drum(f){
 
 // A barrel with what slides along with it, and the coils of its spring in groups that close up one after the other.
 const barrel=k=>f=>{
-  const g=f.at([X,k*SPREAD,0])
+  const g=f.at([X,k*SPREAD,0]),bevel=b=>f.lite?0:b
   g.turn(S,O,'z',[[.08,HOUSE[0]+.1],[.16,HOUSE[0]+.12],[.16,COLLAR-.02],[.245,COLLAR],[.245,COLLAR+.12],[.215,COLLAR+.16],[.172,COLLAR+.19],[.165,3.24]],30)
   tube(g,S,[[.108,3.2],[.165,3.2],[.165,TIP-.05],[.15,TIP-.03],[.108,TIP-.03]],32,12)
   // Muzzle brake: three baffles between two bars. The blast goes out sideways, so that the barrel comes back.
   g.disk('bore',[0,0,TIP-.1],'z',.12,.02,.003,20)
-  for(const y of [-.18,.18])g.hull('scorched','z',[[3.2,0,y*.85,.32,.09,.03],[TIP-.06,0,y,.42,.08,.03]],.012)
-  g.plate(C,'z',shape(.48,.42,.11),3.16,3.3,.02)
-  if(!far(f))g.plate('scorched','z',shape(.56,.44,.12),3.5,3.61,.02)
-  g.border('scorched',shape(.62,.46,.13),TIP-.15,TIP,.1,.022)
+  for(const y of [-.18,.18])g.hull('scorched','z',[[3.2,0,y*.85,.32,.09,.03],[TIP-.06,0,y,.42,.08,.03]],bevel(.012))
+  g.plate(C,'z',shape(.48,.42,.11),3.16,3.3,bevel(.02))
+  if(!far(f))g.plate('scorched','z',shape(.56,.44,.12),3.5,3.61,bevel(.02))
+  g.border('scorched',shape(.62,.46,.13),TIP-.15,TIP,.1,bevel(.022))
   // The piston behind.
   tube(g,'chrome',[[.02,REAR+.05],[.115,REAR+.05],[.115,REAR-.2],[.09,REAR-.225],[.02,REAR-.225]],24,10)
   if(!far(f)){g.disk('hazard',[0,0,REAR-.17],'z',.121,.045,.008,24);ringOf(g.at([0,0,COLLAR+.13]),O,.19,8,.02)}
@@ -100,7 +100,7 @@ const spring=(k,i)=>f=>{
   const g=f.at([X,k*SPREAD,0]),long=(COLLAR-MOUTH)/COILS,z=MOUTH+i*long
   if(f.crowd){g.disk('graphite',[0,0,z+long/2],'z',.2,long,0,6);return}
   // Drawn round the y axis, where the ends of the wire keep their place.
-  const wound=g.at([0,0,z],[PI/2,0,0]),steps=f.lite?18:10
+  const wound=g.at([0,0,z],[PI/2,0,0]),steps=f.lite?14:8
   wound.hose('nickel',Array.from({length:steps+1},(_,n)=>{const u=-.04+1.08*n/steps,a=(i+u)*2*PI*TURNS;return [.2*cos(a),u*long,.2*sin(a)]}),.042)
 }
 
@@ -111,7 +111,7 @@ export default {
     light:[0x675d47,.22,.6],armor:[0x423a2e,.28,.58],ivory:[0xa89e85,.1,.62],mid:[0x55514a,.5,.46],frame:[0x3f3d3c,.62,.42],graphite:[0x35342f,.5,.46],dark:[0x292724,.53,.44],
     brass:[0xa87f3c,.82,.33],scorched:[0x2a2629,.8,.38],bore:[0x040405,.1,.95]
   },
-  weapon:{kind:'shell',round:'slug',damage:9.5,cooldown:.95,burst:4,gap:.17,speed:200,range:110,heat:12,spread:.007,shove:.07,kick:.16},
+  weapon:{kind:'shell',round:'slug',damage:12.5,cooldown:.95,burst:4,gap:.17,speed:200,range:110,heat:12,spread:.007,shove:.07,kick:.16},
   muzzle:sides.map(([,k])=>[X,k*SPREAD,TIP]),
   joints:{
     drum:{at:[X,0,0],turn:{z:{notch:-2*PI/CHAMBERS,jam:-2*PI}}},

@@ -26,10 +26,10 @@ const tube=(f,mat,p,n,sides)=>{
 function cartridge(f){
   const r=.063,z=-.46
   if(far(f)){f.disk('brass/bronze',[0,0,-.05],'z',r,.82,0,5);return}
-  f.turn('brass/bronze',O,'z',[[.01,z],[r,z],[r,z+.025],[r*.8,z+.04],[r*.98,z+.065],[r*.93,z+.53],[r*.6,z+.6],[r*.6,z+.66]],12)
-  f.turn('copper/bronze',O,'z',[[r*.55,z+.64],[r*.54,z+.74],[r*.34,z+.86],[.005,z+.93]],10)
+  f.turn('brass/bronze',O,'z',f.lite?[[.01,z],[r,z],[r*.93,z+.53],[r*.6,z+.62]]:[[.01,z],[r,z],[r,z+.025],[r*.8,z+.04],[r*.98,z+.065],[r*.93,z+.53],[r*.6,z+.6],[r*.6,z+.66]],10)
+  f.turn('copper/bronze',O,'z',[[r*.55,z+.6],[r*.54,z+.74],[r*.34,z+.86],[.005,z+.93]],10)
   if(!f.lite)f.disk('copper/bronze',[0,0,z+.001],'z',.022,.012,.002,12)
-  for(const u of [-.25,.05])f.disk(D,[0,0,u],'z',r*1.12,.07,.008,12)
+  for(const u of [-.25,.05])f.disk(D,[0,0,u],'z',r*1.12,.07,f.lite?0:.008,10)
 }
 // Links between this round and the next one, which lies at `to`.
 const link=(f,to)=>{if(!f.lite)for(const u of [-.25,.05])f.link(D,[0,0,u],[to[0]*.98,to[1]*.98,u],.024,.004,8)}
@@ -47,7 +47,6 @@ export function sprocket(f){
   w.disk(D,O,'z',.1,.6,.014,20);w.disk('nickel',[0,0,-.3],'z',.06,.05,.01,6)
 }
 export const inlet=f=>{const w=wheel(f);for(let i=0;i<2;i++){const g=w.at([PITCH*i,RUN,0]);cartridge(g);link(g,[PITCH,0])}}
-export const BELTED=[-RUN,WHEEL[1]]
 export const AXLE=[X+WHEEL[0],WHEEL[1],0]
 
 const section=(w,lo,hi,c=.08)=>[[-w+c,lo],[w-c,lo],[w,lo+c],[w,hi-c],[w-c,hi],[-w+c,hi],[-w,hi-c],[-w,lo+c]]
@@ -88,7 +87,7 @@ function tray(f,g){
   g.pad('bore',[0,.392,.02],.5,1.12,.02,.04,.003,'y')
   for(const z of [-.47,.53])g.pad(S,[.02,.42,z],.54,.07,.07,.015,.008)
   for(const x of [-.12,.12])g.pad(S,[x,.41,.03],.05,.9,.03,.01,.005,'y')
-  m.pad('bore',O,1.02,.2,.03,.03,.003);m.border(S,shape(1.14,.29,.05),-.04,.05,.05,.01)
+  m.pad('bore',O,1.02,.2,.03,.03,.003);m.border(S,shape(1.14,.29,.05),-.04,.05,.05,f.lite?0:.01)
 }
 // The cover over the feed. It is hinged at the front and opens when the crew has to clear a round.
 export const HINGE=[X,.42,1]
@@ -123,11 +122,11 @@ function box(f,g){
   stencil(K.on(b,e.in,0,.5),'BELT',[0,.03,.004],.17,'stencil')
   // Its back wall.
   const r=b.at([0,0,-l/2-.01],[0,PI,0])
-  r.pad('bore',[.05,0,0],.52,.4,.02,.05,.003);r.border(S,shape(.62,.5,.09).map(([x,y])=>[x+.05,y]),-.02,.04,.055,.012)
-  for(let j=0;j<3;j++)for(let i=0;i<4;i++)r.disk('brass/bronze',[.05+(i-1.5)*.125+(j%2?.03:-.03),(j-1)*.125,0],'z',.056,.05,.008,14)
+  r.pad('bore',[.05,0,0],.52,.4,.02,.05,.003);r.border(S,shape(.62,.5,.09).map(([x,y])=>[x+.05,y]),-.02,.04,.055,f.lite?0:.012)
+  for(let j=0;j<3;j++)for(let i=0;i<4;i++)r.disk('brass/bronze',[.05+(i-1.5)*.125+(j%2?.03:-.03),(j-1)*.125,0],'z',.056,.05,f.lite?0:.008,12)
   // The way out, with a steel lip that the belt climbs over.
   const m=[WHEEL[0]+.4-RUN,h/2,-.02]
-  b.pad('bore',[m[0],m[1]+.005,m[2]],.26,1.04,.02,.03,.003,'y');b.border(S,shape(.36,1.14,.05).map(([x,z])=>[x+m[0],z+m[2]]),h/2-.02,h/2+.055,.05,.01,'y')
+  b.pad('bore',[m[0],m[1]+.005,m[2]],.26,1.04,.02,.03,.003,'y');b.border(S,shape(.36,1.14,.05).map(([x,z])=>[x+m[0],z+m[2]]),h/2-.02,h/2+.055,.05,f.lite?0:.01,'y')
   b.pad(A,[.17,h/2+.02,0],.5,l-.24,.06,.05,.014,'y')
 }
 // The cheek that carries the sprocket, on the muzzle side, so that the belt stays in sight.
@@ -138,13 +137,13 @@ function cheek(f,g){
   g.link(S,[x,y,BELT-.33],[x,y,z],.045,.008,14)
 }
 function cage(f,g){
-  for(const z of BAYS.slice(1)){g.plate(C,'z',hex(CORNER+.045),z-.045,z+.045,.014);if(!f.lite)for(const [x,y] of hex(CORNER+.002))stud(g,x,y,z+.045,.022)}
+  for(const z of BAYS.slice(1)){g.plate(C,'z',hex(CORNER+.045),z-.045,z+.045,.014);if(!f.lite)for(const [x,y] of hex(CORNER+.002).filter((_,i)=>i%2))stud(g,x,y,z+.045,.022)}
   for(const [x,y] of hex(CORNER-.012))g.link(S,[x,y,BAYS[0]-.02],[x,y,BAYS.at(-1)],.032,.006,10)
   for(let b=0;b<3;b++)for(let k=0;k<6;k++){
     const t=g.at(O,[0,0,k*PI/3]).at([0,FLAT,(BAYS[b]+BAYS[b+1])/2],[-PI/2,0,0]),bay=BAYS[b+1]-BAYS[b]-.09
     // The underside is a closed trough that shields the gas tube.
     if(k===3)t.pad(A,[0,0,-.03],.3,bay,.06,.02,.01)
-    else if(!f.crowd)t.border(L,shape(.315,bay,.06),-.07,0,.05,.012)
+    else if(!f.crowd)t.border(L,shape(.315,bay,.06),-.07,0,.05,f.lite?0:.012)
   }
   // Gas tube, from the block at the end of the cage back to the receiver.
   g.link(S,[0,-.42,FRONT+.2],[0,-.42,BAYS.at(-1)-.02],.075,.01,18)
@@ -169,12 +168,12 @@ export function body(f,fit){
 // The barrel in pieces, one for each bay, so that the heat can move along it.
 const core=.125,fin=.205
 export const bay=i=>f=>{
-  const g=f.at([X,0,0]),a=i?BAYS[i]:BAYS[0]-.2,b=BAYS[i+1],n=f.crowd?0:f.lite?5:8,start=BAYS[i]+.05,pitch=(b-.05-start)/(n||1)
+  const g=f.at([X,0,0]),a=i?BAYS[i]:BAYS[0]-.2,b=BAYS[i+1],n=f.crowd?0:f.lite?4:8,start=BAYS[i]+.05,pitch=(b-.05-start)/(n||1)
   const p=[[core,a]]
   for(let k=0;k<n;k++){const z=start+(k+.5)*pitch;p.push([core,z-pitch*.3],[fin,z-pitch*.2],[fin,z+pitch*.2],[core,z+pitch*.3])}
   p.push([core,b])
   if(f.crowd)g.disk('ember',[0,0,(a+b)/2],'z',fin*.9,b-a,0,6)
-  else g.turn('ember',O,'z',p,24)
+  else g.turn('ember',O,'z',p,20)
 }
 export function muzzle(f){
   const g=f.at([X,0,0]),a=BAYS.at(-1),z=a+.34
@@ -182,8 +181,8 @@ export function muzzle(f){
   tube(g,D,[[.125,a+.11],[.165,a+.11],[.165,a+.19],[.125,a+.19]],28)
   // Booster: the gas that it catches throws the barrel back, and the belt runs on that. Six ribs hold a heavy
   // ring in front of the mouth, and the fire comes out between them.
-  tube(g,S,[[.07,z],[.19,z],[.215,z+.03],[.215,z+.13],[.19,z+.16],[.07,z+.16]],36,12)
-  tube(g,C,[[.15,TIP-.21],[.25,TIP-.21],[.285,TIP-.17],[.285,TIP-.015],[.27,TIP],[.2,TIP],[.15,TIP-.09]],36,14)
+  tube(g,S,[[.07,z],[.19,z],[.215,z+.03],[.215,z+.13],[.19,z+.16],[.07,z+.16]],32,12)
+  tube(g,C,[[.15,TIP-.21],[.25,TIP-.21],[.285,TIP-.17],[.285,TIP-.015],[.27,TIP],[.2,TIP],[.15,TIP-.09]],32,12)
   tube(g,'soot/dark',[[.075,z+.14],[.115,z+.14],[.135,TIP-.1],[.11,TIP-.1]],28,10)
   if(far(f))return
   for(let i=0;i<6;i++)g.at(O,[0,0,i*PI/3]).plate(S,'x',[[z+.1,.14],[z+.1,.2],[TIP-.15,.26],[TIP-.15,.16]],-.032,.032,.008)
