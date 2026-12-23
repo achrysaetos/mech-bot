@@ -97,7 +97,7 @@ Marks so far: `slap` (the toes come down after the heel, with `leg`), `skid` (fe
 
 - `poses` holds small turns of any joint for `stand`, `walk`, `dash` and `air`, for a hunch, a raised gun or an arm that trails. A row is `[x,y,z]`, or `{turn,move}`. They fade into each other by themselves. While the mech aims, `handling.js` has the arms, and in a stance it has the whole body.
 - `habits` is what it does while it stands: where the weight goes, where it looks, and a small pose. One follows the other, and any motion ends them. A look is quick, or even over `over` seconds. `pace` is how fast the pose comes.
-- `sink`, `crouch` and `dig` are how low the hips are at rest, in a walk and when it brakes. `gaze`, `glance` and `scan` are where the head looks on the way.
+- `sink`, `crouch` and `dig` are how low the hips are at rest, in a walk and when it brakes. `gaze`, `glance` and `scan` are where the head looks on the way. `carry` is how far the arms come up in a deep crouch, and `hang` how much of the roll of the chest they leave to it.
 - `loose` changes how parts swing, by the kinds in `follow.js` or by the name of a joint.
 
 Step timing and the path of the foot are in `chassis.gait`:
@@ -113,6 +113,8 @@ Step timing and the path of the foot are in `chassis.gait`:
 | `bow` | how far the swinging foot goes out round the other leg |
 | `stand` | where the feet stand at rest: `{L:{at:[x,z],yaw},R:{...}}`, metres at Kestrel's size from the rest pose |
 | `gather` | how fast the legs come to their place in the air and on thrusters |
+| `brake` | how far ahead the front foot goes in a skid, metres |
+| `slack` | how far a foot may stand from its place before the mech takes another step, metres |
 
 ## Weight
 `drive.tempo` is 1 for Kestrel's 40 t, about 1.2 for Thunderhead and .85 for Stiletto: multiply your seconds by it. `import {Spring} from './spring.js'`: `spring.step(goal,dt)`, `spring.kick(v)`, made with `new Spring({hz,damp})`. Don't animate loose parts, plates or the lag of arms and head behind the body: `follow` does it for whatever you do, from the real motion.
@@ -128,4 +130,4 @@ It also prints what the eye misses: feet that slide, joints that jump, parts tha
 
 `node tools/feet-test.mjs` runs all mechs through changes of mind, hits, stances and side steps, and fails when a foot jumps, stands in the other one, or pulls the hips down. Run it after any change to feet or stances.
 
-The signals `boost`, `thrust` and `veer` ease in and out, so a table that hangs on them never jerks. `drive.boost` is the real push of the thrusters.
+The signals `boost`, `thrust`, `veer` and `haul` ease in and out, so a table that hangs on them never jerks. `drive.boost` is the real push of the thrusters.
