@@ -196,7 +196,7 @@ support:{
 
 You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
 
-Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip.
+Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip.
 
 | Field | Size (x, y, z) | Origin and axes |
 | --- | --- | --- |
@@ -253,6 +253,7 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
 | `vent`, `heat` | 0 to 1: how far the heat vents are open, and how hot the mech is |
 | `guard.yaw`, `guard.pitch`, `guard.recoil` | The interceptor's turret, in radians, and 1 when it fires |
+| `smoke.recoil` | The smoke launcher shaking after a shot, about -.2 to .2 |
 | `spun.<weapon>` | Seconds that its barrels have turned: they speed up as it winds up and fires, and run down after |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
 | `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |

@@ -14,7 +14,7 @@ const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
 const BIG=30,LEAK=.15              // damage that sets off a brick (half is enough for one heavy round), and the share that goes on into the hull
 const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
-const SLEW=14,ALIGNED=.12,BEAT=.12 // rad/s, rad and s between two rounds
+const SLEW=14,SERVO=30,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
 const THIN=.25                     // seconds of its life that a cloud loses for each metre of an explosion inside it
 
 const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
@@ -30,7 +30,7 @@ const catchable=s=>['missile','shell'].includes(s.kind)&&!s.throws&&!s.returns&&
 // One carried system. The zones of the fighter say whether it is still there.
 class System{
   constructor(f,id,{left,on=true}={}){
-    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:SYSTEMS[id].full,clock:0})
+    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:SYSTEMS[id].full,clock:0,speed:{},jolt:0,bend:0})
     Object.defineProperty(this,'f',{value:f})
     this.rounds=left??this.full
     if(id==='interceptor')this.on=on
@@ -76,10 +76,12 @@ export function haze(clouds,from,to){
 }
 const eye=f=>f.middle.setY(f.drive.altitude+f.mech.height*.6)
 function pop(battle,f,s){
-  s.rounds--;s.clock=1
+  s.rounds--;s.clock=1;s.jolt=9
+  // It leaves the last tube that is still full.
+  const {drive,mech}=f,tube='canister'+s.rounds,{at:from,dir}=mech.mounts[tube]?drive.muzzle(tube):{at:eye(f),dir:vector(0,1,0)}
   const {radius,life}=CLOUD,cloud={id:++battle.count,who:f.id,at:f.drive.pos.clone().setY(0),radius,life,left:life}
   battle.clouds.push(cloud)
-  battle.emit('smoke',{who:f.id,cloud:cloud.id,at:flat(cloud.at),radius,life,left:s.left})
+  battle.emit('smoke',{who:f.id,cloud:cloud.id,at:flat(cloud.at),from:flat(from),dir:flat(dir),radius,life,left:s.left})
   spent(battle,f,s)
 }
 
@@ -88,6 +90,20 @@ function pop(battle,f,s){
 function threat(s,f,from){
   const rel=s.at.clone().sub(from),v2=s.vel.lengthSq(),t=-rel.dot(s.vel)/v2
   return t>0&&rel.addScaledVector(s.vel,t).length()<WIDE+s.spec.splash*.5?t:null
+}
+// A motor that has to speed up and brake. Returns how far off it still is.
+function servo(cues,cue,s,goal,dt,fast){
+  const w=fast?SERVO:4,most=fast?SLEW:1.6,off=wrap(goal-(cues[cue]||0)),speed=s.speed[cue]||0
+  s.speed[cue]=clamp(speed+(off*w*w-speed*2*w)*dt,-most,most)
+  cues[cue]=((cues[cue]||0)+s.speed[cue]*dt)%TAU
+  return wrap(goal-cues[cue])
+}
+// The launcher is knocked back by a canister and shakes itself still.
+function shake(f,s,dt){
+  if(!s.jolt&&!s.bend)return
+  s.jolt+=(-s.bend*900-s.jolt*13)*dt;s.bend+=s.jolt*dt
+  if(Math.abs(s.jolt)+Math.abs(s.bend)*30<.02)s.jolt=s.bend=0
+  f.drive.cues['smoke.recoil']=s.bend
 }
 function guard(battle,f,s,dt){
   const {cues}=f.drive,mount=f.mech.mounts.interceptor,joint=f.mech.joints[mount.joint],{at:from}=f.drive.muzzle('interceptor')
@@ -100,12 +116,11 @@ function guard(battle,f,s,dt){
   // The turret turns in the frame of whatever it stands on, and looks ahead when there is nothing to do.
   const base=f.mech.joints[joint.parent].parent,want=next?next.at.clone().sub(from).normalize():null
   if(want)turned(want,-f.drive.yaw).applyQuaternion(f.drive.joints[base].q.clone().invert())
-  const yaw=want?Math.atan2(want.x,want.z):0,pitch=want?-Math.asin(clamp(want.y,-1,1)):0,most=SLEW*dt*(want?1:.15)
-  const off=wrap(yaw-(cues['guard.yaw']||0)),tip=pitch-(cues['guard.pitch']||0)
-  cues['guard.yaw']=((cues['guard.yaw']||0)+clamp(off,-most,most))%TAU
-  cues['guard.pitch']=(cues['guard.pitch']||0)+clamp(tip,-most,most)
+  // It searches from side to side while it is on, and bows its head when it is off or empty.
+  const live=s.on&&s.left>0,yaw=want?Math.atan2(want.x,want.z):live?.75*Math.sin(battle.time*.8+f.id*2):0,pitch=want?-Math.asin(clamp(want.y,-1,1)):live?-.12:.42
+  const off=servo(cues,'guard.yaw',s,yaw,dt,want),tip=servo(cues,'guard.pitch',s,pitch,dt,want)
   cues['guard.recoil']=Math.max(0,(cues['guard.recoil']||0)-dt/.1)
-  if(!next||s.clock||Math.max(Math.abs(off),Math.abs(tip))>ALIGNED+most||next.at.distanceTo(from)>REACH)return
+  if(!next||s.clock||Math.max(Math.abs(off),Math.abs(tip))>ALIGNED||next.at.distanceTo(from)>REACH)return
   next.spent=true;s.rounds--;s.clock=BEAT;cues['guard.recoil']=1
   battle.emit('intercept',{who:f.id,by:next.who,shot:next.id,from:flat(from),at:flat(next.at),left:s.left})
   battle.emit('fade',{shot:next.id,at:flat(next.at)})
@@ -131,6 +146,7 @@ export const support=battle=>{
           s.clock=s.clock-dt>1e-6?s.clock-dt:0
           if(s.lost)continue
           if(s.id==='smoke'&&press&&s.left&&!s.clock)pop(battle,f,s)
+          if(s.id==='smoke')shake(f,s,dt)
           if(s.id==='interceptor'){
             if(typeof input.guard==='boolean'&&input.guard!==s.on){s.on=input.guard;battle.emit('guard',{who:f.id,on:s.on})}
             guard(battle,f,s,dt)

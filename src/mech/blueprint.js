@@ -17,7 +17,7 @@ export const WEAPONS={
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
   'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down',
-  'brace','bite','kickX','kickZ','tread','carve','drift','vent','heat','guard.yaw','guard.pitch','guard.recoil',
+  'brace','bite','kickX','kickZ','tread','carve','drift','vent','heat','guard.yaw','guard.pitch','guard.recoil','smoke.recoil',
   'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
 // What a weapon tells the joints, each followed by a dot and its id.
 export const LEVELS=['recoil','strike','raise','spun','burn','spent','open','case','load']

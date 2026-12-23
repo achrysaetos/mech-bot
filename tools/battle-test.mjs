@@ -297,6 +297,15 @@ const tests={
     for(const w of [{...shell,cooldown:9},{...beam,cooldown:9},{...shell,damage:90,cooldown:9}])assert.equal(run(w).of('intercept').length,0)
     for(const {of} of [few,many])assert.deepEqual([...of('impact'),...of('fade')].map(e=>e.shot).sort((a,b)=>a-b),of('fire').map(e=>e.shot))
   },
+  'the launcher rocks and comes to rest, and the turret follows a threat without a jump'(){
+    const rock=[],turn=[];let last=0
+    const {of}=fight(block({weapons:{w:{...guided,burst:14,gap:.05}}}),carrier(['interceptor','smoke']),{far:70,ticks:900,reply:(b,i)=>({smoke:i===700}),input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]}),each:b=>{
+      const {cues}=b.fighters[1].drive;rock.push(cues['smoke.recoil']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
+    }})
+    const [{dir}]=of('smoke'),shot=of('intercept')[0]
+    assert.ok(rock.slice(0,700).every(v=>!v)&&Math.max(...rock)>.1&&rock.at(-1)===0);assert.ok(Math.abs(Math.hypot(...dir)-1)<.01)
+    assert.ok(Math.max(...turn)<.13,'it turns no faster than its motor');assert.ok(shot.at[2]<shot.from[2],'it shoots at what comes from the front')
+  },
   'a box that is shot off takes its system with it'(){
     const {battle}=fight(target,carrier(['interceptor','smoke']),{ticks:1}),[a,e]=battle.fighters,to=e.centre
     battle.damage(a,e,'interceptor',500,'w',to,to.clone().set(0,0,-1))
