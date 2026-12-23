@@ -160,7 +160,7 @@ export class Autopilot{
     const others=battle.fighters.filter(e=>e.alive&&e!==f)
     // Guns that are winding up with this mech in their line.
     const drawn=others.flatMap(e=>e.team===f.team?[]:guns(e).filter(w=>w.phase==='windup').flatMap(w=>{
-      const {at,dir}=e.drive.muzzle(w.spec.mounts[0]),to=f.centre.sub(at),d=to.length()
+      const {at,dir}=e.drive.bore(w.spec.mounts[0]),to=f.centre.sub(at),d=to.length()
       return d<w.spec.range&&dir.angleTo(to)*d<girth(mech)*2?[{clock:w.clock,from:atan2(to.x,to.z)}]:[]
     }))
     const edge=match.ring-c.radius
@@ -275,7 +275,7 @@ export class Autopilot{
   }
   TEST={
     shell(w,flat){
-      const {spec}=w,{f,foe,battle}=this,{at,dir}=f.drive.muzzle(spec.mounts[w.turn%spec.mounts.length])
+      const {spec}=w,{f,foe,battle}=this,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length])
       if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,this.sway)<.12)return false
       // Follow the shot that would leave now, and see how close it passes to where the target will be.
       const out=battle.line(f,{...spec,spread:0},at,dir),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
@@ -296,7 +296,7 @@ export class Autopilot{
     beam(w,flat){return this.TEST.shell.call(this,w,flat)},
     // Fly it in thought. Tubes may point straight up, and a missile that turns late needs the room.
     missile(w){
-      const {spec}=w,{f,foe,battle}=this,{at,dir}=f.drive.muzzle(spec.mounts[w.turn%spec.mounts.length]),goal=foe.centre
+      const {spec}=w,{f,foe,battle}=this,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length]),goal=foe.centre
       if(goal.distanceTo(at)>spec.range*.85)return false
       const beat=.05,vel=battle.line(f,{...spec,spread:0},at,dir).multiplyScalar(spec.speed),reach=girth(foe.mech)*.7+spec.splash*.5
       for(let left=spec.range;left>0;left-=spec.speed*beat){

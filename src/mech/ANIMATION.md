@@ -1,0 +1,123 @@
+# How the animation is layered
+
+## In one paragraph
+Every mech has one `Drive`. 120 times a second `drive.step()` moves it and `drive.pose()` solves its joints. Between the two, a stack of **layers** writes to one **rig**. The gain tables of the blueprint (aiming, recoil, bobbing) are the bottom of the stack. Each layer above may **add** to what is below it, or **take** a part of the body over, by any share from 0 to 1. At the end the feet and hands are solved to their goals, loose parts swing after the body by themselves, and nothing sinks into the floor. The rules, the hit volumes and the picture all read that same pose.
+
+## The stack, bottom to top
+| Layer | File |
+| --- | --- |
+| gain tables, aim | blueprints, `drive.js` |
+| `carriage`: walk, turn, boost, land, stand | `carriage.js`, `legs.js` |
+| `handling`: aim, fire, reload, gun swap, stances | `handling.js`, see [HANDLING.md](HANDLING.md) |
+| `reactions`: hits, stumbles, falls, getting up, limping, collapse | `reactions.js` |
+| `scene`: entrances, crew breaks, finishing blows, victory | `scene.js` |
+| `follow`: loose parts and arms swing after the body, plates rattle | `follow.js` |
+
+A layer higher up wins, and no layer has to know what the others do. Add yours to `layers.js` as one import and one name. `new Drive(mech,{layers:[mine]})` gives one drive a layer of its own, between `scene` and `follow`. A layer that is not needed is fine to leave out: the walk works alone.
+
+## Writing a layer
+```js
+// src/mech/handling.js, listed in src/mech/layers.js
+export const handling=drive=>({
+  share:1,                      // optional. Scales everything it writes, so that a layer can fade itself in and out
+  reset(){},                    // a new fight
+  settle(){},                   // a cut in the picture: drive.place() has moved the mech. Forget speeds and swings
+  hear(e){},                    // a battle event whose `who` is this mech, in the moment it happens: hit, fire, recoil, brace, zone, down...
+  step(dt,input){},             // 120 times a second, after the mech has moved. Keep your clocks and springs here
+  pose(rig,s){},                // write to the rig. `s` holds all signals (move, fly, brace, recoil.x ...)
+  solved(){}                    // all joints are in place: read `drive.joints`, change nothing
+})
+```
+Every call is optional.
+No `Math.random()` and no clock but `dt`: the same seed must give the same fight. `rig.noise(k)` is a smooth value from -1 to 1 for channel k.
+
+## What `pose` can write
+Angles in radians, order Y X Z as in the blueprints, lengths in metres. +x is the mech's left, +y up, +z ahead.
+
+| Call | Meaning |
+| --- | --- |
+| `rig.turn(joint,x,y,z)` | add a rotation to a joint. `'base'` turns the whole body above the feet, about the middle of the hips |
+| `rig.move(joint,x,y,z)` | add a shift. `rig.move('base',0,-1,0)` crouches: the feet stay down and the knees bend |
+| `rig.hold(joint,quaternion,w)` | replace the joint's own turn, and what is below in the stack, by this one |
+| `rig.kick(joint,x,y,z)` | like `turn`, but the aim does not see it and does not correct it. For recoil |
+| `rig.take(what,w)` | fade out everything below in the stack by the share w, before you add your own. `what` is a region, a joint, or a list. Aiming stays |
+| `rig.unaim(what,w)` | fade out the aiming of these joints as well |
+| `rig.foot(side,{at,turn,space,knee},w)` | the goal of an ankle, with its full rotation, and the direction the knee points: `space:'world'`, or `'body'` (model coordinates, from the middle between the feet). Without it the walk decides |
+| `rig.hang(side,w)` | the leg stops standing on its foot and hangs from the hip. Bend it with `rig.turn('hip.L',...)`, `'knee.L'`, `'ankle.L'` |
+| `rig.hand(side,{at,turn,space,elbow},w)` | the goal of a wrist: on the floor, on a gun, on a knee. `space` also takes a joint name, for a point that rides on it. `fore`, a Quaternion, sets the full turn of the forearm, for an arm that locks onto something |
+| `rig.root({at,turn},w)` | the middle of the hips in the world, with its full rotation (a Quaternion or three angles). For falls and for being thrown. The arms, chest and head keep hanging from it |
+| `rig.has(joint)` | whether this mech has the joint. A wrong name in any other call is an error |
+| `rig.noise(k,hz)` | a smooth value from -1 to 1 for channel k |
+| `rig.floor()` | lift the body so that no part of the real model goes below the floor. Use it whenever something besides the feet comes near the ground |
+| `rig.kneel(part,w)` | rest the body on one part, such as the shoe of a knee: it never sinks in, and with a full share it never lifts off either |
+
+Regions: `hips`, `torso`, `head`, `armL`, `armR`, `legL`, `legR`, `gear` (all joints a mech added itself), `all`.
+
+`space` for feet and hands: `'world'`; `'body'`, model coordinates that rise with a jump; a joint name, for a point of the rest pose that rides on that joint; or `{part:'rifle'}`, for a point in the coordinates of a piece of gear. The size of the mech scales only the first two. The right arm is solved before the left, so the left hand can work on a gun in the right one.
+
+Height from jumping always stays. To leave a foot where your motion put it, call `drive.walker.plant(side,{at,yaw})` and the walk goes on from there. `drive.walker.ask(side,{at,yaw,time,lift})` asks for one step to a place in the world, for a stumble or a stance; it goes before the walk's own steps. `drive.lame={L:0..1,R:0..1}` makes the walk favour a bad leg: short time on it, a drop onto it, the foot dragged.
+
+## Key poses
+```js
+import {clip} from './clip.js'
+const kneel=clip({
+  keys:[                                              // seconds. The first and the last key are the pose below when they are empty
+    {t:0},
+    {t:.45,ease:'in',base:{move:[0,-1.6,.3],turn:[.25,0,0]},chest:[.2,0,0],foot:{R:{at:[-2.2,.9,-2.6],turn:[1.1,0,0]}}},
+    {t:.6,ease:'hit',base:{move:[0,-2.1,.3],turn:[.3,0,0]},hand:{L:{at:[2,.4,3]}}},
+    {t:1.8}
+  ],
+  marks:[[.6,'knee']]                                 // reported by `drive.mark(name)` as the event `motion {who,mark}` for sound, dust and camera
+})
+kneel.pose(rig,t,{w:1,mirror:false,size:1})           // mirror swaps left and right, size scales the metres
+kneel.pose(rig,t,{add:true})                          // only adds, takes nothing over
+const run=kneel.start({tempo:drive.tempo,size:drive.size})
+for(const m of run.step(dt))drive.mark(m)             // in step(). run.pose(rig,w) in pose(), run.done at the end
+```
+`ease` is how the key is reached: `flow` (default, passes through without stopping), `soft`, `in`, `out`, `hit` (arrives at full speed and stops dead), `line`, `hold`. A joint takes three angles, or `{turn,move,kick}` with any of the three; a `kick` is not seen by the aim, so a gun can tip for a reload and is on target again when it comes back. A clip takes over exactly the joints that it names. Lengths are for a mech of Kestrel's size; `drive.size` is this mech's.
+
+## What the drive offers
+| Name | Meaning |
+| --- | --- |
+| `drive.joints[name]` | `{p,q}` in the model frame, from the last pose |
+| `drive.jointVelocity(name)` | how fast a joint moves through the world, m/s |
+| `drive.mark(name,{...})` | report a moment as the event `motion {who,mark}` |
+| `drive.deck` | height of the floor under this mech, 0 unless it stands on a lift |
+| `drive.place({at,yaw,altitude,vy,deck})` | move it at a cut. Its clocks run on, and nothing swings or steps because of it |
+| `drive.lame`, `drive.staggered`, `drive.fallen` | set by the `reactions` layer: how bad each leg is, and the seconds left |
+| `drive.walker.plant`, `.ask`, `.leg(side)` | see above. A leg has `sole` (world), `roll`, `load` (its share of the weight) |
+
+Marks so far: `slap` (the toes come down after the heel, with `leg`), `skid` (feet on the floor while it still slides, with `speed`).
+
+## How a mech carries itself
+`carriage.js` moves the body over the real footprints, with the same few rules for a stride, a side step, a turn and a stop. What differs from mech to mech is a table of numbers in its own `manner.js`, explained line by line at the top of `carriage.js`:
+
+- `poses` holds small turns of any joint for `stand`, `walk`, `dash` and `air`, for a hunch, a raised gun or an arm that trails.
+- `habits` is what it does while it stands: where the weight goes, where it looks, and a small pose. One follows the other, and any motion ends them.
+- `loose` changes how parts swing, by the kinds in `follow.js` or by the name of a joint.
+
+Step timing and the path of the foot are in `chassis.gait`:
+
+| Field | What it does |
+| --- | --- |
+| `time`, `rest`, `start` | seconds for a swing, for the beat with both feet down, and before the first step |
+| `lift`, `arch` | clearance of a small step, and what a full stride adds, metres |
+| `toe` | how much it lands on the heel, radians. Negative lands on the toes |
+| `stamp` | how late and hard the foot falls. 2.4 is Kestrel, 4 stamps, 2 sets it down softly |
+| `peel` | how far the back heel comes up before the foot leaves |
+| `narrow` | how much closer to the middle line the feet land in a walk, as a share |
+| `bow` | how far the swinging foot goes out round the other leg |
+| `stand` | where the feet stand at rest: `{L:{at:[x,z],yaw},R:{...}}`, metres at Kestrel's size from the rest pose |
+| `gather` | how fast the legs come to their place in the air and on thrusters |
+
+## Weight
+`drive.tempo` is 1 for Kestrel's 40 t, about 1.2 for Thunderhead and .85 for Stiletto: multiply your seconds by it. `import {Spring} from './spring.js'`: `spring.step(goal,dt)`, `spring.kick(v)`, made with `new Spring({hz,damp})`. Don't animate loose parts, plates or the lag of arms and head behind the body: `follow` does it for whatever you do, from the real motion.
+
+## Looking at it
+```sh
+node tools/motion.mjs --mech=kestrel --play=walk            # a strip of frames and an mp4 in checks/
+node tools/motion.mjs --mech=kestrel --script=mine.mjs      # your own input and events
+```
+`--play` takes the names in `tools/motion/plays.mjs`: idle, walk, start, stop, back, strafe, turn, curve, boost, dodge, jump, leap, tour. A script exports a play as its default: `{seconds, input(t,drive), start?(drive), step?(t,drive), options?, view?}`; use `start` and `step` to send events with `drive.hear({...})` or to push the mech. `--view=side,front,quarter,back,high`, `--zoom=1.5`, `--frames=12`, `--size=640x640`, `--strip` for the strip alone, `--measure` for the numbers alone, `--mech=all`.
+
+It also prints what the eye misses: feet that slide, joints that jump, parts that go through the floor.

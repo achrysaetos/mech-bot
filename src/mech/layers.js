@@ -1,0 +1,13 @@
+// What moves a mech on top of its gain tables, from the bottom of the stack to the top. A layer higher
+// up wins. The interface is in ANIMATION.md. Add yours as one import and one name, in its place.
+// `extra` are the layers of one drive alone, such as a mech in the garage:
+//   carriage    walking, turning, boosting, landing, standing
+//   handling    aiming, firing, reloads, gun changes, stances
+//   reactions   hits, stumbles, falls, getting up, limping
+//   scene       entrances, crew breaks, finishing blows, victory
+//   follow      loose parts swing after the body
+import {carriage} from './carriage.js'
+import {handling} from './handling.js'
+import {follow} from './follow.js'
+
+export const stack=(extra=[])=>[carriage,handling,...extra,follow]

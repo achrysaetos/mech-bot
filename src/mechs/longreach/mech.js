@@ -1,4 +1,5 @@
 import {biped, aim} from '../../mech/biped.js'
+import {handling} from './handling.js'
 import {both, frameOf, place, direct} from '../../mech/blueprint.js'
 import {tailor, bone} from '../../mech/tailor.js'
 import {head} from './head.js'
@@ -10,6 +11,7 @@ import {thigh, knee, shin, spade, foot, toes, lock, HINGE} from './legs.js'
 import rail from './rifle.js'
 import {kneeling, HEEL, FEET} from './kneel.js'
 import {PAINT} from './paint.js'
+import {manner, gait} from './manner.js'
 
 // The joints, in metres. The armour is drawn to these, not in the standard size.
 const frame={hip:[1.08,6.9,-.18],knee:[1.36,4.25,1.1],ankle:[1.56,.86,-.2],waist:[0,6.9,-.18],chest:[0,8,0],neck:[0,10.28,.3],shoulder:[2.3,9.65,-.05],
@@ -36,10 +38,10 @@ export default biped({
   // The cloak: each vane swings on its own hinge, and lifts clear of the thrusters while boosting.
   joints:{
     // The arm that brings the butt of the rifle up to the shoulder, level with the line of fire.
-    'shoulder.R':{turn:{x:{rise:-1.41,jolt:-.09},y:{rise:.244},z:{rise:-.006}}},'elbow.R':{turn:{x:{rise:1.297},y:{rise:-1.193},z:{rise:-1.201}}},
+    'shoulder.R':{turn:{x:{port:-1.41,jolt:-.09},y:{port:.244},z:{port:-.006}}},'elbow.R':{turn:{x:{port:1.297},y:{port:-1.193},z:{port:-1.201}}},
     base:{turn:{x:{tiltX:1},z:{tiltZ:1}},move:{x:{stillX:1},y:{ready:-.22,sink:-2.755,still:1},z:{stillZ:1}}},
     // The left forearm lies along the raised knee, and the head leans to the sight.
-    'elbow.L':{turn:{x:{rise:-.85}}},neck:{turn:{x:{rise:.07},y:{rise:-.06},z:{rise:.13}}},chest:{turn:{x:{jolt:-.07}}},waist:{turn:{x:{jolt:-.04}}},
+    'elbow.L':{turn:{x:{port:-.85}}},neck:{turn:{x:{port:.07},y:{port:-.06},z:{port:.13}}},chest:{turn:{x:{jolt:-.07}}},waist:{turn:{x:{jolt:-.04}}},
     pocket:{parent:'pauldron.R',at:POCKET,turn:{x:{pocket:-1.7}}},
     lock:{parent:'kneecap.R',at:LOCK,move:{y:{lock:-.09},z:{lock:.075}}},
     ...both((side,s)=>{
@@ -58,6 +60,7 @@ export default biped({
     ...Object.fromEntries(FOLDS.map(({turn},i)=>['vane'+i,{joint:'vane'+i,turn,draw:f=>vane(f,i)}])),
     wristguns:{joint:'elbow.L',...bone(frame.elbow.L,frame.wrist.L,{down:true}),draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]}
   },
+  handling,manner,
   arms:{L:aim('wrist',{kick:.03})},
   // A gun locks on outside the right forearm, which lies along the line of fire. Its feed comes from the elbow.
   coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
@@ -67,8 +70,8 @@ export default biped({
   heats:{'rail:barrel':'rails',...Object.fromEntries(FOLDS.map((_,i)=>['vane'+i,'radiators']))},
   // The knee that it kneels on, and the shin behind it, carry the ground they were pressed into.
   weather:{grime:1.15,parts:{lock:{dust:2,chips:2},'kneecap.R':{dust:1.8},'shin.R':{dust:1.7}}},
-  chassis:{walk:5.3,boost:21,mass:.85,
-    trail:{R:{y:{tip:1},tilt:{rear:HEEL}}}},
+  chassis:{gait,walk:5.3,boost:21,mass:.85,
+    trail:{R:{tilt:{rear:HEEL}}}},
   // It kneels to fire the charged shot and cannot move until it stands. Without the lock or the leg the knee holds little.
   brace:{name:'Kneel',kind:'kneel',in:.9,out:1,speed:0,turn:0,feet:FEET,limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
   // Smoke behind the left hip, the interceptor behind the left shoulder plate, bricks in a row across the chest.

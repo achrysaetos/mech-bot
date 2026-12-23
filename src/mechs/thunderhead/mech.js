@@ -2,6 +2,7 @@ import {biped} from '../../mech/biped.js'
 import {both, frameOf, place, direct} from '../../mech/blueprint.js'
 import {tailor} from '../../mech/tailor.js'
 import {fist} from '../../mech/fist.js'
+import {handling} from './handling.js'
 import {pointing} from '../../arsenal/carry.js'
 import {chest, back, magazine, waist, skirt, slat, RADIATOR, BRICKS} from './torso.js'
 import * as works from './works.js'
@@ -12,6 +13,7 @@ import {trailJoints, trailParts} from './trail.js'
 import {cradle, tube, MUZZLE} from './howitzer.js'
 import {mortars, TUBES, hullgun, MOUTH} from './arsenal.js'
 import autocannon from './autocannon.js'
+import {manner, gait} from './manner.js'
 
 // The right forearm is held up to level its gun.
 const elbow={L:[3.86,6.42,-.3],R:[3.95,6.4,-.68]},wrist={L:[3.95,4.95,1.08],R:[3.95,5.55,1.14]}
@@ -53,11 +55,8 @@ export default biped({
   // A smoke rack or an interceptor stands on each shoulder, and bricks go on the cheeks and the lower glacis.
   support:{carry:['bricks','interceptor'],...Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}])),
     bricks:BRICKS.map(b=>({joint:'chest',at:place(frameOf(b),b.on),turn:b.turn}))},
-  coupling:ring,gun:{...autocannon,slot:'secondary',aim:{rate:2.6},jolt:.03},
+  coupling:ring,handling,gun:{...autocannon,slot:'secondary',aim:{rate:2.6},jolt:.03},
   joints:{
-    // Dug in, the hips drop and the body leans into the guns, which come down level.
-    base:{move:{y:{brace:-.72},z:{brace:.12}}},
-    chest:{turn:{x:{brace:.05}}},
     ...both((side,s)=>({
       ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.4,.6],yaw:[-.08,.08],rate:1.1}},
       // The tube runs back along its own axis.
@@ -89,7 +88,8 @@ export default biped({
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
   zones:{core:{hp:480,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
-  chassis:{walk:3.8,boost:12.5,mass:1.5},
+  manner,
+  chassis:{gait,walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
   signals:{...both(side=>({['slide.'+side]:(s,d)=>slide(d.cues['recoil.howitzer'+side])}))},
