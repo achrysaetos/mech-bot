@@ -8,17 +8,20 @@ import {turned} from './drive.js'
 const {clamp,damp}=MathUtils,{sqrt,abs,sin,PI}=Math
 // The character of a mech. A blueprint gives its own in `manner`; anything left out is Kestrel's.
 export const MANNER={
-  crouch:.2,     // metres it walks lower than it stands
+  sink:0,        // metres it stands lower than its rest pose
+  crouch:.2,     // metres it walks lower than its rest pose
+  dig:.25,       // metres the hips go down when it brakes
   bounce:.62,    // how much of the arc over the standing leg it keeps. 1 walks on stilts, 0 glides
   over:.34,      // how far the hips go over the standing foot, as a share of the way
   lurch:.13,     // how much the body waits behind the standing foot, then catches up
   list:.055,     // radians that the hip of the swinging leg drops
   tilt:.045,     // radians that the chest leans over the standing leg
   twist:.034,    // hips turned to the leading foot, radians for each metre
-  counter:.036,   // chest turned the other way
+  counter:.036,  // chest turned the other way
   swing:.04,     // arms against the legs, radians for each metre
   lean:.07,      // chest forward in a walk
   dash:.27,      // whole body forward on thrusters
+  push:.13,      // whole body forward when it sets off
   brace:.2,      // whole body back when it brakes
   stomp:.55,     // how hard a footfall goes through the body
   spring:1,      // stiffness of the body. Under 1 it sways longer
@@ -26,10 +29,16 @@ export const MANNER={
   breathe:1,     // how much it moves while it stands
   shudder:1,     // how long the frame rings after a footfall
   lead:.5,       // how far the head and chest go ahead of the hips in a turn
-  // How it holds itself, on top of the rest pose: radians for any joint, by what it is doing.
+  gaze:.6,       // how much of the sway of the chest the head takes back. 1 keeps the eyes level
+  glance:.3,     // radians that the head turns to the side it steps to
+  scan:[0,1],    // looking round in a walk: radians to each side, seconds there and back
+  carry:1,       // how far the arms come up when the hips go deep
+  // How it holds itself, on top of the rest pose, by what it is doing. For any joint [x,y,z] in radians, or
+  // {turn:[x,y,z],move:[x,y,z]}.
   poses:{stand:{},walk:{},dash:{},air:{}},
   // What it does while it stands, one after the other. `shift` puts the weight on the left (1) or right (-1)
-  // leg, `look` turns the head [yaw,pitch], `turn` is a pose of joints, `hold` is how long it lasts in seconds.
+  // leg, `look` turns the head [yaw,pitch], at once or evenly in `over` seconds, `turn` is a pose as above,
+  // `pace` is how fast it gets there, and `hold` is how long it all lasts in seconds.
   habits:[
     {shift:.8,look:[.5,.02],hold:3.6},
     {shift:.7,look:[-.12,.05],hold:2.6},
@@ -39,7 +48,9 @@ export const MANNER={
   ]
 }
 const STATES=Object.keys(MANNER.poses),TICS=.7
-const spot=new Vector3()
+// While it aims, handling.js says how it carries its arms.
+const ARM=/^(shoulder|elbow|wrist)/
+const spot=new Vector3(),sum=[0,0,0,0,0,0]
 // Down and up again before a jump, in shares of the wind-up. The body leaves the crouch at the speed of the jump.
 const PUSH=.62
 function crouch({prelaunch,mech:{chassis:{jump}}},depth){
@@ -63,22 +74,35 @@ export function carriage(drive){
     // The head turns at once and stops, and the chest comes after it.
     look:spring(1.5,.72),peer:spring(1.4,.7),follow:spring(.55,.6)
   }
-  const acts=man.habits.map(()=>spring(.6,.75))
+  // Poses that fade in and out: one for each state, then one for each habit. `at` is how much of it there is.
+  const states=STATES.map(()=>new Spring({hz:1.7/tempo,damp:1})),acts=man.habits.map(h=>spring(.6*(h.pace||1),.75)),fades=[...states,...acts]
+  const held={}
+  for(const [i,table] of [...STATES.map(k=>man.poses[k]||{}),...man.habits.map(h=>h.turn||{})].entries())
+    for(const [joint,row] of Object.entries(table)){
+      const {turn=[0,0,0],move=[0,0,0]}=Array.isArray(row)?{turn:row}:row
+      ;(held[joint]??=[]).push({fade:fades[i],row:[...turn,...move]})
+    }
   // The steel itself rings after a blow, much faster than the body sways.
   const ring=[new Spring({hz:4.6/tempo,damp:.13/man.shudder}),new Spring({hz:5.7/tempo,damp:.12/man.shudder})]
-  const all=Object.values(body),poses=STATES.map(k=>Object.entries(man.poses[k]))
-  let falling=0,sunk=false,low=0,was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS
+  const all=Object.values(body)
+  let falling=0,sunk=false,low=0,was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS,seen=0,from=[0,0]
   const reach=walker?walker.legs.map(l=>({l,tall:l.h.y-l.a.y,out:l.a.clone().sub(l.h).setY(0),at:new Vector3()})):[]
   const level=(tall,d)=>sqrt(Math.max(.1,tall*tall-d*d))
   // Goes to the next habit when the time of this one is up. Any motion ends it.
-  function idle(dt){
-    if(quiet<.6){habit=-1;wait=TICS}
-    else if((wait-=dt)<=0){habit++;wait=man.habits.length?man.habits[habit%man.habits.length].hold*(1+.25*sin(habit*2.4)):Infinity}
-    const {shift=0,look=[0,0]}=habit<0?{}:man.habits[habit%man.habits.length]||{},calm=quiet*(1-drive.aiming)
-    walker.shift=damp(walker.shift,shift*quiet*(1-.5*drive.aiming)*(drive.stand.spec?0:1),3.2/tempo,dt)
-    Object.assign(goals,{look:look[0]*calm,peer:look[1]*calm,follow:look[0]*calm})
+  function idle(dt,input){
+    const now=()=>man.habits[habit%man.habits.length]||{}
+    if(quiet<.6){habit=-1;wait=TICS;from=[0,0]}
+    else if((wait-=dt)<=0&&man.habits.length){from=habit<0?[0,0]:now().look||[0,0];habit++;seen=0;wait=now().hold*(1+.25*sin(habit*2.4))}
+    seen+=dt
+    const {shift=0,look=[0,0],over=0}=habit<0?{}:now(),free=1-drive.aiming,calm=quiet*free,part=over?Math.min(1,seen/over):1
+    const [far,round]=man.scan,side=clamp(input.side||0,-1,1)
+    walker.shift=damp(walker.shift,shift*quiet*(1-.5*drive.aiming)*(1-drive.stand.eased),3.2/tempo,dt)
+    const [yaw,pitch]=look.map((n,i)=>(from[i]+(n-from[i])*part)*calm)
+    Object.assign(goals,{follow:yaw,peer:pitch,look:yaw+free*(man.glance*side+drive.move*far*clamp(1.7*sin(2*PI*drive.time/round),-1,1))})
     acts.forEach((s,i)=>s.step(habit>=0&&i===habit%acts.length?calm:0,dt))
   }
+  // Standing, walking, on thrusters or in the air, as shares.
+  const doing=()=>{const {move,boost,fly}=drive,down=1-fly;return [(1-move)*(1-boost)*down,move*(1-boost)*down,boost*down,fly]}
   function aim(input={}){
     const {fly,boost,move,forward,surge,slew,stand,angular,rise}=drive
     // Rooted in a stance, or holding still for a new gun, the body stays over the middle.
@@ -94,20 +118,20 @@ export function carriage(drive){
     }
     lead/=size
     Object.assign(goals,{
-      x:man.over*x*ground,z:man.lurch*z*ground,heave:(-man.crouch*size*move+man.bounce*h)*ground,
+      x:man.over*x*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-fly)*(1-stand.eased),
       list:man.list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
-      pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace:.13)*surge*(1-fly)+fly*(.08-.17*rise),
+      pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace:man.push)*surge*(1-fly)+fly*(.08-.17*rise),
       roll:-(.16*boost*drive.strafe+.05*slew+.055*angular*forward*(1+2*boost)),
       nod:man.lean*(forward*move)+.1*boost*forward+fly*(.05-.12*rise),steer:(angular+man.lead*((input.steer||0)*mech.chassis.turn-angular))*(1-rooted)
     })
   }
   return {
-    reset(){for(const s of [...all,...ring,...acts])s.reset(0);quiet=1;habit=-1;wait=TICS;falling=low=0;sunk=false;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
-    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0)},
+    reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=low=0;sunk=false;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
+    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w))},
     step(dt,input){
       const {tempo:slow}=drive,pace=drive.vel.length(),walk=mech.chassis.walk
       aim(input)
-      if(walker)idle(dt)
+      if(walker)idle(dt,input)
       // A foot comes down. The body sinks onto it, the chest nods and the far side drops.
       if(drive.landed.length&&walker){
         const force=man.stomp*Math.min(1.5,.35+pace/walk)*(drive.move>.05?1:.4),l=walker.legs.find(l=>l.id===drive.landed[0].id)
@@ -129,6 +153,7 @@ export function carriage(drive){
       body.heave.hz=(up?.5:sunk?1.25:1.55)*man.spring/slow;body.heave.damp=up?.8:Math.min(1,.36*man.damp)
       for(const [k,s] of Object.entries(body))s.step(goals[k],dt)
       for(const s of ring)s.step(0,dt)
+      doing().forEach((w,i)=>states[i].step(w,dt))
       low=damp(low,-(body.heave.at+(walker?.drop||0))/size,16,dt)
       quiet=damp(quiet,drive.cues.swap||drive.move>.05||drive.boost>.05||drive.fly>.05||input.steer?0:1,1.4,dt)
     },
@@ -136,16 +161,19 @@ export function carriage(drive){
       const at=k=>body[k].at,calm=quiet*man.breathe,n=(k,hz)=>rig.noise(k,hz)
       const load=s.load,up=s.fly,squat=drive.prelaunch>0?crouch(drive,.5*size):0
       const breath=sin(drive.time*PI*2*.27/tempo),hum=calm*n(8,7.3)
-      const weights=[(1-s.move)*(1-s.boost)*(1-up),s.move*(1-s.boost)*(1-up),s.boost*(1-up),up]
-      poses.forEach((rows,i)=>{const w=weights[i];if(w>.001)for(const [joint,[x,y=0,z=0]] of rows)rig.turn(joint,x*w,y*w,z*w)})
-      acts.forEach((a,i)=>{if(abs(a.at)>.001)for(const [joint,[x,y=0,z=0]] of Object.entries(man.habits[i].turn||{}))rig.turn(joint,x*a.at,y*a.at,z*a.at)})
+      for(const joint in held){
+        const free=ARM.test(joint)?1-drive.aiming:1
+        sum.fill(0)
+        for(const {fade,row} of held[joint])for(let i=0;i<6;i++)sum[i]+=free*fade.at*row[i]
+        rig.turn(joint,sum[0],sum[1],sum[2]);rig.move(joint,sum[3],sum[4],sum[5])
+      }
       rig.move('base',at('x'),at('heave')+ring[0].at+squat+size*(.03*calm*breath+.0025*hum-.3*s.slide-.2*up-.2*drive.boost),at('z')+.06*size*calm*n(2,.06))
       rig.turn('base',at('pitch')-.06*s.slide*s.forward,0,at('roll'))
       rig.turn('waist',0,at('yaw')+.05*at('steer')+.08*at('follow'),at('list'))
       rig.turn('chest',at('nod')+.35*ring[0].at/size+.24*load+.02*calm*breath+.08*s.slide,at('counter')+.11*at('steer')+.2*at('follow'),at('tilt')+.5*ring[1].at+.0016*hum)
-      rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+at('peer')-.012*calm*breath,.24*at('steer')-.6*at('counter')+at('look')-.28*at('follow'),-.5*at('tilt')-.4*at('roll'))
+      rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+at('peer')-.012*calm*breath,.24*at('steer')-man.gaze*at('counter')+at('look')-.28*at('follow'),-.83*man.gaze*at('tilt')-.4*at('roll'))
       // The lower the hips, the higher the arms, so that what they carry stays off the floor.
-      const deep=Math.max(0,low-squat/size-.35),raise=.16*s.move+.25*up+.3*drive.boost+.3*load+1.1*deep
+      const deep=Math.max(0,low-squat/size-.35),raise=.16*s.move+.25*up+.3*drive.boost+.3*load+1.1*man.carry*deep
       if(deep||sunk||was.altitude>0)rig.floor()
       for(const [side,k] of [['L',1],['R',-1]]){
         if(!rig.has('shoulder.'+side))continue

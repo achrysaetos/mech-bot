@@ -199,7 +199,7 @@ export function defineMech(spec){
     brace={start:'hold',speed:0,turn:0,stop:1,limit:1,bite:null,feet:null,move:null,...b,gives:b.gives||{},carried:b.carried||{}}
   }
   const manner=spec.manner||{}
-  for(const table of [...Object.values(manner.poses||{}),...(manner.habits||[]).map(h=>h.turn||{})])for(const [name,at] of Object.entries(table)){known(joints,name,'manner');point(at,'manner '+name)}
+  for(const table of [...Object.values(manner.poses||{}),...(manner.habits||[]).map(h=>h.turn||{})])for(const [name,at] of Object.entries(table)){known(joints,name,'manner');for(const p of Array.isArray(at)?[at]:Object.values(at))point(p,'manner '+name)}
   for(const h of manner.habits||[])need(h.hold>0,'every habit in manner needs hold, in seconds')
   const {support}=spec
   if(support){

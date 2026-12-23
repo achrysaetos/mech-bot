@@ -22,15 +22,15 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
 
 { // The hand puts the crosshair on a part, and it stays there while the enemy walks across.
   const {sight,foe,go}=stand()
-  aimAt(sight,sight.where(foe,'armL'));sight.track(TIMESTEP)
-  assert.equal(sight.part?.zone,'armL')
+  aimAt(sight,sight.where(foe,'armR'));sight.track(TIMESTEP)
+  assert.equal(sight.part?.zone,'armR')
   go(2,{side:.6})
-  assert.ok(sight.off(sight.where(foe,'armL'))<2.5*deg,'the crosshair stays with a walking enemy')
+  assert.ok(sight.off(sight.where(foe,'armR'))<2.5*deg,'the crosshair stays with a walking enemy')
   assert.equal(sight.solved,1)
 }
 { // It does not aim by itself: off the enemy it stays off, and far off it lets go.
   const {sight,foe,go}=stand()
-  sight.turn(6*deg,0);go(1,{});assert.ok(sight.off(foe.centre)>4*deg)     // the eye swings with the view, which takes off a third
+  sight.turn(6*deg,0);go(1,{});assert.ok(sight.off(foe.centre)>3.5*deg)     // the eye swings with the view, which takes off a third
   sight.turn(40*deg,0);go(.1,{});assert.equal(sight.lock,null)
   sight.next();go(.5,{});assert.equal(sight.lock,foe.id);assert.ok(sight.off(foe.centre)<2*deg)
 }

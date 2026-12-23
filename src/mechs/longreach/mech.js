@@ -39,7 +39,7 @@ export default biped({
     wristguns:{joint:'elbow.L',...bone(frame.elbow.L,frame.wrist.L,{down:true}),draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]}
   },
   handling,
-  arms:{L:aim('wrist',{kick:.03}),R:aim('rail',{kick:.16,yaw:[-.15,.65]})},
+  arms:{L:aim('wrist',{kick:.03}),R:aim('rail',{kick:.16,yaw:[-.15,.65],pitch:[-1.7,1]})},
   mounts:{rail:{part:'rifle',at:[0,.5,10.2]},wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   manner,
   chassis:{gait,walk:5.3,boost:21,mass:.85},

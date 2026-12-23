@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "page": "node tools/build.mjs --page",
-    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/battle-test.mjs && node tools/swap-test.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs && npm run test:arena && npm run test:sound",
+    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/feet-test.mjs && node tools/battle-test.mjs && node tools/swap-test.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs && npm run test:arena && npm run test:sound",
     "test:battle": "node tools/battle-test.mjs && node tools/swap-test.mjs",
     "test:sound": "node tools/sound-test.mjs",
     "test:arena": "node tools/match-test.mjs && node tools/arena-test.mjs && node tools/sight-test.mjs && node tools/arena-ui.mjs && node tools/match-ui.mjs",

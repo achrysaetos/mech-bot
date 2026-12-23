@@ -1,26 +1,33 @@
-// A siege engine on legs: short, slow, wide steps that shake the ground, and a great side roll.
+// A siege engine on legs: wide, flat, stamping steps, and one great block of a body that rolls over each of them.
 // The fields are explained in src/mech/carriage.js, and those of `gait` in src/mech/ANIMATION.md.
 export const manner={
-  crouch:.22,bounce:.42,over:.28,lurch:.16,
-  list:-.03,tilt:.1,
+  crouch:.22,bounce:.3,over:.2,lurch:.08,
+  // Below 0 the hips lean with the chest, as one block.
+  list:-.03,tilt:.125,
   twist:.015,counter:.012,swing:.02,
-  lean:.06,dash:.32,brace:.3,stomp:1,
-  spring:.85,damp:.7,breathe:2.4,shudder:2,lead:.25,
+  lean:.06,dash:.28,brace:.15,stomp:1.1,
+  spring:.95,damp:.7,breathe:3,shudder:1.6,lead:.25,
   poses:{
-    stand:{chest:[-.05,0,0],neck:[.05,0,0],'shoulder.L':[.04,0,.16],'shoulder.R':[.04,0,-.12]},
-    walk:{chest:[.03,0,0],'shoulder.L':[0,0,.1],'shoulder.R':[0,0,-.08]},
-    dash:{chest:[.08,0,0],neck:[-.2,0,0],'shoulder.L':[-.2,0,.12],'elbow.L':[-.5,0,0],'shoulder.R':[-.1,0,-.12],'elbow.R':[-.2,0,0]},
-    air:{'shoulder.L':[0,0,.3],'shoulder.R':[0,0,-.25]}
+    stand:{chest:[-.05,0,0],neck:[.05,0,0],'shoulder.L':[.04,0,.27],'shoulder.R':[.04,0,-.21]},
+    walk:{chest:[.02,0,0],'shoulder.L':[0,0,.17],'shoulder.R':[0,0,-.15]},
+    dash:{
+      chest:[.06,0,0],neck:[-.2,0,0],
+      'shoulder.L':[-.15,0,.16],'elbow.L':[-.35,0,0],'shoulder.R':[-.1,0,-.16],'elbow.R':[-.15,0,0]
+    },
+    air:{chest:[-.05,0,0],'shoulder.L':[0,0,.32],'shoulder.R':[0,0,-.28]}
   },
+  // Beyond a shift of .33 a heel comes up. The head turns with `turn`, which is slower than `look`.
   habits:[
-    {shift:.5,turn:{neck:[.03,.55,0]},hold:6},
-    {shift:.35,hold:4},
-    {shift:-.5,turn:{neck:[0,-.6,0]},hold:6.5},
-    {shift:-.1,hold:5}
+    {shift:.33,turn:{base:[0,0,-.035],chest:[.02,.1,-.05],neck:[.04,.75,.04]},hold:6.5},
+    {shift:.2,turn:{chest:[.05,.02,-.02],neck:[.1,.1,0]},hold:4.5},
+    {shift:-.33,turn:{base:[0,0,.035],chest:[.02,-.12,.05],neck:[0,-.8,-.04]},hold:7},
+    {shift:-.1,turn:{chest:[-.05,0,0],neck:[-.14,-.1,0]},hold:5}
   ],
-  loose:{shoulder:{share:.12,damp:.45},elbow:{share:.12,damp:.4},gear:{share:.3}}
+  loose:{shoulder:{share:.12,damp:.45},elbow:{share:.12,damp:.4},mortars:{share:.1}}
 }
 export const gait={
-  time:.68,rest:.4,start:.5,narrow:-.04,bow:.24,stamp:4,toe:.03,peel:.55,
-  stand:{L:{at:[.5,.12],yaw:.3},R:{at:[-.5,-.12],yaw:-.3}}
+  // A longer start leaves the back leg too far behind in a side step.
+  time:.76,rest:.35,start:.18,settle:.7,slack:.18,
+  narrow:-.06,bow:.26,stamp:4,toe:.03,peel:.5,gather:8,
+  stand:{L:{at:[.5,.12],yaw:.34},R:{at:[-.5,-.12],yaw:-.34}}
 }
