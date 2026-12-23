@@ -6,7 +6,7 @@ import {Drive, turned, wrap} from './drive.js'
 import {Figure, blank} from './figure.js'
 import {Reel} from './reel.js'
 import {Fall} from './fall.js'
-import {getUp} from './rise.js'
+import {getUp, measure} from './rise.js'
 import {stagger, drop} from './stumble.js'
 import {poiseOf} from './poise.js'
 import {weak} from './limp.js'
@@ -15,7 +15,7 @@ const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Qu
 const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)}
 const round=n=>Math.round(n*1e3)/1e3
 const DRAG=.045 // metres a tick
-const LET_GO=.25 // seconds in which the arms and the waist leave the pose that a stumble broke off
+const LET_GO=.25 // seconds in which the arms and the waist leave the pose that a stumble broke off, and guns on their mounts their line
 const FADE=.28   // seconds in which the walk takes over again
 const RAISE=.8   // seconds in which the chest and the arms go back to the target, while the legs still stand up
 const SCRAPE=.5  // metres that a dragged foot goes from one mark on the floor to the next
@@ -43,7 +43,7 @@ export class Reactions{
     this.reset()
   }
   reset(){
-    Object.assign(this,{act:null,asked:null,dead:false})
+    Object.assign(this,{act:null,asked:null,dead:false,had:0})
     for(const t of this.toes)t.on=false
     this.reel.reset();this.gone.clear();this.shape?.outline(this.gone);this.told.length=0
     Object.assign(this.drive,{staggered:0,fallen:0,loose:false,reactions:this})
@@ -116,8 +116,13 @@ export class Reactions{
     if(down&&(!grounded||ask.flat))return this.tumble({...ask,style:ask.style??(grounded?'slam':'thrown')})
     if(!grounded)return
     drive.push.set(0,0,0);drive.vel.set(0,0,0);drive.stand.fall()
-    if(down)this.play('knee',drop(this.figure,this.pose0(),this.stand,{...common,...poise.knee,...lame&&{down:lame},...typeof ask.down==='string'&&{down:ask.down}}),{slip})
-    else this.play('stagger',stagger(this.figure,this.pose0(),this.stand,{...common,...poise.stagger,lame}),{slip,push:[x,0,z],power})
+    // Two bad knees do not straighten for a stumble: it goes from as low as the mech is and ends there.
+    measure(this.figure,this.stand)
+    // There is less room to fold and to lean over then.
+    const now=this.pose0(),{hips}=this.stand,stand={...this.stand,hips:{...hips,at:hips.at.clone()}},low=min(1,1.4*drive.ails.both),{dip,sway}=poise.stagger
+    stand.hips.at.y-=max(0,hips.at.y-now.hips.at.y)*low
+    if(down)this.play('knee',drop(this.figure,now,stand,{...common,...poise.knee,...lame&&{down:lame},...typeof ask.down==='string'&&{down:ask.down}}),{slip})
+    else this.play('stagger',stagger(this.figure,now,stand,{...common,...poise.stagger,lame,dip:dip*(1-.6*low),sway:sway*(1-.4*low)}),{slip,push:[x,0,z],power})
   }
   play(kind,motion,{next=null,slip=null,rest=false,push=null,power=1}={}){
     const {drive}=this
@@ -154,6 +159,8 @@ export class Reactions{
     this.drag()
     if(this.asked){const a=this.asked;this.asked=null;this.begin(a)}
     const {act}=this
+    // Seconds that a fall has had the body.
+    this.had=act&&act.kind!=='stagger'?this.had+dt:0
     if(!act)return
     if(act.quiet){drive.vel.set(0,0,0);return}
     act.t+=dt
@@ -271,9 +278,10 @@ export class Reactions{
         if(act.kind!=='stagger')for(const n of SIDES.flatMap(s=>['shoulder.'+s,'elbow.'+s]))rig.hold(n,figure.local(n),upper)
       }
       rig.hold('waist',coil,w);for(const s of SIDES)rig.hang(s,w)
-      if(act.kind!=='stagger'){rig.unaim(LOWER,w);rig.unaim(UPPER,upper);rig.bare(w)}
+      if(act.kind!=='stagger'){rig.unaim(LOWER,w);rig.unaim(UPPER,upper*smooth(this.had/LET_GO));rig.bare(w)}
       // A stumble tears the hands away from a gun or a knee, but not in one tick.
-      else if(act.t<LET_GO)ARMS.forEach((n,i)=>rig.hold(n,act.arms[i],w*(1-smooth(act.t/LET_GO))))
+      // The pose it broke off has their swing in it already.
+      else if(act.t<LET_GO){const left=w*(1-smooth(act.t/LET_GO));rig.bare(left);ARMS.forEach((n,i)=>rig.hold(n,act.arms[i],left))}
     }
     if(act?.kind==='stagger')this.balance(rig,act,w)
     if(!(act?.kind==='fall'))reel.pose(rig,1-w)
