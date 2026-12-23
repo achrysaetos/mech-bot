@@ -295,5 +295,5 @@ export function hud({mechs,stills,actions}){
     shown=on;clean=false;flag(root,'clean',false);flag(root,'on',on);mood(false);stale=true
     if(!on){resume=false;setup.node.close();record.node.close()}
   }
-  return {show,reset,event,update,get clean(){return clean}}
+  return {show,reset,event,update,toggle,get clean(){return clean}}
 }

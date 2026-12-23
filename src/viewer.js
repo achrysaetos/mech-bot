@@ -33,6 +33,7 @@ function frames({min,max}){
 }
 const v=a=>new T.Vector3().fromArray(a)
 async function boot(){
+  performance.mark('load Starting')
   if(wanted&&wanted!==mech.id)throw Error('There is no mech '+wanted+'. Known: '+mechs.map(m=>m.id).join(', '))
   const r=new T.WebGLRenderer({canvas,alpha:true,premultipliedAlpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
   r.setClearColor(0,0)
@@ -138,7 +139,7 @@ async function boot(){
   }
   const record=params.has('film')
   const stages={
-    garage:()=>garage??=createGarage({scene,r,canvas,pipeline,software,select,mechs}),
+    garage:()=>garage??=createGarage({scene,r,canvas,pipeline,software,select,mechs,arena:()=>stages.arena()}),
     pilot:()=>pilot??=createPilot({view:model(),scene,r,canvas,pipeline,software,select,record}),
     arena:()=>arena??=createArena({scene,r,canvas,pipeline,software,select,mechs,over:match=>stages.garage().over(match)})
   }
