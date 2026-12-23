@@ -120,4 +120,4 @@ export function route(shoulder,forearm){
 }
 // Metres of belt that one turn of the barrels pulls through.
 export const FEED=1.7
-export const belt=through=>({zone:'belt',pitch:PITCH,slack:.05,run:{'spun.rotaryR':FEED},through,draw:link,hit:i=>i%3===1?[{capsule:[[0,0,-.3],[0,0,.3]],r:.32}]:[]})
+export const belt=through=>({zone:'belt',pitch:PITCH,slack:.05,run:{fed:FEED},through,draw:link,hit:i=>i%3===1?[{capsule:[[0,0,-.3],[0,0,.3]],r:.32}]:[]})
