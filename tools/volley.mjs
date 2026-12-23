@@ -23,7 +23,7 @@ try{
   })
   await page.goto(pageURL('?verify#gallery'));await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
   await page.click('[data-arena]:visible');await page.waitForFunction(()=>window.arena?.match,null,{timeout:120000});await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
-  await page.evaluate(()=>arena.suspend(true))
+  await page.evaluate(()=>{arena.suspend(true);arena.steady.hold('high')})
   mkdirSync(out,{recursive:true})
   for(const job of jobs){
     const [mech,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),foe=mech==='kestrel'?'thunderhead':'kestrel'
@@ -79,7 +79,7 @@ try{
           time(true);const off=time(false),on=time(true);cost=` with ${on.toFixed(0)} without ${off.toFixed(0)} ms`
         }
         // The edges settle over a few pictures.
-        for(let i=0;i<4;i++)arena.paint()
+        for(let i=0;i<10;i++)arena.paint()
         return {cost,jpg:document.querySelector('canvas').toDataURL('image/jpeg',.93),time:match.battle.time-stage.fired,shots:match.battle.shots.length}
       },{t,view,range,Z,slow,cost:'cost' in flags})
       const file=`${out}/${mech}-${weapon}-${view.split(':')[0]}${slow<1?'-slow':''}-${i}.jpg`

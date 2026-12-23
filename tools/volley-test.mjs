@@ -21,8 +21,8 @@ for(const [name,round] of Object.entries(ROUNDS))check('round '+name,()=>{
 })
 check('every weapon that names its round names one that exists',()=>{for(const s of [...mechs.flatMap(m=>Object.values(m.weapons)),...Object.values(crane).map(g=>g.weapon)])assert.ok(!s.round||ROUNDS[s.round],'no round is called '+s.round)})
 
-// Whether this shot leaves smoke. A motor needs a moment before it does.
-const smoking=(match,shot,time)=>{const {smoke,motor}=roundOf(match.battle.fighters[shot.who].mech.weapons[shot.weapon]);return smoke&&(!motor||time-shot.time>motor.lights+.02)}
+// Whether this shot leaves smoke. A motor needs a moment before it does, and a muzzle against a wall leaves none.
+const smoking=(match,shot,time)=>{const {smoke,motor}=roundOf(match.battle.fighters[shot.who].mech.weapons[shot.weapon]);return smoke&&time-shot.time>(motor?motor.lights+.02:0)}
 const reaches=({rows,count},at)=>{
   for(let i=0;i<count*20;i+=20)for(const end of [i,i+4])if(rows[i+11]===SMOKE&&Math.hypot(rows[end]-at[0],rows[end+1]-at[1],rows[end+2]-at[2])<.02)return true
   return false

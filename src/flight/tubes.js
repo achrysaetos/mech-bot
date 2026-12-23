@@ -26,7 +26,7 @@ flat varying vec2 thick,level,facts;
 flat varying vec4 hue,course;
 flat varying float run;
 varying vec3 ray,nearby;
-varying float sunny;
+varying float sunny,veil;
 `
 const vertex='#define VERTEX\n'+worldGLSL+NAMES.map(n=>'attribute vec4 '+n+';').join('\n')+shared+`
 // Light from the lamps and the fires around, once for each end. The rocket's own flame lights its smoke.
@@ -52,7 +52,7 @@ void main(){
   thick=max(vec2(tail.w,head.w),fine);
   level=power.xy*vec2(tail.w,head.w)/thick;
   vec3 here=position.x>0.?head.xyz:tail.xyz;
-  nearby=tone.w==0.?lamplight(here):vec3(0.);sunny=tone.w==0.?keyReach(here)*keyOnce(here):0.;
+  nearby=tone.w==0.?lamplight(here):vec3(0.);sunny=tone.w==0.?keyReach(here)*keyOnce(here):0.;veil=throughSmoke(here);
   hue=tone;facts=power.zw;course=span;
   // The part in front of the eye, and a square around it on the screen.
   if(a.z>-.4&&b.z<-.4)a=mix(b,a,(-.4-b.z)/(a.z-b.z));
@@ -150,7 +150,7 @@ void main(){
       sum+=through*a*glowing(min(hot,1.25))*mix(vec3(1.),hue.rgb,.55);
       through*=1.-a*.2;
     }
-    gl_FragColor=vec4(sum*level_*clearness(place),1.-through);
+    gl_FragColor=vec4(sum*level_*clearAir(place),1.-through)*veil;
     return;
   }
 
@@ -181,7 +181,7 @@ void main(){
   float ember=heat*clamp(1.35-far*.4,0.,1.)*(.35+1.3*lumps);
   vec3 color=hue.rgb*(1.-.7*min(ember,1.))*(keyColor*lit*sunny+(mix(groundColor,skyColor,up)+nearby)*(.5+.8*lumps));
   color+=glowing(clamp(ember,0.,1.1))*16.;
-  gl_FragColor=vec4(hazed(color,place)*cover,cover);
+  gl_FragColor=vec4(hazed(color,place)*cover,cover)*veil;
 }`
 
 export class Tubes{
