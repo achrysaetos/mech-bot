@@ -34,8 +34,8 @@ export function lamp(k){
 }
 export function heli({steel,root}){
   const ship=new T.Group(),m4=new T.Matrix4(),add=(g,into)=>{const m=new T.Mesh(g,steel);m.castShadow=m.receiveShadow=true;into.add(m);return m}
-  ship.rotation.order='YXZ';root.add(ship);add(build(body),ship)
-  const eye=add(build(lamp),ship);eye.position.set(-.75,-1.6,3.9)
+  ship.rotation.order='YXZ';root.add(ship);add(build(body,'heli'),ship)
+  const eye=add(build(lamp,'lamp'),ship);eye.position.set(-.75,-1.6,3.9)
   // The rotors turn too fast to see blades: a thin smear with four darker sectors in it that seem to creep.
   const u={...world,spin:{value:0}},blade=new T.ShaderMaterial({name:'rotor',uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:'varying vec2 p;varying vec3 where;void main(){p=uv*2.-1.;vec4 w=modelMatrix*vec4(position,1.);where=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',

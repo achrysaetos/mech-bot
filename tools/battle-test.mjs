@@ -4,6 +4,7 @@ import {Vector3} from 'three'
 import {defineMech} from '../src/mech/blueprint.js'
 import {Battle} from '../src/combat/battle.js'
 import {Drive} from '../src/mech/drive.js'
+import {cast, first} from '../src/combat/shapes.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 // A 4 x 6 x 4 m block with a gun on its nose. Every rule can be tried on it alone.
@@ -423,6 +424,16 @@ const tests={
         assert.equal(battle.trace(face.sub(new Vector3(0,0,20)),step,.1,a).zone,v.zone,mech.id)
       }
     }
+  },
+  'a raised shield takes the shot before the bricks behind it'(){
+    const {battle}=fight(target,{...kestrel,support:{...kestrel.support,carry:['bricks','smoke']}},{ticks:120,reply:{brace:true}}),[a,e]=battle.fighters,step=new Vector3(0,0,40)
+    const plate=e.volumes.filter(v=>v.zone==='shield');let met=0
+    for(let x=-3;x<=3;x+=.1)for(let y=4;y<9;y+=.1){
+      const from=new Vector3(x,y,e.drive.pos.z-20),hit=battle.trace(from,step,.1,a),shield=first(from,step,plate,.1,1)
+      if(!shield||!e.volumes.every(v=>v.zone==='shield'||cast(from,step,v,.1,1)>=shield.t))continue
+      met++;assert.equal(hit.zone,'shield')
+    }
+    assert.ok(met>300)
   },
   'the interceptor stops what explodes, until it is empty or off'(){
     const wearer=carrier(['interceptor','smoke']),run=(w,reply={})=>fight(block({weapons:{w}}),wearer,{far:70,ticks:900,reply,input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]})})
