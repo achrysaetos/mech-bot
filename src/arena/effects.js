@@ -473,5 +473,5 @@ export function effects({software,pipeline}){
   }
   const burst=(kind,at,{size=1,v=still}={})=>kinds[kind](at.x,at.y,at.z,size,v)
 
-  return {root,gas,event,update,face,reset,burst,light,spray,shards,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
+  return {root,gas,shimmer,event,update,face,reset,burst,light,spray,shards,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
 }
