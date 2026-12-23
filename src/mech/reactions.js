@@ -33,16 +33,16 @@ export class Reactions{
   reset(){
     Object.assign(this,{act:null,asked:null,dead:false,lost:{L:0,R:0},worn:0,wear:0,sag:0})
     this.reel.reset();this.gone.clear();this.told.length=0
-    Object.assign(this.drive,{staggered:0,fallen:0,loose:false})
+    Object.assign(this.drive,{staggered:0,fallen:0,loose:false,body:this})
     this.drive.stagger=ask=>{this.ask({kind:'stagger',...ask})};this.drive.topple=ask=>{this.ask({kind:'topple',...ask})}
   }
   get figure(){return this.body??=new Figure(this.drive.mech)}
   get fall(){return this.doll??=new Fall(this.drive.mech)}
   get stand(){return standing(this.drive.mech,this.figure)}
-  get tempo(){return (this.drive.tempo??this.manner.tempo)}
+  get tempo(){return this.drive.tempo*this.manner.tempo}
   // What the battle says, oldest first. The page or the rules read `told` and empty it.
   tell(type,detail={}){this.told.push({type,...detail})}
-  hear(){}
+  hear(e){if(e.type==='push')this.hit(e)}
   hit(blow){
     const {act}=this
     if(act?.kind==='fall'){const by=blow.power*this.fall.rag.mass*.9;this.fall.push(blow.joint,blow.at,blow.dir,min(by,60));return}
@@ -51,7 +51,8 @@ export class Reactions{
   // Only the heaviest wish of a tick counts.
   ask(ask){
     const x=ask.x??0,z=ask.z??0,n=hypot(x,z)
-    if(!n)turned(vector(0,0,1),this.drive.yaw).toArray().forEach((v,i)=>{if(i===0)ask.x=v;if(i===2)ask.z=v});else{ask.x=x/n;ask.z=z/n}
+    const ahead=n?null:turned(vector(0,0,1),this.drive.yaw)
+    ask={...ask,x:n?x/n:ahead.x,z:n?z/n:ahead.z}
     if(this.dead&&ask.kind!=='topple')return
     if(!this.asked||(ask.power??1)>=(this.asked.power??1))this.asked=ask
   }
@@ -67,7 +68,7 @@ export class Reactions{
     const slide=vector(drive.push.x,0,drive.push.z).divideScalar(drive.skid??9),far=min(5.5,max(slide.length(),(.6+.9*max(0,power-1))*size)+hypot(drive.vel.x,drive.vel.z)*.16)
     const common={at:drive.pos.clone().setY(0),yaw:drive.yaw,x,z,far,power,tempo,twist:ask.twist??0}
     const down=ask.down===true||ask.kind==='topple'||power>=2
-    if(ask.kind==='topple'&&ask.style==='kneel'&&!this.act?.motion?.knees)return this.play('sink',drop(this.figure,this.pose0(),this.stand,{...common,...manner.sink,stay:true}),{next:()=>this.tumble({...ask,style:'kneel'})})
+    if(ask.kind==='topple'&&ask.style==='kneel')return this.play('sink',drop(this.figure,this.pose0(),this.stand,{...common,...manner.sink,stay:true}),{next:()=>this.tumble({...ask,style:'kneel'})})
     if(ask.kind==='topple')return this.tumble(ask)
     if(down&&(power>=3||!grounded||lame&&power>=2.5||ask.flat))return this.tumble({...ask,style:ask.style??(grounded?'slam':'thrown')})
     if(!grounded)return
@@ -98,7 +99,7 @@ export class Reactions{
     act.t+=dt
     // Whatever moved the mech since the last tick, such as a wall or another mech, moves this too.
     const dx=drive.pos.x-this.spot.x,dz=drive.pos.z-this.spot.z
-    drive.vel.set(0,0,0);drive.angular=0
+    drive.vel.set(0,0,0);drive.angular=0;drive.landed.length=0
     if(act.kind==='fall')this.falling(act,dt,dx,dz)
     else if(act.motion)this.playing(act,dt,dx,dz)
     this.spot.copy(drive.pos)
@@ -109,7 +110,7 @@ export class Reactions{
     motion.sample(act.t)
     for(;act.marks<motion.marks.length&&motion.marks[act.marks].t<=act.t;act.marks++){
       const {name,side,on}=motion.marks[act.marks]
-      if(name==='plant')this.tell('foot',{side,at:figure.world['ankle.'+side].p.toArray()})
+      if(name==='plant'){const {p}=figure.world['ankle.'+side];drive.landed.push({id:side,at:vector(p.x,drive.deck,p.z)})}
       else if(name==='knee'||on)this.tell('crash',{part:name==='knee'?'knee.'+side:'hand.'+side,at:figure.world[(name==='knee'?'knee.':'wrist.')+side].p.clone().setY(0).toArray(),speed:4,load:name==='knee'?.4:.2,normal:[0,1,0]})
     }
     // The mech is where its hips are, less what the lean of the body adds.
@@ -122,7 +123,7 @@ export class Reactions{
     if(act.kind==='stagger')drive.staggered=open;else drive.fallen=this.dead?Infinity:open
     if(left<=FADE&&!act.next&&!act.set){
       act.set=true
-      for(const s of SIDES){const f=motion.pose.foot[s];drive.walker?.plant?.(s,{at:f.at.clone().setY(0),yaw:drive.yaw})}
+      for(const s of SIDES){const f=motion.pose.foot[s];drive.walker?.plant(s,{at:[f.at.x,f.at.z]})}
       if(act.kind!=='stagger')this.tell('stood')
     }
     if(left<=0){this.act=null;drive.staggered=0;if(!this.dead)drive.fallen=0}
@@ -152,9 +153,10 @@ export class Reactions{
   }
   read(rag){this.lies=this.figure.read(n=>rag.joint(n),this.lies)}
   // Write the body to the rig.
-  pose(rig,s){
+  pose(rig){
     const {act,figure,reel}=this,w=act?.w??(act?1:0)
     if(act&&w>0){
+      rig.take('all',w)
       if(act.kind==='fall'){
         const {rag}=this.fall;this.read(rag)
         rig.root(this.lies.hips,1)
@@ -165,7 +167,7 @@ export class Reactions{
         for(const n of ['chest','neck',...SIDES.flatMap(s=>[...(arms?['shoulder.'+s,'elbow.'+s]:[]),'hip.'+s,'knee.'+s,'ankle.'+s])])rig.hold(n,figure.local(n),w)
       }
       rig.hold('waist',NONE,w);for(const s of SIDES)rig.hang(s,w)
-      if(act.kind!=='stagger')rig.unaim('all',w)
+      if(act.kind!=='stagger'){rig.unaim('all',w);rig.bare(w)}
     }
     if(!(act?.kind==='fall'))reel.pose(rig,1-w)
   }

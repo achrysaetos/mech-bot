@@ -49,6 +49,7 @@ Angles in radians, order Y X Z as in the blueprints, lengths in metres. +x is th
 | `rig.has(joint)` | whether this mech has the joint. A wrong name in any other call is an error |
 | `rig.noise(k,hz)` | a smooth value from -1 to 1 for channel k |
 | `rig.floor()` | lift the body so that no part of the real model goes below the floor. Use it whenever something besides the feet comes near the ground |
+| `rig.bare(w)` | the arms and the head already move by their own weight, as in a fall: `follow` does not swing them as well |
 
 Regions: `hips`, `torso`, `head`, `armL`, `armR`, `legL`, `legR`, `gear` (all joints a mech added itself), `all`.
 

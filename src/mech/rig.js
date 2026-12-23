@@ -53,7 +53,7 @@ export class Rig{
     }
     const {foot,hand}=this.goals
     foot.L.w=foot.R.w=hand.L.w=hand.R.w=this.body.w=this.loose.L=this.loose.R=0
-    this.grounded=false;this.share=1
+    this.grounded=false;this.share=this.swing=1
   }
   // Let every layer write. `layers` run from the bottom of the stack to the top.
   write(layers,s){
@@ -148,6 +148,8 @@ export class Rig{
     body.w=all
   }
   floor(){this.grounded=true}
+  // The arms and the head already move by their own weight, so `follow` leaves them alone by the share w.
+  bare(w=1){this.swing*=1-clamp(w*this.share,0,1)}
   // A smooth value from -1 to 1 for each channel, which wanders at about `hz` turns a second.
   noise(k,hz=.5){
     const t=this.drive.time*hz*2*Math.PI,a=k*12.9898
