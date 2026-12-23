@@ -1,4 +1,5 @@
 // The big moments in the real page: they come, they end, they can be skipped, and they never change the fight.
+//   node tools/scene-test.mjs [words of the names to run]
 import assert from 'node:assert/strict'
 import {launch, pageURL} from './browser.mjs'
 
@@ -30,7 +31,9 @@ await page.evaluate(()=>{
     }
   }
 })
+const only=process.argv[2]&&new RegExp(process.argv[2])
 async function test(name,fn,...args){
+  if(only&&!only.test(name))return
   const from=Date.now(),{checks,...facts}=await page.evaluate(fn,...args)
   assert.deepEqual(errors,[],name)
   for(const [what,ok] of Object.entries(checks))assert(ok,name+': '+what+' '+JSON.stringify(facts))
@@ -80,4 +83,42 @@ try{
     T.beat();const end=T.pass(),{fighters}=arena.match.battle
     return {end,checks:{'it ends':end.next==='victory','the loser is down':!fighters[1].alive,'it does not wait for a shot':end.t<10}}
   })
+  // The crews. Each case: who, what is shot off before the break, and the job.
+  for(const [who,lose,kind] of [['kestrel','armL','patch'],['broadside','armR','patch'],['stiletto','legR','patch'],['longreach',null,'rearm'],['thunderhead',null,'refit']])
+    await test('the crew of '+who+' does a '+kind+', and the fight is the one without it',async([who,lose,kind])=>{
+      const begin=async()=>{
+        await T.start(who,'kestrel');const {match}=arena,{battle}=match,step=battle.step
+        while(match.phase!=='fight')match.step()
+        battle.step=function(...a){
+          delete battle.step;const e=step.apply(this,a),[f]=battle.fighters
+          if(lose)battle.damage(f,f,lose,9999,'count',f.centre,f.centre.clone().normalize())
+          for(const s of f.support)s.rounds=Math.min(s.rounds,1)
+          return e
+        }
+        match.clock=.5;return match
+      }
+      const pick=match=>{const c=match.crew?.corners[0];if(c?.phase==='picks'){match.pilots[0].job=jobs=>jobs.find(j=>j.kind===kind)??jobs[0]}}
+      const ticks=120*24
+      let match=await begin();for(let i=0;i<ticks;i++){pick(match);match.step()}
+      const plain=JSON.stringify(match.battle.snapshot())
+      match=await begin();arena.eye.follow(0)
+      const {crews}=arena.scenes,said=crews.said,told=[],plans=new Set()
+      crews.said=()=>{const l=said();told.push(...l.filter(e=>e.who===0).map(e=>e.stage));return l}
+      let bad=0,far=0,job=null
+      for(let i=0;i<ticks;i++){
+        pick(match);arena.advance(1/120)
+        if(crews.on){
+          plans.add(crews.plan);const c=crews.corners[0],{camera}=arena.eye;job??=c.work?.job.kind
+          if(!Number.isFinite(camera.position.x+camera.quaternion.w))bad++
+          if(c.work&&c.work.t>4.4&&c.work.t<4.8)far=Math.max(far,c.work.truck.tip.distanceTo(c.work.home.at))
+        }
+      }
+      delete crews.said;crews.said=said
+      const c=crews.corners[0],{view,body,fighter}=c,small=view.names.filter(n=>!view.hidden.has(n)&&!view.loose.has(n)&&view.node(n).scale.x!==1)
+      arena.eye.follow(null)
+      return {told,plans:[...plans],small,far,job,checks:{'the fight is the same':JSON.stringify(match.battle.snapshot())===plain,'the job is done':job===kind,
+        'it says what happens':['down','in','clear','up'].every(s=>told.includes(s))&&(kind==='rearm'||told.includes('dock')),
+        'every picture comes':['in','near','far','up'].every(p=>plans.has(p)),'the lift gets there':far<1.2,'the camera is somewhere':!bad,
+        'it is over':!crews.on&&arena.eye.kind!=='guest','nothing is left away':!small.length,'the part is back on':!lose||!body.zones[lose].gone&&!fighter.zones[lose].lost}}
+    },[who,lose,kind])
 }finally{await browser.close()}

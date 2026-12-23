@@ -6,14 +6,20 @@ import {body, join, moved, piece, Many} from './drawing.js'
 const {min,max,sin,cos,hypot,atan2,acos,abs,PI}=Math
 const THIGH=.45,SHIN=.44,UPPER=.29,FORE=.27,HIP=.1,SHOULDER=.2
 // Overalls are drawn pale and tinted for each person. Vests, helmets and boots keep their own colour.
-const CLOTH=[0xb9b4a8,.92],VEST=[0xd9480f,.8],TAPE=[0xd8dcd6,.35,.5],BOOT=[0x17161a,.7],GLOVE=[0x2a2620,.85],SKIN=[0x9a6b50,.6],DARK=[0x101114,.4],BELT=[0x1b1a1c,.7]
+const CLOTH=[0xb9b4a8,.92],VEST=[0xd9480f,.8],TAPE=[0xd8dcd6,.35,.5],BOOT=[0x17161a,.7],GLOVE=[0x2a2620,.85],SKIN=[0xd9b49c,.55],DARK=[0x101114,.4],BELT=[0x1b1a1c,.7]
 
-const HELMET=[0xd4cfc0,.32]
+const HELMET=[0xd4cfc0,.32],HAIR=[0x1c1510,.8],LIP=[0x8a5a48,.55]
+// Skin is drawn pale and tinted for each person.
 const head=()=>join(
-  body([[.23,.074,.096,0,.004,SKIN],[.17,.077,.098,0,.01,SKIN],[.1,.07,.088,0,.012,SKIN],[.06,.06,.07,0,0,SKIN],[.0,.062,.066,0,-.01,SKIN]]),
-  // Goggles and ear defenders.
-  moved(body([[.03,.001,.001,0,0,DARK],[.03,.07,.02,0,0,DARK],[-.03,.066,.02,0,0,DARK],[-.03,.001,.001,0,0,DARK]],12),[0,.158,.094]),
-  ...[-1,1].map(s=>moved(body([[.028,.001,.001,0,0,BELT],[.024,.042,.03,0,0,BELT],[-.018,.046,.034,0,0,BELT],[-.018,.001,.001,0,0,BELT]],12),[s*.098,.145,-.004],[0,0,-s*PI/2]))
+  body([[.235,.07,.09,0,.002,SKIN],[.2,.075,.097,0,.006,SKIN],[.165,.073,.094,0,.01,SKIN],[.135,.069,.088,0,.013,SKIN,.95],[.105,.061,.078,0,.019,SKIN,.92],[.08,.05,.062,0,.03,SKIN,.9],[.064,.034,.042,0,.044,SKIN,.9],[.056,.02,.026,0,.042,SKIN],[.054,.001,.001,0,.036,SKIN]],20),
+  // The neck comes out of a collar.
+  body([[.11,.05,.054,0,-.02,SKIN],[.05,.051,.054,0,-.022,SKIN],[.012,.058,.06,0,-.022,SKIN],[.02,.07,.07,0,-.018,CLOTH],[.0,.077,.076,0,-.016,CLOTH],[-.03,.09,.085,0,-.012,CLOTH]],16),
+  // Nose, mouth, hair in the neck and goggles over the eyes.
+  moved(body([[.034,.007,.004,0,0,SKIN],[.012,.01,.011,0,.004,SKIN],[-.008,.0155,.017,0,.006,SKIN],[-.018,.011,.01,0,.002,SKIN],[-.021,.001,.001,0,0,SKIN]],8),[0,.13,.099]),
+  moved(body([[.005,.001,.001,0,0,LIP],[.0035,.024,.006,0,0,LIP],[-.005,.022,.006,0,0,LIP],[-.007,.001,.001,0,0,LIP]],10),[0,.092,.092]),
+  moved(body([[.08,.0755,.08,0,0,HAIR],[.03,.0755,.08,0,0,HAIR],[-.02,.066,.066,0,.004,HAIR],[-.045,.05,.05,0,.01,HAIR],[-.046,.001,.001,0,.01,HAIR]],14),[0,.15,-.024]),
+  moved(body([[.026,.001,.001,0,0,DARK],[.026,.07,.02,0,0,DARK,.8],[.014,.074,.026,0,0,DARK,.8],[-.014,.072,.026,0,0,DARK,.8],[-.024,.064,.02,0,0,DARK,.8],[-.024,.001,.001,0,0,DARK]],14),[0,.166,.088]),
+  ...[-1,1].map(s=>moved(body([[.028,.001,.001,0,0,BELT],[.024,.042,.03,0,0,BELT],[-.018,.046,.034,0,0,BELT],[-.018,.001,.001,0,0,BELT]],12),[s*.096,.145,-.004],[0,0,-s*PI/2]))
 )
 const helmet=()=>body([[.325,.001,.001,0,-.01,HELMET],[.318,.05,.06,0,-.01,HELMET],[.29,.09,.108,0,-.008,HELMET],[.24,.108,.132,0,-.004,HELMET],[.2,.112,.138,0,0,HELMET],[.196,.12,.16,0,.014,HELMET],[.186,.12,.16,0,.014,HELMET],[.186,.08,.1,0,0,DARK]],18)
 const torso=()=>join(body([
@@ -42,13 +48,15 @@ const slate=f=>{f.pad('black',[0,0,0],.2,.28,.015,.02,.004);f.pad('glass',[0,0,.
 const DRAW={head,helmet,torso,hips,upper,fore,thigh,shin,boot,mask,wand},TOOLS={torch,spanner,slate}
 const SUITS=[0x2c3a4d,0x33383c,0x3d3a30,0x24303a,0x4a4238].map(h=>new Color(h).multiplyScalar(1.9)),HATS=[0xffffff,0xf0b030,0xe0662a,0xffffff,0x4b79a8].map(h=>new Color(h))
 
-const DOWN=new Vector3(0,-1,0),SIZE=new Vector3(1,1,1),X=new Vector3(1,0,0),v=new Vector3(),w=new Vector3(),u=new Vector3(),n=new Vector3(),q=new Quaternion(),p=new Quaternion(),e=new Euler(),m=new Matrix4(),basis=new Matrix4()
+const TONES=[0xe0b090,0x8a5638,0xc98f6b,0x5d3a28,0xd6a27e,0xa56f4b].map(h=>new Color(h).multiplyScalar(1.15))
+const SIZE=new Vector3(1,1,1),X=new Vector3(1,0,0),v=new Vector3(),w=new Vector3(),u=new Vector3(),n=new Vector3(),q=new Quaternion(),p=new Quaternion(),e=new Euler(),m=new Matrix4(),basis=new Matrix4()
 const mix=(a,b,k)=>a+(b-a)*k,mixed=(a,b,k)=>a.map((x,i)=>mix(x,b[i],k)),smooth=k=>{k=min(1,max(0,k));return k*k*(3-2*k)}
 
 // ---- What people do. Each returns a pose in the frame of the feet, metres, +z ahead, +x to the left:
 //   {hips:[x,y,z], lean, twist, tilt, look:[yaw,pitch], hands:{L,R}, feet:{L,R}, toes:{L,R}} ----
 const STAND={hips:[0,.94,0],lean:.03,twist:0,tilt:0,look:[0,0],hands:{L:[.27,.86,.08],R:[-.27,.86,.08]},feet:{L:[.13,0,.02],R:[-.13,0,-.03]},toes:{L:0,R:0}}
-const pose=o=>({...STAND,...o,hands:{...STAND.hands,...o.hands},feet:{...STAND.feet,...o.feet},toes:{...STAND.toes,...o.toes}})
+// Legs are nearly straight on someone who stands: heights below are for soft knees.
+const pose=o=>({...STAND,...o,hips:o.hips[1]>.8?[o.hips[0],o.hips[1]+.045,o.hips[2]]:o.hips,hands:{...STAND.hands,...o.hands},feet:{...STAND.feet,...o.feet},toes:{...STAND.toes,...o.toes}})
 export const DOES={
   // Weight goes from one leg to the other. Nobody stands still.
   stand(t,i){const s=sin(t*.7+i*2.1),b=sin(t*1.7+i);return pose({hips:[.035*s,.935-.008*abs(s),0],tilt:-.03*s,lean:.03+.008*b,look:[.5*sin(t*.43+i*3),-.25+.12*sin(t*.31+i)],hands:{L:[.28,.88+.01*b,.1],R:[-.28,.88,.1]}})},
@@ -74,7 +82,7 @@ function stride(k,speed){
   const run=smooth((speed-1.8)/2),long=min(.95,.32+speed*.13),down=mix(.6,.36,run),high=mix(.12,.34,run)
   const foot=c=>{c-=Math.floor(c);if(c<down)return [mix(.5,-.5,c/down)*long,0,mix(-.12,.35,smooth(c/down*2-1))];const s=(c-down)/(1-down);return [mix(-.5,.5,smooth(s))*long,sin(PI*min(1,s*1.08))*high*(1-.5*s),mix(.9*run+.35,-.25,smooth(s*1.25))]}
   const a=foot(k),b=foot(k+.5),s=sin(k*2*PI+.7),reach=mix(.2,.36,run)
-  return {hips:[.02*cos(k*2*PI),mix(.93,.89,run)+mix(.015,.045,run)*sin(k*4*PI),0],lean:mix(.05,.2,run),twist:.16*s,tilt:0,look:[0,-.02],
+  return {hips:[.02*cos(k*2*PI),mix(.965,.915,run)+mix(.015,.045,run)*sin(k*4*PI),0],lean:mix(.05,.2,run),twist:.16*s,tilt:0,look:[0,-.02],
     hands:{L:[.27,mix(.9,1.12,run)+.1*run*-s,.06-reach*s],R:[-.27,mix(.9,1.12,run)+.1*run*s,.06+reach*s]},feet:{L:[.09,a[1],a[0]],R:[-.09,b[1],b[0]]},toes:{L:a[2],R:b[2]}}
 }
 function blend(a,b,k){
@@ -138,7 +146,7 @@ export function people({root,look,most=14}){
       const world=(p,out=new Vector3())=>out.fromArray(p).applyMatrix4(floor)
       pelvis.multiplyMatrices(floor,m.compose(v.fromArray(h),q.setFromEuler(e.set(lean*.35,twist*-.3,tilt,'YXZ')),SIZE));many.hips.put(pelvis,suit)
       chest.multiplyMatrices(pelvis,m.compose(v.set(0,.06,0),q.setFromEuler(e.set(lean*.65,twist*1.3,-tilt*1.6,'YXZ')),SIZE));many.torso.put(chest)
-      nape.multiplyMatrices(chest,m.compose(v.set(0,.52,0),q.setFromEuler(e.set(nod-lean*.7,turn-twist,0,'YXZ')),SIZE));many.head.put(nape);many.helmet.put(nape,HATS[person.hat%HATS.length])
+      nape.multiplyMatrices(chest,m.compose(v.set(0,.52,0),q.setFromEuler(e.set(nod-lean*.7,turn-twist,0,'YXZ')),SIZE));many.head.put(nape,TONES[i%TONES.length]);many.helmet.put(nape,HATS[person.hat%HATS.length])
       if(person.mask)many.mask.put(m.multiplyMatrices(nape,basis.makeTranslation(0,.13,.02)))
       const back=new Vector3(0,-.5,-1).transformDirection(floor),fore=new Vector3(0,0,1).transformDirection(floor)
       for(const s of ['L','R']){

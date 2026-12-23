@@ -2,9 +2,10 @@
 //   node tools/scene.mjs entrance kestrel thunderhead          the first mech is yours, the second the rival
 //   node tools/scene.mjs finish kestrel thunderhead --film     frames for a clip, not only for a strip
 //   node tools/scene.mjs break kestrel thunderhead --job=patch --lose=armL --pick=4    the crews after the first round.
-//     --job=patch|rearm|refit, --lose=<zone> shot away before, --pick=<second> of your choice, --across looks at the rival
+//     --job=patch|rearm|refit, --lose=<zone> shot away before, --pick=<second> of your choice, --ready does not wait after it, --across looks at the rival
 // --at=3.2,4 full pictures at these seconds  --from=1 --to=6  --fps=30  --size=960x540  --every=.25 for the strip
-// --clean without the text and marks  --short the second time you see it  --seed=7  --log where the mechs are, twice a second
+// --clean without the text and marks
+//     --camera=x,y,z,ax,ay,az,fov  from there to there, in the frame of your corner  --short the second time you see it  --seed=7  --log where the mechs are, twice a second
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {launch, pageURL} from './browser.mjs'
@@ -39,7 +40,7 @@ try{
         delete battle.step;const events=step.apply(this,a),core=Object.values(f.zones).find(z=>z.vital)
         for(const z of (lose??'').split(',').filter(Boolean))hurt(f,z,9999)
         hurt(f,core.name,core.max*.3)
-        for(const x of [f,g])for(const s of x.support)s.left=Math.floor(s.full/3)
+        for(const x of [f,g])for(const s of x.support)s.rounds=Math.floor(s.full/3)
         return events
       }
       for(let i=0;i<120;i++)arena.advance(1/60)
@@ -58,11 +59,16 @@ try{
     arena.advance(1/120)
   },{scene,you,foe,seed:Number(flags.seed??7),short:!!flags.short,lose:flags.lose,across:!!flags.across})
   if(flags.clean)await page.addStyleTag({content:'.ui,#arenaHud,#crew{visibility:hidden!important}'})
+  // A camera of your own, in the frame of the corner: x,y,z, the point to look at, and the angle.
+  if(flags.camera)await page.evaluate(([x,y,z,a,b,c,fov=30])=>{
+    const {eye,match}=arena,{at,yaw}=match.corners[eye.watch??0],put=(x,y,z)=>[at[0]+x*Math.cos(yaw)+z*Math.sin(yaw),y,at[1]-x*Math.sin(yaw)+z*Math.cos(yaw)]
+    eye.guest(()=>({at:put(x,y,z),to:put(a,b,c),fov,focus:[at[0],0,at[1]],span:34}))
+  },flags.camera.split(',').map(Number))
   const pick=Number(flags.pick??4)
   const log=[],pictures=[]
   let clock=0,k=0,stage=null
   for(let t=0;t<=to;t+=1/fps){
-    if(scene==='break'&&t>=pick)await page.evaluate(kind=>{const m=arena.match,c=m.crew?.corners[0];if(c?.phase==='picks')m.choose(0,(c.jobs.find(j=>j.kind===kind)??c.jobs[0]).id)},flags.job??'patch')
+    if(scene==='break'&&t>=pick)await page.evaluate(([kind,ready])=>{const m=arena.match,c=m.crew?.corners[0];if(c?.phase==='picks')m.choose(0,(c.jobs.find(j=>j.kind===kind)??c.jobs[0]).id);if(c&&ready)c.ready=true},[flags.job??'patch',!!flags.ready])
     const now=await page.evaluate(dt=>{
       arena.advance(dt);const {crews}=arena.scenes,s=arena.scene??(crews.on?{name:'break',stage:crews.plan}:null)
       return s&&{name:s.name,stage:s.stage,mechs:arena.match.battle.fighters.map(f=>{const {drive:d}=f,act=d.body?.act;return [...d.pos.toArray(),d.altitude].map(v=>+v.toFixed(1)).join(' ')+(act?' '+act.kind:'')})}

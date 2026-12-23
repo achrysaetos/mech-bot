@@ -66,12 +66,32 @@ class Corner{
     return out
   }
   world(p){return p.applyAxisAngle(UP,this.yaw).add(this.at)}
-  // Where a basket has to be to reach these parts, and where the hands of the one in it are.
+  // Where a basket has to be to reach these parts, and where the hands of the one in it are. It comes from the side
+  // where the least of the mech is in its way.
   mount(names,side){
-    const b=this.bounds(names),c=b.getCenter(V()),h=b.getSize(V()).multiplyScalar(.5),d=V(side*max(.45,abs(c.x)),0,c.z*.8).normalize()
-    const reach=min(2.4,abs(d.x)*h.x+abs(d.z)*h.z),spot=c.clone().addScaledVector(d,reach),face=this.yaw+Math.atan2(-d.x,-d.z)
-    const way=d.clone().applyAxisAngle(UP,this.yaw),at=spot.clone().addScaledVector(d,1.98);at.y=max(1.7,c.y-1)
-    return {spot:this.world(spot),at:this.world(at),face,way,half:h,side}
+    const {view,body}=this,size=b=>{const {x,y,z}=b.getSize(V());return x*y*z},own=names.map(n=>this.bounds([n],new Box3())).filter(b=>!b.isEmpty())
+    // The work is on the biggest of them that is not at the feet.
+    const worth=b=>size(b)*(b.min.y+b.max.y>5?1:.15),b=own.reduce((a,b)=>worth(b)>worth(a)?b:a),c=b.getCenter(V()),h=b.getSize(V()).multiplyScalar(.5)
+    const others=view.names.filter(n=>body.parts[n]&&!names.includes(n)&&!view.hidden.has(n)&&!view.loose.has(n)).map(n=>this.bounds([n],new Box3())).filter(o=>!o.isEmpty())
+    const from=turn=>{
+      const d=V(side*max(.45,abs(c.x)),0,c.z*.8).normalize().applyAxisAngle(UP,turn),reach=min(abs(d.x)<1e-3?9:h.x/abs(d.x),abs(d.z)<1e-3?9:h.z/abs(d.z)),spot=c.clone().addScaledVector(d,reach),at=spot.clone().addScaledVector(d,1.98)
+      at.y=max(1.7,c.y-1)
+      const room=new Box3(V(at.x-1,at.y-.5,at.z-1),V(at.x+1,at.y+2,at.z+1)),hit=others.reduce((sum,o)=>{const x=o.clone().intersect(room);return x.isEmpty()?sum:sum+size(x)},0)
+      // The boom cannot be shorter than it is, and it does not go through the mech.
+      const foot=V(side*(3.7*this.s+3.5),2.45,-4.7),short=max(0,7-hypot(at.x-foot.x,at.z-foot.z)),p=V()
+      let through=0
+      for(let i=1;i<16;i++){p.lerpVectors(foot,at,i/16);if(others.some(o=>o.containsPoint(p))||own.some(o=>o.containsPoint(p)))through++}
+      return {d,spot,at,cost:hit+.25*abs(turn)+short+.4*through}
+    }
+    const {d,spot,at}=[0,.35,-.35,.7,-.7,1.05,-1.05,1.4,-1.4].map(from).reduce((a,b)=>b.cost<a.cost?b:a)
+    return {spot:this.world(spot),at:this.world(at),face:this.yaw+Math.atan2(-d.x,-d.z),way:d.clone().applyAxisAngle(UP,this.yaw),half:h,side,others:[...others,...this.trucks.map((t,i)=>{const x=(i?-1:1)*(3.7*this.s+3.5);return new Box3(V(x-1.7,0,-9),V(x+1.7,3.6,1.4))})]}
+  }
+  // How much of the mech and the trucks stands between a camera and a point, from 0 to 1.
+  hidden(from,to){
+    const turn=p=>p.clone().sub(this.at).applyAxisAngle(UP,-this.yaw),a=turn(from),b=turn(to),p=V()
+    let n=0
+    for(let i=0;i<24;i++){p.lerpVectors(a,b,i/24);if(this.work.home.others.some(o=>o.containsPoint(p)))n++}
+    return n/24
   }
   // The names of the parts that a job moves, and how.
   begin(job){
@@ -91,6 +111,8 @@ class Corner{
       w.names=w.feed.length?w.feed:boxOf(mech,f.support[0]?.id).filter(n=>n in body.parts)
     }
     if(!w.names.length)w.names=['chest' in body.parts?'chest':view.names[0]]
+    // What came back lay on the floor until now.
+    view.apply(this.stand)
     const c=this.bounds(w.names).getCenter(V());w.side=abs(c.x)<.4?(who?1:-1):Math.sign(c.x)
     w.truck=this.trucks[w.side>0?0:1];w.tech=this.techs[w.side>0?0:1]
     w.home=this.mount(w.names,w.side)
@@ -189,8 +211,8 @@ class Corner{
     const beat=(T*1.15+this.who*.4)%1.5;if(beat>1.12)return
     const {spot,half,way}=w.home,across=V(way.z,0,-way.x),k=T*1.7,at=spot.clone().addScaledVector(across,.5*min(1.1,hypot(half.x,half.z))*sin(k)).add(V(0,min(1,half.y)*.5*sin(k*.61+1),0)).addScaledVector(way,.03)
     const flare=.55+.45*random();this.arc={at,size:.05+.06*flare}
-    fx.light?.(at.x+way.x*.6,at.y,at.z+way.z*.6,WELD,700*flare,.05)
-    if(random()<dt*34)fx.spray?.(at.x,at.y,at.z,way.x*.7,-.15,way.z*.7,between(2,6)|0,between(3,7),.016,{wide:.75,life:.9})
+    fx.light?.(at.x+way.x*1.1,at.y+.2,at.z+way.z*1.1,WELD,46*flare,.05)
+    if(random()<dt*34)fx.spray?.(at.x,at.y,at.z,way.x*.7,-.15,way.z*.7,between(2,6)|0,between(3,7),.011,{wide:.75,heat:.62,life:.9})
     if(random()<dt*7)fx.burst('smoke',at,{size:.22})
   }
   draw(set,crowd){
@@ -215,9 +237,9 @@ class Corner{
     const port=knee.lerp(this.local(3.6*this.s,1.1,.6),.38);set.hose(reel,carried.lerp(port,ease(this.plugged)),1)
   }
 }
-const WELD=new Color(.62,.78,1),ride=new Matrix4(),turn=new Quaternion(),FLOOR=new Matrix4().makeTranslation(0,-.385,.98)
+const WELD=new Color(.62,.78,1),WORK=new Color(1,.86,.68),ride=new Matrix4(),turn=new Quaternion(),FLOOR=new Matrix4().makeTranslation(0,-.385,.98)
 
-export function service({root,fx,eye,ground}){
+export function service({root,fx,eye,ground,pipeline}){
   const group=new Group();group.name='crews';root.add(group)
   const look=material(),set=machines({root:group,look,trucks:4}),crowd=people({root:group,look}),camera=lens({ground}),calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,cast=[],on=false,said=[],corners=[],seen=null,plan='',spare=0,drawn=0
@@ -254,11 +276,13 @@ export function service({root,fx,eye,ground}){
     else if(name==='done')show({from:[[side*8.6,2,17.6],[side*4,2.4,18.6]],look:[0,6.7,0],fov:[37,37],time:14,ease:'line',hand:.12})
     else if(name==='up')show({from:[[side*5.4,1.25,17.6],[side*4.3,1.1,16.4]],look:[[0,6.4,0],[0,7.4,0]],fov:[38,38],time:2.6,ease:'soft',hand:.3})
     else{
-      // Beside the one who works, then from below, with the whole arm over them.
-      const {spot,way}=c.work.home,p=(out,over,high)=>()=>spot.clone().addScaledVector(way,out).add(V(way.z,0,-way.x).multiplyScalar(over)).setY(max(1.1,spot.y+high))
-      const ahead=V(sin(yaw),0,cos(yaw)),sideways=V(way.z,0,-way.x).dot(ahead)>0?1:-1
-      if(name==='near')show({from:[p(2.6,sideways*6.4,1.6),p(3.2,sideways*5.4,1.1)],look:[()=>spot.clone().setY(spot.y+.2),()=>spot.clone().setY(spot.y+.1)],fov:[36,31],time:3,ease:'soft',hand:.3})
-      else show({from:[p(6.4,sideways*9.5,-6),p(5.4,sideways*9,-5.4)],look:[()=>spot.clone().setY(spot.y-.6),()=>spot.clone().setY(spot.y-.3)],fov:[36,34],time:4,ease:'line',hand:.25})
+      // Beside the one who works, then from below, with the whole arm over them. From the side that shows the most.
+      const {spot,way,side:k}=c.work.home,over=V(way.z,0,-way.x),front=V(sin(yaw)+cos(yaw)*k*.7,0,cos(yaw)-sin(yaw)*k*.7)
+      const near=name==='near',ask=near?[[4.6,6.6,1.5],[4.6,5.4,3.4],[7,4,1.2]]:[[6.4,9.5,-6],[8.5,7,-6],[10,5,-7]]
+      const place=([out,wide,high])=>spot.clone().addScaledVector(way,out).addScaledVector(over,wide).setY(max(1.1,spot.y+high)),seen=spot.clone().addScaledVector(way,.35)
+      const [out,wide,high]=[1,-1].flatMap(g=>ask.map(([a,b,h],i)=>({a:[a,b*g,h],cost:c.hidden(place([a,b*g,h]),seen)+.05*i+(over.dot(front)*g>0?0:.12)}))).reduce((a,b)=>b.cost<a.cost?b:a).a
+      if(near)show({from:[()=>place([out,wide,high]),()=>place([out+.4,wide*.82,high-.5])],look:[()=>spot.clone().addScaledVector(way,.5).setY(spot.y+.2),()=>spot.clone().addScaledVector(way,.7).setY(spot.y+.1)],fov:[37,32],time:3,ease:'soft',hand:.3})
+      else show({from:[()=>place([out,wide,high]),()=>place([out-1,wide*.95,high+.6])],look:[()=>spot.clone().setY(spot.y-.6),()=>spot.clone().setY(spot.y-.3)],fov:[36,34],time:4,ease:'line',hand:.25})
     }
   }
   // The screen of the break covers the left of a wide picture and the foot of a tall one. The mech stands in the rest.
@@ -306,6 +330,14 @@ export function service({root,fx,eye,ground}){
       const next=choose(c,left)
       if(next!==plan){plan=next;cut(next,c)}
       camera.update(world,dt)
+    },
+    // The lamps of the baskets, once for every picture that is drawn.
+    face(){
+      if(!on||!seen||!pipeline?.glow)return
+      for(const t of seen.trucks){
+        const at=V(0,2.1,1.1).applyAxisAngle(UP,t.face).add(t.tip)
+        pipeline.glow(at,WORK,seen.work?.truck===t?12:7,18)
+      }
     },
     dispose(){set.dispose();crowd.dispose();look.dispose()}
   }
