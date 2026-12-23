@@ -50,7 +50,7 @@ export class Match{
     const mechs=outfit(entries)
     this.corners=place
     this.lengths=this.rules.rounds[mode]??[this.rules.limit[mode]]
-    this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids},toughness:this.rules.toughness[mode],
+    this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids,wall:ground.wall},toughness:this.rules.toughness[mode],
       fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
     this.supply=supply(this)
