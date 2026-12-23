@@ -1,0 +1,273 @@
+// Fire, smoke, dust and dirt. Five looks were simulated once as real gas, tools/gas/, and every pixel
+// of them knows how much light it sends to the eye when it is lit from each of six sides. So one
+// large sprite takes the light of the place, of the sky and of every flash around it.
+import * as T from 'three'
+import {world, worldGLSL} from '../render/world.js'
+import {Rows, between, clouds} from './particles.js'
+import {size as CELL, grid as GRID, small as SMALL, hot as HOT, mean, basis, looks} from './gas/table.js'
+import motion from './gas/motion.avif'
+import blastLight from './gas/blast-light.avif'
+import blastBody from './gas/blast-body.avif'
+import jetLight from './gas/jet-light.avif'
+import jetBody from './gas/jet-body.avif'
+import puffLight from './gas/puff-light.avif'
+import puffBody from './gas/puff-body.avif'
+import flameLight from './gas/flame-light.avif'
+import flameBody from './gas/flame-body.avif'
+import plumeLight from './gas/plume-light.avif'
+import plumeBody from './gas/plume-body.avif'
+
+const {min,max,exp,random,floor}=Math,{smoothstep}=T.MathUtils
+const PICTURES=[[blastLight,blastBody],[jetLight,jetBody],[puffLight,puffBody],[flameLight,flameBody],[plumeLight,plumeBody]]
+const FRAMES=GRID*GRID,LAST=FRAMES-1,WIDTH=24,FLASHES=6
+const FACING=0,UPRIGHT=1,ALONG=2
+// `from` is the point of the sprite that sits at the place it is put, in parts of the simulated box.
+// `size` of a sprite is what `grown` measures in frame `at`: a radius, a reach or a height, in metres.
+const span=([x0,x1,y0,y1])=>(x1-x0+y1-y0)/4
+const LOOKS={
+  blast:{from:[.5,.43],stand:FACING,at:22,grown:span},
+  jet:{from:[.1,.5],stand:ALONG,at:20,grown:r=>r[1]-.1},
+  puff:{from:[.5,.47],stand:FACING,at:22,grown:span},
+  flame:{from:[.5,.09],stand:UPRIGHT,at:0,grown:r=>r[3]-.09},
+  plume:{from:[.5,0],stand:UPRIGHT,at:16,grown:r=>r[3]}
+}
+const NAMES=Object.keys(looks)
+export const BLAST=0,JET=1,PUFF=2,FLAME=3,PLUME=4
+const rect=(name,i)=>looks[name].rects.slice(i*4,i*4+4)
+
+const vertex=`
+precision highp sampler2D;
+attribute vec4 place,way,tone,state;
+uniform sampler2D rects;
+uniform vec4 stand[${NAMES.length}];
+uniform vec4 share[6];uniform float plain[6];
+uniform vec4 flashAt[${FLASHES}];uniform vec3 flashHue[${FLASHES}];
+uniform vec3 keyDir,keyColor,skyColor,groundColor;
+varying vec4 st;varying vec4 body;varying vec3 l0,l1,l2,l3,l4,where;varying float ahead,above;
+flat varying vec4 cells;flat varying vec4 spread;flat varying vec4 fire;flat varying float left;
+vec3 X,Y,Z;
+// Light from one side adds to all the numbers at once, however many lights there are.
+void lit(vec3 toward,vec3 hue){
+  vec3 d=vec3(dot(toward,X),dot(toward,Y),dot(toward,Z)),q=d*d;
+  int a=d.x>0.?0:1,b=d.y>0.?2:3,c=d.z>0.?4:5;
+  vec4 k=share[a]*q.x+share[b]*q.y+share[c]*q.z;
+  l0+=hue*(plain[a]*q.x+plain[b]*q.y+plain[c]*q.z);l1+=hue*k.x;l2+=hue*k.y;l3+=hue*k.z;l4+=hue*k.w;
+}
+void main(){
+  int look=int(way.w);
+  vec4 s=stand[look];
+  float frame=state.x,first=floor(frame),next=look==${FLAME}?mod(first+1.,${FRAMES}.):min(first+1.,${LAST}.);
+  vec4 a=texelFetch(rects,ivec2(int(first),look),0),b=texelFetch(rects,ivec2(int(next),look),0);
+  vec2 low=min(a.xz,b.xz),high=max(a.yw,b.yw),at=mix(low,high,position.xy*.5+.5);
+  st=vec4((at-a.xz)/(a.yw-a.xz),(at-b.xz)/(b.yw-b.xz));
+  vec3 eye=normalize(cameraPosition-place.xyz),right=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])),up=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
+  Z=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+  float reach=1.;
+  if(s.w<.5){
+    float c=cos(state.z),n=sin(state.z);
+    X=right*c+up*n;Y=up*c-right*n;
+  }else if(s.w<1.5){
+    Y=vec3(0.,1.,0.);X=normalize(cross(Y,eye));Z=cross(X,Y);
+  }else{
+    // A jet that points at the eye is drawn shorter, but never as a line.
+    vec3 flatway=way.xyz-eye*dot(way.xyz,eye);
+    float l=length(flatway);
+    X=l>.02?flatway/l:right;Y=cross(eye,X);Z=eye;reach=max(l,.42);
+  }
+  if(state.w<0.&&s.w<1.5)X=-X;
+  vec2 p=(at-s.xy)*place.w*s.z;
+  where=place.xyz+X*p.x*reach+Y*p.y;
+  above=s.w>1.5||look==${PLUME}?1.:where.y/(place.w*.2+.05);
+  l0=l1=l2=l3=l4=vec3(0.);
+  lit(keyDir,keyColor);
+  vec3 sky=skyColor;
+  lit(vec3(0.,1.,0.),sky*.7);lit(vec3(0.,-1.,0.),groundColor);
+  lit(right,sky*.3);lit(-right,sky*.3);lit(Z,sky*.3);
+  for(int i=0;i<${FLASHES};i++){
+    vec3 d=flashAt[i].xyz-place.xyz;
+    float far=dot(d,d);
+    // Close to a large cloud the light comes from all around the near side.
+    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far+place.w*place.w*1.6+9.));
+  }
+  // One number carries two: how thick the cloud is, in hundredths, and what is left of it.
+  left=fract(tone.a);body=vec4(tone.rgb,floor(tone.a)*.01);
+  cells=vec4(mod(first,${GRID}.),floor(first/${GRID}.),mod(next,${GRID}.),floor(next/${GRID}.));
+  spread=vec4(1./(a.yw-a.xz),1./(b.yw-b.xz));
+  fire=vec4(state.y,way.w,frame-first,abs(state.w));
+  vec4 v=viewMatrix*vec4(where,1.);
+  gl_Position=projectionMatrix*v;
+  // The depth test uses a point nearer to the eye, so that a cloud wraps the thing it sits on.
+  float z=min(v.z+min(place.w*.45,6.),v.z*.5);
+  ahead=-z;
+  gl_Position.z=(projectionMatrix[2][2]*z+projectionMatrix[3][2])/-z*gl_Position.w;
+}`
+const fragment=`
+precision highp sampler2DArray;
+${worldGLSL}
+uniform sampler2DArray bulk,core;uniform sampler2D motion,clouds;
+uniform float push[${NAMES.length}];
+varying vec4 st;varying vec4 body;varying vec3 l0,l1,l2,l3,l4,where;varying float ahead,above;
+flat varying vec4 cells;flat varying vec4 spread;flat varying vec4 fire;flat varying float left;
+const float EDGE=.5/${CELL}.;
+vec2 cell(vec2 uv,vec2 c){return (c+vec2(uv.x,1.-uv.y))/${GRID}.;}
+float inside(vec2 uv){vec2 e=step(vec2(0.),uv)*step(uv,vec2(1.));return e.x*e.y;}
+void main(){
+  int look=int(fire.y);
+  float k=fire.z,tall=float(look);
+  vec2 a=st.xy,b=st.zw;
+  // The gas moves on between two pictures instead of fading from one to the other.
+  vec2 f=(texture(motion,vec2((tall+cell(clamp(a,.03,.97),cells.xy).x)/${NAMES.length}.,cell(clamp(a,.03,.97),cells.xy).y)).rg*2.-1.)*push[look];
+  a-=f*k*spread.xy;b+=f*(1.-k)*spread.zw;
+  vec2 ga=dFdx(st.xy)/${GRID}.,gb=dFdy(st.xy)/${GRID}.;
+  float ia=inside(a),ib=inside(b);
+  vec2 ua=cell(clamp(a,EDGE,1.-EDGE),cells.xy),ub=cell(clamp(b,EDGE,1.-EDGE),cells.zw);
+  vec4 pa=textureGrad(bulk,vec3(ua,tall),ga,gb),pb=textureGrad(bulk,vec3(ub,tall),ga,gb);
+  vec2 qa=textureGrad(core,vec3(ua,tall),ga,gb).rg,qb=textureGrad(core,vec3(ub,tall),ga,gb).rg;
+  pa.a*=ia;pb.a*=ib;
+  float cover=mix(pa.a,pb.a,k),heat=max(0.,mix(qa.r*ia,qb.r*ib,k)-.07)*1.075;
+  // Finer billows than the simulation had, which grow with the cloud.
+  vec4 n=texture(clouds,st.xy*.55+fire.w*3.7),n2=texture(clouds,st.xy*1.7+fire.w*1.3+n.xy*.06);
+  float rough=n.r*.5+n2.g*.5;
+  // A dying cloud loses its thin parts first.
+  float gone=1.-left;
+  cover=clamp((cover-gone*.75*(.5+rough))/(1.-gone*.75),0.,1.);
+  cover*=mix(1.,smoothstep(.05,.75,cover+rough*.7-.25),.55);
+  if(cover<.004&&heat<.02)discard;
+  float wa=pa.a*(1.-k)+.0001,wb=pb.a*k+.0001;
+  vec4 c=(vec4(pa.rgb,qa.g)*wa+vec4(pb.rgb,qb.g)*wb)/(wa+wb)*2.-1.;
+  vec3 light=max(vec3(0.),l0+l1*c.x+l2*c.y+l3*c.z+l4*c.w)*(.72+.56*rough);
+  float e=pow(heat,2.5)*${HOT}.*fire.x*(.6+.8*n2.b);
+  // Fire deep in the cloud shines through the smoke around it.
+  float deep=textureLod(core,vec3(ua,tall),4.).r*ia;
+  light+=vec3(1.,.36,.09)*pow(deep,2.5)*fire.x*${HOT}.*.5;
+  vec3 hot=e*mix(mix(vec3(1.,.17,.02),vec3(1.,.36,.075),clamp(e*1.4,0.,1.)),vec3(1.,.78,.5),clamp(e/9.,0.,1.));
+  float touch=smoothstep(0.,1.,above)*soften(ahead,max(.35,min(3.,.3/spread.x)));
+  float clear=clearness(where),alpha=cover*touch*body.a;
+  gl_FragColor=vec4(hazed(body.rgb*light,where)*alpha+hot*touch*clear*smoothstep(0.,.25,left),alpha);
+}`
+
+// Two pictures of a look, laid out for the graphics card: what the smoke is, and what burns in it.
+const packing=part=>new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{light:{value:null},body:{value:null}},
+  vertexShader:'varying vec2 at;void main(){at=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'varying vec2 at;uniform sampler2D light,body;void main(){gl_FragColor='+part+';}'})
+const store=format=>new T.WebGLArrayRenderTarget(CELL*GRID,CELL*GRID,NAMES.length,
+  {format,depthBuffer:false,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:false})
+
+export class Gas{
+  constructor(most){
+    this.rows=new Rows(most,WIDTH);this.most=most;this.keys=new Uint32Array(most)
+    const table=new Float32Array(FRAMES*NAMES.length*4)
+    NAMES.forEach((name,i)=>table.set(looks[name].rects,i*FRAMES*4))
+    const rects=new T.DataTexture(table,FRAMES,NAMES.length,T.RGBAFormat,T.FloatType);rects.needsUpdate=true
+    this.bulk=store(T.RGBAFormat);this.core=store(T.RGFormat)
+    this.flashes=Array.from({length:FLASHES},()=>({at:new T.Vector4(0,-99,0,0),hue:new T.Color(0,0,0),now:new T.Color(0,0,0),left:0,life:1}))
+    const g=this.geometry=new T.InstancedBufferGeometry(),buffer=this.buffer=new T.InstancedInterleavedBuffer(new Float32Array(most*16),16)
+    buffer.setUsage(T.DynamicDrawUsage)
+    g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));g.setIndex([0,1,2,2,1,3])
+    ;['place','way','tone','state'].forEach((name,i)=>g.setAttribute(name,new T.InterleavedBufferAttribute(buffer,4,i*4)))
+    this.uniforms={...world,rects:{value:rects},bulk:{value:this.bulk.texture},core:{value:this.core.texture},motion:{value:null},clouds:{value:clouds()},
+      stand:{value:NAMES.map(name=>{const {from,stand,at,grown}=LOOKS[name];return new T.Vector4(...from,1/grown(rect(name,at)),stand)})},
+      push:{value:NAMES.map(name=>looks[name].push)},plain:{value:mean},
+      share:{value:mean.map((_,i)=>new T.Vector4(...basis.slice(i*4,i*4+4)))},
+      flashAt:{value:this.flashes.map(f=>f.at)},flashHue:{value:this.flashes.map(f=>f.now)}}
+    this.mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms:this.uniforms,vertexShader:vertex,fragmentShader:fragment,
+      transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}))
+    this.mesh.frustumCulled=false;this.mesh.renderOrder=8;this.mesh.visible=false
+  }
+  // Decodes the pictures and hands them to the graphics card. The clouds stay hidden until then.
+  load(renderer){
+    const open=async bytes=>{
+      const picture=new T.Texture(await createImageBitmap(new Blob([bytes],{type:'image/avif'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'}))
+      picture.flipY=false;picture.generateMipmaps=false;picture.minFilter=T.LinearFilter;picture.needsUpdate=true
+      return picture
+    }
+    return this.ready??=(async()=>{
+      const [flow,...pairs]=await Promise.all([open(motion),...PICTURES.map(pair=>Promise.all(pair.map(open)))])
+      const camera=new T.Camera(),square=new T.Mesh(new T.PlaneGeometry(2,2)),was=renderer.getRenderTarget()
+      square.frustumCulled=false
+      for(const [target,part] of [[this.bulk,'vec4(texture(light,at).rgb,texture(body,at).r)'],[this.core,'vec4(texture(body,at).gb,0.,1.)']]){
+        const material=square.material=packing(part)
+        pairs.forEach(([light,body],i)=>{
+          material.uniforms.light.value=light;material.uniforms.body.value=body
+          target.texture.generateMipmaps=i===pairs.length-1
+          renderer.setRenderTarget(target,i);renderer.render(square,camera)
+        })
+        material.dispose()
+      }
+      renderer.setRenderTarget(was)
+      for(const picture of pairs.flat()){picture.image.close();picture.dispose()}
+      square.geometry.dispose()
+      this.uniforms.motion.value=flow
+      this.mesh.visible=true
+    })()
+  }
+  // look, where, speed, then: size m, life s, drag 1/s, rise m/s², color, opacity, burn (1 as simulated), glare (more light in the
+  // first moment), delay s, turn, spin, way (for a jet), swell (how much it grows on top), wind 0 to 1.
+  add(look,x,y,z,vx,vy,vz,{size=1,life=1,drag=1,rise=0,color=[.07,.066,.062],opacity=1,burn=1,glare=0,delay=0,turn=between(-.5,.5),spin=0,way=null,start=0,swell=0,wind=.5}={}){
+    const {rows}=this,i=rows.next(),d=rows.data,vary=between(.9,1.1)
+    d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=vx;d[i+4]=vy;d[i+5]=vz;d[i+6]=start*life-delay;d[i+7]=life;d[i+8]=size;d[i+9]=drag;d[i+10]=rise
+    d[i+11]=color[0]*vary;d[i+12]=color[1]*vary;d[i+13]=color[2]*vary;d[i+14]=opacity;d[i+15]=burn;d[i+16]=glare
+    d[i+17]=turn;d[i+18]=spin;d[i+19]=(random()<.5?-1:1)*between(.05,1)
+    d[i+20]=look;d[i+21]=swell;d[i+22]=wind
+    if(way){d[i+17]=way[0];d[i+18]=way[1];d[i+23]=way[2]}
+  }
+  // Light from a flash, on the smoke around it. `power` is the light on white paint at one metre.
+  flash(x,y,z,hue,power,life){
+    let f=this.flashes[0]
+    for(const g of this.flashes)if(g.left<=0||g.left/g.life*g.at.w<f.left/f.life*f.at.w)f=g
+    f.at.set(x,y,z,power);f.hue.copy(hue).multiplyScalar(power);f.left=f.life=life
+  }
+  step(dt){
+    const {rows}=this,d=rows.data
+    for(const f of this.flashes){f.left=max(0,f.left-dt);f.now.copy(f.hue).multiplyScalar((f.left/f.life)**1.6)}
+    for(let k=rows.count-1;k>=0;k--){
+      const i=k*WIDTH
+      if((d[i+6]+=dt)>=d[i+7]){rows.drop(k);continue}
+      if(d[i+6]<0)continue
+      const slow=exp(-d[i+9]*dt),air=min(1,d[i+1]*.12)*dt*d[i+22]
+      d[i+3]=d[i+3]*slow+1.4*air;d[i+4]=(d[i+4]+d[i+10]*dt)*slow;d[i+5]=d[i+5]*slow-.9*air
+      d[i]+=d[i+3]*dt;d[i+1]=max(0,d[i+1]+d[i+4]*dt);d[i+2]+=d[i+5]*dt
+      if(d[i+20]!==JET)d[i+17]+=d[i+18]*dt
+    }
+  }
+  draw(camera){
+    const {rows,keys,buffer}=this,d=rows.data,{x,y,z}=camera.position,e=camera.matrixWorld.elements,to=buffer.array
+    const depth=i=>-((d[i]-x)*e[8]+(d[i+1]-y)*e[9]+(d[i+2]-z)*e[10])
+    let n=0,m=0
+    // Far clouds first. The depth sits in the high bits of the key and the row in the low ones.
+    for(let k=0;k<rows.count;k++){
+      const i=k*WIDTH,far=depth(i)
+      if(d[i+6]>=0&&far>-d[i+8]*1.5)keys[n++]=(((1-min(1,max(0,far)/600))*1048575)<<12|k)>>>0
+    }
+    keys.subarray(0,n).sort()
+    for(let j=0;j<n;j++){
+      const i=(keys[j]&4095)*WIDTH,look=d[i+20],age=d[i+6],t=age/d[i+7],size=d[i+8]*(1+d[i+21]*t),far=depth(i)
+      const {early,loop}=TIMING[look],frame=loop?(age/loop*FRAMES+d[i+19]*FRAMES+FRAMES)%FRAMES:LAST*t**early
+      // Smoke right in front of the camera would hide the fight, and costs the most to draw.
+      const clear=smoothstep(far,size*.7,2+size*1.9),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55,1)
+      const left=fade*clear
+      if(left<.01)continue
+      const at=m++*16
+      to[at]=d[i];to[at+1]=d[i+1];to[at+2]=d[i+2];to[at+3]=size
+      if(look===JET){to[at+4]=d[i+17];to[at+5]=d[i+18];to[at+6]=d[i+23]}
+      to[at+7]=look
+      to[at+8]=d[i+11];to[at+9]=d[i+12];to[at+10]=d[i+13];to[at+11]=Math.round(d[i+14]*100)+min(.996,left)
+      to[at+12]=frame;to[at+13]=d[i+15]*(1+d[i+16]*exp(-age*26))*clear;to[at+14]=d[i+17];to[at+15]=d[i+19]
+    }
+    this.geometry.instanceCount=m
+    if(!m)return
+    buffer.clearUpdateRanges();buffer.addUpdateRange(0,m*16);buffer.needsUpdate=true
+  }
+  // How many clouds were drawn last, and how many times they cover the screen. Every full screen costs time.
+  cover(camera){
+    const {instanceCount}=this.geometry,to=this.buffer.array,{x,y,z}=camera.position,tall=Math.tan(camera.fov*Math.PI/360)
+    let sum=0
+    for(let i=0;i<instanceCount;i++){
+      const at=i*16,high=min(1.4,to[at+3]*1.9/(2*tall*max(1,Math.hypot(to[at]-x,to[at+1]-y,to[at+2]-z))))
+      sum+=high*high/camera.aspect
+    }
+    return {clouds:instanceCount,screens:+sum.toFixed(2)}
+  }
+  clear(){this.rows.count=0;for(const f of this.flashes){f.left=0;f.now.setRGB(0,0,0)}}
+}
+const TIMING=NAMES.map(name=>({early:1/(looks[name].early||1),loop:looks[name].loop||0}))
