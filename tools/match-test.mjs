@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {Match, RULES} from '../src/arena/match.js'
 import {BREAK} from '../src/arena/crew.js'
+import {chief} from '../src/arena/chief.js'
 import {grounds} from '../src/arena/grounds.js'
 import {loadMech} from './mechs.mjs'
 
@@ -155,6 +156,21 @@ const crewOf=(match,who)=>match.crew.corners[who]
   const idle={mech:kestrel,pilot:'player'}
   assert.deepEqual(calls([idle,idle],200),['1cutter','1cutter','2cutter','2cutter','3siege'])
   assert.deepEqual(calls([idle,idle,idle],90),['1cutter','1cutter','1cutter','1cutter','1siege'])
+}
+{
+  // The chief says what cost the pilot most, only once, and notices when that gets better.
+  const m=until(hands(),'fight'),{ledger}=m,[a]=m.battle.fighters
+  const round=(...hits)=>{ledger.open();Object.assign(ledger.now,{time:60,still:[20,20]});for(const [damage,extra] of hits)ledger.now.hits.push({who:0,by:1,weapon:'guns',zone:'core',side:'front',damage,still:false,why:null,...extra})}
+  const said=[],hear=()=>{const fact=chief(ledger,0,said);said.push(fact);return fact.text}
+  round([100,{why:'vent'}],[100]);assert.equal(hear(),'You took half of your damage while you were venting. Vent behind cover.')
+  round([10,{why:'vent'}],[190,{weapon:'rack'}]);assert.match(hear(),/^You took nearly all of your damage from their cassette rack\./)
+  round([100,{side:'rear'}],[50,{weapon:'pike'}],[50]);assert.match(hear(),/^You took half of your damage in the back/)
+  said.length=0;said.push({kind:'vent',part:.5});round([4,{why:'vent'}],[70,{weapon:'pike'}],[70],[70,{weapon:'rack'}])
+  assert.equal(hear(),'Better. You took only 2% of your damage while you were venting this time.')
+  // Standing still is no news when it cost no more than its share of the time.
+  said.length=0;round([100,{still:true,weapon:'pike'}],[100],[100,{weapon:'rack'}]);assert.equal(hear(),'You dealt 0 and took 300.')
+  round();assert.equal(hear(),'Nobody landed a shot. Get closer.')
+  assert.ok(a.alive)
 }
 {
   const trail=m=>JSON.stringify([m.battle.snapshot(),m.tally,m.standings])

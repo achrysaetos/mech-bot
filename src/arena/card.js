@@ -1,6 +1,8 @@
 // The two dialogs of the arena, New fight and the result, and the small parts they share with hud.js.
 import {Quaternion, Vector3} from 'three'
 import {cycle, punch} from './autopilot.js'
+import {zoneName} from './names.js'
+export {zoneName}
 
 const ICONS={
   fight:'M4 4 17 17M13 19l6-6M18.5 18.5 21 21M20 4 7 17M5 13l6 6M5.5 18.5 3 21',
@@ -31,12 +33,6 @@ export const button=(cls,name,label,onclick,...kids)=>el('button'+cls,{type:'but
 // 'Kestrel 07' with the mark 07 is Kestrel wherever the mark stands beside it.
 export const short=(name,mech)=>name.endsWith(' '+mech.mark)?name.slice(0,-mech.mark.length-1):name
 export const clockOf=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
-const HANDS={L:'left ',R:'right '}
-export function zoneName(key){
-  const [,base,side,count]=/^(.+?)([LR]?)(\d*)$/.exec(key),name=(HANDS[side]||'')+base+(count&&' '+count)
-  return name[0].toUpperCase()+name.slice(1)
-}
-
 // The colour of the armour, to tell the mechs apart at a glance.
 export const paint=mech=>'#'+mech.finishes.armor[0].toString(16).padStart(6,'0')
 
