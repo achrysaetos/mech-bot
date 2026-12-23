@@ -4,6 +4,7 @@ import {Match, RULES} from '../src/arena/match.js'
 import {BREAK} from '../src/arena/crew.js'
 import {chief} from '../src/arena/chief.js'
 import {grounds} from '../src/arena/grounds.js'
+import {prizeOf} from '../src/arena/prize.js'
 import {loadMech} from './mechs.mjs'
 
 const [kestrel,thunderhead]=await Promise.all(['kestrel','thunderhead'].map(loadMech))
@@ -50,6 +51,41 @@ const crewOf=(match,who)=>match.crew.corners[who]
     until(m,'break')
     assert.equal(a.hand.gun?.id,broken?undefined:home)
   }
+}
+{
+  // Two mechs of one kind do not get each other's gun, neither in the fight nor from the crew.
+  const m=until(hands(),'fight'),{battle}=m,[a,b]=battle.fighters,home=a.hand.home,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0);b.drive.pos.set(-40,0,0)
+  for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+  hurt(m,1,home,1e4)
+  until(m,'break',()=>assert.ok(!battle.racks.some(r=>r.gun===a.hand.own&&r!==rack),'the rival is sent the gun'))
+  assert.equal(b.hand.gun,null)
+}
+{
+  // A mech with nothing but an empty gun is not counted out while its crew brings the next one.
+  const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0)
+  for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+  for(let i=0;i<480;i++)m.step()
+  for(const id of ['guns','rack'])a.weapons[id].disabled=true
+  a.drive.pos.set(-30,0,20);a.hand.gun.shots=0
+  for(let i=0;i<14*120;i++)m.step()
+  assert.ok(a.alive);assert.ok(battle.racks.some(r=>r.gun===a.hand.own&&r.phase==='ready'))
+  for(let i=0;i<4*120;i++)m.step()
+  assert.ok(!a.alive,'but it has to take it')
+}
+{
+  // The crew that mends an arm hangs the mech's own whole gun back, and there is only that one.
+  const m=until(hands(),'fight'),{battle}=m,[a,b]=battle.fighters,home=a.hand.home,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0)
+  for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+  hurt(m,0,'armR',1e4);until(m,'break')
+  assert.equal(battle.store.length,1)
+  const crew=crewOf(m,0);m.crew.start(crew,crew.jobs.find(j=>j.kind==='patch'&&j.zone==='armR'));m.crew.finish(crew)
+  assert.equal(a.hand.gun,a.hand.own);assert.equal(a.zones[home].hp,a.zones[home].max);assert.equal(battle.store.length,0)
+  // A gun that was shot to pieces in its rack is no prize.
+  assert.equal(prizeOf(a).weapon,home)
+  hurt(m,1,home,1e4);m.battle.step([{},{}]);assert.equal(prizeOf(b),null)
 }
 {
   // Damage stays, and one job each: the healthier mech chooses first.

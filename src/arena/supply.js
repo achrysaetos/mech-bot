@@ -42,14 +42,15 @@ export function supply(match){
     }
   }
   const fetch=f=>{
-    const {home}=f.hand,old=battle.racks.find(r=>r.phase==='ready'&&r.taker===null&&!r.bare&&r.gun?.id===home)
-    if(old?apart(old.at,f.drive.pos)<(old===sent.get(f.id)?RETURN.lost:RETURN.near):!battle.store.some(g=>g.id===home))return
+    const {home,own}=f.hand,old=battle.racks.find(r=>r.phase==='ready'&&r.taker===null&&!r.bare&&r.gun===own)
+    if(old?apart(old.at,f.drive.pos)<(old===sent.get(f.id)?RETURN.lost:RETURN.near):!battle.store.includes(own))return
     const at=beside(f)
     if(!at)return
     if(old)battle.lift(old)
-    sent.set(f.id,battle.drop(home,{at,yaw:f.drive.yaw,siren:RETURN.siren,own:battle.recall(home)}))
+    sent.set(f.id,battle.drop(home,{at,yaw:f.drive.yaw,siren:RETURN.siren,own:battle.recall(f)}))
   }
   return {
+    wishes,
     // Once a tick while the fight runs.
     step(){
       for(const f of battle.fighters)if(f.alive&&f.hand&&!f.swap&&!f.zones[f.mech.hand.zone].lost&&(!f.hand.gun||f.hand.gun.shots===0))fetch(f)

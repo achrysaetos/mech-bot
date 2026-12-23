@@ -32,11 +32,13 @@ try{
   const until=(test,more=0)=>page.evaluate(([test,more])=>{
     const {match}=arena,{battle}=match,[f]=battle.fighters,rack=battle.racks[0],ok=new Function('f','rack','battle','return '+test)
     for(let i=0;i<2400&&!ok(f,rack,battle);i++)arena.advance(1/60)
-    for(let i=0;i<more*60;i++)arena.advance(1/60)
+    // The lamps of every step since the last picture would shine at once, so a tiny picture goes before the last step.
+    for(let i=1;i<more*60;i++)arena.advance(1/60)
+    arena.paint(.05);arena.advance(1/60)
     return f.swap?.phase??rack.phase
   },[test,more])
   const steps={fall:["rack.phase==='falling'&&rack.left<1.05"],land:["rack.phase==='ready'",.12],ready:["rack.phase==='ready'",3],
-    drop:["f.swap",.2],reach:["f.swap?.phase==='reach'",.3],near:["f.swap?.phase==='reach'&&f.swap.left<.12"],lock:["f.swap?.phase==='lock'",.12],wake:["f.swap?.phase==='wake'",.05],done:["f.hand.gun&&!f.swap",.1],pick:["rack.load>1.9"],spare:["rack.gun&&rack.phase==='ready'&&!rack.spare",.6],
+    drop:["f.swap",.2],reach:["f.swap?.phase==='reach'",.3],near:["f.swap?.phase==='reach'&&f.swap.left<.12"],lock:["f.swap?.phase==='lock'",.12],wake:["f.swap?.phase==='wake'",.05],done:["f.hand.gun&&f.hand.gun!==f.hand.own&&!f.swap",.1],pick:["rack.load>1.9"],spare:["rack.gun&&rack.phase==='ready'&&!rack.spare",.6],
     fire:["f.weapons[f.hand.gun.id].phase==='firing'",.03],blast:["f.weapons[f.hand.gun?.id]?.shots===0",.1],after:['true',.5],eject:["f.weapons[f.hand.gun.id].phase==='firing'",.62],open:["f.weapons[f.hand.gun.id].phase==='firing'",.8],brass:["f.weapons[f.hand.gun.id].phase==='firing'",1.5]}
   mkdirSync('checks/swap',{recursive:true})
   const seen={}

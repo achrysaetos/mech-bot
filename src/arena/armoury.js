@@ -19,11 +19,13 @@ const LUGS=[[-1.3,.78,-2.12],[1.3,.78,-2.12],[-1.3,.78,2.12],[1.3,.78,2.12]]
 const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2),POWDER=[.46,.45,.44]
 
 // How high a rack hangs over the floor. It comes in fast, slows down and drops the last metre.
+const fallen=u=>u<.06?(u/.06)**.5*.9:.9+(SKY-.9)*((u-.06)/.94)**1.7
 function height(rack){
   const u=rack.left/(RACK[rack.phase]||1)
   if(rack.phase==='called')return SKY
-  if(rack.phase==='falling')return u<.06?(u/.06)**.5*.9:.9+(SKY-.9)*((u-.06)/.94)**1.7
-  if(rack.phase==='leaving'){const t=max(0,1-u-.25)/.75;return SKY*1.2*t*t}
+  if(rack.phase==='falling')return fallen(u)
+  // One that is called back on its way down goes up from where it hangs.
+  if(rack.phase==='leaving'){const t=max(0,1-u-.25)/.75,low=fallen(rack.from);return low+(SKY*1.2-low)*t*t}
   return 0
 }
 // The coupling frame of a hand in the world, in the pose of this moment.
@@ -85,15 +87,12 @@ export const armoury=({root,fx,place,pipeline})=>{
   const put=(g,at,q)=>{g.root.position.copy(at);g.root.quaternion.copy(q)}
 
   // ---- the rack ----
-  function build(){
-    const view=new MechView(stand);pipeline.adopt(view);group.add(view.root);view.root.visible=false
-    return view
-  }
+  const rackView=()=>{const view=new MechView(stand);pipeline.adopt(view);view.root.name='rack';group.add(view.root);return view}
   function raise(rack){
     const s={rack,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,lift:[0,0],joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
     if(!rack.bare){
-      s.view=pool.find(p=>p.stand)?.view??build();pool=pool.filter(p=>p.view!==s.view)
-      s.view.root.visible=true;s.view.root.name='rack'
+      s.view=pool.find(p=>p.stand)?.view??rackView();pool=pool.filter(p=>p.view!==s.view)
+      s.view.root.visible=true
       s.hook=new T.Mesh(block,steel);s.hook.castShadow=true;group.add(s.hook)
       s.cables=[...LUGS.map(()=>1),2.2].map(w=>{const m=new T.Mesh(rope,steel);m.scale.set(w,1,w);group.add(m);return m})
       s.grab.copy(rest(rack))
@@ -103,7 +102,8 @@ export const armoury=({root,fx,place,pipeline})=>{
   }
   function strike(s){
     if(s.gun)give(s.gun)
-    if(s.pick&&!s.pick.g.piece)give(s.pick.g)
+    // The old gun that its loader was after goes with it, also if that still lies on the floor.
+    if(s.pick){const {g}=s.pick;loose=loose.filter(o=>o!==g);g.piece=null;give(g)}
     if(s.view){s.view.root.visible=false;pool.push({stand:true,view:s.view,gun:{}})}
     s.hook?.removeFromParent();for(const c of s.cables)c.removeFromParent()
     stands.delete(s.rack.id)
@@ -141,7 +141,7 @@ export const armoury=({root,fx,place,pipeline})=>{
     mesh.quaternion.setFromUnitVectors(UP,to.normalize())
   }
   function rig(s,y,dt){
-    const {rack,hook,cables}=s,crane=place.cranes?.[nearestCrane(rack)]?.hook,hangs=rack.phase==='falling'||rack.phase==='leaving'&&rack.left/RACK.leaving<.75
+    const {rack,hook,cables}=s,crane=place.cranes?.[nearestCrane(rack)]?.hook,hangs=rack.phase==='falling'||rack.phase==='leaving'&&(rack.from>0||rack.left/RACK.leaving<.75)
     // Let go, the slings go up with the hook. Before a rack is taken away they come down to it.
     s.away=hangs?0:rack.phase==='leaving'?max(0,(rack.left/RACK.leaving-.75)*4)*26:min(SKY,s.away+dt*(9+s.away*1.6))
     const show=hangs||rack.phase!=='called'&&s.away<SKY-HOOK
@@ -267,8 +267,12 @@ export const armoury=({root,fx,place,pipeline})=>{
         body.pieces=body.pieces.filter(p=>!p.parts.some(q=>parts.includes(q.name)))
         for(const p of parts)if(view.loose.delete(p))view.root.add(view.node(p))
         body.zones[id].gone=false
+        view.apply(f.drive)
       }
-      view.mark({char:0,flash:0},parts)
+      // As scarred as this gun is, not as the one before it.
+      const {hp,max:whole}=f.zones[id],char=gone?0:.45*(1-hp/whole)
+      body.zones[id].char=char
+      view.mark({char,flash:0},parts)
       for(const p of parts){if(!view.loose.has(p))view.hide(p,gone);view.cut(p)}
     }
   }
@@ -281,8 +285,9 @@ export const armoury=({root,fx,place,pipeline})=>{
         f.dropped=e.from
         if(e.from){fx.burst('steam',p,{size:.7,v:side.multiplyScalar(3)});fx.burst('sparks',p,{size:.8})}
       }else if(e.stage==='reach'&&f.dropped){
-        const old=stands.get(e.rack),g=toss(f.dropped,old?.rack.spare,f,side.multiplyScalar(1.8).setY(-6))
-        if(old)old.pick={g,from:null,q:null}
+        // Nothing falls if the gun was shot to pieces while the claws opened.
+        const old=stands.get(e.rack),gun=old?.rack.spare
+        if(gun?.id===f.dropped)old.pick={g:toss(gun.id,gun,f,side.multiplyScalar(1.8).setY(-6)),from:null,q:null}
         f.dropped=null
       }else if(e.stage==='lock'){fx.burst('sparks',p,{size:1,v:side})}
       else if(e.stage==='wake'){
@@ -332,10 +337,13 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const g of loose){g.piece=null;give(g)}
       loose=[];shown=new Map();match=next;cast=crew
       // Everything that may turn up is built behind the loading screen, not in the fight.
-      const made=new Set(pool.map(p=>p.gun.id)),ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{})))
+      const ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{}))),asked=match.supply?.wishes??[]
       for(const g of pool.filter(p=>!p.stand&&!ids.has(p.gun.id))){g.dispose();pool=pool.filter(p=>p!==g)}
-      for(const id of ids)if(!made.has(id))give(take(id))
-      if(ids.size&&!pool.some(p=>p.stand))pool.push({stand:true,view:build(),gun:{}})
+      for(const id of ids){
+        const ready=Array.from({length:Math.max(1,asked.filter(w=>w===id).length)},()=>take(id))
+        ready.forEach(give)
+      }
+      while(ids.size&&pool.filter(p=>p.stand).length<2){const view=rackView();view.root.visible=false;pool.push({stand:true,view,gun:{}})}
       for(const p of pool)if(!p.stand)shapeOf(p)
       brass.reset([...ids].map(id=>cast.map(c=>c.fighter.mech.hand?.guns[id]).find(Boolean)))
       for(const c of cast)if(c.fighter.hand)hands(c)
