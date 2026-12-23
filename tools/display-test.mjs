@@ -6,7 +6,7 @@ import {solid} from '../src/combat/shapes.js'
 import {Overview} from '../src/arena/overview.js'
 import {rig} from '../src/arena/shoulder.js'
 import {controls, gunOn, impact} from '../src/arena/readout.js'
-import {kind, path, farthest} from '../src/arena/reticle.js'
+import {kind, path, farthest, reticle} from '../src/arena/reticle.js'
 import {partName, workName} from '../src/arena/names.js'
 import {ITEMS} from '../src/armory/index.js'
 import {fits} from '../src/armory/loadout.js'
@@ -54,6 +54,16 @@ ok('a wall stops a flat shell and not a mortar',()=>{
   assert.equal(path(battle,f,siege,e.centre).who,1)
   battle.solids.push(solid({at:[0,0],size:[24,14,4]}))
   assert.ok(path(battle,f,siege,e.centre).stopped);assert.ok(!path(battle,f,mortars,e.centre).stopped)
+})
+
+ok('a gun that picks its spot itself has the ring there, and none once the spot is called',()=>{
+  const {battle,f,sight}=meet(kestrel.wear({shoulders:'mortars'}),40),gun=gunOn(f,'special'),rings=[]
+  // Brushes that only write down where a ring on the floor would be.
+  const c=new Proxy({},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true}})
+  const pen={c,S:1,eye:900,line(){},arc(){},text(){},project:p=>{if(p.y===.06)rings.push([p.x,p.z]);return {x:p.x,y:p.z,w:40}}}
+  const draw=()=>{rings.length=0;const hit=impact(battle,f,sight,gun);reticle(pen).draw({battle,f,gun,row:null,sight,hit:{...hit,w:40},x:0,y:0,dt:.02});return rings.reduce((s,[x,z])=>[s[0]+x/rings.length,s[1]+z/rings.length],[0,0])}
+  gun.mark=[6,0,9];gun.called=false;const [x,z]=draw();assert.ok(rings.length&&Math.hypot(x-6,z-9)<.6,'the ring is at '+[x,z])
+  gun.called=true;draw();assert.equal(rings.length,0)
 })
 
 ok('a gun says how many metres are missing',()=>{

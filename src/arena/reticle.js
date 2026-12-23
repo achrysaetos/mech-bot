@@ -4,11 +4,13 @@
 //   cone    pellets: two brackets as wide as the load is by then. They grow round as the enemy fills them
 //   lob     a shell that falls: a ring on the floor where it comes down, as wide as its blast, and the end of its path
 //   blast   a shell that bursts but flies flat: the ring appears where it would strike the floor or a wall
+//   burst   a shell that goes off by itself next to a target: a ring as wide as that, for whoever is inside
 //   guided  a missile that steers: a diamond, open until there is somebody to follow
 //   salvo   rockets in rows: a square, and a pip for each row that is loaded
 //   burn    a beam that cuts deeper the longer it stays on one part: a ring that closes as it does
 // A gun that charges up closes a ring of its own, and one that does not carry far enough shows its reach on the floor.
 import {Vector3, MathUtils} from 'three'
+import {loft} from '../mech/drive.js'
 import {flown, homes} from './sight.js'
 
 const {PI,atan2,ceil,cos,exp,hypot,max,min,round,sin,sqrt,tan}=Math,{clamp,smoothstep}=MathUtils
@@ -17,9 +19,9 @@ const BURSTS=4                // metres of blast that are worth a ring
 const CHARGE=.4               // seconds of winding up that are worth one
 const PIECES=11               // of a curved path
 
-export const kind=s=>s.cut?'burn':s.pellets?'cone':homes(s)?'guided':s.row?'salvo':s.lob||s.drop>=FALLS?'lob':s.splash>=BURSTS?'blast':'point'
+export const kind=s=>s.cut?'burn':s.pellets?'cone':homes(s)?'guided':s.row?'salvo':s.lob||s.drop>=FALLS?'lob':s.fuse?'burst':s.splash>=BURSTS?'blast':'point'
 // How far from where it comes down a shell still hurts: its blast, or what it leaves on the floor, and its own scatter.
-export const breadth=(s,d)=>max((s.splash||0)*.8,s.leaves?.radius??0)+d*tan(s.spread||0)*.5
+export const breadth=(s,d)=>max((s.splash||0)*.8,s.leaves?.radius??0,(s.spills?.speed??0)*.8)+d*tan(s.spread||0)*.5
 
 // How far a gun carries over level ground.
 const reaches=new Map()
@@ -51,6 +53,13 @@ export function path(battle,f,gun,aim){
   }
   const end=points.at(-1),short=hypot(aim.x-at.x,aim.z-at.z)-hypot(end.x-at.x,end.z-at.z)
   return {points,end,time,who,struck,stopped:struck&&who===null&&end.y>.6&&short>max(3,spec.splash||0)}
+}
+
+// A shell that is thrown at a spot on the floor which the rules of its gun have chosen, `gun.mark`.
+function thrownAt(f,gun){
+  const {spec}=gun,{at}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),end=new Vector3(...gun.mark),line=loft(end.clone().sub(at),spec).setLength(spec.speed)
+  const time=hypot(end.x-at.x,end.z-at.z)/max(.1,hypot(line.x,line.z)),points=Array.from({length:PIECES+1},(_,i)=>{const t=time*i/PIECES;return at.clone().addScaledVector(line,t).setY(at.y+line.y*t-spec.drop*t*t/2)})
+  return {points,end,time,who:null,struck:true,stopped:false}
 }
 
 const INK='#ece8dd',YOU='#f0a63c'
@@ -92,10 +101,10 @@ export function reticle(pen){
     let edge=null
     if(ring(end.x,end.z,r)){
       for(let i=0;i<floor.length;i+=2)if(!edge||floor[i+1]>edge[1])edge=[floor[i],floor[i+1]]
-      c.closePath();c.fillStyle=spec.leaves?YOU:INK;c.globalAlpha=a*(.06+.07*came);c.fill();c.globalAlpha=1;line(INK,2,a)
+      c.closePath();c.fillStyle=spec.leaves||spec.spills?YOU:INK;c.globalAlpha=a*(.06+.07*came);c.fill();c.globalAlpha=1;line(INK,2,a)
       if(points.length>2)text(shot.time.toFixed(1)+' s',edge[0],edge[1]+13*pen.S,{size:14,align:'center',alpha:a})
     }
-    if(ring(end.x,end.z,r*.12)){c.closePath();line(INK,1.5,a)}
+    if(strong&&ring(end.x,end.z,r*.12)){c.closePath();line(INK,1.5,a)}
     // The last part of its way down.
     const {S}=pen,k=points.length-1;let on=false
     c.beginPath()
@@ -109,7 +118,7 @@ export function reticle(pen){
     const goal=max(5*S,hit.radius/w*pen.eye)
     wide=wide?wide+(goal-wide)*(1-exp(-dt*30)):goal
     blind=clamp(blind+(hit.bears?-dt/.15:dt/.35),0,1)
-    const thrown=shape==='lob',shot=thrown||shape==='blast'?path(battle,f,gun,sight.aim):null
+    const thrown=shape==='lob',shot=gun.mark?thrownAt(f,gun):thrown||shape==='blast'?path(battle,f,gun,sight.aim):null
     // A shell that falls over the wall is not stopped by what hides the enemy from the gun.
     const blocked=thrown?shot.stopped:sight.blocked&&!(shot?.struck&&shot.end.y<.6),dead=blocked||!hit.reach,ready=row&&row.state!=='ready'&&row.state!=='wind'?.55:1,alpha=(dead?.4:1)*(1-.5*blind)*ready
     let r=wide
@@ -136,11 +145,13 @@ export function reticle(pen){
       circle(x,y,r,alpha,.5)
       if(gun.phase==='firing'&&gun.depth>0)arc(x,y,r+5*S,-PI/2,-PI/2+2*PI*gun.depth,YOU,3*S,1)
     }else if(thrown){
-      drop(shot,spec,foe,sight,dead?.4*ready:ready,true)
+      // Once such a spot is called, the arena shows it to both mechs.
+      if(!gun.called)drop(shot,spec,foe,sight,dead?.4*ready:ready,true)
       lock(x,y,r=6*S,sight,foe&&!dead?alpha*.8:0)
     }else{
-      circle(x,y,wide,alpha)
-      if(spec.speed&&foe&&!dead)lock(x,y,wide,sight,1)
+      if(shape==='burst')r=max(wide,spec.fuse/w*pen.eye)
+      circle(x,y,r,alpha)
+      if(spec.speed&&foe&&!dead)lock(x,y,r,sight,1)
       if(shape==='blast'&&!dead&&shot.struck&&shot.who===null)drop(shot,spec,foe,sight,ready,false);else came=0
     }
     // Something that charges up before it fires.
