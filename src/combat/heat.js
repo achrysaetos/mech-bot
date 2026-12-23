@@ -8,6 +8,8 @@ export const HEAT={
 }
 const BUSY=['windup','firing','active']
 const exposed=f=>f.venting||f.overheated
+// Thrusters burn on for a moment after the key is up.
+const LIT=.5,burning=f=>f.input.boost||f.drive.boost>=LIT
 
 export const heat=battle=>{
   for(const f of battle.fighters){
@@ -26,12 +28,12 @@ export const heat=battle=>{
       for(const f of battle.fighters){
         const {boost}=f.input
         // Letting go for a moment does not put the thrusters out.
-        if(boost&&!f.lit&&f.drive.boost<.5)battle.warm(f,HEAT.boost)
+        if(boost&&!f.lit&&f.drive.boost<LIT)battle.warm(f,HEAT.boost)
         f.lit=boost
         if(battle.events.some(e=>e.type==='jump'&&e.who===f.id))battle.warm(f,HEAT.jump)
       }
     },
-    cooling:(rate,f)=>f.venting?HEAT.vent:f.input.boost?0:rate,
+    cooling:(rate,f)=>f.venting?HEAT.vent:burning(f)?0:rate,
     ready:(yes,f)=>yes&&!f.venting,
     blow:(amount,{by,who})=>by!==who&&exposed(who)?amount*HEAT.bare:amount,
     after(dt){
