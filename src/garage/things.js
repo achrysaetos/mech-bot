@@ -7,7 +7,7 @@ import {GLOW} from '../mech/palette.js'
 import {ccw, circle, faceNormal, flatShade, loft, meshObj, prism, revolve, smoothShade, solidify, toTriangles, tubeAlong} from '../../geometry-quality-kit/procedural-mesh.js'
 import {LAYER, scans, scansGLSL} from '../render/scans.js'
 import {lit} from '../render/lit.js'
-import {finishes as hall} from './kit.js'
+import {bar, finishes as hall} from './kit.js'
 
 export const lcg=seed=>()=>{seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
 const {STEEL,CAST,RUBBER,PAINT,HOSE,TREAD,GRATE}=LAYER,WOOD=16,CLOTH=17
@@ -16,11 +16,12 @@ const {STEEL,CAST,RUBBER,PAINT,HOSE,TREAD,GRATE}=LAYER,WOOD=16,CLOTH=17
 const like=(name,layer)=>[...hall[name],...[0,0,0,0,0]].slice(0,5).concat(layer)
 export const finishes={
   steel:[0x74797c,.85,.44,0,0,STEEL],dull:[0x4c5054,.75,.56,0,0,CAST],iron:[0x25282b,.55,.62,0,0,CAST],gap:like('gap',CAST),bright:[0xb4b8ba,.95,.24,0,0,STEEL],
-  chrome:[0xc9cdd0,1,.12,0,0,PAINT+32],brass:[0xb08a48,.95,.3,0,0,STEEL],copper:[0xb0683f,.95,.32,0,0,STEEL],tread:[0x6d7276,.8,.48,0,0,TREAD],grate:[0x50555a,.8,.5,0,0,GRATE],
-  grey:[0x6b726f,0,.5,0,0,PAINT],pale:[0xa9aca2,0,.5,0,0,PAINT],dark:[0x2a2e31,0,.5,0,0,PAINT],ochre:[0x94651c,0,.46,0,0,PAINT],red:[0x6c1d13,0,.42,0,0,PAINT],
-  olive:[0x454a30,0,.6,0,0,PAINT],blue:[0x25404f,0,.45,0,0,PAINT],orange:[0x9c3f16,0,.5,0,0,PAINT],white:[0xc9c7bb,0,.48,0,0,PAINT],black:[0x141517,0,.42,0,0,PAINT],
+  chrome:[0xc9cdd0,.82,.17,0,0,PAINT+32],brass:[0xb08a48,.95,.3,0,0,STEEL],copper:[0xb0683f,.95,.32,0,0,STEEL],tread:[0x6d7276,.8,.48,0,0,TREAD],grate:[0x50555a,.8,.5,0,0,GRATE],
+  grey:[0x565d5a,0,.5,0,0,PAINT],pale:[0x8c8f86,0,.5,0,0,PAINT],dark:[0x2a2e31,0,.5,0,0,PAINT],ochre:[0x94651c,0,.46,0,0,PAINT],red:[0x5a2119,0,.42,0,0,PAINT],
+  olive:[0x454a30,0,.6,0,0,PAINT],blue:[0x25404f,0,.45,0,0,PAINT],orange:[0x8a3d1a,0,.5,0,0,PAINT],white:[0xc9c7bb,0,.48,0,0,PAINT],black:[0x141517,0,.42,0,0,PAINT],
+  ground:[0xa4a7a8,.6,.36,0,0,STEEL],cone:[0x9a3b14,0,.6,0,0,RUBBER],band:[0xb4b2a6,0,.55,0,0,RUBBER],
   rubber:[0x1b1b1b,0,.82,0,0,RUBBER],hose:[0x191a1b,0,.66,0,0,HOSE],wire:[0xb5651a,0,.6,0,0,RUBBER],lead:[0x7e2018,0,.6,0,0,RUBBER],
-  wood:[0x8d7452,0,.84,0,0,WOOD],ply:[0x9a7d54,0,.74,0,0,WOOD],canvas:[0x4b4a37,0,.94,0,0,CLOTH],denim:[0x27303b,0,.95,0,0,CLOTH],rag:[0x5e2a22,0,.95,0,0,CLOTH],lining:[0x9c4a1a,0,.9,0,0,CLOTH],
+  wood:[0x8d7452,0,.84,0,0,WOOD],ply:[0x9a7d54,0,.74,0,0,WOOD],canvas:[0x4b4a37,0,.94,0,0,CLOTH],denim:[0x34414f,0,.95,0,0,CLOTH],rag:[0x5e2a22,0,.95,0,0,CLOTH],lining:[0x9c4a1a,0,.9,0,0,CLOTH],
   paper:[0xb9b5a6,0,.9,0,0,RUBBER+32],mug:[0xc6c2b4,0,.2,0,0,PAINT+32],coffee:[0x160b06,0,.1,0,0,PAINT+32],
   flood:[0xffffff,0,.3,0xffe3c2,8,PAINT+32],cool:[0xffffff,0,.3,0xdfeaff,8,PAINT+32],amber:[0xffb060,0,.3,0xff8418,6,PAINT+32],glass:[0x1c1410,0,.12,0xff7a14,.35,PAINT+32],
   red1:[0xff8a7a,0,.4,0xff2412,6,PAINT+32],green:[0xb8ffd0,0,.4,0x37ff7d,3.4,PAINT+32],screen:[0x9fc4d8,0,.3,0x5fa8c8,1.2,PAINT+32]
@@ -61,7 +62,7 @@ function pack(draw){
       for(const n of stamp.index)out.index.push(start+n)
       continue
     }
-    m.faceMat=edges(m)
+    m.faceMat=m.uvs?m.faces.map(()=>0):edges(m)   // prints and boards have none
     const {positions:p,normals:n,uvs,triMat}=toTriangles(m),slot=names.indexOf(mat)*2,seen=new Map()
     for(let k=0,v=0;k<p.length;k+=3,v++){
       const look=slot+triMat[v/3|0],u=m.uvs?uvs[v*2]:0,w=m.uvs?uvs[v*2+1]:0
@@ -83,8 +84,8 @@ export const once=draw=>{let kept;return (f,...at)=>{kept??=pack(draw);const g=a
 export function cast(draw){
   const {position,normal,uv,look,index}=pack(draw),g=new BufferGeometry(),count=look.length
   const fill=(Type,size,scale,of)=>{
-    const list=new Type(count*size)
-    for(let i=0;i<count;i++){const row=of(looks[look[i]>>1],look[i]&1);for(let k=0;k<size;k++)list[i*size+k]=Math.round(Math.min(1,row[k])*scale)}
+    const rows=looks.flatMap(l=>[of(l,0),of(l,1)]).map(row=>row.map(n=>Math.round(Math.min(1,n)*scale))),list=new Type(count*size)
+    for(let i=0;i<count;i++)list.set(rows[look[i]],i*size)
     return new BufferAttribute(list,size,true)
   }
   g.setAttribute('position',new BufferAttribute(new Float32Array(position),3))
@@ -98,8 +99,9 @@ export function cast(draw){
 }
 
 // ---- shapes ----
-// A box with all its edges cut by b.
+// A box with all its edges cut by b. Small ones keep theirs, because nobody sees it.
 export function block(f,mat,p,w,h,d,b=.006,turn=O){
+  if(Math.max(w,h,d)<.131)return bar(f,mat,p,w,h,d,turn)
   const size=[w/2,h/2,d/2],c=Math.min(b,...size.map(n=>n*.8)),verts=[],faces=[],S=[-1,1],id=(a,x,y,z)=>((x+1)*2+(y+1)+(z+1)/2)*3+a
   for(const x of S)for(const y of S)for(const z of S)for(const a of [0,1,2])verts.push([x,y,z].map((s,i)=>s*(size[i]-(i===a?0:c))))
   for(const s of S){
@@ -124,16 +126,16 @@ function fillet(pts,r,steps,close){
   })
   return out
 }
-export function tube(f,mat,pts,r,{n=7,round=0,steps=3,close=false}={}){
+export function tube(f,mat,pts,r,{n=6,round=0,steps=n>6?3:2,close=false}={}){
   return f.add(mat,smoothShade(tubeAlong(round?fillet(pts,round,steps,close):pts,circle(r,n),{up:[.03,1,.05],closePath:close,miter:!round}),62),'tube')
 }
-// A cable or hose that hangs and lies through these points.
-export const cable=(f,mat,pts,r,{n=6,k=5,close=false}={})=>{
-  const path=new CatmullRomCurve3(pts.map(p=>new Vector3(...p)),close).getPoints((pts.length-1)*k).map(v=>v.toArray())
+// A cable or hose that hangs and lies through these points. With `floor` it does not dip under y=0.
+export const cable=(f,mat,pts,r,{n=6,k=5,close=false,floor=false}={})=>{
+  const path=new CatmullRomCurve3(pts.map(p=>new Vector3(...p)),close).getPoints((pts.length-1)*k).map(({x,y,z})=>[x,floor?Math.max(y,r*.9):y,z])
   return tube(f,mat,close?path.slice(0,-1):path,r,{n,close})
 }
 // The points of a hose rolled up around y, for tube() or as the middle of a cable.
-export const coil=([x,y,z],R,turns,rise,{from=0,grow=0,steps=14}={})=>Array.from({length:Math.round(turns*steps)+1},(_,i)=>{
+export const coil=([x,y,z],R,turns,rise,{from=0,grow=0,steps=11}={})=>Array.from({length:Math.round(turns*steps)+1},(_,i)=>{
   const t=i/steps,a=from+t*2*PI,r=R+grow*t+.012*Math.sin(t*9.7)
   return [x+Math.cos(a)*r,y+rise*t,z+Math.sin(a)*r]
 })
@@ -154,7 +156,9 @@ export function board(f,p,w,h,d,turn=O,mat='wood'){
 // Cloth, or anything thin and bent: at(u,v) gives the point for 0 to 1 both ways. Without a thickness it has one side.
 export function sheet(f,mat,nu,nv,at,thick=.004){
   const m=loft(Array.from({length:nv+1},(_,j)=>Array.from({length:nu+1},(_,i)=>at(i/nu,j/nv))),{closeV:false})
-  return f.add(mat,smoothShade(thick?solidify(m,thick):m,70),'sheet')
+  const s=smoothShade(thick?solidify(m,thick):m,70)
+  if(finishes[mat][5]===WOOD){const {x,y,w,h}=cells().wood,k=nu+1,n=k*(nv+1);s.uvs=s.faces.map(q=>q.map(i=>[x+w*(.02+.3*(i%n%k)/nu),y+h*(.02+.4*(i%n/k|0)/nv)]))}
+  return f.add(mat,s,'sheet')
 }
 // A print from the sheet, w wide, on a flat face that looks along +z. `mat` is the finish under it.
 export function label(f,mat,name,p,w,turn=O,h=0){
@@ -163,11 +167,19 @@ export function label(f,mat,name,p,w,turn=O,h=0){
   m.uvs=[[[c.x,c.y],[c.x+c.w,c.y],[c.x+c.w,c.y+c.h],[c.x,c.y+c.h]]]
   return f.at(p,turn).add(mat,flatShade(m),'label')
 }
-// The same around a drum or shell that stands along y. `a` turns it, 0 looks along +z.
+// A round print with radius r, for a dial.
+export function face(f,mat,name,p,r,n=14){
+  const c=cells()[name],ring=circle(r,n),m=meshObj(ring.map(([x,y])=>[x,y,0]),[ring.map((_,i)=>i)])
+  m.uvs=[ring.map(([x,y])=>[c.x+c.w*(.5+x/r*.48),c.y+c.h*(.5+y/r*.48)])]
+  return f.at(p).add(mat,flatShade(m),'label')
+}
+// The same around a drum or shell that stands along y. `a` turns it, 0 looks along +z. The two outer facets
+// are narrow, so that the light on the rim is the light on what it lies on.
 export function wrap(f,mat,name,[x,y,z],r,a,w,n=6){
-  const c=cells()[name],h=w*c.h/c.w,verts=[],faces=[],uvs=[]
-  for(let i=0;i<=n;i++)for(const s of [-1,1]){const t=a+(i/n-.5)*w/r;verts.push([x+Math.sin(t)*r,y+s*h/2,z+Math.cos(t)*r])}
-  for(let i=0;i<n;i++){faces.push([i*2,i*2+2,i*2+3,i*2+1]);uvs.push([[i/n,0],[(i+1)/n,0],[(i+1)/n,1],[i/n,1]].map(([u,v])=>[c.x+c.w*u,c.y+c.h*v]))}
+  const c=cells()[name],h=w*c.h/c.w,verts=[],faces=[],uvs=[],along=i=>i===0?0:i===n?1:.03+.94*(i-1)/(n-2)
+  const R=r/Math.cos(.47*w/r/(n-2))   // the middle of a facet must not sink into the round thing
+  for(let i=0;i<=n;i++)for(const s of [-1,1]){const t=a+(along(i)-.5)*w/r;verts.push([x+Math.sin(t)*R,y+s*h/2,z+Math.cos(t)*R])}
+  for(let i=0;i<n;i++){faces.push([i*2,i*2+2,i*2+3,i*2+1]);uvs.push([[along(i),0],[along(i+1),0],[along(i+1),1],[along(i),1]].map(([u,v])=>[c.x+c.w*u,c.y+c.h*v]))}
   const m=smoothShade(meshObj(verts,faces),60);m.uvs=uvs
   return f.add(mat,m,'label')
 }
@@ -177,19 +189,19 @@ export function spin(f,mat,p,a,profile,n,caps=''){
   return f.at(p).add(mat,m,'turned')
 }
 // A wheel around x with a solid tyre. `out` is the side that people see, -1 or 1.
-export function wheel(f,p,r,w,rim='pale',n=15,out=1){
+export function wheel(f,p,r,w,rim='pale',n=14,out=1){
   const g=f.at(p,[0,out*PI/2,0])
   spin(g,'rubber',O,'z',[[r*.6,-w*.5],[r*.91,-w*.5],[r,-w*.32],[r,w*.32],[r*.91,w*.5],[r*.6,w*.5]],n)
   spin(g,rim,O,'z',[[r*.63,w*.44],[r*.61,w*.54],[r*.55,w*.54],[r*.48,w*.36],[r*.2,w*.4],[r*.14,w*.64]],10,'>')
   spin(g,'iron',O,'z',[[0,-w*.42],[r*.62,-w*.42]],8)
-  if(r>.165)for(let i=0;i<4;i++){const a=i*PI/2+.5;spin(g,'steel',[Math.cos(a)*r*.36,Math.sin(a)*r*.36,w*.36],'z',[[r*.06,0],[r*.05,r*.09]],5,'>')}
+  if(n>15)for(let i=0;i<4;i++){const a=i*PI/2+.5;spin(g,'steel',[Math.cos(a)*r*.36,Math.sin(a)*r*.36,w*.36],'z',[[r*.06,0],[r*.05,r*.09]],5,'>')}
 }
 // A castor under p, turned by yaw.
 export function castor(f,p,r=.06,yaw=0){
   const g=f.at(p,[0,yaw,0]),o=[0,-r*1.35,-r*.45]
-  spin(g,'rubber',o,'x',[[r*.4,-r*.34],[r*.9,-r*.34],[r,-r*.18],[r,r*.18],[r*.9,r*.34],[r*.4,r*.34]],12)
+  spin(g,'rubber',o,'x',[[r*.3,-r*.34],[r*.93,-r*.34],[r,0],[r*.93,r*.34],[r*.3,r*.34]],10)
   for(const s of [-1,1])g.add('steel',flatShade(side([[-r*.5,0],[r*.55,0],[r*.75,-r*1.2],[r*.35,-r*1.6]],s*r*.46,.005)),'fork')
-  block(g,'steel',[0,-.004,0],r*1.5,.008,r*1.5,.002)
+  bar(g,'steel',[0,-.004,0],r*1.5,.008,r*1.5)
 }
 // A plate across x. The outline is given as [depth towards the back, height].
 export function side(poly,x,t){const m=prism(ccw(poly),x-t/2,x+t/2);m.verts=m.verts.map(([u,v,k])=>[k,v,-u]);return m}
@@ -236,6 +248,7 @@ const PRINTS={
   up:[256,256,'#c3c1b2',(c)=>{for(const x of [74,182]){c.beginPath();c.moveTo(x,14);c.lineTo(x+46,74);c.lineTo(x+17,74);c.lineTo(x+17,150);c.lineTo(x-17,150);c.lineTo(x-17,74);c.lineTo(x-46,74);c.fill()};c.fillRect(24,164,208,12);stencil(c,'THIS UP',128,236,62,'center')}],
   fuzes:[512,256,'#c3c1b2',(c)=>{stencil(c,'FUZES  M4',20,74,76);stencil(c,'24 PCS   86 KG',20,134,48);stencil(c,'KEEP DRY - NO HOOKS',20,186,44);stencil(c,'C7 / BAY 2',20,236,40)}],
   belts:[512,256,'#c3c1b2',(c)=>{stencil(c,'30 x 173 BELT',20,74,72);stencil(c,'110 RDS   94 KG',20,134,48);stencil(c,'LOT 22-608',20,186,44);stencil(c,'C7 / BAY 1',20,236,40)}],
+  twelve:[256,256,'#b9b7ab',(c)=>stencil(c,'12',128,214,250,'center')],
   tug:[256,128,'#101113',(c)=>stencil(c,'T-07',128,104,116,'center')],
   oil:[256,256,'#b9b5a6',(c,w,h,rand)=>{plate(c,w,h,'#b9b5a6','#1b3c5a');c.fillRect(0,0,w,70);c.fillStyle='#b9b5a6';text(c,'HYDRAULIC',16,52,50);c.fillStyle='#17191b';text(c,'HLP 46',16,122,56);rows(c,16,140,150,5,13,rand,4);text(c,'208 L',16,238,40);c.strokeStyle='#a01c10';c.lineWidth=7;c.strokeRect(188,186,48,48)}],
   flame:[128,128,'#a3200f',(c)=>{
@@ -267,12 +280,16 @@ const PRINTS={
     plate(c,w,h,'#cdc9bb','#345');c.fillStyle='#8fa3ad';c.fillRect(9,9,110,88);c.fillStyle='#4a5a46';c.beginPath();c.moveTo(9,66);c.lineTo(50,34);c.lineTo(84,58);c.lineTo(119,44);c.lineTo(119,97);c.lineTo(9,97);c.fill();c.fillStyle='#53707c';c.fillRect(9,74,110,23)
     for(const [x,k] of [[54,'#a0461e'],[70,'#20303f']]){c.fillStyle=k;c.fillRect(x-6,64,12,30);c.fillStyle='#b08a70';c.beginPath();c.arc(x,58,6,0,7);c.fill()}}],
   badge:[128,128,'#b58a1c',(c)=>{c.beginPath();c.arc(64,64,60,0,7);c.fill();c.fillStyle='#17191b';c.beginPath();c.arc(64,64,50,0,7);c.fill();c.fillStyle='#c9c4b2';text(c,'C7',64,84,64,'center',900);c.fillRect(30,94,68,5)}],
-  grind:[512,256,'#d2d5d6',(c,w,h,rand)=>{
+  grind:[512,256,'#c4c8ca',(c,w,h,rand)=>{   // the swirls of a disc, and a weld with its colours of heat along a crack
     c.lineCap='round'
-    for(let k=0;k<7;k++)for(let i=0;i<46;i++){
-      const x=60+k*62+rand()*34,y=110+Math.sin(k*2.1)*34+rand()*36,r=60+rand()*26,a=-2.5+rand()*.4
-      c.strokeStyle='rgba(210,213,214,'+(.06+rand()*.3)+')';c.lineWidth=.8+rand()*2.6;c.beginPath();c.ellipse(x,y+50,r*.55,r,.35,a,a+.7+rand()*.9);c.stroke()
-    }}],
+    for(let i=0;i<420;i++){
+      const x=90+rand()*330,y=60+rand()*130,r=34+rand()*34,a=rand()*6.3
+      c.strokeStyle=(i%3?'rgba(226,230,232,':'rgba(40,42,44,')+(.05+rand()*.26)+')';c.lineWidth=.8+rand()*2;c.beginPath();c.ellipse(x,y,r,r*.8,.35,a,a+.5+rand()*.7);c.stroke()
+    }
+    const path=[[96,150],[150,118],[186,132],[238,96],[290,112],[352,82],[402,98]],at=t=>{const k=Math.min(path.length-1.001,t*(path.length-1)),i=k|0,f=k-i;return [0,1].map(q=>path[i][q]*(1-f)+path[i+1][q]*f)}
+    for(const [r,ink] of [[34,'rgba(40,62,104,.05)'],[25,'rgba(110,60,120,.05)'],[18,'rgba(150,96,30,.08)']])for(let i=0;i<60;i++){const [x,y]=at(i/60);c.fillStyle=ink;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+    for(let i=0;i<62;i++){const [x,y]=at(i/62);c.fillStyle='#3b3c3d';c.beginPath();c.ellipse(x,y,7.5,9.5,.3,0,7);c.fill();c.strokeStyle='#d3d6d7';c.lineWidth=2.2;c.beginPath();c.ellipse(x,y,6,8,.3,-1.2,1.1);c.stroke()}
+  }],
   scorch:[256,256,'#060505',(c,w,h,rand)=>{
     const g=c.createRadialGradient(128,128,0,128,128,122);for(const [s,a] of [[0,.95],[.2,.86],[.45,.45],[.75,.14],[1,0]])g.addColorStop(s,'rgba(6,5,5,'+a+')')
     c.fillStyle=g;c.fillRect(0,0,w,h);for(let i=0;i<60;i++){const a=rand()*7,l=50+rand()*70;c.strokeStyle='rgba(6,5,5,'+rand()*.3+')';c.lineWidth=1+rand()*4;lines(c,[[[128+Math.cos(a)*24,128+Math.sin(a)*24],[128+Math.cos(a)*l,128+Math.sin(a)*l]]])}}],
@@ -310,10 +327,10 @@ function timber(d,w,h,rand){
   const n=64,wave=Array.from({length:n},()=>rand()),smooth=t=>{const i=Math.floor(t),f=t-i,s=f*f*(3-2*f),a=wave[(i%n+n)%n],b=wave[((i+1)%n+n)%n];return a+(b-a)*s}
   const knots=Array.from({length:14},()=>[rand()*w,rand()*h,5+rand()*10])
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    let bend=y+smooth(x*.006+Math.floor(y/85)*7)*26+smooth(x*.021+y*.004)*7,dark=0
+    let bend=y+smooth(x*.0035+Math.floor(y/85)*7)*20+smooth(x*.012+y*.004)*5,dark=0
     for(const [kx,ky,r] of knots){const u=(x-kx)/2.6,v=y-ky,q=Math.hypot(u,v);if(q<r*4){bend+=(v<0?-1:1)*r*1.6*Math.exp(-q/r/1.1);dark+=.42*Math.max(0,1-q/r)}}
-    const late=smooth(bend*.19)*.55+smooth(bend*.61+3)*.3,saw=.035*Math.sin(x*.42+Math.sin(y*.02)*3),fine=(rand()-.5)*.09
-    const t=Math.max(.12,.66-.34*late-dark+saw+fine),i=(y*w+x)*4
+    const late=smooth(bend*.23)*.4+smooth(bend*.9+3)*.3+smooth(x*.004+y*.05)*.2,saw=.012*Math.sin(x*.42+Math.sin(y*.02)*3),fine=(rand()-.5)*.09
+    const t=Math.max(.12,.64-.3*late-dark+saw+fine),i=(y*w+x)*4
     d[i]=255*t;d[i+1]=246*t;d[i+2]=(232-30*late)*t;d[i+3]=255
   }
 }
@@ -336,21 +353,21 @@ export function matter(){
       float kind=floor(coat.w*255.+.5),clean=step(31.5,kind),edge=print.z;kind-=32.*clean;
       float wood=float(kind==16.),cloth=float(kind==17.),painted=float(kind==PAINT)*(1.-clean);
       float metres=kind==STEEL?1.6:kind==CAST?1.1:kind==TREAD?.9:kind==GRATE?.8:kind==HOSE?.4:cloth>.5?.22:kind==PAINT?1.2:1.;
-      vec3 along=normalize(side),bump,bent;
+      vec3 along=normalize(side+1e-5),bump,bent;
       vec4 skin=scanBox(cloth>.5?HOSE:wood>.5?PAINT:kind,local/metres,along,bump),wear=scanBox(WEAR,local/1.15+vec3(.31,.17,.53),along,bent);
       vec4 ink=texture2D(prints,print.xy);
       float up=smoothstep(.55,.95,along.y),wall=1.-smoothstep(.35,.8,abs(along.y)),blot=smoothstep(.3,.75,wear.b);
       float foot=1.-smoothstep(.02,.62,spot.y+(wear.b-.5)*.7),low=1.-smoothstep(0.,.16,spot.y);
-      float chip=painted*scanChips(wear.r,.01+.035*foot+edge*(.3+.5*blot));
+      float chip=painted*scanChips(wear.r,.022*blot*blot+.03*foot+edge*(.3+.5*blot));
       float nick=max(painted,float(kind==STEEL))*(1.-clean)*wear.g;
       vec3 base=diffuseColor.rgb;
-      base*=wood>.5?ink.rgb*1.7:mix(vec3(1.),vec3(skin.r*2.),clean>.5?.3:.85);
+      base*=wood*ink.a>.5?ink.rgb*1.7:mix(vec3(1.),vec3(skin.r*2.),clean>.5?.3:painted>.5?.6:.85);
       base*=1.+(edge*(1.-painted)*(.5-wood*.8))*(1.-clean);
       if(wood<.5)base=mix(base,ink.rgb,ink.a*(1.-.75*smoothstep(.78,.97,wear.r)*painted)*(1.-.25*blot*(1.-clean)));
-      base*=(1.-.34*smoothstep(.52,.8,wear.a)*wall*(1.-clean))*(1.-.3*blot*(1.-clean));
+      base*=(1.-.3*smoothstep(.56,.84,wear.a)*wall*(1.-clean))*(1.-(.1+.2*foot)*blot*(1.-clean));
       vec3 bare=mix(vec3(.05,.038,.03),vec3(.25,.245,.24),smoothstep(.25,.75,edge*.75+wear.b*.6));
       base=mix(base,bare,chip);base=mix(base,base*1.7+.012,nick*.5);
-      float dust=(1.-clean)*clamp(up*(.1+.3*blot)+foot*(.2+.45*blot),0.,.75);
+      float dust=(1.-clean)*clamp(up*(.06+.26*blot)+foot*(.08+.42*blot),0.,.55);
       base=mix(base,vec3(.088,.08,.07),dust);
       // Things that stand on the floor keep the light from their own feet.
       base*=1.-.5*low*wall-.65*smoothstep(.4,.9,-along.y)*(1.-smoothstep(0.,1.1,spot.y));
