@@ -10,7 +10,7 @@ const DROP=9                                            // metres that a loose p
 const LAST={knee:'seize',hip:'seize',ankle:'seize',shoulder:'seize',elbow:'seize',motor:'seize',feed:'seize',thruster:'nozzle',cooling:'radiator',optics:'glass'}
 const KNOCK=.34                                          // seconds into its sound at which a jammed gun is struck
 // When a mech strikes its jammed gun, as shares of the time that it needs: where the `jam` motion in its handling.js hits.
-const knocks=(mech,weapon)=>{const hits=mech.handling?.guns?.[weapon]?.jam?.keys?.filter(k=>k.ease==='hit').map(k=>k.t);return hits?.length?hits:[.45,.7]}
+export const knocks=(mech,weapon)=>{const hits=mech.handling?.guns?.[weapon]?.jam?.keys?.filter(k=>k.ease==='hit').map(k=>k.t);return hits?.length?hits:[.45,.7]}
 // What the player's own shots do far away is louder than it would be, small hits most of all. He listens for it.
 const dealt=(score,by,who,damage=0)=>score.own(by)&&!score.own(who)?clamp(17-damage/8,8,15):0
 export const HELD=.2                                    // pulses closer than this are one beam, in seconds

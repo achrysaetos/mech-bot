@@ -155,6 +155,7 @@ for(const b of bodies){for(const z of Object.keys(b.zones))b.mend(z);whole(b);so
     for(const z of Object.values(f.zones))for(const s in z.plate)if(z.plate[s]>0)z.plate[s]=1
     ailing.stale=true;run(b,1);const {side,open}=ailing.sores.get('reactor');assert(open&&side==='front','the hole in front of the reactor closes, and opens again at the '+side)
     assert(ailing.sight<.8||ailing.sight>=0);assert(works.filter(w=>/hip|knee|ankle/.test(w.spec.kind)).every(w=>hull.ropes.includes(ailing.sores.get(w.id).hose)),'burst hoses hang from the legs')
+    for(const {runs,oil,k} of [...ailing.sores.values()].filter(s=>/hip|knee|ankle/.test(s.kind)))assert(runs.length&&oil>k&&runs.every(w=>w.sore),'oil runs down from an open joint')
     sound(b)
     for(const z of Object.keys(f.zones)){f.mend(z,1);b.mend(z)}
     battle.step(1/120);b.update(1/60);b.update(1/60)
