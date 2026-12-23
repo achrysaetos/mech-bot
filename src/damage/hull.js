@@ -608,7 +608,7 @@ export class Hull{
       if(dt){
         const v=g.copy(r.bob).sub(r.last).multiplyScalar(.985),t=clock*19+r.bone;r.last.copy(r.bob)
         // Pressure throws the loose end of a hose about.
-        if(r.whip>.02){v.x+=Math.cos(t)*r.whip*2.4*dt;v.y+=(.6+Math.sin(t*.7))*r.whip*1.5*dt;v.z+=Math.sin(t*1.3)*r.whip*2.4*dt;r.whip*=Math.exp(-5*dt)}
+        if(r.whip>.02){v.x+=Math.cos(t)*r.whip*1.8*dt;v.y+=(.1+Math.sin(t*.7))*r.whip*1.1*dt;v.z+=Math.sin(t*1.3)*r.whip*1.8*dt;r.whip*=Math.exp(-5*dt)}
         r.bob.add(v.clampLength(0,.6));r.bob.y-=18*dt*dt
       }
       r.bob.sub(top)

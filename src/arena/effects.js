@@ -15,7 +15,7 @@ const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
 // Hydraulic oil is a dark reddish brown, and coolant green. The share of light that a drop sends back, a spray of it, and a puddle.
-export const OIL={drop:colour(.07,.018,.009),mist:[.075,.032,.022],pool:colour(.04,.014,.009)},COOLANT={drop:colour(.04,.15,.11),mist:[.3,.4,.36],pool:colour(.012,.05,.038)}
+export const OIL={drop:colour(.11,.027,.012),mist:[.075,.032,.022],pool:colour(.04,.014,.009)},COOLANT={drop:colour(.04,.15,.11),mist:[.3,.4,.36],pool:colour(.012,.05,.038)}
 // What a cloud is made of, as the share of light it sends back.
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.37,.385,.4],PAINT=[.16,.15,.14]
 

@@ -355,7 +355,7 @@ export class Body{
       if(out.lengthSq()>.01)out.normalize()
       piece.v.copy(drive.vel).multiplyScalar(.8).addScaledVector(away,between(3,5.5)*scale*power).addScaledVector(out,between(1.6,3.4)*scale*power);piece.v.y=between(3,5.5)*scale*power
       piece.w.set(between(-1,1),between(-1,1),between(-1,1)).normalize().multiplyScalar(between(2.5,4.6)/sqrt(max(1,piece.reach)))
-      piece.smoke=between(12,24)
+      piece.smoke=between(5,9)
     }
   }
   // Go on with what is being cut, for so many milliseconds. True when nothing is left.
@@ -386,7 +386,6 @@ export class Body{
     if(dir)piece.v.addScaledVector(dir,-between(.4,1.8)*power)
     piece.v.y+=between(.8,3.4)*power*scale
     piece.w.set(between(-1,1),between(-1,1),between(-1,1)).normalize().multiplyScalar(between(3,8)/sqrt(max(.6,piece.reach)))
-    piece.smoke=random()<.3?between(2,5):0
     this.pieces.push(piece)
     const plates=this.pieces.filter(p=>p.plate)
     if(plates.length>PLATES)this.clear(plates.find(p=>p.asleep))

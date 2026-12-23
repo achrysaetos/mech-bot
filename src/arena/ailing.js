@@ -19,6 +19,7 @@ const KIND={
   hip:{hole:.55,look:.2,oil:1},knee:{hole:.55,look:.2,oil:1},ankle:{hole:.42,look:.2,oil:.7},shoulder:{hole:.55,look:.2,oil:.9},elbow:{hole:.42,look:.2,oil:.7},motor:{hole:.45,look:.2,oil:.5},
   barrel:{},optics:{},gyro:{},thruster:{}
 }
+const SEARCH=1.5 // ms for that in one picture
 const LEG=/^(hip|knee|ankle)$/
 const GLARE=new Color(1,.8,.56)
 const at=V(),way=V(),go=V(),turned=V(),turn=new Quaternion(),home=new Quaternion()
@@ -48,12 +49,15 @@ export class Ailing{
     for(const s of this.sores.values())if(s.leak&&(s.leak.on!==s.on||!hull.leaks.includes(s.leak))||s.hose&&!hull.ropes.includes(s.hose))this.stale=true
     if(strain===this.seen&&!this.stale||hull.busy)return
     this.seen=strain;this.stale=false
+    const start=performance.now()
     for(const w of Object.values(works)){
+      // To look for the way out takes time. The rest follows in the next pictures.
+      if(performance.now()-start>SEARCH){this.stale=true;return}
       const zone=zones[w.zone],k=strain.k[w.id]??0
       let s=this.sores.get(w.id)
       if(!k||!zone||zone.gone||zone.stowed){if(s)this.heal(s);continue}
       if(!s)this.sores.set(w.id,s={w,kind:w.spec.kind,push:0,drip:0,hot:0,next:0,leak:null,mark:null,open:false})
-      const {plate}=fighter.zones[w.zone],side=this.side(w),open=!plate||plate[side]<=0
+      const {plate}=fighter.zones[w.zone],side=this.side(w),open=w.spec.kind==='barrel'?w.stage>0:!plate||plate[side]<=0
       s.k=k;s.stage=fighter.zones[w.zone].lost?DEAD:w.stage;s.gap=open?1:.35
       if(!s.leak||!hull.leaks.includes(s.leak)||s.leak.on!==s.on||s.side!==side||s.open!==open)this.seat(s,side,open)
       if(!s.leak||s.stage<FAILING)continue
@@ -81,7 +85,7 @@ export class Ailing{
     if(!m)return
     const normal=m.normal.clone().multiplyScalar(.6).add(m.out).normalize()
     hull.leaks.push(s.leak={part:m.part,on:m.piece,at:m.at,normal,kind:'work',level:1,left:Infinity,stays:true})
-    if(r&&(open||!hole))s.mark=hull.scars.add({part:hull.index[m.part],at:m.at.toArray(),normal:m.normal.toArray(),dir:[look,0,0],r:r*scale,kind:hole?OPEN:TEAR,stretch:1,seed:random(),born:1e9,heat:0,wide:r*scale*2.1,soot:hole?.75:.5,strip:.3,sore:true})
+    if(r&&open)s.mark=hull.scars.add({part:hull.index[m.part],at:m.at.toArray(),normal:m.normal.toArray(),dir:[look,0,0],r:r*scale,kind:hole?OPEN:TEAR,stretch:1,seed:random(),born:1e9,heat:0,wide:r*scale*2.1,soot:hole?.75:.5,strip:.3,sore:true})
   }
   // ---- Moments ----
   hear(e){
@@ -180,7 +184,7 @@ export class Ailing{
   }
   cooling(s,dt){
     const {fx,scale,fighter:f}=this.body,hot=max(smoothstep(f.heat,45,95),f.venting||f.overheated?1:0),{vel}=f.drive
-    this.heat(s,smoothstep(f.heat,25,100)*(.45+.55*s.k))
+    this.heat(s,smoothstep(f.heat,25,100)*(.3+.3*s.k))
     this.place(s)
     // It whistles out of the torn pipes, thin and straight.
     if(hot&&this.chance(22*hot*s.k*s.gap,dt))fx.burst('hiss',at,{size:(.35+.35*s.k)*scale,v:go.copy(way).addScaledVector(turned.randomDirection(),.12).multiplyScalar(between(9,15)).add(vel)})
@@ -200,7 +204,7 @@ export class Ailing{
     this.bleed(s,OIL,dt*oil*[0,1.2,3,7][stage]*(.4+push))
     if(push<.12)return
     const strong=[0,.25,1,.3][stage]*min(1.2,push)*oil
-    fx.fluid(OIL,at,go.copy(way).addScaledVector(drive.vel,.1),150*strong*k*gap*dt,3+8*strong,{wide:.16,width:.04*scale,fog:strong>.4&&this.chance(18*gap,dt)?.75*scale:0})
+    fx.fluid(OIL,at,go.copy(way).addScaledVector(drive.vel,.1),460*strong*k*gap*dt,3+8*strong,{wide:.13,width:.05*scale,fog:strong>.4&&this.chance(18*gap,dt)?.75*scale:0})
   }
   // How fast the joint turns against the one that carries it.
   swing(s,dt){

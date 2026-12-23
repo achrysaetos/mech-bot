@@ -18,14 +18,14 @@ Every hit leaves something behind, and it stays for the whole match. The rules c
 2. The mark follows the weapon: small holes for bullets, craters for shells and rockets with soot around them, slag for beams, long scratches for shots that graze.
 3. `worn(side)` says how much of the armour of a side is gone, from 0 to 1. The plates on that side follow it: they bend from .25, tear open from .55, and one of them hangs by its last bolts from .85. They never look worse than the rules say. A side that still counts as armoured keeps its plates.
 4. A `breach` event means that a side has no plate left. `hull.breach(e)` takes the plates of that side off. What is within 1.3 m of the hit flies off at once, the rest follows, and some of it hangs on for a moment. A thick hull stays and is blown open. The rules count both flanks as one side: here only the flank that was hit loses its plates, and the other one when it is hit.
-5. Armour that is `bolted` on in one piece, wherever it sits, takes marks, dents and holes by the health that it has left. It loses no plates, and leaves as a whole.
+5. Armour that is `bolted` on in one piece, wherever it sits, takes marks, dents and holes by the health that it has left. It loses no plates. From .55 on it hangs askew by its last bolt and swings with the steps (`body.hang()`), and it leaves as a whole.
 6. A lost arm tears through above the elbow and leaves a stump that bleeds. A lost leg stays on, without most of its armour. Guns, racks and heads tear out of their mounts.
 7. When the core goes, it bursts from the chest and burns for a minute or two. The body stays one machine and is posed by `drive` as before.
 8. A `thud` event, sent when a part of a falling mech strikes something hard, dents that spot.
 
 ## What broken machinery shows
 
-`Ailing` in `src/arena/ailing.js` keeps a `sore` for every piece of machinery that has begun to wear. The sore lies on the metal in front of the piece (`hull.mouth(work,side)`), on the side with the least armour. While that armour holds, a third of everything gets out through the gaps. Once it is gone, there is a black hole with a cage of bars, and heat glows behind them. All of it follows the load, and nothing happens at random times without a cause.
+`Ailing` in `src/arena/ailing.js` keeps a `sore` for every piece of machinery that has begun to wear. The sore lies on the metal in front of the piece (`hull.mouth(work,side)`), on the side with the least armour. While that armour holds, a third of everything gets out through the gaps. Once it is gone, there is a hole with a torn edge. The material looks into it (`hollow()` in `scars.js`): the glowing vessel of the reactor, the fins of the radiator, or the shaft of a joint, behind broken pipes. It costs only the pixels of the hole. All of it follows the load.
 
 | Machinery | Worn | Failing | Dead |
 | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ One texture per mech, `WIDE` x `ROWS`, 32-bit floats.
 
 | Row | Texels | Channels |
 | --- | --- | --- |
-| 0 | One per bone | char, flash, hot, the part that the bone belongs to |
+| 0 | One per bone | char, flash, hot, the part that the bone belongs to, and .25 more for metal that has come loose. That metal has no light and no machinery |
 | 1 | One per part | primer, lights out, and 1 for a part that is new |
 | 2 to 5 | Four per wound, 255 wounds | place and radius, normal and kind, direction and stretch, part, seed, time and heat |
 
