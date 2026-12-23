@@ -37,6 +37,21 @@ export function hull(mech){
   return whole.get(mech)
 }
 
+// Every corner of one part, for what the body puts its weight on.
+const close=new WeakMap()
+export function sole(mech,name){
+  if(!close.has(mech))close.set(mech,{})
+  const have=close.get(mech)
+  if(!have[name]){
+    const f=new Forge({mech,lite:false,parts:[]})
+    mech.build(f,[name])
+    const {joint}=mech.parts[name],{at}=mech.joints[joint],corners=new Map()
+    for(const {unit,m} of f.parts)if(unit===name)for(const v of m.verts)corners.set(v.map(n=>n.toFixed(4)).join(),v.map((n,i)=>n-at[i]))
+    have[name]={joint,points:Float64Array.from([...corners.values()].flat())}
+  }
+  return have[name]
+}
+
 // How a foot rolls on the floor. For each degree of pitch: how far the ankle rises and how far it
 // comes forward while the sole rolls over its own edge without sliding. Positive pitch lifts the heel.
 const FAR=80,DEG=Math.PI/180,rolls=new WeakMap()

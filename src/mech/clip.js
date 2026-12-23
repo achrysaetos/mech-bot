@@ -105,7 +105,8 @@ class Clip{
     for(const l of this.limbs){
       const k=l.at.read(t,at)*w
       if(!k)continue
-      const goal={at:[m*at[0]*size,at[1]*size,at[2]*size],space:l.space}
+      // A point on the mech's own steel is where it is, however big the mech.
+      const far=l.space==='world'||l.space==='body'?size:1,goal={at:[m*at[0]*far,at[1]*far,at[2]*far],space:l.space}
       if(l.turn&&l.turn.read(t,angle))goal.turn=[angle[0],m*angle[1],m*angle[2]]
       if(l.bend&&l.bend.read(t,bend))goal[l.bends]=[m*bend[0],bend[1],bend[2]]
       rig[l.kind](name(l.side),goal,k)

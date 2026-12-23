@@ -3,7 +3,7 @@
 // src/mechs/<id>/handling.js. All times come from the rules: a pose shows a clock, it never runs one.
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {Kickback} from './kickback.js'
-import {turned, wrap} from './drive.js'
+import {TIMESTEP, turned, wrap} from './drive.js'
 import {swaps} from './handover.js'
 import {Spring} from './spring.js'
 import {meet} from './reach.js'
@@ -34,7 +34,7 @@ export const handling=drive=>{
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
     kick.reset();for(const s of all)s.reset()
-    Object.assign(now,{out:0,vent:0,grip:0,lean:[0,0,0],rammed:{}})
+    Object.assign(now,{out:0,vent:0,grip:0,knee:0,down:false,fall:0,high:Infinity,lean:[0,0,0],rammed:{}})
   }
   reset()
   // How far the wait for the next shot is, 0 to 1, or null when there is none.
@@ -44,14 +44,20 @@ export const handling=drive=>{
 
   return {
     reset,
+    solved(){
+      if(!plan.knee||stand.phase!=='in'||now.down)return
+      const high=drive.rig.above(plan.knee),fall=(now.high-high)/TIMESTEP
+      if(high<.01&&now.high>=.01){const hard=clamp(fall/8,0,1.4);thump.kick((plan.thump??.16)*hard*2*PI*thump.hz*1.7);drive.mark('knee',{speed:fall})}
+      now.high=high
+    },
     hear(e){
       if(e.type==='fire'){
         const spec=mech.weapons[e.weapon],impulse=spec.impulse||nudge(spec)
         const at=turned(spot.fromArray(e.at).sub(drive.pos),-drive.yaw).toArray(),dir=turned(spot.fromArray(e.dir),-drive.yaw).toArray()
         kick.shot(e.weapon,impulse/stand.standing,at,dir)
       }
-      // Spades that hit rock, a knee that hits the floor.
-      if(e.type==='brace'&&e.phase==='set'&&stand.spec.speed===0)drop(plan.thump??.16)
+      // Spades that hit rock.
+      if(e.type==='brace'&&e.phase==='set'&&stand.spec.speed===0&&!plan.knee)drop(plan.thump??.16)
       // The arm is suddenly light, and heavy again when the claws let the rack go.
       if(e.type==='swap'&&e.stage==='reach')drop(-.12)
       if(e.type==='swap'&&e.stage==='wake')drop(.05+.02*held())
@@ -69,6 +75,9 @@ export const handling=drive=>{
       }
       look.yaw.step(yaw,dt);look.pitch.step(pitch,dt);coil.step(drive.offsets.chest?.yaw||0,dt)
       thump.step(0,dt);weight.step(swap?.phase==='drop'?0:(held()-LIGHT)/5,dt)
+      // The knee takes the weight when it hits the floor, and gives it up as the body starts to rise.
+      now.down=stand.phase!=='up'&&(now.down?stand.phase!=='out'||stand.level>.8:stand.phase!=='out'&&now.high<.01)
+      now.knee=damp(now.knee,+now.down,now.down?30:9,dt)
       now.out=damp(now.out,stand.phase==='out'?1:0,14,dt)
       now.vent=damp(now.vent,drive.vent??0,5,dt)
       // The coupling has to meet the gun: the arm takes hold of the dock, and the whole body leans the last
@@ -78,6 +87,7 @@ export const handling=drive=>{
       const taking=stage==='reach'||stage==='lock'
       if(taking)meet(drive,swap.dock,now.goal)
       ;['x','y','z'].forEach((k,i)=>{now.lean[i]=taking?clamp(now.lean[i]+now.goal.shift[k]*(1-exp(-30*now.grip*dt)),-FAR,k==='y'?.3:FAR):damp(now.lean[i],0,6,dt)})
+      if(stand.phase==='up')now.high=Infinity
       if(!fighting)return
       for(const [id,row] of guns){
         const t=waited(id),{cues}=drive
@@ -117,7 +127,12 @@ export const handling=drive=>{
       const load=weight.at*(1-stand.eased*.5)
       rig.turn('chest',0,0,load*.05);rig.move('base',load*.09,-abs(load)*.05,0)
       if(now.vent>.002){const heave=sin(drive.time*PI*1.15/tempo);play(plan.vent,rig,1,now.vent);rig.turn('chest',-.03*heave*now.vent,0,0);rig.move('base',0,-.05*heave*now.vent,0)}
-      rig.move('base',0,-thump.at*size,0)
+      // A body on its knee cannot sink any further: the blow folds the chest over instead.
+      rig.move('base',0,-thump.at*size*(1-now.knee),0)
+      if(plan.knee&&stand.phase!=='up'){
+        rig.kneel(plan.knee,now.knee)
+        rig.turn('chest',thump.at*.55*now.knee,0,0);rig.turn('waist',thump.at*.3*now.knee,0,0);rig.turn('neck',-thump.at*.35*now.knee,0,0)
+      }
       kick.pose(rig)
     }
   }

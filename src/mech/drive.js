@@ -230,10 +230,21 @@ export class Drive{
     if(rig.grounded){
       // Lift the whole body out of the floor, which bends the legs less.
       const sunk=rig.sunk
-      if(sunk>.001){rig.slots[this.mech.root].y+=sunk;rig.body.at.y+=sunk;this.settle(s)}
+      if(sunk>.001){this.heave(sunk);this.settle(s)}
+    }
+    if(rig.knee.part){
+      const {part,w}=rig.knee,high=rig.above(part),to=Math.max(0,high)*(1-w)
+      // The knee does not follow the hips one to one, so each try learns from the one before.
+      let gap=high-to,slope=1
+      for(let i=0;i<4&&Math.abs(gap)>.0003;i++){
+        const up=clamp(-gap/slope,-.5,.5),was=gap
+        this.heave(up);this.settle(s);gap=rig.above(part)-to
+        slope=clamp((gap-was)/up,.4,2.5)
+      }
     }
     for(const l of this.layers)l.solved?.()
   }
+  heave(up){const {rig}=this;rig.slots[this.mech.root].y+=up;rig.body.at.y+=up}
   settle(s){
     for(const n of this.early)this.solve(n,s)
     this.walker?.pose(s)
