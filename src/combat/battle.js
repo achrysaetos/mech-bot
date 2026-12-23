@@ -24,7 +24,7 @@ function steer(dir,want,most){
 export class Battle{
   // `systems` are the extra rules in systems.js. An empty list gives the bare battle.
   constructor({fighters,arena={},seed=1,toughness=1,systems=standard}){
-    this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[]}
+    this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[],wall:arena.wall||null}
     this.solids=this.arena.solids.map(solid)
     Object.assign(this,{toughness,seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness))

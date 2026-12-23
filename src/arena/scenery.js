@@ -60,13 +60,13 @@ export function scenery(ground,{software=false}={}){
   const gate=(i,open)=>doors[i].forEach((leaf,k)=>{leaf.position.x=(k?-1:1)*min(1,max(0,open))*gates.DOOR.run})
   const lift=(i,depth)=>{plates[i].position.y=-min(14,max(0,depth))}
 
-  // ---- cover. Until the breakable kinds stand here, some borrow another drawing, stretched ----
-  const LIKE={silo:['pylon',[1.35,25/15,2.1]],rampart:['bulwark',[20/11,9.4/6.4,5/4]],dome:['dome',[9/7,8.4/7,9/7]]}
+  // ---- the reactor, stretched. All other cover, and the silos, are drawn in cover/ ----
+  const LIKE={dome:['dome',[9/7,8.4/7,9/7]]}
   const cover=ground.stages.map((stage,n)=>{
     const group=new T.Group();group.visible=n===0;root.add(group)
-    for(const kind of new Set(stage.solids.map(s=>s.kind))){
-      const list=stage.solids.filter(s=>s.kind===kind),mesh=new T.InstancedMesh(cast(LIKE[kind]?.[0]??kind),steel,list.length)
-      list.forEach((s,i)=>{o.position.set(s.at[0],0,s.at[1]);o.rotation.set(0,s.yaw||0,0);o.scale.set(...LIKE[kind]?.[1]??[1,1,1]);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)})
+    for(const kind of new Set(stage.solids.map(s=>s.kind)))if(LIKE[kind]){
+      const list=stage.solids.filter(s=>s.kind===kind),mesh=new T.InstancedMesh(cast(LIKE[kind][0]),steel,list.length)
+      list.forEach((s,i)=>{o.position.set(s.at[0],0,s.at[1]);o.rotation.set(0,s.yaw||0,0);o.scale.set(...LIKE[kind][1]);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)})
       o.position.set(0,0,0);o.scale.setScalar(1);mesh.computeBoundingSphere();solid(mesh,{still:false,into:group})
     }
     return group
