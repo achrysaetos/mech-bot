@@ -1,5 +1,5 @@
 import {Vector3, Euler} from 'three'
-import {biped, aim} from '../../mech/biped.js'
+import {biped} from '../../mech/biped.js'
 import {offset, both} from '../../mech/blueprint.js'
 import {LIFT} from './core.js'
 import {kestrel} from './armour.js'
@@ -57,12 +57,11 @@ export default biped({
   stance:{toe:{L:.161,R:.36},hand:HAND,head:[.075,.069,0]},
   armour:kestrel,
   bones:{hand:palm},
-  arms:{R:aim('pike')},
+  coupling,gun:{...pike,slot:'primary'},swap:{pace:.5,zone:'shield'},
   signals:{
-    brace:s=>s.brace??0,vent:s=>s.vent??0,
+    vent:s=>s.vent??0,
     // The arm is across the body before the plates slide out.
-    wall:s=>{const u=Math.min(1,Math.max(0,((s.brace??0)-.4)/.6));return u*u*(3-2*u)},
-    grab:s=>s['swap.open']??0
+    wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)}
   },
   joints:{
     base:{move:{y:{brace:-.4}}},
@@ -75,8 +74,8 @@ export default biped({
     'leaf.R':{parent:'slab',at:CENTRE,move:slide(ACROSS,-LEAF,'wall')},
     skirt:{parent:'slab',at:CENTRE,move:{y:{wall:-SKIRT}}},
     ...both((side,s)=>({
-      ['fingers.'+side]:{parent:'wrist.'+side,at:hand(side,s,KNUCKLE),...s<0&&{spin:{axis:knuckle(side,s),by:{grab:.75}}}},
-      ['tips.'+side]:{parent:'fingers.'+side,at:hand(side,s,MIDDLE),...s<0&&{spin:{axis:knuckle(side,s),by:{grab:1.1}}}}
+      ['fingers.'+side]:{parent:'wrist.'+side,at:hand(side,s,KNUCKLE),...s<0&&{spin:{axis:knuckle(side,s),by:{'swap.open':.75}}}},
+      ['tips.'+side]:{parent:'fingers.'+side,at:hand(side,s,MIDDLE),...s<0&&{spin:{axis:knuckle(side,s),by:{'swap.open':1.1}}}}
     })),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{parent:'chest',at:offset(LOUVRE,[0,-i*PITCH,0]),turn:{x:{vent:1.05}}}])),
     chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
@@ -88,7 +87,6 @@ export default biped({
     tubes:{joint:'tubes',turn:GUNS,zone:'guns',draw:tubes},
     ...Object.fromEntries(['rackA','rackB'].map((name,i)=>[name,{joint:'chest',at:lifted([1.498+1.026*i,10.484,-2.283]),turn:[-.111,.075,0],zone:'rack',draw:f=>pod(f,i),hit:[{box:[[0,0,0],[1,1.6,2.6]]}]}])),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{joint:'louvre'+i,draw:f=>louvre(f,i)}])),
-    pike:{joint:coupling.joint,at:coupling.at,turn:coupling.turn,draw:f=>pike.parts.body.draw(f,coupling),hit:pike.parts.body.hit},
     ...both((side,s)=>({
       ['fingers.'+side]:{joint:'fingers.'+side,...held(side,s),draw:fingers},
       ['tips.'+side]:{joint:'tips.'+side,...held(side,s),draw:tips},
@@ -102,7 +100,6 @@ export default biped({
   },
 
   mounts:{
-    pike:{part:'pike',at:pike.muzzle},
     gunHigh:{part:'tubes',at:[0,.317,4.33]},
     gunLow:{part:'tubes',at:[0,-.317,4.33]},
     rackA:{part:'rackA',at:[0,.1,1.25]},
@@ -110,12 +107,12 @@ export default biped({
   },
   pilot:{range:[25,60]},
   weapons:{
-    pike:{name:pike.name,slot:'primary',mount:'pike',...pike.weapon},
     guns:{name:'Twin guns',kind:'beam',slot:'secondary',mount:['gunHigh','gunLow'],damage:17,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
     rack:{name:'Cassette rack',kind:'missile',slot:'special',mount:['rackA','rackB'],damage:14,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26}
   },
   zones:{guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true}},
-  chassis:{trail:{R:{z:{brace:-1.4}},L:{z:{brace:.3}}}},
+  // One foot back and the shield across the front. Guns change in half the time behind it.
+  brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
   jets:[-1,1].flatMap(s=>[
     {part:'back',at:[1.046*s,7.754,-1.975],dir:[0,-Math.sin(.411),-Math.cos(.411)],radius:.391,length:5.52},
     {part:'back',at:[.922*s,7.147,-1.634],dir:[0,-Math.sin(.561),-Math.cos(.561)],radius:.264,length:3.22}
