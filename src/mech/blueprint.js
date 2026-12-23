@@ -22,7 +22,7 @@ export const WEAPONS={
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
   'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down',
-  'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','haul','slide','vent','heat','guard.yaw','guard.pitch','guard.recoil','smoke.recoil',
+  'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','haul','slide','vent','heat','guard.yaw','guard.pitch',
   'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
 // What a weapon tells the joints, each followed by a dot and its id.
 export const LEVELS=['recoil','strike','raise','spun','burn','spent','used','open','case','load','reload','lift','tray','ram','jam']
@@ -238,10 +238,7 @@ export function defineMech(spec){
   for(const h of manner.habits||[])need(h.hold>0,'every habit in manner needs hold, in seconds')
   for(const part of [spec.handling?.knee||[]].flat())known(parts,part,'handling.knee')
   const {support}=spec
-  if(support){
-    for(const id of support.fits)need(id==='bricks'?zones.brick0:zones[id]?.sheds,'support '+id+' needs its zone')
-    if(support.fits.includes('interceptor'))known(mounts,'interceptor','support')
-  }
+  for(const id of support?.fits??[])need(id==='bricks'?zones.brick0:zones[id]?.sheds,'support '+id+' needs its zone')
   const {range}=spec.pilot||{}
   if(spec.pilot)need(range?.length===2&&range[0]>=0&&range[1]>range[0],'pilot.range needs [near,far] in metres')
 

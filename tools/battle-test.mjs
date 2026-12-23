@@ -37,7 +37,7 @@ const wall=[{at:[0,10],size:[12,12,1]}]
 // `back` switches the interceptor on.
 const carrier=(carry,o={})=>block({id:'carrier',...o,
   joints:{turret:{at:[0,6.3,0],parent:'base',turn:{y:{'guard.yaw':1}}},cells:{at:[0,6.6,0],parent:'turret',turn:{x:{'guard.pitch':1}}}},
-  parts:{smoke:{joint:'base'},turret:{joint:'turret'},cells:{joint:'cells'},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{joint:'base'}]))},
+  parts:{smoke:{joint:'base'},interceptor:{joint:'base'},turret:{joint:'turret'},cells:{joint:'cells'},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{joint:'base'}]))},
   mounts:{interceptor:{part:'cells',at:[0,0,.4]}},
   zones:{smoke:{hp:60,sheds:true},interceptor:{hp:70,sheds:true},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{hp:22,sheds:true}])),...o.zones},
   hit:[{zone:'smoke',part:'smoke',box:[[0,5,-2.5],[1,1,1]]},{zone:'interceptor',part:'cells',box:[[0,0,0],[1,.6,1]]},
@@ -509,7 +509,7 @@ const tests={
   'the launcher rocks and comes to rest, and the turret follows a threat without a jump'(){
     const rock=[],turn=[];let last=0
     const {of}=fight(block({weapons:{w:{...guided,burst:14,gap:.05}}}),carrier(['interceptor','smoke']),{far:70,ticks:900,reply:(b,i)=>({hip:i===700,back:i===0}),input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]}),each:b=>{
-      const {cues}=b.fighters[1].drive;rock.push(cues['smoke.recoil']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
+      const {cues}=b.fighters[1].drive;rock.push(cues['raise.smoke']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
     }})
     const [{dir}]=of('smoke'),shot=of('intercept')[0]
     assert.ok(rock.slice(0,700).every(v=>!v)&&Math.max(...rock)>.1&&rock.at(-1)===0);assert.ok(Math.abs(Math.hypot(...dir)-1)<.01)

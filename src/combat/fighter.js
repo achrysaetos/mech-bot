@@ -137,8 +137,8 @@ export class Fighter{
     this.stamp=drive.tick
     const heading=new Quaternion().setFromAxisAngle(UP,drive.yaw)
     this.cache=mech.hit.filter(({zone})=>this.zones[zone]&&!this.away.has(zone)&&!this.stowed.has(zone)&&!(this.zones[zone].lost&&mech.zones[zone].sheds)).map(v=>v.shape==='box'
-      ?{shape:'box',zone:v.zone,body:BODY.test(v.zone),over:mech.zones[v.zone].over,at:drive.locate(v.joint,v.at),half:v.half,turn:heading.clone().multiply(drive.joints[v.joint].q).multiply(new Quaternion(...v.turn))}
-      :{shape:'capsule',zone:v.zone,body:BODY.test(v.zone),a:drive.locate(v.joint,v.a),b:drive.locate(v.joint,v.b),r:v.r})
+      ?{shape:'box',zone:v.zone,joint:v.joint,body:BODY.test(v.zone),over:mech.zones[v.zone].over,at:drive.locate(v.joint,v.at),half:v.half,turn:heading.clone().multiply(drive.joints[v.joint].q).multiply(new Quaternion(...v.turn))}
+      :{shape:'capsule',zone:v.zone,joint:v.joint,body:BODY.test(v.zone),a:drive.locate(v.joint,v.a),b:drive.locate(v.joint,v.b),r:v.r})
     const {middle}=this
     this.reach=Math.max(1,...this.cache.map(v=>v.shape==='box'?middle.distanceTo(v.at)+Math.hypot(...v.half):Math.max(middle.distanceTo(v.a),middle.distanceTo(v.b))+v.r))
     return this.cache
