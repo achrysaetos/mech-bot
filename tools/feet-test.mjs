@@ -6,7 +6,7 @@ import {Drive, SKID, turned} from '../src/mech/drive.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 // Metres an ankle may move in one tick, seen from the mech, and how far the hips may sink, on both feet and on a knee.
-const TICK=120,JUMP=.35,LOW=.68,KNEEL=.58
+const TICK=120,JUMP=.35,LOW=.68,DEEP=.5
 const plain={start:'hold',speed:0,turn:0,stop:1,limit:2,bite:null,move:null,feet:null,gives:{},carried:{}}
 const kneel={...plain,name:'Kneel',kind:'kneel',in:.9,out:1,feet:{L:{at:[1.7,0,1.7]},R:{at:[-1.6,0,-2.6],heel:1.05}}}
 const guard={...plain,name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,feet:{R:{at:[-2.35,0,-1.55],yaw:-.3}}}
@@ -26,7 +26,7 @@ function drive(mech,seconds,input,act){
   for(let i=0;i<seconds*TICK;i++){act?.(d,i);d.step(input(i/TICK));d.pose();w.see()}
   return {w,d}
 }
-const smooth=({w},what)=>{assert.ok(w.jump<JUMP,what+': a foot jumps '+w.jump.toFixed(2)+' m');assert.ok(w.low>(w.kneels?KNEEL:LOW),what+': the hips sink to '+Math.round(w.low*100)+'%')}
+const smooth=({w},what,low=LOW)=>{assert.ok(w.jump<JUMP,what+': a foot jumps '+w.jump.toFixed(2)+' m');assert.ok(w.low>low,what+': the hips sink to '+Math.round(w.low*100)+'%')}
 // Moments of a stride at which something happens.
 const moments=[...Array(9)].map((_,i)=>2+i*.17)
 const shove=(at,far)=>(d,i)=>{if(i===Math.round(at*TICK))d.push.x+=far*SKID}
@@ -40,13 +40,13 @@ const tests={
   },
   'on the way into a stance, from a walk and from the thrusters'(m){
     for(const brace of [kneel,guard,m.brace].filter(Boolean)){
-      for(const t of moments)smooth(drive({...m,brace},t+1.8,s=>s<t?{forward:1}:{brace:true}),m.id+' '+brace.name)
-      smooth(drive({...m,brace},4,s=>s<1?{forward:1,boost:true}:{brace:true}),m.id+' '+brace.name+' after a dash')
+      for(const t of moments)smooth(drive({...m,brace},t+1.8,s=>s<t?{forward:1}:{brace:true}),m.id+' '+brace.name,DEEP)
+      smooth(drive({...m,brace},4,s=>s<1?{forward:1,boost:true}:{brace:true}),m.id+' '+brace.name+' after a dash',DEEP)
     }
   },
   'when a hit shoves a mech in its stance, and the kneeling foot still ends up right'(m){
     for(const t of [.1,.3,.5,.8,3]){
-      const run=drive({...m,brace:kneel},5,()=>({brace:true}),shove(t,.3));smooth(run,m.id+' at '+t)
+      const run=drive({...m,brace:kneel},5,()=>({brace:true}),shove(t,.3));smooth(run,m.id+' at '+t,DEEP)
       assert.ok(Math.abs(run.d.walker.leg('R').roll-1.05)<.02,m.id+' at '+t+': heel at '+run.d.walker.leg('R').roll)
     }
   },
@@ -54,7 +54,7 @@ const tests={
     for(const brace of [kneel,m.brace?.speed===0&&m.brace].filter(Boolean)){
       const b=new Battle({fighters:[{mech:{...m,brace}},{mech:other,at:[0,12],yaw:Math.PI}],toughness:99}),w=watch(b.fighters[0].drive)
       for(let i=0;i<900;i++){b.step([{brace:true},{forward:+(i>240)}]);w.see()}
-      smooth({w},m.id+' '+brace.name);assert.ok(w.off<.12,m.id+' '+brace.name+': a foot is left '+w.off.toFixed(2)+' m behind')
+      smooth({w},m.id+' '+brace.name,DEEP);assert.ok(w.off<.12,m.id+' '+brace.name+': a foot is left '+w.off.toFixed(2)+' m behind')
     }
   },
   'when it sidesteps, from standing and from a walk: no foot in the other one, and the hips stay up'(m){

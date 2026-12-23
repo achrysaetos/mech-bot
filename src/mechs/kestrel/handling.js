@@ -40,7 +40,7 @@ export const handling={
     // It pushes the shield away in front of it and rises behind it.
     out:clip({keys:[
       {t:0,...cover},
-      {t:.28,ease:'out',base:{move:[.08,-1.08,-.2],turn:[.12,-.2,0]},chest:[.18,0,0],'elbow.R':[-.3,0,0]},
+      {t:.28,ease:'out',base:{move:[.08,-1.08,-.2],turn:[.12,-.2,0]},chest:[.18,0,0],'elbow.R':[-.37,0,0]},
       {t:.62,ease:'in',base:{move:[0,-.3,.28],turn:[.05,-.05,0]},chest:[.05,0,0],'shoulder.L':[-.3,.1,0]},
       {t:1}
     ]})

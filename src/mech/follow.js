@@ -33,7 +33,9 @@ function middle(mech,name){
 }
 export function follow(drive){
   const {mech,tempo,rig}=drive,own=mech.manner?.loose||{}
-  const hangs=Object.values(mech.joints).filter(j=>j.parent&&!j.look&&!j.follow&&!j.spin).flatMap(j=>{
+  // Toes and spades stand on the floor with their foot.
+  const stands=n=>n&&(n.startsWith('ankle.')||stands(mech.joints[n].parent))
+  const hangs=Object.values(mech.joints).filter(j=>j.parent&&!j.look&&!j.follow&&!j.spin&&!stands(j.parent)).flatMap(j=>{
     const kind=rig.groups.gear.includes(j.name)?'gear':j.name.split('.')[0]
     if(!LOOSE[kind])return []
     const set={...LOOSE[kind],...own[kind],...own[j.name]}
