@@ -57,16 +57,21 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(running){classList.remove('ready');panel.show(false);sign.textContent=text}
     await new Promise(ok=>setTimeout(ok,30))
   }
+  // Builds the arena and starts its shaders. Another mode can call this early, while its own picture stands
+  // still for a third of a second. It then has to set its light again with pipeline.light.
+  async function raise(){
+    if(place)return
+    await announce(root,'Raising the arena')
+    if(place)return
+    place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
+    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
+    prepare()
+  }
   // setup: {entries:[{id, team?, pilot?}], seed?}. pilot is 'player' or Autopilot options.
   async function start(next=setup||open()){
     if(loading)return
     loading=true;setup=next
-    if(!place){
-      await announce(root,'Raising the arena')
-      place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
-      extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
-      prepare()
-    }
+    await raise()
     const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
     const old=cast
@@ -177,7 +182,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       pipeline.pilot(false)
     }
   }
-  const mode={switchOn,suspend,start,advance,paint,
+  const mode={switchOn,suspend,raise,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
     get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,hands,steady,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
