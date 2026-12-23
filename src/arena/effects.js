@@ -6,6 +6,7 @@ import {air, mist} from '../render/layers.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {Shimmer} from './shimmer.js'
+import {scans, scansGLSL} from '../render/scans.js'
 import {tracers} from './tracers.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
@@ -76,15 +77,32 @@ function models(root,most){
     return g
   }
   const tube=(a,b,length,z,hex)=>part(new T.CylinderGeometry(a,b,length,12).rotateX(PI/2).translate(0,0,z),hex)
-  const make=(look,...parts)=>{
-    const mesh=new T.InstancedMesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,...look}),most)
+  // A scanned surface, in metres on the piece itself. Torn edges are bare and bright.
+  const scanned=(material,layer,metres,relief,edge)=>{
+    material.customProgramCacheKey=()=>'chip'+layer
+    material.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,scans)
+      s.vertexShader='flat varying mat3 chipView;varying vec3 chipAt,chipSide;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        mat3 m=mat3(instanceMatrix);vec3 big=vec3(length(m[0]),length(m[1]),length(m[2]));
+        chipAt=(position+7.3)*big/${metres.toFixed(2)};chipSide=normal;chipView=mat3(viewMatrix)*mat3(m[0]/big.x,m[1]/big.y,m[2]/big.z);`)
+      s.fragmentShader='flat varying mat3 chipView;varying vec3 chipAt,chipSide;\n'+scansGLSL+s.fragmentShader
+        .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 chipTilt,chipN=normalize(chipSide);vec4 chip=scanBox(${layer},chipAt,chipN,chipTilt);
+        diffuseColor.rgb*=chip.r*2.*mix(${edge.toFixed(1)},1.,smoothstep(.3,.7,abs(chipN.y)));`)
+        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+(chip.g-.5)*.35,.15,1.);')
+        .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>\nnormal=normalize(normal+chipView*chipTilt*${relief.toFixed(2)});`)
+    }
+    return material
+  }
+  const make=(look,scan,...parts)=>{
+    const material=new T.MeshStandardMaterial({vertexColors:true,...look}),mesh=new T.InstancedMesh(mergeGeometries(parts),scan?scanned(material,...scan):material,most)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;mesh.castShadow=true;mesh.userData.quick=true;root.add(mesh)
     return mesh
   }
   return [
-    make({metalness:.6,roughness:.55},part(scrap(),0x2c2b2a)),
-    make({metalness:0,roughness:.95},part(lump(0,.7,.34),0x5d5852)),
-    make({metalness:.85,roughness:.36},tube(.13,.13,.86,-.05,0x7d5a2c),tube(.09,.13,.16,.46,0x5d431f),tube(.15,.15,.07,-.5,0x4a3417))
+    make({metalness:.6,roughness:.55},['CAST',.7,.6,3],part(scrap(),0x2c2b2a)),
+    make({metalness:0,roughness:.95},['RUBBLE',1.3,1.1,1],part(lump(0,.7,.34),0x5d5852)),
+    make({metalness:.85,roughness:.36},null,tube(.13,.13,.86,-.05,0x7d5a2c),tube(.09,.13,.16,.46,0x5d431f),tube(.15,.15,.07,-.5,0x4a3417))
   ]
 }
 
@@ -170,7 +188,7 @@ export function effects({software,pipeline}){
     if(low)grit(x,z,8+r*5,4+r,r*.8)
     if(r>2)shimmer.shock(x,mid,z,r*5,.2+.03*r,min(1,.35+r*.09))
     shimmer.heat(x,mid+r*.7,z,r*1.7,1.8*slow,1,r*.5)
-    light(x,mid,z,FIRE,85*r*r,.16+.12*big);light(x,mid+r*.2,z,FIRE,16*r*r,.8*slow)
+    light(x,mid,z,FIRE,55*r*r,.13+.1*big);light(x,mid+r*.2,z,FIRE,14*r*r,.8*slow)
   }
   // The blow that an impact already drew.
   const blow=(e,who)=>e.shot??who+'/'+e.time

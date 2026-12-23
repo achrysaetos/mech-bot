@@ -15,7 +15,7 @@ try{
   await page.goto(pageURL('?verify#arena'))
   await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
   await page.evaluate(async second=>{
-    arena.suspend(true)
+    await scansReady();arena.suspend(true)
     await arena.start({seed:7,entries:['kestrel',second].map(id=>({id,pilot:{skill:.9}}))})
     arena.suspend(true)
     for(let i=0;i<60;i++)arena.advance(1/60)
@@ -38,6 +38,7 @@ try{
           let wait=0,left=spec.burst||1
           tick=()=>{if(left>0&&(wait-=1/60)<=0){left--;wait+=spec.gap||1;const {at,dir}=b.drive.muzzle(mount);fx.event({type:'fire',who:1,weapon:gun,mount,shot:left,at:at.toArray(),dir:dir.toArray(),time:match.battle.time},match)}}
         },
+        chips(){look(spot(0,1.1,3),spot(0,.5,6),40);fx.shards(0,...spot(-.8,1.4,6),0,.4,0,40,1.4,1.1,0,60);fx.shards(1,...spot(.9,1.4,6),0,.4,0,30,1.4,.9,0,60)},
         blast(){look(spot(-26,3,22),spot(0,6,22),46);fx.event({type:'impact',who:1,weapon:'howitzerR',shot:991,at:spot(6,.2,22),splash:7,struck:null,time:0},match)},
         muzzle(){look(spot(-15,7,6),spot(0,8.5,9),52);fire(0,'pike',spot(0,8.5,4),[f[0],0,f[1]])},
         howitzer(){look(spot(-20,5,10),spot(0,9,10),52);fire(1,'howitzerR',spot(0,9,4),[f[0],.06,f[1]])},

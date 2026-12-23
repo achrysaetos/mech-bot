@@ -264,7 +264,7 @@ export class Gas{
       if(look===JET){to[at+4]=d[i+17];to[at+5]=d[i+18];to[at+6]=d[i+23]}
       to[at+7]=look
       to[at+8]=d[i+11];to[at+9]=d[i+12];to[at+10]=d[i+13];to[at+11]=Math.round(d[i+14]*100)+min(.996,left)
-      to[at+12]=frame;to[at+13]=d[i+15]*(1+d[i+16]*(.7*exp(-age*26)+.3*exp(-age*5)))*clear;to[at+14]=d[i+17];to[at+15]=d[i+19]
+      to[at+12]=frame;to[at+13]=d[i+15]*(1+d[i+16]*(.8*exp(-age*28)+.2*exp(-age*9)))*clear;to[at+14]=d[i+17];to[at+15]=d[i+19]
     }
     this.geometry.instanceCount=m
     this.cover=cover;this.full+=(cover-this.full)*.1
