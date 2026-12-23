@@ -84,9 +84,10 @@ export function nearest(p,volumes){
   }
   return best
 }
-// Scenery as it is written in the arena: {at:[x,z],size:[w,h,d],yaw} or {at:[x,z],r,height}
-export function solid({at:[x,z],size,yaw=0,r,height}){
+// Scenery as it is written in the arena: {at:[x,z],size:[w,h,d],yaw} or {at:[x,z],r,height}. `id`, `kind` and
+// `material` are there for whoever breaks it, plays its sound or draws it.
+export function solid({at:[x,z],size,yaw=0,r,height,id,kind,material}){
   return size
-    ?{shape:'box',x,z,yaw,height:size[1],half:size.map(n=>n/2),at:new Vector3(x,size[1]/2,z),turn:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw)}
-    :{shape:'pillar',x,z,yaw:0,r,height}
+    ?{id,kind,material,shape:'box',x,z,yaw,height:size[1],half:size.map(n=>n/2),at:new Vector3(x,size[1]/2,z),turn:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),yaw)}
+    :{id,kind,material,shape:'pillar',x,z,yaw:0,r,height}
 }
