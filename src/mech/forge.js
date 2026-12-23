@@ -123,7 +123,7 @@ export class Forge{
     const pt=new Vector3(),world=this.world
     m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(world).toArray())
     if(world.determinant()<0)m.faces.forEach(f=>f.reverse())
-    this.parts.push({mat,m,unit:this.unit,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
+    this.parts.push({mat,m,unit:this.unit,layer:this.layer,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
     return this
   }
   // Profiles in z: x/y, in y: x/z, in x: z/y. Stations can shift and change section.
