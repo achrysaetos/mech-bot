@@ -5,7 +5,7 @@ import {caseView} from '../arsenal/view.js'
 
 const {random,min,max,hypot,abs,exp}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),between=(a,b)=>a+random()*(b-a)
 const LONG=.68,WIDE=.286        // metres: a case from its base to its mouth, and half of its rim
-const MOST=12,LIE=14,GRAVITY=18
+const MOST=12,LIE=14,GRAVITY=18  // how many lie about at once, and for how many seconds
 const OUT=.07                   // seconds in which it slides out of the chamber
 const flat=V(),mid=V(),spin=new T.Quaternion(),axis=V(),AHEAD=V(0,0,1),ONE=V(1,1,1),bent=new T.Euler(),rest=new T.Matrix4()
 
@@ -85,11 +85,11 @@ export function cases({group,fx,pipeline}){
         if(c.age>LIE+1){drop(c);out=out.filter(o=>o!==c)}
       }
     },
-    // Two of every kind are built behind the loading screen.
+    // As many as can ever lie about are built behind the loading screen, not in the fight.
     reset(guns){
       for(const c of out)drop(c)
       out=[]
-      for(const gun of guns)if(gun.casing)for(const c of [take(gun),take(gun)])drop(c)
+      for(const gun of guns)if(gun.casing)for(const c of Array.from({length:MOST},()=>take(gun)))drop(c)
     }
   }
 }
