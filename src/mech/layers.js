@@ -9,6 +9,7 @@
 import {carriage} from './carriage.js'
 import {handling} from './handling.js'
 import {reactions} from './reactions.js'
+import {scene} from './scene.js'
 import {follow} from './follow.js'
 
-export const stack=(extra=[])=>[carriage,handling,reactions,...extra,follow]
+export const stack=(extra=[])=>[carriage,handling,reactions,scene,...extra,follow]

@@ -14,7 +14,7 @@ float thrown(float a){
   return .022*a+.4*(.2734375*b-cos(b)*s*(.2734375+q*(.1822917+q*(.1458333+q*.125))));
 }
 void main(){
-  vec3 ray=vec3((st*2.-1.)*lens,-1.);
+  vec3 ray=vec3((st*2.-1.+aside)*lens,-1.);
   float slant=length(ray),far=solidDepth(st)*slant,end=min(far,340.),past=0.,left=1.;
   ray=eyeTurn*(ray/slant);
   vec3 sum=vec3(0.);
@@ -73,6 +73,23 @@ void main(){
   }
   o=vec4(sum,left);
 }`
+// The steps start at another place in each pixel, so that they do not show as bands. Any nine neighbours hold all of
+// the places, so their middle is smooth, and the noise is gone before the picture is enlarged.
+const CALM=`
+uniform sampler2D mist;
+out vec4 o;
+void main(){
+  ivec2 at=ivec2(gl_FragCoord.xy),most=textureSize(mist,0)-1;vec2 one=1./vec2(most+1);
+  float z=solidDepth(st),all=1.;
+  vec4 sum=texelFetch(mist,at,0);
+  for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){
+    ivec2 t=at+ivec2(x,y);
+    if(x==0&&y==0||t!=clamp(t,ivec2(0),most))continue;
+    float w=max(0.,1.-abs(solidDepth(st+vec2(x,y)*one)-z)/(z*.12));
+    sum+=texelFetch(mist,t,0)*w;all+=w;
+  }
+  o=sum/all;
+}`
 const LAY=`
 uniform sampler2D mist;uniform vec2 size;
 out vec4 o;
@@ -93,16 +110,17 @@ export class Haze{
   constructor(){
     const u=this.uniforms={...world,eyeTurn:{value:new Matrix3()},steps:{value:12},shafts:{value:1},mist:{value:null},size:{value:[1,1]}}
     this.march=new Pass('shafts',u,worldGLSL+MARCH)
+    this.calm=new Pass('shafts, smooth',u,worldGLSL+CALM)
     // The alpha channel starts again at zero. From here on it counts how much air covers a pixel.
     this.lay=new Pass('haze',u,worldGLSL+LAY,{transparent:true,blending:CustomBlending,blendSrc:OneFactor,blendDst:SrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ZeroFactor})
   }
   run(r,w,h,target,eyeTurn,shafts){
     if(this.a?.width!==w||this.a.height!==h){
-      this.free();this.a=new WebGLRenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,depthBuffer:false,magFilter:NearestFilter,minFilter:NearestFilter})
+      this.free();[this.a,this.b]=[0,1].map(()=>new WebGLRenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,depthBuffer:false,magFilter:NearestFilter,minFilter:NearestFilter}))
     }
-    const {uniforms:u,a}=this
+    const {uniforms:u,a,b}=this
     u.eyeTurn.value.copy(eyeTurn);u.shafts.value=shafts?1:0;u.steps.value=shafts&&world.keySize.value<.05?14:5;u.mist.value=a.texture;u.size.value=[w,h]
-    this.march.run(r,a);this.lay.run(r,target)
+    this.march.run(r,a);this.calm.run(r,b);u.mist.value=b.texture;this.lay.run(r,target)
   }
-  free(){this.a?.dispose();this.a=null}
+  free(){this.a?.dispose();this.b?.dispose();this.a=this.b=null}
 }

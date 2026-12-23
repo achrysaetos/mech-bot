@@ -35,7 +35,7 @@ const CREDIT=12          // seconds that the last attacker is remembered, longer
 const stand=({forward,side,steer,jump,boost,aim,target})=>({forward,side,steer,jump,boost,aim,target})
 
 export class Match{
-  // entries: [{mech, team?, name?, pilot?, call?}]. `call` is the gun that this pilot asks the crane for. pilot is 'player' or Autopilot options such as {skill:.7}.
+  // entries: [{mech, team?, name?, pilot?, call?, loan?}]. `call` is the gun that this pilot asks the crane for, see supply.js. pilot is 'player' or Autopilot options such as {skill:.7}.
   constructor({entries,ground=grounds[0],seed=1,rules={}}){
     const teams=entries.map((e,i)=>e.team??i),mode=modeOf(teams)
     this.rules={...RULES,...rules};this.mode=mode;this.ground=ground;this.seed=seed;this.entries=entries

@@ -59,7 +59,7 @@ function pieces(root){
 
 export function support({root,fx,eye,software,pipeline}){
   const group=new T.Group();root.add(group)
-  const screen=smokescreen({root:group,software}),bits=pieces(group),streaks=new Streaks(60),flares=new Flares(60),{gas}=fx
+  const screen=smokescreen({root:group}),bits=pieces(group),streaks=new Streaks(60),flares=new Flares(60),{gas}=fx
   group.add(air(streaks.sheet.mesh),air(flares.sheet.mesh))
   let cast=[],battle=null
   // The canister bursts above the mech. Burning flakes arc down and drag the first white threads with them.
@@ -146,17 +146,18 @@ export function support({root,fx,eye,software,pipeline}){
       })
       screen.update(dt,battle.clouds)
       // The two hottest machines shine through the smoke.
-      const hot=screen.count?cast.filter(c=>c.fighter.alive&&battle.glows(c.fighter)).sort((a,b)=>b.fighter.heat-a.fighter.heat):[]
-      for(let i=0;i<2;i++){
-        const f=hot[i]?.fighter
-        screen.glow(i,f?f.centre:p,GLOW,f?45+f.heat:0)
+      for(const c of cast){
+        const f=c.fighter,power=f.alive&&battle.glows(f)?45+f.heat:0
+        c.shine=T.MathUtils.damp(c.shine??0,power,power?12:4,dt)
       }
+      const hot=screen.count?cast.filter(c=>c.shine>1).sort((a,b)=>b.shine-a.shine):[]
+      for(let i=0;i<2;i++)screen.glow(i,hot[i]?.fighter.centre??p,GLOW,hot[i]?.shine??0)
     },
     face(camera){
       streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
       streaks.begin();flares.begin()
       for(const it of bits.live)if(it.burns&&it.at.y>.1)flares.now(it.at.x,it.at.y,it.at.z,.3+.16*it.scale*Math.sin(it.age*61+it.life*9)**2,WHITE,4*(1-it.age/it.life))
-      streaks.end();flares.end();bits.draw();screen.face(camera,pipeline?.quality.detail)
+      streaks.end();flares.end();bits.draw();screen.face(camera,pipeline?.quality.smoke)
       const own=cast[eye.watch]?.fighter
       screen.watch(own?.alive?p.copy(own.drive.pos).setY(own.drive.altitude+own.mech.height*.55):null,own?own.mech.height*.5:0)
     },

@@ -227,7 +227,7 @@ function barrel(g){
 }
 
 export default {
-  id:'pike',name:'Survey pike',family:'big',shots:null,kick:12,hp:150,
+  id:'pike',name:'Survey pike',good:'Hits what you point it at, at any range.',cost:'Slow between shots.',family:'big',shots:null,kick:12,hp:150,
   weapon:{kind:'shell',damage:38,cooldown:.85,speed:150,range:130,heat:9,spread:.004,shove:.13,kick:.35},
   muzzle:[AXIS,0,5.5],tip:'barrel',
   joints:{barrel:{at:[AXIS,0,0],move:{z:{recoil:-STROKE}}}},

@@ -9,7 +9,7 @@ import {ARENA} from './view.js'
 // The loader: a turntable, a boom, an arm that telescopes, and a grab that holds a gun by its outer side.
 export const LOADER={foot:[-1.28,1.42,-1.35],boom:3.1,arm:2.7,out:2.4,grab:.62}
 const [X,Y,Z]=LOADER.foot,ELBOW=[X,Y+LOADER.boom,Z],WRIST=[X,ELBOW[1]+LOADER.arm,Z]
-const FINISHES={...palette,...ARENA,
+export const FINISHES={...palette,...ARENA,
   yellow:[0xa67a1f,.24,.58],armor:[0x4b4a4c,.5,.5],mid:[0x5c5a59,.52,.47],light:[0x77736e,.42,.5],frame:[0x3a3a3e,.6,.46],lamp:[0xffe9c4,.05,.3,0xffd9a0,7]}
 const oct=(w,h,c)=>[[-w+c,-h],[w-c,-h],[w,-h+c],[w,h-c],[w-c,h],[-w+c,h],[-w,h-c],[-w,-h+c]]
 

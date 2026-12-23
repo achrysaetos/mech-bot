@@ -5,7 +5,7 @@ import {order, recipes} from '../src/sound/bake.js'
 import {Score} from '../src/sound/score.js'
 import {Match} from '../src/arena/match.js'
 import {sky} from '../src/arena/place/weather.js'
-import {loadMech} from './mechs.mjs'
+import {loadMech, mechIds} from './mechs.mjs'
 
 const broken=[];console.error=(...x)=>broken.push(x.map(String).join(' '))
 const calm=()=>({noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}})
@@ -67,7 +67,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
   const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),quiet=[]
   score.reset(match)
-  const stages={entrance:['dark','arrive','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
+  const stages={entrance:['dark','arrive','gate','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
   for(const scene in stages)for(const stage of stages[scene]){
     const before=mixer.played.length
     score.event({type:'scene',scene,stage,who:0,at:[0,0,0],time:0});score.update(1/60,match,1/60)
@@ -75,6 +75,12 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
     if(!/end|fatal|aim|fire|grip|start/.test(stage))assert.ok(mixer.played.length>before,scene+' '+stage+' is silent')
   }
   assert.deepEqual(quiet,['kneel','aim','fire'])
+}
+
+// The first visit to the garage has no fight to take sounds from.
+{
+  const all=recipes(order([]))
+  for(const id of mechIds())for(const what of ['step','creak','wake','dead'])assert.ok(all[id+'.'+what],`no ${id}.${what} in the garage`)
 }
 
 // Every strike over the sea is one thunder, at any frame rate and in slow motion.

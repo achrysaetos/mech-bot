@@ -29,7 +29,9 @@ export function pacer(){
     }
     if(deaf>0){deaf--;return}
     slow=mean>SLOW?slow+1:0;calm=mean>SLOW?0:calm+1
-    if(slow>1||mean>SLOW*1.4){
+    if(calm>=CALM)raised=false
+    // Two late windows, or one right after a step up.
+    if(slow>1||slow&&raised||mean>SLOW*1.4){
       // The last step up was too much. The next one comes later.
       if(raised)wait=min(LONGEST,wait*2)
       raised=false

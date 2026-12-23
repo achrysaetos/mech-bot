@@ -40,7 +40,7 @@ All have `piece`, `kind`, `material`, `at`, `count` (blocks), `size` in metres, 
 
 ## The drawing
 
-Each piece is one mesh. [shape.js](shape.js) cuts it out of a lattice of `hp`, and [forms.js](forms.js) puts the steel of its kind on it. A new shape takes a few milliseconds, so [index.js](index.js) works on it for about one millisecond per picture and fills buffers that are used again. [rubble.js](rubble.js) throws what breaks off, [scars.js](scars.js) keeps the marks on the floor and on the pieces, and [dents.js](dents.js) those on steel and glass that never break. The dust comes from [effects.js](../effects.js).
+Each piece is one mesh. [shape.js](shape.js) cuts it out of a lattice of `hp`, and [forms.js](forms.js) puts the steel of its kind on it. A new shape takes a few milliseconds, so [index.js](index.js) works on it for about one millisecond per picture and fills buffers that are used again. Each buffer holds the piece twice: with everything, and without cut edges, bolts and bars. Shadow maps and pictures from more than 46 m take the plain one, see `twofold` in [material.js](material.js). [rubble.js](rubble.js) throws what breaks off, [scars.js](scars.js) keeps the marks on the floor and on the pieces, and [dents.js](dents.js) those on steel and glass that never break. The dust comes from [effects.js](../effects.js).
 
 - `npm run test:cover` tests the rules.
 - `node tools/cover-sim.mjs` prints what breaks in fights between computer pilots.

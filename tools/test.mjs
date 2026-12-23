@@ -6,7 +6,7 @@ import { pick } from './mechs.mjs'
 // PARAM='{"fight":true}' shows the fight version. PARAM='{"pose":{"cues":{"strike.blade":-1}}}' poses it.
 // PARAM='{"support":["smoke","bricks"]}' puts those support systems on, and [{"id":"smoke","left":1}] shows what is left.
 // --gun=breach puts another gun in its hand.
-// --prop=rack shows the gun rack, and --prop=breach a gun on its own.
+// --prop=rack shows the gun rack, --prop=tackle the hook above it, and --prop=breach a gun on its own.
 const {id:mech,gun,prop,rest}=pick(),id=prop||mech,kestrel=id==='kestrel'
 const browser=await launch()
 const width=+(process.env.W||1100),height=+(process.env.H||1200)
