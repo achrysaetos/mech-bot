@@ -1,12 +1,15 @@
 // Pictures of a weapon in flight, on a fixed lane of the real arena, at the full quality of the page.
 //   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=24] [--cost]
+//        [--wear=shoulders:mortars,back:drones] what the mech carries, and [--aim=x,y,z] where it fires instead of at the rival. --plain draws the picture
+//        that a machine without a graphics card gets, in a tenth of the time, to look at motion
 // view: side, chase, incoming, muzzle, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
 // first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
+import {read} from '../src/armory/loadout.js'
 
 const words=process.argv.slice(2),jobs=words.filter(a=>!a.startsWith('--')),flags=Object.fromEntries(words.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
-const {out='checks/volley'}=flags,range=+(flags.range??50),Z=+(flags.lane??24),slow='slow' in flags?.25:1,[W,H]=(flags.size??'1280x720').split('x').map(Number)
+const {out='checks/volley'}=flags,range=+(flags.range??50),Z=+(flags.lane??24),slow='slow' in flags?.25:1,[W,H]=(flags.size??'1280x720').split('x').map(Number),loadout=read(flags.wear),point=flags.aim?.split(',').map(Number)
 if(!jobs.length)throw Error('Say what to fire, for example "kestrel rack side .35,1"')
 
 const browser=await launch()
@@ -15,7 +18,7 @@ try{
   page.on('pageerror',e=>{console.error(e.stack);process.exitCode=1})
   page.on('console',m=>{const text=m.text();if(['error','warning'].includes(m.type())&&!text.includes('GL Driver'))console.error(text.slice(0,2500))})
   // The page draws less on a software renderer. These pictures must show what a graphics card gets.
-  await page.addInitScript(()=>{
+  if(!('plain' in flags))await page.addInitScript(()=>{
     for(const C of [WebGLRenderingContext,WebGL2RenderingContext]){
       const get=C.prototype.getParameter
       C.prototype.getParameter=function(p){return p===37446?'volley':get.call(this,p)}
@@ -27,7 +30,7 @@ try{
   mkdirSync(out,{recursive:true})
   for(const job of jobs){
     const [mech,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),foe=mech==='kestrel'?'thunderhead':'kestrel'
-    await page.evaluate(async({mech,foe,call})=>{await arena.start({entries:[{id:mech,call},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon})
+    await page.evaluate(async({mech,foe,call,loadout})=>{await arena.start({entries:[{id:mech,call,loadout},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon,loadout})
     await page.evaluate(q=>{
       for(const id of ['arenaHud','arenaPad'])document.getElementById(id)?.style.setProperty('visibility','hidden')
       const {match}=arena,[me,foe]=match.battle.fighters,spec=me.mech.weapons[q.weapon],stage=window.stage={fired:null}
@@ -39,7 +42,7 @@ try{
       match.pilots[0].step=()=>{
         // Two weapons can share a trigger. Only the one in the picture may fire.
         for(const w of Object.values(me.weapons))if(w.id!==q.weapon)w.clock=9
-        return {aim:foe.centre.toArray(),target:1,swap:taking,[spec.slot]:armed&&(q.hold||stage.fired===null)}
+        return {aim:q.point??foe.centre.toArray(),target:1,swap:taking,[spec.slot]:armed&&(q.hold||stage.fired===null)}
       }
       const step=match.step.bind(match)
       match.step=i=>{const events=step(i);for(const e of events)if(e.who===0&&['fire','beam'].includes(e.type)&&stage.fired===null)stage.fired=match.battle.time;return events}
@@ -55,7 +58,7 @@ try{
       for(let i=0;i<60;i++)arena.advance(1/30)
       armed=true
       for(let i=0;i<400&&stage.fired===null;i++)arena.advance(1/240)
-    },{weapon,range,Z,hold:!!hold})
+    },{weapon,range,Z,hold:!!hold,point})
     for(const [i,t] of seconds.split(',').map(Number).entries()){
       const shot=await page.evaluate(q=>{
         const {match,eye}=arena,{stage}=window,c=eye.camera,{Z}=q,mid=[0,8,Z],a=q.range/2,want=stage.fired+q.t
@@ -79,9 +82,9 @@ try{
           time(true);const off=time(false),on=time(true);cost=` with ${on.toFixed(0)} without ${off.toFixed(0)} ms`
         }
         // The edges settle over a few pictures.
-        for(let i=0;i<10;i++)arena.paint()
+        for(let i=0;i<(q.plain?2:10);i++)arena.paint()
         return {cost,jpg:document.querySelector('canvas').toDataURL('image/jpeg',.93),time:match.battle.time-stage.fired,shots:match.battle.shots.length}
-      },{t,view,range,Z,slow,cost:'cost' in flags})
+      },{t,view,range,Z,slow,cost:'cost' in flags,plain:'plain' in flags})
       const file=`${out}/${mech}-${weapon}-${view.split(':')[0]}${slow<1?'-slow':''}-${i}.jpg`
       writeFileSync(file,Buffer.from(shot.jpg.split(',')[1],'base64'))
       console.log(file,'t='+shot.time.toFixed(3),'shots='+shot.shots+shot.cost)
