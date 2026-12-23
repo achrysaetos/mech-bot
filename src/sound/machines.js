@@ -1,8 +1,8 @@
 // What a mech sounds like when it moves: its feet, joints, engine, thrusters and stance. Interface: README.md
-import {RATE, white, pink, brown, tone, fall, ring, plate, knock, fade, shape, envelope, drive, low, high, band, stack, tape, loop, blast, between, mix, glide, scatter, clip, level, weave} from './dsp.js'
+import {RATE, pink, brown, tone, fall, ring, plate, knock, fade, shape, drive, low, high, band, stack, tape, loop, between, mix, clip, level, weave} from './dsp.js'
 import {clack, tick} from './parts.js'
 
-const {exp,sin,PI,min,max,sqrt,round}=Math,TAU=PI*2
+const {exp,PI,min,max,sqrt,round}=Math,TAU=PI*2
 
 // One character for each mech. `tons` sets the length and the weight of everything that hits the ground.
 //   foot    recordings that make the footfall, as [name, speed, level]. `grit` is the concrete that breaks under it, `snap` how hard the edge is

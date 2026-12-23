@@ -23,9 +23,9 @@ export const SUPPORT={
   // A canister leaves its tube, bursts, and breathes out.
   smoke:{db:-7,takes:3,make:rnd=>stack([
     [fade(cut(rnd,'blast-field',1.25,.02,.5),.09),0,.75],[ring(.4,[[190,.12,1],[385,.08,.5]],knock(rnd,.2)),0,.4],
-    [cut(rnd,'steam-burst',.8),.4,1],[fade(cut(rnd,'metal-bang',1.3,0,.3),.05),.4,.4],[thud(140,60,.07,.3),.4,.4],
-    [shape(level(weave(rnd,clip('steam-vent',{rate:.55,from:.3,to:.95}),2.4)),t=>min(1,t/.25)*exp(-t/.8)),.45,.6],
-    [shape(level(band(pink(rnd,2.4),500,.6)),t=>min(1,t/.1)*exp(-t/.5)),.42,.35]])},
+    [cut(rnd,'steam-burst',.8),.2,1],[fade(cut(rnd,'metal-bang',1.3,0,.3),.05),.2,.4],[thud(140,60,.07,.3),.2,.4],
+    [shape(level(weave(rnd,clip('steam-vent',{rate:.55,from:.3,to:.95}),2.4)),t=>min(1,t/.25)*exp(-t/.8)),.25,.6],
+    [shape(level(band(pink(rnd,2.4),500,.6)),t=>min(1,t/.1)*exp(-t/.5)),.22,.35]])},
   // Explosive bolted to armour: no roll and no tail, only a slap.
   brick:{db:7,takes:3,make:rnd=>drive(stack([[blast(rnd,{size:2.4,crack:2,punch:1.5,boom:.5,seconds:.7,push:4}),0,1.2],[bite(rnd,.6),0,.7],[fade(cut(rnd,'metal-smash',.62,.01,.5),.2),.002,.5],[fade(slam(rnd,.7),.3),.01,.7]]),1.6)},
   // The little turret: a crack so short that it is nearly a click.

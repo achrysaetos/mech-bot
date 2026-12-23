@@ -36,7 +36,7 @@ const horns=all=>stack(all.map(([name,s,rate,by],i)=>[blow('horn-'+name,s,rate),
 export const STANDS={
   // --- the stands ---
   murmur:{db:-20,loops:true,wide:true,make:rnd=>loop(people(rnd,'crowd-murmur',7,[.88,1.02]),1)},
-  cheer:{db:-9,takes:2,wide:true,make:rnd=>roar(rnd,{seconds:4,rise:.5,hold:1.3,deep:[1.06],bright:[1],many:70})},
+  cheer:{db:-9,takes:2,wide:true,make:rnd=>roar(rnd,{seconds:4,rise:.5,hold:1.3,deep:[.9,1.04],bright:[.9],many:45})},
   roar:{db:-3,takes:1,wide:true,make:rnd=>roar(rnd,{seconds:8,rise:.7,hold:4,deep:[.8,.94],bright:[.88],many:110})},
   gasp:{db:-10,takes:2,wide:true,make:gasp},
   // --- the match ---

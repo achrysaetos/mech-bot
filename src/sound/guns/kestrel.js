@@ -1,7 +1,7 @@
-import {tone, white, fall, fade, high, stack, clip, level, between} from '../dsp.js'
+import {fade, high, stack, clip, level, between} from '../dsp.js'
 import {clack, hit, ram, cannon, bolt, launch, report} from '../parts.js'
 
-const {exp}=Math
+const {}=Math
 
 export const kestrel={
   // Kestrel 07. A tank gun with a rifle's manners: one clean crack, a short honest echo, then the bolt.

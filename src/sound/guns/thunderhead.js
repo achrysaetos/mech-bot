@@ -1,7 +1,7 @@
-import {fade, shape, low, high, stack, clip, level, between} from '../dsp.js'
+import {fade, shape, low, stack, clip, level, between} from '../dsp.js'
 import {clack, hit, slide, ram, casing, cannon, tube, report} from '../parts.js'
 
-const {min}=Math
+const {}=Math
 
 export const thunderhead={
   // Thunderhead 60. The ground jumps, the barrel slides back over the shoulder, and somebody inside is loading.

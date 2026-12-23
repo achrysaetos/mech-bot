@@ -2,7 +2,7 @@
 // It runs in a worker, in the page, or in Node. Plain data goes in and samples come out.
 import {dice, seedOf, finish} from './dsp.js'
 import {GUNS, guess} from './guns.js'
-import {burn} from './parts.js'
+import {burn} from './guns/crane.js'
 import {machine} from './machines.js'
 import {IMPACTS, FLIGHT} from './impacts.js'
 import {PLACE, room} from './place.js'
@@ -39,7 +39,7 @@ export function recipes({mechs,guns,radius}){
     // One pair of guns may wait for different times before the shot.
     if(charge)for(const s of (g.windups||[charge.seconds]).filter(Boolean))all[`gun.${g.id}.charge.${s}`]={...charge,seconds:s}
   }
-  all['gun.cutter.burn']={db:-3,loops:true,make:rnd=>burn(rnd)}
+  all['gun.cutter.burn']={db:-3,loops:true,make:burn}
   add('hit',IMPACTS);add('fly',FLIGHT);add('aid',SUPPORT);add('pit',COCKPIT)
   return all
 }

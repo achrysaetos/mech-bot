@@ -1,5 +1,5 @@
 // Building blocks that guns, mechs and machines share: clacks, rams, casings, shots, launches, charges. Interface: README.md
-import {RATE, white, brown, crackle, tone, fall, ring, plate, knock, fade, envelope, shape, drive, low, high, band, stack, echo, blast, jet, draw, between, glide, mix, silence, scatter, clip, level, weave, tape} from './dsp.js'
+import {RATE, white, crackle, tone, fall, ring, plate, knock, fade, shape, drive, low, high, band, stack, echo, blast, jet, between, glide, mix, silence, scatter, clip, level, weave, tape} from './dsp.js'
 
 const {exp,sin,PI,min,max,sqrt,pow,floor,round}=Math,clamp=(n,lo=0,hi=1)=>max(lo,min(hi,n))
 
@@ -134,11 +134,5 @@ export function climb(rnd,seconds,{from,to,strain=.4,buzz=0}){
 
 // Hot metal that cools: ticks, at first many, then few.
 export function tick(rnd,seconds){
-  return scatter(rnd,seconds,Math.round(seconds*7),{make:()=>ring(.05,[[between(rnd,2400,5200),.03,1],[between(rnd,5200,8800),.018,.6]],knock(rnd,.9)),when:()=>seconds*rnd()**1.7,level:()=>between(rnd,.15,1)})
-}
-
-// The hum of a beam that stays on, going round for ever.
-export function burn(rnd,seconds=2){
-  const x=stack([[drive(tone(seconds,t=>118*(1+.004*sin(t*2*PI*5/seconds)),[1,.8,.7,.6,.5,.4,.34,.3,.26,.2]),2),0,.5],[arcs(rnd,seconds,118),0,.6],[band(white(rnd,seconds),3400,.8),0,.35],[tone(seconds,2310,[.5,.2]),0,.12]],seconds)
-  return x
+  return scatter(rnd,seconds,round(seconds*7),{make:()=>fade(high(hit(rnd,rnd()<.5?'gun-shells':'metal-drop',between(rnd,1.5,2.7),.08),1400),between(rnd,.004,.014)),when:()=>seconds*rnd()**1.7,level:()=>between(rnd,.1,1)**1.5})
 }

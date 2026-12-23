@@ -1,6 +1,6 @@
 // The arena itself: its machines, the weather, the crane, the crews, and the echo of the place. Interface: README.md
-import {RATE, white, pink, brown, tone, fall, ring, plate, knock, fade, envelope, shape, gain, drive, filter, mix, low, high, band, stack, echo, loop, between, scatter, silence, dice, clip, level, tape, shelf} from './dsp.js'
-import {clack} from './parts.js'
+import {RATE, white, pink, brown, tone, fall, ring, plate, fade, shape, gain, drive, filter, mix, low, high, band, stack, echo, loop, between, scatter, silence, dice, clip, level, tape, shelf} from './dsp.js'
+import {} from './parts.js'
 
 const {exp,sin,cos,PI,min,max,sqrt,round,floor}=Math,TAU=PI*2
 

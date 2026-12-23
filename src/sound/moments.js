@@ -42,6 +42,7 @@ export const MOMENTS={
     if(this.own(who))this.tell('pit.overheat',{when})
   },
   cooled({who},{when}){
+    this.say(this.actors[who].id+'.cool',this.chest(this.actors[who].f),{when:when+.4})
     this.say('aid.shut',this.chest(this.actors[who].f),{when})
     if(this.own(who))this.tell('pit.cooled',{when})
   },
