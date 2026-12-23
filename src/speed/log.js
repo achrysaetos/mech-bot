@@ -12,14 +12,14 @@ function counts(){
   }
 }
 export function log(){
-  let gaps,work,late,least,happened=[],near=[0,0,0]
-  function reset(){gaps=counts();work=counts();late=[];least=1;happened=[];near=[0,0,0]}
+  let gaps,work,late,lowest,happened=[],near=[0,0,0]
+  function reset(){gaps=counts();work=counts();late=[];lowest=0;happened=[];near=[0,0,0]}
   reset()
   return {reset,
     event(e){if(happened.length<8&&!happened.includes(e.type))happened.push(e.type)},
     // `gap` is the time that the last picture stood, `busy` what the page itself worked on it.
-    frame(gap,busy,at,scale){
-      gaps.add(gap);work.add(busy);least=Math.min(least,scale)
+    frame(gap,busy,at,step){
+      gaps.add(gap);work.add(busy);lowest=Math.max(lowest,step)
       near[0]+=gap;near[1]+=busy;near[2]++
       if(gap>LONG){
         late.push({at:round(at),gap:round(gap),busy:round(busy),after:happened.join(' ')})
@@ -34,6 +34,6 @@ export function log(){
       return {perSecond:gap?Math.round(1000*n/gap):0,busy:round(n?busy/n:0)}
     },
     read:()=>({pictures:gaps.total,perSecond:round(gaps.total?1000/gaps.mean:0),gap:{middle:gaps.share(.5),p95:gaps.share(.95),p99:gaps.share(.99)},
-      busy:{middle:work.share(.5),p99:work.share(.99)},leastScale:round(least,2),late:late.toSorted((a,b)=>a.at-b.at)})
+      busy:{middle:work.share(.5),p99:work.share(.99)},lowestStep:lowest,late:late.toSorted((a,b)=>a.at-b.at)})
   }
 }
