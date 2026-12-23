@@ -1,0 +1,72 @@
+// What plays when, without a page: real duels run through the score, and a mixer that only takes notes.
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {order, recipes} from '../src/sound/bake.js'
+import {Score} from '../src/sound/score.js'
+import {Match} from '../src/arena/match.js'
+import {sky} from '../src/arena/place/weather.js'
+import {loadMech} from './mechs.mjs'
+
+const broken=[];console.error=(...x)=>broken.push(x.map(String).join(' '))
+const calm=()=>({noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}})
+function desk(stock,match){
+  const played=[],cuts=[],note=(name,o)=>{
+    // A small gun has nothing to do after its shot.
+    if(!stock.has(name)&&/^gun\..*\.after$/.test(name))return null
+    assert.ok(stock.has(name),'no sound called '+name)
+    const v={name,o,phase:match?.phase,clock:match?.clock,time:match?.battle.time};played.push(v);return v
+  }
+  return {played,cuts,stock,live:true,ear:{x:0,y:20,z:0},has:n=>stock.has(n),play:note,cut(v){cuts.push(v)},
+    hold:name=>(assert.ok(stock.has(name),'no loop called '+name),{set(){},end(){}}),listen(){},tempo(){},resound(){},track(){},hush(){},duck(){},daze(){}}
+}
+const eye={camera:new T.PerspectiveCamera(),pace:1,watch:0}
+
+async function duel(names,{seed=7,seconds,hurt=false}){
+  const mechs=await Promise.all(names.map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed})
+  if(hurt)Object.defineProperty(match,'player',{get:()=>0})
+  const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),events=[],dropped=[],wound=new Map()
+  score.reset(match)
+  while(match.phase!=='over'&&match.battle.time<seconds&&!(hurt&&match.phase==='fight'&&match.round===2)){
+    for(let i=0;i<2;i++){
+      for(const e of match.step()){
+        score.event(e);events.push(e)
+        if(e.type==='charge')wound.set(e.who+e.weapon,e)
+        if(e.type==='fire')wound.delete(e.who+e.weapon)
+      }
+      for(const [key,e] of wound)if(match.battle.fighters[e.who].weapons[e.weapon]?.phase!=='windup'){dropped.push(e);wound.delete(key)}
+      const f=match.battle.fighters[0],core=hurt&&f.alive&&Object.values(f.zones).find(z=>z.vital)
+      if(core)core.hp=core.max*.2
+    }
+    score.update(1/60,match,1/60)
+  }
+  return {...mixer,events,dropped}
+}
+const named=(list,name)=>list.filter(v=>v.name.startsWith(name))
+
+const first=await duel(['kestrel','thunderhead'],{seconds:58})
+assert.ok(named(first.played,'hit.sear').length,'beams never burn what they strike')
+assert.deepEqual(named(first.played,'place.count').filter(v=>v.phase==='ready').map(v=>Math.ceil(v.clock-1e-6)),[3,2,1],'the opening countdown')
+assert.ok(first.events.some(e=>e.type==='impact'&&e.material==='steel'),'no shot tells that it met steel')
+
+const second=await duel(['longreach','thunderhead'],{seconds:100})
+assert.ok(second.dropped.length,'this duel has no charge that is stopped, choose another')
+assert.equal(named(second.cuts,'gun.').length,second.dropped.length,'charges that are stopped go on, or others are cut')
+
+const third=await duel(['kestrel','thunderhead'],{seconds:140,hurt:true}),alarms=named(third.played,'pit.core').map(v=>v.phase)
+assert.ok(alarms.includes('fight')&&!alarms.includes('break'),'the core alarm belongs to the fight, not to the break')
+assert.ok(third.played.some(v=>v.phase==='break'),'this duel never gets to a break')
+assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it counts down after the bell')
+
+// Every strike over the sea is one thunder, at any frame rate and in slow motion.
+for(const [fps,pace] of [[30,1],[60,1],[120,1],[60,.25]]){
+  const place=calm(),mixer=desk(new Map(Object.entries(recipes(order([]))))),score=new Score(mixer,eye,place),air=sky({root:new T.Group(),far:new T.Group(),software:true})
+  let strikes=0,dark=9
+  air.go(2,17)
+  for(let i=0;i<120*fps;i++){
+    air.update(pace/fps,1/fps);place.weather=air.weather;score.scenery(1/fps)
+    if(air.weather.flash>.12){if(dark>2)strikes++;dark=0}else dark+=1/fps
+  }
+  assert.ok(strikes>2,'no storm to listen to');assert.equal(named(mixer.played,'place.thunder').length,strikes,`thunder at ${fps} pictures a second, pace ${pace}`)
+}
+assert.deepEqual(broken,[],'moments that failed')
+console.log('Beams, charges, countdowns, alarms and thunder OK')

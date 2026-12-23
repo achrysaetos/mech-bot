@@ -13,12 +13,13 @@ export const MOMENTS={
     const a=this.actors[who],name='gun.'+voiceOf(weapon)+'.charge.',exact=[...this.mixer.stock.keys()].filter(n=>n.startsWith(name))
       .sort((x,y)=>abs(x.slice(name.length)-windup)-abs(y.slice(name.length)-windup))[0]
     if(!exact)return
-    a.charging=this.say(exact,this.chest(a.f),{when,rate:exact.slice(name.length)/windup,follow:()=>this.chest(a.f),gain:this.own(who)?2:0})
+    a.charging.set(weapon,this.say(exact,this.chest(a.f),{when,rate:exact.slice(name.length)/windup,follow:()=>this.chest(a.f),gain:this.own(who)?2:0}))
     const me=this.mine
     if(me&&me.f.id!==who&&spec?.damage>60&&a.f.input.target===me.f.id)this.tell('pit.threat',{when})
   },
   fire({who,weapon,at,time},{when,spec,last}){
     const a=this.actors[who],voice='gun.'+voiceOf(weapon),own=this.own(who)
+    a.charging.delete(weapon)
     if(this.mixer.has(voice+'.burn')){
       const fresh=time-(a.lit??-9)>HELD
       a.lit=time;a.beam={name:voice,at}
@@ -139,7 +140,6 @@ export const MOMENTS={
     const all=(name,o)=>this.mixer.play(name,{when,...o})
     if(phase==='fight'){all('place.go');this.thrill=max(this.thrill,.6);this.crowd('cheer',.4,true)}
     else if(phase==='bell'){all('place.bell');this.crowd('cheer',.6,true)}
-    else if(phase==='ready')this.count=99
     else if(phase==='overtime')all('place.siren')
     else if(phase==='break'){for(const {f} of this.actors)this.say('place.stand',f.drive.pos.toArray(),{when:when+.4})}
     else if(phase==='over'){all('place.finish',{when:when+(this.match.battle.fighters.some(f=>!f.alive)?1.9:0)});this.crowd('roar',2.4,true)}
@@ -187,6 +187,8 @@ export const MOMENTS={
   scene({scene,stage,who,at},{when}){
     const a=this.actors[who],where=at||a&&this.chest(a.f),say=(name,o)=>this.say(name,where,{when,...o}),all=(name,o)=>this.mixer.play(name,{when,...o})
     const id=a?.id
+    // From the last blow until anything else comes, also when the person skips the scene.
+    this.held=scene==='finish'&&stage==='kneel'
     ;({
       'entrance dark':()=>all('place.hush'),
       'entrance arrive':()=>{say(id==='kestrel'||id==='stiletto'?id+'.ignite':'place.gate');this.crowd('cheer',.3,true)},
@@ -195,8 +197,8 @@ export const MOMENTS={
       'break down':()=>say(id+'.dead'),
       'break up':()=>say(id+'.wake'),
       // It is dying: the motors run down and the stands go quiet.
-      'finish kneel':()=>{say(id+'.land',{gain:-1});say(id+'.dead',{when:when+.3,gain:4});say('hit.sear',{when:when+.6,gain:-4});this.thrill=0;this.held=true;all('place.hush',{when:when+.2})},
-      'finish blow':()=>{say('hit.reactor',{gain:3});this.held=false;this.mixer.duck(12,1.6);this.mixer.daze(.9,2.2);this.crowd('roar',1.1,true)},
+      'finish kneel':()=>{say(id+'.land',{gain:-1});say(id+'.dead',{when:when+.3,gain:4});say('hit.sear',{when:when+.6,gain:-4});this.thrill=0;all('place.hush',{when:when+.2})},
+      'finish blow':()=>{say('hit.reactor',{gain:3});this.mixer.duck(12,1.6);this.mixer.daze(.9,2.2);this.crowd('roar',1.1,true)},
       'trophy drop':()=>say('aid.toss'),
       'trophy grip':()=>say('aid.drop'),
       'trophy lock':()=>{say('aid.claws',{gain:4});say('aid.prime',{when:when+.2,gain:2});this.crowd('roar',.5,true)},

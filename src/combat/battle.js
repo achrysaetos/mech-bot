@@ -279,7 +279,7 @@ export class Battle{
     if(step.y<0&&from.y+step.y<0)hit={...CLEAR,t:Math.max(0,from.y/-step.y)}
     for(const s of this.solids){
       const t=cast(from,step,s,r,hit.t)
-      if(t<hit.t)hit={...CLEAR,t}
+      if(t<hit.t)hit={...CLEAR,t,material:s.material}
     }
     const length=step.length()||1
     for(const f of this.fighters){
@@ -313,7 +313,7 @@ export class Battle{
   // `source` is {shot} or {field} for a blow that did not come straight from the mech.
   strike(f,spec,hit,at,dir,source={}){if(hit.t<=1)this.blows.push([f,spec,hit,at,dir,source])}
   land(f,spec,hit,at,dir,source){
-    if(source.shot||source.field||spec.splash||hit.who===null)this.emit('impact',{who:f.id,weapon:spec.id,...source,at:round(at),splash:spec.splash,struck:hit.who})
+    if(source.shot||source.field||spec.splash||hit.who===null)this.emit('impact',{who:f.id,weapon:spec.id,...source,at:round(at),splash:spec.splash,struck:hit.who,...hit.material&&{material:hit.material}})
     this.tell('landed',f,spec,hit,at,dir,source)
     if(hit.who!==null){
       const e=this.fighters[hit.who]
