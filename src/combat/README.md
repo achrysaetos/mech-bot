@@ -161,13 +161,14 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `down` | `who, by, at` |
 | `overheat`, `cooled` | `who` |
 | `vent` | `who, open`: the heat vents open or shut |
-| `smoke` | `who, cloud, at, radius, life, left`: a cloud starts. `cloud` is its id and `left` the canisters that remain |
+| `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
 | `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
 | `intercept` | `who, by, shot, from, at, left`: the interceptor of `who` hit a shot of `by`. The `fade` of that shot follows |
 | `empty` | `who, system`: the last charge is used |
 | `guard` | `who, on`: the interceptor was switched |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
+| `motion` | `who, mark, leg, speed, clip`: a moment of a movement, for sound, dust and the camera. `mark` names it, see [ANIMATION.md](../mech/ANIMATION.md). The rest only where it fits |
 | `recoil` | `who, weapon, impulse, share, thrown, at`: a gun kicked its mech. `share` is the kick over what the mech can take right now, and `thrown` the metres it was thrown back, or 0 |
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
 | `bite` | `who, id, at`: a spade of leg `id` went into the floor |

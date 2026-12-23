@@ -3,6 +3,7 @@ import {Battle} from '../src/combat/battle.js'
 import {crane} from '../src/arsenal/index.js'
 import {plate, SWAP} from '../src/combat/hands.js'
 import {berth, RACK} from '../src/combat/racks.js'
+import {gunMech} from '../src/arsenal/view.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>m.hand.guns[m.hand.home]
@@ -23,6 +24,9 @@ const armed=f=>Object.values(f.weapons).filter(w=>w.gun!==undefined&&!w.disabled
 const once=(battle,i)=>({swap:i===0})
 
 const tests={
+  'every gun can hang in a rack and lie on the floor'(){
+    for(const gun of [...Object.values(crane),...all.map(home)])assert.ok(gunMech(gun).parts[gun.id],gun.id)
+  },
   'every mech with a coupling starts with its own gun, and only that'(){
     for(const m of all){
       const {f}=fight(mechs[m.id],kestrel,{seconds:.1,input:{}})
@@ -122,7 +126,7 @@ const tests={
   },
   'the siege tube burns who stands behind it'(){
     const siege=kestrel.refit([],{instead:crane.siege})
-    const {of}=fight(siege,thunderhead,{racks:[],input:{primary:true,aim:[0,6,-60]},yaw:Math.PI,far:14,seconds:1.5})
+    const {of}=fight(siege,thunderhead,{racks:[],input:{primary:true,aim:[0,6,-60]},yaw:Math.PI,far:18,seconds:1.5})
     assert.equal(of('backblast').length,1);assert.ok(of('hit').some(e=>e.who===1&&e.weapon==='siege'))
   },
   'a gun that lies about can be taken without a rack, at its own place'(){
