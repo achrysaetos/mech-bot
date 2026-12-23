@@ -45,17 +45,10 @@ const fragmentShader=`
 precision highp sampler3D;
 varying vec3 at;
 uniform sampler3D billows;
-uniform sampler2D depths;
 uniform vec4 bank,lampAt[${LAMPS}],holes[${HOLES}],watched;
-uniform vec3 lampHue[${LAMPS}],ahead,fogColor;
-uniform vec2 lens,fogSpan;
+uniform vec3 lampHue[${LAMPS}],ahead;
 uniform float erosion,thick,seed,age,grain;
 ${worldGLSL}
-float wall(vec2 uv){
-  if(seeing>0.)return solidDepth(uv);
-  float z=texture2D(depths,uv).r;
-  return lens.x*lens.y/(lens.y-z*(lens.y-lens.x));
-}
 // Smoke at a point, 0 to 1. The billows grow with the bank, and later they drift and rise.
 float smoke(vec3 p,float fine){
   vec3 q=(p-bank.xyz)/bank.w;
@@ -80,7 +73,7 @@ void main(){
   if(root<=0.)discard;
   root=sqrt(root);
   float cosine=max(.05,dot(ray,ahead));
-  float t=max(.3,(-b-root)*bank.w),end=min((-b+root)*bank.w,wall(gl_FragCoord.xy*pixel)/cosine);
+  float t=max(.3,(-b-root)*bank.w),end=min((-b+root)*bank.w,solidDepth(gl_FragCoord.xy*pixel)/cosine);
   if(ray.y<0.)end=min(end,-from.y/ray.y);
   if(end<=t)discard;
   // A fixed stride keeps the look of the smoke when the camera moves.
@@ -129,39 +122,18 @@ void main(){
   float cover=1.-through;
   if(cover<.004)discard;
   vec3 mean=from+ray*min(t,end);
-  vec3 colour=sum/cover;
-  if(seeing>0.)colour=hazed(colour,mean);
-  else colour=mix(colour,fogColor,smoothstep(fogSpan.x,fogSpan.y,length(mean-from)));
-  gl_FragColor=vec4(colour*cover,cover);
+  gl_FragColor=vec4(hazed(sum/cover,mean)*cover,cover);
 }`
 
-// Until the pipeline fills `world.solids`, the smoke draws the depth of the scene for itself.
-class Depths{
-  constructor(){
-    this.target=new T.WebGLRenderTarget(1,1,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthTexture:new T.DepthTexture(1,1)})
-    this.plain=new T.MeshBasicMaterial({colorWrite:false});this.stamp=-1
-  }
-  take(r,scene,camera,hide){
-    const old=r.getRenderTarget(),size=r.getDrawingBufferSize(new T.Vector2()),auto=r.shadowMap.autoUpdate,due=r.shadowMap.needsUpdate,over=scene.overrideMaterial
-    const shown=hide.filter(o=>o.visible)
-    for(const o of shown)o.visible=false
-    this.target.setSize(max(1,size.x>>1),max(1,size.y>>1))
-    r.shadowMap.autoUpdate=r.shadowMap.needsUpdate=false;scene.overrideMaterial=this.plain
-    r.setRenderTarget(this.target);r.clear();r.render(scene,camera)
-    r.setRenderTarget(old);scene.overrideMaterial=over;r.shadowMap.autoUpdate=auto;r.shadowMap.needsUpdate=due
-    for(const o of shown)o.visible=true
-  }
-}
-
 export function smokescreen({root,software}){
-  const group=new T.Group(),box=new T.SphereGeometry(1.06,20,14),banks=[],spare=[],depths=new Depths(),ahead=new T.Vector3()
+  const group=new T.Group(),box=new T.SphereGeometry(1.06,20,14),banks=[],spare=[],ahead=new T.Vector3()
   const lamps=Array.from({length:LAMPS},()=>({at:new T.Vector4(),hue:new T.Vector3(),power:0,left:0,life:1}))
-  const holes=[],hidden=[]
-  let picture=0,drawn=-1
-  root.add(group)
+  const holes=[]
+  let picture=0
+  root.add(air(group))
   const shared={
-    billows:{value:noise()},depths:{value:depths.target.depthTexture},lens:{value:new T.Vector2(1,100)},ahead:{value:ahead},
-    fogColor:{value:new T.Color(0)},fogSpan:{value:new T.Vector2(1e5,2e5)},watched:{value:new T.Vector4()},grain:{value:0},
+    billows:{value:noise()},ahead:{value:ahead},
+    watched:{value:new T.Vector4()},grain:{value:0},
     lampAt:{value:lamps.map(l=>l.at)},lampHue:{value:lamps.map(l=>l.hue)},holes:{value:Array.from({length:HOLES},()=>new T.Vector4())}
   }
   function make(){
@@ -169,20 +141,11 @@ export function smokescreen({root,software}){
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
       uniforms:{...world,...shared,bank:{value:new T.Vector4()},erosion:{value:0},thick:{value:.5},seed:{value:0},age:{value:0}}})
     const mesh=new T.Mesh(box,material);mesh.renderOrder=7;mesh.frustumCulled=true
-    mesh.onBeforeRender=(r,scene,camera)=>{
-      if(world.seeing.value||drawn===picture)return
-      drawn=picture
-      depths.take(r,scene,camera,[group,...hidden])
-      const {fog}=scene
-      if(fog?.isFog){shared.fogColor.value.copy(fog.color);shared.fogSpan.value.set(fog.near,fog.far)}
-      const target=r.getRenderTarget()
-      if(target)world.pixel.value.set(1/target.width,1/target.height)
-    }
+    air(mesh)
     group.add(mesh)
     return {mesh,material}
   }
   return {
-    group,hidden,
     // A cloud of the battle. `from` is where its canister burst.
     open(cloud,from){
       const it=spare.pop()??make(),u=it.material.uniforms
@@ -234,8 +197,7 @@ export function smokescreen({root,software}){
     },
     face(camera){
       picture++
-      shared.grain.value=picture%8;shared.lens.value.set(camera.near,camera.far);camera.getWorldDirection(ahead)
-      if(world.seeing.value&&group.layers.mask===1)air(group)
+      shared.grain.value=picture%8;camera.getWorldDirection(ahead)
       banks.forEach(b=>b.mesh.renderOrder=7-min(.9,b.mesh.position.distanceTo(camera.position)*.002))
     },
     reset(){while(banks.length){const it=banks.pop();it.mesh.visible=false;spare.push(it)}holes.length=0;for(const l of lamps){l.left=0;l.at.w=0}},

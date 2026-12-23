@@ -117,8 +117,6 @@ export function support({root,fx,eye,software}){
   return {
     reset(match,all){
       cast=all;battle=match.battle;screen.reset();bits.live.length=0;streaks.rows.count=flares.rows.count=0
-      // Until the pipeline gives the depth of the scene, the smoke draws it, and this must not be in it.
-      screen.hidden.splice(0,screen.hidden.length,fx.root,...all.map(c=>c.wake.root))
     },
     event(e){show[e.type]?.(e)},
     update(dt){

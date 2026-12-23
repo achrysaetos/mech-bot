@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {world} from '../render/world.js'
-import {air, AIR} from '../render/layers.js'
+import {air} from '../render/layers.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {tracers} from './tracers.js'
@@ -405,8 +405,6 @@ export function effects({software,pipeline}){
 
   // --- drawing ---
   function face(camera){
-    // Until the picture is drawn in passes, the camera has to see this layer itself.
-    if(!world.seeing.value)camera.layers.enable(AIR)
     streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
     streaks.begin();flares.begin()
     if(match)flight.face(match)
