@@ -63,7 +63,7 @@ try{
     arena.advance(1/120)
     if(scene==='trophy')for(let i=0;i<2400&&arena.scene?.name!=='trophy';i++)arena.advance(1/120)
   },{scene,you,foe,seed:Number(flags.seed??7),short:!!flags.short,lose:flags.lose,across:!!flags.across})
-  if(flags.clean)await page.addStyleTag({content:'.ui:not(#scene),#scene>:not(.sc-black),#arenaHud,#crew,dialog{visibility:hidden!important}dialog::backdrop{display:none}'})
+  if(flags.clean)await page.addStyleTag({content:'.ui:not(#scene),#scene>:not(.sc-black),#arenaHud,#arenaGlass,#crew,dialog{visibility:hidden!important}dialog::backdrop{display:none}'})
   // A camera of your own, in the frame of the corner: x,y,z, the point to look at, and the angle.
   if(flags.camera)await page.evaluate(([x,y,z,a,b,c,fov=30])=>{
     const {eye,match}=arena,{at,yaw}=match.corners[eye.watch??0],put=(x,y,z)=>[at[0]+x*Math.cos(yaw)+z*Math.sin(yaw),y,at[1]-x*Math.sin(yaw)+z*Math.cos(yaw)]
