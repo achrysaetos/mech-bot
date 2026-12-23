@@ -19,7 +19,7 @@ export class Brace{
     this.beat=2*PI/(1.05*sqrt(drive.mech.chassis.mass))
   }
   reset(){
-    Object.assign(this,{phase:'up',level:0,bite:0,want:false,broken:false,lost:{in:1,out:1,limit:1,off:0},kick:{x:0,z:0,vx:0,vz:0},changed:[]})
+    Object.assign(this,{phase:'up',level:0,bite:0,want:false,broken:false,lost:{in:1,out:1,limit:1,off:0},gone:new Set(),kick:{x:0,z:0,vx:0,vz:0},changed:[]})
   }
   // How far into its stance it can still get. Losing the zones that carry it takes that away.
   get most(){return this.spec?clamp(1-this.lost.off,0,1):0}
@@ -30,7 +30,10 @@ export class Brace{
   get locked(){return this.bite>0||this.rooted&&(!this.spec.feet||this.phase==='set')}
   get set(){return this.phase==='set'}
   // The kick in kN·s that it can take now, and a factor that the stance gives, such as 'cooldown'.
-  get limit(){return this.standing*(this.spec?mix(1,mix(1,this.spec.limit,this.lost.limit),this.eased):1)}
+  get limit(){return this.bears(this.eased)}
+  // The same once it is as far in its stance as it can get.
+  get firm(){return this.bears(ease(this.most))}
+  bears(eased){return this.standing*(this.spec?mix(1,mix(1,this.spec.limit,this.lost.limit),eased):1)}
   given(name){return this.spec?mix(1,this.spec.gives[name]??1,this.eased):1}
   // Seconds until it is set, or up again.
   get clock(){
@@ -42,8 +45,9 @@ export class Brace{
   foot(id){return this.phase==='in'||this.phase==='set'||this.bite>0?this.spec?.feet?.[id]:null}
   // Seconds a foot takes to get to its place in the stance.
   get stepping(){return this.phase==='in'?.88*this.spec.in*this.lost.in/Math.max(1,Object.keys(this.spec.feet||{}).length):0}
-  // A zone that carries the stance is gone.
+  // A zone is gone, perhaps one that carries the stance.
   lose(zone){
+    this.gone.add(zone)
     const row=this.spec?.carried[zone]
     if(!row)return
     for(const key of ['in','out','limit'])this.lost[key]*=row[key]??1
@@ -52,7 +56,7 @@ export class Brace{
   }
   // The crew has put some of them back. `gone` are the zones that are still lost.
   regain(gone){
-    this.lost={in:1,out:1,limit:1,off:0}
+    this.lost={in:1,out:1,limit:1,off:0};this.gone.clear()
     for(const zone of gone)this.lose(zone)
   }
   // Knocked out of it.
@@ -68,21 +72,23 @@ export class Brace{
     const dash=spec.start==='dash',rooted=spec.speed===0
     this.want=!drive.limp.fallen&&this.most>0&&!this.broken&&(dash?drive.boost>.3||drive.altitude>.1
       :!!input.brace&&!input.boost&&!input.jump&&drive.altitude<=0&&!drive.prelaunch)
-    if(!input.brace||dash)this.broken&&=this.phase!=='up'
+    // Once it is out, it may go in again, also if the button never came up.
+    this.broken&&=this.phase!=='up'
     const ready=dash||drive.boost<.25&&drive.altitude<=0&&(!rooted||drive.vel.length()<SLOW)
     if(this.want&&ready&&(this.phase==='up'||this.phase==='out'&&!this.bite&&!dash))this.go('in')
     else if(!this.want&&(this.phase==='in'||this.phase==='set'))this.go('out')
-    const {lost,most}=this
+    const {lost,most}=this,sink=dt/(spec.out*lost.out)
     if(this.phase==='in'){
-      this.level=Math.min(most,this.level+dt/(spec.in*lost.in))
-      const down=dash||!drive.walker?.busy
+      this.level=this.level>most?Math.max(most,this.level-sink):Math.min(most,this.level+dt/(spec.in*lost.in))
+      // Only a stance that locks the feet has to wait for them, and only until the spades start to bite.
+      const down=!rooted||this.bite>0||!drive.walker?.busy
       if(this.level>=most&&down&&spec.bite)this.bite=Math.min(1,this.bite+dt/spec.bite[0])
       if(this.level>=most&&down&&(!spec.bite||this.bite===1))this.go('set')
     }else if(this.phase==='out'){
       if(this.bite>0)this.bite=Math.max(0,this.bite-dt/spec.bite[1])
-      else this.level=Math.max(0,this.level-dt/(spec.out*lost.out))
+      else this.level=Math.max(0,this.level-sink)
       if(!this.level&&!this.bite)this.go('up')
-    }else if(this.phase==='set')this.level=Math.min(this.level,most)
+    }else if(this.phase==='set'&&this.level>most)this.level=Math.max(most,this.level-sink)
     if(this.phase==='up'&&!(this.want&&rooted))return input
     if(dash)return this.phase==='out'?{...input,boost:false}:input
     // It slows down as soon as it wants to lock its feet. Once they step into place it cannot turn either,

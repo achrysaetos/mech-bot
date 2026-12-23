@@ -11,9 +11,11 @@ import {Tremor} from './tremor.js'
 const {sin,cos,tan,asin,atan,atan2,hypot,abs,min,max,exp,sqrt,sign,round,PI}=Math
 const {clamp,lerp:mix,smoothstep}=T.MathUtils,deg=PI/180,TAU=PI*2
 const wrap=a=>atan2(sin(a),cos(a))
+const AXES=['x','y','z'],SPANS=[34,48,66,88]        // metres of floor under sharp shadows
 const WALL=grounds[0].radius+5,TOP=60,FLOOR=1.4           // where the camera may be
 const NARROW=16,WIDE=50                  // the lenses, in degrees across the short side
 const SLOW=.25,REST=8,IDLE=6             // speed of a knockout, seconds between two, seconds until the director takes back
+const CRANE=.55                          // seconds that the player's camera takes from one view to the other
 const LOOSE=30                           // the widest lens of a long shot
 const HARD=2.4                           // a view that costs more than this is no good
 
@@ -93,7 +95,7 @@ export function director({canvas}){
     return false
   }
   // Share of a fighter that smoke covers.
-  const veiled=(from,t)=>smoke?smoke(from,mark.copy(t.at).setY(t.at.y+t.top*.55)):0
+  const veiled=(from,t,tv)=>smoke?smoke(from,mark.copy(t.at).setY(t.at.y+t.top*.55),tv):0
   // Share of a fighter that stands behind the others, all of them taken as flat boards.
   function behind(from,t){
     const x=t.at.x-from.x,z=t.at.z-from.z,d=max(1,hypot(x,z)),w=t.w/d,foot=(t.at.y-from.y)/d,tall=t.top/d
@@ -127,8 +129,8 @@ export function director({canvas}){
     for(let pass=0;pass<3;pass++){
       const sy=sin(view.yaw),cy=cos(view.yaw),sp=sin(view.pitch),cp=cos(view.pitch)
       let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
-      for(const {t,low} of actors)for(const k of [low,1]){
-        const dx=t.at.x-from.x+ahead*(t.vel.x*pace-at.x.v),dy=t.at.y+t.top*k-from.y,dz=t.at.z-from.z+ahead*(t.vel.z*pace-at.z.v)
+      for(const {t,low} of actors)for(let i=0;i<2;i++){
+        const k=i?1:low,dx=t.at.x-from.x+ahead*(t.vel.x*pace-at.x.v),dy=t.at.y+t.top*k-from.y,dz=t.at.z-from.z+ahead*(t.vel.z*pace-at.z.v)
         const f=dx*sy+dz*cy,z=max(1.5,f*cp+dy*sp),x=(dz*sy-dx*cy)/z,y=(dy*cp-f*sp)/z
         x0=min(x0,x-t.w/z);x1=max(x1,x+t.w/z);y0=min(y0,y);y1=max(y1,y)
       }
@@ -215,9 +217,12 @@ export function director({canvas}){
   // The rig follows a roomy version that looks ahead, so that the strict one hardly ever has to act.
   function free(p,room,ahead){
     for(let pass=0;pass<3;pass++){
+      const {x,y,z}=p
       for(const s of match.battle.solids){
-        const up=s.height+.8+room-p.y,gap=.9+room-clearance(s,p.x,p.z)
-        if(up<=0||gap<=0)continue
+        const up=s.height+.8+room-p.y,reach=.9+room+(s.r??s.half[0]+s.half[2])
+        if(up<=0||abs(p.x-s.x)>reach||abs(p.z-s.z)>reach)continue
+        const gap=.9+room-clearance(s,p.x,p.z)
+        if(gap<=0)continue
         if(up<gap){p.y+=up;continue}
         const e=.05,nx=clearance(s,p.x+e,p.z)-clearance(s,p.x-e,p.z),nz=clearance(s,p.x,p.z+e)-clearance(s,p.x,p.z-e),n=hypot(nx,nz)||1
         p.x+=nx/n*gap;p.z+=nz/n*gap
@@ -232,6 +237,7 @@ export function director({canvas}){
       const r=hypot(p.x,p.z)
       if(r>WALL){p.x*=WALL/r;p.z*=WALL/r}
       p.y=clamp(p.y,FLOOR,TOP)
+      if(p.x===x&&p.y===y&&p.z===z)break
     }
     return p
   }
@@ -268,7 +274,7 @@ export function director({canvas}){
     if(shot&&shot!==s&&s.main&&s.main===shot.main&&abs(wrap(view.yaw-yaw.x))<.5)cost+=.7
     if(cost<most)cost+=7*clutter(p,lens,min(...s.cast.map(c=>p.distanceTo(c.t.at))))
     if(cost>=most)return cost
-    s.cast.forEach(({t},i)=>cost+=(wide?1/n:i?1:1.6)*veiled(p,t))
+    s.cast.forEach(({t},i)=>cost+=(wide?1/n:i?1:1.6)*veiled(p,t,lens))
     if(cost>=most)return cost
     later.copy(p).addScaledVector(way,SOON.ahead)
     s.cast.forEach(({t},i)=>cost+=wide?3/n*(1-seen(p,t,FAR)):(i?1.6:2.4)*(1-(seen(p,t,FRESH)+seen(later,t,SOON))/2))
@@ -345,7 +351,7 @@ export function director({canvas}){
     follow(s){
       for(const side of [1,-1])for(const el of [-5,0,10,22,36])
         consider(s,bearing(s.main,s.other)+side*aside(s),lift(s)+el*deg,.1*random())
-      s.side=sign(sin(s.turn-bearing(s.main,s.other)))
+      s.side=sign(sin(s.turn-bearing(s.main,s.other)));s.beta=0
     },
     // A long lens from far behind one of them, which brings the other close.
     long(s){
@@ -503,8 +509,9 @@ export function director({canvas}){
       const {main:a,other:b}=s,x=b.at.x-a.at.x,z=b.at.z-a.at.z
       const spin=clamp((z*(b.vel.x-a.vel.x)-x*(b.vel.z-a.vel.z))/max(80,x*x+z*z),-.7,.7)*pace
       const line=bearing(a,b)+spin*(s.turnTime+s.glide),least=s.kind==='long'?7*deg:aside(s)
-      // A follow shot keeps to the shoulder. The others may circle a good way before the camera moves.
-      const beta=s.kind==='follow'?least:clamp(clamp(s.side*wrap(s.turn-line),s.beta-.5,s.beta+.5),least,PI-least)
+      // A follow shot keeps to the shoulder, and comes back to it slowly after a step aside. The others may
+      // circle a good way before the camera moves.
+      const beta=s.kind==='follow'?max(least,s.beta-=.05*dt):clamp(clamp(s.side*wrap(s.turn-line),s.beta-.5,s.beta+.5),least,PI-least)
       s.turn+=clamp(wrap(line+s.side*beta-s.turn),-.9*dt,.9*dt)
     }
     // The last orbit swings to and fro, because what lies further round may be in the way.
@@ -532,21 +539,38 @@ export function director({canvas}){
   }
   // Over the shoulder of the player, straight along the sight: whatever the crosshair is on, the guns
   // aim at.
-  function ride(s,hands){
+  function ride(s,hands,dt){
     const {main}=s,{sight,zoom}=hands
     hands.frame(aspect,main.slim)
-    camera.position.copy(sight.eye);yaw.set(sight.yaw);pitch.set(sight.pitch)
-    lens.set(tan((sight.rig.fov+6*main.f.drive.boost)*deg/2)/zoom)
-    peep.peepEye.value.set(...camera.position,1);peep.peepLook.value.copy(sight.dir)
-    peep.peepMech.value.set(main.f.drive.pos.x,main.f.drive.altitude+sight.rig.rise,main.f.drive.pos.z,main.h*.62)
+    const {eye,rig}=sight,open=tan((rig.fov+6*main.f.drive.boost)*deg/2)/zoom
+    // A change of view is one move of the crane, up from the shoulder or down to it.
+    if(s.view!==rig.view){
+      s.moved=s.view===undefined?1:0;s.view=rig.view
+      s.from={at:camera.position.clone().sub(main.at),yaw:yaw.x,pitch:pitch.x,lens:lens.x}
+    }
+    s.moved=min(1,s.moved+dt/CRANE)
+    const k=smoothstep(s.moved,0,1),{from}=s
+    camera.position.copy(eye)
+    if(k<1){camera.position.lerp(ray.copy(from.at).add(main.at),1-k);yaw.set(from.yaw+wrap(sight.yaw-from.yaw)*k);pitch.set(mix(from.pitch,sight.pitch,k));lens.set(mix(from.lens,open,k))}
+    else{yaw.set(sight.yaw);pitch.set(sight.pitch);lens.set(open)}
+    // The rig sits here too, so that the next shot can swing away from the shoulder.
+    for(const c of AXES){at[c].set(camera.position[c],main.vel[c]);shove[c].set(0);slip[c].set(0)}
+    peep.peepEye.value.set(camera.position.x,camera.position.y,camera.position.z,1)
+    peep.peepMech.value.set(main.f.drive.pos.x,main.f.drive.altitude+main.h*.63,main.f.drive.pos.z,main.h*.62)
     s.other=tracks[sight.lock]??null
+    // From the shoulder the way to the crosshair is cleared, from up high the way to the enemy.
+    const high=rig.view==='high',{peepLook,peepMech,peepFoe}=peep
+    if(high)peepLook.value.set(peepMech.value.x,peepMech.value.y,peepMech.value.z).sub(camera.position).normalize()
+    else peepLook.value.copy(sight.dir)
+    if(high&&s.other)peepFoe.value.set(s.other.at.x,s.other.at.y+s.other.top*.5,s.other.at.z,s.other.h*.62)
+    else peepFoe.value.w=0
   }
 
   // ---- Hands on ----
   const drag={x:0,y:0,zoom:1},fingers=new Map()
   let live=false,travel=0
   // The inspector and the pilot page share this canvas, so only listen while the arena is open.
-  const rest=()=>Object.assign(drag,{x:0,y:0,zoom:1})
+  const rest=()=>{drag.x=drag.y=0;drag.zoom=1}
   const spread=()=>{const [a,b]=fingers.values();return b?hypot(a.x-b.x,a.y-b.y):0}
   canvas.addEventListener('pointerdown',e=>{
     if(!live||document.pointerLockElement)return
@@ -592,6 +616,7 @@ export function director({canvas}){
   function opening(){
     const all=living(),u=1-match.clock/match.rules.countdown,length=match.rules.countdown
     if(calm.matches){if(!shot)cut('wide');return}
+    if(shot?.kind==='free')return
     if(all.length===2){
       const stage=u<.36?0:u<.72?1:2
       if(shot&&shot.stage===stage)return
@@ -599,15 +624,18 @@ export function director({canvas}){
       cut('meet',all[stage],null,{stage,side:stage?-1:1})
       return
     }
-    if(!shot){
+    if(u>.72){
+      if(shot?.kind!=='wide')cut('wide')
+    }else if(!shot){
       const s=make('sweep',null,null,{length:length*.72})
       FIND.sweep(s);air(s)
-    }else if(shot.kind==='sweep'&&u>.72)cut('wide')
+    }
   }
+  const flying=()=>!!tracks[match.player]?.f.alive&&match.phase!=='break'&&match.phase!=='over'
   function run(dt){
     const player=tracks[match.player],{phase}=match,over=phase==='over'
-    // In a break the player sees the crew's work from the front, and can look across at the other corner.
-    if(phase==='break'&&player){
+    // In a break the player sees the crew's work from the front, and can look across at the other corner. So can those who only watch.
+    if(phase==='break'&&(player||followed!==null)){
       const main=tracks[followed]??player
       if(shot?.kind!=='hero'||shot.main!==main)cut('hero',main)
       return
@@ -634,8 +662,8 @@ export function director({canvas}){
       if(shot.age>(knock.age<4?3.6:2.6)||shot.bad>.4&&shot.age>2)next()
       return
     }
-    if(shot.age>shot.max||shot.bad>.9&&shot.age>1.5||shot.main&&!shot.main.f.alive&&shot.age>2)return next()
-    if(shot.age<least||only&&shot.main!==tracks[followed])return
+    if(only&&shot.main!==tracks[followed]||shot.age>shot.max||shot.bad>.9&&shot.age>1.5||shot.main&&!shot.main.f.alive&&shot.age>2)return next()
+    if(shot.age<least)return
     const idea=plan()
     if(idea.kind!==shot.kind&&idea.score>now()*1.8+.3)next()
   }
@@ -650,7 +678,7 @@ export function director({canvas}){
     })?1:0,hidden=0
     if(s.main){
       const pair=PAIR.has(s.kind),mine=1-seen(p,s.main),theirs=pair?1-seen(p,s.other):mine
-      hidden=max(mine,.8*theirs,3*clutter(p,lens.x,p.distanceTo(s.main.at)),.8*veiled(p,s.main));soon=max(soon,1-seen(trial,s.main,SOON),pair?1-seen(trial,s.other,SOON):0)
+      hidden=max(mine,.8*theirs,3*clutter(p,lens.x,p.distanceTo(s.main.at)),.8*veiled(p,s.main,lens.x));soon=max(soon,1-seen(trial,s.main,SOON),pair?1-seen(trial,s.other,SOON):0)
       // Nothing left to look at: no time for a move.
       if(mine===1&&theirs===1)hidden=4
       // Without its long lens it is no long shot any more.
@@ -674,8 +702,8 @@ export function director({canvas}){
     const ours=followed===null||e.who===followed
     if(e.who===followed)followed=null
     if(!calm.matches&&(last||e.who===match.player||(playing?mine:ours)&&knock.age>REST))knock={age:0,hold:last?3:mine?.5:1.4}
-    if(playing||!ours||shot?.kind==='free'&&idle<IDLE)return
-    if(shot?.age<(shot.kind==='down'?2:1.2)&&!last)return
+    if(playing||visiting||!ours||shot?.kind==='free'&&idle<IDLE)return
+    if(shot&&shot.age<(shot.kind==='down'?2:1.2)&&!last)return
     // A victim that is already well in the picture and seen from low down gets a swing, everybody else a cut.
     const s=make('down',victim,by),near=camera.position.distanceTo(victim.at)
     ray.copy(victim.at).setY(victim.at.y+victim.top*.5).sub(camera.position)
@@ -688,7 +716,9 @@ export function director({canvas}){
   }
 
   // ---- What the camera feels ----
-  const strike=(e,how)=>tremor.strike(camera.position,e.at,how)
+  // The high camera of a player hangs far from the fight. It feels it from half way down.
+  const aloft=()=>shot?.kind==='chase'&&shot.view==='high'
+  const strike=(e,how)=>tremor.strike(aloft()?ray.copy(camera.position).lerp(shot.main.at,.5):camera.position,e.at,how)
   const mass=e=>tracks[e.who].f.mech.chassis.mass
   const JOLTS={
     fire(e){
@@ -699,8 +729,8 @@ export function director({canvas}){
     recoil(e){
       const {f}=tracks[e.who],k=min(1.5,e.share)
       if(e.who!==match.player||k<.02)return
-      const {yaw:turn}=f.drive
-      tremor.push(-sin(turn)*k*.32,.05*k,-cos(turn)*k*.32,.011*k);tremor.rattle=min(1,tremor.rattle+.35*k)
+      const {yaw:turn}=f.drive,far=aloft()?.16:.32
+      tremor.push(-sin(turn)*k*far,.05*k,-cos(turn)*k*far,.034*k*far);tremor.rattle=min(1,tremor.rattle+.35*k)
     },
     impact:e=>e.splash&&strike(e,{knock:.06+.035*e.splash,rattle:min(1,.3+e.splash*.07),rumble:.03*e.splash,reach:12+4*e.splash}),
     hit:e=>e.damage>12&&strike(e,{knock:min(.3,e.damage/420),rattle:min(.8,e.damage/130),reach:20}),
@@ -709,6 +739,7 @@ export function director({canvas}){
     backblast:e=>strike(e,{knock:.12,rattle:.4,reach:16}),
     step:e=>strike(e,{knock:.024*mass(e),rattle:.07*mass(e),reach:tracks[e.who].h*1.3,floor:true}),
     land:e=>strike(e,{knock:.13*mass(e),rattle:.3*mass(e),rumble:.12*mass(e),reach:22,floor:true}),
+    thud:e=>strike(e,{knock:.24*e.load*mass(e),rattle:.75*e.load*mass(e),rumble:.35*e.load*mass(e),reach:12+26*e.load,floor:true}),
     bite:e=>strike(e,{knock:.05*mass(e),rattle:.18*mass(e),reach:18,floor:true}),
     crumble:e=>strike(e,{knock:.02*(e.count||1),rattle:.12*min(4,e.count||1),reach:18}),
     topple:e=>strike(e,{rumble:.35,reach:40,floor:true}),
@@ -720,16 +751,16 @@ export function director({canvas}){
   function carry(s,dt,hands){
     s.turnTime=s.kind==='free'&&idle<.3?.14:SHOTS[s.kind].turn
     ask(s,dt,hands)
-    for(const c of ['x','y','z'])s.cut?at[c].set(goal.at[c],goal.lead[c]):at[c].to(goal.at[c]+goal.lead[c]*s.glide,s.glide,dt)
+    for(const c of AXES)s.cut?at[c].set(goal.at[c],goal.lead[c]):at[c].to(goal.at[c]+goal.lead[c]*s.glide,s.glide,dt)
     spot.set(at.x.x,at.y.x,at.z.x);ray.set(at.x.v,at.y.v,at.z.v).multiplyScalar(s.cut?0:.35).add(spot)
     free(trial.copy(ray),1.4,.35)
-    for(const c of ['x','y','z']){
+    for(const c of AXES){
       const push=trial[c]-ray[c]
       s.cut?shove[c].set(push):shove[c].to(push,.25,dt)
       spot[c]+=shove[c].x
     }
     free(trial.copy(spot),0,0)
-    for(const c of ['x','y','z']){
+    for(const c of AXES){
       s.cut?slip[c].set(trial[c]-spot[c]):slip[c].to(trial[c]-spot[c],.1,dt)
       camera.position[c]=spot[c]+slip[c].x
     }
@@ -779,7 +810,7 @@ export function director({canvas}){
       if(shot)handle(dt,playing)
       run(dt)
       shot.age+=dt
-      if(shot.kind==='chase'&&hands?.sight)ride(shot,hands)
+      if(shot.kind==='chase'&&hands?.sight)ride(shot,hands,dt)
       else{
         film(dt,hands)
         // A heavy crane leans a little into its way.
@@ -795,6 +826,10 @@ export function director({canvas}){
     camera.rotation.set(pitch.x+felt.pitch*wide,yaw.x+PI+felt.yaw*wide,tilt+felt.roll*wide)
     camera.position.x+=felt.x;camera.position.y=max(.8,camera.position.y+felt.y);camera.position.z+=felt.z
   }
+  function fits(need){
+    for(const n of SPANS)if(n>=need)return n
+    return SPANS.at(-1)
+  }
   // Somebody else has the camera: an entrance, a crew break or a finishing blow.
   function visit({at:eye,to,fov=40,focus:near,span:size}){
     const put=(v,p)=>Array.isArray(p)?v.fromArray(p):v.copy(p)
@@ -802,18 +837,20 @@ export function director({canvas}){
     put(camera.position,eye);put(ray,to).sub(camera.position)
     yaw.set(atan2(ray.x,ray.z));pitch.set(atan2(ray.y,hypot(ray.x,ray.z)));lens.set(half(fov))
     if(near)put(focus,near);else put(focus,to)
-    focus.setY(0);span=size??[34,48,66].find(n=>n>=ray.length()*.8)??88
+    focus.setY(0);span=size??fits(ray.length()*.8)
   }
   // Which part of the floor needs sharp shadows. It moves in steps, so that the shadows do not crawl.
+  const pair=[]
   function shade(s){
-    const actors=s.kind==='sweep'?living():s.kind==='chase'&&s.other?[s.main,s.other]:s.cast.map(c=>c.t)
+    let actors=pair
+    if(s.kind==='chase'){pair[0]=s.main;pair[1]=s.other??s.main}
+    else actors=s.shown??=s.kind==='sweep'?living():s.cast.map(c=>c.t)
     centre.set(0,0,0)
     for(const t of actors)centre.add(t.at)
     centre.divideScalar(actors.length).setY(0)
-    let need=0
-    for(const t of actors)need=max(need,flat(t,{at:centre})+t.h*1.3+4)
-    need=max(need,min(60,hypot(camera.position.x-centre.x,camera.position.z-centre.z)*.8))
-    const size=[34,48,66,88].find(n=>n>=need)??88
+    let need=min(60,hypot(camera.position.x-centre.x,camera.position.z-centre.z)*.8)
+    for(const t of actors)need=max(need,hypot(t.at.x-centre.x,t.at.z-centre.z)+t.h*1.3+4)
+    const size=fits(need)
     if(size>span||size<span*.6)span=size
     if(hypot(centre.x-focus.x,centre.z-focus.z)>5)focus.set(round(centre.x/4)*4,0,round(centre.z/4)*4)
   }
@@ -847,11 +884,18 @@ export function director({canvas}){
       if(!calm.matches)JOLTS[e.type]?.(e)
       if(e.type==='down')knockout(e)
       // Both mechs are in their corners from one moment to the next.
-      if(e.type==='phase'&&e.phase==='break')shot=null
+      if(e.type==='phase'){
+        if(e.phase==='break')shot=null
+        else if(flying())followed=null
+      }
     },
+    get followed(){return followed},
+    // Null lets the director choose. While the player fights, the view stays with the player.
     follow(id){
-      followed=id!==null&&tracks[id]?.f.alive?id:null
-      if(match?.phase==='fight'||match?.phase==='overtime')if(!(tracks[match.player]?.f.alive))next()
+      if(!match||flying())return
+      followed=tracks[id]?.f.alive?id:null
+      if(match.phase==='fight'||match.phase==='overtime')next()
+      else if(match.phase==='over'&&followed!==null&&shot?.main!==tracks[followed])finale()
     }
   }
 }

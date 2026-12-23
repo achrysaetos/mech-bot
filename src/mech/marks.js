@@ -14,6 +14,8 @@ export const TINTS={white:[.6,.58,.53],black:[.018,.018,.02],yellow:[.56,.33,.03
 const TINT=Object.keys(TINTS)
 // Marks on a part with one square metre of plate in sight. Large parts get more, but not in proportion.
 const RATE=.6
+// Paint in which numbers, stripes and signs are modelled on the armour.
+const SIGNS=['ivory','white','amber','signal']
 const PAINTED=['light','armor','mid','white','ivory','amber','enamel','paint']
 const {abs,min,max,hypot,round,floor,sqrt}=Math
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
@@ -37,6 +39,17 @@ const KINDS=[
   [[...pick('tally-',4),...pick('chalk-',4)],.55,3,'white','white'],
   [pick('hand-',6),.8,1.2,'white','white']
 ]
+// The emblem: the longer side of the largest and the smallest in metres, how many of its 35 points may lie under a
+// fitting, and points to try on a plate. Each mech wears it on a shoulder. These spots were picked by eye, on
+// the fight version and on the full one, so a little more may lie on top. If the armour there is redrawn and hides the
+// emblem, it looks for another plate by itself.
+const EMBLEM={size:1.3,least:.2,under:7,tries:80,on:{
+  kestrel:{part:'pauldron.R',at:[-3.54,8.83,-1.04],facing:[-1,0,0],size:.69},
+  thunderhead:{part:'pauldron.R',at:[-4.16,8.66,-.3],facing:[-.76,.65,0],size:.48},
+  broadside:{part:'pauldron.R',at:[-4.38,9.4,-1.38],facing:[-.88,0,-.47],size:.36},
+  longreach:{part:'pauldron.R',at:[-2.25,10.39,-.51],facing:[.62,.78,0],size:.41},
+  stiletto:{part:'pauldron.R',at:[-2.83,8.96,.62],facing:[-1,0,0],size:.53}
+}}
 const hash=(...list)=>{let h=2166136261;for(const n of list)for(const c of String(n))h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>13;h=Math.imul(h,1540483477);return (h^h>>>15)>>>0}
 const dice=seed=>()=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}
 
@@ -149,16 +162,18 @@ function choose(mech,meshes){
   // Where black letters show better than white ones.
   const light=({mat})=>{const c=new Color(mech.finishes[mat][0]);return c.r*.21+c.g*.72+c.b*.07>.157}
   const pieces=meshes.flatMap(({geometry,pieces})=>pieces.map(piece=>({geometry,piece})))
-  const free=(f,x,y,w,h,part)=>{
-    const at=world(f,x,y),r=hypot(w,h)/2
-    if(taken.some(t=>t.part===part&&hypot(...sub(t.at,at))<t.r+r+.12))return false
+  // `under` is how many of the 35 points of a mark may lie under something. Returns how many do, or null if that is too many.
+  const covered=(f,x,y,w,h,part,under=0)=>{
+    const at=world(f,x,y),r=hypot(w,h)/2;let n=0
+    if(taken.some(t=>t.part===part&&hypot(...sub(t.at,at))<t.r+r+.12))return null
     // Painted figures that are part of the model stand out by a centimetre or two, and have holes.
     for(let i=0;i<(w?7:1);i++)for(let j=0;j<(h?5:1);j++){
       const a=x+w*(i/6-.5),b=y+h*(j/4-.5)
-      if(hidden(world(f,a,b,lift(f,a,b)+.001),f.n,.45,gun(part)))return false
+      if(hidden(world(f,a,b,lift(f,a,b)+.001),f.n,.45,gun(part))&&++n>under)return null
     }
-    return true
+    return n
   }
+  const free=(...at)=>covered(...at)===0
   // A random point on the plate.
   const inside=g=>{
     const t=g.flat[floor(random()*g.flat.length)],[a,b]=[random(),random()],[c,d]=a+b>1?[1-a,1-b]:[a,b]
@@ -168,8 +183,8 @@ function choose(mech,meshes){
     const [,,,sw,sh]=sheet[name],h=w*sh/sw
     marks.push({f,piece,name,x,y,w,h,tint});taken.push({part:piece.part,at:world(f,x,y),r:hypot(w,h)/2})
   }
-  for(const want of plan.place){
-    if(!sheet[want.mark])throw Error(mech.id+' wants an unknown mark '+want.mark)
+  // The plate of a part that lies nearest to a point.
+  const nearest=(want,turn)=>{
     const facing=want.facing&&unit(want.facing)
     let best=null
     for(const {geometry,piece} of pieces){
@@ -177,10 +192,15 @@ function choose(mech,meshes){
       for(const f of facets(geometry,piece)){
         const gap=abs(dot(f.n,want.at)-f.d)
         if(gap>.6||facing&&dot(facing,f.n)<.8||f.area<.02)continue
-        const g=framed(f,want.turn),q=[dot(want.at,g.u),dot(want.at,g.v)]
+        const g=framed(f,turn),q=[dot(want.at,g.u),dot(want.at,g.v)]
         if((!best||gap<best.gap)&&lift(g,...q)!==null)best={gap,g,q,piece}
       }
     }
+    return best
+  }
+  for(const want of plan.place){
+    if(!sheet[want.mark])throw Error(mech.id+' wants an unknown mark '+want.mark)
+    const best=nearest(want,want.turn)
     if(!best)throw Error(`${mech.id} has no flat plate near [${want.at}] on ${want.part} for the mark ${want.mark}`)
     put(best.g,best.piece,want.mark,...best.q,want.size??.6,want.tint??(light(best.piece)?'black':'white'))
   }
@@ -211,15 +231,41 @@ function choose(mech,meshes){
     }
     return best
   }
-  // The emblem goes on the upright plate that has the most room for it.
-  if(sheet[plan.emblem]){
-    let best=null
-    for(const {part,plates,lots} of parts)if(!gun(part))for(const {f,piece} of plates)if(f.area>.2&&abs(f.n[1])<.8){
-      random=lots
-      const g=framed(f),at=spot(g,piece,1.3,1.3,40,.25)
-      if(at&&(!best||at.k>best.at.k))best={g,piece,at}
+  // The emblem goes on its spot, or else on the upright plate where most of it can be seen. It is painted on the bare
+  // plate, so a few bolts, latches or the end of a vent may sit on top of it.
+  if(sheet[plan.emblem]&&!plan.place.some(m=>m.mark===plan.emblem)){
+    const [,,,sw,sh]=sheet[plan.emblem],wide=sw/max(sw,sh),tall=sh/max(sw,sh)
+    // The modelled numbers and signs on a plate, as [left, bottom, right, top]. The emblem stays clear of them.
+    const signs=(g,piece)=>g.signs??=pieces.filter(p=>p.piece!==piece&&p.piece.part===piece.part&&SIGNS.includes(p.piece.mat)).map(({geometry,piece:{vertices:[from,count]}})=>{
+      const p=geometry.attributes.position.array,box=[Infinity,Infinity,-Infinity,-Infinity];let near=Infinity
+      for(let i=from;i<from+count;i++){
+        const q=[p[i*3],p[i*3+1],p[i*3+2]],x=dot(q,g.u),y=dot(q,g.v)
+        near=min(near,abs(dot(q,g.n)-g.d));box[0]=min(box[0],x);box[1]=min(box[1],y);box[2]=max(box[2],x);box[3]=max(box[3],y)
+      }
+      return near<.12?box:null
+    }).filter(Boolean)
+    // How well it shows there: its longer side in metres, less what fittings hide. 0 if it can't be there.
+    const shows=(g,piece,x,y,size,most=EMBLEM.under)=>{
+      const w=size*wide,h=size*tall,part=piece.part
+      if(!fits(g,x,y,w+.05,h+.05)||hidden(world(g,x,y,.45),g.n,8,null))return 0
+      if(signs(g,piece).some(([a,b,c,d])=>x+w/2+.03>a&&x-w/2-.03<c&&y+h/2+.03>b&&y-h/2-.03<d))return 0
+      const under=covered(g,x,y,w,h,part,most)
+      return under===null?0:size*(1-under/35*2)
     }
-    if(best)put(best.g,best.piece,plan.emblem,best.at.x,best.at.y,1.3*best.at.k,plan.tint??(light(best.piece)?'black':'white'))
+    const wish=EMBLEM.on[mech.id],there=wish&&nearest(wish);let best=null
+    if(there&&shows(there.g,there.piece,...there.q,wish.size,12))best={g:there.g,piece:there.piece,x:there.q[0],y:there.q[1],size:wish.size}
+    else for(const {part,plates,lots} of parts)if(!gun(part))for(const {f,piece} of plates)if(f.area>.1&&abs(f.n[1])<.8){
+      random=lots
+      const g=framed(f),room=min((g.hi[0]-g.lo[0]-.05)/wide,(g.hi[1]-g.lo[1]-.05)/tall)
+      for(let n=0;n<EMBLEM.tries;n++){
+        const [x,y]=inside(g)
+        for(let size=EMBLEM.size;size>EMBLEM.least&&size>(best?.score??0);size*=.88){
+          const score=size>room?0:shows(g,piece,x,y,size)
+          if(score>(best?.score??0))best={g,piece,x,y,size,score}
+        }
+      }
+    }
+    if(best)put(best.g,best.piece,plan.emblem,best.x,best.y,best.size*wide,plan.tint??(light(best.piece)?'black':'white'))
   }
   for(const {part,plates,lots,area} of parts){
     let left=round(RATE*area**.7*plan.amount)
@@ -237,49 +283,64 @@ function choose(mech,meshes){
 
 // ---- Cutting ----
 // Cuts the triangles under the marks and returns new geometry in the same order of pieces. Every attribute runs straight
-// across a triangle, so the new corners take their values from the old ones.
+// across a triangle, so the new corners take their values from the old ones. Each piece keeps its corners together, with
+// the new ones behind the old, and most pieces are copied as they are.
 function cutting(geometry,pieces,marks){
-  const old=geometry.attributes,names=Object.keys(old),ids=geometry.index.array,out=Object.fromEntries(names.map(n=>[n,[]])),mark=[],index=[]
-  const copy=i=>{for(const n of names){const {array,itemSize:s}=old[n];for(let k=0;k<s;k++)out[n].push(array[i*s+k])}mark.push(0,0,0,0);return mark.length/4-1}
-  const blend=(corners,[a,b,c],m,uv)=>{
-    for(const n of names){
-      const {array,itemSize:s}=old[n],whole=n==='skinIndex'||n==='skinWeight',plain=array instanceof Float32Array
-      for(let k=0;k<s;k++){const [x,y,z]=corners.map(i=>array[i*s+k]);const v=whole?x:x*a+y*b+z*c;out[n].push(plain?v:round(v))}
-    }
-    mark.push(...uv);return mark.length/4-1
-  }
+  const old=geometry.attributes,names=Object.keys(old),ids=geometry.index.array,work=new Map()
   for(const piece of pieces){
-    const mine=marks.filter(m=>m.piece===piece),[from,count]=piece.indices,start=[mark.length/4,index.length],moved=new Map()
-    const keep=i=>{let j=moved.get(i);if(j===undefined)moved.set(i,j=copy(i));return j}
+    const mine=marks.filter(m=>m.piece===piece),[from,count]=piece.indices,p=old.position.array
+    if(!mine.length)continue
+    // `more` holds [three old corners, shares, mark], and `index` counts the old corners as they were and new ones from -1 down.
+    const more=[],index=[],add=(corners,q,uv)=>{more.push([corners,q,uv]);return -more.length}
     for(let i=from;i<from+count;i+=3){
-      const corners=[ids[i],ids[i+1],ids[i+2]],p=old.position.array,at=corners.map(c=>[p[c*3],p[c*3+1],p[c*3+2]])
-      // Polygons of this triangle that carry no mark yet, with corners as shares of the three old ones.
-      let bare=[[[1,0,0],[0,1,0],[0,0,1]]],touched=false
+      const corners=[ids[i],ids[i+1],ids[i+2]]
+      let at,bare
       for(const m of mine){
         if(!m.f.from.has(i))continue
+        at??=corners.map(c=>[p[c*3],p[c*3+1],p[c*3+2]])
         const X=at.map(q=>dot(q,m.f.u)-m.x),Y=at.map(q=>dot(q,m.f.v)-m.y),w=m.w/2,h=m.h/2
         if(min(...X)>w||max(...X)<-w||min(...Y)>h||max(...Y)<-h)continue
         const planes=[q=>w-dot(q,X),q=>w+dot(q,X),q=>h-dot(q,Y),q=>h+dot(q,Y)],rest=[]
-        for(let poly of bare){
-          const whole=poly
+        // Polygons of this triangle that carry no mark yet, with corners as shares of the three old ones.
+        for(const whole of bare||[[[1,0,0],[0,1,0],[0,0,1]]]){
+          let poly=whole
           for(const plane of planes)if((poly=clip(poly,plane)).length<3)break
           if(poly.length<3){rest.push(whole);continue}
-          touched=true;rest.push(...around(whole,poly,q=>[dot(q,X),dot(q,Y)]))
+          rest.push(...around(whole,poly,q=>[dot(q,X),dot(q,Y)]))
           const [channel,sx,sy,sw,sh]=sheet[m.name],tint=(TINT.indexOf(m.tint)+1)/8*65535
-          const list=poly.map(q=>blend(corners,q,m,[(sx+sw*(dot(q,X)+w)/(2*w))/1024*65535,(1-(sy+sh*(1-(dot(q,Y)+h)/(2*h)))/1024)*65535,tint,channel/3*65535].map(round)))
+          const list=poly.map(q=>add(corners,q,[(sx+sw*(dot(q,X)+w)/(2*w))/1024*65535,(1-(sy+sh*(1-(dot(q,Y)+h)/(2*h)))/1024)*65535,tint,channel/3*65535]))
           for(let k=2;k<list.length;k++)index.push(list[0],list[k-1],list[k])
         }
         bare=rest
       }
-      if(!touched){index.push(...corners.map(keep));continue}
-      for(const poly of bare){const list=poly.map(q=>q.includes(1)?keep(corners[q.indexOf(1)]):blend(corners,q,null,[0,0,0,0]));for(let k=2;k<list.length;k++)index.push(list[0],list[k-1],list[k])}
+      if(!bare){index.push(...corners);continue}
+      for(const poly of bare){const list=poly.map(q=>q.includes(1)?corners[q.indexOf(1)]:add(corners,q,null));for(let k=2;k<list.length;k++)index.push(list[0],list[k-1],list[k])}
     }
-    piece.vertices=[start[0],mark.length/4-start[0]];piece.indices=[start[1],index.length-start[1]]
+    work.set(piece,{more,index})
   }
-  const g=new BufferGeometry()
-  for(const n of names){const a=old[n];g.setAttribute(n,new BufferAttribute(a.array.constructor.from(out[n]),a.itemSize,a.normalized))}
-  g.setAttribute('mark',new BufferAttribute(Uint16Array.from(mark),4,true))
-  g.setIndex(index)
+  let vertices=old.position.count,triangles=ids.length
+  for(const [{indices:[,count]},{more,index}] of work){vertices+=more.length;triangles+=index.length-count}
+  const g=new BufferGeometry(),mark=new Uint16Array(vertices*4),index=new Uint32Array(triangles)
+  const out=names.map(n=>{const {array,itemSize:size,normalized}=old[n],a=new array.constructor(vertices*size);g.setAttribute(n,new BufferAttribute(a,size,normalized));return {n,array,size,a}})
+  let v=0,t=0
+  for(const piece of pieces){
+    const [from,count]=piece.vertices,[first,length]=piece.indices,shift=v-from,done=work.get(piece)
+    for(const {array,size,a} of out)a.set(array.subarray(from*size,(from+count)*size),v*size)
+    piece.vertices=[v,count+(done?done.more.length:0)];piece.indices=[t,done?done.index.length:length]
+    v+=count
+    if(!done){for(let i=0;i<length;i++)index[t++]=ids[first+i]+shift;continue}
+    for(const i of done.index)index[t++]=i<0?v-1-i:i+shift
+    for(const [corners,[x,y,z],uv] of done.more){
+      for(const {n,array,size,a} of out)for(let k=0;k<size;k++){
+        const [p,q,r]=corners.map(c=>array[c*size+k]),value=n.startsWith('skin')?p:p*x+q*y+r*z
+        a[v*size+k]=array instanceof Float32Array?value:round(value)
+      }
+      if(uv)mark.set(uv.map(round),v*4)
+      v++
+    }
+  }
+  g.setAttribute('mark',new BufferAttribute(mark,4,true))
+  g.setIndex(new BufferAttribute(index,1))
   if(geometry.boundingBox)g.computeBoundingBox()
   if(geometry.boundingSphere)g.computeBoundingSphere()
   return g
@@ -344,7 +405,7 @@ export const markFillGLSL='vMark=mark;\n'
 export const markGLSL=`
 varying vec4 vMark;
 void marked(vec4 m,inout vec3 albedo,inout float roughness){
-  vec2 dx=dFdx(m.xy),dy=dFdy(m.xy);
+  vec2 dx=dFdx(m.xy)*finer,dy=dFdy(m.xy)*finer;
   if(m.z<.06)return;
   vec4 s=textureGrad(scanMap,vec3(m.xy,MARKS),dx,dy);
   float k=floor(m.w*3.+.5),d=k<.5?s.r:k<1.5?s.g:k<2.5?s.b:s.a;

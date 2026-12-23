@@ -3,9 +3,10 @@ import {DepthTexture, HalfFloatType, LinearFilter, Matrix3, Matrix4, NearestFilt
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {AIR, DECAL, FAR, MIST, SOLID, VEIL, WARP} from './layers.js'
 import {Haze} from './haze.js'
-import {Lens} from './lens.js'
+import {Lens, NEUTRAL} from './lens.js'
 import {Lights} from './lights.js'
 import {rig} from './lit.js'
+import {scans} from './scans.js'
 import {Mist} from './mist.js'
 import {Occlusion} from './occlusion.js'
 import {Prepass} from './prepass.js'
@@ -16,17 +17,19 @@ import {sky} from './sky.js'
 import {Survey} from './survey.js'
 import {world, blank} from './world.js'
 
-const SHUTTER=1/80
+// How long the shutter is open: for lights that streak, and for solids, which stay nearly sharp.
+const SHUTTER=1/80,SMEAR=1/200
 const {ceil,min,max}=Math
 export class Frame{
   constructor(r,scene,place){
     this.r=r;this.scene=scene;this.place=place
-    // scale: share of the screen's width that solids are drawn at. detail: 0 leaves out what only close views show.
-    this.quality={scale:.7,taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.4,shadowSize:2048,shadeTaps:10,motionBlur:true,bloomLevels:6,detail:1}
+    // pixels: the most that the smoothed picture gets. The last step enlarges it to the canvas. scale: share of its width
+    // that solids are drawn at. detail: 0 leaves out what only close views show.
+    this.quality={pixels:2.2e6,scale:.67,taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.4,shadowSize:2048,shadeTaps:10,motionBlur:true,bloomLevels:6,detail:1}
     this.lights=new Lights();this.shadows=new Shadows(r,scene);this.prepass=new Prepass();this.occlusion=new Occlusion()
     this.haze=new Haze();this.mist=new Mist();this.resolve=new Resolve();this.probe=new Probe(r);this.sky=sky();this.sky.visible=false;scene.add(this.sky)
     this.toView=new Matrix3();this.eyeTurn=new Matrix3()
-    this.lens=new Lens({wasView:{value:this.prepass.was},eyeTurn:{value:this.eyeTurn}})
+    this.lens=new Lens()
     this.resolve.uniforms.wasView.value=this.prepass.was;this.resolve.uniforms.eyeTurn.value=this.eyeTurn
     this.survey=new Survey({glow:(at,color,power,reach)=>this.lights.glow(at,color,power,reach),prepass:this.prepass})
     const room=new RoomEnvironment(),maker=new PMREMGenerator(r)
@@ -58,7 +61,7 @@ export class Frame{
   }
   draw(camera,{live,cutout,theme,channel,over,shadow,occlusion,bloom,plain,lapse,pace=1}){
     const {r,scene,quality:q,lights,place,prepass,resolve,lens}=this,{autoClear}=r,was={auto:scene.matrixWorldAutoUpdate,over:scene.overrideMaterial,back:scene.background,fog:scene.fog,mask:camera.layers.mask}
-    const W=r.domElement.width,H=r.domElement.height,scale=live&&q.taa?q.scale:1,w=ceil(W*scale),h=ceil(H*scale)
+    const full=live&&q.taa,{width,height}=r.domElement,fit=full?min(1,Math.sqrt(q.pixels/(width*height))):1,W=ceil(width*fit),H=ceil(height*fit),scale=full?q.scale:1,w=ceil(W*scale),h=ceil(H*scale)
     const now=performance.now()/1000,gone=min(.1,max(0,now-this.last)),dt=lapse??gone;this.last=now;this.time+=gone
     scene.updateMatrixWorld();if(!camera.parent)camera.updateMatrixWorld();scene.matrixWorldAutoUpdate=false
     scene.fog=null;scene.overrideMaterial=null
@@ -67,7 +70,7 @@ export class Frame{
       world.shutter.value=SHUTTER*pace
       this.survey.run(scene);this.survey.pose();lights.place=place;lights.weather=this.weather;lights.update(camera,dt)
       const outdoors=place.sky.dome!==false;this.dome(place,outdoors)
-      rig.channel.value=channel;rig.shadeTaps.value=live?q.shadeTaps:24
+      scans.finer.value=scale;rig.channel.value=channel;rig.shadeTaps.value=live?q.shadeTaps:24
       this.shadows.update(shadow&&!channel?q.shadowSize:0,this.survey.still)
       this.photograph(outdoors)
       // Where the eye is now, and where it was. A jump of the camera starts the picture afresh.
@@ -99,9 +102,9 @@ export class Frame{
       if(live){
         this.haze.run(r,ceil(w*q.shaftScale),ceil(h*q.shaftScale),hdr,this.eyeTurn,q.shafts)
         const lay=layer=>{layers.set(layer);r.autoClear=false;r.setRenderTarget(hdr);r.render(scene,camera);r.autoClear=autoClear}
-        if(this.survey.veils)lay(VEIL)
         if(this.survey.mists)this.mist.run(r,scene,camera,hdr)
-        if(q.taa)resolve.remember(r,hdr)
+        if(this.survey.veils)lay(VEIL)
+        if(q.taa)resolve.remember(r,hdr,prepass.before)
         lay(AIR)
       }
       P.copy(straight);back.copy(P).invert()
@@ -109,16 +112,17 @@ export class Frame{
       if(live&&q.taa)result=resolve.run(r,hdr,W,H)
       if(live){
         const warps=this.warps(camera,w,h)
-        if(q.taa||q.motionBlur||warps)result=lens.blur(r,result,W,H,q.motionBlur&&gone>0?min(1.2,SHUTTER/max(gone,1/120)):0,warps,q.taa?resolve:null)
+        if(q.taa||q.motionBlur||warps)result=lens.blur(r,result,W,H,q.motionBlur&&gone>0?SMEAR/max(gone,1/120):0,warps,q.taa?resolve:null)
         this.final=result
       }
       if(bloom>0)lens.bloom(r,result,W,H,live?q.bloomLevels:5)
       const u=lens.film.uniforms
       if(live&&lens.levels.length)u.meter.value=lens.expose(r,lens.levels[lens.levels.length-1],gone).texture
-      u.now.value=result.texture;u.outSize.value=[W,H];u.bloom.value=bloom*(live?.17:.12);u.adapt.value=live?place.adapt??.35:0;u.exposure.value=(place.exposure??1)*1.0
-      u.grain.value=live?.018:0;u.sharpen.value=live&&q.taa?.55:0;u.vignette.value=live?.42:0;u.plain.value=plain?1:0;u.cutout.value=cutout?1:0
+      u.now.value=result.texture;u.bloom.value=bloom*(live?.17:.12);u.adapt.value=live?place.adapt??.35:0;u.exposure.value=place.exposure??1
+      const grade=live&&place.grade||NEUTRAL;for(const k in NEUTRAL)u[k].value=grade[k]??NEUTRAL[k]
+      u.vignette.value=live?.42:0;u.plain.value=plain?1:0;u.cutout.value=cutout?1:0
       u.backdrop.value=live?0:1;u.theme.value=theme;u.aspect.value=W/H
-      lens.film.run(r,null)
+      if(full)lens.finish(r,W,H);else lens.film.run(r,null)
       prepass.was.copy(prepass.now);this.survey.leave()
       return seen
     }finally{

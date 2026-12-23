@@ -19,8 +19,8 @@ export const MODELS={
 // linear. Mustard, rust and pink are the warheads that show in the tubes of Broadside, Thunderhead and Stiletto.
 const SKINS=Object.fromEntries(Object.entries({
   olive:[0x44472f,0,.58],drab:[0x57573f,0,.56],grey:[0x7f8482,0,.5],slate:[0x484d50,0,.48],black:[0x17181a,0,.44],
-  yellow:[0x8d7233,0,.56],brown:[0x3f2d21,0,.58],white:[0xb0afa5,0,.6],ivory:[0xa89e85,0,.6],mustard:[0x73551d,0,.46],rust:[0x5b2011,0,.46],stone:[0x8b8778,0,.55],oxide:[0x6f2a1d,0,.52],pink:[0x8e1a55,0,.42],
-  steel:[0xa09f9b,1,.33],dark:[0x5b5c60,1,.4],tungsten:[0x84838a,1,.28],alloy:[0xb9bbbd,1,.42],copper:[0x9c6a50,1,.38],scored:[0x9c6a50,1,.38,44],brass:[0x9e8450,1,.36],
+  yellow:[0x8d7233,0,.56],brown:[0x3f2d21,0,.58],white:[0xb0afa5,0,.6],ivory:[0xa89e85,0,.6],mustard:[0x73551d,0,.46],rust:[0x5b2011,0,.46],stone:[0x8b8778,0,.55],oxide:[0x93361f,.12,.5],cream:[0xb9b3a2,.08,.62],pink:[0x8e1a55,0,.42],
+  steel:[0xa09f9b,1,.33],dark:[0x5b5c60,1,.4],tungsten:[0x84838a,1,.28],alloy:[0xb9bbbd,1,.42],copper:[0x9c6a50,1,.38],scored:[0x9c6a50,1,.38,44],brass:[0x9e8450,1,.36],bronze:[0xa27a35,.9,.3],
   graphite:[0x232325,0,.7],plastic:[0x3b3d3f,0,.78],glass:[0x07090d,0,.07],lens:[0x3a4048,0,.1],nylon:[0x20211f,0,.5],gap:[0x0b0b0c,0,.9],ember:[0x5b2414,0,.9]
 }).map(([k,[hex,metal,rough,grooves=0]])=>[k,[...new Color(hex).toArray(),metal,rough,grooves]]))
 const BARE=[...SKINS.steel.slice(0,3),SKINS.steel[4]],SOOT=[.012,.011,.01,.92]
@@ -248,8 +248,8 @@ const FORMS={
   siege(){
     const m=new Model('siege',{soot:[1.1,-.1,.85],girth:.43}),n=40,R=.42
     m.add(turn([[.2,0,'gap'],[.2,.06,'graphite',.4],[.12,.07,'graphite',.7],[.02,.142,'steel'],[0,.152,'steel'],[0,.165,'dark'],[.16,.1,'dark',.5],[.16,.36,'stone'],[.22,R,'stone'],
-      ...seam(1.02,R,'stone',.008),...seam(2.04,R,'stone',.008),[2.41,R,'stone*'],[2.42,.41,'steel'],[2.43,.436,'steel*'],[2.505,.436,'steel'],[2.51,.43,'oxide'],[2.645,.43,'ivory'],[2.695,.43,'oxide'],[2.725,.43,'yellow'],[2.775,.43,'oxide'],
-      [2.94,.415,'oxide'],[3.12,.37,'oxide'],[3.27,.3,'oxide'],[3.4,.2,'oxide*'],[3.42,.135,'steel'],[3.48,.135,'steel'],[3.51,.085,'steel'],[3.57,.085,'steel'],[3.6,.055,'dark'],[3.6,0,'dark']],{n}))
+      ...seam(1.02,R,'stone',.008),...seam(2.04,R,'stone',.008),[2.41,R,'stone*'],[2.42,.41,'steel'],[2.43,.436,'steel*'],[2.505,.436,'steel'],[2.51,.43,'oxide'],[2.645,.43,'cream'],[2.695,.43,'oxide'],[2.725,.43,'yellow'],[2.775,.43,'oxide'],
+      [2.94,.415,'oxide'],[3.16,.3513,'cream'],[3.22,.3233,'oxide'],[3.27,.3,'oxide'],[3.4,.2,'oxide*'],[3.42,.135,'bronze'],[3.48,.135,'bronze'],[3.51,.085,'bronze'],[3.57,.085,'bronze'],[3.6,.055,'bronze'],[3.6,0,'bronze']],{n}))
     m.add(times(8,i=>turned(turn([[.16,0,'gap'],[.16,.03,'graphite',.4],[.12,.032,'graphite',.7],[.045,.062,'steel'],[.04,.066,'steel'],[.04,.072,i%2?'dark':'steel'],[.162,.05,'dark']],{n:10}),0,.27*cos(i*PI/4),.27*sin(i*PI/4))))
     m.add(around(4,[...fin([[.405,.24,.95,.05,.45],[.47,.235,.92,.04,.9],[.77,.2,.64,.028],[.785,.24,.62,.022]],{skin:'steel',bevel:.03,tip:.008}),...rail(R,.26,.9,.11,.016,'dark')],PI/4),30)
     m.add(times(12,i=>stud(R,1.08,.014,'dark',{n,k:i*3+1})))

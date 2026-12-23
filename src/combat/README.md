@@ -27,7 +27,7 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `aim` | World point `[x,y,z]` to point every weapon at, or null |
 | `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire, up to 50 degrees off it, or fly straight |
 | `primary`, `secondary`, `special` | true while the trigger is held |
-| `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it |
+| `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it. A mech that was thrown out of it goes back in while this stays true |
 | `vent` | true for as long as the pilot wants the heat vents open |
 | `smoke` | true while the key is held. One canister goes for each new press |
 | `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
@@ -83,7 +83,7 @@ Kestrel deals about 55 damage a second to another Kestrel at 40 m with every tri
 
 ## Recoil
 
-Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next one adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
+Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next shot of that size adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. A shot that needs the stance can share a mount with a plain one on another trigger. Then they are one barrel: it fires one of them at a time and reloads after every shot, so a rifle can't break the stance that its own charged shot waits for. The big shot takes its stance and winds up while the barrel reloads. In the air and on thrusters nothing holds a mech. A kick within the limit pushes it 2.2 times as far, one above the limit as far as on its feet, and it never stumbles.
 
 A mech declares its stance in `brace`, see [Building a mech](../mechs/README.md#the-stance).
 
@@ -115,7 +115,7 @@ hit:[
 ]
 ```
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull reaches up to 1.1 m out past it. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
@@ -148,10 +148,10 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `beam` | `who, weapon, from, to`, and `heat` for one with `cut`: 0 to 1, how deep it has got |
 | `swap` | `who, weapon, stage, left, at, rack`: `drop`, `reach`, `lock`, `wake`, `ready`, or `cut` when it failed |
 | `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
-| `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
+| `spent`, `discard` | `who, weapon, at`: the last shot has left. The gun is thrown away, at the place `at` |
 | `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
-| `impact` | `who, weapon, at, splash, struck, normal, piece`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover or `'wall'` for the outer wall, and `material` is `concrete`, `steel` or `glass`. Both are missing on the floor |
+| `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one: `concrete`, `steel` or `glass` |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
@@ -172,6 +172,12 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `recoil` | `who, weapon, impulse, share, thrown, at`: a gun kicked its mech. `share` is the kick over what the mech can take right now, and `thrown` the metres it was thrown back, or 0 |
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
 | `bite` | `who, id, at`: a spade of leg `id` went into the floor |
+| `stagger` | `who, dir, power`: a push was more than the mech could take, and it catches itself with quick steps. `power` is the push over what it can take |
+| `fall` | `who, way, kind, final`: it goes down. `way` is `back`, `front`, `left` or `right`, `kind` is `knee` for one knee or `flat` for the whole body, and `final` is true when it will not get up |
+| `thud` | `who, part, at, speed, load, normal`: a part of a falling mech struck the floor or a wall. `load` is how hard, from 0 to 1. A fall has several, also late ones after `down` |
+| `rise` | `who, seconds`: it starts to get up from the ground, and needs this long |
+| `stood` | `who`: it is on its feet again |
+| `settled` | `who`: the wreck lies still |
 | `end` | `team`: the winner, or null for a draw |
 | `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, from, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
 | `restage` | `solids`: the ids of the cover of the next round |
@@ -189,16 +195,31 @@ A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun
 | `lock` | .5 | Feet planted. The claws shut at the end of it |
 | `wake` | 1 | The mech walks, the new gun cannot fire yet |
 
-Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. A stun, a shove away from the rack or a lost arm ends the swap, and the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty.
+Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. The mech brakes first, and the old gun falls once it is slower than 2 m/s. A stun by somebody else, a shove away from the rack or a lost arm ends the swap, and after the fall the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty, and never lies in a rack again. In a match the crew then sets the mech's own gun down beside it (`RETURN` in `src/arena/supply.js`), and hangs it back in an empty hand between rounds. A gun that was shot to pieces does not come back.
 
 - `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
 - `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
 - `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
 - `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
 - `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
-- `battle.rearm(f)` gives a mech its own gun back, whole.
+- `f.hand.own` is the gun that belongs to this mech, wherever it is. Two mechs of one kind each have theirs. `broken` is true once it is in pieces.
+- `battle.rearm(f)` gives a mech a new gun of its own, whole.
+- `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
 A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
+
+## Footing
+
+Every hit pushes: a share of its damage in kN·s, by the kind of shot, in [balance.js](balance.js). What a mech can take is `fighter.kick.now`, the same number that its own guns kick against. Pushes add up and fade within a second. They count for more against a mech that is boosting, in the air, open or nearly beaten.
+
+| Push over what it can take | What happens |
+| --- | --- |
+| under 1 | The body rocks where it was hit |
+| from 1 | One to three catch steps. It keeps firing, badly aimed, but cannot choose where it goes. Hit in the air, it stumbles when it lands |
+| from 1.75, or a leg shot through | Down on one knee for about 2.5 seconds. It cannot fire |
+| from 3.6, from 2.9 at speed, or from 2.2 in the air | Flat on the ground, then up again in the manner of the mech, 4 to 8 seconds in all |
+
+A mech that was down stands firmer for a while: 11 seconds after a knee, 26 after lying on the ground. `drive.staggered` and `drive.fallen` hold the seconds left, and `fighter.open` reports both. How it looks is the `reactions` layer in [../mech/reactions.js](../mech/reactions.js), and what differs from mech to mech is in [../mech/poise.js](../mech/poise.js).
 
 ## State
 

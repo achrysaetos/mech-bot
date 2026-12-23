@@ -18,7 +18,7 @@ const PLAY=new Set(['ready','fight','overtime','bell'])
 
 export function player({canvas,pause,resume}){
   const keys=new Set(),taps=new Map(),fingers=new Map(),buttons=pad({tap:code=>taps.set(code,ticks+TAP)})
-  let match=null,me=null,sight=null,enabled=false,resting=false,round=0,ticks=0,mouse=0,guard=true,zoom=1,arrow=0,slot='primary'
+  let match=null,me=null,sight=null,enabled=false,resting=false,again=false,taking=false,round=0,ticks=0,mouse=0,guard=true,zoom=1,arrow=0,slot='primary'
   // How the person points: a captured mouse, a free cursor or a finger.
   let mode='cursor',refused=false,freed=-1e9,cursor=[0,0],aspect=1
 
@@ -31,9 +31,10 @@ export function player({canvas,pause,resume}){
     const on=active()
     buttons.show(on&&mode==='touch')
     canvas.style.cursor=on&&mode!=='touch'?'none':''
-    if(on)return
+    if(on){if(again){again=false;taking=true;capture().finally(()=>taking=false)}return}
     release()
-    if(captured())document.exitPointerLock()
+    // A break needs the mouse for its buttons. The next round takes it back, which a page may do if it let go itself.
+    if(captured()){again=match.phase==='break';document.exitPointerLock()}
   }
   const down=code=>keys.has(code)||(taps.get(code)??0)>ticks||code.startsWith('Mouse')&&(mouse&+code.slice(5))>0||buttons.has(code)
   // The gun that the aim is worked out for: the strongest one on the trigger that was pulled last.
@@ -69,7 +70,7 @@ export function player({canvas,pause,resume}){
     if(match.phase==='bell')pull.primary=pull.secondary=pull.special=false
     const state={...sight.steer({forward,side}),aim:sight.aim.toArray(),target:sight.lock,guard,...pull}
     for(const name in KEYS)state[name]=down(KEYS[name])
-    if(ticks%4===0)buttons.draw(me,{offer:!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
+    if(ticks%4===0)buttons.draw(me,{offer:match.phase!=='bell'&&!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
     return state
   }
   let lastArrow=-99
@@ -120,7 +121,8 @@ export function player({canvas,pause,resume}){
     if(mouse)mouse=e.buttons
     if(!active())return
     if(captured())for(const m of e.getCoalescedEvents?.()??[e])sight.turn(-m.movementX*MOUSE/zoom,-m.movementY*MOUSE/zoom)
-    else if(e.target===canvas){if(mode==='touch')mode='cursor';point(e)}
+    // The browser also reports a move when something else goes away above the picture, as the screen of the break does.
+    else if(e.target===canvas&&!taking&&(e.movementX||e.movementY)){if(mode==='touch')mode='cursor';point(e)}
   })
   for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{
     if(e.pointerType==='mouse'){if(mouse)mouse=type==='pointercancel'?0:e.buttons}
@@ -176,7 +178,7 @@ export function player({canvas,pause,resume}){
     // The camera says how wide the picture is and how broad the mech, which decides where the eye goes.
     frame(ratio,wide){aspect=ratio;if(sight)sight.rig=rig(me.mech,ratio,wide)},
     reset(m){
-      match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;guard=true;slot='primary';release()
+      match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;guard=true;slot='primary';again=false;release()
       sight=me&&new Sight(m.battle,me,rig(me.mech,innerWidth/innerHeight))
       if(me){sight.begin();round=match.round;buttons.build(me)}
       if(matchMedia('(pointer:coarse)').matches)mode='touch'

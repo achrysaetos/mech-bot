@@ -28,6 +28,8 @@ export class Survey{
   }
   sort(o){
     if(!this.known.has(o))this.meet(o)
+    // Smoke or heat without a single piece in it needs no pass.
+    if(o.geometry.instanceCount===0)return
     const {mask}=o.layers
     if(mask===bit(WARP))this.warps=true
     if(mask===bit(MIST))this.mists=true

@@ -17,7 +17,7 @@ export function fire(u){
     // Tongues of flame: noise that rises faster the finer it is, and pulls itself into points.
     float tongue(float n){
       vec2 p=vec2(at.x*n,at.y);
-      float warp=texture2D(grit,vec2(p.x*.9+time*.02,p.y*.5-time*.34)).a-.5;
+      float warp=texture2D(grit,vec2(p.x*.875+time*.02,p.y*.5-time*.34)).a-.5;
       float slow=texture2D(grit,vec2(p.x+warp*.1+.013*time,p.y*.55-time*.3)).r;
       float fast=texture2D(grit,vec2(p.x*2.-warp*.12-.02*time,p.y*1.1-time*.62)).a;
       float fine=texture2D(grit,vec2(p.x*5.+warp*.2,p.y*2.3-time*1.15)).r;
@@ -38,8 +38,8 @@ export function fire(u){
       float soot=smoothstep(.36,.62,t+.1)*smoothstep(.18,.6,h)*(1.-smoothstep(.7,1.,h))*.42;
       // From outside, the near side of the ring stands between the camera and the fight.
       if(gl_FrontFacing){c*=.5;soot*=.35;}
-      float clear=clearness(where);
-      gl_FragColor=vec4((c*(1.-soot*.6)+soot*vec3(.05,.022,.012))*edge*clear,clamp(soot+body*fade*.25,0.,1.)*edge);
+      float shown=throughSmoke(where),clear=clearAir(where)*shown;
+      gl_FragColor=vec4((c*(1.-soot*.6)+soot*vec3(.05,.022,.012))*edge*clear,clamp(soot+body*fade*.25,0.,1.)*edge*shown);
     }`})
   const mesh=new T.Mesh(tube,m);mesh.frustumCulled=false;mesh.renderOrder=20
   return mesh

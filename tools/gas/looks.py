@@ -64,6 +64,8 @@ class Bake:
         return np.stack(out)
 # How long each look runs in seconds, and how much closer together its first pictures are. None: a loop.
 RUN=dict(blast=(2.2,1.8),jet=(1.3,2.1),puff=(2.6,1.35),flame=(1.3,None),plume=(2.4,1.5))
+# How long gas keeps coming out of the barrel, in seconds of the look.
+FLOW=.2
 def moments(name):
     life,early=RUN[name];i=np.arange(36)
     return life*i/36 if early is None else life*(i/35)**early
@@ -72,9 +74,17 @@ def blast(n,seed=5):
     s=Bake(n,seed,scale=.7);f,u=s.charge((.5,.43,.5),(0,0,0),1,34,.06,(.013,.036),(.4,3.4),.7)
     s.g.fuel[:]=f;s.g.heat[:]=f*1.1;s.g.push(*u);return s,moments('blast')
 def jet(n,seed=5):
-    """Muzzle blast along +x from a bore at x=.08: lumps of burning powder thrown out in a cone."""
-    s=Bake(n,seed,scale=.8,rise=.8,grow=5.2,burn=17.,black=1.7,cool=1.7,thin=.35,fray=1.2,swirl=(3.4,.25),fine=(4.6,.4),drag=(2.4,1.,12.),thick=70.,fastest=.008)
-    f,u=s.charge((.10,.5,.5),(1.5,0,0),.36,40,.10,(.010,.026),(3.,17.),.8)
+    """Muzzle blast along +x from a bore at x=.08: lumps of burning powder thrown out in a cone, and the
+    gas that keeps rushing out of the barrel behind them, so that the fire stays on the muzzle while it lasts."""
+    def source(s,dt):
+        t=s.g.time;left=1-t/FLOW
+        if left<=0:return
+        r=np.sqrt((s.y-.5)**2+(s.z-.5)**2);x=s.x-.075;wide=.021+.16*np.clip(x,0,.09)
+        c=np.clip((wide*(1+.35*s.rag)-r)*n/2.5+.5,0,1)*(x>0)*(x<.09)*min(1,left*2.5)
+        g=s.g;np.maximum(g.fuel,c*.75,out=g.fuel);np.maximum(g.heat,c*1.25,out=g.heat)
+        g.push(fx=c*(7.4*left**.6-.5*(g.u[1:]+g.u[:-1]))*min(1,dt*90))
+    s=Bake(n,seed,source=source,scale=.8,rise=.8,grow=4.2,burn=15.,black=1.5,cool=1.7,thin=.35,fray=1.2,swirl=(3.4,.25),fine=(4.6,.4),drag=(2.4,1.,12.),thick=70.,fastest=.006)
+    f,u=s.charge((.10,.5,.5),(1.5,0,0),.36,40,.10,(.010,.024),(2.,9.),.7)
     # The other half mirrors the first, or the whole jet would lean to one side.
     turn=lambda a,sign=1:sign*a[:,::-1,::-1]
     f=np.maximum(f,turn(f));u=[u[0]+turn(u[0]),u[1]+turn(u[1],-1),u[2]+turn(u[2],-1)]

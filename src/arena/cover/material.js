@@ -22,7 +22,7 @@ export function coverMaterial(marks){
   const [a,b,c]=CUBE,data=new Uint8Array(a*b*c*SLOTS).fill(255),blocks=new T.Data3DTexture(data,a,b,c*SLOTS)
   Object.assign(blocks,{format:T.RedFormat,type:T.UnsignedByteType,magFilter:T.LinearFilter,minFilter:T.LinearFilter,unpackAlignment:1,needsUpdate:true})
   const uniforms={...scans,blocks:{value:blocks},signs:{value:signs()},marks,power:{value:1},beat:{value:0}}
-  const m=new T.MeshStandardMaterial({roughness:1,metalness:1});m.userData.peep=true
+  const m=new T.MeshStandardMaterial({roughness:1,metalness:1});m.userData.peeps=true
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,uniforms,peep)
     s.vertexShader='attribute vec3 home;attribute vec4 cell,kind;attribute vec2 mark;varying vec3 vHome,vSide,vCell,vWorld;varying vec4 vKind;varying vec2 vMark;\n'+

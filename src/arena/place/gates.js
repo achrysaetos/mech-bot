@@ -76,14 +76,22 @@ export function tower(k){
   for(let i=0;i<10;i++)g.box('concrete',[(i-4.5)*5.9,51.5,-11.7],[.9,11,.8],{skip:'z- y-'})
   g.box('girder',[0,57.3,-23.6],[56,.7,25.6],{bevel:.12,skip:'y-'});g.rail('galvan',[[-27.6,57.6,-11.2],[27.6,57.6,-11.2]],{every:2.6})
   for(const x of [-22,-9,9,22]){g.box('iron',[x,50.6,-9.8],[1.2,.5,.8],{turn:[-.6,0,0]});g.box('lamp',[x,50.9,-10],[1,.08,.5],{turn:[-.6,0,0]})}
-  // The tunnel: ribs, lamps along the walls, a floor with rails and a dark end.
+  // The tunnel: ribs, lamps along the walls, a floor with rails, and two banks of floodlights before a
+  // bright wall at the end, so that a mech in the open door stands as a dark shape against them.
   const long=z1-z0,mid=-(z0+z1)/2+124,t=g.at([0,0,mid])
   t.face('dark',[[-w-1,0,-long/2],[-w-1,0,long/2],[-w-1,h+.4,long/2],[-w-1,h+.4,-long/2]]);t.face('dark',[[w+1,0,long/2],[w+1,0,-long/2],[w+1,h+.4,-long/2],[w+1,h+.4,long/2]])
-  t.face('dark',[[-w-1,h+.4,long/2],[w+1,h+.4,long/2],[w+1,h+.4,-long/2],[-w-1,h+.4,-long/2]]);t.face('gap',[[-w-1,0,-long/2],[w+1,0,-long/2],[w+1,h+.4,-long/2],[-w-1,h+.4,-long/2]])
+  t.face('dark',[[-w-1,h+.4,long/2],[w+1,h+.4,long/2],[w+1,h+.4,-long/2],[-w-1,h+.4,-long/2]]);t.face('dark',[[-w-1,0,-long/2],[w+1,0,-long/2],[w+1,h+.4,-long/2],[-w-1,h+.4,-long/2]])
+  const back=-long/2+.1
+  t.face('lit',[[-w-1,0,back],[w+1,0,back],[w+1,h+.4,back],[-w-1,h+.4,back]])
+  for(let y=3.6;y<h;y+=3.6)t.box('dark',[0,y,back+.06],[w*2+2,.14,.1],{skip:'z-'})
+  for(const s of [-1,1]){
+    t.girder('iron',[s*4.4,0,back+1],[s*4.4,h-.6,back+1],1.5,1.5,8,{chord:.2,brace:.1,up:[0,0,1]})
+    for(let i=0;i<6;i++)for(const x of [-1,1]){const l=t.at([s*4.4+x*.95,3+i*2.5,back+2],[.12,-s*.1,0]);l.box('iron',O,[1.5,1.5,.6],{bevel:.1});l.box('flood',[0,0,.33],[1.1,1.1,.05],{skip:'z-'})}
+  }
   t.face('concrete',[[-w-1,.02,long/2+.2],[w+1,.02,long/2+.2],[w+1,.02,-long/2],[-w-1,.02,-long/2]])
   for(let i=0;i<5;i++){
     const z=long/2-3-i*5
-    for(const s of [-1,1]){t.box('girder',[s*(w+.6),h/2,z],[.8,h+.8,1],{bevel:.06,skip:'y-'});t.box('lamp',[s*(w+.16),3.2,z],[.1,.8,.22]);t.box('lamp',[s*(w-1.2),h-.1,z-2.4],[.9,.12,.3])}
+    for(const s of [-1,1]){t.box('girder',[s*(w+.6),h/2,z],[.8,h+.8,1],{bevel:.06,skip:'y-'});t.box('lamp',[s*(w+.16),3.2,z],[.1,2.4,.3]);t.box('lamp',[s*(w-1.2),h-.1,z-2.4],[.9,.12,.3])}
     t.box('girder',[0,h-.1,z],[DOOR.wide+2,1,1],{bevel:.06})
   }
   for(const s of [-1,1])for(const y of [5,5.7,6.4])t.tube(y===5?'red':'galvan',[s*(w+.55),y,long/2],[s*(w+.55),y,-long/2],.2,6)

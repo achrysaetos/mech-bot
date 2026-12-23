@@ -354,7 +354,7 @@ export class Hull{
     }
   }
   // Something heavy met the ground or a wall: {part,at,speed,load,normal}.
-  crash(e){
+  thud(e){
     const at=V().fromArray(e.at),names=this.view.names.filter(n=>!this.view.loose.has(n)&&!this.view.hidden.has(n)&&(!e.part||n===e.part)),from=V()
     let best=null
     for(const n of names){const near=this.skin.closest(this.ids(n),this.into(n,at,from));if(near&&(!best||near.t<best.t))best={...near,part:n}}

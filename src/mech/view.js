@@ -1,7 +1,8 @@
-import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
+import {Bone, BufferGeometry, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
 import {dress} from './support.js'
 import {climate} from './worn.js'
+import './bones.js'
 import {controls, WIDE, ROWS} from '../damage/scars.js'
 
 const UP=new Vector3(0,1,0)
@@ -32,7 +33,7 @@ export class MechView{
       for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
-    const {geometry,stats,centres}=this.base=light(mech,detail)
+    const {geometry:shared,pieces,stats,centres}=this.base=light(mech,detail)
     this.stats=stats;this.centres=centres
     // One texel per bone: how charred it is, how brightly it flashes from a hit, how hot it is, and
     // the part it belongs to. The rows below hold wounds, see damage/scars.js.
@@ -43,6 +44,11 @@ export class MechView{
     Object.assign(material.userData,{wear:this.wear,weather:climate(mech),scars:controls()})
     this.materials=[material]
     this.nodes=this.names.map(name=>{const b=new Bone();b.name=name;return b})
+    // Mechs of one kind share the corners, but each draws its own stretch of the index, see trim().
+    const geometry=this.own=Object.assign(new BufferGeometry(),{index:shared.index,attributes:shared.attributes})
+    geometry.setDrawRange(0,shared.index.count)
+    this.starts={}
+    for(const {part,indices:[from]} of pieces)this.starts[part]??=from
     this.spares=Array.from({length:Math.min(SPARES,WIDE-this.names.length)},()=>new Bone())
     const bones=[...this.nodes,...this.spares],mesh=this.model=new SkinnedMesh(geometry,material)
     mesh.bind(new Skeleton(bones,bones.map(()=>new Matrix4())),new Matrix4())
@@ -75,8 +81,15 @@ export class MechView{
   hide(part,hidden=true){
     const node=this.node(part)
     this.hidden[hidden?'add':'delete'](part)
-    if(this.wear)node.scale.setScalar(hidden?0:1)
-    else node.visible=!hidden
+    if(!this.wear){node.visible=!hidden;return}
+    node.scale.setScalar(hidden?0:1);this.trim()
+  }
+  // A hidden part has no size, but its corners still take time in every pass. Skip what is hidden at the start
+  // of the index, where compact() puts the guns that the mech was not built with.
+  trim(){
+    const {geometry}=this.model,{start,count}=geometry.drawRange,end=start+count
+    const from=this.names.reduce((n,name)=>this.hidden.has(name)?n:Math.min(n,this.starts[name]),end)
+    geometry.setDrawRange(from,end-from)
   }
   // Break a part off. Its node moves to the parent of `root` and is yours to animate from then on.
   // Its geometry is centred on `centre` in the node's own coordinates, not on the node's origin.
@@ -106,7 +119,7 @@ export class MechView{
   // Undo release, hide and mark, and return to the pose the geometry was modelled in.
   restore(){
     for(const part of this.loose)this.retrieve(part)
-    this.hidden.clear()
+    for(const part of this.hidden)this.hide(part,false)
     for(const n of this.nodes){n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true}
     this.root.position.set(0,0,0);this.root.quaternion.identity()
     this.mark({char:0,flash:0,hot:0})
@@ -120,7 +133,9 @@ export class MechView{
   dispose(){
     this.nodes.forEach(n=>n.removeFromParent());this.root.removeFromParent()
     this.materials.forEach(m=>m.dispose());this.wear?.dispose()
-    if(this.wear)this.model.skeleton.dispose()
-    else this.model.traverse(o=>o.geometry?.dispose())
+    if(!this.wear){this.model.traverse(o=>o.geometry?.dispose());return}
+    this.model.skeleton.dispose()
+    // The corners stay for the next mech of this kind.
+    Object.assign(this.own,{index:null,attributes:{}}).dispose()
   }
 }

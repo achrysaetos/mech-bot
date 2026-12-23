@@ -3,6 +3,7 @@ import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {Wake} from '../mech/wake.js'
 import {TIMESTEP} from '../mech/drive.js'
+import {hull} from '../mech/hull.js'
 import {Match} from './match.js'
 import {grounds} from './grounds.js'
 import {scenery} from './scenery.js'
@@ -22,7 +23,7 @@ const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},follow:id=>{eye.follow(id);look()}}})
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software})
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let raised=null,place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
@@ -62,7 +63,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const raise=()=>raised??=(async()=>{
     await announce(root,'Raising the arena')
     place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
-    await fx.load(r);eye.through((from,to)=>fx.gas.hides(from,to))
+    await fx.load(r);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv))
     extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
     prepare()
   })()
@@ -78,6 +79,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const f of fight.battle.fighters){
       await announce(f.mech,'Building '+f.mech.name)
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
+      hull(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
       cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
       prepare()
@@ -136,7 +138,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera.updateMatrixWorld()
     fx.face(camera)
     for(const l of extras)l.face?.(camera)
-    steady.draw(()=>{pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})})
+    pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})
     panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
     front.update(drawn,{hands,camera,hidden:panel.clean});drawn=lapse=0
   }

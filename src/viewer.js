@@ -34,7 +34,9 @@ const v=a=>new T.Vector3().fromArray(a)
 async function boot(){
   performance.mark('load Starting')
   if(wanted&&wanted!==mech.id)throw Error('There is no mech '+wanted+'. Known: '+mechs.map(m=>m.id).join(', '))
-  const r=new T.WebGLRenderer({canvas,alpha:true,premultipliedAlpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
+  // The tools open the page with a query and read its pictures later. For a player the browser can hand over
+  // each picture without a copy, which counts when the canvas has every pixel of a 4K screen.
+  const r=new T.WebGLRenderer({canvas,alpha:true,premultipliedAlpha:false,powerPreference:'high-performance',preserveDrawingBuffer:params.size>0})
   r.setClearColor(0,0)
   const gl=r.getContext(), inf=gl.getExtension('WEBGL_debug_renderer_info')
   const software=!!inf&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(inf.UNMASKED_RENDERER_WEBGL))

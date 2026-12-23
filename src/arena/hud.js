@@ -58,7 +58,7 @@ export function hud({mechs,stills,actions}){
   // A mouse click must not leave the focus on a button, or the jump key would press it again.
   root.addEventListener('click',e=>{if(e.detail&&!e.target.closest('dialog'))document.activeElement?.blur()})
 
-  const track=id=>actions.follow(watch===id?null:id)
+  const track=id=>actions.follow(id)
   function toggle(){
     const on=held=!paused
     actions.pause();mood(on)
