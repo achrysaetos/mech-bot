@@ -2,10 +2,14 @@
 // in src/PARTS.md. Add yours as one import and one name.
 import {recoil} from './recoil.js'
 import {support} from './support.js'
+import {racks} from './racks.js'
+import {hands} from './hands.js'
 import {balance} from './balance.js'
 
 export const systems=[
   recoil,
   support,
+  racks,
+  hands,
   balance
 ]
