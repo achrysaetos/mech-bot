@@ -18,7 +18,7 @@ Skipping the finish skips the gun too. With reduced motion there is no entrance,
 - `entrance.js` and `finish.js` are the scripts. What each mech does in them is in `acts/<id>.js`, and `acts/moves.js` holds moves that a mech can't make by itself, such as a drop.
 - `trophy.js` is the taking of the gun. `spoils` holds a view of each mech's own gun, built behind the loading screen, and keeps one in the hand of the winner. The arm goes through the phases of a change of guns (`fighter.staged`, read by `src/mech/handling.js`), but on the clock of the scene.
 - `service.js` is the crew break, with the people, the drawings and the machines in `crew/`. It is not a script: the match stands still in the phase `break`, the mechs keep their place in the rules, and what you see is a stand-in pose. It follows `match.crew.corners`.
-- `lens.js` is the camera: shots in the frame of an actor, in metres for a mech of Kestrel's size. Give more than one, and the first with a clear view is taken. Cover and the parts of a wreck count.
+- `lens.js` is the camera: shots in the frame of an actor, in metres for a mech of Kestrel's size. Give more than one, and the first with a clear view is taken. Cover and the parts of a wreck count. On an upright screen the sides are cut off and the camera turns to the first of `sees`, or to `on`.
 - `card.js` draws the bars, the names and the prompt. The layer for the poses is `src/mech/scene.js`.
 
 ## The crew break
