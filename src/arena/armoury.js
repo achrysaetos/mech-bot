@@ -22,7 +22,7 @@ const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color
 
 // The coupling frame of a hand in the world, in the pose of this moment.
 const bent=new T.Euler()
-function plateOf(f,at,q){
+export function plateOf(f,at,q){
   const {drive,mech:{hand}}=f
   drive.locate(hand.joint,hand.at,at)
   return q.setFromAxisAngle(UP,drive.yaw).multiply(drive.joints[hand.joint].q).multiply(Q().setFromEuler(bent.set(...hand.turn)))
@@ -317,7 +317,7 @@ export const armoury=({root,fx,place,pipeline})=>{
       }else if(e.stage==='broken'&&s.gun)fx.burst('pop',s.gun.root.position,{size:3})
     }else if(e.type==='discard'){
       const p=V(),q=Q();plateOf(f,p,q)
-      toss(e.weapon,{shots:0},f,V(-3.6,2.4,1.2).applyQuaternion(q))
+      toss(e.weapon,{shots:0},f,e.push?V(...e.push):V(-3.6,2.4,1.2).applyQuaternion(q))
       fx.burst('steam',p,{size:.8});fx.burst('sparks',p,{size:1.4})
     }else if(e.type==='fire'&&f.mech.hand?.guns[e.weapon]?.casing){
       const gun=f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f),out=gun.after?.case?.[0][0]??.2

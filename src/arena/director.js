@@ -67,7 +67,7 @@ export function director({canvas}){
   camera.rotation.order='YXZ'
   const calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,tracks=[],heat=null,shot=null,seed=1,aspect=1,span=60,pace=1,watch=null
-  let clock=0,followed=null,idle=0,beat=0,lately=[],wideAt=0,knock={age:Infinity,hold:0},guest=null,visiting=false,early=false,jump=true
+  let clock=0,followed=null,idle=0,beat=0,lately=[],wideAt=0,knock={age:Infinity,hold:0},guest=null,visiting=false,landing=null,early=false,jump=true
   let smoke=null
   const tremor=new Tremor()
 
@@ -544,11 +544,13 @@ export function director({canvas}){
     hands.frame(aspect,main.slim)
     const {eye,rig}=sight,open=tan((rig.fov+6*main.f.drive.boost)*deg/2)/zoom
     // A change of view is one move of the crane, up from the shoulder or down to it.
+    // After an entrance it is the last flight of the camera, from where the scene left it.
     if(s.view!==rig.view){
-      s.moved=s.view===undefined?1:0;s.view=rig.view
-      s.from={at:camera.position.clone().sub(main.at),yaw:yaw.x,pitch:pitch.x,lens:lens.x}
+      const fly=s.view===undefined&&landing&&clock-landing.clock<.5?landing:null
+      s.moved=s.view===undefined&&!fly?1:0;s.view=rig.view;s.fly=fly?.time??CRANE;landing=null
+      s.from=fly?{...fly,at:fly.at.sub(main.at)}:{at:camera.position.clone().sub(main.at),yaw:yaw.x,pitch:pitch.x,lens:lens.x}
     }
-    s.moved=min(1,s.moved+dt/CRANE)
+    s.moved=min(1,s.moved+dt/s.fly)
     const k=smoothstep(s.moved,0,1),{from}=s
     camera.position.copy(eye)
     if(k<1){camera.position.lerp(ray.copy(from.at).add(main.at),1-k);yaw.set(from.yaw+wrap(sight.yaw-from.yaw)*k);pitch.set(mix(from.pitch,sight.pitch,k));lens.set(mix(from.lens,open,k))}
@@ -832,11 +834,12 @@ export function director({canvas}){
     return SPANS.at(-1)
   }
   // Somebody else has the camera: an entrance, a crew break or a finishing blow.
-  function visit({at:eye,to,fov=40,focus:near,span:size}){
+  function visit({at:eye,to,fov=40,focus:near,span:size,land}){
     const put=(v,p)=>Array.isArray(p)?v.fromArray(p):v.copy(p)
     peep.peepEye.value.w=0;rest()
     put(camera.position,eye);put(ray,to).sub(camera.position)
     yaw.set(atan2(ray.x,ray.z));pitch.set(atan2(ray.y,hypot(ray.x,ray.z)));lens.set(half(fov))
+    landing=land?{time:land,clock,at:camera.position.clone(),yaw:yaw.x,pitch:pitch.x,lens:lens.x}:null
     if(near)put(focus,near);else put(focus,to)
     focus.setY(0);span=size??fits(ray.length()*.8)
   }
@@ -862,7 +865,8 @@ export function director({canvas}){
     get cut(){return jump},
     get kind(){return visiting?'guest':shot?.kind},
     // fn(match,dt) returns {at,to,fov} while it wants the camera, and null while it does not. It may add pace (the
-    // speed of the world), roll in degrees, cut, and focus with span for the sharp shadows.
+    // speed of the world), roll in degrees, cut, and focus with span for the sharp shadows. After a view with `land`
+    // the camera flies on to the player's own view, in so many seconds.
     guest(fn){guest=fn},
     through(fn){smoke=fn},
     reset(m){
