@@ -14,8 +14,8 @@ export const CLOUD={radius:14,life:9,form:.45,fade:2,high:5}
 const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
 const BIG=30,SPARK=5               // damage that makes a shot big, and that sets off a brick when it explodes
-const LEAK=.15,MOST=110            // the share of it that goes on into the hull, and the most that a brick can stop
-const COVER=2.4,HOLD=.5            // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
+const LEAK=.15,MOST=200            // the share of it that goes on into the hull, and the most that a brick can stop
+const COVER=2.4,HOLD=1             // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
 const BURST=6                      // metres around a stopped shot in which the rest of its volley goes down too
 const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
 const SLEW=14,SERVO=44,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
@@ -180,7 +180,7 @@ export const support=battle=>{
     },
     // Whatever sets a brick off is a blow on the hull behind it. Light fire only knocks the brick itself about.
     zone:(name,{who,spec,amount})=>/^brick\d+$/.test(name)&&heavy(spec,amount)?Object.values(who.zones).find(z=>z.vital).name:name,
-    // A brick on the spot or next to it goes off then, and takes most of the blow with it. Its blast has a moment left
+    // A brick on the spot or next to it goes off then, and takes most of the blow with it. Its blast has a second left
     // for the rest of a volley, up to what one brick can stop.
     blow(amount,{by,who,zone,struck,spec,side,at,source}){
       const s=who.system('bricks')
