@@ -37,6 +37,7 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
 .ar-playing.ar-touch:not(.ar-halted) .ar-rack{opacity:1;visibility:visible}
 .ar-touch:not(.ar-halted) .ar-rack>:not(:has(.ar-toggle)){display:none}
 .ar-touch .ar-rack{top:calc(max(14px,env(safe-area-inset-top)) + 40px);right:auto;left:max(6px,env(safe-area-inset-left))}
+@media(max-width:700px){#arenaHud:not(.ar-touch) .ar-rack{top:calc(max(14px,env(safe-area-inset-top)) + 48px);right:max(5px,env(safe-area-inset-right))}}
 .ar-restore{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));opacity:.6}
 #arenaHud .ar-reopen{display:none;position:absolute;left:50%;top:140px;transform:translateX(-50%);height:40px;padding:0 20px;font:600 18px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#07090a;background:#ece8dd;clip-path:none;z-index:2}
 #arenaHud.ar-over .ar-reopen{display:flex}
@@ -79,6 +80,9 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
 
 .ar-feed{position:absolute;right:max(26px,env(safe-area-inset-right));top:calc(var(--top) + 40px);display:flex;flex-direction:column;align-items:flex-end;gap:3px;max-width:min(360px,46vw);font:500 17px/1.25 "Barlow Condensed",Arial Narrow,sans-serif;text-shadow:0 0 2px #07090a,0 1px 4px #07090a}
 [data-mode=duel] .ar-feed{display:none}
+/* Beside the figure of the enemy in sight. A finger needs the place of the standings for the own one. */
+.ar-playing .ar-feed{right:calc(max(26px,env(safe-area-inset-right)) + min(170px,20vw))}
+.ar-playing.ar-touch .ar-table{display:none}
 .ar-line{display:flex;align-items:center;flex-wrap:wrap;color:#ece8ddb3;transition:opacity .16s}
 .ar-line b{color:#ece8dd;font-weight:600}
 .ar-line b[data-tone=a]{color:#f0a63c}.ar-line b[data-tone=b]{color:#ff5b3a}

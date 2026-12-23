@@ -66,9 +66,20 @@ try{
     if(width===PHONES[0][0]){await page.touchscreen.tap(200,330);await run(.1);assert.ok(await shown('#arenaPad')&&!await shown('.dk-guns'),'a finger brings the buttons');await snap('touch')}
   }
   await page.setViewportSize({width:1280,height:720})
+  // A pause gives the mouse back, and the hands rest until it ends.
+  await page.mouse.move(300,300);await page.keyboard.press('w');await run(.1);assert.equal(await page.evaluate(()=>document.querySelector('canvas').style.cursor),'none')
+  await page.evaluate(()=>arena.suspend(false));await page.waitForSelector('#arenaHud:not(.ar-halted)');await page.keyboard.press('p')
+  assert.ok(await shown('.ar-paused .ar-go')&&(await state()).paused);assert.equal(await page.evaluate(()=>document.querySelector('canvas').style.cursor+!!document.pointerLockElement),'false')
+  await page.keyboard.press('Space');await page.mouse.click(300,300);assert.ok(!(await state()).paused,'a click on the picture goes on')
+  await hold();await run(.6);assert.equal((await state()).fighters[me].altitude,0,'a key from the pause makes the mech jump')
   await page.keyboard.press('?');await page.waitForSelector('#manual[open]')
   await page.keyboard.press('n');assert.ok(await page.evaluate(()=>!document.querySelector('.ar-setup').open),'N works behind the help')
   await page.keyboard.press('Escape');await hold()
+  // Two of the same mech, seen from one side and the other, and a crew that puts another support system on.
+  await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
+  for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
+  await page.evaluate(()=>{for(const f of arena.match.battle.fighters)f.refit(f.support[0].id,f.spare)});await run(.1)
+  assert.match(await words('.dk-own'),/Bricks/);assert.match(await words('.dk-rival'),/Bricks/)
   await page.evaluate(()=>window.kept=arena.match)
   await page.click('.ar-leave');await page.waitForSelector('body.garageMode')
   assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('header'))
