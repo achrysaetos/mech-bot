@@ -8,22 +8,21 @@ import {pointing} from '../../arsenal/carry.js'
 import {chest, back, magazine, waist, guard, skirt, slat, RADIATOR, BRICKS} from './torso.js'
 import * as works from './works.js'
 import {head} from './head.js'
-import {pauldron, forearm, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
+import {pauldron, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
 import {thigh, knee, shin, foot} from './legs.js'
 import {trailJoints, trailParts} from './trail.js'
 import {cradle, tube, front, block, tray, ram, round, MUZZLE, FRONT, HINGE, SWING, RAM, DROP} from './howitzer.js'
-import {mortars, TUBES, hullgun, MOUTH} from './arsenal.js'
-import autocannon from './autocannon.js'
+import {hullgun, MOUTH} from './arsenal.js'
 import {manner, gait} from './manner.js'
 
-// The right forearm is held up to level its gun.
-const elbow={L:[3.86,6.42,-.3],R:[3.95,6.4,-.68]},wrist={L:[3.95,4.95,1.08],R:[3.95,5.55,1.14]}
+// The forearms are held up to level their guns.
+const elbow=[3.95,6.4,-.68],wrist=[3.95,5.55,1.14]
 const frame={hip:[1.6,5.3,-.25],knee:[2.25,3.32,.86],ankle:[2.66,.95,-.25],waist:[0,5.3,-.25],chest:[0,6.35,0],neck:[0,8.42,.72],shoulder:[3.12,8.2,-.1],elbow,wrist}
 const {smoothstep}=MathUtils,{PI,sin,cos}=Math,RISE=.46,SLIDE=1.1
 const trunnion=s=>[s*1.74,9.55,-1.3]
-const box=[5.08,5.72,.34],ball=[-.86,7.925,1.962]
-// The locking plate of the gun, on the seat of the ring round the right forearm.
-const from=[-elbow.R[0],...elbow.R.slice(1)],turn=pointing(from,[-wrist.R[0],...wrist.R.slice(1)]),along=direct(frameOf({at:from,turn}),[0,0,1])
+const ball=[-.86,7.925,1.962]
+// The locking plate of a gun, on the seat of the ring round the forearm.
+const from=[-elbow[0],...elbow.slice(1)],turn=pointing(from,[-wrist[0],...wrist.slice(1)]),along=direct(frameOf({at:from,turn}),[0,0,1])
 const ring={joint:'elbow.R',at:from.map((n,i)=>n+along[i]*RING-(i?0:SEAT+.16)),turn,feed:[SEAT+.08-FEED[2],FEED[1],FEED[0]-RING],grip:[SEAT+.33,0,1.16],fist:.68}
 const deck=place(frameOf({at:frame.shoulder,turn:[0,0,-DECK.tilt]}),DECK.at)
 // What a howitzer does by itself after a shot. `t` is the share of the wait until it can fire again. The
@@ -47,7 +46,7 @@ export default biped({
   id:'thunderhead',
   name:'Thunderhead 60',
   mark:'60',
-  blurb:'Low, wide artillery mech with two howitzers on its back, a mortar box and an autocannon.',
+  blurb:'Low, wide artillery mech with two howitzers on its shoulders and a gun in each hand.',
   height:12.9,
   glow:0xc8f030,
   finishes:{
@@ -57,16 +56,26 @@ export default biped({
     brass:[0xa87f3c,.82,.33],warhead:[0x6b2614,.3,.42],amber:[0xc8842c,.2,.4],bore:[0x040405,.1,.95]
   },
   weather:{chips:.85,dust:1.3,soot:1.2},
-  frame,girth:{legs:1.15,arms:1.16,upperarm:1.02,waist:1.2,hand:1.42},stance:{toe:.2,hand:{L:[-.62,0,.04],R:[-1.134,0,0]}},
+  frame,girth:{legs:1.15,arms:1.16,upperarm:1.02,waist:1.2,hand:1.42},stance:{toe:.2,hand:[-1.134,0,0]},
   bones:{...tailor(frame,{chest:works.chest,pauldron:works.shoulder,forearm:works.arm},{shoulder:[0,0,-.1]}),back:null,head:null,foot:null,hand:fist},
-  armour:{hand,...tailor(frame,{chest,back,head,waist,pauldron,forearm:{L:forearm,R:gunarm},thigh,knee,shin,foot},{shoulder:[0,0,-.1]})},
+  armour:{hand,...tailor(frame,{chest,back,head,waist,pauldron,forearm:gunarm,thigh,knee,shin,foot},{shoulder:[0,0,-.1]})},
   // It takes a wide step, drops its hips and drives both spades into the floor. Then it can fire flat.
   brace:{name:'Dig in',kind:'dig',in:1.2,out:1,limit:2.2,feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},bite:[.18,.5],
     gives:{cooldown:.55,spread:.6},carried:{spadeL:{limit:.5,off:.5},spadeR:{limit:.5,off:.5}}},
-  // A smoke rack or an interceptor stands on each shoulder, and bricks go on the cheeks and the lower glacis.
-  support:{carry:['bricks','interceptor'],...Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}])),
-    bricks:BRICKS.map(b=>({joint:'chest',at:place(frameOf(b),b.on),turn:b.turn}))},
-  coupling:ring,handling,gun:{...autocannon,slot:'secondary',aim:{rate:2.6}},
+  coupling:ring,handling,
+  // Both hands are free, because its own guns are the howitzers on its shoulders.
+  armory:{
+    limit:72,stock:{right:'autocannon',left:'grenades',shoulders:'howitzers',back:null,hip:'interceptor',armor:'bricks'},
+    triggers:{shoulders:'primary',right:'secondary',left:'special'},
+    slots:{
+      right:{},left:{},shoulders:{fixed:true},
+      back:{joint:'chest',at:[0,7.2,-2.6]},
+      // A smoke rack or an interceptor stands on each shoulder.
+      hip:{joint:'waist',at:[1.6,5.9,-1.5],fits:Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}]))},
+      // On the cheeks and the lower glacis.
+      armor:{bricks:BRICKS.map(b=>({joint:'chest',at:place(frameOf(b),b.on),turn:b.turn}))}
+    }
+  },
   joints:{
     ...both((side,s)=>({
       ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.4,.6],yaw:[-.08,.08],rate:1.1}},
@@ -86,7 +95,6 @@ export default biped({
     // Each slat swings out a little further than the one below it.
     ...Object.fromEntries(Object.entries(louvres).map(([name,{at,axis}])=>[name,{parent:'chest',at,spin:{axis,by:{vent:-1.05}}}])),
     magazine:{parent:'chest',at:[0,7.86,-2.16],turn:{z:{'recoil.howitzerL':PI/4,'recoil.howitzerR':PI/4}}},
-    mortars:{parent:'elbow.L',at:box,aim:{mount:'mortars',pitch:[-1.7,.5],yaw:[-.3,.3],rate:2.4}},
     hullgun:{parent:'chest',at:ball,aim:{mount:'hullgun',pitch:[-.3,.4],yaw:[-.45,.45],rate:4}}
   },
   parts:{
@@ -102,12 +110,10 @@ export default biped({
     })),
     ...Object.fromEntries(Object.entries(louvres).map(([name,{s}])=>[name,{joint:name,turn:RADIATOR.turn,mirror:s<0,draw:slat}])),
     magazine:{joint:'magazine',draw:magazine},
-    mortars:{joint:'mortars',turn:[-1.75,0,0],draw:mortars,hit:[{box:[[0,-.1,0],[1.05,2.3,1.3]]}]},
     hullgun:{joint:'hullgun',draw:hullgun,hit:[{capsule:[[0,0,0],[0,0,1]],r:.12}]}
   },
   mounts:{
     ...both(side=>({['howitzer'+side]:{part:'tube.'+side+':front',at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]},['case.howitzer'+side]:{part:'tube.'+side,at:[0,0,-2.02],dir:[0,.2,-1]}})),
-    mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
   zones:{core:{hp:465,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
@@ -135,7 +141,6 @@ export default biped({
   },
   weapons:{
     ...both((side,s)=>({['howitzer'+side]:{name:'Howitzer '+(s>0?'left':'right'),kind:'shell',slot:'primary',mount:'howitzer'+side,damage:59,cooldown:3.4,windup:s>0?.25:.6,speed:140,drop:14,range:190,splash:7,heat:28,spread:.006,shove:.3,kick:1.7,impulse:30}})),
-    hullgun:{name:'Hull machine gun',kind:'shell',slot:'secondary',mount:'hullgun',damage:2.8,cooldown:1.1,burst:8,gap:.07,speed:170,range:50,heat:3,spread:.02,radius:.1,kick:.08},
-    mortars:{name:'Mortar box',kind:'shell',slot:'special',mount:'mortars',damage:18,cooldown:9,burst:6,gap:.16,lob:true,speed:80,drop:85,range:100,splash:7,heat:28,spread:.05,gimbal:.3,kick:.3}
+    hullgun:{name:'Hull machine gun',kind:'shell',slot:'secondary',mount:'hullgun',damage:2.8,cooldown:1.1,burst:8,gap:.07,speed:170,range:50,heat:3,spread:.02,radius:.1,kick:.08}
   }
 })

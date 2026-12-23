@@ -1,6 +1,7 @@
 // The end of a duel. The loser is beaten already when this begins: it goes down on a knee, the winner
 // takes its stance and fires its main gun, and the wreck falls. Then the winner behind the result.
 import {acts, lastAct} from './acts/index.js'
+import {INPUTS} from '../armory/slots.js'
 import {cast} from '../combat/shapes.js'
 import {Vector3} from 'three'
 
@@ -69,7 +70,7 @@ export function* finish(s){
       text.ask('Finish it','Fire')
       let left=PATIENCE,ready=false
       // The trigger may still be held from the fight.
-      yield ()=>{const down=me.trigger?.primary||me.trigger?.secondary||me.trigger?.special;if(!down)ready=true;return ready&&down||(left-=1/120)<=0}
+      yield ()=>{const down=INPUTS.some(i=>me.trigger?.[i.id]);if(!down)ready=true;return ready&&down||(left-=1/120)<=0}
       text.ask(null)
     }
     s.send('fire',me)

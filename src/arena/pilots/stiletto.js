@@ -6,7 +6,7 @@ import {beside, behind, drills, opened} from './drills.js'
 
 // Teasing and running only work on a machine that cannot keep up.
 const quicker=p=>pace(p.f).run>pace(p.foe).run*1.1
-const smg=w=>w.spec.slot==='primary',swarm=w=>w.spec.slot==='special'
+const smg=w=>!!w.spec.hand,swarm=w=>w.spec.place==='shoulders'
 export const stiletto={
   side:1,
   likes:{breach:.8,cutter:.4,siege:.3},

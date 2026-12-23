@@ -1,5 +1,6 @@
 // The controls on the glass of a phone: a stick for the left thumb, triggers and thrusters for the right.
 import {look, el} from '../ui/look.js'
+import {INPUTS} from '../armory/slots.js'
 
 const {hypot,max,min,round,PI}=Math
 const ICONS={
@@ -42,7 +43,7 @@ export function pad({tap}){
   const stick={id:null,x:0,y:0},held=new Map(),calls={},knob=el('i'),field=el('div.ap-stick',{},knob),right=el('div.ap-right'),small=el('div.ap-small')
   const root=el('div.ui',{id:'arenaPad',hidden:true},field,small,right)
   document.head.append(el('style',{},css));document.body.append(root)
-  let nodes={}
+  let nodes={},gear=[]
   const reach=e=>{
     const box=field.getBoundingClientRect(),r=box.width*.38,x=(e.clientX-box.left-box.width/2)/r,y=(e.clientY-box.top-box.height/2)/r,n=hypot(x,y),k=n<.18?0:1/max(1,n)
     stick.x=x*k;stick.y=y*k
@@ -71,14 +72,17 @@ export function pad({tap}){
     build(f){
       nodes={}
       const {chassis:c}=f.mech,kind=slot=>Object.values(f.weapons).find(w=>w.spec.slot===slot&&w.held!==false)?.spec
-      const gun=(slot,code)=>{const s=kind(slot);if(!s)return [];const node=button(slot,s.name||slot,code,s.kind);node.append(el('b',{hidden:true}));return [node]}
-      right.replaceChildren(...gun('special','KeyL'),...c.jump?[button('jump','Jump','Space')]:[],...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...gun('secondary','KeyK'),...gun('primary','KeyJ'))
-      small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
+      const key=slot=>INPUTS.find(i=>i.id===slot).codes.at(-1)
+      const gun=slot=>{const s=kind(slot);if(!s)return [];const node=button(slot,s.name||slot,key(slot),s.kind);node.append(el('b',{hidden:true}));return [node]}
+      // What it wears on its hip or back and sets off itself.
+      gear=f.support.filter(s=>s.trigger&&!kind(s.trigger))
+      right.replaceChildren(...gun('special'),...c.jump?[button('jump','Jump','Space')]:[],...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...gun('secondary'),...gun('primary'))
+      small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),...gear.map(s=>button(s.trigger,s.name,key(s.trigger),ICONS[s.id]?s.id:'guard')),...gun('hip'),...gun('back'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
     },
     draw(f,{offer,many}){
-      for(const slot of ['primary','secondary','special']){
+      for(const {id:slot} of INPUTS){
         const node=nodes[slot]
-        if(!node)continue
+        if(!node||gear.some(s=>s.trigger===slot))continue
         const kit=Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.held!==false),live=kit.filter(w=>!w.disabled&&w.shots!==0),first=live.sort((a,b)=>a.clock-b.clock)[0]
         const state=!first?'lost':live.some(w=>w.phase!=='ready')?'busy':first.clock||f.overheated||f.venting?'wait':'ready'
         if(node.dataset.state!==state)node.dataset.state=state
@@ -98,9 +102,7 @@ export function pad({tap}){
       }
       put('vent',true,f.overheated||f.heat<15?'wait':'ready',1-min(1,f.heat/100));flag(nodes.vent,'lit',!!f.venting)
       put('boost',true,f.overheated||f.venting?'lost':'ready');put('jump',true,!f.wounds.jump||f.overheated?'lost':'ready')
-      const have=id=>f.support?.find(s=>s.id===id),smoke=have('smoke'),guard=have('interceptor')
-      put('smoke',!!smoke,smoke?.left&&!smoke.lost?'ready':'lost',smoke?1-smoke.left/smoke.full:0)
-      put('guard',!!guard,guard?.on?'ready':'wait',guard?1-guard.left/guard.full:0)
+      for(const s of gear)put(s.trigger,true,s.lost||s.left===0?'lost':s.on?'busy':'ready',s.full&&!s.lost?1-s.left/s.full:0)
       put('brace',f.mech.brace?.start==='hold');put('swap',offer);put('next',many)
     }
   }

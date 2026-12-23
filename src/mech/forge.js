@@ -54,7 +54,7 @@ function ring(st,edge){
 export class Forge{
   // matrix takes local points to the pose the part was drawn in, and fit takes that pose to the
   // proportions of this mech.
-  constructor(kit){Object.assign(this,{kit,unit:null,matrix:new Matrix4(),fit:null,layer:'armour',shown:null,paint:null})}
+  constructor(kit){Object.assign(this,{kit,unit:null,matrix:new Matrix4(),fit:null,layer:'armour',shown:null,paint:null,prefix:''})}
   with(changes){return Object.assign(new Forge(this.kit),this,changes)}
   get world(){return this.fit?this.fit.matrix.clone().multiply(this.matrix):this.matrix}
   get grow(){return this.world.getMaxScaleOnAxis()}
@@ -70,9 +70,9 @@ export class Forge{
     return this.with({unit:name,matrix:part.base.clone(),fit:part.fit})
   }
   // Rest position of a joint, in the coordinates of this frame. Rounded to a nanometre so
-  // that undoing the frame returns the number the blueprint was written with.
+  // that undoing the frame returns the number the blueprint was written with. Gear finds its own joints first.
   joint(name){
-    const joint=this.kit.mech.joints[name]
+    const {joints}=this.kit.mech,joint=joints[this.prefix+name]||joints[name]
     if(!joint)throw Error(this.kit.mech.id+' has no joint '+name)
     return V(joint.at).applyMatrix4(this.world.clone().invert()).toArray().map(n=>Math.round(n*1e9)/1e9)
   }
@@ -262,11 +262,13 @@ export class Forge{
   slash(x,y,z,w,h,mat='ivory',n=1){
     for(let i=0;i<n;i++)this.at([x+i*w*1.65,y,z]).plate(mat,'z',[[-w*.5-h*.21,-h*.5],[w*.5-h*.21,-h*.5],[w*.5+h*.21,h*.5],[-w*.5+h*.21,h*.5]],-.002,.004,.0008,'inlay')
   }
+  // Writing on the mirrored side of a mech, turned round so that it can be read.
+  get text(){return this.world.determinant()<0?this.flip(-1):this}
   // Stencilled digits, about h tall and centred on x, y. '07' is Kestrel's own drawing.
   code(x,y,z,h=.22,mat='ivory',text='07'){
     // Half a digit is worse than none, so the light versions leave small ones out.
     if(this.lite&&.44*h*this.grow<this.level.speck)return
-    const f=this.at([x,y,z],O,[h,h,h])
+    const f=this.at([x,y,z],O,[h,h,h]).text
     if(text==='07'){
       f.border(mat,shape(.63,1,.12).map(([x,y])=>[x-.384+y*.11,y]),-.008,.018,.142,.002)
       f.plate(mat,'z',[[.073,.5],[.742,.5],[.719,.362],[.221,-.5],[.012,-.5],[.492,.341],[.056,.341]],-.008,.018,.002,'seven')

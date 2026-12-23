@@ -130,7 +130,7 @@ try{
     return {end,checks:{'it ends':end.next===T.after(),'the loser is down':!fighters[1].alive,'it does not wait for a shot':end.t<10}}
   })
   // The crews. Each case: who, what is shot off before the break, and the job.
-  for(const [who,lose,kind] of [['kestrel','armL','patch'],['broadside','armR','patch'],['stiletto','legR','patch'],['longreach',null,'rearm'],['thunderhead',null,'refit']])
+  for(const [who,lose,kind] of [['kestrel','armL','patch'],['broadside','armR','patch'],['stiletto','legR','patch'],['longreach',null,'rearm'],['thunderhead','armL','patch']])
     await test('the crew of '+who+' does a '+kind+', and the fight is the one without it',async([who,lose,kind])=>{
       const begin=async()=>{
         await T.start(who,'kestrel');const {match}=arena,{battle}=match,step=battle.step

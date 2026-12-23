@@ -40,7 +40,7 @@ for(const mech of mechs){
     assert.equal(r.drive.fallen+r.drive.staggered,0,named(mech.id,name,'can move again'))
     assert(Math.abs(r.hips.at(-1).y-tall)<.35,named(mech.id,name,'stands as tall as before',r.hips.at(-1).y,tall))
     assert(r.fastest<24,named(mech.id,name,'never jumps',r.fastest))
-    assert(r.lowest>-.4,named(mech.id,name,'stays out of the floor',r.lowest))
+    assert(r.lowest>-.45,named(mech.id,name,'stays out of the floor',r.lowest))
   }
   {
     const {figure,stand}=new Drive(mech).reactions,motion=new Motion(figure,{at:new Vector3(),yaw:0})

@@ -73,7 +73,7 @@ const tests={
     for(const go of [{side:1},{side:-1},{forward:1},{forward:-1},{forward:.7,side:.7},{forward:-.7,side:.7}]){
       const {stiletto}=mechs,off=[]
       film(stiletto,{seconds:3,at:[0,60],input:t=>t>1&&t<2?{...go,boost:true}:{},see:({t,drive,e})=>{
-        if(t>1)for(const gun of ['smgL','smgR']){const {at,dir}=drive.bore([stiletto.weapons[gun].mount].flat()[0]);off.push(dir.angleTo(e.centre.sub(at))*180/Math.PI)}
+        if(t>1)for(const gun of ['smgL','smg']){const {at,dir}=drive.bore([stiletto.weapons[gun].mount].flat()[0]);off.push(dir.angleTo(e.centre.sub(at))*180/Math.PI)}
       }})
       const most=Math.max(...off);assert.ok(most<16,JSON.stringify(go)+' takes them '+most+' degrees off')
     }
@@ -222,7 +222,7 @@ const tests={
     }
   },
   'a gun kicks the side that it hangs on'(){
-    for(const [mech,gun,pods] of [[mechs.broadside,'rockets',['pods.L','pods.R']],[mechs.stiletto,'micro',['pod.L','pod.R']]]){
+    for(const [mech,gun,pods] of [[mechs.broadside,'rockets',['rockets.L:pods','rockets.R:pods']],[mechs.stiletto,'swarm',['pod.L','pod.R']]]){
       const most=[0,0]
       film(mech,{seconds:3,input:t=>({[mech.weapons[gun].slot]:t>1&&t<1.1}),see:({drive})=>pods.forEach((n,i)=>most[i]=Math.max(most[i],Math.hypot(...drive.kickback.links[n]?.run.x??[0])))})
       assert.ok(Math.min(...most)>.3*Math.max(...most),mech.id+' '+most)

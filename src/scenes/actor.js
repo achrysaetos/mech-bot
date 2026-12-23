@@ -11,7 +11,7 @@ const KESTREL=13.4887
 export class Actor{
   constructor({fighter,view,wake,body},match,fx,emit){
     Object.assign(this,{fighter,view,wake,body,match,fx,emit,id:fighter.id,mech:fighter.mech,drive:fighter.drive,
-      size:fighter.mech.height/KESTREL,input:{},goal:null,trigger:null,events:[],shown:true,bare:true})
+      size:fighter.mech.height/KESTREL,input:{},goal:null,trigger:null,pulled:[],events:[],shown:true,bare:true})
     this.home={at:[this.drive.pos.x,this.drive.pos.z],yaw:this.drive.yaw}
   }
   get at(){return this.drive.pos}
@@ -44,8 +44,8 @@ export class Actor{
     Object.assign(fighter,{heat:0,overheated:false,stun:0,slows:[]})
     for(const w of Object.values(fighter.weapons))Object.assign(w,{phase:'ready',clock:0,left:0})
   }
-  // Whether the guns of a slot still work.
-  armed(slot){return Object.values(this.fighter.weapons).some(w=>w.spec.slot===slot&&!w.disabled)}
+  // Whether a weapon still works, or any of those on one trigger.
+  armed(what){return Object.values(this.fighter.weapons).some(w=>(w.id===what||w.spec.slot===what)&&!w.disabled)}
   // The parts of its wreck where they lie now: a box each, and the way from the world into its frame.
   debris(){
     const {view,body,fighter}=this
@@ -54,8 +54,8 @@ export class Actor{
     return view.names.filter(n=>!view.hidden.has(n)).map(n=>[body.parts[n].box,view.node(n)]).filter(([box])=>box.max.distanceTo(box.min)>1.2)
       .map(([box,node])=>(node.updateWorldMatrix(true,false),{box,into:node.matrixWorld.clone().invert()}))
   }
-  // Pull a trigger until its guns have started.
-  pull(slot){this.pulled=slot;this.events.length=0}
+  // Pull triggers, each until one of its guns has started.
+  pull(...slots){this.pulled=slots;this.events.length=0}
   // Let go of the gun on the right arm. With `push`, a speed in the frame of the mech, it flies off and falls, else it is just gone.
   disarm(push){
     const {fighter,match:{battle}}=this,at=fighter.hand?.gun&&this.drive.locate(this.mech.hand.joint,this.mech.hand.at).toArray(),gun=battle.disarm(fighter)
@@ -103,10 +103,8 @@ export class Actor{
         input.boost=goal.boost&&Math.abs(turn)<.5&&d>goal.near+min(speed,boost)**2/(2*brake)+walk*.8
       }
     }
-    if(this.pulled){
-      input[this.pulled]=true
-      if(this.events.some(e=>(e.type==='fire'||e.type==='charge')&&this.mech.weapons[e.weapon].slot===this.pulled))this.pulled=null
-    }
+    this.pulled=this.pulled.filter(slot=>!this.events.some(e=>(e.type==='fire'||e.type==='charge')&&this.mech.weapons[e.weapon].slot===slot))
+    for(const slot of this.pulled)input[slot]=true
     if(sight)input.aim=(sight.heart?sight.heart():typeof sight==='function'?sight():sight).toArray()
     return input
   }
@@ -127,7 +125,7 @@ export class Actor{
   spare(){
     const {glow}=this.body
     this.ready();this.fighter.alive=true;this.drive.spared=true;this.body.hold()
-    const guard=this.fighter.system('interceptor');if(guard)guard.on=false   // it must not shoot down the last volley
+    for(const s of this.fighter.support)if(s.on)s.on=false   // the anti-missile gun must not shoot down the last volley
     for(const [name,level] of glow)glow.set(name,min(level,.012))
   }
   // Down on a knee, where it waits for the end. One that lies there already stays as it is.

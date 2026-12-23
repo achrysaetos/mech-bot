@@ -8,12 +8,12 @@ const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
 // The body that every biped has. All other zones are things that it wears or holds.
 const BODY=/^(core|head|(arm|leg)[LR])$/
 export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false,
-  brace:false,vent:false,swap:false,smoke:false,guard:null})
+  back:false,hip:false,brace:false,vent:false,swap:false})
 
 // One mech in a battle: its movement, zones, weapons and what ails it.
 export class Fighter{
-  // support: the ids of the systems it carries, or those of an earlier fighter with what they had left.
-  constructor({mech,team,name,at=[0,0],yaw=0,support=mech.support?.carry},id,toughness,parts=toughness){
+  // support: what the gear of an earlier fighter had left, see combat/support.js.
+  constructor({mech,team,name,at=[0,0],yaw=0,support},id,toughness,parts=toughness){
     Object.assign(this,{id,team:team??id,mech,name:name||mech.name,alive:true,heat:0,overheated:false,input:IDLE,
       toughness,parts,stun:0,slows:[],away:new Set(),stowed:new Set(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
     this.drive=new Drive(mech);this.drive.reset({at,yaw})
@@ -53,10 +53,7 @@ export class Fighter{
     return {name,hp:max,max,vital,lost:false,plate:sides(),whole:sides()}
   }
   system(id){return this.support.find(s=>s.id===id)}
-  // The system that it could carry and left behind.
-  get spare(){return this.mech.support?.fits.find(id=>!this.system(id))??null}
   rearm(){rearm(this)}
-  refit(from,to){fit(this,this.support.map(s=>s.id===from?to:s))}
   // Remaining health of the weakest vital zone, from 1 to 0.
   get health(){
     return this.alive?Math.min(...Object.values(this.zones).filter(z=>z.vital).map(z=>z.hp/z.max)):0

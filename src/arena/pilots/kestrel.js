@@ -4,7 +4,7 @@
 import {ambush} from './ambush.js'
 import {beside, drills, opened, warned} from './drills.js'
 
-const rack=w=>w.spec.kind==='missile',rifle=w=>w.spec.slot==='primary',loaded=p=>p.kit.some(w=>rack(w)&&!w.clock)
+const rack=w=>w.spec.place==='shoulders',rifle=w=>w.spec.place==='right',loaded=p=>p.kit.some(w=>rack(w)&&!w.clock)
 // Fit to run: on its legs or on its thrusters.
 const fit=s=>s.jets>.6||s.legs>.8
 export const kestrel={

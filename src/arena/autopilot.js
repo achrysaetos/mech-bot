@@ -9,7 +9,7 @@ import {returns} from './crew.js'
 import {clearance, pathsIn} from './paths.js'
 import {corner} from './corners.js'
 import {bearing, dodge, flat, guard, shields, steer} from './feet.js'
-import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, tunnel, volley, worn, yields} from './gunnery.js'
+import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, skips, topples, tunnel, volley, worn, yields} from './gunnery.js'
 import {pick, spot} from './marks.js'
 import {breath, flaw} from '../combat/wear.js'
 import {playbook} from './pilots/index.js'
@@ -52,7 +52,7 @@ export class Autopilot{
     // What its own damage makes it do: how much of it lies open and how far it turns its hips away (feet.js), how far
     // each bent gun shoots beside the mark, as far as it has found out, and whether it lets a sick reactor rest.
     this.bared=this.cant=0;this.shields=shields(f);this.learnt={};this.rest=false
-    this.plan=null;this.at=null;this.news=null;this.said=null;this.nook=null;this.left=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.heard=0;this.vent=false;this.puff=0;this.press=0
+    this.plan=null;this.at=null;this.news=null;this.said=null;this.nook=null;this.left=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.heard=0;this.vent=false;this.puff=0;this.press={}
     for(let i=0;i<5;i++)this.random()
     this.side=this.random()<.5?1:-1
   }
@@ -327,7 +327,7 @@ export class Autopilot{
     const now=this.off({id:weapon}),part=mix(.05,.35,skill)/sqrt(spec.burst)
     learnt[weapon]=now.map((n,i)=>n+(bend[i]*mix(.4,.9,skill)-n)*part)
   }
-  // Everything that is neither a foot nor a trigger: the stance, the vents, smoke, and a gun from a rack.
+  // Everything that is neither a foot nor a trigger: the stance, the vents, the gear it wears, and a gun from a rack.
   levers({brace=false,smoke=false,swap=false,blind=false,through=false},dash){
     const {f,battle,mind,plan}=this
     // Open vents are an invitation, so it opens them where nobody is looking. Whoever comes after it finds
@@ -336,8 +336,15 @@ export class Autopilot{
     const alone=this.vent?!mind.seen||mind.view<this.react*2:mind.lost>GLANCE
     this.vent=!blind&&!through&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill)*mix(.5,1,this.cool))&&alone
     // One press for each plan.
-    if(smoke&&this.puff!==plan.since&&this.charges('smoke')){this.puff=plan.since;this.press=battle.time+.1}
-    return {brace:!!brace&&!dash,vent:this.vent,smoke:battle.time<this.press,swap:!!swap&&!f.swap&&!!battle.offer?.(f)}
+    const veil=smoke&&this.puff!==plan.since&&this.charges('smoke')
+    if(veil)this.puff=plan.since
+    const press={}
+    for(const s of f.support){
+      // Each item knows when a pilot wants it. A press lasts a tenth of a second.
+      if(s.trigger&&s.left!==0&&(this.press[s.id]??0)+.1<battle.time&&(s.id==='smoke'?veil:s.item.pilot?.(this,s)))this.press[s.id]=battle.time+.1
+      if(battle.time<this.press[s.id])press[s.trigger]=true
+    }
+    return {...press,brace:!!brace&&!dash,vent:this.vent,swap:!!swap&&!f.swap&&!!battle.offer?.(f)}
   }
   // Does its plan let it fire this gun? What the book lists as `called` is only for a plan that says so on the radio.
   may(w){const {fire,call}=this.orders;return (call||!this.book.called?.(w))&&(!fire||fire(w,this))}
@@ -347,16 +354,19 @@ export class Autopilot{
     const {f,foe,battle,mind}=this,{main=null,heat:most=75,blind=false,reckless=false,through=false}=this.orders
     // One that no longer gets rid of its heat keeps more of it free.
     const cap=most*mix(.6,1,this.cool)
-    const pull=this.pull={primary:false,secondary:false,special:false}
+    const pull=this.pull={}
     if(f.overheated||this.vent||f.stun>0||!blind&&!through&&(!mind.seen||mind.view<this.react))return
-    const {kit}=this,ready=kit.filter(w=>w.phase==='ready'&&w.clock===0)
+    const {kit}=this,ready=kit.filter(w=>w.phase==='ready'&&w.clock===0&&!skips(f,w))
+    // Rockets go off one row at a time, unless the whole salvo is what its plan announced.
+    const call=!!this.orders.call,price=({heat,row,burst})=>row&&!call?heat*row/burst:heat
+    if(call)for(const w of kit)if(w.spec.row&&w.phase==='firing')pull[w.spec.slot]=true
     const thrift=w=>volley(w.spec)/max(1,w.spec.heat),best=max(0,...kit.map(thrift))
-    const saved=main?max(0,...kit.map(w=>main(w,this)&&w.clock<1&&w.phase==='ready'?w.spec.heat:0)):0
+    const saved=main?max(0,...kit.map(w=>main(w,this)&&w.clock<1&&w.phase==='ready'?price(w.spec):0)):0
     const aim={spot:this.spot,drift:this.drift,lead:this.lead,sway:this.sway+(f.spread||0),flat:far,goal:mind.seen?foe.centre:this.spot,through}
     let heat=this.warmth
     for(const w of main?ready.sort((a,b)=>main(b,this)-main(a,this)):ready){
       // One trigger fires every gun in its slot, so it costs the heat of them all.
-      const {spec}=w,group=ready.filter(o=>o.spec.slot===spec.slot),more=pull[spec.slot]?0:group.reduce((sum,o)=>sum+o.spec.heat,0)
+      const {spec}=w,group=ready.filter(o=>o.spec.slot===spec.slot),more=pull[spec.slot]?0:group.reduce((sum,o)=>sum+price(o.spec),0)
       if(!this.may(w)||!mind.seen&&!through&&spec.splash<3||!(reckless&&main?.(w,this))&&topples(f,group))continue
       const top=foe.health<.12?HOT:main?main(w,this)?cap:cap-saved:thrift(w)>best*.55?cap:cap-22
       // A cold machine may always fire.

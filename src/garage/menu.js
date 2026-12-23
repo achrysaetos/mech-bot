@@ -80,21 +80,22 @@ function options(kind,title,pick,notes){
   const make=o=>{
     const b=el('button.opt',{type:'button','data-in':'',onclick:()=>pick(o.id)},el('b',{},o.name))
     if(o.mech){b.firstChild.append(drawn('24 24','M3 3 21 21M21 3 3 21'));b.append(el('span.small',{},o.mech))}
+    if(o.beside)b.append(el('span.small',{},o.beside))
     return b
   }
   function put(mark,i,all){
-    const deep=all>4&&kind==='guns'?4:all,r=i%deep,c=i/deep|0,down=r>(mark.row??r)
+    const deep=all>4&&kind==='guns'?Math.max(4,Math.ceil(all/2)):all,r=i%deep,c=i/deep|0,down=r>(mark.row??r)
     mark.row=r;mark.id=[...at.keys()][i]
     Object.assign(mark.node.style,{top:`calc(${r+.5}*var(--h) - .5em)`,bottom:`calc(${deep-r-.5}*var(--h) - .5em)`,left:c?'calc((100% + 1em)*var(--next) - .62em - 3px)':'',transition:`top ${down?.36:.2}s ${OUT},bottom ${down?.2:.36}s ${OUT},left .26s ${OUT}`})
   }
   return {node,set(all){
-    const next=all.map(o=>o.id).join()
+    const next=all.map(o=>o.id+(kind==='slots'?o.name:'')).join()
     if(next!==ids){
       const held=[...at].find(([,b])=>b===document.activeElement)?.[0],fresh=ids!==null
       ids=next;at.clear()
       for(const o of all)at.set(o.id,make(o))
       list.replaceChildren(...[...at.values()].map(b=>el('li',{},b)))
-      node.classList.toggle('two',kind==='guns'&&all.length>4);node.classList.toggle('wide',kind==='foes'||kind==='guns'&&all.length>4)
+      node.style.setProperty('--deep',Math.max(4,Math.ceil(all.length/2)));node.classList.toggle('two',kind==='guns'&&all.length>4);node.classList.toggle('wide',kind==='foes'||kind==='slots'||kind==='guns'&&all.length>4)
       if(fresh)[...at.values()].forEach((b,i)=>rise(b,i*18))
       at.get(held)?.focus({preventScroll:true})
     }
@@ -102,7 +103,7 @@ function options(kind,title,pick,notes){
       const b=at.get(o.id),svg=b.querySelector('svg')
       b.ariaPressed=String(!!o.on);b.disabled=o.fits===false
       if(svg)svg.style.display=o.beaten?'':'none'
-      b.ariaLabel=o.name+(o.mech?', '+o.mech:'')+(o.beaten?', beaten':'')+(b.disabled?', does not fit':'')
+      b.ariaLabel=o.name+(o.mech?', '+o.mech:'')+(o.beside?', '+o.beside:'')+(o.beaten?', beaten':'')+(b.disabled?', does not fit':'')
     })
     // Marks on names that stay chosen do not move. A free one goes to the name that has none.
     const on=all.filter(o=>o.on).map(o=>o.id),open=on.filter(id=>!marks.some(m=>m.id===id))
@@ -194,13 +195,20 @@ export function menu({title,act}){
       const h=heading(),line=el('p',{'data-in':''}),arms=el('p.soft.small',{'data-in':''}),facts=el('dl.gm-facts'),numbers=new Map()
       const pick=kind=>id=>act.pick(kind,id),one=(all,...of)=>{const o=all.find(o=>o.on);return o?of.map((k,i)=>[o[k],i>0]):[]}
       const guns=options('guns','Ask the crane for',pick('guns'),all=>one(all,'good','cost'))
-      const systems=options('systems','Carry two',pick('systems'),all=>[...all.filter(o=>o.on).map(o=>[o.text]),...all.filter(o=>o.fits===false).map(o=>[`This mech has no place for ${o.name.toLowerCase()}.`,true])])
+      // The places on the mech, and under them what can go into the one that is open.
+      let place=null,now=null
+      const slots=options('slots','It carries',id=>{place=id;shelves(now);fire('move')},all=>now.over?[[`${now.over} t too heavy. Take something off.`]]:[]),shelf=options('guns','Put on',id=>act.pick(place,id||null),all=>all.filter(o=>o.on&&o.text).flatMap(o=>[[o.text],[`Good against ${o.good}. Bad against ${o.cost}.`,true]]))
+      const shelves=s=>{
+        now=s;if(!s.slots.some(o=>o.id===place))place=s.slots[0].id
+        slots.set(s.slots.map(o=>({id:o.id,name:o.item?.name??'Nothing',beside:o.name,on:o.id===place})))
+        shelf.set(s.slots.find(o=>o.id===place).choices.map(o=>({...o,id:o.id??'',beside:o.over&&!o.on?`${o.over} t too heavy`:o.mass+' t'})))
+      }
       const foes=options('foes','Against',pick('rivals'),all=>one(all,'line'))
       const out=go('Walk out','Enter',act.launch),cap=out.firstChild;cap.className='key gm-cap'
       const turn=(name,k,n,d,...text)=>button('way.step.small',name,k,()=>step(n),drawn('12 24',d),...text)
       const steps=el('div.steps',{},turn('Previous mech','A',-1,'M10 2 2 12l8 10'),turn('Next mech','D',1,'m2 2 8 10-8 10',el('span',{},'Other mechs')),button('way.small','Back','Esc',act.back,'Back'))
       for(const b of steps.children)b.querySelector('svg')?.classList.add('chev')
-      const sheet=el('div.gm-sheet',{},el('div.gm-who',{},line,facts,arms),guns.node,systems.node,foes.node),more=fold(sheet)
+      const sheet=el('div.gm-sheet',{},el('div.gm-who',{},line,facts,arms),slots.node,shelf.node,guns.node,foes.node),more=fold(sheet)
       const node=el('section.gm-fit.side',{},wash(),wash('.top'),h,sheet,el('div.gm-foot',{},more,out,steps),cap)
       const list=()=>[...sheet.querySelectorAll('.opt:enabled')]
       // The middle of something in the layout, without the movement that it is just making.
@@ -229,7 +237,8 @@ export function menu({title,act}){
             roll(n,value,plain,wait);bar.style.transitionDelay=wait+'ms'
             requestAnimationFrame(()=>bar.style.transform=`scaleX(${Math.min(1,value/(SCALE[label]??value*1.5))})`)
           }
-          guns.set(s.guns);systems.set(s.systems);foes.set(s.rivals)
+          shelves(s);guns.set(s.guns);foes.set(s.rivals)
+          out.disabled=!!s.over
           if(said.dataset.of!==s.mech.id)said.textContent=s.mech.name+'. '+s.mech.line
           said.dataset.of=s.mech.id
           if(first){requestAnimationFrame(()=>aim(true));move(cap,{opacity:[0,0,1]},{duration:900,easing:'linear'})}

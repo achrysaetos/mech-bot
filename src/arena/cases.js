@@ -25,7 +25,7 @@ export function cases({group,fx,pipeline}){
     rest.compose(mid.fromArray(hand.at),spin.setFromEuler(bent.set(...hand.turn)),ONE)
     view.root.updateMatrixWorld();node.updateMatrix()
     c.root.matrixWorld.copy(view.root.matrixWorld).multiply(node.matrix).multiply(rest).decompose(c.root.position,c.root.quaternion,mid)
-    c.root.position.add(mid.set(...at).applyQuaternion(c.root.quaternion))
+    c.root.position.add(mid.set(hand.mirror?-at[0]:at[0],at[1],at[2]).applyQuaternion(c.root.quaternion))
   }
   // Rolls and bounces on both of its ends, as a stick with a round rim.
   function tumble(c,dt){
@@ -55,7 +55,7 @@ export function cases({group,fx,pipeline}){
   }
   return {
     // Both chambers are spent. `delay` seconds from now the gun throws them out.
-    spend(gun,view,part,delay,{drive,mech:{hand}}){
+    spend(gun,view,part,delay,drive,hand){
       if(out.some(c=>c.gun===gun&&c.from?.view===view))return
       gun.chambers.forEach((at,i)=>{
         if(out.length>=MOST)drop(out.shift())

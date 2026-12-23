@@ -25,7 +25,7 @@ export const handling={
   body:skate,
   kick:{arm:[4.4,.36,.75,.16],chest:[2.3,.36,2.4],hips:[1.6,.42,2.2,.35],head:.45,hold:.7},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
-  guns:{smgL:smack('L',1),smgR:smack('R',-1),micro:bow(1),swarm:bow(1.5)},
+  guns:{smg:smack('R',-1),swarm:bow(1.5)},
   // Guns crossed in front of the chest, muzzles up, while the heat goes out of its back.
   vent:clip({keys:[{t:0},{t:1,base:{move:[0,-.42,0]},chest:[.12,0,0],neck:[.05,0,0],
     'shoulder.L':{kick:[.25,-.5,0]},'shoulder.R':{kick:[.25,.5,0]},'elbow.L':{kick:[-1.15,-.3,0]},'elbow.R':{kick:[-1.15,.3,0]}}]})

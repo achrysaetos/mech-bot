@@ -1,3 +1,4 @@
+import {INPUTS} from '../../armory/slots.js'
 import {kestrel} from './kestrel.js'
 import {thunderhead} from './thunderhead.js'
 import {longreach} from './longreach.js'
@@ -7,7 +8,7 @@ import {stiletto} from './stiletto.js'
 const known={kestrel,thunderhead,longreach,broadside,stiletto}
 // What each mech does in the big moments. A mech without an act of its own borrows Kestrel's.
 //   *entrance(s,me,{short})   from out of sight to its corner, guns up
-//   finish                    {range, needs, *aim(s,me,foe), *fire(s,me,foe,{watch})}, see finish.js. `needs` are the slots it fires
+//   finish                    {range, needs, *aim(s,me,foe), *fire(s,me,foe,{watch})}, see finish.js. `needs` are the weapons it fires
 //   *victory(s,me)            the pose behind the result
 export const acts=id=>known[id]??kestrel
 
@@ -26,6 +27,6 @@ const spare=slot=>({range:26,*aim(s,me,foe){yield* stand(s,me,foe)},*fire(s,me,f
 }})
 const empty={range:22,cold:true,aim:stand,*fire(s,me,foe,{watch}){watch();yield .9}}
 export function lastAct(me){
-  const own=acts(me.mech.id),slot=['primary','secondary','special'].find(slot=>me.armed(slot))
-  return own.needs.every(slot=>me.armed(slot))?own:slot?spare(slot):empty
+  const own=acts(me.mech.id),slot=INPUTS.map(i=>i.id).find(slot=>me.armed(slot))
+  return own.needs.every(id=>me.armed(id))?own:slot?spare(slot):empty
 }

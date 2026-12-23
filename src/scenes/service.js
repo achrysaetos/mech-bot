@@ -123,15 +123,13 @@ class Corner{
   // The names of the parts that a job moves, and how.
   begin(job){
     const {fighter:f,view,body,who}=this,{mech}=f,of=zones=>zones.flatMap(z=>body.zones[z]?.parts.map(p=>p.name)??[]),seen=n=>!view.hidden.has(n)
-    const w=this.work={job,names:[],come:[],go:[],feed:[],t:0,docked:false}
+    const w=this.work={job,names:[],come:[],feed:[],t:0,docked:false}
     if(job.kind==='patch'){
       const back=[job.zone,...f.hand&&!f.hand.gun&&(job.zone===f.hand.home||job.zone===mech.hand.zone)?[f.hand.home]:[]],off=back.filter(z=>gone(f,z))
       // A part that was shot away comes down on a hook. The wreckage that lay about is cleared.
       if(off.length){for(const z of off)body.mend(z);w.come=of(off).filter(n=>seen(n)||n in (mech.hand?.guns??{})||off.includes(f.hand?.home))}
       w.names=of(back).filter(seen);if(!w.names.length)w.names=of(back)
       w.chars=back.map(z=>({parts:body.zones[z].parts.map(p=>p.name),char:body.zones[z].char}))
-    }else if(job.kind==='refit'){
-      w.go=boxOf(mech,job.drop).filter(n=>n in body.parts&&seen(n)&&!view.loose.has(n));w.come=boxOf(mech,job.take).filter(n=>n in body.parts);w.names=w.come
     }else{
       for(const s of f.support)if(!s.lost)for(const [i,n] of (mech.support.charges[s.id]??[]).entries())if(i>=s.left&&n in body.parts)w.feed.push(n)
       for(const z of Object.values(body.zones))if(z.gone&&z.parts.some(p=>w.feed.includes(p.name)))body.mend(z.name)
@@ -149,7 +147,7 @@ class Corner{
   end(){
     const {view,work}=this
     if(work){
-      for(const n of [...work.come,...work.go,...work.feed])if(!view.loose.has(n))view.node(n).scale.setScalar(view.hidden.has(n)?0:1)
+      for(const n of [...work.come,...work.feed])if(!view.loose.has(n))view.node(n).scale.setScalar(view.hidden.has(n)?0:1)
       work.tech.do('stand')
     }
     this.work=null
@@ -202,17 +200,10 @@ class Corner{
     const T=match.crew?.progress(match.crew.corners[this.who])*BREAK.work||0
     w.hooks=[]
     const hang=(names,off,turn=0)=>{this.shift(names,off,turn);const b=this.bounds(names,new Box3());w.hooks.push({b,turn})}
-    // What comes off goes up first.
-    if(w.go.length){
-      if(T<1.9)hang(w.go,V(w.side*min(1.3,T*1.6),max(0,T-.55)**2*14,-.2*T),0)
-      else for(const n of w.go)view.node(n).scale.setScalar(0)
-      if(T>.45&&!w.loosed){w.loosed=true;this.clunk(fx,w.home.spot,.8)}
-    }
     // The new part drops in fast, slows down, waits beside its place, and is pushed home.
     if(w.come.length){
-      const t=T-(w.go.length?1.35:0),low=1.55,push=2.35
-      if(t<0)for(const n of w.come)view.node(n).scale.setScalar(0)
-      else if(t<push+.25){
+      const t=T,low=1.55,push=2.35
+      if(t<push+.25){
         const k=min(1,t/low),h=22*(1-k)**2.6,in_=ease((t-low-.1)/(push-low-.1)),sway=.35*exp(-t*1.1)*sin(t*4.2)
         hang(w.come,V(w.side*(1.7*(1-in_)+sway),h+.18*(1-in_)*(1+.4*sin(t*3)),sway*.6),w.side*.5*(1-ease(k))+.08*sway)
         if(t>=push&&!w.docked){w.docked=true;this.clunk(fx,w.home.spot,1.4);stage.send('dock',this,w.home.spot)}
@@ -236,7 +227,7 @@ class Corner{
   weld(fx,dt,T){
     const w=this.work;this.arc=null
     if(!w||w.job.kind==='rearm'||w.truck.speed.length()>1.6)return
-    const from=w.come.length?(w.go.length?1.35:0)+2.7:.7
+    const from=w.come.length?2.7:.7
     if(T<from||T>4.75)return
     // Some seconds on, a moment off to look.
     const beat=(T*1.15+this.who*.4)%1.5;if(beat>1.12)return

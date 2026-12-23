@@ -18,11 +18,12 @@ export const RETURN={siren:2,near:18,lost:45,steps:[11,15,20],room:6}
 const PRIZE='siege',TAU=Math.PI*2
 export const wishOf=({call,loan,mech})=>loan||crane[call]?call:WISH[mech.id]??'breach'
 
-// Each mech of a match, able to carry the guns that will be there. In a duel that includes the rival's own.
+// Each mech of a match with its loadout on, able to carry the guns that will be there. In a duel that includes the rival's own.
 export function outfit(entries){
-  const own=entries.length===2?entries.map(e=>e.mech.hand?.guns[e.mech.hand.home]).filter(Boolean):[]
+  const mechs=entries.map(({mech,loadout})=>loadout&&mech.wear?mech.wear(loadout):mech)
+  const own=entries.length===2?mechs.map(m=>m.hand?.guns[m.hand.home]).filter(Boolean):[]
   const guns=[...entries.map(e=>crane[wishOf(e)]??e.loan),crane[PRIZE],...own]
-  return entries.map(({mech})=>mech.refit?.(guns)??mech)
+  return mechs.map(mech=>mech.refit?.(guns)??mech)
 }
 // Pads that an arena without its own gets: off the line between the two corners of a duel.
 const PADS=[1/3,5/6].map(a=>({at:around(a*TAU,40),yaw:a*TAU}))

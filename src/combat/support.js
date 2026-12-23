@@ -1,19 +1,16 @@
-// Smoke, reactive bricks and the interceptor. A mech carries two of the three as boxes on its body.
-// Their charges last until the crew re-arms them. Interface reference: src/combat/README.md
+// The state of the gear that a mech wears: what is left in it, whether it is on, and the button that sets it off.
+// Below that the rules of smoke, reactive bricks and the anti-missile gun. Other items bring their own, see
+// src/armory/README.md. Charges last until the crew re-arms them. Interface reference: src/combat/README.md
 import {Vector3, MathUtils} from 'three'
 import {turned, wrap} from '../mech/drive.js'
 import {cast} from './shapes.js'
+import {family, catchable, BIG} from './family.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,TAU=Math.PI*2
-export const SYSTEMS={
-  smoke:{name:'Smoke canisters',full:3,text:'Each canister hides you for nine seconds, as long as your machine runs cool.'},
-  bricks:{name:'Reactive bricks',full:4,text:'Each brick blows outward and eats one big shot or one volley of rockets. Light guns knock them off.'},
-  interceptor:{name:'Interceptor',full:8,text:'Shoots down rockets, missiles and shells. One round takes those that fly close together. A big salvo empties it.'}
-}
 export const CLOUD={radius:14,life:9,form:.45,fade:2,high:5}
 const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
-const BIG=30,SPARK=5               // damage that makes a shot big, and that sets off a brick when it explodes
+const SPARK=5                      // damage that sets off a brick when it explodes
 const LEAK=.15,MOST=200            // the share of it that goes on into the hull, and the most that a brick can stop
 const COVER=2.4,HOLD=1             // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
 const BURST=6                      // metres around a stopped shot in which the rest of its volley goes down too
@@ -27,44 +24,39 @@ const spent=(battle,f,s)=>{if(!s.left)battle.emit('empty',{who:f.id,system:s.id}
 
 export const bricksOf=mech=>Object.keys(mech.zones).filter(n=>/^brick\d+$/.test(n))
 // Zones that a system stands on. A box has one, the bricks have one each.
-export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):[id]
+export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):mech.zones[id]?[id]:[]
 // Where a part hangs: the joint, and the place in its frame.
 const placeOf=(mech,zone)=>{const {joint,at}=mech.hit.find(v=>v.zone===zone);return [joint,at]}
-// What a shot counts as. A blueprint can say so itself with `family`.
-export const family=s=>s.family||(s.kind==='missile'||s.kind==='shell'&&s.splash>0?'explosive':s.damage>=BIG?'big':'stream')
 // What sets off a brick: anything that explodes, and one big shot (half of that is enough for one heavy round).
 const heavy=(s,damage)=>{const kind=s&&family(s);return kind==='explosive'&&damage>=SPARK||kind==='big'&&damage>=BIG/2}
-// The siege tube's rocket wears a steel nose that these small rounds bounce off.
-const catchable=s=>!s.armoured&&['missile','shell'].includes(s.kind)&&!s.throws&&!s.returns&&family(s)==='explosive'
-
-// One carried system. The zones of the fighter say whether it is still there.
+// One worn piece of gear, from the entry in mech.items. The zones of the fighter say whether it is still there.
+//   full     charges when it is loaded, or null when it never runs out. A brick is a charge itself
+//   rounds   what is left of them. Its rules count this down, `left` is what remains for the pilot
+//   trigger  the input that sets it off, and `pressed` whether that went down in this tick
+//   on       whether it runs, for gear that is switched on: gear:{runs:true}
 class System{
-  constructor(f,id,{left,on=true}={}){
-    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:SYSTEMS[id].full,clock:0,speed:{},goal:{},jolt:0,bend:0})
+  constructor(f,{id,trigger,item},{left,on}={}){
+    const bricks=id==='bricks'
+    Object.assign(this,{id,name:item.name,item,trigger,zone:!bricks&&f.mech.zones[id]?id:null,full:bricks?bricksOf(f.mech).length:item.gear.full,pressed:false,held:false,on:item.gear.runs?!!on:undefined,clock:0,speed:{},goal:{},jolt:0,bend:0})
     Object.defineProperty(this,'f',{value:f})
     this.rounds=left??this.full
-    if(id==='interceptor')this.on=on
   }
   get lost(){return !!this.zone&&this.f.zones[this.zone].lost}
-  get left(){return this.zone?this.lost?0:this.rounds:bricksOf(this.f.mech).filter(n=>!this.f.zones[n].lost).length}
+  get left(){return this.id==='bricks'?bricksOf(this.f.mech).filter(n=>!this.f.zones[n].lost).length:this.lost?0:this.rounds}
 }
-// Put systems on a fighter: ids, or the entries of an earlier fighter with what they had left. A system that
-// is on it already and is handed in again stays as it is.
-export function fit(f,list){
-  const {mech}=f,stays=(list||[]).filter(s=>s.f===f),chosen=(list||[]).filter(s=>s.f!==f).map(s=>typeof s==='string'?{id:s}:{id:s.id,left:s.left,lost:s.lost,on:s.on})
-  for(const {id} of chosen)if(!mech.support?.fits.includes(id))throw Error(mech.id+' has no place for '+id)
-  for(const id of mech.support?.fits||[])if(!stays.some(s=>s.id===id))for(const name of zonesOf(mech,id))delete f.zones[name]
-  for(const {id,left,lost} of chosen)zonesOf(mech,id).forEach((name,i)=>{
-    f.zones[name]=f.whole(name)
-    if(lost||id==='bricks'&&i>=(left??Infinity))Object.assign(f.zones[name],{hp:0,lost:true})
+// The gear that a fighter wears. `before` are the entries of an earlier fighter, or {id,left,lost,on}: what it had left.
+export function fit(f,before=[]){
+  f.support=f.mech.items.filter(({item})=>item.gear).map(row=>{
+    const was=before.find(b=>b.id===row.id),s=new System(f,row,was)
+    if(was)zonesOf(f.mech,row.id).forEach((name,i)=>{if(f.zones[name]&&(was.lost||s.id==='bricks'&&i>=was.left))Object.assign(f.zones[name],{hp:0,lost:true})})
+    return s
   })
-  f.support=(list||[]).map(s=>s.f===f?s:new System(f,s.id||s,chosen.find(c=>c.id===(s.id||s))))
   f.touch()
 }
 // Full charges. A box that was shot off stays off, a brick is a charge itself.
 export function rearm(f){
   for(const s of f.support){
-    s.rounds=s.full;s.clock=0
+    Object.assign(s,{rounds:s.full,clock:0,on:s.item.gear.runs?false:undefined})
     if(s.id==='bricks')for(const name of bricksOf(f.mech))f.zones[name]=f.whole(name)
   }
   f.touch()
@@ -153,7 +145,7 @@ function guard(battle,f,s,dt){
 
 // The rules, as a system of the battle. It adds battle.clouds, battle.glows(f) and battle.veiled(from,to).
 export const support=battle=>{
-  const flash=battle.fighters.map(()=>-Infinity),held=battle.fighters.map(()=>false)
+  const flash=battle.fighters.map(()=>-Infinity)
   battle.clouds=[]
   // Whether a machine is hot enough to show through smoke.
   battle.glows=f=>f.heat>GLOW||f.overheated||!!f.venting||battle.time-flash[f.id]<FLASH
@@ -164,15 +156,15 @@ export const support=battle=>{
     fired(f){flash[f.id]=battle.time},
     before(dt){
       for(const f of battle.fighters){
-        const {input}=f,press=input.smoke&&!held[f.id]
-        held[f.id]=input.smoke
-        if(f.alive)for(const s of f.support){
+        for(const s of f.support){
+          const down=!!s.trigger&&!!f.input[s.trigger]
+          s.pressed=down&&!s.held&&f.alive;s.held=down
           s.clock=s.clock-dt>1e-6?s.clock-dt:0
-          if(s.lost)continue
-          if(s.id==='smoke'&&press&&s.left&&!s.clock)pop(battle,f,s)
-          if(s.id==='smoke')shake(f,s,dt)
+          if(!f.alive||s.lost)continue
+          if(s.id==='smoke'){if(s.pressed&&s.left&&!s.clock)pop(battle,f,s);shake(f,s,dt)}
           if(s.id==='interceptor'){
-            if(typeof input.guard==='boolean'&&input.guard!==s.on){s.on=input.guard;battle.emit('guard',{who:f.id,on:s.on})}
+            // Once it runs it runs until it is empty.
+            if(s.pressed&&s.left&&!s.on){s.on=true;battle.emit('guard',{who:f.id,on:true})}
             guard(battle,f,s,dt)
           }
         }

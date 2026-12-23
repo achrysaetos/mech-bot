@@ -3,14 +3,14 @@ import {Vector3} from 'three'
 import {loft} from '../mech/drive.js'
 import {pull} from '../combat/recoil.js'
 import {RACK} from '../combat/racks.js'
+import {INPUTS} from '../armory/slots.js'
 import {flown} from './sight.js'
 
 const {max,min,hypot,tan}=Math
-export const SLOTS=[['primary','LMB'],['secondary','RMB'],['special','F']]
 export const HOT=100,COOLED=40,CRACK=15
 const GUNS=['shell','beam','missile']
 
-const HANDS={L:'left ',R:'right '},PLAIN={rack:'missile rack',pods:'rocket pods',wings:'missile wings',spade:'heel spade',smoke:'smoke launcher',brick:'brick'}
+const HANDS={L:'left ',R:'right '},PLAIN={wings:'missile wings',spade:'heel spade',brick:'brick'}
 // The words for a zone: 'armL' is the left arm, 'brick2' the third brick.
 export function zoneName(key){
   const [,base,side,count]=/^(.+?)([LR]?)(\d*)$/.exec(key),name=(HANDS[side]||'')+(PLAIN[base]??base)+(count&&' '+(+count+1))
@@ -24,12 +24,12 @@ const title=(kit,main)=>{const n=kit.filter(w=>plain(w)===plain(main)).length;re
 // One line for each trigger: the guns on it, how far the next shot is, and what it will cost.
 //   state  ready, load, wind (aiming or firing), hot (locked by heat), empty, lost
 export function triggers(f){
-  return SLOTS.flatMap(([slot,key])=>{
+  return INPUTS.flatMap(({id:slot,key})=>{
     const kit=Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.held!==false)
     if(!kit.length)return []
     const live=kit.filter(w=>!w.disabled),armed=live.filter(w=>w.shots!==0),next=armed.reduce((a,b)=>a&&a.clock<=b.clock?a:b,null)
     const main=(armed.length?armed:kit).reduce((a,b)=>b.spec.damage*b.spec.burst>a.spec.damage*a.spec.burst?b:a),{spec}=main
-    const busy=armed.find(w=>w.phase!=='ready'),cost=armed.reduce((sum,w)=>sum+(w.clock||w.phase!=='ready'?0:w.spec.heat),0)
+    const busy=armed.find(w=>w.phase!=='ready'),cost=armed.reduce((sum,w)=>sum+(w.clock||w.phase!=='ready'?0:w.spec.heat*(w.spec.row?w.spec.row/w.spec.burst:1)),0)
     const state=!live.length?'lost':!armed.length?'empty':busy?'wind':f.overheated||f.venting?'hot':next.clock?'load':'ready'
     const full=busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=busy?busy.phase==='windup'?busy.clock:0:next?.clock??0
     return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),

@@ -36,7 +36,7 @@ const CREDIT=12          // seconds that the last attacker is remembered, longer
 const stand=({forward,side,steer,jump,boost,aim,target})=>({forward,side,steer,jump,boost,aim,target})
 
 export class Match{
-  // entries: [{mech, team?, name?, pilot?, call?, loan?}]. `call` is the gun that this pilot asks the crane for, see supply.js. pilot is 'player' or Autopilot options such as {skill:.7}.
+  // entries: [{mech, loadout?, team?, name?, pilot?, call?, loan?}]. `loadout` is what it wears, see src/armory/README.md. `call` is the gun that this pilot asks the crane for, see supply.js. pilot is 'player' or Autopilot options such as {skill:.7}.
   constructor({entries,ground=grounds[0],seed=1,rules={}}){
     const teams=entries.map((e,i)=>e.team??i),mode=modeOf(teams)
     this.rules={...RULES,...rules};this.mode=mode;this.ground=ground;this.seed=seed;this.entries=entries
@@ -52,7 +52,7 @@ export class Match{
     this.corners=place
     this.lengths=mode==='duel'&&this.rules.rounds.duel||[this.rules.limit[mode]]
     this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids,wall:ground.wall},toughness:this.rules.toughness[mode],parts:this.rules.parts[mode],
-      fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
+      fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
     this.supply=supply(this)
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined

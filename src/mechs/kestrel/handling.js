@@ -39,12 +39,6 @@ export const handling={
       {t:.93,ease:'hit','elbow.R':cant(-.06),chest:[.02,.02,0]},
       {t:1}
     ]})},
-    // Nobody can reach them. They tip up, the barrels are drawn back once, and all of it is thrown forward.
-    guns:{cycle:{recoil:[[.3,0],[.58,1],[.66,1],[.72,0]]},jam:clip({keys:[
-      {t:0},{t:.07,ease:'out',guns:{kick:[.07,0,0]},neck:[-.05,-.15,0]},
-      {t:.34,ease:'soft',guns:{kick:[-.5,0,.1]},chest:[-.04,-.04,0],neck:[-.16,-.3,0]},{t:.64,guns:{kick:[-.54,0,.1]},chest:[-.06,-.04,0],neck:[-.16,-.3,0]},
-      {t:.84,ease:'hit',guns:{kick:[.08,0,0]},base:{move:[0,-.1,.06]},chest:[.08,0,0],neck:[-.04,-.1,0]},{t:1}
-    ]})},
     // Behind the shield the arm works alone. A chest that rocked along would lift the shield off the floor.
     breach:{...CARRIED.breach,dug:.25},
     // The cassettes come forward one after the other, and it shrugs them home.

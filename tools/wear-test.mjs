@@ -86,7 +86,7 @@ const tests={
   },
   'dead tubes keep their rockets, on their own side only'(){
     const battle=meet(broadside,kestrel,{far:60});ruin(battle,0,'feed.rockets.L')
-    const ev=run(battle,3000,[{aim:[0,8,60],secondary:true,target:1}]),out=ev.filter(e=>e.type==='misfire');assert.ok(out.length>3&&out.every(e=>/L/.test(e.mount)));assert.ok(Math.abs(out.length/(out.length+ev.filter(e=>e.type==='fire'&&/L/.test(e.mount)).length)-.75)<.1)
+    const ev=run(battle,3000,[{aim:[0,8,60],special:true,target:1}]),out=ev.filter(e=>e.type==='misfire');assert.ok(out.length>3&&out.every(e=>/L/.test(e.mount)));assert.ok(Math.abs(out.length/(out.length+ev.filter(e=>e.type==='fire'&&/L/.test(e.mount)).length)-.75)<.1)
   },
   'a stiff shoulder follows a target late'(){
     const off=works=>{const battle=meet(longreach,kestrel,{far:40}),f=ruin(battle,0,...works);let sum=0;run(battle,600,i=>[{aim:[Math.sin(i/60)*18,6,40]}],i=>{if(i<200)return;const {at,dir}=f.drive.muzzle('rail');sum+=dir.angleTo(new Vector3(Math.sin(i/60)*18,6,40).sub(at))});return sum}

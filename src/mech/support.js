@@ -148,8 +148,8 @@ export function equip(spec){
   const {support}=spec
   if(!support)return spec
   const fail=message=>{throw Error('Mech '+spec.id+': support '+message)}
-  const {carry,smoke,interceptor,bricks=[],vents=[],...other}=support,parts={},joints={},zones={},mounts={},hidden={}
-  if(Object.keys(other).length)fail('has no '+Object.keys(other).join(', ')+'. It takes carry, smoke, interceptor, bricks, vents')
+  const {smoke,interceptor,bricks=[],vents=[],...other}=support,parts={},joints={},zones={},mounts={},hidden={}
+  if(Object.keys(other).length)fail('has no '+Object.keys(other).join(', ')+'. It takes smoke, interceptor, bricks, vents')
   const seat=(kind,s)=>{
     for(const key of Object.keys(s))if(!LIMIT[kind].split(' ').includes(key))fail(kind+' has no '+key+'. It takes '+LIMIT[kind])
     if(!s.joint||s.at?.length!==3)fail(kind+' needs a joint and at:[x,y,z] in model coordinates')
@@ -157,11 +157,11 @@ export function equip(spec){
     return {...row,joint,row,frame:frameOf(row),up:(...p)=>place(frameOf(row),p)}
   }
   if(smoke){
-    const {joint,row,frame,up}=seat('smoke',smoke),own={joint:'rack',...row,zone:'smoke'}
+    const {joint,row,frame,up}=seat('smoke',smoke),own={joint:'canisters',...row,zone:'smoke'}
     zones.smoke={hp:HP.smoke,sheds:true}
-    joints.rack={parent:joint,at:up(...PIVOT),spin:{axis:direct(frame,[1,0,0]),by:{'smoke.recoil':-.5}}}
+    joints.canisters={parent:joint,at:up(...PIVOT),spin:{axis:direct(frame,[1,0,0]),by:{'smoke.recoil':-.5}}}
     parts.smoke={...own,joint,draw:f=>base(f,smoke),hit:[{box:[[0,.46,0],[.76,.94,.84]]}]}
-    parts.rack={...own,draw:rack}
+    parts.canisters={...own,draw:rack}
     TUBES.forEach(({at,turn},i)=>{
       parts['canister'+i]={...own,draw:canister(i)}
       mounts['canister'+i]={part:'canister'+i,at:[at[0],at[1]+.36*sin(.6),at[2]+.36*cos(.6)],dir:[sin(turn[1])*cos(.6),sin(.6),cos(turn[1])*cos(.6)]}
@@ -203,7 +203,7 @@ export function equip(spec){
   for(const [what,mine] of Object.entries({parts,joints,zones,mounts}))for(const name of Object.keys(mine))if(spec[what]?.[name])fail('uses the name '+name+', which is already in '+what)
   const fits=['smoke','bricks','interceptor'].filter(id=>id==='bricks'?bricks.length:support[id])
   return {...spec,parts:{...spec.parts,...parts},joints:{...spec.joints,...joints},zones:{...spec.zones,...zones},mounts:{...spec.mounts,...mounts},
-    support:{carry:carry||fits.slice(0,2),fits,charges:hidden}}
+    support:{fits,charges:hidden}}
 }
 
 // Every part of one system: its box, and the charges in it.
@@ -215,7 +215,7 @@ export function dress(view,systems){
   const show=(name,on)=>{if(!view.loose.has(name)&&view.dressed?.[name]!==on){(view.dressed||={})[name]=on;view.hide(name,!on)}}
   for(const id of support.fits){
     const s=systems.find(s=>(s.id||s)===id),left=s?.left??Infinity
-    const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','rack']:['interceptor','turret','cells']
+    const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','canisters']:['interceptor','turret','cells']
     // A brick is a zone of its own. A part of a box can have the name of a zone that is something else.
     for(const name of own)show(name,!!s&&!(id==='bricks'?s.f?.zones[name]?.lost:s.lost))
     support.charges[id]?.forEach((name,i)=>show(name,!!s&&i<left))

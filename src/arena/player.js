@@ -6,10 +6,11 @@ import {Overview} from './overview.js'
 import {rig, VIEWS} from './shoulder.js'
 import {pad} from './pad.js'
 import {TIMESTEP} from '../mech/drive.js'
+import {INPUTS} from '../armory/slots.js'
 
 const {atan,tan,hypot,min,max,abs,sign,exp,PI}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),deg=PI/180
-export const TRIGGERS={primary:['Mouse1','KeyJ'],secondary:['Mouse2','KeyK'],special:['Mouse4','KeyF','KeyL']}   // Mouse: a bit of event.buttons
-export const KEYS={boost:'ShiftLeft',jump:'Space',vent:'KeyR',brace:'KeyC',swap:'KeyG',smoke:'Digit1'}
+export const TRIGGERS=Object.fromEntries(INPUTS.map(i=>[i.id,i.codes]))
+export const KEYS={boost:'ShiftLeft',jump:'Space',vent:'KeyR',brace:'KeyC',swap:'KeyG'}
 const ALIASES={ShiftRight:'ShiftLeft'},ARROWS={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}
 const HELD=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE',...Object.keys(ARROWS),...Object.values(KEYS),...Object.values(TRIGGERS).flat()])
 const TAP=10                    // ticks that a short tap counts as held
@@ -24,7 +25,7 @@ const PLAY=new Set(['ready','fight','overtime','bell'])
 
 export function player({canvas,pause,resume}){
   const keys=new Set(),taps=new Map(),fingers=new Map(),buttons=pad({tap:code=>taps.set(code,ticks+TAP)})
-  let match=null,me=null,sight=null,enabled=false,resting=false,again=false,taking=false,round=0,ticks=0,mouse=0,guard=true,zoom=1,back=1,apart=1,spin=0,arrow=0,slot='primary',view=kept()
+  let match=null,me=null,sight=null,enabled=false,resting=false,again=false,taking=false,round=0,ticks=0,mouse=0,zoom=1,back=1,apart=1,spin=0,arrow=0,slot='primary',view=kept()
   // How the person points: a captured mouse, a free cursor or a finger.
   let mode='cursor',refused=false,freed=-1e9,cursor=[0,0],aspect=1
 
@@ -78,7 +79,7 @@ export function player({canvas,pause,resume}){
   function gun(){
     const kit=Object.values(me.weapons).filter(w=>!w.disabled&&w.held!==false&&['shell','beam','missile'].includes(w.spec.kind))
     const of=s=>kit.filter(w=>w.spec.slot===s).sort((a,b)=>b.spec.damage*b.spec.burst-a.spec.damage*a.spec.burst)[0]
-    return of(slot)??of('primary')??of('secondary')??of('special')??null
+    return [slot,...Object.keys(TRIGGERS)].map(of).find(Boolean)??null
   }
 
   function input(){
@@ -86,7 +87,7 @@ export function player({canvas,pause,resume}){
     if(me?.alive&&match.round!==round){round=match.round;sight.begin()}
     if(!playing())return {}
     const {stick}=buttons,pull={}
-    for(const s in TRIGGERS){pull[s]=TRIGGERS[s].some(down);if(pull[s])slot=s}
+    for(const s in TRIGGERS){pull[s]=TRIGGERS[s].some(down);if(pull[s]&&Object.values(me.weapons).some(w=>w.spec.slot===s))slot=s}
     let left=0,up=0
     for(const code in ARROWS)if(down(code)){left+=ARROWS[code][0];up+=ARROWS[code][1]}
     arrow=left||up?min(1,arrow+TIMESTEP*3):0
@@ -109,8 +110,8 @@ export function player({canvas,pause,resume}){
     if(arrow)lastArrow=ticks
     sight.track(TIMESTEP,gun())
     const forward=down('KeyW')-down('KeyS')-stick.y,side=down('KeyA')-down('KeyD')-stick.x
-    if(match.phase==='bell')pull.primary=pull.secondary=pull.special=false
-    const state={...sight.steer({forward,side}),aim:sight.aim.toArray(),target:sight.lock,guard,...pull}
+    if(match.phase==='bell')for(const s in pull)pull[s]=false
+    const state={...sight.steer({forward,side}),aim:sight.aim.toArray(),target:sight.lock,...pull}
     for(const name in KEYS)state[name]=down(KEYS[name])
     if(ticks%4===0)buttons.draw(me,{offer:match.phase!=='bell'&&!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
     return state
@@ -210,7 +211,6 @@ export function player({canvas,pause,resume}){
     const code=ALIASES[e.code]||e.code
     if(code==='Tab'||code==='KeyT'){e.preventDefault();if(!e.repeat)sight.next();return}
     if(code==='KeyV'){if(!e.repeat)look();return}
-    if(code==='Digit2'){if(!e.repeat)guard=!guard;return}
     if(!HELD.has(code))return
     e.preventDefault()
     if(mode==='touch'){mode='cursor';cursor=[0,0]}
@@ -223,7 +223,7 @@ export function player({canvas,pause,resume}){
   document.addEventListener('contextmenu',e=>{if(enabled&&me)e.preventDefault()})
   addEventListener('blur',()=>{pressed.clear();fresh.clear();release()})
   document.addEventListener('visibilitychange',release)
-  buttons.on('guard',()=>guard=!guard);buttons.on('next',()=>sight?.next())
+  buttons.on('next',()=>sight?.next())
 
   return {input,
     trigger(){
@@ -231,11 +231,11 @@ export function player({canvas,pause,resume}){
       fresh.clear();return pull
     },
     get sight(){return playing()||match?.phase==='break'?sight:null},get target(){return playing()?sight.lock:null},
-    get zoom(){return zoom},get guard(){return guard},get mode(){return mode},get gun(){return me&&gun()},get view(){return view},look,
+    get zoom(){return zoom},get mode(){return mode},get gun(){return me&&gun()},get view(){return view},look,
     // The camera says how wide the picture is and how broad the mech, which decides where the eye goes.
     frame,
     reset(m){
-      match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;spin=0;guard=true;slot='primary';again=false;pressed.clear();fresh.clear();release()
+      match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;spin=0;slot='primary';again=false;pressed.clear();fresh.clear();release()
       aspect=innerWidth/innerHeight;sight=me&&sighted()
       if(me){sight.begin();round=match.round;buttons.build(me)}
       if(matchMedia('(pointer:coarse)').matches)mode='touch'

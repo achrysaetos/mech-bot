@@ -2,6 +2,7 @@
 // Every entry gets the event and {when, spec, last, bare}: seconds until it is due, the gun it came from, whether it was the last round of a pull,
 // and whether it went in where the plate has gone.
 // The events are described in src/combat/README.md. An event without an entry is silent.
+import {rowOf} from '../mech/carried.js'
 import {voiceOf} from './bake.js'
 
 const {min,max,abs,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),between=(a,b)=>a+(b-a)*random()
@@ -10,7 +11,7 @@ const DROP=9                                            // metres that a loose p
 const LAST={knee:'seize',hip:'seize',ankle:'seize',shoulder:'seize',elbow:'seize',motor:'seize',feed:'seize',thruster:'nozzle',cooling:'radiator',optics:'glass'}
 const KNOCK=.34                                          // seconds into its sound at which a jammed gun is struck
 // When a mech strikes its jammed gun, as shares of the time that it needs: where the `jam` motion in its handling.js hits.
-const knocks=(mech,weapon)=>{const hits=mech.handling?.guns?.[weapon]?.jam?.keys?.filter(k=>k.ease==='hit').map(k=>k.t);return hits?.length?hits:[.45,.7]}
+const knocks=(mech,weapon)=>{const hits=rowOf(mech,weapon)?.jam?.keys?.filter(k=>k.ease==='hit').map(k=>k.t);return hits?.length?hits:[.45,.7]}
 // What the player's own shots do far away is louder than it would be, small hits most of all. He listens for it.
 const dealt=(score,by,who,damage=0)=>score.own(by)&&!score.own(who)?clamp(17-damage/8,8,15):0
 export const HELD=.2                                    // pulses closer than this are one beam, in seconds
@@ -242,7 +243,7 @@ export const MOMENTS={
   crew({who,job,stage},{when}){
     const at=this.chest(this.actors[who].f)
     if(stage==='done'){this.say('aid.claws',at,{when,gain:-9,rate:1.3});return}
-    const tools={patch:['weld','grind','weld','wrench'],rearm:['hoist','wrench','wrench'],refit:['wrench','hoist','wrench']}[job]
+    const tools={patch:['weld','grind','weld','wrench'],rearm:['hoist','wrench','wrench']}[job]
     tools.forEach((t,i)=>this.say('place.'+t,at,{when:when+i*5/tools.length+between(0,.35)}))
   },
 

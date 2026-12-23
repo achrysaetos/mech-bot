@@ -53,7 +53,7 @@ export const racks=battle=>{
   }
   const lift=r=>{
     if(r.phase==='leaving')return
-    battle.store.push(...[r.gun,r.spare].filter(g=>g&&!crane[g.id]))
+    battle.store.push(...[r.gun,r.spare].filter(g=>g&&battle.owned(g)))
     // `from` is how much of the way down is still left. One that nobody has seen yet does not come at all.
     r.from=r.phase==='falling'?r.left/RACK.falling:0
     r.left=r.phase==='called'?0:RACK.leaving;r.phase='leaving';r.news='lift';clear(r)

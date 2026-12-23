@@ -4,12 +4,11 @@
 import {ambush} from './ambush.js'
 import {drills, warned} from './drills.js'
 
-const rotary=w=>w.spec.slot==='primary',pods=w=>w.spec.slot==='secondary',ripple=w=>w.spec.slot==='special'
+const rotary=w=>!!w.spec.hand,pods=w=>w.spec.place==='shoulders'
 export const broadside={
   side:-1,
-  called:ripple,
   likes:{breach:.7,cutter:.7,siege:.4},
-  needs:['armR','armL','pods'],
+  needs:['armR','armL','rockets'],
   hunts:{thruster:1.4,knee:1.4,hip:1.2},
   plans:{
     ...drills({near:35,cover:'Barrels are red. Wait for me.'}),
@@ -21,10 +20,10 @@ export const broadside={
     // Rockets in small groups, beside you more than at you, while it closes the distance.
     pin:{hold:[2.5,5],say:'Keep your head down.',want:s=>s.seen&&s.d>40&&s.heat<60?.62:0,done:s=>s.d<40,
       orders:(s,p)=>({band:[34,48],pace:s.d>58?'run':'walk',care:.2,side:.2*p.book.side,fire:w=>pods(w)||rotary(w),heat:80})},
-    // Eighteen tubes. It plants its feet first.
-    ripple:{hold:[2.8,4],say:'All tubes.',want:(s,p)=>s.seen&&s.d>14&&s.d<65&&s.heat<48&&p.kit.some(w=>ripple(w)&&!w.clock)?(s.open?1.1:.8):0,done:(s,p)=>!p.kit.some(w=>ripple(w)&&!w.clock&&w.phase==='ready'),
+    // All eighteen tubes in one go. It plants its feet first.
+    ripple:{hold:[2.8,4],say:'All tubes.',want:(s,p)=>s.seen&&s.d>14&&s.d<65&&s.heat<48&&p.kit.some(w=>pods(w)&&!w.clock)?(s.open?1.1:.8):0,done:(s,p)=>!p.kit.some(w=>pods(w)&&(w.phase==='firing'||!w.clock)),
       begin:(s,p)=>{p.at=p.f.drive.pos.clone()},
-      orders:(s,p)=>({at:p.at,pace:'still',firm:true,main:ripple,call:true,fire:warned(p,ripple,1),heat:98})},
+      orders:(s,p)=>({at:p.at,pace:'still',firm:true,main:pods,call:true,fire:warned(p,pods,1),heat:98})},
     // Someone it cannot catch. It takes the middle and lets them come.
     hold:{hold:[3,6],say:'I can wait.',want:(s,p)=>s.d>55&&p.plan?.id==='advance'?.6:0,done:s=>s.d<40,
       begin:(s,p)=>{p.at=p.seek(({at,walk,wall})=>(wall?.4:0)-at.length()/60-walk/30)},

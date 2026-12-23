@@ -52,7 +52,7 @@ export function pauldron(f,s){
 
 // Six-sided housing with a hard edge along the top. The elbow is the origin and the wrist is at y = -l.
 const box=(w,lo,hi,c)=>[[-w,hi-c],[0,hi],[w,hi-c],[w,lo+c],[w-c*1.4,lo],[-w+c*1.4,lo]]
-// The left one carries its cannon on a cradle. The right one has the seat of the locking plate, and the box where the belt ends.
+// Each has the seat of a locking plate. The right one also has the box where the belt ends.
 export const SEAT=[.88,.6]
 export function forearm(f,s,l){
   f.hull('frame','y',[[-l+.24,.02,0,.76,.82,.2],[-l+.7,.02,0,1.02,1.12,.28],[-.3,.02,0,1.05,1.15,.3],[.12,.02,0,.8,.9,.22]],.03)
@@ -72,25 +72,15 @@ export function forearm(f,s,l){
   const inner=shell.on(f,e.in,mid,.5)
   inner.panel('armor',[[-.52,-.34],[-.52,.26],[-.4,.37],[.4,.37],[.52,.26],[.52,-.34]],-.05,.036,.024,.028,.01);inner.grille([0,.05,.036],.56,.34,4,'mid',.055);pin(inner,[[-.42,-.26],[.42,-.26]],.036,.024)
   shell.on(f,e.down,mid,.5).grille(O,.62,.72,7,'frame',.07)
-  if(s<0){
-    inlet(f)
-    // A ring band with a flat seat for the locking plate.
-    const [x,k]=SEAT,y=-l*k
-    for(const v of [-.36,.36]){f.hull('dark','y',[[y+v-.13,0,.09,1.56,1.8,.32],[y+v+.13,0,.09,1.56,1.8,.32]],.03);f.pad('frame',[0,y+v,1.0],.3,.2,.12,.04,.014);f.disk('nickel',[0,y+v,1.05],'x',.045,.26,.01,14)}
-    f.pad('frame',[x-.27,y,0],.22,1.06,.86,.06,.016)
-    for(const v of [-.36,.36])for(const u of [-.3,.3])f.at([u,y+v,.99]).bolt(0,0,0,.045)
-  }
+  if(s<0)inlet(f)
+  // A ring band with a flat seat for the locking plate.
+  const [x,k]=SEAT,y=-l*k
+  for(const v of [-.36,.36]){f.hull('dark','y',[[y+v-.13,0,.09,1.56,1.8,.32],[y+v+.13,0,.09,1.56,1.8,.32]],.03);f.pad('frame',[0,y+v,1.0],.3,.2,.12,.04,.014);f.disk('nickel',[0,y+v,1.05],'x',.045,.26,.01,14)}
+  f.pad('frame',[x-.27,y,0],.22,1.06,.86,.06,.016)
+  for(const v of [-.36,.36])for(const u of [-.3,.3])f.at([u,y+v,.99]).bolt(0,0,0,.045)
   // Spur over the elbow.
   const spur=f.at([0,-.22,-.74],[.24,Math.PI,0])
   slab(spur,'light',[[-.32,-.62],[-.42,.1],[-.14,.94],[.14,.94],[.42,.1],[.32,-.62]],{t:.26,c:.075});spur.panel('armor',[[-.18,-.42],[-.24,.08],[-.08,.56],[.08,.56],[.24,.08],[.18,-.42]],-.05,.03,.02,.022,.008);pin(spur,[[-.22,-.5],[.22,-.5],[0,.74]],0,.026)
 }
-export function hand(f,s){
-  // The right fist closes round the handle of a gun.
-  if(s<0){gauntlet(f,1.2);return}
-  gauntlet(f,1.4)
-  f.hull('bronze','y',[[-1.2,.06,0,.45,1,.11],[-1.1,.06,0,.56,1.13,.13],[-.95,.05,0,.6,1.15,.13]],.03)
-  for(let i=0;i<4;i++)f.at([.06,-1.22,-.38+i*.255]).pad('frame',O,.27,.12,.16,.04,.02)
-  // Plate over the back of the hand.
-  const b=f.at([.63,-.5,0],[0,Math.PI/2,0])
-  slab(b,'light',[[-.42,-.32],[-.5,.18],[-.3,.38],[.3,.38],[.5,.18],[.42,-.32]],{t:.22,c:.05});b.panel('armor',[[-.24,-.2],[-.3,.1],[-.18,.24],[.18,.24],[.3,.1],[.24,-.2]],-.04,.026,.018,.02,.007);pin(b,[[-.37,.1],[.37,.1]],0,.022)
-}
+// The fist closes round the handle of a gun.
+export const hand=f=>gauntlet(f,1.2)

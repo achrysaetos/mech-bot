@@ -193,7 +193,7 @@ const tests={
     for(let i=0;i<3;i++)assert.ok(hide(me,me.survey(),lair).at.x>2,'it runs across the hole')
   },
   'it calls a big attack before the shot'(){
-    for(const [id,plan,gun,least] of [['kestrel','drive','rack',1.45],['broadside','ripple','ripple',1.45],['longreach','nest','rail',1.45],['longreach','long','overcharge',3.1]]){
+    for(const [id,plan,gun,least] of [['kestrel','drive','rack',1.45],['broadside','ripple','rockets',1.45],['longreach','nest','overcharge',1.45],['longreach','long','overcharge',3.1]]){
       let asked=false
       const {events}=duel(id,'thunderhead',{seconds:14,ground:open,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters
@@ -209,20 +209,19 @@ const tests={
       assert.ok(wait>least&&wait<4.5,`${id} fires its ${gun} ${wait?.toFixed(2)} s after the call`)
     }
   },
-  'no plan fires the biggest guns without a call'(){
-    for(const [id,gun] of [['broadside','ripple'],['longreach','overcharge']]){
-      const {book}=duel(id,'kestrel',{seconds:6}).me,{plans,called}=book,shots=[]
-      assert.ok(called({spec:mechs[id].weapons[gun]}),`${id} does not call its ${gun}`)
-      for(const plan of Object.keys(plans))duel(id,'thunderhead',{seconds:11,ground:open,each:({battle,phase,pilots:[p]})=>{
-        const [a,b]=battle.fighters
-        place(a,0,0);place(b,0,44,Math.PI);a.heat=0;b.zones.core.hp=b.zones.core.max
-        if(phase!=='fight'||!p.s)return
-        if(p.plan?.id!==plan){if(['fetch','spend','wall'].includes(plan))return;p.adopt(plan,p.survey())}
-        p.plan.least=99
-        for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon===gun&&!plans[plan].orders(p.s,p).call)shots.push(plan)
-      }})
-      assert.deepEqual(shots,[],id+' fires its '+gun+' in these')
-    }
+  'no plan fires all its rockets at once without a call'(){
+    const {plans}=duel('broadside','kestrel',{seconds:6}).me.book,most={}
+    for(const plan of Object.keys(plans))duel('broadside','thunderhead',{seconds:11,ground:open,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      place(a,0,0);place(b,0,44,Math.PI);a.heat=0;b.zones.core.hp=b.zones.core.max
+      if(phase!=='fight'||!p.s)return
+      if(p.plan?.id!==plan){if(['fetch','spend','wall'].includes(plan))return;p.adopt(plan,p.survey())}
+      p.plan.least=99
+      const w=a.weapons.rockets
+      if(w.phase==='firing')most[plan]=Math.max(most[plan]??0,w.spec.burst-w.left)
+    }})
+    assert.ok(Object.values(most).some(n=>n>0))
+    for(const [plan,n] of Object.entries(most))assert.equal(n>6,plan==='ripple',plan+' fires '+n)
   },
   'Stiletto takes a gun only when it lies close by'(){
     const {me}=duel('stiletto','kestrel',{seconds:8,ground:open}),{want}=me.book.plans.fetch,s={...me.s,pain:0,threat:0}
@@ -250,12 +249,12 @@ const tests={
     assert.ok(me.f.zones[me.f.mech.hand.zone].lost);assert.ok(me.battle.racks.length,'there is no rack')
     assert.deepEqual(events.filter(e=>e.type==='plan'&&e.who===0&&e.time>12.5&&e.plan==='fetch'),[])
   },
-  'without its cannons Broadside uses the pods'(){
+  'without its cannons Broadside uses the rockets'(){
     const {events}=duel('broadside','kestrel',{seconds:26,ground:open,each:({battle,phase,pilots:[p]})=>{
       const [a,b]=battle.fighters
       if(phase!=='fight')return
       place(a,0,0);place(b,0,25,Math.PI);b.zones.core.hp=b.zones.core.max
-      for(const w of guns(a))if(w.spec.slot==='primary')w.disabled=true
+      for(const w of guns(a))if(w.spec.hand)w.disabled=true
       if(p.foe){p.adopt('advance',p.survey());p.plan.least=99}
     }})
     assert.ok(events.some(e=>e.type==='fire'&&e.who===0))
@@ -430,7 +429,7 @@ const tests={
     assert.ok(sound.hop&&!lame.hop,'it jumps on a knee that will not hold')
   },
   'it turns an open side away, or holds its shield there, and goes on shooting'(){
-    for(const [id,gun] of [['stiletto','smgR'],['kestrel','pike']]){
+    for(const [id,gun] of [['stiletto','smg'],['kestrel','pike']]){
       const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:14,skill:.9,each:({battle})=>{
         const [a,b]=battle.fighters
         a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)

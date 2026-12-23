@@ -130,6 +130,12 @@ export const WORTH={
     return false
   }
 }
+// Whether the trigger would fire another gun than this one now. A shot with `stance` waits until the mech is in its
+// stance, and there it goes off before the plain one on the same trigger.
+export function skips(f,{spec}){
+  const {set}=f.drive.stand
+  return spec.stance?!set:set&&Object.values(f.weapons).some(o=>o.spec.stance&&o.spec.slot===spec.slot&&!o.disabled&&o.phase==='ready'&&!o.clock)
+}
 // Whether the guns that one trigger fires, with those that are going off already, would throw the shooter
 // on its back. One that no stance of its body can hold is worth the fall.
 export function topples(f,group){

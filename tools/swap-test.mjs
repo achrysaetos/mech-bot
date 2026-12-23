@@ -241,11 +241,11 @@ const tests={
     }
   },
   'no empty case is built in the middle of a fight'(){
-    const group=new Group(),{spend,update,reset}=cases({group,fx:{burst(){}},pipeline:{adopt(){}}}),gun=kestrel.hand.guns.breach,part=gun.id+':'+gun.casing.part,views=[0,1].map(()=>new MechView(kestrel)),shooter={drive:{vel:new Vector3()},mech:kestrel}
+    const group=new Group(),{spend,update,reset}=cases({group,fx:{burst(){}},pipeline:{adopt(){}}}),gun=kestrel.hand.guns.breach,part=gun.id+':'+gun.casing.part,views=[0,1].map(()=>new MechView(kestrel)),drive={vel:new Vector3()}
     reset([gun])
     const built=group.children.length,shown=()=>group.children.filter(c=>c.visible).length
     // More shots than cases may lie about, from two guns.
-    for(let shot=0;shot<10;shot++){spend(gun,views[shot%2],part,.2,shooter);for(let i=0;i<60;i++)update(1/60)}
+    for(let shot=0;shot<10;shot++){spend(gun,views[shot%2],part,.2,drive,kestrel.hand);for(let i=0;i<60;i++)update(1/60)}
     assert.equal(shown(),built,'cases that lie about');assert.equal(group.children.length,built,'cases that were built')
     reset([gun]);assert.equal(shown(),0);assert.equal(group.children.length,built)
   },

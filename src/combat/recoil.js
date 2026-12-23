@@ -14,10 +14,12 @@ const LOOSE=2.2                 // a mech off the ground or on its thrusters is 
 export const recoil=battle=>{
   for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null,forced:null,own:false,reload:{}}
   const at=f=>round(f.middle)
-  // A big shot that needs the stance can share its barrel with a plain one on another trigger. The barrel
+  // A big shot that needs the stance can share its barrel with a plain one. The barrel
   // fires one of them at a time and reloads after any shot. The big one goes into its stance and winds up
   // in that time, so `reload` holds only what is left of the wait before its wind-up.
-  const shared=(a,b)=>a.spec.slot!==b.spec.slot&&(a.spec.brace||b.spec.brace)&&a.spec.mounts?.some(m=>b.spec.mounts?.includes(m))
+  const shared=(a,b)=>a!==b&&(a.spec.slot!==b.spec.slot||a.spec.stance||b.spec.stance)&&(a.spec.brace||b.spec.brace)&&a.spec.mounts?.some(m=>b.spec.mounts?.includes(m))
+  // One with `stance` never asks for the stance. It shares a trigger with a plain one that stands behind it in the
+  // blueprint: in the stance it goes off first, and while it cools down the plain one does.
   const taken=(f,w)=>Object.values(f.weapons).some(o=>(o.phase==='windup'||o.phase==='firing')&&shared(o,w))
   function report(f){
     const {stand}=f.drive
@@ -37,13 +39,15 @@ export const recoil=battle=>{
       // Once a shot that needs the stance winds up, the mech is committed: it can't hop out from under it.
       if(brace.start==='hold'&&f.drive.stand.set&&Object.values(f.weapons).some(w=>w.spec.brace&&w.phase==='windup'))input={...input,boost:false,jump:false}
       // A pull on the trigger while it stumbles from its own last shot counts too.
-      if(r.own&&!r.pending&&brace.start==='hold')r.pending=Object.values(f.weapons).find(w=>w.spec.brace&&input[w.spec.slot]&&!w.clock&&!w.disabled)?.id??null
+      if(r.own&&!r.pending&&brace.start==='hold')r.pending=Object.values(f.weapons).find(w=>w.spec.brace&&!w.spec.stance&&input[w.spec.slot]&&!w.clock&&!w.disabled)?.id??null
       const gun=r.pending&&f.weapons[r.pending]
       // The kick of its own gun or the heat of the shot itself does not make it forget the shot.
       if(gun&&(input.boost||input.jump||gun.disabled||!r.own&&(f.stun>0||f.drive.stand.broken)||f.overheated&&gun.phase==='ready'||!f.drive.stand.most))r.pending=null
       r.forced=r.pending&&!input[gun.spec.slot]?gun.spec.slot:null
       if(r.forced)input={...input,[r.forced]:true}
-      return {...input,brace:brace.start==='fire'?r.firing>0&&input.forward>.2:!!input.brace||r.asked>0||!!r.pending&&!taken(f,f.weapons[r.pending])}
+      // The trigger of a shield in the left hand holds it up.
+      const held=!!input.brace||!!brace.slot&&!!input[brace.slot]
+      return {...input,brace:brace.start==='fire'?r.firing>0&&input.forward>.2:held||r.asked>0||!!r.pending&&!taken(f,f.weapons[r.pending])}
     },
     // The trigger of a gun that needs the stance puts the mech in it first.
     ready(yes,f,w){
@@ -52,6 +56,7 @@ export const recoil=battle=>{
       if(forced===w.spec.slot&&!w.spec.brace)return false
       if(!yes||pending&&shared(f.weapons[pending],w))return false
       const free=!taken(f,w)&&!reload[w.id]
+      if(w.spec.stance)return free&&stand.set
       if(!w.spec.brace||f.mech.brace?.start!=='hold'||!stand.most||stand.set&&free)return free
       // On its thrusters or in the air it cannot get into the stance, so nothing else has to wait for it.
       if((own||!stand.broken)&&!boost&&!jump&&altitude<=0)f.recoil.pending=w.id

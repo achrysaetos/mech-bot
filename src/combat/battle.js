@@ -28,7 +28,7 @@ export class Battle{
     this.solids=this.arena.solids.map(solid)
     Object.assign(this,{toughness,parts,seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness,parts))
-    this.systems=systems.map(make=>make(this))
+    this.systems=systems.flatMap(make=>make(this))
   }
   // Other scenery from now on: the cover of the next round.
   restage(solids){const before=this.solids;this.arena.solids=solids;this.solids=solids.map(solid);this.tell('restage',solids,before);this.emit('restage',{solids:solids.map(s=>s.id)})}
@@ -106,7 +106,7 @@ export class Battle{
     w.pace=MathUtils.damp(w.pace||0,live?1:0,live?10:1.5,dt)
     if(w.pace>1e-3)cues[spun]=(cues[spun]||0)+w.pace*dt
     if(cues[recoil])cues[recoil]=Math.max(0,cues[recoil]-dt/spec.kick)
-    if(spec.kind==='ram')return
+    if(spec.kind==='ram'||spec.kind==='gear')return
     if(w.disabled||!f.alive||f.stun>0){
       for(const cue of [strike,raise])cues[cue]=lower(cues[cue],dt)
       if(['firing','active','recover'].includes(w.phase))w.clock=spec.cooldown
@@ -115,7 +115,7 @@ export class Battle{
     }
     const swings=spec.kind==='melee'||spec.kind==='slam'
     if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)&&this.ask('ready',true,f,w)){
-      this.warm(f,spec.heat*f.given('heat'))
+      this.warm(f,spec.heat*this.part(spec)*f.given('heat'))
       if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last={};this.emit('swing',{who:f.id,weapon:id})}
       else if(spec.windup){w.phase='windup';w.clock=spec.windup;this.emit('charge',{who:f.id,weapon:id,windup:spec.windup})}
       else{w.phase='firing';w.left=spec.burst}
@@ -126,7 +126,10 @@ export class Battle{
     }else if(!swings&&cues[raise])cues[raise]=Math.max(0,cues[raise]-dt/spec.recover)
     if(w.phase==='firing'&&!w.clock){
       this.fire(f,w);w.left--
-      w.clock=w.left?spec.gap:spec.cooldown
+      const sent=spec.burst-w.left
+      // A salvo in rows goes on for as long as the trigger is held. A short one is cheaper and is loaded sooner.
+      if(spec.row&&w.left&&sent%spec.row===0){if(f.input[spec.slot])this.warm(f,spec.heat*this.part(spec)*f.given('heat'));else w.left=0}
+      w.clock=w.left?spec.gap:spec.cooldown*(spec.row?sent/spec.burst:1)
       if(!w.left)w.phase=spec.returns?'away':'ready'
     }
     if(!swings)return
@@ -154,6 +157,8 @@ export class Battle{
       if(!w.clock){w.phase='ready';w.clock=spec.cooldown}
     }
   }
+  // The share of its heat that one pull of the trigger costs at once.
+  part({row,burst}){return row?row/burst:1}
   // Mounts take turns, or the one that points closest to the aim point fires.
   barrel(f,w){
     const {mounts,pick}=w.spec,{aim}=f.input
@@ -227,7 +232,9 @@ export class Battle{
       s.vel.copy(steer(dir,want,spec.homing*s.seek*dt)).multiplyScalar(speed)
     }
     if(spec.drop)s.vel.y-=spec.drop*dt
-    const step=s.vel.clone().multiplyScalar(dt),hit=this.trace(s.at,step,spec.radius,owner)
+    // An item can move its own shot, or burst it early. It then hands back null.
+    const step=s.vel.clone().multiplyScalar(dt),hit=this.ask('flight',this.trace(s.at,step,spec.radius,owner),s,step,dt)
+    if(!hit)return
     s.at.addScaledVector(step,Math.min(1,hit.t));s.left-=step.length()
     if(hit.t>1&&s.left>0)return
     if(hit.t<=1)this.strike(owner,spec,hit,s.at.clone(),s.vel.clone().normalize(),{shot:s.id})
@@ -380,7 +387,7 @@ export class Battle{
   snapshot(){
     return {time:this.time,tick:this.tick,ended:this.ended,
       fighters:this.fighters.map(f=>({id:f.id,team:f.team,mech:f.mech.id,name:f.name,alive:f.alive,health:f.health,stun:f.stun,open:f.open,brace:f.braceState,slow:f.slow?.factor??1,heat:f.heat,overheated:f.overheated,away:[...f.away],
-        support:f.support.map(({id,left,full,lost,on})=>({id,left,full,lost,...on!==undefined&&{on}})),
+        support:f.support.map(({id,left,full,lost,on})=>({id,left,full,lost,on})),
         pos:round(f.drive.pos),yaw:f.drive.yaw,altitude:f.drive.altitude,speed:f.drive.vel.length(),status:f.drive.status,
         zones:Object.fromEntries(Object.values(f.zones).map(z=>[z.name,{hp:z.hp,max:z.max,lost:z.lost,...z.plate&&{plate:{...z.plate}}}])),
         works:Object.fromEntries(Object.values(f.works).map(w=>[w.id,{wear:w.wear,stage:w.stage}])),

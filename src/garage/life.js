@@ -202,7 +202,7 @@ export function life(view,berth){
         if(who.spins){
           // Barrels run up once as a test, and tick round by themselves now and then.
           const rate=power&&clock>who.up+.4&&clock<who.up+1.5?.5:0
-          spin=damp(spin,rate,rate?3:1.1,dt);for(const [s,k] of [['L',1],['R',-.86]])drive.cues['spun.rotary'+s]=(drive.cues['spun.rotary'+s]??0)+k*spin*dt
+          spin=damp(spin,rate,rate?3:1.1,dt);for(const [id,k] of [['rotary',-.86],['rotaryL',1]])if(mech.weapons[id])drive.cues['spun.'+id]=(drive.cues['spun.'+id]??0)+k*spin*dt
         }
       },
       pose(rig){
@@ -276,6 +276,8 @@ export function life(view,berth){
       for(const n of names)if(!/base|chest|neck/.test(n))push(turns[n][rand()<.7?0:2],between(-1,.3),between(.05,.12))
       glance=[-.3*face,.02];next.glance=who.up+.6;clank('waist',drive,.7)
     },
+    // Awake at once, for a mech that has just been fitted out again.
+    rouse(){this.wake(true);for(let t=0;t<who.up+.7;t+=.1)this.update(.1)},
     watch(point){person=point?point.toArray?.()??point:null},
     launch(){
       if(out!==null)return

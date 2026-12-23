@@ -7,6 +7,7 @@ import {clockOf} from './card.js'
 import {cutaway} from './cutaway.js'
 import {coreLevel, coreWord, faults, news} from './condition.js'
 import {triggers, unarmed, landing} from './readout.js'
+import {INPUTS} from '../armory/slots.js'
 
 const {ceil,max,min,round,exp,abs,hypot}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const SAY=3.4,GAP=.35          // seconds that a line stays, and until the next one
@@ -134,15 +135,14 @@ const level=(node,v)=>{v=round(v*200)/200;if(node.level!==v)node.style.setProper
 const secs=n=>max(.1,n).toFixed(1)+' s'
 const rounds=n=>n+(n===1?' shot':' shots'),lower=name=>name[0].toLowerCase()+name.slice(1)
 
-// Smoke, bricks and the interceptor of a mech, one line each.
-const CODES={smoke:'1',interceptor:'2'},SHORT={smoke:'Smoke',bricks:'Bricks',interceptor:'Interceptor'}
+// The gear that a mech wears, one line each: its key, what is left in it, and what it does now.
+const codeOf=s=>INPUTS.find(i=>i.id===s.trigger)?.key
 function carried(f,keys){
   const box=el('div.dk-list')
   let rows=[]
-  // The crew may put another kind on between two rounds.
   function build(){
     rows=f.support.map(s=>{
-      const left=el('span'),note=el('em'),node=el('div.dk-row',{},...keys&&CODES[s.id]?[key(CODES[s.id])]:[],el('span',{},SHORT[s.id]??s.name),left,note)
+      const left=el('span'),note=el('em'),node=el('div.dk-row',{},...keys&&codeOf(s)?[key(codeOf(s))]:[],el('span',{},s.name),left,note)
       return {s,node,left,note}
     })
     box.replaceChildren(...rows.map(r=>r.node))
@@ -150,9 +150,9 @@ function carried(f,keys){
   return {node:box,update(){
     if(f.support.length!==rows.length||f.support.some((s,i)=>s!==rows[i].s))build()
     for(const {s,node,left,note} of rows){
-      if(left.count!==s.left){left.count=s.left;left.replaceChildren(s.full>FAST?String(s.left):ticks(s.full,s.left))}
-      flag(node,'gone',s.lost||!s.left);flag(node,'off',s.on===false)
-      put(note,s.lost?'shot off':s.on===false?'off':'')
+      if(s.full!==null&&left.count!==s.left){left.count=s.left;left.replaceChildren(s.full>FAST?String(s.left):ticks(s.full,s.left))}
+      flag(node,'gone',s.lost||s.left===0)
+      put(note,s.lost?'shot off':s.on&&s.left!==0?'running':'')
     }
   }}
 }

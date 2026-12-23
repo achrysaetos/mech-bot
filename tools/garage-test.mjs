@@ -4,11 +4,12 @@ import {loadMech, mechIds} from './mechs.mjs'
 import {RIVALS} from '../src/arena/rivals.js'
 import {gunNamed} from '../src/arsenal/index.js'
 import {Match} from '../src/arena/match.js'
-import {SYSTEMS} from '../src/combat/support.js'
-import {callsOf, fitsOf, garageBook, parse, setupOf, sheetOf, stock} from '../src/garage/save.js'
+import {ITEMS} from '../src/armory/index.js'
+import {choices, tidy, weigh} from '../src/armory/loadout.js'
+import {callsOf, garageBook, parse, setupOf, sheetOf, stock} from '../src/garage/save.js'
 import {BAYS, BERTHS, BLOCKS, START, beside, clear} from '../src/garage/plan.js'
 
-const mechs=await Promise.all(mechIds().map(loadMech)),guns=stock(mechs),known={mechs,guns,systems:SYSTEMS,rivals:RIVALS}
+const mechs=await Promise.all(mechIds().map(loadMech)),guns=stock(mechs),known={mechs,guns,rivals:RIVALS}
 const shelf=(text=null)=>({text,getItem(){return this.text},setItem(_,v){this.text=v}})
 const ids=mechs.map(m=>m.id),home=Object.values(guns).filter(g=>g.home)
 
@@ -18,32 +19,49 @@ assert.deepEqual(RIVALS.map(r=>r.mech).sort(),[...ids].sort(),'one rival for eac
 for(const r of RIVALS){
   const mech=mechs.find(m=>m.id===r.mech)
   assert.ok(guns[r.call],r.id+' asks for a gun that exists')
-  for(const s of r.support)assert.ok(fitsOf(mech,known).includes(s),r.id+' carries '+s+', which '+mech.id+' cannot')
+  if(r.loadout)for(const [slot,item] of Object.entries(r.loadout))assert.equal(tidy(mech,r.loadout)[slot],item,`${r.id} carries ${item}, which ${mech.id} cannot`)
+  assert.ok(!weigh(mech,r.loadout??{}).over,r.id+' carries too much')
 }
 // Anything may be in the browser's storage. The state is always complete and possible.
 for(const text of [null,'','{','null','[]','7','{"mech":"palisade","won":"all","fits":3,"record":{"won":-2}}',
-  '{"mech":"kestrel","won":["breach","nothing","rail","rail","__proto__"],"rival":"constructor","fits":{"kestrel":{"support":["bricks","bricks"],"call":"rotaryR"},"stiletto":{"support":["bricks","smoke"]}}}']){
+  '{"mech":"kestrel","won":["breach","nothing","rail","rail","__proto__"],"rival":"constructor","fits":{"kestrel":{"loadout":{"left":"pike","right":null,"back":"constructor","hip":7,"armor":"smoke"},"call":"rotaryR"},"stiletto":{"support":["bricks","smoke"],"loadout":"all"}}}']){
   const s=parse(text,known)
   assert.ok(ids.includes(s.mech));assert.ok(RIVALS.some(r=>r.id===s.rival));assert.ok(s.record.won>=0&&s.record.lost>=0)
   for(const g of s.won)assert.ok(guns[g].home)
   for(const m of mechs){
-    const {support,call}=s.fits[m.id]
-    assert.equal(new Set(support).size,2,m.id+' carries two different systems');for(const id of support)assert.ok(fitsOf(m,known).includes(id))
+    const {loadout,call}=s.fits[m.id]
+    assert.deepEqual(tidy(m,loadout),loadout);assert.ok(ITEMS[loadout.right],m.id+' has nothing in its right hand')
     assert.ok(callsOf(m,s.won,known).includes(call))
   }
 }
 assert.deepEqual(parse('{"won":["rail","rail","breach"]}',known).won,['rail'])
+assert.deepEqual(parse('{"won":["rotaryR","smgR","rotary"]}',known).won,['rotary','smg'],'guns that an older game stored keep their place')
 
 // Choices last until the next visit.
 const store=shelf(),a=garageBook(store,known)
 a.change({mech:'thunderhead',rival:'wren'});a.ask('siege')
-const free=fitsOf(mechs.find(m=>m.id==='thunderhead'),known).find(id=>!a.state.fits.thunderhead.support.includes(id))
-if(free){const [,second]=a.state.fits.thunderhead.support;a.carry(free);assert.deepEqual(a.state.fits.thunderhead.support,[second,free])}
+a.wear('left','breach');a.wear('hip',null);assert.deepEqual([a.state.fits.thunderhead.loadout.left,a.state.fits.thunderhead.loadout.hip],['breach',null])
+a.wear('right',null);assert.equal(a.state.fits.thunderhead.loadout.right,'autocannon');a.wear('shoulders','rack');assert.equal(a.state.fits.thunderhead.loadout.shoulders,'howitzers','what makes a class stays')
 const b=garageBook(store,known)
 assert.deepEqual(b.state,a.state)
 const setup=setupOf(b.state,known)
 assert.equal(setup.entries[0].id,'thunderhead');assert.equal(setup.entries[0].pilot,'player');assert.equal(setup.entries[0].call,'siege')
+assert.deepEqual(setup.entries[0].loadout,a.state.fits.thunderhead.loadout)
 assert.equal(setup.entries[1].id,'stiletto');assert.equal(setup.entries[1].rival,'wren');assert.ok(setup.entrance)
+
+// What a mech can and can't carry is on the sheet, and with too much on it goes out as its class comes.
+for(const m of mechs){
+  const c=garageBook(shelf(),known);c.change({mech:m.id});const {slots,over,tonnes,limit}=sheetOf(c.state,known)
+  assert.equal(over,false,m.id+' is too heavy as it comes');assert.ok(slots.length>=3&&tonnes<limit)
+  for(const {id,choices:all} of slots){
+    assert.equal(all.filter(o=>o.on).length,1,m.id+' '+id);if(id!=='spare')assert.equal(all.length-(id!=='right'),choices(m,id).length)
+    for(const o of all)if(o.id)assert.ok(o.text&&o.good&&o.cost&&o.mass>0,o.id+' has no words')
+  }
+  for(const {id,choices:all} of slots)c.wear(id,all.reduce((x,y)=>y.mass>x.mass?y:x).id)
+  const heavy=sheetOf(c.state,known);if(heavy.over)assert.deepEqual(setupOf(c.state,known).entries[0].loadout,{});else assert.ok(heavy.tonnes<=limit)
+}
+// A gun rack adds a place for a third gun.
+{const c=garageBook(shelf(),known);c.change({mech:'kestrel'});c.wear('back','gunrack');c.wear('spare','breach');assert.equal(c.state.fits.kestrel.loadout.spare,'breach');assert.ok(sheetOf(c.state,known).slots.some(s=>s.id==='spare'&&s.item.id==='breach'));c.wear('back',null);assert.ok(!('spare' in c.state.fits.kestrel.loadout))}
 
 // A won gun hangs on the wall once, and can be asked for by every mech but the one it was built for.
 const gun=home.find(g=>g.home==='stiletto').id

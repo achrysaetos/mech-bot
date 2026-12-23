@@ -4,7 +4,6 @@ import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {RIVALS} from '../arena/rivals.js'
 import {BERTHS, BLOCKS, EYE, START, beside, clear, lineUp} from './plan.js'
-import {SYSTEMS} from '../combat/support.js'
 import {garageBook, seat, setupOf, sheetOf, stock} from './save.js'
 import {hangar} from './hangar.js'
 import {life} from './life.js'
@@ -25,7 +24,7 @@ const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 
 export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,arena}){
   const steady=watch({r,pipeline,canvas,software,key:false}),thin=thinner(),pulse={phase:'garage',battle:{time:0}}
-  const mechs=lineUp(all),known={mechs,guns:stock(mechs),systems:SYSTEMS,rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
+  const mechs=lineUp(all),known={mechs,guns:stock(mechs),rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
   const root=new T.Group();root.name='garage';root.visible=false;scene.add(root)
   const lens=new T.PerspectiveCamera(50,1,.12,220),{classList}=document.body
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -98,10 +97,10 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     fit(step){tell('ui',{kind:'move'});fit(step?(index()+step+mechs.length)%mechs.length:me.near??index())},
     pick(what,id){
       const old=foe()
-      if(what==='guns')book.ask(id);else if(what==='systems')book.carry(id);else book.change({rival:wish=id})
+      if(what==='guns')book.ask(id);else if(what==='rivals')book.change({rival:wish=id});else book.wear(what,id)
       if(what==='rivals'){mood(old);mood(foe());mood(index())}
-      if(what==='systems')wear(index())
       if(what==='guns')hang()
+      else if(what!=='rivals')wear(index())
       tell('fit',{what,id});screens.show('fit',now())
     },
     launch,rematch(){screens.show(null);tell('ui',{kind:'pick'});select('arena',again)},
@@ -116,7 +115,21 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     crew[i].life.wake(chosen&&i===index())
   }
   const hang=()=>place.guns.hang(index(),book.state.fits[book.state.mech].call)
-  const wear=i=>crew[i].view.equip?.(book.state.fits[mechs[i].id].support)
+  // The mech with what it carries on it. A changed one takes the place of the one in the berth, and stands as that one stood.
+  const worn=i=>mechs[i].wear(book.state.fits[mechs[i].id].loadout)
+  function put(i,detail){
+    const mech=worn(i),old=crew[i],b=BERTHS[i]
+    if(old?.view.mech===mech)return
+    const view=new MechView(mech,{detail:old?.view.detail??detail})
+    thin.prepare(view);pipeline.adopt(view);root.add(view.root);old?.view.dispose()
+    crew[i]={view,life:life(view,b),fine:old?.fine,box:new T.Box3(V(b.at[0]-5.5,0,b.at[1]-5.5),V(b.at[0]+5.5,mech.height,b.at[1]+5.5))}
+    thin.reset(crew)
+    if(casting!==null)cast(casting)
+  }
+  function wear(i){
+    if(crew[i].view.mech===worn(i))return
+    put(i);if(phase==='fit'&&i===index())crew[i].life.rouse()
+  }
   // Go where the last mech stands, or to the entrance on the first visit.
   function stroll(){
     if(phase==='fit'||phase==='prize'){
@@ -143,6 +156,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   }
   function launch(){
     if(phase!=='fit')return
+    if(now().over){tell('ui',{kind:'back'});return}
     enter('launch',0);screens.show('dark');place.door(1);place.guns.hang(null);crew[index()].life.launch();tell('launch')
   }
   function away(){
@@ -318,10 +332,8 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     root.add(place.root,place.air);await thin.ready
     for(const [i,mech] of mechs.entries()){
       await step('Building '+mech.name)
-      const view=new MechView(mech,{detail:i?'crowd':'fight'}),b=BERTHS[i]
-      thin.prepare(view);pipeline.adopt(view);root.add(view.root)
-      crew.push({view,life:life(view,b),box:new T.Box3(V(b.at[0]-5.5,0,b.at[1]-5.5),V(b.at[0]+5.5,mech.height,b.at[1]+5.5))})
-      thin.reset(crew);wear(i);crew[i].life.update(0);place.berth(i,'idle');tell('lamp',{at:beside(b,0,20,12)})
+      put(i,i?'crowd':'fight');const b=BERTHS[i]
+      crew[i].life.update(0);place.berth(i,'idle');tell('lamp',{at:beside(b,0,20,12)})
       if(i)continue
       if(running){dress(true);place.update(0,lens);film(0);compile(r,root,paint)}
       await launched(r)

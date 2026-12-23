@@ -1,16 +1,16 @@
-// Changing the gun on the right arm in the middle of a fight.
+// The guns in both hands, and changing the one on the right arm in the middle of a fight. The left hand keeps its gun
+// until that gun or the arm is shot off.
 //   drop   the claws open and the old gun falls
 //   reach  feet planted, the arm goes out and the rack's loader brings the new gun to it
 //   lock   feet planted, the claws slam shut. Until they do the arm takes double damage
 //   wake   the mech may walk again, the new gun cannot fire yet
-// A gun is one object that moves from hand to rack to hand: {id,name,shots,hp,max}. shots is null for
-// a gun that never runs out. The hit zone of a gun in the hand has its health, and it is copied back.
+// A gun is one object that moves from hand to rack to hand: {id,name,shots,full,hp,max}. shots is null for
+// a gun that never runs out, and full is what a new one holds. The hit zone of a gun in the hand has its health, and it is copied back.
 // Interface: README.md, "Guns that change hands".
 import {Vector3, MathUtils} from 'three'
 import {Drive, TIMESTEP, turned, wrap} from '../mech/drive.js'
 import {frameOf, place, direct} from '../mech/blueprint.js'
 import {first} from './shapes.js'
-import {crane} from '../arsenal/index.js'
 
 export const SWAP={drop:.3,reach:.7,lock:.5,wake:1}
 const NEXT={drop:'reach',reach:'lock',lock:'wake'}
@@ -41,9 +41,9 @@ function stance(mech){
   stances.set(mech,found)
   return found
 }
-// The coupling frame of the hand as it is posed now: the plate and the line of fire.
-export function plate(f){
-  const {hand}=f.mech,frame=frameOf(hand)
+// The coupling frame of a hand as it is posed now: the plate and the line of fire.
+export function plate(f,hand=f.mech.hand){
+  const frame=frameOf(hand)
   return {at:f.drive.locate(hand.joint,hand.at),dir:f.drive.heading(hand.joint,direct(frame,[0,0,1]))}
 }
 // The levels that the joints of a changing hand move with, from the clock of the swap alone.
@@ -58,7 +58,9 @@ const total=f=>Object.values(SWAP).reduce((a,b)=>a+b)*f.swap.pace
 
 export const hands=battle=>{
   // A gun that nobody holds yet. The rack and every new fight start with one.
-  battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,hp:spec.hp*battle.parts,max:spec.hp*battle.parts})
+  battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,full:shots,hp:spec.hp*battle.parts,max:spec.hp*battle.parts})
+  // A mech's own gun. Its crew keeps it when a crane carries it off.
+  battle.owned=gun=>battle.fighters.some(f=>f.hand?.own===gun)
   // Longreach's overcharge leaves the barrel of its rifle. Such a weapon of the mech works only with that gun in the hand.
   const riders=f=>Object.values(f.weapons).flatMap(w=>{
     const {hand,mounts,zones}=f.mech,part=!hand.guns[w.id]&&w.spec.mounts?.length&&mounts[w.spec.mounts[0]].part
@@ -97,12 +99,12 @@ export const hands=battle=>{
     if(!f.hand)return
     const {home,guns}=f.mech.hand
     if(f.swap)end(f)
-    if(f.hand.gun?.id!==home||f.hand.gun.hp<f.hand.gun.max)hold(f,f.hand.own=battle.forge(guns[home]))
+    if(f.hand.gun!==f.hand.own||f.hand.gun.hp<f.hand.gun.max)hold(f,f.hand.own=battle.forge(guns[home]))
   }
   // All shots back into the gun in the hand.
   battle.reload=f=>{
-    const {gun}=f.hand,{shots}=f.mech.hand.guns[gun.id]
-    delete gun.toss;gun.shots=f.weapons[gun.id].shots=shots
+    const {gun}=f.hand
+    delete gun.toss;gun.shots=f.weapons[gun.id].shots=gun.full
   }
   // An empty hand gets its own gun back, as it was, if the crew has it. True if it did.
   battle.rehang=f=>{
@@ -145,7 +147,7 @@ export const hands=battle=>{
   }
   const cut=f=>{say(f,'cut');end(f)}
   // Its crew looks after a mech's own gun that would be lost in a rack.
-  const keep=gun=>{if(gun&&!crane[gun.id])battle.store.push(gun)}
+  const keep=gun=>{if(gun&&battle.owned(gun))battle.store.push(gun)}
   const advance=(f,dt)=>{
     const s=f.swap,rack=rackOf(f),{pos,yaw}=f.drive
     if(s.phase!=='wake'){
@@ -179,18 +181,20 @@ export const hands=battle=>{
     const {cues}=f.drive
     levels(cues,f.swap)
     cues.bare=f.hand.gun?0:1
-    for(const [id,gun] of Object.entries(f.mech.hand.guns)){
-      const w=f.weapons[id],burning=w.held&&w.phase==='firing'
+    for(const [id,item] of f.shown){
+      const w=f.weapons[id],burning=w.held!==false&&w.phase==='firing'
       cues['burn.'+id]=MathUtils.damp(cues['burn.'+id]||0,burning?1:0,burning?14:5,TIMESTEP)
       cues['spent.'+id]=w.gun?.shots===0&&w.phase==='ready'?1:0
       // Counted in shots, not from 0 to 1: a counter on the gun follows it.
-      cues['used.'+id]=w.gun?.shots!=null?MathUtils.damp(cues['used.'+id]||0,gun.shots-w.gun.shots,20,TIMESTEP):0
-      for(const [level,keys] of Object.entries(gun.after||{}))cues[level+'.'+id]=curve(keys,battle.time-(w.at??-99))
+      cues['used.'+id]=w.gun?.shots!=null?MathUtils.damp(cues['used.'+id]||0,w.gun.full-w.gun.shots,20,TIMESTEP):0
+      for(const [level,keys] of Object.entries(item.after||{}))cues[level+'.'+id]=curve(keys,battle.time-(w.at??-99))
     }
   }
 
   for(const f of battle.fighters){
     f.stowed=new Set();f.swap=null;f.hand=null
+    // Every weapon that came as an item: in both hands, on the shoulders and on the back.
+    f.shown=[...Object.entries(f.mech.hand?.guns??{}),...Object.entries(f.mech.left?.guns??{}),...f.mech.items.filter(i=>f.weapons[i.id]&&!f.mech.hand?.guns[i.id]).map(i=>[i.id,i.item])]
     if(!f.mech.hand)continue
     f.hand={home:f.mech.hand.home,gun:null,own:null,riders:null}
     f.hand.riders=riders(f)
@@ -220,19 +224,23 @@ export const hands=battle=>{
     ready:(yes,f,w)=>yes&&(!w.gun||w.gun.shots!==0&&!f.swap)&&(!f.swap||w.held===undefined),
     fired(f,w){
       const {gun,spec}=w
-      if(!gun)return
       // One pull of the trigger is one shot, however many times the gun barks.
-      if(w.left===spec.burst){w.at=battle.time;if(gun.shots!==null)w.shots=--gun.shots}
+      if(w.left===spec.burst){w.at=battle.time;if(gun&&gun.shots!==null)w.shots=--gun.shots}
       if(spec.blast)behind(f,w)
     },
     blow:(amount,{who,zone})=>who.swap&&who.swap.phase!=='wake'&&zone?.name===arm(who)?amount*OPEN:amount,
     after(dt){
       for(const f of armed){
-        const {gun}=f.hand
+        const {gun}=f.hand,{left}=f.mech
+        // An arm takes its gun along.
+        if(left?.home&&f.alive&&f.zones[left.zone].lost&&!f.zones[left.home].lost){
+          f.zones[left.home].lost=true;f.weapons[left.home].disabled=true;f.touch()
+          battle.emit('zone',{who:f.id,by:f.id,zone:left.home,along:left.zone,sheds:true,at:round(plate(f,left).at)})
+        }
         if(gun){
           gun.hp=f.zones[gun.id].hp
           const at=()=>round(plate(f).at)
-          // Its own hits already said that the gun is gone. An arm takes its gun along.
+          // Its own hits already said that the gun is gone.
           if(f.zones[gun.id].lost){gun.broken=true;hold(f,null)}
           else if(f.zones[arm(f)].lost&&f.alive){gun.broken=true;battle.emit('discard',{who:f.id,weapon:gun.id,at:at()});hold(f,null)}
           else if(gun.shots===0&&f.weapons[gun.id].phase==='ready'&&f.alive){
@@ -246,9 +254,9 @@ export const hands=battle=>{
   }
   // What comes out of the back of a tube burns whoever stands there.
   function behind(f,w){
-    const {hand}=f.mech,{blast}=w.spec,tail=hand.guns[w.id].tail
+    const {blast}=w.spec,hand=w.spec.hand==='L'?f.mech.left:f.mech.hand,tail=hand?.guns[w.id]?.tail
     if(!tail)return
-    const at=f.drive.locate(hand.joint,place(frameOf(hand),tail)),dir=plate(f).dir.negate()
+    const at=f.drive.locate(hand.joint,place(frameOf(hand),tail)),dir=plate(f,hand).dir.negate()
     battle.emit('backblast',{who:f.id,weapon:w.id,at:round(at),dir:round(dir),length:blast.length})
     for(const e of battle.fighters){
       if(!e.alive||e.team===f.team)continue

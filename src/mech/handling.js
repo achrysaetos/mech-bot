@@ -5,7 +5,7 @@ import {Vector3, Quaternion, MathUtils} from 'three'
 import {Kickback} from './kickback.js'
 import {TIMESTEP, turned, wrap} from './drive.js'
 import {swaps} from './handover.js'
-import {CARRIED} from './carried.js'
+import {rowOf} from './carried.js'
 import {Spring} from './spring.js'
 import {meet} from './reach.js'
 
@@ -29,7 +29,7 @@ export const handling=drive=>{
   // The rules are tested on plain blocks.
   if(!mech.joints.chest||!mech.joints.neck||!mech.joints['shoulder.R'])return {}
   const plan=mech.handling||{},tempo=drive.tempo||1,size=drive.size||1,change=swaps(plan.swap),own=plan.body?.(drive)
-  const kick=drive.kickback=new Kickback(drive),guns=Object.entries({...CARRIED,...plan.guns}).filter(([id])=>mech.weapons[id])
+  const kick=drive.kickback=new Kickback(drive),guns=Object.values(mech.weapons).map(w=>[w.id,rowOf(mech,w.id),w.hand||'R']).filter(([,row])=>row)
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
   const look={yaw:spring(2.6,.7),pitch:spring(2.6,.7)},coil=spring(1.4,.8)
   const thump=spring(2.1,.38),weight=spring(1.5,.42),all=[look.yaw,look.pitch,coil,thump,weight]
@@ -44,6 +44,8 @@ export const handling=drive=>{
   // A wind-up that was broken off leaves its clock behind, but there is nothing to reload.
   const waited=id=>{const w=drive.arms?.[id];return w&&!w.disabled&&w.phase==='ready'&&w.clock>0&&!now.wound[id]?1-w.clock/w.spec.cooldown:null}
   const held=()=>{for(const id in mech.hand?.guns||{})if(drive.arms?.[id]?.held)return drive.arms[id].spec.mass??LIGHT;return mech.hand&&drive.arms?0:LIGHT}
+  // An arm that is made for something else, such as a shield, needs no counterweight.
+  const other=()=>{const gun=drive.arms?.[mech.left?.home];return !mech.left?LIGHT:gun&&!gun.disabled?gun.spec.mass??LIGHT:0}
   // What it kneels on: the first of these parts that is still there.
   const knees=[plan.knee||[]].flat().map(part=>({part,zone:Object.values(mech.zones).find(z=>z.sheds&&z.parts.includes(part))?.name}))
   const knee=()=>(knees.find(k=>!stand.gone.has(k.zone))||knees.at(-1))?.part
@@ -93,7 +95,7 @@ export const handling=drive=>{
         yaw=clamp(wrap(atan2(spot.x,spot.z)),-1.5,1.5);pitch=clamp(atan2(-spot.y,hypot(spot.x,spot.z)),-.5,.4)
       }
       look.yaw.step(yaw,dt);look.pitch.step(pitch,dt);coil.step(drive.offsets.chest?.yaw||0,dt)
-      thump.step(0,dt);weight.step(swap?.phase==='drop'?0:(held()-LIGHT)/5,dt)
+      thump.step(0,dt);weight.step(swap?.phase==='drop'?0:(held()-other())/5,dt)
       // The knee takes the weight when it hits the floor, and gives it up as the body starts to rise.
       // One that has not found the floor by the end, because the body is turned far to the side, drops there.
       now.down=stand.phase==='set'||stand.phase==='in'&&now.hit
@@ -156,14 +158,14 @@ export const handling=drive=>{
       play(plan.ready,rig,1,aim*free)
       rig.turn('base',0,coil.at*.2,0)
       rig.turn('neck',look.pitch.at*.8,clamp(look.yaw.at-chest-coil.at*.2,-1,1)*.85,0)
-      for(const [id,row] of guns){
+      for(const [id,row,side] of guns){
         const burn=s['burn.'+id]||0,wait=now.wait[id]
         if(row.wind&&now.set[id])play(row.wind,rig,now.set[id].at,smoothstep(now.set[id].share,0,1))
         if(burn>.002){
           play(row.burn,rig,1,burn)
           // Too quick for the eye to follow, and never the same twice.
           const b=burn*(row.shake||0),at=drive.time
-          rig.kick('elbow.R',b*sin(at*83),b*.8*sin(at*71+1),0);rig.kick('chest',b*.5*sin(at*47),0,b*.6*sin(at*59+2));rig.move('base',b*1.6*sin(at*53),b*sin(at*67),0)
+          rig.kick('elbow.'+side,b*sin(at*83),b*.8*sin(at*71+1),0);rig.kick('chest',b*.5*sin(at*47),0,b*.6*sin(at*59+2));rig.move('base',b*1.6*sin(at*53),b*sin(at*67),0)
         }
         if(row.salvo&&drive.arms?.[id]?.phase==='firing')play(row.salvo,rig,burst(drive.arms[id]))
         const stuck=now.stuck[id]?.share??0,firm=k=>1+(k-1)*stand.eased

@@ -3,26 +3,9 @@ import {Shell, slab, fit, edges} from '../../mech/plating.js'
 import {nozzle} from '../../mech/fittings.js'
 import {blade} from './blade.js'
 import {collar, eye, hatch, jack, loom, louvre, pin, seam} from './detail.js'
-import {body} from './smg.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',E='edge',T='tint',S='straw'
 const {PI}=Math
-
-// Left gun: the shared body with a pistol grip and a folded stock. The hand closes around the origin,
-// +z is the muzzle and +y is up.
-export const MUZZLE=[0,.86,2.86]
-export function pistol(f){
-  f.at([0,.02,0],[.14,0,0]).pad('rubber',O,.2,.86,.27,.05,.014)
-  for(let i=0;i<5;i++)f.at([0,.26-i*.13,.0],[.14,0,0]).pad(D,O,.215,.05,.285,.045,.006)
-  f.at([0,-.42,-.06],[.14,0,0]).pad(M,O,.24,.09,.34,.03,.01)
-  // Trigger guard, and the trigger in it.
-  f.border(F,[[-.16,-.02],[-.16,.44],[-.72,.44],[-.72,.12],[-.56,-.02]],-.05,.05,.05,.01,'x')
-  f.at([0,.24,.33],[-.3,0,0]).pad(E,O,.05,.26,.05,.012,.005)
-  body(f,1)
-  // Folded stock, held above the forearm.
-  for(const k of [-1,1])f.link(M,[k*.14,.98,-.8],[k*.14,.94,-1.42],.04)
-  f.pad('rubber',[0,.86,-1.48],.4,.52,.12,.06,.016);f.pad(G,[0,.9,-1.4],.34,.4,.08,.05,.012)
-}
 
 // Pod on the back that carries a pair of raised and a pair of lowered blades. +y runs along the raised
 // blade and -z is aft. Micro missiles sit in a cell block at its root, and the thruster is under it.
@@ -121,7 +104,7 @@ export function burner(f){
   for(const k of [-1,1]){c.link('nickel',[k*.2,-.5,.16],[k*.16,-.1,.34],.02,.003);c.face([k*.25,.1,.05],'x',k).bolt(0,0,0,.02)}
   loom(c,[[.1,.7,.1],[.14,.9,.2],[.06,1.05,.3],[0,1.2,.42]],{n:2,r:.022})
 }
-// What carries the coupling on the right forearm, in the frame of the coupling: a flat seat at x = .16
+// What carries the coupling on each forearm, in the frame of the coupling: a flat seat at x = .16
 // on two saddles, and the bracket of the elbow socket.
 export function cradle(f,{feed}){
   f.hull(F,'x',[[.16,-.0,0,1,.8,.1],[.3,0,0,.96,.74,.12],[.62,0,0,.6,.36,.1]].map(([x,y,z,d,h,c])=>[x,z,y,d,h,c]),.018)

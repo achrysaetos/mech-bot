@@ -5,7 +5,8 @@ import {ambush} from './ambush.js'
 import {drills, light, warned} from './drills.js'
 
 const {abs,max,min}=Math
-const over=w=>w.spec.slot==='special',rail=w=>w.spec.damage>=100
+// On its knee the first shot is the overcharge, and while that cools down the rifle fires plain ones.
+const over=w=>!!w.spec.stance,rail=w=>w.spec.damage>=100
 // A rival that stands still and does it no harm gets it closer, to where its wrist guns reach.
 const spot=(s,p)=>{
   const last=p.nestAt,far=s.still&&s.pain<.02?46:64
@@ -14,7 +15,6 @@ const spot=(s,p)=>{
 export const longreach={
   side:1,
   hand:-1,
-  called:over,
   likes:{breach:.2,cutter:.1,siege:.3},
   needs:['rail','legL','legR'],
   hunts:{barrel:1.4,feed:1.4,reactor:1.4},
@@ -26,7 +26,7 @@ export const longreach={
       begin:(s,p)=>{spot(s,p);if(!p.kit.some(rail))p.nestAt=p.at},done:s=>s.there<4,
       orders:(s,p)=>({at:p.at,pace:s.there>14?'run':'walk',fire:light,heat:50})},
     // Out on one knee, one shot, and gone again while the rifle loads.
-    corner:ambush({near:50,far:115,say:'One window, one shot.',main:w=>rail(w)&&!over(w),out:4,cap:60,brace:true,want:.84}),
+    corner:ambush({near:50,far:115,say:'One window, one shot.',main:rail,out:4,cap:60,brace:true,want:.84}),
     // On one knee. One breath, one shot, and a second one if nobody answers.
     nest:{hold:[3.4,6.2],say:'Holding my breath.',aim:['barrel','feed'],want:(s,p)=>s.seen&&s.d>34&&(s.ready>0||p.plan?.id==='nest')&&s.heat<70&&(s.there<5||s.d>50)?.66:0,
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.nestAt=p.at},

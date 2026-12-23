@@ -83,7 +83,7 @@ export function condition(f,zone){
 export function news(e,f){
   const knee=()=>(e.leg==='L'?'left':'right')+' knee gave way'
   if(e.type==='zone'){
-    const spec=f.mech.zones[e.zone];if(spec.vital||/^brick/.test(e.zone))return null
+    const spec=f.mech.zones[e.zone];if(spec.vital||e.along||/^brick/.test(e.zone))return null
     const text=partName(f.mech,e.zone)+(spec.sheds?' gone':' dead');return {own:text,seen:text}
   }
   if(e.type==='breach'){const text=capital(plateName(f,e.zone,e.side))+' gone';return {own:text,seen:text}}

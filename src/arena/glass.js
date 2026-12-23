@@ -1,7 +1,8 @@
 // What is drawn on the glass in front of the player: the crosshair, the circle that the next shot
 // falls in, the part under it, heat and guns around it, and where danger comes from.
 import {Matrix4, Vector3, MathUtils} from 'three'
-import {triggers, impact, zoneName, landing, HOT, COOLED} from './readout.js'
+import {triggers, impact, landing, HOT, COOLED} from './readout.js'
+import {partName} from './names.js'
 
 const {PI,min,max,abs,tan,atan2,hypot,cos,sin,round,ceil,exp}=Math,{clamp,smoothstep}=MathUtils
 export const INK='#ece8dd',DIM='#ece8dd66',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
@@ -52,8 +53,9 @@ export function glass(){
     const e=match.battle.fighters[sight.part.who],zone=e.zones[sight.part.zone],show=min(1,partFor/.12)
     // On the side that has room.
     const cx=sight.x,x=cx>width-270*S?cx-262*S:cx+152*S,y=nameAt(sight)-78*S
-    const plan=e.mech.zones[zone.name],guns=plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id)
-    text(zoneName(zone.name).toUpperCase(),x+10*S,y,{size:17,alpha:(zone.lost?.5:1)*show})
+    // A gun is called by its own name, so it does not say what it holds.
+    const plan=e.mech.zones[zone.name],name=partName(e.mech,zone.name),guns=plan.weapons.length>1||/^(arm|leg)/.test(zone.name)?plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id):[]
+    text(name.toUpperCase(),x+10*S,y,{size:17,alpha:(zone.lost?.5:1)*show})
     if(guns.length&&!zone.lost)text(guns.join(', '),x+10*S,y+19*S,{size:14,weight:500,alpha:.8*show})
   }
 

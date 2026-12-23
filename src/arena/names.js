@@ -4,9 +4,10 @@ import {zoneName} from './readout.js'
 const HANDS={L:'left ',R:'right '},capital=s=>s[0].toUpperCase()+s.slice(1)
 // A gun without the hand it is on: 'Howitzer right' and 'Howitzer left' are both a howitzer.
 export const plain=name=>name.replace(/ ?\b(left|right)\b ?/i,'').toLowerCase()
-// 'armR' is 'Right arm', and a mount with one gun goes by the name of that gun.
+// 'armR' is 'Right arm', what it wears goes by the name of the item, and a mount with one gun by the name of that gun.
 export function partName(mech,key){
-  const {weapons}=mech.zones[key]
+  const {weapons}=mech.zones[key],worn=mech.items.find(i=>i.id===key)
+  if(worn)return worn.item.name
   return /^(core|head|arm|leg)/.test(key)||weapons.length!==1?zoneName(key):capital((HANDS[key.at(-1)]||'')+plain(mech.weapons[weapons[0]].name))
 }
 // Whether a joint is this one or hangs on it.
@@ -14,7 +15,7 @@ const under=(mech,joint,top)=>{for(let j=joint;j;j=mech.joints[j].parent)if(j===
 // One piece of machinery: 'right knee', 'left leg thruster', 'survey pike barrel', 'right howitzer mount'. A turret goes by
 // the gun on it, and only one of two guns alike has a side.
 export function workName(mech,id,name=mech.works[id].name){
-  const w=mech.works[id],side=w.side??/\.([LR])$/.exec(w.turns??id)?.[1],guns=Object.values(mech.weapons)
+  const w=mech.works[id],side=w.side??/\.([LR])(:|$)/.exec(w.turns??id)?.[1],guns=Object.values(mech.weapons)
   const gun=mech.weapons[id.split('.')[1]]??(w.kind==='motor'?guns.find(g=>g.mounts.some(m=>under(mech,mech.mounts[m].joint,w.turns))):null)
   if(!gun)return (HANDS[side]??'')+(w.kind==='thruster'&&/^leg/.test(w.zone)?'leg ':'')+name
   const two=side||guns.some(g=>g!==gun&&plain(g.name)===plain(gun.name))

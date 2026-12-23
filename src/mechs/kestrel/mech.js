@@ -3,12 +3,10 @@ import {biped} from '../../mech/biped.js'
 import {offset, both} from '../../mech/blueprint.js'
 import {LIFT} from './core.js'
 import {kestrel} from './armour.js'
-import {pod, boom, tubes, front, FRONT} from './shoulderguns.js'
 import {core, louvre, thruster, JETS, LOUVRE, PITCH, SEAT} from './dorsal.js'
 import {ankle, sleeves, rods} from './legs.js'
 import {palm, fingers, tips, thumb, KNUCKLE, MIDDLE} from './hands.js'
 import {mount, slab, leaf, skirt, stage, PIVOT, LEAF, SKIRT, SLIDE} from './shield.js'
-import pike from './pike.js'
 import {handling} from './handling.js'
 import {manner, gait} from './manner.js'
 
@@ -47,14 +45,14 @@ const coupling={joint:'elbow.R',at:[-3.94,5.79,.85],turn:[.785,0,0],feed:[.12,.1
 const GIMBAL=[-.5,-.12].map(air=>({x:{air,thrust:.24,surge:.1},y:{slew:.28}}))
 // Middles of the ends of the two heel dampers, and half the way from one damper to the other.
 const TOP=[1.989,3.04,-.187],UP=[.345,.055,.012],HEEL={L:[2.215,.704,-.961],R:[-2.057,.704,-.92]},LOW={L:[.345,0,-.056],R:[.328,0,.124]}
-// The missile cassettes run back on their cradle as they fire.
+// How the missile cassettes lean on their cradle.
 const POD=[-.111,.075,0]
 
 export default biped({
   id:'kestrel',
   name:'Kestrel 07',
   mark:'07',
-  blurb:'All-round biped with a long rifle, twin shoulder guns, a missile rack and a shield.',
+  blurb:'All-round biped behind a shield that no other mech has.',
   height:13.4887,
   lamp:{at:[.1,8.876,1.314],color:0xff0923,power:.065},
   // yaw and pitch in degrees, height of the frame, point to look at, width to keep in view
@@ -71,7 +69,22 @@ export default biped({
   stance:{toe:{L:.161,R:.36},hand:HAND,head:[.075,.069,0]},
   armour:kestrel,
   bones:{hand:palm,back:core,foot:ankle},
-  coupling,gun:{...pike,slot:'primary'},swap:{pace:.5,zone:'shield'},handling,
+  coupling,swap:{pace:.5,zone:'shield'},handling,
+  // The left arm is the shield's. The deck behind the head has room for one launcher on either side of the spine.
+  armory:{
+    limit:46,stock:{right:'pike',left:'shield',shoulders:'rack',back:null,hip:'smoke',armor:null},
+    slots:{
+      right:{},left:{fixed:true},
+      shoulders:{joint:'chest',at:lifted([1.9,9.6,-1.95]),fits:{rack:{at:lifted([2.011,10.484,-2.283]),turn:POD},guns:{at:guns,turn:GUNS}}},
+      back:{joint:'chest',at:[0,7.2,-2.9]},
+      hip:{joint:'waist',at:[-1.45,6,-1.5],fits:{
+        // The smoke canisters stand on the outrigger behind the left hip, the interceptor on the deck behind the head.
+        smoke:{at:lifted([1.25,5.25,-1.45]),turn:[0,Math.PI,0]},interceptor:{joint:'chest',at:SEAT}
+      }},
+      // Two on the bare plates of the yokes, two side by side on the glacis.
+      armor:{bricks:[[1.095,8.8,.83,-1.15,.34,.96],[.31,8.13,1.99,-.93,0,.8]].flatMap(([x,y,z,tip,yaw,scale])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,yaw*k,0],scale})))}
+    }
+  },
   signals:{
     // The arm is across the body before the plates slide out.
     wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
@@ -104,18 +117,9 @@ export default biped({
       ...Object.fromEntries(JETS.map(([[x,y,z]],i)=>['jet.'+side+i,{parent:'chest',at:[s*x,y,z],turn:GIMBAL[i]}])),
       ['damper.'+side]:{parent:'knee.'+side,at:[s*TOP[0],TOP[1],TOP[2]],look:'heel.'+side},
       ['heel.'+side]:{parent:'ankle.'+side,at:HEEL[side],look:'damper.'+side}
-    })),
-    pods:{parent:'chest',at:lifted([2.011,10.484,-2.283]),move:slide(turned([0,0,1],POD),-.09,'recoil.rack')},
-    chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
-    guns:{at:guns,parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}},
-    tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')},
-    'guns:front':{parent:'tubes',at:offset(guns,turned([0,0,FRONT],GUNS))}
+    }))
   },
   parts:{
-    guns:{joint:'guns',turn:GUNS,zone:'guns',draw:boom,hit:[{box:[[0,0,.1],[1.4,1.5,2.9]]},{box:[[0,0,2.9],[.6,1.2,2.9]]}]},
-    tubes:{joint:'tubes',at:guns,turn:GUNS,zone:'guns',draw:tubes},
-    'guns:front':{joint:'guns:front',at:guns,turn:GUNS,zone:'guns',draw:front},
-    ...Object.fromEntries(['rackA','rackB'].map((name,i)=>[name,{joint:'pods',at:lifted([1.498+1.026*i,10.484,-2.283]),turn:POD,zone:'rack',draw:f=>pod(f,i),hit:[{box:[[0,0,0],[1,1.6,2.6]]}]}])),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{joint:'louvre'+i,draw:f=>louvre(f,i)}])),
     ...both((side,s)=>({
       ['fingers.'+side]:{joint:'fingers.'+side,...held(side,s),draw:fingers},
@@ -135,28 +139,10 @@ export default biped({
     skirt:{joint:'skirt',...shield,draw:skirt,hit:[{box:[[0,-2.54,.56],[1.5,2.7,.12]]},{box:[[0,-4.05,.7],[1.6,.4,.46]]}]}
   },
 
-  mounts:{
-    gunHigh:{part:'guns:front',at:[0,.317,4.33]},
-    gunLow:{part:'guns:front',at:[0,-.317,4.33]},
-    rackA:{part:'rackA',at:[0,.1,1.25]},
-    rackB:{part:'rackB',at:[0,.1,1.25]}
-  },
   manner,chassis:{gait},
   pilot:{range:[25,60]},
-  weapons:{
-    guns:{name:'Twin guns',kind:'beam',slot:'secondary',mount:['gunHigh','gunLow'],damage:19,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
-    rack:{name:'Cassette rack',kind:'missile',slot:'special',mount:['rackA','rackB'],damage:16,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26}
-  },
-  support:{
-    carry:['smoke','interceptor'],
-    // The smoke canisters stand on the outrigger behind the left hip, the interceptor on the deck behind the head.
-    smoke:{joint:'waist',at:lifted([1.25,5.25,-1.45]),turn:[0,Math.PI,0]},
-    interceptor:{joint:'chest',at:SEAT},
-    // Two on the bare plates of the yokes, two side by side on the glacis.
-    bricks:[[1.095,8.8,.83,-1.15,.34,.96],[.31,8.13,1.99,-.93,0,.8]].flatMap(([x,y,z,tip,yaw,scale])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,yaw*k,0],scale})))
-  },
-  zones:{core:{hp:430},guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true,bolted:true}},
+  zones:{core:{hp:430},shield:{hp:300,sheds:true,bolted:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.
-  brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.65,0,-.6],yaw:.22},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
+  brace:{name:'Trade',kind:'trade',slot:'secondary',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.65,0,-.6],yaw:.22},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
   jets:['L','R'].flatMap(side=>JETS.map(([,tip],i)=>({part:'jet.'+side+i,at:[0,0,0],dir:[0,-Math.sin(tip),-Math.cos(tip)],radius:[.391,.264][i],length:[5.52,3.22][i]})))
 })

@@ -55,7 +55,7 @@ export const kestrel={
     me.aim(()=>me.ahead(60,7));s.send('ready')
     yield short?.35:.75
   },
-  range:26,needs:['primary','special'],
+  range:26,needs:['pike','rack'],
   *aim(s,me,foe){
     me.play(brace)
     s.cut(

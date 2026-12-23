@@ -8,10 +8,12 @@ import {controls, WIDE, ROWS} from '../damage/scars.js'
 const UP=new Vector3(0,1,0)
 // Bones without a part, for plates that come loose in a fight. src/damage/ uses them.
 const SPARES=64
-const built=new Map()
+// The bodies of the mechs that were on show last. Those that are in use now stay with their views.
+const built=new Map(),KEPT=10
 const light=(mech,level)=>{
   const of=built.get(mech)||{}
-  built.set(mech,of)
+  built.delete(mech);built.set(mech,of)
+  if(built.size>KEPT)built.delete(built.keys().next().value)
   return of[level]??=compact(mech,level)
 }
 
@@ -66,7 +68,7 @@ export class MechView{
     this.trim()
   }
   // Show the support systems that it carries, with what is left of them. Takes ids or fighter.support.
-  equip(systems=this.mech.support?.carry){dress(this,systems)}
+  equip(systems=this.mech.support?.fits??[]){dress(this,systems)}
   apply(drive,{world=true}={}){
     this.names.forEach((name,i)=>{
       if(this.loose.has(name))return

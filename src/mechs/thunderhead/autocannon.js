@@ -67,7 +67,7 @@ function barrels(f){
 }
 
 export default {
-  id:'autocannon',name:'Autocannon',good:'Never stops, and never runs dry.',cost:'Each hit is small.',family:'stream',shots:null,kick:1.5,mass:5,hp:170,
+  id:'autocannon',name:'Autocannon',aim:{rate:2.6},family:'stream',shots:null,kick:1.5,mass:5,hp:170,
   finishes:{
     light:[0x675d47,.22,.6],armor:[0x423a2e,.28,.58],ivory:[0xa89e85,.1,.62],mid:[0x55514a,.5,.46],frame:[0x3f3d3c,.62,.42],graphite:[0x35342f,.5,.46],dark:[0x292724,.53,.44],
     brass:[0xa87f3c,.82,.33],scorched:[0x2b2533,.8,.36],bore:[0x040405,.1,.95]

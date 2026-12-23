@@ -7,6 +7,8 @@ import {Match} from '../src/arena/match.js'
 import {sky} from '../src/arena/place/weather.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
+// Kestrel wears its twin guns here, so that somebody fires a beam.
+const crew=async names=>(await Promise.all(names.map(loadMech))).map(m=>m.id==='kestrel'?m.wear({shoulders:'guns'}):m)
 const broken=[];console.error=(...x)=>broken.push(x.map(String).join(' '))
 const calm=()=>({noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}})
 function desk(stock,match){
@@ -24,7 +26,7 @@ const eye={camera:new T.PerspectiveCamera(),pace:1,watch:0}
 // `stun` hits everybody who has wound up a gun for a quarter of a second, every other time. `hurt` leaves the first mech
 // a fifth of its core, in a round that is over after ten seconds. So no test hangs on how one fight happens to go.
 async function duel(names,{seed=7,seconds,hurt=false,stun=false}){
-  const mechs=await Promise.all(names.map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed})
+  const mechs=await crew(names),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed})
   if(hurt)Object.defineProperty(match,'player',{get:()=>0})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),events=[],dropped=[],wound=new Map()
   let charges=0
@@ -65,7 +67,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
 
 // The stages that the scenes tell, see build/scenes.md. The stands are quiet from the knee to the last blow.
 {
-  const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
+  const mechs=await crew(['kestrel','thunderhead']),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),quiet=[]
   for(const f of match.battle.fighters)f.drive.spared=true
   score.reset(match)
@@ -85,7 +87,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
 
 // Armour and machinery, see src/combat/wear.js. The person sits in the first mech.
 {
-  const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7}),{battle}=match
+  const mechs=await crew(['kestrel','thunderhead']),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7}),{battle}=match
   Object.defineProperty(match,'player',{get:()=>0})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),[me,foe]=battle.fighters
   // What is played for these events, with the clock of the score in `at`.
@@ -125,7 +127,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
     assert.equal(mixer.cuts.length-from,lost?knocks.length:0,'knocks on a gun that has gone')
   }
   me.weapons.pike.disabled=false
-  assert.ok(names([{type:'misfire',who:0,weapon:'rack'}]).includes('hurt.dud'));assert.ok(names([{type:'stutter',who:0,seconds:.5}]).includes('hurt.choke'))
+  assert.ok(names([{type:'misfire',who:0,weapon:'guns'}]).includes('hurt.dud'));assert.ok(names([{type:'stutter',who:0,seconds:.5}]).includes('hurt.choke'))
   assert.ok(names([{type:'buckle',who:0,leg:'L',power:1.2}]).includes('hurt.buckle'))
 
   // A worn knee is heard when weight comes on its leg, and the mech spares it. After the crew it is quiet.

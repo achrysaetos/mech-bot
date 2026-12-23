@@ -77,7 +77,7 @@ body:has(>.gm[data-screen=result])>#arenaPad,body:has(>.gm[data-screen=result])>
 .gm-group.wide .rows{grid-column:1/3}
 .gm-group.wide .note{grid-column:3}
 .gm-group.two .rows{--next:.5413}
-.gm-group.two .rows ul{grid-template:repeat(4,var(--h))/minmax(0,1.18fr) minmax(0,1fr);grid-auto-flow:column;column-gap:1em}
+.gm-group.two .rows ul{grid-template:repeat(var(--deep),var(--h))/minmax(0,1.18fr) minmax(0,1fr);grid-auto-flow:column;column-gap:1em}
 .gm .opt{display:grid;align-items:center;width:100%;height:100%;color:var(--ink2);transition:color .2s;touch-action:pan-y;white-space:nowrap}
 .gm .opt b{font-size:1.1em;font-weight:600;letter-spacing:.035em;text-transform:uppercase}
 .gm-group.wide:not(.two) .opt{grid-template-columns:1.18fr 1fr;column-gap:1em}

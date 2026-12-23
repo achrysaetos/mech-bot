@@ -1,5 +1,5 @@
-// What the body does with the guns that come from the crane. Any mech can hold them, so the clips are
-// written once, for the right arm, and scale with the mech. Their fields are those of `guns` in HANDLING.md,
+// What the body does with guns that any mech can hold. The clips are written once, for the right arm, and scale
+// with the mech. For a gun in the left hand they are played in a mirror. Their fields are those of `guns` in HANDLING.md,
 // and `climb`, how many radians the muzzle goes up in place of the number that the arm has for its own gun,
 // and their times follow `after` in src/arsenal/numbers.js.
 import {clip} from './clip.js'
@@ -70,4 +70,17 @@ export const CARRIED={
     ]),
     jam:thrown
   }
+}
+// The same clips for the other side of the body.
+const turned=clip=>({keys:clip.keys,pose:(rig,t,how)=>clip.pose(rig,t,{...how,mirror:true})})
+const across=row=>Object.fromEntries(Object.entries(row).map(([name,v])=>[name,v?.pose?turned(v):v]))
+const flipped=new WeakMap()
+// The row for one weapon: what this mech does with it, what the item brings along, or what everybody does with it.
+export function rowOf({handling,weapons},id){
+  const w=weapons[id],own=handling?.guns??{}
+  if(own[id]||!w?.item)return own[id]??null
+  const row=own[w.item]??w.handling??CARRIED[w.item]
+  if(!row||w.hand!=='L')return row??null
+  if(!flipped.has(row))flipped.set(row,across(row))
+  return flipped.get(row)
 }

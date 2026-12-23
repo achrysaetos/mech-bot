@@ -5,7 +5,6 @@ import {gone, gunsOf, returns} from './crew.js'
 import {chief} from './chief.js'
 import {partName, plain, repair} from './names.js'
 import {broken, condition, coreLevel, coreWord} from './condition.js'
-import {SYSTEMS} from '../combat/support.js'
 
 const css=`
 #crew{--top:max(28px,env(safe-area-inset-top));--foot:max(28px,env(safe-area-inset-bottom));--left:max(var(--edge),env(safe-area-inset-left));--right:max(var(--edge),env(safe-area-inset-right));
@@ -103,20 +102,18 @@ const css=`
 @media(pointer:coarse){#crew .key{display:none}#crew .job .more{padding-left:0}#crew .turn i{padding:8px 14px}}`
 
 const list=words=>words.length<2?words.join(''):words.slice(0,-1).join(', ')+' and '+words.at(-1)
-const system=id=>SYSTEMS[id].name.toLowerCase()
 const is=name=>/s$| and /.test(name)?'are':'is'
 const say=(node,text)=>{if(node.said!==text)node.textContent=node.said=text}
 
 // A job in words: as an order, while it goes on, and when it is done.
-// What a crew can load: every system that still has its box, and a gun from the crane.
+// What a crew can load: all the gear that it still wears, and a gun from the crane.
 const stores=(f,{load})=>{
-  const boxes=f.support.filter(s=>!s.lost).map(s=>system(s.id)),guns=load?[plain(f.mech.weapons[load].name)]:[]
-  return list([...boxes.length>1&&boxes.length===f.support.length?['support systems']:boxes,...guns])
+  const boxes=f.support.filter(s=>!s.lost).map(s=>s.name.toLowerCase()),guns=load?[plain(f.mech.weapons[load].name)]:[]
+  return list([...boxes.length>1&&boxes.length===f.support.length?['gear']:boxes,...guns])
 }
 const WORDS={
   patch:Object.fromEntries(['order','doing','done'].map(form=>[form,(f,j)=>repair(f.mech,j)[form]])),
-  rearm:{order:(f,j)=>j.load?'Load the systems and the gun':'Load the support systems',doing:(f,j)=>'loading the '+stores(f,j),done:(f,j)=>`The ${stores(f,j)} ${is(stores(f,j))} full again.`},
-  refit:{order:(f,j)=>'Fit the '+system(j.take),doing:(f,j)=>'fitting the '+system(j.take),done:(f,j)=>`The ${system(j.take)} ${is(system(j.take))} on.`}
+  rearm:{order:(f,j)=>j.load?'Load the gear and the gun':'Load the gear',doing:(f,j)=>'loading the '+stores(f,j),done:(f,j)=>`The ${stores(f,j)} ${is(stores(f,j))} full again.`}
 }
 const word=(f,job,form)=>WORDS[job.kind][form](f,job)
 
@@ -126,7 +123,7 @@ const supply=(name,full,left)=>{
   for(const i of row.querySelectorAll('.off'))i.className='gain'
   return el('p.box',{},name,row)
 }
-// The three rows. `why` says why there is nothing to do, and `show` what a job changes.
+// The two rows. `why` says why there is nothing to do, and `show` what a job changes.
 const KINDS=[
   {kind:'patch',name:'Patch',label:(j,f)=>partName(f.mech,j.zone),
     why:f=>`Nothing is failing, and no armour is open.${coreLevel(f)?' The frame of the core cannot be patched.':''}`,
@@ -136,13 +133,10 @@ const KINDS=[
       return [el('p',{},gone(f,zone)?'Shot off.':(condition(f,zone)||'Worn')+'.'),
         el('p',{},f.zones[zone].vital?'Gets new armour and new machinery. The frame stays as it is.':`Comes back as new${gains.length?', with '+list(gains):''}.`)]
     }},
-  {kind:'rearm',name:'Re-arm',label:({load},f)=>load?'Systems and '+plain(f.mech.weapons[load].name):'Support systems',
-    why:f=>f.support.length?'What is left of your support systems is full.':'This mech carries no support systems.',
-    show:(f,{load})=>[...f.support.map(s=>s.lost?el('p.box',{},s.name,el('span.dim',{},'shot off')):supply(s.name,s.full,s.left)),
-      ...load?[supply(f.mech.weapons[load].name,f.mech.hand.guns[load].shots,f.hand.gun.shots)]:[]]},
-  {kind:'refit',name:'Refit',label:j=>SYSTEMS[j.take].name,
-    why:()=>'No other system fits this mech.',
-    show:(f,{drop,take})=>[el('p',{},`Replaces the ${system(drop)}. ${SYSTEMS[take].text}`)]}
+  {kind:'rearm',name:'Re-arm',label:({load},f)=>load?'Gear and '+plain(f.mech.weapons[load].name):'Gear',
+    why:f=>f.support.length?'What is left of your gear is full.':'This mech wears no gear.',
+    show:(f,{load})=>[...f.support.filter(s=>s.full).map(s=>s.lost?el('p.box',{},s.name,el('span.dim',{},'shot off')):supply(s.name,s.full,s.left)),
+      ...load?[supply(f.mech.weapons[load].name,f.hand.gun.full,f.hand.gun.shots)]:[]]}
 ]
 
 export function breakroom({root,eye}){
