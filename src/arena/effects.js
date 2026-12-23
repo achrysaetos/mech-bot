@@ -3,29 +3,19 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {air} from '../render/layers.js'
+import {tint} from './tint.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
 const {clamp}=T.MathUtils,TAU=PI*2
+export {tint}
 const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
 // What a cloud is made of, as the share of light it sends back.
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.5,.52,.54],PAINT=[.16,.15,.14]
 
-// The colour of a mech's own lights at full saturation, so that it reads as coloured light and blooms.
-const tints=new WeakMap()
-export function tint(mech){
-  if(!tints.has(mech)){
-    const {signal,hot}=mech.finishes,c=new T.Color(signal[3]??hot[3]??0xff9a30).lerp(new T.Color(hot[3]??signal[3]??0xff9a30),.3)
-    const low=min(c.r,c.g,c.b),high=max(c.r,c.g,c.b)
-    if(high-low<.12*high)c.setRGB(.3,.62,1)
-    else for(const k of ['r','g','b'])c[k]=max(.02,((c[k]-low*.9)/(high-low*.9))**1.15)
-    tints.set(mech,c)
-  }
-  return tints.get(mech)
-}
 // How big a weapon looks: 1 for a 38 point rifle, 2.3 for the biggest gun in the arena.
 const heft=damage=>clamp(sqrt(damage/38),.3,2.3)
 

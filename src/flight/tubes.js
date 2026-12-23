@@ -5,7 +5,8 @@
 //   LIGHT  a tracer: only adds light. Its heat is how white the core is, and the tail keeps its colour
 //   FLAME  burning gas, marched through in short steps. The head is the nozzle, the tail is the tip
 //   BEAM   light that dust in the air scatters towards the eye
-//   HEAT   hot air: shifts the picture behind it. Goes in a Tubes of its own, on the WARP layer
+//   HEAT   hot air: shifts the picture behind it
+// Smoke belongs in a Tubes on the MIST layer, heat in one on WARP, and the rest in one on AIR.
 import * as T from 'three'
 import {world, worldGLSL} from '../render/world.js'
 import {gas} from './gas.js'
@@ -25,6 +26,7 @@ flat varying vec2 thick,level,facts;
 flat varying vec4 hue,course;
 flat varying float run;
 varying vec3 ray,nearby;
+varying float sunny;
 `
 const vertex='#define VERTEX\n'+worldGLSL+NAMES.map(n=>'attribute vec4 '+n+';').join('\n')+shared+`
 // Light from the lamps and the fires around, once for each end. The rocket's own flame lights its smoke.
@@ -49,19 +51,23 @@ void main(){
   vec2 fine=max(vec2(-a.z,-b.z),.5)*pixel.y*1.1/projectionMatrix[1][1];
   thick=max(vec2(tail.w,head.w),fine);
   level=power.xy*vec2(tail.w,head.w)/thick;
-  nearby=tone.w==0.?lamplight(position.x>0.?head.xyz:tail.xyz):vec3(0.);
+  vec3 here=position.x>0.?head.xyz:tail.xyz;
+  nearby=tone.w==0.?lamplight(here):vec3(0.);sunny=tone.w==0.?keyReach(here)*keyOnce(here):0.;
   hue=tone;facts=power.zw;course=span;
   // The part in front of the eye, and a square around it on the screen.
   if(a.z>-.4&&b.z<-.4)a=mix(b,a,(-.4-b.z)/(a.z-b.z));
   else if(b.z>-.4&&a.z<-.4)b=mix(a,b,(-.4-a.z)/(b.z-a.z));
-  vec3 v=position.x>0.?b:a,eye=normalize(v);
+  vec3 v=position.x>0.?b:a,other=a+b-v,eye=normalize(v);
   float c=dot(eye,axis),wide=max(thick.x,thick.y)*(hue.w==0.?2.45:hue.w==2.?1.7:3.),cap=min(wide,run*.75);
   vec3 way=(b-a)-eye*dot(b-a,eye);
   float l=length(way);
   way=l>.001?way/l:normalize(cross(eye,vec3(0.,1.,.001)));
-  // Its near side is closer to the eye than its middle, and so looks larger.
-  float near=1.+wide/max(.5,-v.z);
-  v+=near*(way*position.x*(wide*abs(c)+cap*sqrt(max(0.,1.-c*c)))+cross(eye,way)*position.y*wide);
+  // Its near side is closer to the eye than its middle, and so looks larger. Seen nearly along the line,
+  // one end can cover the other on the screen. Then both corners go around the larger one.
+  float near=1.+wide/max(.5,-v.z),scale=length(v)/max(length(other),.4),big=wide*scale*(1.+wide/max(.5,-other.z)),past=big-l*scale;
+  float out_=near*(wide*abs(c)+cap*sqrt(max(0.,1.-c*c))),side=near*wide;
+  if(past>out_){out_=past;side=max(side,big);}
+  v+=way*position.x*out_+cross(eye,way)*position.y*side;
   ray=v;
   gl_Position=projectionMatrix*vec4(v,1.);
   float z=min(v.z+wide,v.z*.5);
@@ -91,7 +97,7 @@ void main(){
   if(body<.002)discard;
   mat3 back=transpose(mat3(viewMatrix));
   vec3 place=cameraPosition+back*d*at;
-  float level_=mix(level.x,level.y,share),heat=facts.x,age=facts.y,ragged=course.w,path=mix(course.x,course.y,share);
+  float level_=mix(level.x,level.y,share),heat=facts.x,age=facts.y,ragged=course.w;
 
   if(kind==4.){
     // Rolls backwards and up, finer than the smoke. In parts of the height of the picture, so less far away.
@@ -122,15 +128,17 @@ void main(){
   // Coordinates that travel with the gas: across the tube in widths, along it in metres.
   float reach=sqrt(max(0.,5.-far));
   if(kind==2.){
-    vec3 sum=vec3(0.);float through=1.,step_=2.*min(reach*wide*lean,run*.5+wide)/9.;
-    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    // From where the ray enters the flame to where it leaves it, at its side or at one of its ends.
+    float slope=abs(c)<1e-3?1e-3:c,e0=-s0/slope,e1=(run-s0)/slope,in_=max(max(t-reach*wide*lean,min(e0,e1)),.3),step_=(min(t+reach*wide*lean,max(e0,e1))-in_)/9.;
+    if(step_<=0.)discard;
+    vec3 sum=vec3(0.);float through=1.;
+    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy+turnBy,vec2(.06711056,.00583715))));
     for(int i=0;i<9;i++){
-      vec3 p=d*(at+(float(i)+jitter-4.5)*step_)-from;
+      vec3 p=d*(in_+(float(i)+jitter)*step_)-from;
       float z=dot(p,axis)/run;
-      if(z<0.||z>1.)continue;
       vec2 r=vec2(dot(p,sideA),dot(p,sideB))/wide;
       float down=1.-z,flow=clock*course.w;
-      vec4 n=texture(gas,vec3(r*.13,(z*run+flow)*.16)+course.z),m=texture(gas,vec3(r*.3+n.gb*.12,(z*run+flow)*.33)-course.z);
+      vec4 n=textureLod(gas,vec3(r*.13,(z*run+flow)*.16)+course.z,0.),m=textureLod(gas,vec3(r*.3+n.gb*.12,(z*run+flow)*.33)-course.z,0.);
       // Narrow at the nozzle, bulging behind it, torn into tongues at the tip.
       float shape=mix(1.,1.5,smoothstep(0.,.15,down))*(1.-.45*down),q=length(r+(n.rg-.5)*1.5*down)/shape;
       float gas_=smoothstep(1.,.25,q)*smoothstep(1.,.72,down)-(1.-m.b*.6-n.r*.55)*mix(.15,1.5,down);
@@ -140,21 +148,24 @@ void main(){
       hot+=.35*smoothstep(.42,0.,down)*smoothstep(.7,0.,q)*(.6+.4*cos(down*run*8.));
       float a=1.-exp(-gas_*step_*3.2/wide);
       sum+=through*a*glowing(min(hot,1.25))*mix(vec3(1.),hue.rgb,.55);
-      through*=1.-a*.7;
+      through*=1.-a*.2;
     }
-    gl_FragColor=vec4(sum*level_*clearness(place),(1.-through)*.8);
+    gl_FragColor=vec4(sum*level_*clearness(place),1.-through);
     return;
   }
 
-  vec3 skin=(gap-d*reach*wide*.62)/wide;
-  vec3 local=vec3(dot(skin,sideA),dot(skin,sideB),path*.9);
+  // The lumps are those of the near side of the smoke, where the ray meets it.
+  vec3 front=d*(at-reach*wide*.62)-from;
+  float along=dot(front,axis);
+  vec3 skin=(front-axis*along)/wide,local=vec3(dot(skin,sideA),dot(skin,sideB),mix(course.x,course.y,along/run)*.9);
   vec3 q=vec3(local.xy*.15,local.z*.3)+course.z+vec3(0.,0.,-age*.02);
   vec4 n=texture(gas,q);
   vec4 m=texture(gas,q*2.7+(n.gbr-.5)*.16);
   float lumps=n.r*.5+m.b*.32+m.r*.18;
   float loss=body*level_*mix(1.,1.75*lumps+.12,ragged);
-  // The edge is eaten away, so that it curls instead of fading out.
-  loss*=mix(1.,smoothstep(.06,.62,body/lean+(lumps-.5)*1.5),ragged);
+  // The edge is eaten away, so that it curls instead of fading out. Old smoke breaks up into puffs.
+  float old=min(age*.4,1.);
+  loss*=mix(1.,smoothstep(.06+.3*old,.62+.16*old,exp(-.5*far)+(lumps-.5)*(1.5+1.3*old)),ragged)*smoothstep(6.,4.,far);
   float cover=1.-exp(-loss);
   cover*=smoothstep(.6,5.,at);
   if(cover<.003)discard;
@@ -162,13 +173,13 @@ void main(){
   vec3 toSun=vec3(dot(sun,sideA)*.15,dot(sun,sideB)*.15,dot(sun,axis)*.3/max(wide,.2)*wide)*.9;
   float shade=texture(gas,q+toSun).r*.6+m.b*.4;
   float thickness=1.-exp(-level_*.8),facing=dot(n_,sun);
-  float lit=mix(.8,clamp(.36+.62*facing+(lumps-shade)*2.6,.02,1.5),thickness);
+  float lit=mix(.8,clamp(.36+.62*facing+(lumps-shade)*3.4,.02,1.5),thickness);
   // Smoke between the eye and the light shines at its thin edges.
   lit+=pow(max(dot(d,sun),0.),5.)*(1.15-cover);
   float up=(back*n_).y*.5+.5;
   // Heat goes out at the edges first and lasts longest between the lumps. Hot smoke is still soot.
   float ember=heat*clamp(1.35-far*.4,0.,1.)*(.35+1.3*lumps);
-  vec3 color=hue.rgb*(1.-.7*min(ember,1.))*(keyColor*lit*keyReach(place)*keyOnce(place)+(mix(groundColor,skyColor,up)+nearby)*(.5+.8*lumps));
+  vec3 color=hue.rgb*(1.-.7*min(ember,1.))*(keyColor*lit*sunny+(mix(groundColor,skyColor,up)+nearby)*(.5+.8*lumps));
   color+=glowing(clamp(ember,0.,1.1))*16.;
   gl_FragColor=vec4(hazed(color,place)*cover,cover);
 }`
@@ -185,7 +196,7 @@ export class Tubes{
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{...world,gas:{value:gas()}}})
     this.mesh=new T.Mesh(g,material);this.mesh.frustumCulled=false;this.mesh.renderOrder=8
   }
-  begin(){this.count=0}
+  clear(){this.count=0;this.mesh.geometry.instanceCount=0}
   // The numbers follow the order of the table above.
   put(ax,ay,az,ar,bx,by,bz,br,r,g,b,kind,pa,pb,heat,age,ua,ub,seed,ragged){
     if(this.count===this.most)return
@@ -204,7 +215,7 @@ export class Tubes{
       keys[n++]=((1-min(1,max(0,a+b)/840))*1048575<<12|k)>>>0
     }
     keys.subarray(0,n).sort()
-    for(let j=0;j<n;j++){const i=(keys[j]&4095)*WIDTH;to.set(rows.subarray(i,i+WIDTH),j*WIDTH)}
+    for(let j=0,k=0;j<n;j++)for(let i=(keys[j]&4095)*WIDTH,last=i+WIDTH;i<last;i++)to[k++]=rows[i]
     mesh.geometry.instanceCount=n
     if(!n)return
     buffer.clearUpdateRanges();buffer.addUpdateRange(0,n*WIDTH);buffer.needsUpdate=true
