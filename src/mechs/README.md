@@ -197,19 +197,11 @@ The three strokes need a weapon with a wind-up: `melee`, `slam`, or a gun with `
 
 The chest turns towards the target by itself. If a weapon is fixed to the chest and points somewhere else, aim the chest with it: `joints:{chest:{aim:{mount:'muzzle',yaw:[-.7,.7],rate:2.2}}}`.
 
-### Support systems
+### What it carries
 
-```js
-support:{
-  carry:['smoke','interceptor'],                                   // the pair it wears unless the player picks another
-  smoke:{joint:'waist',at:[1.75,5.3,-.75],turn:[0,Math.PI,0],mirror:true,side:true},
-  interceptor:{joint:'waist',at:[-1.75,5.3,-.75],mirror:true,side:true},
-  bricks:[{joint:'chest',at:[.98,7.78,1.62],turn:[.12,.72,0]}, ...],
-  vents:[{joint:'chest',at:[0,8,-1.9],turn:[0,Math.PI,0]}]
-}
-```
+`armory` says which guns, gear and armor a class starts with, how many tonnes it can carry, and where each slot sits. The format is in [the armory guide](../armory/README.md#a-place-on-a-mech). `wear({left:'plasma'})` gives the same mech with something else on.
 
-You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
+Smoke, the anti-missile gun and the reactive bricks are drawn by [support.js](../mech/support.js). They come from the slots `hip` and `armor`, and `support:{vents:[...]}` in the blueprint gives the places of the heat vents.
 
 Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip. A number in place of `true` turns the arms round the box by that angle: `side:Math.PI/2` reaches forward.
 
@@ -220,7 +212,7 @@ Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only t
 | `bricks` | .72, .46, .26 each | On the armour, +z out. All on one joint, and usually four. Two short posts reach .3 m into the hull, so the armour under them may be curved |
 | `vents` | .84, .96, .1 each | On the back, +z out. The flaps open with the signal `vent` |
 
-To see a pair, or what is left of it, use `PARAM='{"support":["smoke","bricks"]}' npm run render -- --mech=<id>`.
+To see them, use `npm run render -- --mech=<id> --wear=hip:smoke,armor:bricks`.
 
 ### Belts and chains
 

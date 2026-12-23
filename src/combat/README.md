@@ -47,7 +47,7 @@ weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',dam
 
 A mount called `case.<weapon>` is where a gun throws out its empty case. The case then leaves when the signal `open.<weapon>` says that the breech is open, not with the shot.
 
-`slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
+`slot` is the trigger: `primary`, `secondary`, `special`, `hip` or `back`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
 
 | Kind | Needs | What it does |
 | --- | --- | --- |
@@ -155,7 +155,7 @@ Legs and thrusters are apart on purpose. A mech with ruined knees still flies we
 
 ## Support systems
 
-A mech carries two of three systems as boxes on its body. The rules are in [support.js](support.js). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
+What a mech wears on its hip, its back and as armor has a state in `fighter.support`, one entry for each piece, and `fighter.system(id)` finds it. Three of them have their rules in [support.js](support.js). The others bring their own, see [the armory guide](../armory/README.md). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
 
 | Id | Charges | What it does |
 | --- | --- | --- |
@@ -165,9 +165,9 @@ A mech carries two of three systems as boxes on its body. The rules are in [supp
 
 A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
 
-`fighters:[{mech,support:['smoke','bricks']}]` picks the two. Without it the mech carries its own standard pair, `mech.support.carry`. `mech.support.fits` lists everything it has a place for, and `SYSTEMS` in support.js has a name and a line of text for each. To carry over what is left into another battle, pass the old `fighter.support` as it is.
+`mech.wear({hip:'smoke',armor:'bricks'})` picks them. `mech.items` lists what a mech carries. To carry over what is left into another battle, pass `support:[{id,left,lost,on}]` or the old `fighter.support` with the fighter.
 
-Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off. `fighter.refit('smoke','bricks')` takes one system off and puts another on, complete and full. The other one stays as it is, worn or not. `fighter.spare` is the id of the one left behind, or null.
+Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off.
 
 Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
 
@@ -279,7 +279,7 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `battle.reload(f)` fills the gun in its hand, if that one has counted shots.
 - `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
-A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
+A mech can pick up only the guns that it was built to hold: `mech.refit([gun,...])`. A match does that for everyone in it. The left gun never changes hands: it goes with its arm. Its events have `along`, the arm that took it along.
 
 ## Footing
 
