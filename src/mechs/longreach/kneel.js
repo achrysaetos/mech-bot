@@ -17,9 +17,11 @@ export const kneeling={
   rails:s=>Math.max(.45*(s['recoil.rail']||0),.55*s.charge,s.hot),
   radiators:s=>Math.max(.2*(s['recoil.rail']||0),.35*s.charge,.85*s.hot,.6*(s.vent||0)),
   // The kick of the charged shot is over long before the heat is.
-  jolt:s=>s.hot**9,
+  jolt:s=>Math.max(s.hot**9,.7*(s['recoil.rail']||0)),
   // The cloak: a third open for a plain shot, half open once the knee is down, wide open to charge and to cool.
   cloak:s=>Math.max(.4*(s['raise.rail']||0),.5*smoothstep(s.brace,.5,1),smoothstep(s.charge,0,.6),smoothstep(s.hot,0,.35),s.vent||0),
+  // It sits into its knees to aim a plain shot.
+  ready:s=>s['raise.rail']||0,
   // The left foot steps out, the body sinks, and the right foot slides back onto its toes.
   lead:span(0,.5),
   leadLift:arc(0,.5),
@@ -27,7 +29,6 @@ export const kneeling={
   sink:span(.12,.96),
   // The rifle comes up to the shoulder on the way down, and the pocket closes behind it.
   rise:span(.1,.72),pocket:span(.7,.98),
-  settle:arc(.86,1),
   // The shoe of the knee lock runs out to meet the floor.
   lock:span(.4,.8),
   // The toes bend back as much as the heel comes up, so they stay flat on the floor.

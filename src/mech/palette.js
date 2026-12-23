@@ -11,5 +11,7 @@ export const palette={
 }
 // Finishes that stay clean: no overspray or scratches.
 export const PLAIN=['hot','signal','ivory','glass']
+// 'pike/ivory' is the ivory of a gun that has its own paint.
+export const plain=name=>PLAIN.includes(name.split('/').pop())
 // Emissive strength that a full byte stands for in the fight version.
 export const GLOW=8

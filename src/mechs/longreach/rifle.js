@@ -4,6 +4,7 @@
 import {O, mix, shape} from '../../mech/forge.js'
 import {Shell, slab, fit} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
+import {PAINT} from './paint.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite'
 // Section with cut corners: half width, bottom, top, upper cut, lower cut.
@@ -30,8 +31,8 @@ const read=(rows,z)=>{
 
 const BORE=[-.72,.42,0]
 export default {
-  id:'rail',name:'Rail rifle',family:'big',shots:null,kick:40,hp:260,
-  finishes:{},
+  id:'rail',name:'Rail rifle',family:'big',shots:null,kick:40,mass:5,hp:260,jolt:.11,
+  finishes:PAINT,
   weapon:{kind:'shell',damage:145,cooldown:2.6,windup:.6,speed:320,range:200,heat:26,spread:.001,shove:.6,radius:.3,slow:{factor:.6,time:1.4},kick:.55},
   muzzle:[BORE[0],BORE[1],10.2],
   // The rails run back into the coils with each shot, against the two cylinders under them.
@@ -52,8 +53,8 @@ function coupling(f,fit){
   const [x,y,z]=fit?.grip||[-.1,.06,1.24]
   if(fit){
     // An arm reaches over the fist and carries an upright bar.
-    steel(f,G,'x',[[-.42,z,y+.5,.34,.3,.07],[-.16,z,y+.46,.24,.2,.05],[x+.02,z,y+.42,.2,.16,.04],[x+.13,z,y+.41,.13,.12,.03]],.012)
-    f.disk('rubber',[x,y,z],'y',.08,.6,.012,18);f.disk(F,[x,y-.31,z],'y',.1,.05,.01,18);f.disk(F,[x,y+.32,z],'y',.1,.06,.01,18)
+    steel(f,G,'x',[[-.42,z,y+.6,.34,.3,.07],[-.16,z,y+.56,.24,.2,.05],[x+.02,z,y+.53,.2,.16,.04],[x+.13,z,y+.52,.13,.12,.03]],.012)
+    f.disk('rubber',[x,y,z],'y',.08,.96,.012,18);f.disk(F,[x,y-.49,z],'y',.1,.05,.01,18);f.disk(F,[x,y+.43,z],'y',.1,.06,.01,18)
     if(!f.lite)for(let i=0;i<6;i++)f.disk(D,[x,y-.22+i*.09,z],'y',.088,.022,.006,18)
   }else f.disk('rubber',[x-.14,y,z],'z',.08,.6,.012,18)
   // Coolant in, coolant out, and the power line, from the elbow to the rear housing.
