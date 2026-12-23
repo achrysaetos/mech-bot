@@ -61,7 +61,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     loading=true;setup=next
     if(!place){
       await announce(root,'Raising the arena')
-      place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
+      place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
+      await fx.load(r);eye.through((from,to)=>fx.gas.hides(from,to))
       extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
       extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software}))
     }
