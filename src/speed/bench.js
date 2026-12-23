@@ -30,15 +30,16 @@ export function bench({mode,r,pipeline,canvas}){
     return (performance.now()-t)/times
   }
   const steps=(times=12)=>clock.run(times,()=>mode.paint())
-  // Move the fight on without drawing it.
+  // Move the fight on without drawing it. Returns the milliseconds per picture and what happened.
   function skip(seconds){
-    const t=performance.now(),n=Math.round(seconds/TICK)
-    for(let i=0;i<n;i++)mode.advance(TICK)
-    return (performance.now()-t)/n
+    const n=Math.round(seconds/TICK),events=new Set(),{match}=mode
+    const t=performance.now()
+    for(let i=0;i<n;i++){mode.advance(TICK);for(const e of match.events??[])events.add(e.type)}
+    return {ms:(performance.now()-t)/n,events:[...events]}
   }
   async function begin(entries,seed){
     const t=performance.now()
-    mode.steady.hold()
+    mode.steady?.hold()
     await mode.start({entries:entries.map(id=>({id,pilot:{skill:.9}})),seed})
     mode.suspend(true)
     return performance.now()-t
@@ -47,7 +48,7 @@ export function bench({mode,r,pipeline,canvas}){
   async function fight({entries=['kestrel','thunderhead'],seed=7,every=1,limit=70}={}){
     const loading=await begin(entries,seed),moves=[],draws=[]
     for(let at=0;at<limit&&mode.match.phase!=='over';at+=every){
-      moves.push(skip(every));draws.push({at,ms:cost(4)})
+      moves.push(skip(every).ms);draws.push({at,ms:cost(4)})
       if(at%8===0)await breathe()
     }
     const ms=draws.map(d=>d.ms),worst=[...draws].sort((a,b)=>b.ms-a.ms).slice(0,3)
