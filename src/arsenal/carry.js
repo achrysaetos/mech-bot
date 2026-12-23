@@ -50,6 +50,8 @@ export const senses=(g,id=g.id)=>Object.fromEntries(Object.entries(g.signals||{}
 export const glows=(g,id=g.id,name=id)=>Object.fromEntries(Object.entries(g.heats||{}).map(([part,signal])=>[part==='body'?name:name+':'+part,signal+'.'+id]))
 export const paints=g=>Object.fromEntries(Object.entries({...palette,...g.finishes}).map(([name,row])=>[g.id+'/'+name,row]))
 const muzzles=gun=>gun.muzzle?Array.isArray(gun.muzzle[0])?gun.muzzle:[gun.muzzle]:[]
+// `tip` names the part that the muzzles are on, one for all of them or a list with one for each.
+const tipOf=(g,i,name)=>{const tip=Array.isArray(g.tip)?g.tip[i]:g.tip;return tip?name+':'+tip:name}
 const mountsOf=(gun,id=gun.id)=>muzzles(gun).map((_,i,all)=>all.length>1?id+'.'+(i+1):id)
 // What the rules know about a gun on a trigger.
 const weaponOf=(g,slot,mount,more)=>({...g.weapon,name:g.name,slot,...g.family&&{family:g.family},...g.kick!==undefined&&{impulse:g.kick},mass:g.mass??4,mount,item:g.id,...g.handling&&{handling:g.handling},...more})
@@ -82,7 +84,7 @@ export function equip(spec){
       const id=side==='L'?inLeft(g.id):g.id,own=mountsOf(g,id),{joints,parts}=mounted(g,seat,lamps,{id,mounts:own})
       Object.assign(out.joints,joints);Object.assign(out.parts,parts)
       Object.assign(out.finishes,paints(g));Object.assign(out.signals,senses(g,id));Object.assign(out.heats,glows(g,id))
-      muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:g.tip?id+':'+g.tip:id,at:p,...g.dir&&{dir:g.dir}})
+      muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:tipOf(g,i,id),at:p,...g.dir&&{dir:g.dir}})
       out.weapons[id]=weaponOf(g,g.slot&&g.slot!=='hand'?g.slot:slot,own,{hand:side,place:side==='L'?'left':'right'})
       out.zones[id]=zoneOf(g);table[id]=side==='L'?{...g,id}:g;mounts[id]=own[0]
     }
@@ -113,7 +115,7 @@ export function hang(spec,g,seat,slot){
     const on={...pose,joint:joint.replace(/\.[LR]$/,'.'+s),at:[mirror?-x:x,...yz],mirror}
     const {joints,parts}=mounted(g,on,lamps,{id,name,mounts:own})
     Object.assign(out.joints,joints);Object.assign(out.parts,parts);Object.assign(out.heats,glows(g,id,name))
-    muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:g.tip?name+':'+g.tip:name,at:p,...g.dir&&{dir:g.dir}})
+    muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:tipOf(g,i,name),at:p,...g.dir&&{dir:g.dir}})
     fires.push(own)
   }
   Object.assign(out.finishes,paints(g));Object.assign(out.signals,senses(g))

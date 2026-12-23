@@ -38,7 +38,7 @@ export default {
   finishes:{light:[0x908981,.28,.51]},                 // its own paint, which it keeps on any mech
   weapon:{kind:'shell',damage:10,...},                 // src/combat/README.md, without slot, mount and name
   muzzle:[-.75,.1,4.2],                                // or a list. It fires along +z
-  tip:'barrels',                                       // the part that the muzzle is on, and that bends when the barrel is hit. Leave it out for the body
+  tip:'barrels',                                       // the part that the muzzle is on, and that bends when the barrel is hit. Leave it out for the body, or give a list with one for each muzzle
   joints:{barrels:{at:[-.75,-.3,1],turn:{x:{open:.6}},move:{z:{recoil:-.4}}}},
   parts:{body:{draw(f,fit){...},hit:[...]},barrels:{joint:'barrels',draw,hit}}
 }
