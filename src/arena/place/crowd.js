@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {lcg, sketch} from '../materials.js'
 import {LOWER, UPPER, SLOT, HALF} from './stadium.js'
+import {veil} from '../../render/layers.js'
 import {world, worldGLSL} from '../../render/world.js'
 
 const TAU=Math.PI*2,PITCH=.56,TALL=2.3,WHO=16,POSES=4,CW=64,CH=256
@@ -124,7 +125,7 @@ export function crowd({bays,put,air}){
   for(let i=0;i<bays.length;i+=4){
     const list=bays.slice(i,i+4),mesh=new T.InstancedMesh(g,m,list.length)
     list.forEach((b,k)=>{o.rotation.set(0,b*SLOT,0);o.updateMatrix();mesh.setMatrixAt(k,o.matrix)})
-    mesh.computeBoundingSphere();put(air(mesh,1))
+    mesh.computeBoundingSphere();put(veil(air(mesh,1)))
   }
   let tide=0,next=20
   return {
