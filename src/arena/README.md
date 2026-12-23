@@ -45,15 +45,18 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 
 | Job | Effect |
 | --- | --- |
-| `{id:'patch:armR',kind:'patch',zone}` | A part is as good as new. Offered for every part that is lost or below half of its armour, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back |
+| `{id:'patch:armR',kind:'patch',zone,cause}` | A part is as good as new, with its machinery and its armour. Offered for every part that is lost, has machinery that is failing, has a side without armour, or is below half of its health. Never for a gun from the crane. An empty right arm gets the mech's own gun back. On the core it changes the machinery and the armour, and the health of the frame stays as it is |
 | `{id:'rearm',kind:'rearm',load}` | Both support systems are full again, and so is the gun from the crane that the mech holds. `load` is the id of that gun, or null |
 | `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
 
+- `cause` of a patch is what is wrong with the part, the worst first: `{work:'knee.R'}`, `{side:'front'}`, or `{}` for one that is gone or badly shot up. `repair(mech,job)` in [names.js](names.js) turns it into words: "Rebuild the right knee". `workName(mech,'knee.R')` is the name of one piece.
 - `match.crew.corners[id]` is `{who,turn,phase,jobs,chief,job,ready}`. `phase` is `waits`, `picks`, `works` or `done`, and `chief` is the job that its crew recommends.
 - `match.choose(id,jobId)` picks a job. A pilot that says nothing gets the recommended one.
 - `match.crew.hurry(id)` says that a pilot does not want to wait. Computer pilots never do. The clock jumps to the last three seconds when everyone is ready and the work is done.
 - `match.crew.progress(corner)` and `match.crew.deadline(corner)` are for the display.
 - `{type:'crew',who,stage,job,at,zone,drop,take,gun}` is the event. `stage` is `start` or `done`, and `job` is the kind of job. `gun` is there when the mech's own gun came back with the part.
+
+The advice of the chief weighs what each job gives back: the fire that a gun lost, the steps that a knee lost, the cooling that a radiator lost. The numbers are `NEED` in crew.js.
 
 A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the damage of the round by weapon (`taken`) and by zone (`parts`), the recommended job (`chief`) and the other crew's job if that is known (`answer`).
 
@@ -66,11 +69,42 @@ A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the da
 A pilot sends a mech the same inputs that a player would, and knows what a player in that seat would know. It fights with a plan. It says the plan on the radio, holds it for a few seconds, and can be beaten by whoever reads it.
 
 1. **Mind.** It sees a target only with a clear line. Behind cover or in smoke it guesses on from where the target was last, and hears it again after four seconds. It does not know what the target does there, and when it comes back into view, it needs a moment before it shoots.
-2. **Survey.** The fight in a few numbers: distance, heat, who has shots ready, who is open.
+2. **Survey.** The fight in a few numbers: distance, heat, who has shots ready, who is open, what is left of its own legs and thrusters.
 3. **Plan.** Each mech has a book of plans in [pilots/](pilots/index.js). It takes the one that suits the moment and keeps it for at least the time in `hold`. The event `plan` (`who, plan, say`) tells the page.
 4. **Feet and hands.** [feet.js](feet.js) finds the way and dodges. After a dodge it needs a few seconds, and it mostly dodges to the same side. [gunnery.js](gunnery.js) judges what a shot is worth.
 
-`skill` makes the hand steadier, the reaction faster and the choice of plan sharper. It gives no extra health or damage.
+`skill` makes the hand steadier, the reaction faster and the choice of plan sharper. It also decides how well a pilot chooses what to shoot at, and how well it looks after its own damage. It gives no extra health or damage.
+
+### What they shoot at
+
+[marks.js](marks.js) picks one piece of machinery of the rival, or its core. For each piece a pilot reckons what its function does for the rival just now, and divides that by the seconds that it needs to break it from here: the armour on the side that looks this way, the health of the machinery, and what its own guns land on something of that size at this distance. So a hole in the armour makes a part worth more, a leg is a target for guns that hit it, and at long range everybody shoots at the middle.
+
+- It aims at the real place of the piece, and only where the line is free. What is held in front of it, such as a shield, has to go first, so it mostly picks something else.
+- The radiator and the thrusters are out of reach from the front.
+- A good pilot stays with a part that it has begun. It lets go when the part is dead, when another side turns this way, or when a shield comes in between. A beginner mostly shoots at the whole machine.
+- Each book has favourites in `hunts`, and a plan can have some in `aim`.
+
+| Pilot | Goes for |
+| --- | --- |
+| Kestrel | The arm and the gun that shoot at it. The back, once it is round you |
+| Thunderhead | Your feet. A shell that bursts there takes the legs, and who cannot walk cannot come close |
+| Longreach | One thing with each shot: the gun that could answer, or the reactor |
+| Broadside | What carries you away from it: thrusters and knees |
+| Stiletto | Your back: radiator and thrusters |
+
+### What their own damage makes them do
+
+| Damage | What you see |
+| --- | --- |
+| Armour open on one side | It turns that side away as far as its guns allow, and further while they load. Kestrel keeps its shield before the hole, wherever a plate hangs. All like corners more |
+| Bad knees and hips | It does not jump, brakes earlier, and flies where it would have walked. Thunderhead digs in where it stands |
+| Bad thrusters | It walks. Stiletto stops diving at your back |
+| Sick reactor | It burns in short hops, and lets go just before the thrusters cut out |
+| Dead radiator | It fires less and opens the vents earlier |
+| Bent barrel | It learns to aim beside you, never quite enough, and comes closer |
+| Stuck or ruined gun | It fires another one, and any gun in a rack is worth the walk |
+
+A beginner does all of this late or not at all.
 
 ### What they do, and what beats it
 
@@ -84,6 +118,7 @@ Each pilot has weak moments and strong ones. In a weak moment the player can dea
 | | `spend` | Holds a gun that is not its own | Strong | Stand firm or keep your distance. Never run round it |
 | | `veil` | Smoke, and it is gone | Even | It comes out on the side it does not favour |
 | | `last` | Nearly dead. Each one has its own way | Even | Do not hurry |
+| Kestrel and Stiletto | `open` | Calls the part whose armour is gone, and runs round to that side | Even | Turn that side away, and stand firm |
 | All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side. Not if you never shoot | Weak | Stand firm, aim at that side and be first. Go up close to Thunderhead. Do not back away |
 | Kestrel | `trade` | Walks, square to you, shield up while your guns are loaded | Even | Trade shots. Running round it is a mistake, it turns with you |
 | | `drive` | Calls it, stops dead, and the missile rack fires | Even | Shoot back, because it stands still. Running costs more than the missiles |
@@ -177,7 +212,7 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | --- | --- |
 | [arena.js](arena.js) | The page mode: loading, the loop, switching it on and off. [../speed/](../speed/README.md) picks the quality and the picture size |
 | [match.js](match.js) | The rules of a match |
-| [autopilot.js](autopilot.js), [pilots/](pilots/index.js), [feet.js](feet.js), [gunnery.js](gunnery.js), [paths.js](paths.js) | Computer pilots: what they know, their plans, their feet, their guns, and ways round the scenery |
+| [autopilot.js](autopilot.js), [pilots/](pilots/index.js), [feet.js](feet.js), [gunnery.js](gunnery.js), [marks.js](marks.js), [paths.js](paths.js) | Computer pilots: what they know, their plans, their feet, their guns, what they shoot at, and ways round the scenery |
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
 | [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |

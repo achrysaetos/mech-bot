@@ -4,6 +4,7 @@ import {Match, RULES} from '../src/arena/match.js'
 import {BREAK} from '../src/arena/crew.js'
 import {chief} from '../src/arena/chief.js'
 import {grounds} from '../src/arena/grounds.js'
+import {repair, workName} from '../src/arena/names.js'
 import {prizeOf} from '../src/arena/prize.js'
 import {loadMech} from './mechs.mjs'
 
@@ -132,6 +133,25 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.ok(!a.zones.armR.lost&&!a.weapons.pike.disabled)
   m.step({primary:true});m.step({primary:true})
   assert.equal(a.weapons.pike.phase==='ready'&&!a.weapons.pike.clock,false,'the patched arm shoots')
+}
+{
+  // A crew also rebuilds machinery that is failing and closes open armour, long before a part is half gone.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,patches=who=>crewOf(m,who).jobs.filter(j=>j.kind==='patch')
+  a.wound({'knee.R':.6,cooling:1,'hip.L':.4});a.zones.core.hp*=.7;b.zones.legL.plate.front=0
+  until(m,'break')
+  assert.deepEqual(patches(0).map(j=>[j.zone,j.cause]),[['core',{work:'cooling'}],['legR',{work:'knee.R'}]],'a hip that is only worn is no work for a crew')
+  assert.deepEqual(patches(1).map(j=>[j.zone,j.cause]),[['legL',{side:'front'}]])
+  assert.deepEqual(patches(0).map(j=>repair(kestrel,j).order),['Rebuild the radiator','Rebuild the right knee']);assert.equal(repair(kestrel,patches(1)[0]).order,'Weld new armour on the left leg')
+  assert.equal(crewOf(m,0).chief.id,'patch:core')
+  m.step();m.crew.hurry(1);m.step();assert.ok(m.choose(0,'patch:core'))
+  const {hp}=a.zones.core
+  until(m,'fight');m.step();assert.equal(a.works.cooling.wear,0);assert.equal(a.zones.core.hp,hp,'the frame of the core stays as it was');assert.equal(a.works['knee.R'].wear,.6);assert.equal(b.zones.legL.plate.front,b.zones.legL.whole.front)
+  // The words for every piece of machinery of every mech, and what the chief has to say about it.
+  for(const mech of [kestrel,thunderhead])for(const id of Object.keys(mech.works))assert.match(workName(mech,id),/^[a-z -]+$/,id)
+  assert.equal(workName(thunderhead,'feed.howitzerR'),'right howitzer loader')
+  m.ledger.open();a.wound({'barrel.pike':1});a.works['barrel.pike'].bent=[1,0];a.works['barrel.pike'].stage=3;m.battle.step([]);b.wound({'knee.L':.6})
+  assert.match(chief(m.ledger,0).text,/^Your survey pike barrel is dead\. It is bent and shoots to the left\. Aim to the right of them\.$/)
+  assert.match(chief(m.ledger,1).text,/^Their survey pike barrel is dead\. It is bent and shoots to your right\. Step to the other side\.$/)
 }
 {
   // The healthier side is hurt too: the other one has to wait for its choice, and sees it.
