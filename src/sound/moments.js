@@ -92,6 +92,11 @@ export const MOMENTS={
   },
   down({who,at},{when}){
     const a=this.actors[who],from=[at[0],at[1]+a.f.mech.height*.5,at[2]],last=.5+.02*a.f.mech.height
+    // It only goes down on a knee. The rest comes with the finishing blow, see `scene`.
+    if(this.filmed){
+      this.say('hit.crush',from,{when,gain:3});this.say('hit.bang',from,{when:when+.12,gain:-2});this.mixer.duck(8,1);this.crowd('gasp',.35,true)
+      return
+    }
     this.say(a.id+'.dead',from,{when})
     for(let t=.05;t<last-.1;t+=between(.09,.16))this.say('hit.bang',from,{when:when+t,rate:between(.9,1.3),gain:-5})
     // The recipe breathes in for .45 s before it blows.
@@ -154,7 +159,7 @@ export const MOMENTS={
     else if(phase==='bell'){all('place.bell');this.crowd('cheer',.6,true)}
     else if(phase==='overtime')all('place.siren')
     else if(phase==='break'){for(const {f} of this.actors)this.say('place.stand',f.drive.pos.toArray(),{when:when+.4})}
-    else if(phase==='over'){all('place.finish',{when:when+(this.match.battle.fighters.some(f=>!f.alive)?1.9:0)});this.crowd('roar',2.4,true)}
+    else if(phase==='over'&&!this.filmed){all('place.finish',{when:when+(this.match.battle.fighters.some(f=>!f.alive)?1.9:0)});this.crowd('roar',2.4,true)}
   },
 
   // ---- New guns, the crews, smoke, bricks and the little turret ----
@@ -200,23 +205,26 @@ export const MOMENTS={
     const a=this.actors[who],where=at||a&&this.chest(a.f),say=(name,o)=>this.say(name,where,{when,...o}),all=(name,o)=>this.mixer.play(name,{when,...o})
     const id=a?.id
     // The stands hold their breath until the last blow, or until the person skips the scene and `victory` starts.
+    this.staged=scene==='entrance'&&stage!=='end'
     this.held=scene==='finish'&&['kneel','aim','fire'].includes(stage)
     ;({
       'entrance dark':()=>all('place.hush'),
       'entrance arrive':()=>{say({longreach:'aid.open',broadside:'place.lift',thunderhead:id+'.creak'}[id]||id+'.ignite',{gain:id==='thunderhead'?5:0});this.crowd('cheer',.3,true)},
       // The doors behind it, only the first time that it is seen.
       'entrance gate':()=>say(id==='stiletto'?'place.spring':'place.door'),
-      'entrance land':()=>{say(id+'.land',{gain:4});say('hit.rubble',{gain:-2});this.mixer.duck(6,.8);this.crowd('roar',.35,true)},
+      // Who comes down does it with a `land` event of its own. Thunderhead only puts its foot down, and Longreach stands up.
+      'entrance land':()=>{if(id==='longreach')say(id+'.stand',{gain:3});else{if(id==='thunderhead')say(id+'.land',{gain:4});say('hit.rubble',{gain:-2})}this.mixer.duck(6,.8);this.crowd('roar',.35,true)},
       'entrance ready':()=>{say(id+'.wake');say(id+'.creak',{gain:4})},
       'break down':()=>say(id+'.dead'),
       'break dock':()=>say('aid.claws',{gain:-3,rate:.85}),
       'break up':()=>say(id+'.wake'),
       // It is dying: the motors run down and the stands go quiet.
-      'finish kneel':()=>{say(id+'.land',{gain:-1});say(id+'.dead',{when:when+.3,gain:4});say('hit.sear',{when:when+.6,gain:-4});this.thrill=0;all('place.hush',{when:when+.2})},
-      'finish blow':()=>{say('hit.reactor',{gain:3});this.mixer.duck(12,1.6);this.mixer.daze(.9,2.2);this.crowd('roar',1.1,true)},
+      'finish kneel':()=>{say(id+'.dead',{when:when+.3,gain:4});say('hit.sear',{when:when+.6,gain:-4});this.thrill=0;all('place.hush',{when:when+.2})},
+      'finish blow':()=>{say('hit.reactor',{gain:1});this.mixer.duck(12,1.6);this.mixer.daze(.9,2.2);this.crowd('roar',1.1,true)},
       // The gun bores into the floor. The arm that takes it sounds by itself, see `swap`.
       'trophy drop':()=>{say('hit.clang',{gain:3,rate:.8});say('hit.rubble',{when:when+.03})},
       'trophy lock':()=>this.crowd('roar',.5,true),
+      'victory start':()=>{if(this.filmed){all('place.finish',{when:when+.2});this.crowd('cheer',.5,true)}},
       'trophy raise':()=>{say(id+'.creak',{gain:6});all('place.go',{when:when+.4})}
     })[scene+' '+stage]?.()
   }

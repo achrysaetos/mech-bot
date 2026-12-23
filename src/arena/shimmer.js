@@ -31,9 +31,9 @@ void main(){
     bend=texture2D(clouds,p-vec2(0.,clock*.31)).rg+texture2D(clouds,p*2.3-vec2(.02,.55)*clock).gr-1.;
     bend*=.011*(1.-r*r)*(1.-r*r)*min(1.,t*8.)*(1.-t);
   }
-  // Only what stands behind it moves. The angle is the same for every lens.
+  // Only what stands behind it moves, and from far away it moves less.
   float behind=clamp((solidDepth(seen.xy/seen.z*.5+.5)-ahead)*.5,0.,1.);
-  gl_FragColor=vec4(bend*now.z*behind*clearness(where)/lens.y,0.,0.);
+  gl_FragColor=vec4(bend*now.z*min(.3,8./ahead)*behind*clearness(where)/lens.y,0.,0.);
 }`})
     this.mesh=warp(this.sheet.mesh);this.clear()
   }
@@ -51,6 +51,8 @@ void main(){
       else d[i+1]+=d[i+7]*dt
     }
   }
+  // The most that a wave moves the picture from so far away, as an angle.
+  pull(d,i,far){return (d[i+8]===SHOCK?.0086:.0055)*d[i+6]*Math.min(.3,8/far)}
   // One wave under the floor, so that the first picture of a fight compiles the shader and not the first shot.
   clear(){this.rows.count=0;this.heat(0,-9,0,.1,.1,0)}
   draw(){
