@@ -10,11 +10,11 @@ out vec4 o;
 void main(){
   vec2 uv=st;
   if(warped>0.){vec2 w=texture(warps,st).rg;uv+=clamp(w,-.03,.03)*vec2(outSize.y/outSize.x,1.);}
-  vec3 sum=texture(now,uv).rgb,light=airy>0.?texture(air,uv+jitter/inSize).rgb:vec3(0.);
+  vec3 sum=texture(now,uv).rgb;vec4 light=airy>0.?texture(air,uv+jitter/inSize):vec4(0.,0.,0.,1.);
   // Only what moves by itself smears. When the camera turns, the picture stays sharp.
   vec2 v=blur>0.?texture(moves,uv).zw*blur:vec2(0.);
   float far=length(v*outSize);v*=min(1.,40./max(far,1e-3));
-  if(far<2.){o=vec4(max(sum+light,0.),1.);return;}
+  if(far<2.){o=vec4(sum*light.a+light.rgb,1.);return;}
   float all=1.,z=solidDepth(uv),jump=dither(gl_FragCoord.xy+turnBy)-.5;
   for(int i=0;i<8;i++){
     vec2 q=uv+v*((float(i)+.5+jump)/8.-.5);
@@ -22,7 +22,7 @@ void main(){
     float w=solidDepth(q)>z*.93?1.:.15;
     sum+=texture(now,q).rgb*w;all+=w;
   }
-  o=vec4(max(sum/all+light,0.),1.);
+  o=vec4(sum/all*light.a+light.rgb,1.);
 }`
 const DOWN=`
 uniform sampler2D from;uniform vec2 texel;uniform float first;

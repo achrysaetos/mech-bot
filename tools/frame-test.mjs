@@ -29,6 +29,24 @@ try{
     out.again=draw(4)
     return out
   })
+  // The garage moves the middle of the view aside, to make room for its text. A still picture has to stay sharp there.
+  const sharp=await page.evaluate(()=>{
+    const canvas=document.querySelector('canvas'),{camera}=arena.eye,{quality}=pipeline,{scale}=quality,flat=new OffscreenCanvas(640,360).getContext('2d',{willReadFrequently:true})
+    const edges=()=>{
+      flat.drawImage(canvas,0,0,640,360)
+      const {data}=flat.getImageData(0,0,640,360)
+      let sum=0
+      for(let i=4;i<data.length;i+=4)sum+=Math.abs(data[i+1]-data[i-3])
+      return sum/data.length*4
+    }
+    const look=blur=>{quality.motionBlur=blur;for(let i=0;i<6;i++)arena.paint(1);return edges()}
+    quality.scale=1;camera.setViewOffset(640,360,-300,20,640,360)
+    const out={still:look(false),moving:look(true)}
+    camera.clearViewOffset();quality.scale=scale
+    return out
+  })
+  console.log('view aside   edges',sharp.still.toFixed(2),'with motion blur',sharp.moving.toFixed(2))
+  assert(sharp.moving>sharp.still*.93,'a still picture smears when the view is moved aside')
   for(const [name,{mean,spread,black}] of Object.entries(seen)){
     console.log(name.padEnd(12),'light',mean.toFixed(3),'contrast',spread.toFixed(3),'black',(black*100).toFixed(1)+'%')
     assert(mean>.05&&mean<.75&&spread>.04&&black<.35,name+' draws no proper picture')

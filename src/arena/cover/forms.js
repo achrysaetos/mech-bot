@@ -1,7 +1,7 @@
 // The kinds of cover that break: how the concrete tapers, and the steel that is bolted to it.
 // taper(y,size) gives [x,z], the share of the box that the concrete fills at that height. Steel reaches the
 // edge of the box, because that is where shots stop. fit() hangs every fitting on one block, and it goes with it.
-const {abs,min,max,PI}=Math
+const {abs,min,max,round,PI}=Math
 const PAINTED=2,STEEL=3,LAMP=5,GLASS=6
 export const OCHRE=1,SLATE=2,PALE=3,OXIDE=4,TANK=5
 const ramp=(...at)=>t=>{let i=1;while(i<at.length-1&&t>at[i][0])i++;const [a,x]=at[i-1],[b,y]=at[i];return x+(y-x)*max(0,min(1,(t-a)/(b-a)))}
@@ -14,7 +14,7 @@ const wide={
   pylon:ramp([0,1],[.07,1],[.1,.86],[.86,.86],[.89,.97],[1,.97])
 }
 export const FORMS={
-  // Precast walls between steel columns, like the shoring of a deep pit.
+  // Precast walls between steel columns, like the shoring of a deep pit. Its number is on the lid as well, for the high camera.
   rampart:{skin:0,taper:(y,[,H])=>[1,wide.rampart(y/H)],fit({size:[W,H,D],grid:[A,B,C],lat,slab,bolt}){
     const u=W/A,v=H/B
     each(A,i=>[0,C-1].forEach(k=>{
@@ -31,7 +31,7 @@ export const FORMS={
       const y=H-.2,z=lat.warp([0,H,D/2])[2]
       slab([i,B-1,k],{at:[x,y,way*(z-.06)],size:[u-.03,.44,.5],cut:.05,type:PAINTED,paint:i%4<2?OCHRE:SLATE})
       if(i%3===1)slab([i,B-1,k],{at:[x,y+.02,way*(z+.21)],size:[1.1,.12,.06],cut:0,back:[2,-way],type:LAMP})
-      if(C>1&&k)slab([i,B-1,k],{at:[x,H-.03,0],size:[u-.12,.1,z*2-.7],cut:.03,type:STEEL})
+      if(C>1&&k)slab([i,B-1,k],{at:[x,H-.03,0],size:[u-.12,.1,z*2-.7],cut:.03,type:STEEL,paint:100+round(lat.number*255)})
     }))
     for(const s of [-1,1])each(B,j=>slab([s>0?A-1:0,j,0],{at:[s*(W/2+.02),(j+.5)*v,0],size:[.14,v-.04,1.5],cut:.03,back:[0,-s],type:PAINTED,paint:j%2?SLATE:OCHRE}))
   }},

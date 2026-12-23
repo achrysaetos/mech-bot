@@ -11,9 +11,9 @@
 // Medium is made for an Apple M1 without a fan: 60 pictures a second in a duel. There, fewer samples
 // per shadow, a smaller shadow map and fewer steps of bloom each saved less than 0.2 ms.
 export const LEVELS={
-  low:{steps:[[1.5e6,.6],[1.5e6,.53],[1.2e6,.53],[1e6,.5]],taa:true,ao:false,aoScale:.5,reflections:false,shafts:false,shaftScale:.25,shadowSize:1024,shadeTaps:6,motionBlur:false,bloomLevels:5,detail:0},
-  medium:{steps:[[2.2e6,.67],[2.2e6,.62],[2.2e6,.57],[2.2e6,.53],[2.2e6,.495],[1.85e6,.54],[1.5e6,.6]],taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.4,shadowSize:2048,shadeTaps:10,motionBlur:true,bloomLevels:6,detail:1},
-  high:{steps:[[5.2e6,.77],[5.2e6,.72],[5.2e6,.67],[4.2e6,.67],[3.2e6,.67],[2.6e6,.67]],taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.5,shadowSize:4096,shadeTaps:16,motionBlur:true,bloomLevels:6,detail:1}
+  low:{steps:[[1.5e6,.6],[1.5e6,.53],[1.2e6,.53],[1e6,.5]],taa:true,ao:false,aoScale:.5,reflections:false,shafts:false,shaftScale:.25,shadowSize:1024,shadeTaps:6,motionBlur:false,bloomLevels:5,smoke:10,detail:0},
+  medium:{steps:[[2.2e6,.67],[2.2e6,.62],[2.2e6,.57],[2.2e6,.53],[2.2e6,.495],[1.85e6,.54],[1.5e6,.6]],taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.4,shadowSize:2048,shadeTaps:10,motionBlur:true,bloomLevels:6,smoke:14,detail:1},
+  high:{steps:[[5.2e6,.77],[5.2e6,.72],[5.2e6,.67],[4.2e6,.67],[3.2e6,.67],[2.6e6,.67]],taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.5,shadowSize:4096,shadeTaps:16,motionBlur:true,bloomLevels:6,smoke:20,detail:1}
 }
 export const ORDER=Object.keys(LEVELS)
 // The most pixels that a canvas gets: a 4K screen.
