@@ -16,30 +16,25 @@ const ARROW=1.1,EDGE=2.2        // rad/s of the arrow keys, and of the view when
 const MOST=3                    // strongest lens
 const PLAY=new Set(['ready','fight','overtime','bell'])
 
-export function player({canvas,pause}){
+export function player({canvas,pause,resume}){
   const keys=new Set(),taps=new Map(),fingers=new Map(),buttons=pad({tap:code=>taps.set(code,ticks+TAP)})
-  let match=null,me=null,sight=null,enabled=false,ticks=0,mouse=0,guard=true,zoom=1,arrow=0,slot='primary'
+  let match=null,me=null,sight=null,enabled=false,resting=false,again=false,taking=false,round=0,ticks=0,mouse=0,guard=true,zoom=1,arrow=0,slot='primary'
   // How the person points: a captured mouse, a free cursor or a finger.
-  let mode='cursor',refused=false,cursor=[0,0],aspect=1
-  let round=0,again=false
+  let mode='cursor',refused=false,freed=-1e9,cursor=[0,0],aspect=1
 
   const playing=()=>enabled&&!!me?.alive&&PLAY.has(match.phase)&&!document.body.classList.contains('scene')
+  // Whether the fight listens to the hands: not while the person has paused it.
+  const active=()=>!resting&&playing()
   const captured=()=>document.pointerLockElement===canvas
   function release(){keys.clear();taps.clear();fingers.clear();mouse=0;buttons.release()}
   function show(){
-    const on=playing()
+    const on=active()
     buttons.show(on&&mode==='touch')
     canvas.style.cursor=on&&mode!=='touch'?'none':''
-    if(on){if(again){again=false;capture()}return}
+    if(on){if(again){again=false;taking=true;capture().finally(()=>taking=false)}return}
     release()
     // A break needs the mouse for its buttons. The next round takes it back, which a page may do if it let go itself.
     if(captured()){again=match.phase==='break';document.exitPointerLock()}
-  }
-  // At the start of each round it looks from its corner at the nearest enemy.
-  function face(){
-    round=match.round
-    sight=new Sight(match.battle,me,rig(me.mech,innerWidth/innerHeight))
-    sight.take(sight.foes.sort((a,b)=>a.drive.pos.distanceTo(me.drive.pos)-b.drive.pos.distanceTo(me.drive.pos))[0],true)
   }
   const down=code=>keys.has(code)||(taps.get(code)??0)>ticks||code.startsWith('Mouse')&&(mouse&+code.slice(5))>0||buttons.has(code)
   // The gun that the aim is worked out for: the strongest one on the trigger that was pulled last.
@@ -51,7 +46,7 @@ export function player({canvas,pause}){
 
   function input(){
     ticks++;show()
-    if(me&&match.round!==round)face()
+    if(me?.alive&&match.round!==round){round=match.round;sight.begin()}
     if(!playing())return {}
     const {stick}=buttons,pull={}
     for(const s in TRIGGERS){pull[s]=TRIGGERS[s].some(down);if(pull[s])slot=s}
@@ -82,31 +77,38 @@ export function player({canvas,pause}){
 
   // ---- Mouse ----
   function lens(){return atan(tan(rig(me.mech,aspect).fov*deg/2)/zoom)}
-  function point(e){
+  // The place of a pointer on the picture, as sight.angles() takes it.
+  function reach(e){
     aspect=innerWidth/innerHeight
-    cursor=[e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2]
-    if(!sight)return
     const tall=tan(lens())
-    sight.offset(-atan(cursor[0]*tall*aspect),atan(cursor[1]*tall))
+    return [(e.clientX/innerWidth*2-1)*tall*aspect,(1-e.clientY/innerHeight*2)*tall]
+  }
+  function point(e){
+    cursor=[e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2]
+    if(sight)sight.offset(...sight.angles(...reach(e)))
   }
   async function capture(){
     if(refused||captured())return
-    try{await canvas.requestPointerLock({unadjustedMovement:true})}
+    // Some systems only offer the accelerated mouse.
+    for(const wish of [{unadjustedMovement:true},undefined])try{await canvas.requestPointerLock(wish);return}
     catch(e){
-      // Some systems only offer the accelerated mouse. A page inside another one may not be allowed any.
-      if(e.name==='NotSupportedError')try{await canvas.requestPointerLock();return}catch{}
-      refused=e.name!=='NotAllowedError'&&e.name!=='AbortError'
+      if(e.name==='NotSupportedError'&&wish)continue
+      // A page inside another one may never be allowed it. Right after Escape every page has to wait a little.
+      refused=e.name==='NotSupportedError'||e.name==='SecurityError'&&performance.now()-freed>2000
+      return
     }
   }
   document.addEventListener('pointerlockchange',()=>{
-    if(captured()){mode='mouse';if(!playing())document.exitPointerLock();return}
+    if(captured()){mode='mouse';if(!active())document.exitPointerLock();return}
+    freed=performance.now()
     if(mode!=='mouse')return
     mode='cursor';cursor=[0,0]
     // Escape gives the mouse back, and nobody can fight without it.
-    if(playing())pause()
+    if(active())pause()
   })
   canvas.addEventListener('pointerdown',e=>{
-    if(!playing())return
+    if(resting&&playing()&&e.pointerType==='mouse')resume()
+    if(!active())return
     if(e.pointerType!=='mouse'){finger(e);return}
     if(mode==='touch')mode='cursor'
     if(!captured()){point(e);capture()}
@@ -117,18 +119,20 @@ export function player({canvas,pause}){
     if(e.pointerType!=='mouse'){drag(e);return}
     // A second button that goes down while the first is held arrives as a move, so read the whole set.
     if(mouse)mouse=e.buttons
-    if(!playing()||!enabled)return
+    if(!active())return
     if(captured())for(const m of e.getCoalescedEvents?.()??[e])sight.turn(-m.movementX*MOUSE/zoom,-m.movementY*MOUSE/zoom)
-    else if(e.target===canvas){if(mode==='touch')mode='cursor';point(e)}
+    // The browser also reports a move when something else goes away above the picture, as the screen of the break does.
+    else if(e.target===canvas&&!taking&&(e.movementX||e.movementY)){if(mode==='touch')mode='cursor';point(e)}
   })
   for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{
     if(e.pointerType==='mouse'){if(mouse)mouse=type==='pointercancel'?0:e.buttons}
     else lift(e)
   })
   canvas.addEventListener('wheel',e=>{
-    if(!playing())return
+    if(!active())return
     e.preventDefault();zoom=clamp(zoom*exp(clamp(-e.deltaY,-240,240)*.0016),1,MOST)
     if(zoom<1.04)zoom=1
+    if(mode==='cursor')point(e)
   },{passive:false})
 
   // ---- Touch ----
@@ -139,7 +143,7 @@ export function player({canvas,pause}){
   }
   function drag(e){
     const f=fingers.get(e.pointerId)
-    if(!f||!playing())return
+    if(!f||!active())return
     const dx=e.clientX-f.x,dy=e.clientY-f.y
     f.far+=hypot(dx,dy);f.x=e.clientX;f.y=e.clientY
     if(f.far>8)sight.turn(-dx*TOUCH/zoom,-dy*TOUCH/zoom)
@@ -147,14 +151,12 @@ export function player({canvas,pause}){
   function lift(e){
     const f=fingers.get(e.pointerId)
     fingers.delete(e.pointerId)
-    if(!f||f.far>8||!playing())return
-    const tall=tan(lens()),x=e.clientX/innerWidth*2-1,y=1-e.clientY/innerHeight*2
-    sight.turn(-atan(x*tall*innerWidth/innerHeight),atan(y*tall))
+    if(e.type==='pointerup'&&f&&f.far<=8&&active())sight.tap(...sight.angles(...reach(e)))
   }
 
   // ---- Keyboard ----
   addEventListener('keydown',e=>{
-    if(!playing()||e.ctrlKey||e.altKey||e.metaKey)return
+    if(!active()||e.ctrlKey||e.altKey||e.metaKey)return
     const code=ALIASES[e.code]||e.code
     if(code==='Tab'||code==='KeyT'){e.preventDefault();if(!e.repeat)sight.next();return}
     if(code==='Digit2'){if(!e.repeat)guard=!guard;return}
@@ -165,7 +167,7 @@ export function player({canvas,pause}){
     keys.add(code)
   })
   addEventListener('keyup',e=>keys.delete(ALIASES[e.code]||e.code))
-  for(const type of ['contextmenu','selectstart'])document.addEventListener(type,e=>{if(playing())e.preventDefault()})
+  for(const type of ['contextmenu','selectstart'])document.addEventListener(type,e=>{if(active())e.preventDefault()})
   addEventListener('blur',release)
   document.addEventListener('visibilitychange',release)
   buttons.on('guard',()=>guard=!guard);buttons.on('next',()=>sight?.next())
@@ -176,11 +178,16 @@ export function player({canvas,pause}){
     // The camera says how wide the picture is and how broad the mech, which decides where the eye goes.
     frame(ratio,wide){aspect=ratio;if(sight)sight.rig=rig(me.mech,ratio,wide)},
     reset(m){
-      match=m;me=m.battle.fighters[m.player]??null;ticks=0;lastArrow=-99;zoom=1;guard=true;slot='primary';again=false;release()
-      if(me){face();buttons.build(me)}else sight=null
+      match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;guard=true;slot='primary';again=false;release()
+      sight=me&&new Sight(m.battle,me,rig(me.mech,innerWidth/innerHeight))
+      if(me){sight.begin();round=match.round;buttons.build(me)}
       if(matchMedia('(pointer:coarse)').matches)mode='touch'
       show()
     },
-    enable(on){enabled=on;show()}
+    enable(on){enabled=on;resting=false;show()},
+    // The person has paused the fight, or goes on with it.
+    rest(on){resting=on;show()},
+    // Something stands over the picture that needs the mouse.
+    free(){if(captured())document.exitPointerLock()}
   }
 }

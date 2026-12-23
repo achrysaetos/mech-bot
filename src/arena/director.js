@@ -549,7 +549,7 @@ export function director({canvas}){
   const rest=()=>Object.assign(drag,{x:0,y:0,zoom:1})
   const spread=()=>{const [a,b]=fingers.values();return b?hypot(a.x-b.x,a.y-b.y):0}
   canvas.addEventListener('pointerdown',e=>{
-    if(!live)return
+    if(!live||document.pointerLockElement)return
     if(!fingers.size)travel=0
     canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
   })
