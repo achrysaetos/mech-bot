@@ -1,0 +1,129 @@
+// How Stiletto's body slides: a speed skater going out, a hockey player coming to a stop. The rules move
+// it (slide.js), this shows it. The hips stay low over one folded leg while the other reaches far out
+// behind the way it goes. When the jets let go, it throws both blades across its path and leans back.
+import {Vector3, Quaternion, MathUtils} from 'three'
+import {Spring} from '../../mech/spring.js'
+import {quat, turned, wrap} from '../../mech/drive.js'
+import {bearing} from '../../mech/servo.js'
+import {sole} from '../../mech/hull.js'
+
+const {clamp,lerp:mix}=MathUtils,{PI,abs,sign,sin,cos,atan2,hypot,max}=Math
+const LOW=-1.9,DEEP=-2      // metres that the hips go down in the slide and in the stop
+const LEAN=.5,BACK=.5           // radians into the way it goes, and away from it while it stops
+const REACH=3.7                 // metres that the trailing foot stays behind
+const STROKE=1.15               // seconds on one leg when it goes straight on
+const SKIM=.14                  // metres between the sole and the floor
+const SETTLE=.16                // seconds in which the feet lie down flat after the stop
+const ACROSS=1.15               // the furthest that the hips turn to put the blades across its path
+const spot=new Vector3(),tip=new Quaternion(),thrown=new Quaternion()
+
+export const skate=drive=>{
+  const spring=(hz,damp)=>new Spring({hz,damp})
+  // The shoulders go first, then the hips, then the legs.
+  const head=spring(3.3,.58),body=spring(2.2,.5),legs=spring(2.4,.7),stop=spring(2.3,.52),trail=spring(1.6,.72),grip=spring(2.6,.95),x=spring(2.1,.75),z=spring(2.1,.75),across=spring(3,.8),tilt=spring(2.4,.7)
+  const all=[head,body,legs,stop,trail,grip,x,z,across,tilt]
+  let going,braking,side,stroke,turn,hold
+  const feet={L:{at:[0,0,0],turn:[0,0,0]},R:{at:[0,0,0],turn:[0,0,0]}},rest={L:new Vector3(),R:new Vector3()}
+  const reset=()=>{for(const s of all)s.reset();going=braking=false;side=1;stroke=turn=hold=0}
+  reset()
+
+  // How high an ankle has to be for its foot, turned like this, to touch the floor.
+  const soles={L:sole(drive.mech,'foot.L'),R:sole(drive.mech,'foot.R')}
+  const high=(side,turn)=>{
+    const {points}=soles[side]
+    quat(...turn,tip)
+    let low=Infinity
+    for(let i=0;i<points.length;i+=3)low=Math.min(low,spot.fromArray(points,i).applyQuaternion(tip).y)
+    return -low
+  }
+  // The way it goes. When it turns back, this passes through nothing instead of flipping over.
+  const way=()=>{const long=max(1,hypot(x.at,z.at));return [x.at/long,z.at/long]}
+  // Where each foot belongs, in the frame of the mech: the ankle, its height over the floor, and its turn.
+  function place(st){
+    const [dx,dz]=way(),q=trail.at,out=legs.at
+    // While it stops: along the blades, and the leg that goes first.
+    const turn=across.at,fx=sin(turn),fz=cos(turn),first=sign(dx*cos(turn)-dz*sin(turn))||1
+    for(const [k,s] of [['L',1],['R',-1]]){
+      const u=clamp((1-s*q)/2,0,1),far=u*u*(3-2*u),pitch=.62*dz*far,tilt=-dx*.42*far
+      const {at,turn:t}=feet[k],ahead=s===first?2.45:-.35
+      const slide=[mix(s*.5+dx*1.05,s*.85-dx*REACH,far),0,mix(-.15+dz*1.15,-.3-dz*REACH,far)]
+      const brake=[dx*ahead+fx*first*s*.45,0,dz*ahead+fz*first*s*.45]
+      for(let i=0;i<3;i++)at[i]=mix(slide[i]*out,brake[i],st)
+      t[0]=pitch*(1-st);t[1]=mix(-s*.3*far*abs(dz),turn,st);t[2]=mix(tilt,-first*.2*(s===first?1:.4),st)
+      at[1]=high(k,t)+mix(SKIM+1.4*far*(1-far),.02,st)
+    }
+  }
+  return {
+    reset,
+    // How much of the pose of the whole body is the slide's.
+    get share(){return clamp(max(legs.at,stop.at),0,1)},
+    step(dt,input){
+      const {vel,stand,boost,altitude,limp,walker}=drive,pace=vel.length(),on=stand.level>0&&stand.phase!=='out'&&!limp.fallen
+      // The way it goes, in its own frame. Before it moves, the way it is asked to go.
+      if(pace>4)turned(spot.copy(vel),-drive.yaw);else spot.set(input.side||0,0,input.forward||0)
+      if(on||pace>4){const long=spot.length();if(long>.1){x.step(spot.x/long,dt);z.step(spot.z/long,dt)}}
+      if(on&&!going){
+        const long=spot.length()||1
+        // Not while it still leans back from the last stop: the lean would flip over with the way.
+        if(legs.at<.1&&stop.at<.1&&abs(body.at)<.1){x.reset(spot.x/long);z.reset(spot.z/long)}
+        side=abs(x.at)>.35?sign(x.at):-side;stroke=0
+      }
+      if(on){
+        if(abs(x.at)>.5)side=sign(x.at)
+        else if((stroke+=dt)>STROKE){side=-side;stroke=0}
+      }
+      if(going&&!on&&pace>5&&altitude<=0&&!limp.fallen){
+        braking=true
+        const path=atan2(x.at,z.at),near=abs(path)<.25||abs(path)>PI-.25
+        turn=clamp(near?-side*PI/2:wrap(path-sign(path)*PI/2),-ACROSS,ACROSS)
+      }
+      if(on||pace<2.2||altitude>0||limp.fallen)braking=false
+      going=on
+      head.step(+on,dt);body.step(+on,dt);legs.step(+on,dt);trail.step(side,dt);tilt.step(drive.steering,dt)
+      stop.step(braking?Math.min(1,.45+pace/16):0,dt)
+      if(abs(stop.at)<.02)across.reset(turn);else across.step(turn,dt)
+      if(braking||!hold&&grip.at>.002)place(clamp(stop.at,0,1))
+      // The feet stay where they came to rest. Once they lie flat there, the walk goes on from that spot.
+      const held=hold
+      hold=braking?1:on||altitude>0||pace>3?0:max(0,hold-dt/SETTLE)
+      if(held&&!hold&&!on&&altitude<=0)grip.reset();else grip.step(+(on||hold>0),dt)
+      if(hold)for(const k of ['L','R']){
+        const spot=rest[k]
+        if(braking){turned(spot.fromArray(feet[k].at).setY(0),drive.yaw).add(drive.pos).setY(0);spot.yaw=drive.yaw+feet[k].turn[1]}
+        walker.plant(k,{at:spot.toArray(),yaw:spot.yaw})
+      }
+      // The knees follow the feet.
+      else if(walker.gliding)for(const k of ['L','R']){const leg=walker.leg(k);leg.footYaw+=wrap(drive.yaw+feet[k].turn[1]-leg.footYaw)*clamp(grip.at,0,1)}
+    },
+    pose(rig,s){
+      const ground=1-s.fly,st=stop.at*ground,b=body.at*ground,h=head.at*ground,w=clamp(max(legs.at,stop.at),0,1)*ground
+      if(w<.002&&!hold&&grip.at<.002&&abs(b)+abs(h)+abs(stop.at)<.002)return
+      const [dx,dz]=way(),q=trail.at,straight=abs(dz),turn=across.at
+      rig.take('base',w)
+      // Down over the folded leg, ahead of it at the start and behind its blades in the stop.
+      rig.move('base',dx*(.5*b-.75*st)+.3*q*straight*b,LOW*b*(1-clamp(st,0,1))+DEEP*st,dz*(.5*b-.75*st))
+      const lean=LEAN*b*(1-clamp(st,0,1))-BACK*st,steer=.2*tilt.at*b
+      thrown.identity()
+      const bend=(joint,...by)=>{rig.turn(joint,...by);joint==='base'?thrown.premultiply(quat(...by,tip)):thrown.multiply(quat(...by,tip))}
+      bend('base',0,turn*st,0);bend('base',dz*lean,0,-dx*lean-steer-.1*q*straight*b)
+      // The shoulders throw themselves that way before the hips do.
+      const throwing=(h-b)*.7
+      bend('waist',.3*st*dz,-.5*turn*st,.06*q*straight*b)
+      bend('chest',.2*straight*h+throwing*dz+.22*st*dz,-.4*turn*st,dx*(.14*h-throwing)-dx*.2*st+.06*steer)
+      rig.turn('neck',-.8*(dz*lean+.2*straight*h+throwing*dz),0,.75*(dx*lean-.14*dx*h+steer))
+      // The guns stay on the target while the body whips round under them, faster than their motors run.
+      if(drive.sight){
+        const to=turned(spot.copy(drive.sight).sub(drive.pos).setY(drive.sight.y-drive.pos.y-drive.joints.chest.p.y),-drive.yaw).normalize(),[y,p]=bearing(to),[ny,np]=bearing(to.applyQuaternion(thrown.invert()))
+        for(const k of ['L','R'])rig.turn('shoulder.'+k,(np-p)*drive.aiming,wrap(ny-y)*drive.aiming,0)
+      }
+      const fade=clamp(grip.at,0,1)*ground
+      if(fade>.002)for(const k of ['L','R']){
+        const {at,turn:t}=feet[k],spot=rest[k]
+        if(braking||!hold){rig.foot(k,{at,turn:t},fade);continue}
+        const flat=[t[0]*hold,0,t[2]*hold]
+        rig.foot(k,{at:[spot.x,high(k,flat)+.02*hold,spot.z],turn:[flat[0],spot.yaw,flat[2]],space:'world'},fade)
+      }
+      rig.floor()
+    }
+  }
+}

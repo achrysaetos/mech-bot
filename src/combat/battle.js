@@ -4,6 +4,7 @@ import {TIMESTEP, LIMIT, SKID, turned, loft} from '../mech/drive.js'
 import {cast, first, nearest, solid} from './shapes.js'
 import {settle} from './contact.js'
 import {Fighter} from './fighter.js'
+import {systems as standard} from './systems.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,DOWN=vector(0,-1,0)
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
@@ -21,11 +22,22 @@ function steer(dir,want,most){
 }
 
 export class Battle{
-  constructor({fighters,arena={},seed=1,toughness=1}){
-    this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[]}
+  // `systems` are the extra rules in systems.js. An empty list gives the bare battle.
+  constructor({fighters,arena={},seed=1,toughness=1,systems=standard}){
+    this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[],wall:arena.wall||null}
     this.solids=this.arena.solids.map(solid)
-    Object.assign(this,{seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
+    Object.assign(this,{toughness,seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness))
+    this.systems=systems.map(make=>make(this))
+  }
+  // Other scenery from now on: the cover of the next round.
+  restage(solids){const before=this.solids;this.arena.solids=solids;this.solids=solids.map(solid);this.tell('restage',solids,before);this.emit('restage',{solids:solids.map(s=>s.id)})}
+  // Call a hook on every system that has it.
+  tell(hook,...args){for(const s of this.systems)s[hook]?.(...args)}
+  // Let every system that has this hook change a value, one after the other.
+  ask(hook,value,...args){
+    for(const s of this.systems)if(s[hook])value=s[hook](value,...args)
+    return value
   }
   random(){
     this.seed=this.seed+0x6D2B79F5>>>0
@@ -33,22 +45,28 @@ export class Battle{
     t^=t+Math.imul(t^t>>>7,t|61)
     return ((t^t>>>14)>>>0)/4294967296
   }
-  emit(type,detail){this.events.push({type,time:Math.round(this.time*1e4)/1e4,...detail})}
+  // Everyone reads the events at the end of the tick. The mech that an event is about hears it at once.
+  emit(type,detail){
+    const e={type,time:Math.round(this.time*1e4)/1e4,...detail}
+    this.events.push(e);this.fighters?.[detail.who]?.drive.hear(e)
+  }
   // Advance one tick. inputs[i] drives fighters[i]. Returns what happened, oldest first.
   step(inputs=[]){
     const dt=TIMESTEP
     this.events=[];this.time+=dt;this.tick++
-    for(const f of this.fighters){f.obey(inputs[f.id]);this.move(f,dt)}
+    for(const f of this.fighters){f.obey(this.ask('input',inputs[f.id]??{},f));this.move(f,dt)}
     settle(this)
     for(const f of this.fighters){f.drive.pose();f.touch()}
+    this.tell('before',dt)
     for(const f of this.fighters){
       if(f.alive)this.cool(f,dt)
       for(const w of Object.values(f.weapons))this.operate(f,w,dt)
     }
-    for(const s of this.shots)s.back?this.comeback(s,dt):this.fly(s,dt)
+    for(const s of this.shots)if(!s.spent)s.back?this.comeback(s,dt):this.fly(s,dt)
     for(const p of this.fields)this.linger(p,dt)
     // Everything that strikes in one tick lands together, so the order of the fighters decides nothing.
     for(const blow of this.blows.splice(0))this.land(...blow)
+    this.tell('after',dt)
     this.shots=this.shots.filter(s=>!s.spent);this.fields=this.fields.filter(p=>!p.spent)
     const standing=new Set(this.fighters.filter(f=>f.alive).map(f=>f.team))
     if(!this.ended&&standing.size<=1&&new Set(this.fighters.map(f=>f.team)).size>1){
@@ -65,12 +83,18 @@ export class Battle{
     const high=drive.altitude,vy=drive.vy
     drive.step(f.input,dt)
     for(const {id,at} of drive.landed)this.emit('step',{who,leg:id,at:round(at)})
+    for(const m of drive.marks.splice(0))this.emit('motion',{who,...m})
     if(drive.vy>0&&vy<=0&&high<=0)this.emit('jump',{who,at:round(f.middle)})
     if(high>0&&drive.altitude===0)this.emit('land',{who,at:round(f.middle)})
   }
   cool(f,dt){
-    f.heat=Math.max(0,f.heat-f.mech.cooling*dt)
+    f.heat=Math.max(0,f.heat-this.ask('cooling',f.mech.cooling,f)*dt)
     if(f.overheated&&f.heat<=COOLED){f.overheated=false;this.emit('cooled',{who:f.id})}
+  }
+  // Everything that heats a mech goes through here.
+  warm(f,amount){
+    f.heat+=amount
+    if(f.heat>=HOT&&!f.overheated){f.overheated=true;this.emit('overheat',{who:f.id})}
   }
 
   // Weapon phases: ready -> (windup ->) firing (a burst) -> ready, or windup -> active -> recover ->
@@ -90,9 +114,8 @@ export class Battle{
       return
     }
     const swings=spec.kind==='melee'||spec.kind==='slam'
-    if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)){
-      f.heat+=spec.heat
-      if(f.heat>=HOT){f.overheated=true;this.emit('overheat',{who:f.id})}
+    if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)&&this.ask('ready',true,f,w)){
+      this.warm(f,spec.heat*f.given('heat'))
       if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last={};this.emit('swing',{who:f.id,weapon:id})}
       else if(spec.windup){w.phase='windup';w.clock=spec.windup;this.emit('charge',{who:f.id,weapon:id,windup:spec.windup})}
       else{w.phase='firing';w.left=spec.burst}
@@ -135,29 +158,34 @@ export class Battle{
   barrel(f,w){
     const {mounts,pick}=w.spec,{aim}=f.input
     if(pick!=='aimed'||!aim)return mounts[w.turn++%mounts.length]
-    const off=m=>{const {at,dir}=f.drive.muzzle(m);return dir.angleTo(vector(...aim).sub(at))}
+    const off=m=>{const {at,dir}=f.drive.bore(m);return dir.angleTo(vector(...aim).sub(at))}
     return mounts.map(m=>[off(m),m]).sort((a,b)=>a[0]-b[0])[0][1]
   }
+  // The way a shot from `at` would leave now, before any scatter.
   line(f,spec,at,dir){
     const {aim}=f.input
-    if(aim){
-      const want=vector(...aim).sub(at)
-      if(spec.drop)loft(want,spec)
-      dir=steer(dir,want.normalize(),spec.gimbal)
-    }
-    if(spec.spread){
+    if(!aim)return dir
+    const want=vector(...aim).sub(at)
+    if(spec.drop)loft(want,spec)
+    return steer(dir,want.normalize(),spec.gimbal)
+  }
+  scatter(f,spec,line){
+    const dir=line.clone(),spread=this.ask('spread',spec.spread,f,spec)
+    if(spread){
       const side=vector(dir.z,0,-dir.x).normalize(),up=vector().crossVectors(dir,side)
-      const a=this.random()*Math.PI*2,r=Math.sqrt(this.random())*Math.tan(spec.spread)
+      const a=this.random()*Math.PI*2,r=Math.sqrt(this.random())*Math.tan(spread)
       dir.addScaledVector(side,Math.cos(a)*r).addScaledVector(up,Math.sin(a)*r).normalize()
     }
     return dir
   }
   fire(f,w){
-    const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.muzzle(mount)
-    const dir=this.line(f,spec,at,barrel),shot=['shell','missile'].includes(spec.kind)?++this.count:null
+    const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.bore(mount)
+    // A canister sends several balls down one barrel, each on its own line.
+    const {pellets}=spec,line=this.line(f,spec,at,barrel),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line)),dir=pellets?line:dirs[0]
+    const ids=['shell','missile'].includes(spec.kind)?dirs.map(()=>++this.count):[null],[shot]=ids
     f.drive.cues['recoil.'+weapon]=1
-    if(spec.shove>0)this.shove(f,dir,-spec.shove*.5)
-    this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir)})
+    this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir),...pellets&&{pellets,shots:ids}})
+    this.tell('fired',f,w,at,dir)
     if(spec.kind==='mine'){this.lay(f,spec,'mine',at,{radius:spec.trigger,left:spec.life,arm:spec.arm});return}
     // A barrel may already reach through a wall or an enemy. The shot then starts where it entered.
     const root=f.drive.pos.clone().setY(at.y),reach=at.clone().sub(root),block=this.trace(root,reach,spec.radius,f)
@@ -165,25 +193,35 @@ export class Battle{
     if(spec.kind==='beam'){
       const step=dir.clone().multiplyScalar(spec.range),hit=this.trace(at,step,spec.radius,f)
       const end=at.clone().addScaledVector(step,Math.min(1,hit.t))
-      this.emit('beam',{who,weapon,from:round(at),to:round(end)})
-      this.strike(f,spec,hit,end,dir)
+      const heat=spec.cut?this.dwell(w,hit):0
+      this.emit('beam',{who,weapon,from:round(at),to:round(end),...spec.cut&&{heat:Math.round(heat*100)/100}})
+      this.strike(f,heat?{...spec,damage:spec.damage*(1+(spec.cut-1)*heat)}:spec,hit,end,dir)
       return
     }
     if(spec.throws){f.away.add(spec.throws);f.touch()}
     const target=spec.kind==='missile'?this.lock(f,at,dir):null
-    this.shots.push({id:shot,who,weapon,spec,kind:spec.kind,mount,at,vel:dir.multiplyScalar(spec.speed),left:spec.range,target,back:false,spent:false})
+    dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,target,back:false,spent:false}))
+  }
+  // How deep a cutting beam has got, from 0 to 1. It starts again on another part, and never gets through a core.
+  dwell(w,{who,zone}){
+    const spot=who===null||this.fighters[who].zones[zone].vital?null:who+zone
+    w.depth=spot&&w.spot===spot&&w.left<w.spec.burst?Math.min(1,w.depth+1/(w.spec.burst-1)):0
+    w.spot=spot
+    return w.depth
   }
   // The enemy named in the input, or else the one closest to the line of fire.
   lock(f,at,dir){
-    const foes=this.fighters.filter(e=>e.alive&&e.team!==f.team)
+    const foes=this.fighters.filter(e=>e.alive&&e.team!==f.team&&this.sees(f.drive.pos,e))
     const named=foes.find(e=>e.id===f.input.target)
     if(named)return named.id
     const rank=foes.map(e=>[e.centre.sub(at).angleTo(dir),e.id]).sort((a,b)=>a[0]-b[0])
     return rank.length&&rank[0][0]<.9?rank[0][1]:null
   }
+  // Can `e` be made out from a point? Scenery does not count here, only what hides a mech, such as smoke.
+  sees(from,e){return this.ask('sees',true,from,e)}
   fly(s,dt){
     const {spec}=s,owner=this.fighters[s.who]
-    if(s.target!==null&&this.fighters[s.target].alive){
+    if(s.target!==null&&this.fighters[s.target].alive&&this.sees(s.at,this.fighters[s.target])){
       const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed),want=this.fighters[s.target].centre.sub(s.at).normalize()
       s.vel.copy(steer(dir,want,spec.homing*dt)).multiplyScalar(speed)
     }
@@ -227,7 +265,7 @@ export class Battle{
       p.pulse=PULSE
       for(const e of inside){
         const {zone,at}=nearest(p.at,e.volumes)
-        this.damage(owner,e,zone,spec.leaves.dps*PULSE,spec.id,at,vector(0,1,0),source)
+        this.damage(owner,e,zone,spec.leaves.dps*PULSE,spec.id,at,vector(0,1,0),source,spec)
         if(spec.leaves.slow)this.hinder(owner,e,{slow:{factor:spec.leaves.slow,time:.4}},source)
       }
     }
@@ -241,7 +279,7 @@ export class Battle{
     if(step.y<0&&from.y+step.y<0)hit={...CLEAR,t:Math.max(0,from.y/-step.y)}
     for(const s of this.solids){
       const t=cast(from,step,s,r,hit.t)
-      if(t<hit.t)hit={...CLEAR,t}
+      if(t<hit.t)hit={...CLEAR,t,material:s.material}
     }
     const length=step.length()||1
     for(const f of this.fighters){
@@ -251,10 +289,10 @@ export class Battle{
       const struck=first(from,step,volumes,r,hit.t)
       if(struck)hit={...struck,who:f.id}
     }
-    return hit
+    return this.ask('trace',hit,from,step,r,owner)
   }
   slash(f,w,mount){
-    const {spec}=w,{at,dir}=f.drive.muzzle(mount),step=dir.multiplyScalar(spec.reach)
+    const {spec}=w,{at,dir}=f.drive.bore(mount),step=dir.multiplyScalar(spec.reach)
     // A fast blade moves metres per tick. Fill in the strokes between the last tick and this one.
     const last=w.last[mount]||{at,step},tip=at.clone().add(step).distanceTo(last.at.clone().add(last.step)),strokes=Math.max(1,Math.ceil(tip/(spec.radius*2)))
     w.last[mount]={at,step}
@@ -275,18 +313,19 @@ export class Battle{
   // `source` is {shot} or {field} for a blow that did not come straight from the mech.
   strike(f,spec,hit,at,dir,source={}){if(hit.t<=1)this.blows.push([f,spec,hit,at,dir,source])}
   land(f,spec,hit,at,dir,source){
-    if(source.shot||source.field||spec.splash||hit.who===null)this.emit('impact',{who:f.id,weapon:spec.id,...source,at:round(at),splash:spec.splash,struck:hit.who})
+    if(source.shot||source.field||spec.splash||hit.who===null)this.emit('impact',{who:f.id,weapon:spec.id,...source,at:round(at),splash:spec.splash,struck:hit.who,...hit.material&&{material:hit.material}})
+    this.tell('landed',f,spec,hit,at,dir,source)
     if(hit.who!==null){
       const e=this.fighters[hit.who]
       if(spec.shove)this.shove(e,dir,spec.shove)
-      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source);this.hinder(f,e,spec,source)
+      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source,spec);this.hinder(f,e,spec,source)
     }
     if(spec.splash)for(const e of this.fighters){
       if(!e.alive||e.team===f.team||e.id===hit.who)continue
       const spot=nearest(at,e.volumes),share=1-spot.near/spec.splash
       if(share<=0)continue
       if(spec.shove)this.shove(e,e.drive.pos.clone().sub(at),spec.shove*share)
-      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source);this.hinder(f,e,spec,source)
+      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source,spec);this.hinder(f,e,spec,source)
     }
     const left=spec.leaves
     if(!left||this.random()>=(left.chance??1))return
@@ -305,31 +344,40 @@ export class Battle{
     }
     if(fresh)this.emit('hinder',{who:e.id,by:f.id,...source,stun,slow:slow?slow.factor:1})
   }
-  damage(f,e,struck,amount,weapon,at,dir,source={}){
+  damage(f,e,struck,amount,weapon,at,dir,source={},spec=null){
     if(!e.alive)return
     let z=e.zones[struck]
     const {armor}=e.mech.zones[struck],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
     const side=dir.y<-.7?'top':facing>.5?'front':facing<-.5?'rear':'side'
-    amount*=armor[side]
+    amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,spec,weapon,side,at,dir,source})
+    if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
     z.hp=Math.max(0,z.hp-amount)
-    this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at)})
+    this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir)})
     if(z.hp>0||z.lost)return
     z.lost=true;e.touch()
-    const {lost,weapons,sheds}=e.mech.zones[z.name],limp=e.wounds
+    const {weapons,sheds}=e.mech.zones[z.name]
     for(const id of weapons)e.weapons[id].disabled=true
-    limp.speed*=lost.speed??1;limp.turn*=lost.turn??1;limp.jump&&=lost.jump??true
+    e.assess()
     this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at)})
     if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,...source,at:round(e.middle)})}
+  }
+  // Take everything out of the air and off the floor.
+  clear(){
+    for(const s of this.shots)this.emit('fade',{shot:s.id,at:round(s.at)})
+    for(const p of this.fields)this.emit('fade',{field:p.id,at:round(p.at)})
+    this.shots=[];this.fields=[]
   }
   // Plain data for a scoreboard or a log.
   snapshot(){
     return {time:this.time,tick:this.tick,ended:this.ended,
-      fighters:this.fighters.map(f=>({id:f.id,team:f.team,mech:f.mech.id,name:f.name,alive:f.alive,health:f.health,stun:f.stun,slow:f.slow?.factor??1,heat:f.heat,overheated:f.overheated,away:[...f.away],
+      fighters:this.fighters.map(f=>({id:f.id,team:f.team,mech:f.mech.id,name:f.name,alive:f.alive,health:f.health,stun:f.stun,open:f.open,brace:f.braceState,slow:f.slow?.factor??1,heat:f.heat,overheated:f.overheated,away:[...f.away],
+        support:f.support.map(({id,left,full,lost,on})=>({id,left,full,lost,...on!==undefined&&{on}})),
         pos:round(f.drive.pos),yaw:f.drive.yaw,altitude:f.drive.altitude,speed:f.drive.vel.length(),status:f.drive.status,
         zones:Object.fromEntries(Object.values(f.zones).map(z=>[z.name,{hp:z.hp,max:z.max,lost:z.lost}])),
-        weapons:Object.fromEntries(Object.values(f.weapons).map(w=>[w.id,{slot:w.spec.slot,phase:w.phase,wait:w.clock,disabled:w.disabled}]))})),
+        weapons:Object.fromEntries(Object.values(f.weapons).map(w=>[w.id,{slot:w.spec.slot,phase:w.phase,wait:w.clock,disabled:w.disabled,...w.gun!==undefined&&{held:w.held,shots:w.shots}}]))})),
       shots:this.shots.map(s=>({id:s.id,who:s.who,weapon:s.weapon,kind:s.kind,at:round(s.at),vel:round(s.vel)})),
-      fields:this.fields.map(p=>({id:p.id,kind:p.kind,who:p.who,weapon:p.weapon,at:round(p.at),radius:p.radius,left:p.left,arm:p.arm}))}
+      fields:this.fields.map(p=>({id:p.id,kind:p.kind,who:p.who,weapon:p.weapon,at:round(p.at),radius:p.radius,left:p.left,arm:p.arm})),
+      clouds:(this.clouds||[]).map(c=>({id:c.id,who:c.who,at:round(c.at),radius:c.radius,left:c.left}))}
   }
 }

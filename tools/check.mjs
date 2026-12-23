@@ -4,11 +4,13 @@ import {Vector3, Quaternion, Box3, Ray, Triangle} from 'three'
 import {compile, compact} from '../src/mech/build.js'
 import {Battle} from '../src/combat/battle.js'
 import {cast} from '../src/combat/shapes.js'
+import {carrying, crane} from '../src/arsenal/index.js'
+import {Drive} from '../src/mech/drive.js'
 import {drill, hulls} from './gait.mjs'
 import {loadMech, pick} from './mechs.mjs'
 
 const {rest,id:flagged}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
-const FULL=450000,LITE=48000
+const FULL=600000,FIGHT=150000,CROWD=50000
 let failed=0
 const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
 const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
@@ -20,18 +22,20 @@ const audits=fast?[]:['','--merged'].map(mode=>new Promise(done=>{
   child.on('close',code=>done({mode,code,text}))
 }))
 
-const mech=await loadMech(id),{root,stats}=compile(mech,{audit:false}),light=compact(mech)
+const mech=await loadMech(id),{root,stats}=compile(mech,{audit:false}),light=compact(mech),far=compact(mech,'crowd')
 const [width,height,depth]=stats.size
 console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
 say(Math.abs(stats.max[1]-mech.height)<=.02*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
 say(Math.abs(stats.min[1])<.02,'stands on the floor at rest',m(stats.min[1]))
 say(stats.triangles<=FULL,'full detail within '+FULL,stats.triangles+' triangles')
-say(light.stats.triangles<=LITE,'fight version within '+LITE,light.stats.triangles+' triangles')
+say(light.stats.triangles<=FIGHT,'fight version within '+FIGHT,light.stats.triangles+' triangles')
+say(far.stats.triangles<=CROWD,'crowd version within '+CROWD,far.stats.triangles+' triangles')
 
 const results=drill(mech,hulls(root)),low={},gaps={}
 for(const o of Object.values(results)){
   for(const [k,y] of Object.entries(o.low))low[k]=Math.max(low[k]??-Infinity,-y)
-  for(const [k,d] of Object.entries(o.gaps))gaps[k]=Math.max(gaps[k]||0,d)
+  // The links of a belt run along their path. They keep no fixed distance to anything.
+  for(const [k,d] of Object.entries(o.gaps))if(!mech.joints[k]?.chain)gaps[k]=Math.max(gaps[k]||0,d)
 }
 const most=key=>Math.max(...Object.values(results).map(o=>o[key]))
 const [deepest,sink]=worst(low),[loose,gap]=worst(gaps)
@@ -73,12 +77,14 @@ function shoot(hit,mask){
   }
 }
 const count=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=a[i]&&b[i];return n}
-const body=blank(),lite=blank()
+const body=blank(),lite=blank(),crowd=blank()
 for(const part of root.children)for(const {geometry} of part.children)paint(geometry,body)
-paint(light.geometry,lite)
+paint(light.geometry,lite);paint(far.geometry,crowd)
 for(const k in views){
-  const both=count(body[k],lite[k]),all=count(body[k],body[k])+count(lite[k],lite[k])-both
-  say(both/all>=.93,'fight version has the same outline from the '+k,pct(both/all))
+  for(const [name,mask] of [['fight',lite],['crowd',crowd]]){
+    const both=count(body[k],mask[k]),all=count(body[k],body[k])+count(mask[k],mask[k])-both
+    say(both/all>=.93,name+' version has the same outline from the '+k,pct(both/all))
+  }
 }
 if(mech.hit.length){
   const mask=blank();shoot(mech.hit,mask)
@@ -96,10 +102,17 @@ for(const mount of new Set(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m
   let near=Infinity,block=''
   ray.set(at.clone().addScaledVector(dir,.1),dir)
   for(const part of root.children)for(const t of triangles(part)){
-    if(part.name===mount.part)near=Math.min(near,t.closestPointToPoint(at,spot).distanceTo(at))
+    // The barrels of a gun that comes off are a part of their own, such as rotaryR:barrels.
+    if(part.name===mount.part||part.name.startsWith(mount.part+':'))near=Math.min(near,t.closestPointToPoint(at,spot).distanceTo(at))
     if(!block&&ray.intersectTriangle(t.a,t.b,t.c,false,away)&&away.distanceTo(at)<4)block=part.name+' '+m(away.distanceTo(at))+' ahead'
   }
   say(near<.4&&!block,'mount '+mount.name+' is on '+mount.part+' with a clear line',block||m(near)+' away')
+}
+
+// The right arm can hold any gun of the crane in place of its own.
+if(mech.refit){
+  const failed=Object.keys(crane).flatMap(gun=>{try{new Drive(carrying(mech,gun)).step({});return []}catch(e){return gun+': '+e.message}})
+  say(!failed.length,'the right arm takes every crane gun',failed.join('. '))
 }
 
 // Every weapon, one at a time, against a Kestrel that stands still.

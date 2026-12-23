@@ -125,6 +125,9 @@ console.log("procedural geometry quality-kit self-test");
 
 inspectSolid("box", box(0, 0, 0, 1, 1, 1));
 inspectSolid("rounded box", roundedBoxMesh([0, 0, 0, 1, 0.6, 0.4], 0.05, 2));
+// Four corners on one line, at a place and angle where ear clipping cuts three of them off as one triangle.
+const notched = prism(ccw([[-0.03, 0.5], [-0.17, 0.5], [-0.31, 0.36], [-0.31, -0.36], [-0.17, -0.5], [-0.03, -0.5], [-0.03, -0.35], [-0.1, -0.35], [-0.14, -0.31], [-0.14, -0.05], [-0.03, -0.05], [-0.03, 0.1], [-0.14, 0.1], [-0.14, 0.31], [-0.1, 0.35], [-0.03, 0.35]]), 0, 0.03);
+for (const [turn, tilt] of [[0.3, 0.2], [1.1, 0.7], [2.3, 1.9], [4, 2.6], [5.2, 5]]) inspectSolid("notched prism", rotX(rotateZ(translate(join([notched]), [3.1, 0, 0]), turn), tilt));
 inspectSolid(
   "hollow prism",
   hollowPrism(

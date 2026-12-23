@@ -1,0 +1,135 @@
+# The arena
+
+The arena shows a fight between any mechs in `src/mechs/`. A new mech needs no code here, as long as it carries guns, beams or missiles: the pilots use no other weapons. The pilots, the camera, the effects and the display all read its blueprint.
+
+## One fight
+
+`Match` in [match.js](match.js) runs a fight from the countdown to the result on top of a [Battle](../combat/README.md). It needs no browser. The same seed and the same player input always give the same fight.
+
+```js
+import {Match} from './match.js'
+
+const match=new Match({seed:7,entries:[{mech:kestrel,pilot:{skill:.9}},{mech:other},{mech:third,pilot:'player'}]})
+while(match.phase!=='over')match.step(playerInput)   // 120 times per second
+match.standings                                       // fighter ids, winner first
+```
+
+Entries without a `team` fight everyone else. Two entries make a duel. `skill` runs from 0 to 1. The page uses .35 for a rookie, .65 for a veteran and .9 for an ace.
+
+| Rule in `RULES` | Meaning |
+| --- | --- |
+| `toughness` | Multiplies all health, by mode. **This sets how long fights last** |
+| `rounds` | `{duel:[60,60,Infinity]}`: the length of each round of a duel in seconds. Teams and brawls fight one round |
+| `limit` | Length of the one round of the other modes. Then the ring starts to close |
+| `bell` | Seconds between the end of a round and the break. Triggers are dead, shots in the air still count |
+| `patience`, `warning` | A round without a clock that lasts this long gets a clock of `warning` seconds, and then the ring |
+| `closing`, `burn` | Seconds until the ring is shut, and the damage outside it |
+| `count` | Seconds until a mech without a working weapon is out. The clock stands still while its crew is bringing its own gun and while it takes a gun |
+
+## Three rounds
+
+A duel has three rounds, and damage carries over. A knockout ends it at any time. `match.phase` goes `ready`, `fight`, `bell`, `break`, `fight`, `bell`, `break`, `fight`, then `overtime` if the last round drags on, and `over`. Each change is an event `{type:'phase',phase,round}`. Pass `rules:{rounds:{duel:null}}` for a duel of one round.
+
+| Field of a match | Content |
+| --- | --- |
+| `round`, `rounds`, `lengths` | The number of this round, how many there are, and their lengths. In a break, `round` is the coming round |
+| `clock` | Seconds left in this phase. `Infinity` in a round without a clock. After the end it counts up |
+| `fought` | Seconds of fighting so far, without countdown, bells and breaks |
+| `corners[id]` | `{at,yaw}` of the corner of each fighter |
+| `crew` | The break, see below. `null` outside a break |
+| `ledger.rounds` | Every hit and shot of each round, see [ledger.js](ledger.js) |
+| `prize` | `{mech,weapon,name}`: the right-arm gun that the winner of a duel takes. `null` if it was destroyed |
+
+In a break both mechs stand in their corners for 20 seconds, and each crew does one job. [crew.js](crew.js) has the rules. The healthier mech's crew starts first, so the one that is hurt more sees that job and answers it.
+
+| Job | Effect |
+| --- | --- |
+| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back, whole if the crane took it along |
+| `{id:'rearm',kind:'rearm'}` | Both support systems are full again |
+| `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
+
+- `match.crew.corners[id]` is `{who,turn,phase,jobs,chief,job,ready}`. `phase` is `waits`, `picks`, `works` or `done`, and `chief` is the job that its crew recommends.
+- `match.choose(id,jobId)` picks a job. A pilot that says nothing gets the recommended one.
+- `match.crew.hurry(id)` says that a pilot does not want to wait. Computer pilots never do. The clock jumps to the last three seconds when everyone is ready and the work is done.
+- `match.crew.progress(corner)` and `match.crew.deadline(corner)` are for the display.
+- `{type:'crew',who,stage,job,at,zone,drop,take,gun}` is the event. `stage` is `start` or `done`, and `job` is the kind of job. `gun` is there when the mech's own gun came back with the part.
+
+A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the damage of the round by weapon (`taken`) and by zone (`parts`), the recommended job (`chief`) and the other crew's job if that is known (`answer`).
+
+[breakroom.js](breakroom.js) is the screen of the break. The player chooses with 1, 2, 3 or the arrow keys and orders the job with Enter. A second Enter says that the round may start. Tab calls `eye.follow` with the rival's id, and with `null` to look back. Those who only watch go from one corner to the other with it. The text stays at the left edge and in the lower right corner. While it is open, `body` has the class `crew-break`.
+
+[chief.js](chief.js) finds the one sentence that the crew chief says. Each fact about the round has a weight, and the heaviest one wins. The chief does not repeat a fact in the second break, and says so when a bad habit is gone.
+
+## Computer pilots
+
+[autopilot.js](autopilot.js) sends a mech the same inputs that a player would. From the weapon numbers it works out the damage each mech can expect at each distance. It then moves to where it does well and its enemy does not. It aims ahead, saves heat, uses cover, and dodges shots and guns that are winding up. `pilot:{range:[near,far]}` in the blueprint tells it the distance that the mech is designed for.
+
+## The player
+
+[player.js](player.js) turns keys, mouse and touch into the input of one mech. [sight.js](sight.js) is what the player aims with. It holds the crosshair on an enemy while both of them move, and leaves it to the hand which part it rests on. It learns late of a change of course. [shoulder.js](shoulder.js) says where the eye is.
+
+There are two views, and V switches between them. The game starts with the raised one, `high`. Its sight is [overview.js](overview.js): the mouse moves the crosshair over the picture, and only Q and E turn the view round the mech. Near an enemy the crosshair is carried along, so that a part can be picked while both mechs move. The gun shoots from its muzzle to what is under the crosshair, and "Blocked" means that something stands in between. The low view, `shoulder`, turns with the mouse. On a touch screen the raised view follows the enemy by itself.
+
+None of these files needs a browser, so `hands-sim.mjs` can play with the same sight:
+
+```sh
+node tools/hands-sim.mjs 32    # someone who holds every button, and someone careful, against the pilots and each other
+node tools/hands-sim.mjs 32 --view=shoulder    # the same from the low view
+```
+
+Holding every button must lose to a veteran pilot, and careful play must beat both.
+
+Scenery that comes between the eye and the player's mech dissolves, and in the raised view everything in front of the mech above 5.5 m. A material that draws scenery takes part with `peep` and `peepGLSL` from [render/peep.js](../render/peep.js).
+
+## Balancing
+
+```sh
+npm run arena -- duel 2                       # every pairing, twice
+npm run arena -- brawl 12                     # everyone at once, twelve times
+npm run arena -- duel 4 --mechs=kestrel,other # only these
+npm run arena -- duel 4 --toughness=3         # with other health
+```
+
+The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for even duels that mostly reach the second or the third round, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
+
+## The place
+
+`scenery(ground)` in [scenery.js](scenery.js) puts the arena together and moves it. Units are metres, +Z is north, and bearings go from +Z towards +X. The south end is open to the harbour.
+
+| File in [place/](place/) | Draws |
+| --- | --- |
+| `kit.js` | Nothing itself. The drawing board that the others use: boxes, beams, tubes, girders, railings |
+| `stadium.js`, `gates.js`, `floor.js` | Wall, stands and roof, the three gates with their doors and tunnels, the floor with its paint, pits and lifts |
+| `crowd.js`, `people.js` | Who sits in which seat, what they wear and do, and the bodies that they are drawn from |
+| `flags.js`, `signs.js` | What they wave, and the big screens |
+| `cranes.js`, `moving.js` | The floodlight masts and both cranes, and how the cranes swing |
+| `harbour.js`, `gulls.js`, `heli.js` | The quay, the ship and the hills, the birds, and the helicopter with the searchlight |
+| `weather.js` | Sun, storm and night (`MOODS`), and the change from one to the next. Rain and lightning |
+| `heart.js`, `fire.js`, `vents.js` | The open reactor of the last round, the ring of fire, and steam |
+
+- Each round has its own weather and cover. `place.show(n)` shows those of round `n` at once.
+- `place.light` and `place.weather` are plain numbers for the renderer, new in every picture.
+- A shader that moves its corners by itself, like that of the flags, needs `decal(mesh)`. Otherwise the depth picture shows it where it does not stand.
+- Whatever appears later in a fight hangs under `place.root` from the start, hidden. [speed/warm.js](../speed/warm.js) then makes it ready behind the loading screen.
+- A floodlight costs time on every surface. Do not add one without taking one away.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| [arena.js](arena.js) | The page mode: loading, the loop, switching it on and off. [../speed/](../speed/README.md) picks the quality and the picture size |
+| [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
+| [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
+| [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
+| [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
+| [scenery.js](scenery.js), [place/](place/) | The arena itself. See below |
+| [materials.js](materials.js) | The steel, the concrete and the floor that the place is made of |
+| [cover.js](cover.js) | The dome of the reactor. All other cover is in [cover/](cover/README.md) |
+| [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
+| [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
+| [director.js](director.js) | The camera |
+| [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
+| [sight.js](sight.js), [overview.js](overview.js), [shoulder.js](shoulder.js) | What the player looks and aims at, from the shoulder and from above, and where the eye is |
+| [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
+| [cockpit.js](cockpit.js) | The instruments at the edges: clock, cores, both mechs as figures, guns, support, stance, swaps, and what the rival says |
+| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | Standings and tags for those who watch, big calls, menu buttons, dialogs and their style |

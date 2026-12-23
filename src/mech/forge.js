@@ -2,6 +2,7 @@
 // Each Forge owns one datum: transforms are baked once, before the mesh audits.
 import { Vector3, Euler, Matrix4, Quaternion, CatmullRomCurve3 } from 'three'
 import { ccw, insetPoly, chamferRect, beveledPrismMesh, prism, annularPrism, loft, revolve, tubeAlong, smoothShade, recalcNormals } from '../../geometry-quality-kit/procedural-mesh.js'
+import { stencil } from './stencil.js'
 
 export const PI = Math.PI, V=p=>new Vector3(...p), Z=[0,0,1], O=[0,0,0]
 export const mix=(a,b,f)=>a.map((n,i)=>n+(b[i]-n)*f)
@@ -13,9 +14,19 @@ const orient=(m,a)=>{
 }
 const radial=(r,n)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*2*PI/n),r*Math.sin(i*2*PI/n)])
 const detail=r=>r<.035?10:r<.08?16:r<.16?24:36
-// The fight version: rounder than it needs to be at 25 m, without the parts you cannot see from there.
-const SPECK=.15
-const coarse=r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14
+// Bolts are drawn at about half the size that is asked for, or a 13 m machine looks like a toy.
+const FASTENER=.55,FASTENERS=['seat','fastener']
+// What the lighter versions leave out. `speck` is the size in metres below which a piece is dropped,
+// `corner` the length of a cut corner that becomes a sharp one, `bevel` the narrowest edge facet that is
+// kept, `rim` the same for disks and hoops, and `round` the number of sides by radius. Bevels are what
+// catches the light, so the fight version keeps them. The crowd version, for more than four mechs, has none.
+const LEVELS={
+  fight:{speck:.09,corner:.03,bevel:.007,rim:.0125,bolt:.033,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?10:r<.4?14:r<.7?20:26},
+  crowd:{speck:.2,corner:.075,bevel:Infinity,rim:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
+}
+// Edge facets up to this wide, in metres, are shaded as a rounded edge between two flat faces.
+const EDGE=.075
+const faceted=(m,angle)=>{smoothShade(m,angle);m.shading.edge=EDGE;return m}
 function square(poly,tol){
   // Replace short chamfers by the corner they cut off.
   let p=ccw(poly)
@@ -40,26 +51,18 @@ function ring(st,edge){
     return (edge>0?[ptAt(-1),ptAt(1)]:[pt]).map(([u,v])=>[u+x,v+y,t])
   })
 }
-// Seven bars with cut ends and gaps between them, like a stencil. Drawn 0.6 wide and 1 tall.
-const SEGMENTS=Object.fromEntries(Object.entries({
-  a:[[-.27,.5],[.27,.5],[.14,.36],[-.14,.36]],b:[[.3,.47],[.3,.03],[.24,.03],[.16,.1],[.16,.33]],
-  c:[[.3,-.03],[.3,-.47],[.16,-.33],[.16,-.1],[.24,-.03]],d:[[-.27,-.5],[.27,-.5],[.14,-.36],[-.14,-.36]],
-  e:[[-.3,-.03],[-.3,-.47],[-.16,-.33],[-.16,-.1],[-.24,-.03]],f:[[-.3,.47],[-.3,.03],[-.24,.03],[-.16,.1],[-.16,.33]],
-  g:[[-.2,0],[-.13,.07],[.13,.07],[.2,0],[.13,-.07],[-.13,-.07]]
-}).map(([k,p])=>[k,ccw(p)]))
-const GLYPHS={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg',
-  A:'abcefg',B:'cdefg',C:'afed',D:'bcdeg',E:'afged',F:'afge',H:'fegbc',L:'fed',P:'abfge',U:'fedcb','-':'g'}
-
 export class Forge{
   // matrix takes local points to the pose the part was drawn in, and fit takes that pose to the
   // proportions of this mech.
-  constructor(kit){Object.assign(this,{kit,unit:null,matrix:new Matrix4(),fit:null,layer:'armour',shown:null})}
+  constructor(kit){Object.assign(this,{kit,unit:null,matrix:new Matrix4(),fit:null,layer:'armour',shown:null,paint:null})}
   with(changes){return Object.assign(new Forge(this.kit),this,changes)}
   get world(){return this.fit?this.fit.matrix.clone().multiply(this.matrix):this.matrix}
   get grow(){return this.world.getMaxScaleOnAxis()}
   get parts(){return this.kit.parts}
-  // True while the fight version is built. Skip what nobody can see from 25 m.
+  // True while a lighter version is built: 'fight' or 'crowd'. Skip what nobody can see from 10 m.
   get lite(){return !!this.kit.lite}
+  get crowd(){return this.kit.lite==='crowd'}
+  get level(){return LEVELS[this.kit.lite===true?'fight':this.kit.lite]}
   // Open a part of the blueprint. Its frame, and so its place on the skeleton, comes from there.
   part(name){
     const part=this.kit.mech.parts[name]
@@ -102,25 +105,27 @@ export class Forge{
   add(mat,m,tag){
     if(!this.unit)throw Error('Open a part before adding geometry')
     const {finishes}=this.kit.mech
+    // Gear that keeps its own paint on any mech has its finishes under names of its own.
+    if(this.paint)mat=this.paint(mat)
     if(!finishes[mat])throw Error(this.unit+' uses unknown finish '+mat)
     if(this.hidden)return this
-    if(this.lite&&!finishes[mat][4]){
+    if(this.lite&&!finishes[mat][4]&&!FASTENERS.includes(tag)){
       const grow=this.grow
       let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
       for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
-      if(Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*grow<SPECK)return this
+      if(Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])*grow<this.level.speck)return this
     }
     m.frame='y-up'
     const pt=new Vector3(),world=this.world
     m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(world).toArray())
     if(world.determinant()<0)m.faces.forEach(f=>f.reverse())
-    this.parts.push({mat,m,unit:this.unit,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
+    this.parts.push({mat,m,tag,unit:this.unit,layer:this.layer,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
     return this
   }
   // Profiles in z: x/y, in y: x/z, in x: z/y. Stations can shift and change section.
   hull(mat,a,stations,bevel=.02,angle=25,tag='shell'){
     if(this.hidden)return this
-    if(this.lite)bevel=0
+    if(this.lite&&bevel*this.grow<this.level.bevel)bevel=0
     const rings=stations.map(s=>ring(s,bevel*.72))
     if(rings.some(r=>r.length!==rings[0].length))throw Error('Mismatched section count in '+this.unit)
     if(bevel>0)for(let end of [0,1]){
@@ -135,13 +140,16 @@ export class Forge{
     const n=rings[0].length,idx=Array.from({length:n},(_,i)=>i)
     m.faces.push([...idx].reverse(),idx.map(i=>i+m.verts.length-n))
     recalcNormals(m)
-    return this.add(mat,smoothShade(m,angle),tag)
+    return this.add(mat,faceted(m,angle),tag)
   }
   plate(mat,a,poly,lo,hi,b=.012,tag='plate'){
     if(this.hidden)return this
-    if(this.lite)return this.add(mat,orient(smoothShade(prism(square(poly,.075/this.grow),lo,hi),26),a),tag)
+    if(this.lite){
+      poly=square(poly,this.level.corner/this.grow)
+      if(b*this.grow<this.level.bevel)return this.add(mat,orient(faceted(prism(poly,lo,hi),26),a),tag)
+    }
     const m=beveledPrismMesh(ccw(poly),lo,hi,Math.min(b,(hi-lo)*.4),1)
-    return this.add(mat,orient(smoothShade(m,26),a),tag)
+    return this.add(mat,orient(faceted(m,26),a),tag)
   }
   // Cuts that meet on a thin pad leave no edge for the bevel, so they stop short of that.
   pad(mat,p,w,h,t,c=.16*Math.min(w,h),b=.012,a='z'){
@@ -149,33 +157,34 @@ export class Forge{
   }
   border(mat,poly,z0,z1,width,b=.006,a='z'){
     if(this.hidden)return this
-    const o=this.lite?square(poly,.12/this.grow):ccw(poly), i=insetPoly(o,width)
-    if(this.lite)b=0
-    return this.add(mat,orient(smoothShade(annularPrism(o,i,z0,z1,Math.min(b,width*.36),1),26),a),'rim')
+    const o=this.lite?square(poly,1.6*this.level.corner/this.grow):ccw(poly), i=insetPoly(o,width)
+    if(this.lite&&b*this.grow<1.4*this.level.bevel)b=0
+    return this.add(mat,orient(faceted(annularPrism(o,i,z0,z1,Math.min(b,width*.36),1),26),a),'rim')
   }
   // Nested removable armour panel, with a visible gasket and a machined reveal.
   panel(mat,poly,z0,z1,w=.027,depth=.03,b=.012,a='z'){
     const o=ccw(poly), i=insetPoly(o,w)
-    if(this.lite)return this.plate(mat,a,o,z0,z1,0,'lid')
+    if(this.lite&&(this.level.bevel>1||Math.max(...o.flat().map(Math.abs))*this.grow<.12))return this.plate(mat,a,o,z0,z1,0,'lid')
     this.plate('gap',a,o,z0,z1-depth,b*.72,'gasket')
     return this.plate(mat,a,i,z1-depth-.009,z1,b,'lid')
   }
   turn(mat,p,a,profile,n,tag='hub'){
     if(this.hidden)return this
     const f=this.round(p),r=Math.max(...profile.map(e=>e[0]))
-    const segs=this.lite?Math.min(n||99,coarse(r*f.grow)):n||detail(r)
-    return f.at(p).add(mat,revolve(profile,segs,{axis:a,smooth:segs<12?20:32}),tag)
+    const segs=this.lite?Math.min(n||99,f.level.round(r*f.grow)):n||detail(r)
+    const m=revolve(profile,segs,{axis:a,smooth:segs<12?20:32});m.shading.edge=EDGE
+    return f.at(p).add(mat,m,tag)
   }
   disk(mat,p,a,r,l,b=.009,n,tag){
     const f=Math.min(r*.24,l*.35,b), t=l/2
-    if(this.lite)return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
+    if(this.lite&&(r*this.grow<.6*this.level.ring||f*this.grow<this.level.rim))return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
     return this.turn(mat,p,a,[[r-f,-t],[r,-t+f],[r,t-f],[r-f,t]],n,tag)
   }
   hoop(mat,p,a,r,inner,l,b=.007,n=detail(r)){
     if(this.hidden)return this
     const f=this.round(p)
-    if(this.lite){n=Math.min(n,coarse(r*f.grow));b=0}
-    return f.at(p).add(mat,orient(smoothShade(annularPrism(radial(r,n),radial(inner,n),-l/2,l/2,Math.min((r-inner)*.3,l*.3,b),1),n<12?22:33),a),'race')
+    if(this.lite){n=Math.min(n,this.level.round(r*f.grow));if(r*f.grow<this.level.ring||b*f.grow<this.level.rim)b=0}
+    return f.at(p).add(mat,orient(faceted(annularPrism(radial(r,n),radial(inner,n),-l/2,l/2,Math.min((r-inner)*.3,l*.3,b),1),n<12?22:33),a),'race')
   }
   link(mat,p,q,r,b=.008,n){
     const f=this.round(p)
@@ -208,17 +217,19 @@ export class Forge{
   }
   bolt(x,y,z,r=.026,mat='nickel'){
     const f=this.round([x,y,z])
-    if(this.lite&&r*f.grow<.07)return
-    f.disk('gap',[x,y,z],'z',r*1.34,r*.39,r*.12,12,'seat')
+    if(this.lite&&r*f.grow<this.level.bolt)return
+    // The seat still reaches as deep as the full size would, so it meets plates that lie a little lower.
+    const deep=r*.195;r*=FASTENER
+    if(!this.lite)f.disk('gap',[x,y,z+(r*.195-deep)/2],'z',r*1.34,r*.195+deep,r*.12,12,'seat')
     f.disk(mat,[x,y,z+r*.22],'z',r,r*.47,r*.09,6,'fastener')
     if(r>.033)f.disk('dark',[x,y,z+r*.455],'z',r*.49,r*.13,r*.022,6,'socket')
   }
   hub(p,r,mat='mid',count=6){
     const f=this.round(p).at(p,O,[r,r,r])
     if(this.lite){
-      f.disk(mat,[0,0,-.075],'z',.98,.44)
-      f.disk('bronze',[0,0,.1],'z',.66,.12)
-      f.disk('frame',[0,0,.14],'z',.52,.16)
+      f.disk(mat,[0,0,-.075],'z',.98,.44,undefined,20)
+      f.turn('bronze',[0,0,.1],'z',[[.66,-.02],[.66,.06]],16)
+      f.turn('frame',[0,0,.14],'z',[[.52,-.02],[.52,.08]],12)
       return
     }
     f.disk('dark',[0,0,-.12],'z',1,.35,.048,40)
@@ -234,7 +245,7 @@ export class Forge{
     const f=this.at(p), poly=shape(w,h,Math.min(w,h)*.145), gap=Math.min(w,h)*.085
     if(this.lite)rows=Math.min(rows,Math.max(2,Math.round(h*this.grow/.17)))
     f.plate('gap','z',insetPoly(poly,gap*.36),-depth,.002,.004,'duct')
-    f.border(mat,poly,-.024,depth*.72,gap,.006)
+    if(!this.crowd)f.border(mat,poly,-.024,depth*.72,gap,.006)
     const pitch=(h-gap*2.8)/rows
     for(let i=0;i<rows;i++)f.at([0,(i-(rows-1)/2)*pitch,depth*.29],[-.34,0,0]).pad('frame',O,w-2.45*gap,pitch*.56,depth*.62,pitch*.13,.004)
   }
@@ -253,6 +264,8 @@ export class Forge{
   }
   // Stencilled digits, about h tall and centred on x, y. '07' is Kestrel's own drawing.
   code(x,y,z,h=.22,mat='ivory',text='07'){
+    // Half a digit is worse than none, so the light versions leave small ones out.
+    if(this.lite&&.44*h*this.grow<this.level.speck)return
     const f=this.at([x,y,z],O,[h,h,h])
     if(text==='07'){
       f.border(mat,shape(.63,1,.12).map(([x,y])=>[x-.384+y*.11,y]),-.008,.018,.142,.002)
@@ -260,10 +273,10 @@ export class Forge{
       return
     }
     [...text].forEach((c,i)=>{
-      const strokes=GLYPHS[c]
+      const strokes=stencil[c]
       if(!strokes)throw Error('code() can draw 0 to 9, A to F, H, L, P, U and -, not '+c)
       const at=(i-(text.length-1)/2)*.78
-      for(const k of strokes)f.plate(mat,'z',SEGMENTS[k].map(([u,v])=>[u+at+v*.11,v]),-.008,.018,.002,'digit')
+      for(const shape of strokes)f.plate(mat,'z',shape.map(([u,v])=>[u+at,v]),-.008,.018,.002,'digit')
     })
   }
   // Photo-etched service marks. The break between the lines is sized against the panel.

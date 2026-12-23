@@ -50,13 +50,18 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `joints` | Extra joints for turrets and moving gear, and changes to the standard joints |
 | `arms` | How each arm fights: `aim`, `punch`, `chop`, `sweep` |
 | `mounts`, `weapons` | Where shots leave from and what they do. See [the combat interface](../combat/README.md) |
+| `support` | Where the smoke canisters, the interceptor, the reactive bricks and the heat vents sit. See [below](#support-systems) |
+| `chains` | Rows of links that hang between moving parts, such as an ammunition belt. See [below](#belts-and-chains) |
 | `zones`, `hit` | Changes to health and to the volumes that shots strike |
 | `glow` | One colour for eyes, lenses and lights |
+| `weather` | How worn the paint is. Without it a mech gets the usual amount. `{chips:1,dust:1,soot:1,grime:1}` run from 0 to 3, `reach` is how high the dust climbs in metres, `primer`, `steel` and `earth` are colours, and `parts:{shield:{chips:2}}` multiplies chips, dust or soot for single parts. [worn.js](../mech/worn.js) finds the edges, muzzles and corners by itself |
 | `finishes` | Paint. `{armor:[0x7f786f,.36,.487]}` is sRGB colour, metalness, roughness, and optionally emissive colour and strength. `light`, `armor` and `mid` are the three armour tones of [palette.js](../mech/palette.js), and `ivory` and `amber` are its markings. You can add your own names |
 | `chassis` | Speed, weight, turning and jump |
 | `jets` | Thruster flames that appear while boosting or climbing |
+| `vents` | Where steam leaves the body, as a list of `{part,at,dir}`: when it overheats, when the pilot opens the vents, and for as long as a signal called `steam` is above 0 |
 | `cooling` | Heat lost per second. 20 by default. A mech overheats at 100 |
 | `pilot` | Advice for computer pilots: `{range:[near,far]}`, the distance in metres that the mech fights best at |
+| `marks` | Painted marks, see [Marks](#marks). Every mech gets some without asking |
 | `lamp`, `shots` | Inspector details: an eye light `{at,color,power}` and camera presets |
 
 A blueprint that names a missing joint, region, part, mount or weapon is rejected, and the message says which one.
@@ -146,6 +151,18 @@ Hubs, bolts, lenses, vents and marks face +z of the frame they are drawn in. Use
 
 `f.joint('elbow.L')` is a joint's position in the current frame. `f.lite` is true when the fight version is being made. Forge already simplifies its own shapes then. Use `f.lite` to skip fittings that nobody can see from 25 m.
 
+### Marks
+Warnings, stencils, data plates, small numbers and the mech's emblem are pressed into flat, free plates by [marks.js](../mech/marks.js), about 50 on a mech, and the same ones whatever gun it holds. They are part of the paint: chips and dust lie over them, and they cost no draw call. You can steer them:
+
+```js
+marks:{amount:1,seed:3,emblem:'emblem-kestrel',
+  place:[{mark:'no-step',part:'chest',at:[1.2,9.8,1.9],facing:[0,0,1],size:1.4,tint:'white',turn:0}]}
+```
+
+`at` is a point near the plate in metres, in the pose the mech is drawn in, and `facing` the direction it looks. `size` is the width in metres. `tint` is `white`, `black`, `yellow`, `red`, `orange` or `grey`. `amount:0` leaves only what `place` names, and `marks:false` leaves the armour plain. The names are in [marks-sheet.js](../render/marks-sheet.js), and `checks/scans/` shows them after `node tools/scans/marks.mjs`. Keep large numbers and stripes in the drawing, with `code`, `slash` and `warning`. Marks keep clear of them.
+
+The emblem has a fixed spot on a shoulder of each mech, in `EMBLEM.on` in marks.js, so it is in the same place in the garage and in a fight. When you redraw that armour, the emblem may look for another plate. `node tools/scans/marks-test.mjs <id>` then says so, and you can give it a new spot there.
+
 ## Weapons and other gear
 
 ```js
@@ -179,6 +196,41 @@ zones:{shield:{hp:300,sheds:true}}
 The three strokes need a weapon with a wind-up: `melee`, `slam`, or a gun with `windup`. For another motion, write your own function: `s=>({shoulder:{turn:{x:{'strike.axe':-1}}}})`. It adds gain tables to `shoulder`, `elbow`, `wrist`, `pauldron` or `chest`.
 
 The chest turns towards the target by itself. If a weapon is fixed to the chest and points somewhere else, aim the chest with it: `joints:{chest:{aim:{mount:'muzzle',yaw:[-.7,.7],rate:2.2}}}`.
+
+### Support systems
+
+```js
+support:{
+  carry:['smoke','interceptor'],                                   // the pair it wears unless the player picks another
+  smoke:{joint:'waist',at:[1.75,5.3,-.75],turn:[0,Math.PI,0],mirror:true,side:true},
+  interceptor:{joint:'waist',at:[-1.75,5.3,-.75],mirror:true,side:true},
+  bricks:[{joint:'chest',at:[.98,7.78,1.62],turn:[.12,.72,0]}, ...],
+  vents:[{joint:'chest',at:[0,8,-1.9],turn:[0,Math.PI,0]}]
+}
+```
+
+You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
+
+Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip. A number in place of `true` turns the arms round the box by that angle: `side:Math.PI/2` reaches forward.
+
+| Field | Size (x, y, z) | Origin and axes |
+| --- | --- | --- |
+| `smoke` | .76, .94, .84 | Middle of the underside. The canisters fly up and to +z |
+| `interceptor` | .96, 1.1, .8 | Middle of the underside. The turret turns all the way round, so leave it room and a view |
+| `bricks` | .72, .46, .26 each | On the armour, +z out. All on one joint, and usually four. Two short posts reach .3 m into the hull, so the armour under them may be curved |
+| `vents` | .84, .96, .1 each | On the back, +z out. The flaps open with the signal `vent` |
+
+To see a pair, or what is left of it, use `PARAM='{"support":["smoke","bricks"]}' npm run render -- --mech=<id>`.
+
+### Belts and chains
+
+```js
+chains:{belt:{zone:'belt',pitch:.27,slack:.05,run:{'spun.gun':1.7},
+  through:[{joint:'chest',at:[-1.6,9.4,-2.9],dir:[-1,0,0],up:[0,1,0]},{joint:'elbow.R',at:[-3.9,7.6,0],dir:[0,-1,0],up:[-1,0,0]}],
+  draw:(f,i,count)=>{},hit:i=>i%3===1?[{capsule:[[0,0,-.3],[0,0,.3]],r:.32}]:[]}}
+```
+
+A row of links runs through two or more places, in model coordinates, that ride on joints. `dir` is the way it runs there and `up` its outer face. It keeps its length in every pose: it bends more when its ends come closer. `pitch` is the length of a link in metres and `slack` the share that it is longer than the shortest smooth way. `run` turns signals into metres that it feeds. Each link is a part and a joint, `belt.0` and so on, drawn with +z the way it runs, +y its outer face and x its width. The first and the last one belong inside something. A belt with a zone of its own that `sheds` falls off link by link.
 
 ### Joints and gain tables
 
@@ -217,14 +269,28 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `stride`, `thrust` | `move` and `boost` multiplied by `forward` |
 | `lift`, `air` | Height above the ground in metres, and an eased 0 to 1 once properly airborne |
 | `load`, `land` | 0 to 1: crouch before a jump, and the give after landing |
+| `tread` | Rises to 1 as a foot comes down, and fades |
+| `kickZ`, `kickX` | The body rocking under its own guns: 1 is a shot at its limit. `kickZ` is negative when it is thrown backwards |
+| `brace`, `bite` | 0 to 1: how far it is in its stance, and how deep its spades are in the floor |
+| `carve`, `drift` | -1 to 1: how hard it steers, and its speed across the way it faces |
+| `rise`, `apex` | `rise` is 1 on the way up in a jump and -1 on the way down, `apex` is 1 at the top |
+| `veer` | -1 to 1: thrusters to the side, positive to its left |
+| `slide` | 0 to 1: off the thrusters, still too fast to walk, with its feet dug in |
 | `idle`, `time`, `jet` | A slow breathing sine from -1 to 1, seconds, and thruster level |
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
+| `vent`, `heat` | 0 to 1: how far the heat vents are open, and how hot the mech is |
+| `guard.yaw`, `guard.pitch`, `guard.recoil` | The interceptor's turret, in radians, and 1 when it fires |
+| `smoke.recoil` | The smoke launcher shaking after a shot, about -.2 to .2 |
 | `spun.<weapon>` | Seconds that its barrels have turned: they speed up as it winds up and fires, and run down after |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
 | `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
+
+A signal is worked out before the joints are placed, so the pose that it can read is the one before. What has to stop at the floor gives back a function instead: `floor:(s,{joints:{slab}})=>()=>…`. In a `turn` or a `move` table it is called when its joint is placed, and by then every joint above that one is where it belongs in this pose. Kestrel's shield does this.
+
+`heats:{part:signal}` makes the metal of a part glow with heat: 0 is cold, .3 dull red, .7 orange, 1 nearly white. Every bare metal does it, the finish `ember` most of all. Use that one for coils, vents and barrels.
 
 ## Movement
 
@@ -234,13 +300,41 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | --- | --- | --- |
 | `walk`, `boost` | 4.72, 17.6 | Top speeds in m/s |
 | `strafe`, `boostStrafe` | .72, .97 | Sideways speed as a fraction |
-| `turn`, `grip` | 1.4, 11 | Turn rate in rad/s, and how fast turning responds |
-| `accel`, `boostAccel` | 9, 8.4 | How fast speed responds |
-| `mass`, `radius` | 1, 2.9 | Weight, and footprint for collisions in metres. The radius grows with the width |
-| `jump`, `gravity` | `{speed:10.5,windup:.155}`, 18 | `jump:null` for a mech that stays down |
+| `mass`, `radius` | 1, 2.9 | Weight, where 1 is 40 tonnes, and footprint for collisions in metres. The radius grows with the width |
+| `turn`, `grip` | 1.2, 5 | Turn rate in rad/s, and how fast turning responds |
+| `accel`, `boostAccel` | 4.5, 4.2 | How eagerly it goes for the speed asked for |
+| `thrust`, `boostThrust`, `brake` | 7.5, 26, 19 | The most its speed can change in m/s²: on foot, on thrusters, and as it comes off them |
+| `heave`, `sway` | 7, 6 | How quickly the body settles after a landing or a step, and leans into a start or a stop |
+| `jump`, `gravity` | `{speed:8.2,windup:.26}`, 11 | `jump:null` for a mech that stays down |
+| `steady` | 0 | How much of the aim that boosting spoils the mech keeps, 0 to 1 |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
-| `gait` | scaled to the legs | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
+| `gait` | scaled to the legs and the mass | Step timing and where the feet go. The fields are in [ANIMATION.md](../mech/ANIMATION.md) |
+| `manner` | | Beside `chassis`, not in it. How the mech carries itself: its posture, sway and idle habits. See [ANIMATION.md](../mech/ANIMATION.md) |
 | `trail` | | Extra foot motion by side: `{R:{y:{'raise.kick':1.5},z:{'strike.kick':2},tilt:{...}}}` makes a kick |
+
+Mass sets the numbers from `turn` to `jump`, and the time a step takes, in `heft` of [brace.js](../mech/brace.js). A mech of twice the mass starts and stops half as fast. Give one of them yourself only when the mech should differ from its weight.
+
+### The stance
+
+Guns can be swapped between mechs. The way a body takes their kick cannot. `brace` declares it:
+
+```js
+brace:{
+  name:'Dig in',kind:'dig',              // the word on the display, and dig | kneel | lean | slide | trade for sound and effects
+  start:'hold',                          // hold: the pilot's button | fire: while it fires and walks forward | dash: on thrusters or in the air
+  in:1,out:1.2,                          // seconds
+  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet. With start:'dash' they are 1
+  limit:2.2,                             // times the kick it takes standing
+  feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
+                                         // A foot can also have heel, radians it is raised, knee, radians the knee turns out, and first:true to go first
+  bite:[.18,.5],                         // spades: seconds down and up, once the feet are there. Mounts `bite.L` and `bite.R` mark the tips
+  gives:{cooldown:.55,spread:.6},        // factors on any gun it holds: cooldown, spread, windup, heat, swap
+  carried:{spadeL:{limit:.5,off:.5}},    // what losing a zone does to in, out and limit. `off` adds up, and at 1 there is no stance
+  move(drive,dt,{want,level}){}          // its own way of moving. It returns true when it has changed drive.vel
+}
+```
+
+The pose is yours: give joints gains on `brace` and `bite`, such as `base:{move:{y:{brace:-.7}}}`.
 
 ## Health
 
@@ -271,7 +365,7 @@ The line-up is bipedal war machines in the spirit of Pacific Rim, not vehicles o
 Run `npm run check -- <id>` before you open a pull request. It must pass. It checks:
 
 - closed, clean meshes, no coincident faces and no floating parts, the same audits Kestrel passes
-- no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting and jumping
+- no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting, jumping and the stance
 - `height`, and hit volumes that cover at least 80% of the silhouette and are at most 30% empty
 - mounts that sit on the geometry with a clear line of fire, and weapons that each hit a Kestrel that stands still
 - the triangle budgets: 450,000 at full detail and 48,000 in the fight version, whose silhouette must match the full one

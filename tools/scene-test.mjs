@@ -1,0 +1,151 @@
+// The big moments in the real page: they come, they end, they can be skipped, and they never change the fight.
+//   node tools/scene-test.mjs [words of the names to run]
+import assert from 'node:assert/strict'
+import {launch, pageURL} from './browser.mjs'
+
+const browser=await launch(),page=await browser.newPage({viewport:{width:160,height:90}}),errors=[]
+page.on('pageerror',e=>errors.push(e.stack));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+await page.goto(pageURL('?verify#arena'))
+await page.waitForFunction(()=>window.arena?.match&&document.body.classList.contains('ready'),null,{timeout:180000})
+await page.evaluate(()=>{
+  arena.suspend(true)
+  window.T={
+    pilots:(a,b)=>[{id:a,pilot:{skill:.6}},{id:b,pilot:{skill:.6}}],
+    async start(a,b,o={}){await arena.start({seed:11,entries:T.pilots(a,b),...o});arena.suspend(true)},
+    run(seconds){for(let i=0;i<seconds*60;i++)arena.advance(1/60)},
+    // Run until the scene is another one. Its name, how long it took and what it said.
+    pass(limit=30){
+      const was=arena.scene?.name,stages=[],times=[]
+      let t=0
+      for(;t<limit&&arena.scene?.name===was;t+=1/60){const s=arena.scene?.stage;if(s!==stages.at(-1)){stages.push(s);times.push(+t.toFixed(1))}arena.advance(1/60)}
+      return {name:was,t,stages,times,next:arena.scene?.name??null}
+    },
+    fight(ticks){const {match}=arena;while(match.phase==='ready')match.step();for(let i=0;i<ticks;i++)match.step();return JSON.stringify(match.battle.snapshot())},
+    // What comes after the finish.
+    after:()=>arena.match.prize?'trophy':'victory',
+    // The last hit of a fight that has gone on for a while.
+    beat(loser=1){
+      const {match}=arena
+      T.fight(400)
+      match.tally[loser].last={by:1-loser,time:match.battle.time}
+      match.count=()=>{delete match.count;match.finish(match.battle.fighters[loser],'count',Infinity)}
+      arena.advance(1/60)
+    }
+  }
+})
+const only=process.argv[2]&&new RegExp(process.argv[2])
+async function test(name,fn,...args){
+  if(only&&!only.test(name))return
+  const from=Date.now(),{checks,...facts}=await page.evaluate(fn,...args)
+  assert.deepEqual(errors,[],name)
+  for(const [what,ok] of Object.entries(checks))assert(ok,name+': '+what+' '+JSON.stringify(facts))
+  console.log('ok  ',name,((Date.now()-from)/1000).toFixed(1)+' s'+(facts.end?.times?', '+facts.end.times.join(' ')+' to '+facts.end.t.toFixed(1):''))
+}
+const LONG=16
+try{
+  for(const pair of [['kestrel','thunderhead'],['longreach','broadside'],['stiletto','kestrel']]){
+    await test('the entrance of '+pair.join(' and ')+' ends by itself, and the fight is the one without it',async([[a,b],long])=>{
+      await T.start(a,b);const plain=T.fight(600)
+      await T.start(a,b,{entrance:true});const first=T.pass(),after=T.fight(600)
+      await T.start(a,b,{entrance:true});const again=T.pass()
+      await T.start(a,b,{entrance:true});T.run(1.1);arena.skip();const off=arena.scene,skipped=T.fight(600)
+      return {first,again,checks:{'it plays':first.name==='entrance'&&first.next===null,'it says when both have arrived':first.stages.filter(s=>s==='ready').length===2,
+        'it is quick':first.t<long,'the second time is shorter':again.t<first.t,'the fight is the same':after===plain,'skipping works':off===null&&skipped===plain}}
+    },[pair,LONG])
+    await test(pair[0]+' finishes '+pair[1],async([a,b])=>{
+      await T.start(a,b,{entrance:true});arena.skip();T.beat()
+      const end=T.pass(),{fighters}=arena.match.battle
+      return {end,checks:{'the finish comes first':end.name==='finish','then the rival\'s gun, or the victory':end.next===T.after(),'the loser is down':!fighters[1].alive&&fighters[0].alive,
+        'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<12}}
+    },pair)
+  }
+  for(const pair of [['thunderhead','stiletto'],['broadside','kestrel'],['kestrel','longreach'],['stiletto','thunderhead']])
+    await test(pair[0]+' finishes '+pair[1],async([a,b])=>{
+      await T.start(a,b,{entrance:true});arena.skip();T.beat()
+      const end=T.pass(),{fighters}=arena.match.battle
+      return {end,checks:{'the finish comes first':end.name==='finish','then the rival\'s gun, or the victory':end.next===T.after(),'the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<12}}
+    },pair)
+  for(const [a,b] of [['kestrel','thunderhead'],['thunderhead','stiletto'],['stiletto','broadside'],['longreach','kestrel'],['broadside','longreach']])
+    await test(a+' takes the gun of '+b,async([a,b])=>{
+      const gun=()=>arena.scenes.guns,own=f=>f.mech.hand.home
+      await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass()
+      const {match}=arena,[f,g]=match.battle.fighters,end=T.pass(),{gap}=gun()
+      T.run(1)
+      const held=gun().holder===f&&!f.hand.gun&&f.stowed.has(own(f)),bare=g.stowed.has(own(g)),shown=gun().shown
+      await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass();T.run(.5);arena.skip()
+      const skipped=arena.scene?.name==='victory'&&gun().holder===arena.match.battle.fighters[0]
+      await T.start(a,b);const [n]=arena.match.battle.fighters
+      return {end,gap,checks:{'it plays':end.name==='trophy'&&end.next==='victory','in order':end.stages.join().endsWith('drop,grip,lock,raise'),'it is quick':end.t<5,'the claws are at the gun':gap<.4,
+        'the winner holds it':held&&shown===match.prize.weapon,'the rival has lost it':bare,'it can be skipped':skipped,'the next fight starts with the own gun':n.hand.gun.id===own(n)&&!n.stowed.has(own(n))&&!gun().holder&&!gun().shown}}
+    },[a,b])
+  await test('a gun that was shot off is not taken',async()=>{
+    await T.start('kestrel','thunderhead',{entrance:true});arena.skip()
+    const {match}=arena,[,g]=match.battle.fighters
+    T.fight(300);g.zones[g.mech.hand.zone].lost=true;T.beat()
+    const end=T.pass()
+    return {end,checks:{'the victory comes':end.next==='victory','no prize':!match.prize}}
+  })
+  await test('a finish can be skipped, but not at once',async()=>{
+    await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.beat()
+    T.run(.4);arena.skip();const early=arena.scene?.name
+    T.run(.8)
+    // Enter skips the finish, and then it belongs to the result.
+    let heard=0;const hear=()=>heard++,enter=()=>{heard=0;dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',key:'Enter',cancelable:true}));return heard}
+    addEventListener('keydown',hear)
+    const taken=enter(),late=arena.scene?.name,left=enter(),{fighters}=arena.match.battle
+    removeEventListener('keydown',hear)
+    return {early,late,taken,left,checks:{'not at once':early==='finish','later':late==='victory','the loser is down':!fighters[1].alive,'the key skips and goes no further':taken===0,'the next one reaches the result':left===1}}
+  })
+  await test('nobody wins a draw, and the result still comes',async()=>{
+    await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.fight(200)
+    const {match}=arena
+    for(const f of match.battle.fighters)f.alive=false
+    match.phase='over';match.winner=null
+    T.run(3)
+    return {scene:arena.scene,checks:{'the result comes':arena.scene?.name==='victory'&&arena.scene.stage==='start'}}
+  })
+  await test('a mech without its main gun still ends the fight',async()=>{
+    await T.start('kestrel','thunderhead',{entrance:true});arena.skip()
+    for(const w of Object.values(arena.match.battle.fighters[0].weapons))w.disabled=true
+    T.beat();const end=T.pass(),{fighters}=arena.match.battle
+    return {end,checks:{'it ends':end.next===T.after(),'the loser is down':!fighters[1].alive,'it does not wait for a shot':end.t<10}}
+  })
+  // The crews. Each case: who, what is shot off before the break, and the job.
+  for(const [who,lose,kind] of [['kestrel','armL','patch'],['broadside','armR','patch'],['stiletto','legR','patch'],['longreach',null,'rearm'],['thunderhead',null,'refit']])
+    await test('the crew of '+who+' does a '+kind+', and the fight is the one without it',async([who,lose,kind])=>{
+      const begin=async()=>{
+        await T.start(who,'kestrel');const {match}=arena,{battle}=match,step=battle.step
+        while(match.phase!=='fight')match.step()
+        battle.step=function(...a){
+          delete battle.step;const e=step.apply(this,a),[f]=battle.fighters
+          if(lose)battle.damage(f,f,lose,9999,'count',f.centre,f.centre.clone().normalize())
+          for(const s of f.support)s.rounds=Math.min(s.rounds,1)
+          return e
+        }
+        match.clock=.5;return match
+      }
+      const pick=match=>{const c=match.crew?.corners[0];if(c?.phase==='picks'){match.pilots[0].job=jobs=>jobs.find(j=>j.kind===kind)??jobs[0]}}
+      const ticks=120*24
+      let match=await begin();for(let i=0;i<ticks;i++){pick(match);match.step()}
+      const plain=JSON.stringify(match.battle.snapshot())
+      match=await begin();arena.eye.follow(0)
+      const {crews}=arena.scenes,said=crews.said,told=[],plans=new Set()
+      crews.said=()=>{const l=said();told.push(...l.filter(e=>e.who===0).map(e=>e.stage));return l}
+      let bad=0,far=0,job=null
+      for(let i=0;i<ticks;i++){
+        pick(match);arena.advance(1/120)
+        if(crews.on){
+          plans.add(crews.plan);const c=crews.corners[0],{camera}=arena.eye;job??=c.work?.job.kind
+          if(!Number.isFinite(camera.position.x+camera.quaternion.w))bad++
+          if(c.work&&c.work.t>4.4&&c.work.t<4.8)far=Math.max(far,c.work.truck.tip.distanceTo(c.work.home.at))
+        }
+      }
+      delete crews.said;crews.said=said
+      const c=crews.corners[0],{view,body,fighter}=c,small=view.names.filter(n=>!view.hidden.has(n)&&!view.loose.has(n)&&view.node(n).scale.x!==1)
+      arena.eye.follow(null)
+      return {told,plans:[...plans],small,far,job,checks:{'the fight is the same':JSON.stringify(match.battle.snapshot())===plain,'the job is done':job===kind,
+        'it says what happens':['down','in','clear','up'].every(s=>told.includes(s))&&(kind==='rearm'||told.includes('dock')),
+        'every picture comes':['in','near','far','up'].every(p=>plans.has(p)),'the lift gets there':far<1.2,'the camera is somewhere':!bad,
+        'it is over':!crews.on&&arena.eye.kind!=='guest','nothing is left away':!small.length,'the part is back on':!lose||!body.zones[lose].gone&&!fighter.zones[lose].lost}}
+    },[who,lose,kind])
+}finally{await browser.close()}

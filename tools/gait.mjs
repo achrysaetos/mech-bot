@@ -7,6 +7,7 @@ import {Drive} from '../src/mech/drive.js'
 import {DEMO, sequence} from '../src/mech/demo.js'
 import {compile} from '../src/mech/build.js'
 import {loadMech, pick} from './mechs.mjs'
+import {touching, contact, world} from './motion/measure.mjs'
 
 export const drills={
   demo:sequence,
@@ -14,7 +15,9 @@ export const drills={
   strafe:t=>({side:t<1.5?1:t<3?-1:0,steer:t>1&&t<4?-1:0}),
   burst:t=>({boost:t<1||t>2&&t<3,forward:t<1.1?1:t<3?-1:0,jump:t>1&&t<1.3}),
   orbit:t=>({forward:1,steer:1,side:1,jump:t>4&&t<4.2}),
-  sprint:()=>({forward:1,boost:true})
+  sprint:()=>({forward:1,boost:true}),
+  // Into the stance from a walk, turning while it stands, out of it by itself and out of it by a boost.
+  brace:t=>({forward:t<1||t>5.5&&t<7?1:0,steer:t>2&&t<3?1:0,brace:t>1&&t<4.5||t>7,boost:t>10&&t<10.5})
 }
 // The outermost points of every part. The lowest of them is the lowest point of the part in any pose.
 export function hulls(root){
@@ -29,10 +32,11 @@ export function hulls(root){
     return [part.name,[...corners]]
   }))
 }
-// Run every drill and record how deep each part goes, how far planted feet slide, how far the
+// Run every drill and record how deep each part goes (spades may), how far planted feet slide, how far the
 // leg solver misses, and the largest gap that opens between a joint and its parent.
 export function drill(mech,shell){
   const drive=new Drive(mech),q=new Quaternion(),v=new Vector3(),results={}
+  const spades=new Set(mech.brace?.bite?Object.keys(mech.brace.carried).flatMap(z=>mech.zones[z].parts):[])
   for(const [name,input] of Object.entries(drills)){
     drive.reset()
     const low={},gaps={},last=[]
@@ -42,10 +46,11 @@ export function drill(mech,shell){
       extent=Math.max(extent,drive.pos.length());alt=Math.max(alt,drive.altitude)
       drive.legs.forEach((l,i)=>{
         err=Math.max(err,l.error)
-        const planted=drive.boost<.0001&&drive.altitude<.001&&l.sole.y<1e-7&&drive.fly<.0001
-        const now=l.ankle.clone().applyAxisAngle(v.set(0,1,0),drive.yaw).add(drive.pos).setY(0)
-        if(planted&&last[i])slip=Math.max(slip,now.distanceTo(last[i]))
-        last[i]=planted?now:null
+        // What the foot stood on a moment ago is still where it was, also while the foot rolls over it. On the way
+        // into a stance and out of it the feet move.
+        if(!touching(drive,l)||drive.brace&&!drive.stand.set){last[i]=null;return}
+        if(last[i])slip=Math.max(slip,world(drive,last[i].point).sub(last[i].at).setY(0).length())
+        const point=contact(drive,l);last[i]={point,at:world(drive,point)}
       })
       if(j%4)continue
       for(const {name,at,parent,move} of Object.values(mech.joints)){
@@ -57,6 +62,7 @@ export function drill(mech,shell){
         gaps[name]=Math.max(gaps[name]||0,v.distanceTo(here))
       }
       for(const part of Object.values(mech.parts)){
+        if(drive.bite&&spades.has(part.name))continue
         const joint=drive.joints[part.joint],rest=mech.joints[part.joint].at
         const down=v.set(0,1,0).applyQuaternion(q.copy(joint.q).invert())
         let y=Infinity

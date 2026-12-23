@@ -1,0 +1,119 @@
+// Every mech stumbles, kneels, falls each way, gets up and goes down for good, without a picture.
+import assert from 'node:assert/strict'
+import {Vector3} from 'three'
+import {Drive} from '../src/mech/drive.js'
+import {hull} from '../src/mech/hull.js'
+import {Battle} from '../src/combat/battle.js'
+import {loadMech, mechIds} from './mechs.mjs'
+
+const DT=1/120,v=new Vector3()
+const named=(...a)=>a.join(' ')
+// Runs one mech by itself and measures it. `act(drive,tick)` does what the case is about.
+function play(mech,act,seconds,{input={}}={}){
+  const drive=new Drive(mech),shapes=Object.values(hull(mech)),told=[],{reactions}=drive,hips=[]
+  let fastest=0,lowest=0,last=null
+  for(let i=0;i<seconds/DT;i++){
+    act(drive,i);drive.step(input);drive.pose()
+    for(const e of reactions.told.splice(0))told.push({...e,tick:i})
+    const at=drive.locate('waist',mech.joints.waist.at)
+    if(last)fastest=Math.max(fastest,at.distanceTo(last)/DT)
+    hips.push(last=at)
+    if(i%12||reactions.act?.kind==='fall')continue
+    for(const {joint,points} of shapes){
+      const {p,q}=drive.joints[joint]
+      for(let k=0;k<points.length;k+=3)lowest=Math.min(lowest,v.set(points[k],points[k+1],points[k+2]).applyQuaternion(q).y+p.y)
+    }
+  }
+  return {drive,told,hips,fastest,lowest,types:told.map(e=>e.type).filter(t=>t!=='thud')}
+}
+const mechs=await Promise.all(mechIds().map(loadMech)),HIT=30
+const ways={back:{x:0,z:-1},front:{x:0,z:1},side:{x:1,z:.2}}
+for(const mech of mechs){
+  const tall=play(mech,()=>{},.5).hips.at(-1).y,once=ask=>(d,i)=>{if(i===HIT)d.stagger(ask)}
+  const ends=(name,r)=>{
+    assert.equal(r.drive.reactions.act,null,named(mech.id,name,'is on its feet at the end'))
+    assert.equal(r.drive.fallen+r.drive.staggered,0,named(mech.id,name,'can move again'))
+    assert(Math.abs(r.hips.at(-1).y-tall)<.35,named(mech.id,name,'stands as tall as before',r.hips.at(-1).y,tall))
+    assert(r.fastest<24,named(mech.id,name,'never jumps',r.fastest))
+    assert(r.lowest>-.4,named(mech.id,name,'stays out of the floor',r.lowest))
+  }
+  const step=play(mech,once({...ways.back,power:1.3}),5)
+  ends('stumble',step);assert.deepEqual(step.types,['stagger'],named(mech.id,'only stumbles'))
+  assert(step.hips.at(-1).z<-.4,named(mech.id,'is carried along by the push'))
+  const knee=play(mech,once({...ways.back,power:2}),8)
+  ends('knee',knee);assert.deepEqual(knee.types,['fall','stood'],named(mech.id,'goes to a knee and stands'))
+  assert.equal(knee.told[0].kind,'knee');assert(Math.min(...knee.hips.map(h=>h.y))<tall*.75,named(mech.id,'kneels'))
+  for(const [way,dir] of Object.entries(ways)){
+    const flat=play(mech,once({...dir,power:3,down:true,flat:true}),13)
+    ends('fall to the '+way,flat);assert.deepEqual(flat.types,['fall','rise','stood'],named(mech.id,'falls to the',way,'and gets up'))
+    assert(Math.min(...flat.hips.map(h=>h.y))<tall*.62,named(mech.id,'lies on the ground'))
+    assert(flat.told.some(e=>e.type==='thud'&&e.load>.1),named(mech.id,'hits the ground with weight'))
+  }
+  for(const [way,dir] of Object.entries(ways)){
+    const dead=play(mech,(d,i)=>{if(i===HIT){d.hear({type:'down'});d.reactions.collapse({...dir,power:1.2})}},11)
+    assert.equal(dead.types.at(-1),'settled',named(mech.id,'comes to rest when beaten from the',way))
+    assert(!dead.types.includes('rise'),named(mech.id,'stays down'));assert.equal(dead.drive.fallen,Infinity)
+    assert(dead.hips.at(-1).y<tall*.8,named(mech.id,'is down'));assert(dead.hips.at(-1).distanceTo(dead.hips.at(-120))<.01,named(mech.id,'lies still'))
+  }
+  const spared=play(mech,(d,i)=>{if(i===HIT){d.spared=true;d.hear({type:'down'});d.topple({...ways.front,style:'kneel'})}},14)
+  assert(!spared.types.includes('settled')&&spared.hips.at(-1).y>tall*.3,named(mech.id,'waits on its knee for the finishing blow'))
+}
+
+// A wall that it falls against does not keep it from getting up.
+for(const mech of mechs){
+  const drive=new Drive(mech),told=[]
+  drive.world={...drive.world,solids:[{shape:'box',x:0,z:7,yaw:0,half:[7,0,1],height:9,r:0}]}
+  for(let i=0;i<8/DT;i++){
+    if(i===30)drive.stagger({x:0,z:1,power:3,down:true,flat:true})
+    drive.step({});drive.pose()
+    for(const e of drive.reactions.told.splice(0))told.push({...e,t:i*DT})
+  }
+  assert(told.find(e=>e.type==='rise')?.t<5,mech.id+' hangs on a wall')
+}
+
+// A dead leg is dragged. What it tells about the floor adds up to the way that its foot went.
+for(const mech of mechs){
+  const limp=play(mech,d=>{d.lame.R=1},5,{input:{forward:1}}),marks=limp.told.filter(e=>e.type==='scrape'),far=marks.reduce((n,{at,from})=>n+Math.hypot(at[0]-from[0],at[2]-from[2]),0)
+  assert(marks.length&&marks.every(e=>e.leg==='R'),mech.id+' drags its dead leg, and only that')
+  assert(Math.abs(far/limp.drive.pos.z-1)<.25,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
+  assert(limp.lowest>-.06,named(mech.id,'limps through the floor',limp.lowest.toFixed(3)))
+  assert(!play(mech,()=>{},2,{input:{forward:1}}).told.length,mech.id+' has whole legs and scrapes nothing')
+}
+
+// The rules. Two mechs, and blows of a given weight on one of them.
+const {kestrel,thunderhead}=Object.fromEntries(mechs.map(m=>[m.id,m]))
+function fight(each,{seconds=4,seed=3,mech=kestrel}={}){
+  const battle=new Battle({seed,toughness:20,fighters:[{mech:thunderhead},{mech,at:[0,60],yaw:Math.PI}]}),events=[]
+  for(let i=0;i<seconds/DT;i++){each(battle,i);for(const e of battle.step([{},{primary:true}]))events.push({...e,tick:i})}
+  return {battle,events,of:type=>events.filter(e=>e.type===type&&e.who===1)}
+}
+// A shell with `share` of what the mech can take.
+const blow=(battle,share,zone='core',amount=1)=>{
+  const [f,e]=battle.fighters,cap=e.kick?.now??36*e.mech.chassis.mass
+  battle.blows.push([f,{id:'test',kind:'shell',damage:amount,push:share*cap/amount},{who:1,zone},e.centre.clone(),new Vector3(0,0,1),{}])
+}
+const at=(tick,...a)=>(battle,i)=>{if(i===tick)blow(battle,...a)}
+{
+  const light=fight(at(60,.7))
+  assert.equal(light.of('stagger').length+light.of('fall').length,0,'one light shell only rocks the body')
+  const twice=fight((b,i)=>{if(i===60||i===78)blow(b,.7)})
+  assert.equal(twice.of('stagger').length,1,'two light shells close together make it stumble')
+  const apart=fight((b,i)=>{if(i===60||i===300)blow(b,.7)})
+  assert.equal(apart.of('stagger').length,0,'two light shells far apart do not')
+  assert.equal(fight(at(60,2)).of('fall')[0]?.kind,'knee','a heavy shell puts it on a knee')
+  const flat=fight(at(60,4),{seconds:9}),[down]=flat.of('fall')
+  assert.equal(down?.kind,'flat','a huge one throws it on the ground')
+  const up=flat.of('stood')[0]?.tick
+  assert(up>down.tick+240,'and it takes its time to get up')
+  assert(!flat.of('fire').some(e=>e.tick>down.tick+2&&e.tick<flat.of('rise')[0].tick),'nothing fires from the ground')
+  const again=fight((b,i)=>{if(i===60||i===60+8*120)blow(b,4)},{seconds:11})
+  assert.equal(again.of('fall').length,1,'it is not thrown down again as soon as it stands')
+  const leg=fight(at(60,.1,'legL',1e5))
+  assert.equal(leg.of('fall')[0]?.kind,'knee','a leg that is shot through gives way')
+  assert.equal(leg.battle.fighters[1].drive.lame.L,1,'and it limps from then on')
+  const last=fight(at(60,1,'core',1e5),{seconds:9})
+  assert(last.of('fall')[0]?.final,'a beaten mech falls for good');assert.equal(last.of('settled').length,1);assert.equal(last.of('rise').length,0)
+  const story=r=>JSON.stringify(r.events)
+  assert.equal(story(fight(at(60,4),{seconds:9})),story(flat),'the same fight falls the same way')
+}
+console.log(`Hits and falls: ${mechs.length} mechs stumble, kneel, fall, get up and go down for good`)

@@ -7,7 +7,7 @@ import {pick} from './mechs.mjs'
 const browser=await launch()
 const fps=Number(process.env.FPS||25),width=Number(process.env.W||960),height=Number(process.env.H||800)
 const full=process.argv.includes('--full')
-const times=full?Array.from({length:fps*DEMO},(_,i)=>i/fps):[0,.57,1.76,2.16,3.83,5.71,6.27,7.23,8]
+const times=full?Array.from({length:fps*DEMO},(_,i)=>i/fps):[0,.7,1.9,2.6,4,7.2,7.9,9,12]
 const dest=full?'checks/run':'checks'
 mkdirSync(dest,{recursive:true})
 const output=[],errors=[]
@@ -28,7 +28,7 @@ try{
  }
  writeFileSync(full?'checks/sequence.json':'checks/keyframes.json',JSON.stringify(output,null,1))
  if(!full){
-    await page.setViewportSize({width:1344,height:870});await page.goto(pageURL('?verify'+query))
+    await page.setViewportSize({width:1344,height:870});await page.goto(pageURL('?verify'+query+'#pilot'))
     await page.waitForSelector('body.ready')
     await page.screenshot({path:'checks/pilot.png'})
     await page.setViewportSize({width:393,height:852})

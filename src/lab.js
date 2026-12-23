@@ -10,17 +10,18 @@ import {deck} from './deck.js'
 export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
   const {settings}=pipeline
   let light=null
-  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null}){
+  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null,support}){
     const [a,p,height,t,width]=shots[shot],h=Math.max(height,width/camera.aspect)
     if(fight&&!light){light=new MechView(view.mech);pipeline.adopt(light);scene.add(light.root)}
     if(light)light.root.visible=fight
     view.root.visible=!fight
     const shown=fight?light:view
     shown.restore()
+    if(support)shown.equip(support)
     if(pose){
-      // {input,seconds} drives the mech first. {cues} sets attack signals, such as strike.blade.
+      // {input,seconds} drives the mech first, or {steps:[[seconds,input],...]}. {cues} sets attack signals, such as strike.blade.
       const drive=new Drive(view.mech)
-      for(let i=0;i<(pose.seconds||0)/TIMESTEP;i++){drive.step(pose.input||{});drive.pose()}
+      for(const [seconds,input={}] of pose.steps||[[pose.seconds||0,pose.input]])for(let i=0;i<seconds/TIMESTEP;i++){drive.step(input);drive.pose()}
       Object.assign(drive.cues,pose.cues);drive.pose();shown.apply(drive,{world:false})
     }
     r.shadowMap.needsUpdate=true
@@ -32,7 +33,7 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
   function crowd({count=6,frames=10,ids=mechs.map(m=>m.id),ring=Math.max(16,count*2.6),distance=30+2*ring,yaw=30,pitch=20,ao=1,time=1.4}){
     const room=deck(scene),cast=Array.from({length:count},(_,i)=>{
       const mech=mechs.find(m=>m.id===ids[i%ids.length]),a=i/count*2*Math.PI,at=[Math.sin(a)*ring,Math.cos(a)*ring]
-      const it={drive:new Drive(mech),view:new MechView(mech),wake:new Wake(mech),phase:i*.7}
+      const it={drive:new Drive(mech),view:new MechView(mech,{detail:'crowd'}),wake:new Wake(mech),phase:i*.7}
       it.drive.reset({at,yaw:a+Math.PI});pipeline.adopt(it.view);scene.add(it.view.root,it.wake.root)
       return it
     })
@@ -40,7 +41,7 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
     pipeline.pilot(true);pipeline.shadow(new Vector3(),26,90)
     scene.background=new Color(0x566576);scene.fog=room.fog
     Object.assign(settings,{mode:'final',light:false,occlusion:ao,bloom:.37,shadow:true,cutout:false})
-    const advance=ticks=>{for(let k=0;k<ticks;k++)for(const c of cast)c.drive.step(sequence((c.drive.time+c.phase)%8))}
+    const advance=ticks=>{for(let k=0;k<ticks;k++)for(const c of cast)c.drive.step(sequence((c.drive.time+c.phase)%12))}
     advance(Math.round(time/TIMESTEP))
     render()
     const eye=new PerspectiveCamera(36,camera.aspect,1,240),y=yaw*Math.PI/180,p=pitch*Math.PI/180
