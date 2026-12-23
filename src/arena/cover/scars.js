@@ -42,8 +42,8 @@ void main(){
     // An explosion: a shallow bowl, soot thrown out in rays, splinter marks.
     float ray=.7*fbm(vec2(a*2.4+seed*7.,r*1.2+seed*13.))+.3*n2(vec2(a*8.,seed*23.));
     float bowl=.3+.16*(fbm(vec2(a*1.4+seed*9.,seed*21.))-.5);
-    c.r=k*(.55*smoothstep(bowl,bowl*.2,r)+.45*smoothstep(bowl*1.1,bowl*.9,r)*n2(q*2.6))+k*.5*smoothstep(.76,.84,n2(q*3.4))*smoothstep(.8,.3,r);
-    c.g=soot*.85*smoothstep(.4+.7*ray,.1,r)*(.6+.55*fbm(q*1.4))*(1.-.55*smoothstep(bowl,bowl*.4,r));
+    c.r=k*(.75*smoothstep(bowl*1.08,bowl*.25,r)+.35*smoothstep(bowl*1.1,bowl*.9,r)*n2(q*2.6))+k*.5*smoothstep(.76,.84,n2(q*3.4))*smoothstep(.8,.3,r);
+    c.g=soot*.85*smoothstep(.4+.7*ray,.1,r)*(.6+.55*fbm(q*1.4))*(1.-.25*smoothstep(bowl,bowl*.4,r));
     c.b=.6*smoothstep(1.,.45,r)*smoothstep(.2,.5,r)*fbm(q*2.);
   }else if(sort<2.5){
     // Something heavy slid here. Long lines along x.

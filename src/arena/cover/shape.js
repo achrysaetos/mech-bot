@@ -202,9 +202,9 @@ function side(out,lat,axis,way){
 }
 const CORNER=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]],EDGES=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
 // What the break looks like from inside.
-function torn(out,lat){
+function *torn(out,lat){
   const {cells,pitch,size,field,seed}=lat,f=new Float32Array(8),off=CORNER.map(([a,b,c])=>lat.at(a,b,c)),[W,H,D]=size
-  for(let k=0;k<cells[2];k++)for(let j=0;j<cells[1];j++)for(let i=0;i<cells[0];i++){
+  for(let k=0;k<cells[2];k++)for(let j=0;j<cells[1];j++){if(j%8===7)yield;for(let i=0;i<cells[0];i++){
     const o=lat.at(i,j,k)
     let code=0
     for(let n=0;n<8;n++){f[n]=field[o+off[n]];if(f[n]>0)code|=1<<n}
@@ -224,7 +224,7 @@ function torn(out,lat){
       const deep=h.reduce((s,q)=>s+smooth(.1,1.7,min(q[2]+D/2,D/2-q[2],q[0]+W/2,W/2-q[0],H-q[1]))/3,0)
       out.tri(...p,...normals,...h,BREAK,0,.5+.5*noise(h[0][0]*.7,h[0][1]*.7,h[0][2]*.7,seed+9),deep)
     }
-  }
+  }}
 }
 
 // ---- reinforcement ----
@@ -242,7 +242,7 @@ function rod(out,points,homes,r,tone){
   out.tri(a[1],b[1],c[1],n,n,n,h,h,h,BAR,0,.9);out.tri(a[1],c[1],d[1],n,n,n,h,h,h,BAR,0,.9)
 }
 const COVERING=.2,MESH=.66,ROD=.042
-function bars(out,lat){
+function *bars(out,lat){
   const {size,seed,form}=lat,[W,H,D]=size,rnd=dice(seed+77)
   // Follow one bar. Short gaps keep it whole and bowed, long ones leave bent stubs at both ends.
   const follow=(from,to,face)=>{
@@ -272,6 +272,7 @@ function bars(out,lat){
     for(const x of lines(W,-W/2))follow([x,.05,z],[x,H-.15,z],face)
     for(const y of lines(H-.3,.15))follow([-W/2+.15,y,z-way*.08],[W/2-.15,y,z-way*.08],face)
     const x=way*(W/2-COVERING),end=[way,0,0]
+    yield
     for(const z of lines(D,-D/2))follow([x,.05,z],[x,H-.15,z],end)
     if(form.ends!==false)for(const y of lines(H-.3,.15))follow([x-way*.08,y,-D/2+.15],[x-way*.08,y,D/2-.15],end)
   }
@@ -323,12 +324,14 @@ export function bolt(soup,lat,at,axis,way,r=.075,tone=.7){
 
 // ---- the whole piece ----
 // state(n): what is left of block n, 1 to 0. Returns the triangles, and the lattice to use again.
-export function build(piece,state,lat=new Lattice(piece)){
-  const out=new Soup(),{grid,size,form}=lat
-  lat.fill(state)
-  for(const [axis,way] of [[2,1],[2,-1],[0,1],[0,-1],[1,1]])side(out,lat,axis,way)
-  if(!lat.plain){side(out,lat,1,-1);torn(out,lat);bars(out,lat)}
-  const [A,B]=grid,left=(i,j,k)=>lat.left[i+A*(j+B*k)],rnd=dice(lat.seed)
+export function build(...all){const job=draft(...all);for(;;){const {done,value}=job.next();if(done)return value}}
+// The same in steps of a millisecond or two, for a game that has to keep drawing. Finish one before the next: they share a lattice.
+export function *draft(piece,state,lat=new Lattice(piece),out=new Soup()){
+  const {grid,size,form}=lat
+  out.count=0;lat.fill(state);yield
+  for(const [axis,way] of [[2,1],[2,-1],[0,1],[0,-1],[1,1]]){side(out,lat,axis,way);if(axis===2)yield}
+  if(!lat.plain){side(out,lat,1,-1);yield;yield *torn(out,lat);yield *bars(out,lat);yield}
+  const [A,B]=grid,left=(i,j,k)=>lat.left[i+A*(j+B*k)],rnd=dice(lat.seed),steel=[]
   form.fit({size,grid,lat,rnd,
     // Steel belongs to the block that holds it, and hangs crooked when that block is hurt.
     slab(block,o){
@@ -336,9 +339,11 @@ export function build(piece,state,lat=new Lattice(piece)){
       if(!(h>0))return
       const loose=smooth(.5,.05,h)
       if(loose>0){o={...o,back:null,turn:(o.turn||[0,0,0]).map((t,a)=>t+(r[a]-.5)*.26*loose),at:o.at.map((c,a)=>c+(r[(a+1)%3]-.45)*.16*loose)}}
-      slab(out,lat,{tone:.35+.3*r[3],...o})
+      steel.push([slab,{tone:.35+.3*r[3],...o}])
     },
-    bolt(block,...a){if(left(...block)>.3)bolt(out,lat,...a)}
+    bolt(block,...a){if(left(...block)>.3)steel.push([bolt,...a])}
   })
+  yield
+  for(let i=0;i<steel.length;i++){const [make,...a]=steel[i];make(out,lat,...a);if(i%50===49)yield}
   return {soup:out,lat}
 }
