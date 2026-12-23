@@ -127,7 +127,7 @@ export class Drive{
     // Feet leave the ground in the air, on thrusters and when shoved. They land again once the
     // stride has faded and the speed is one the gait can follow.
     const skate=c.hover>0?this.boost>.135||pace>c.gait?.glide*c.walk:pace>1.1*c.boost
-    const free=this.walker&&!stand.bite&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
+    const free=this.walker&&!stand.locked&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
     this.move=damp(this.move,free?0:clamp(rate/c.full,0,1),9,dt)
     this.walker?.step(dt,free)
     if(this.landed.length)this.tread=1

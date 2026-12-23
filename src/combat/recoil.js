@@ -4,7 +4,7 @@ import {Vector3} from 'three'
 import {TIMESTEP, SKID, turned} from '../mech/drive.js'
 
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3),{min,max}=Math
-const FIRING=.6                 // seconds that a mech counts as firing after a shot
+const FIRING=1.1                // seconds that a mech counts as firing after a shot
 const SLIDE=[.8,3.5]            // metres thrown back at the limit, and for each limit more
 const DAZE=[.35,.6,1.1]         // seconds of stumbling at the limit, for each limit more, and at most
 const LOOSE=2.2                 // a mech off the ground or on its thrusters is pushed this much further
