@@ -75,7 +75,7 @@ export class Brace{
     const {lost,most}=this
     if(this.phase==='in'){
       this.level=Math.min(most,this.level+dt/(spec.in*lost.in))
-      const down=!drive.walker?.busy
+      const down=dash||!drive.walker?.busy
       if(this.level>=most&&down&&spec.bite)this.bite=Math.min(1,this.bite+dt/spec.bite[0])
       if(this.level>=most&&down&&(!spec.bite||this.bite===1))this.go('set')
     }else if(this.phase==='out'){
@@ -85,9 +85,10 @@ export class Brace{
     }else if(this.phase==='set')this.level=Math.min(this.level,most)
     if(this.phase==='up'&&!(this.want&&rooted))return input
     if(dash)return this.phase==='out'?{...input,boost:false}:input
-    // It slows down as soon as it wants to lock its feet.
+    // It slows down as soon as it wants to lock its feet. Once they step into place it cannot turn either,
+    // or the place would move away from them.
     const share=name=>rooted?0:mix(1,spec[name],this.eased),pace=share('speed')
-    return {...input,boost:false,jump:false,forward:(input.forward||0)*pace,side:(input.side||0)*pace,steer:(input.steer||0)*(rooted&&!this.level?1:mix(1,spec.turn,this.eased))}
+    return {...input,boost:false,jump:false,forward:(input.forward||0)*pace,side:(input.side||0)*pace,steer:(input.steer||0)*(rooted?this.level?spec.turn:1:share('turn'))}
   }
   // A shot of `impulse` kN·s pushes the body along dir, a unit vector in its own frame.
   recoil(impulse,dir){
