@@ -14,6 +14,8 @@ const SKIN=[.56,.42,1],LIT=[.78,.7,1],EMBER=[1,.42,.12],STEAM=[.3,.3,.32]
 const BALL=.2,TICK=1/120
 const REACH=4,POP=.24        // metres that the arcs of a burst jump, as far as its splash, and seconds that they last
 const SPATTER=6              // smaller marks round the big one
+// How hot the marks start: a wide patch of dull red steel with a small bright heart, and drops in between.
+const PATCH=.19,HEART=.4,DROP=.3
 const at=V(),way=V(),side=V(),up=V(),p=V(),q=V(),n=V()
 
 export const plasma=({root,fx,pipeline})=>{
@@ -50,18 +52,19 @@ export const plasma=({root,fx,pipeline})=>{
   // The glowing marks on one side of a zone: a big one where it burst, and drops around it.
   function melt(e){
     const {hull,scale}=cast[e.who].body,dir=way.fromArray(e.dir),marks=[]
-    const mark=(point,r)=>{
+    const mark=(point,r,hot)=>{
       const found=hull.find(e.zone,point,dir)
       if(!found)return null
-      const m=hull.scars.add({part:hull.index[found.part],at:found.at.toArray(),normal:found.normal.toArray(),dir:[0,0,0],r:r*scale,kind:BURN,stretch:1,seed:random(),born:1e9,heat:.6*e.share,wide:r*scale*1.5,soot:.3,strip:.4})
-      marks.push(m);return found
+      const m=hull.scars.add({part:hull.index[found.part],at:found.at.toArray(),normal:found.normal.toArray(),dir:[0,0,0],r:r*scale,kind:BURN,stretch:1,seed:random(),born:1e9,heat:hot*e.share,wide:r*scale*1.5,soot:.3,strip:.4})
+      marks.push([m,hot]);return found
     }
-    const main=mark(at.fromArray(e.at),.45+.75*e.share)
+    const main=mark(at.fromArray(e.at),.45+.75*e.share,PATCH)
     if(!main)return
+    mark(at.fromArray(e.at),.3*e.share,HEART)
     side.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,side)
     for(let i=0;i<SPATTER*e.share;i++){
       const a=random()*PI*2,r=between(.9,2)
-      mark(at.fromArray(e.at).addScaledVector(side,cos(a)*r).addScaledVector(up,sin(a)*r),between(.16,.42)*e.share)
+      mark(at.fromArray(e.at).addScaledVector(side,cos(a)*r).addScaledVector(up,sin(a)*r),between(.12,.34)*e.share,DROP)
     }
     soft.push({hull,zone:e.zone,part:main.part,at:main.at.clone(),normal:main.normal.clone(),marks,share:e.share,born:e.time,lasts:e.seconds})
   }
@@ -96,7 +99,7 @@ export const plasma=({root,fx,pipeline})=>{
       pops=pops.filter(b=>now-b.born<POP)
       for(const s of soft){
         const k=heat(s),lost=s.hull.view.loose.has(s.part)
-        for(const m of s.marks)if(m)s.hull.scars.heat(m,Math.round(k*(m===s.marks[0]?.62:.8)*40)/40)
+        for(const [m,hot] of s.marks)if(m)s.hull.scars.heat(m,Math.round(k*hot*80)/80)
         s.over=k<=0||lost
         if(s.over||!dt||k<.55)continue
         s.hull.out(s.part,s.at,at);s.hull.out(s.part,s.normal,way,false)

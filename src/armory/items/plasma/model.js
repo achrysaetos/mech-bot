@@ -54,7 +54,7 @@ function breech(f,fit){
   // Outer side: one big plate with the number, a hatch over the igniter behind it.
   const o=f.face([-.665,0,0],'x',-1)
   slab(o,P,[[-.62,-.26],[-.62,.14],[-.48,.28],[.0,.28],[.12,.16],[.12,-.26],[.02,-.36],[-.52,-.36]],{t:.12,c:.05,b:.012})
-  stencil(o,'16',[-.26,-.04,0],.34,'stencil')
+  if(plain)stencil(o,'16',[-.26,-.04,0],.34,'stencil')
   bolts(o,[[-.54,-.24],[-.54,.1],[.04,.14],[.04,-.26]],0,.03)
   if(plain){chevrons(o,[-.24,.2,0],.44,.055,5,'stencil');const h=f.face([-.625,0,.36],'x',-1);h.panel(C,shape(.24,.42,.05),-.04,.02,.02,.02,.007);bolts(h,[[-.07,.15],[.07,.15],[-.07,-.15],[.07,-.15]],.02,.02)}
   // Roof with its louvres and a lifting eye, and the side of the arm.
@@ -76,7 +76,7 @@ function drum(f){
   f.disk(S,[0,0,-.02],'z',.15,.6,.01,20)
   for(let i=0;i<n;i++){
     const a=PI/2+i*2*PI/n,g=f.at([r*Math.cos(a),r*Math.sin(a),0],[0,0,a-PI/2])
-    if(far(f)){g.turn('can',O,'z',[[0,-.45],[.09,-.45],[.16,-.27],[.16,.24]],7);continue}
+    if(far(f)){g.turn('can',O,'z',[[0,-.45],[.09,-.45],[.16,-.27],[.16,.24]],6);continue}
     g.turn('can',O,'z',lite?[[0,-.27],[.16,-.27],[.16,.24]]:[[0,-.27],[.165,-.27],[.165,-.2],[.155,-.19],[.155,.16],[.165,.17],[.165,.24],[0,.24]],lite?10:24)
     // Three skirts of an insulator stick out behind, with the pole in them.
     g.turn(I,O,'z',lite?[[0,-.62],[.05,-.62],[.1,-.5],[.055,-.45],[.115,-.38],[.06,-.35]]
@@ -95,23 +95,23 @@ function chamber(f){
   for(let i=0;i<4;i++){const a=PI/4+i*PI/2,c=Math.cos(a),s=Math.sin(a);f.link('chrome',[.71*c,.71*s,.42],[.71*c,.71*s,2.62],.05,.008,16)}
   if(far(f))return
   // Thin ribs of the quartz tube, and a collar at each end.
-  for(let i=0;i<4;i++)f.hoop(S,[0,0,1.18+i*.42],'z',.405,.35,.03,.006,40)
+  for(let i=0;i<4;i++)f.hoop(S,[0,0,1.18+i*.42],'z',.405,.35,.03,.006,f.lite?14:40)
   for(let i=0;i<8;i++)f.at(O,[0,0,i*PI/4]).pad(C,[0,.385,1.86],.035,.03,1.56,.008,.004)
-  pipe(f,I,[[.36,2.5],[.52,2.5],[.52,2.56],[.46,2.62],[.36,2.62]],44)
+  pipe(f,I,[[.36,2.5],[.52,2.5],[.52,2.56],[.46,2.62],[.36,2.62]],f.lite?20:44)
 }
 // One magnet: a copper winding between two thick flanges, in clamps that run on the rails.
 function magnet(f){
   const lite=f.lite,crowd=far(f)
-  if(crowd)pipe(f,P,[[.43,-.215],[.7,-.19],[.7,.19],[.43,.215]],52,14)
+  if(crowd)pipe(f,P,[[.43,-.215],[.7,-.19],[.7,.19],[.43,.215]],11)
   else for(const k of [-1,1]){
     const g=k>0?f:f.at(O,[0,PI,0])
-    pipe(g,P,lite?[[.43,.09],[.7,.09],[.7,.17],[.655,.215],[.43,.215]]:[[.43,.09],[.68,.09],[.7,.11],[.7,.17],[.655,.215],[.5,.215],[.43,.18]],44,20)
+    pipe(g,P,lite?[[.43,.09],[.7,.09],[.7,.17],[.655,.215],[.43,.215]]:[[.43,.09],[.68,.09],[.7,.11],[.7,.17],[.655,.215],[.5,.215],[.43,.18]],lite?20:44)
     if(lite)continue
     pipe(g,S,[[.42,.12],[.47,.12],[.47,.225],[.45,.238],[.42,.238]],40);ringOf(g,[0,0,.213],.585,8,.028,PI/8)
   }
   // Four turns of flat copper.
   pipe(f,CU,crowd?[[.5,-.08],[.715,-.08],[.715,.08],[.5,.08]]:lite?[[.44,-.11],[.63,-.11],[.63,.11],[.44,.11]]
-    :[[.44,-.11],...[-.075,-.025,.025,.075].flatMap(z=>[[.62,z-.024],[.645,z-.016],[.645,z+.016],[.62,z+.024]]),[.44,.11]],44,crowd?14:20)
+    :[[.44,-.11],...[-.075,-.025,.025,.075].flatMap(z=>[[.62,z-.024],[.645,z-.016],[.645,z+.016],[.62,z+.024]]),[.44,.11]],crowd?10:lite?20:44)
   for(let i=0;i<4;i++){
     const u=f.at(O,[0,0,i*PI/2+PI/4])
     if(crowd){u.pad(Q,[0,.76,0],.26,.13,.36,.02,0);continue}
@@ -147,9 +147,9 @@ function plate(f,i){
 // The lining of the mouth. It takes the heat of every ball.
 function throat(f){
   // The nozzle at its foot keeps the light in. The ball comes out of the hole.
-  pipe(f,'throat/ember',[[.13,2.65],[.42,2.65],[.42,2.72],[.3,2.76],[.17,2.86],[.13,2.86]],36,14)
-  pipe(f,'throat/ember',[[.36,2.62],[.47,2.62],[.47,3.2],[.44,3.24],[.4,3.2],[.36,2.9]],48,18)
-  for(let i=0;i<8;i++)f.at(O,[0,0,i*PI/4+PI/8]).pad('throat/ember',[0,.36,2.98],.05,.1,.36,.016,.008)
+  pipe(f,'throat/ember',[[.13,2.65],[.42,2.65],[.42,2.72],[.3,2.76],[.17,2.86],[.13,2.86]],far(f)?8:f.lite?18:36)
+  pipe(f,'throat/ember',[[.36,2.62],[.47,2.62],[.47,3.2],[.44,3.24],[.4,3.2],[.36,2.9]],far(f)?10:f.lite?20:48)
+  if(!far(f))for(let i=0;i<8;i++)f.at(O,[0,0,i*PI/4+PI/8]).pad('throat/ember',[0,.36,2.98],.05,.1,.36,...f.lite?[0,0]:[.016,.008])
 }
 // Current reaches the moving magnets over a copper bar on three insulators.
 function bus(f){
