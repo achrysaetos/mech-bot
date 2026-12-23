@@ -359,6 +359,16 @@
    3.7
   ]
  },
+ "machine-helicopter": {
+  "freesound": 181071,
+  "title": "helicopter1.wav",
+  "by": "dwareing",
+  "licence": "CC0 1.0",
+  "cut": [
+   12.25,
+   15.8
+  ]
+ },
  "machine-hoist": {
   "freesound": 340708,
   "title": "Hand_Crane.wav",

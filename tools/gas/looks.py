@@ -19,13 +19,13 @@ def splat(d,p,m):
 
 class Bake:
     """Burning, cooling, rising and swirling, the same for every look. The numbers say which look it is."""
-    def __init__(s,n,seed,floor=False,**k):
-        s.n=n;s.seed=seed;s.g=Gas((n,n,n),floor);s.rng=np.random.default_rng(seed);s.x,s.y,s.z=s.g.centres()
-        s.rag=noise((n,)*3,5,seed+5,4,.6)
+    def __init__(s,n,seed,floor=False,long=1.,**k):
+        s.n=n;s.seed=seed;s.g=Gas((round(n*long),n,n),floor);s.rng=np.random.default_rng(seed);s.x,s.y,s.z=s.g.centres()
+        s.rag=noise(s.g.shape,5,seed+5,4,.6)
         s.k=dict(rise=1.5,weight=.05,grow=5.,burn=8.,black=2.6,cool=1.,thin=.12,fray=.9,swirl=(3.,.22),fine=(4.6,.45),calm=2.2,drag=(.9,7.,9.),scale=1.,curl=.5,thick=75.,glow=75.,source=None,fastest=.018);s.k.update(k)
     def charge(s,at,axis,spread,count,far,size,speed,scale=1.):
         """Lumps of gas around a point, each with a push of its own."""
-        n=s.n;m=(n,)*3;lump=noise(m,8,s.seed,4,.6);f=np.zeros(m,F);u=[np.zeros(m,F) for _ in range(3)]
+        n=s.n;m=s.g.shape;lump=noise(m,8,s.seed,4,.6);f=np.zeros(m,F);u=[np.zeros(m,F) for _ in range(3)]
         for _ in range(count):
             a=s.rng.standard_normal(3)*spread+np.array(axis);a/=np.linalg.norm(a)
             p=a*s.rng.uniform(0,far)*scale+np.array(at);r=s.rng.uniform(*size)*scale
@@ -75,7 +75,8 @@ def blast(n,seed=5):
     s.g.fuel[:]=f;s.g.heat[:]=f*1.1;s.g.push(*u);return s,moments('blast')
 def jet(n,seed=5):
     """Muzzle blast along +x from a bore at x=.08: lumps of burning powder thrown out in a cone, and the
-    gas that keeps rushing out of the barrel behind them, so that the fire stays on the muzzle while it lasts."""
+    gas that keeps rushing out of the barrel behind them, so that the fire stays on the muzzle while it lasts.
+    The box is long enough for all of it: gas that reaches the end wall is cut off in a straight line."""
     def source(s,dt):
         t=s.g.time;left=1-t/FLOW
         if left<=0:return
@@ -83,7 +84,7 @@ def jet(n,seed=5):
         c=np.clip((wide*(1+.35*s.rag)-r)*n/2.5+.5,0,1)*(x>0)*(x<.09)*min(1,left*2.5)
         g=s.g;np.maximum(g.fuel,c*.75,out=g.fuel);np.maximum(g.heat,c*1.25,out=g.heat)
         g.push(fx=c*(7.4*left**.6-.5*(g.u[1:]+g.u[:-1]))*min(1,dt*90))
-    s=Bake(n,seed,source=source,scale=.8,rise=.8,grow=4.2,burn=15.,black=1.5,cool=1.7,thin=.35,fray=1.2,swirl=(3.4,.25),fine=(4.6,.4),drag=(2.4,1.,12.),thick=70.,fastest=.006)
+    s=Bake(n,seed,long=1.6,source=source,scale=.8,rise=.8,grow=4.2,burn=15.,black=1.5,cool=1.7,thin=.35,fray=1.2,swirl=(3.4,.25),fine=(4.6,.4),drag=(2.4,1.,12.),thick=70.,fastest=.006)
     f,u=s.charge((.10,.5,.5),(1.5,0,0),.36,40,.10,(.010,.024),(2.,9.),.7)
     # The other half mirrors the first, or the whole jet would lean to one side.
     turn=lambda a,sign=1:sign*a[:,::-1,::-1]
