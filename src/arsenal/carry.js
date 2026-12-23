@@ -21,7 +21,8 @@ const across=([a,b])=>[-b,-a]
 
 // The joints and parts of one gun, named after it, in the format of a biped blueprint. `name` is what its parts are
 // called and `id` what its weapon, its zone and its signals are called. Without `feed` and `grip` it hangs in a rack.
-export function mounted(gun,{joint,at,turn=O,scale=1,mirror=false,feed,grip,fist=.4},lamps,{id=gun.id,name=id,mounts=[]}={}){
+// `fit` of a seat goes to the drawings of the item, for what differs from one seat to another.
+export function mounted(gun,{joint,at,turn=O,scale=1,mirror=false,feed,grip,fist=.4,fit=null},lamps,{id=gun.id,name=id,mounts=[]}={}){
   const row={at,turn,...mirror&&{mirror},...scale!==1&&{scale:[scale,scale,scale]}},frame=frameOf(row),own=part=>part?name+':'+part:joint
   const named=table=>Object.fromEntries(Object.entries(table).map(([signal,gain])=>[signal.includes('.')?signal:signal+'.'+id,gain]))
   // `by` says which of its muzzles a joint points at the target, the first one when left out.
@@ -41,7 +42,7 @@ export function mounted(gun,{joint,at,turn=O,scale=1,mirror=false,feed,grip,fist
   const paint=name=>LAMPS.includes(name)?lamps[name]:gun.id+'/'+name
   // Inside a drawing, f.joint('lift') is the gun's own joint of that name.
   const parts=Object.fromEntries(Object.entries(gun.parts||{}).map(([part,{joint:on,draw,hit}])=>
-    [part==='body'?name:own(part),{joint:own(on),...row,zone:id,hit,draw:f=>draw(f.with({paint,prefix:name+':'}),feed?{feed,grip,fist,side:mirror?'L':'R'}:null)}]))
+    [part==='body'?name:own(part),{joint:own(on),...row,zone:id,hit,draw:f=>draw(f.with({paint,prefix:name+':'}),feed?{feed,grip,fist,side:mirror?'L':'R'}:fit)}]))
   return {joints,parts}
 }
 // Signals that a gun works out itself from its own levels: {name:level=>number}, where level('raise') reads one.
