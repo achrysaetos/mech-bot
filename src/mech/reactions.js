@@ -54,6 +54,7 @@ export class Reactions{
   // A cut in the picture: whatever it was in the middle of is over.
   settle(){
     this.act=this.asked=null;this.reel.reset()
+    for(const t of this.toes)t.on=false
     Object.assign(this.drive,{staggered:0,fallen:this.dead&&!this.drive.spared?Infinity:0,loose:false})
   }
   get figure(){return this.shape??=new Figure(this.drive.mech)}
@@ -258,6 +259,9 @@ export class Reactions{
     if(Math.abs(sum)>.001){
       rig.move('base',0,-.62*size*sum*w,0);rig.turn('base',.1*sum*w,0,-.17*lean*w)
       rig.turn('chest',.09*sum*w,.08*lean*w,.05*lean*w);rig.turn('neck',-.12*sum*w,-.05*lean*w,.1*lean*w)
+      // A shield over the bad leg comes up, or it would strike the floor at every step.
+      const s=this.poise.shield
+      if(s){const up=-.18*(s==='L'?l:r)*(1+worn)*w;rig.turn('shoulder.'+s,up,0,0);rig.turn('elbow.'+s,up,0,0)}
       rig.floor()
     }
     const tilt=(this.gone.has('armL')?-1:0)+(this.gone.has('armR')?1:0)
