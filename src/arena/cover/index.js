@@ -11,11 +11,12 @@ import {BURN, DENT, STAR, Dents} from './dents.js'
 import {silo} from './silo.js'
 import {BLAST, CRUSH, DUST, POCK, SCRAPE, coverMark, coverSheet, floorMark, floorSheet, flushScars, tiles} from './scars.js'
 
-const {abs,cos,sin,exp,floor,hypot,max,min,round,sqrt,sign,PI,random}=Math,G=20
+const {abs,atan2,cos,sin,tan,exp,floor,hypot,max,min,round,sqrt,sign,PI,random}=Math,G=20
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep,between=(a,b)=>a+(b-a)*random()
 // The shape changes in steps. In between only the cracks grow, which costs next to nothing.
 const STEPS=[.62,.42,.22],step=h=>h<=0?0:h>STEPS[0]?1:h>STEPS[1]?.52:h>STEPS[2]?.32:.14
 const LEAN=.03                                    // radians a tower leans when its foot is about to go
+const SLOT=PI/24,TILT=.1                          // the outer wall: 48 flat slots, and how far its panes lean in
 const heft=damage=>clamp(sqrt(damage/38),.34,2.6)
 
 const turnBy=new T.Matrix4(),shift=new T.Matrix4(),v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1)
@@ -233,9 +234,13 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       for(let i=floor(1+power*1.6+random());i>0;i--)rubble.add(random()<.6?FLAKE:CHUNK,e.at[0]+a*.3,max(.2,e.at[1]),e.at[2]+c*.3,(a+between(-.8,.8))*between(3,9),(b+between(0,.9))*between(2,7),(c+between(-.8,.8))*between(3,9),between(.12,.3+.16*power),14)
     }
     else{
-      // Steel and glass that never break. The glass of the wall begins above its armour.
+      // Steel and glass that never break. The glass of the wall begins above its armour, flat in each slot, and leans in.
       const {wall}=ground,glass=e.piece==='wall'&&e.at[1]>wall.height
-      dents.add(glass?STAR:e.splash?BURN:DENT,e.at,e.normal,glass?wide*1.3:wide*1.2,min(1,.5+.3*power))
+      if(!glass)dents.add(e.splash?BURN:DENT,e.at,e.normal,wide*1.2,min(1,.5+.3*power))
+      else{
+        const a=round(atan2(e.at[0],e.at[2])/SLOT)*SLOT,n=[-sin(a),0,-cos(a)],up=e.at[1]-wall.height,off=wall.r-.16-up*tan(TILT)+e.at[0]*n[0]+e.at[2]*n[2]
+        dents.add(STAR,[e.at[0]-n[0]*off,e.at[1],e.at[2]-n[2]*off],[n[0]*cos(TILT),-sin(TILT),n[2]*cos(TILT)],wide*1.3)
+      }
     }
     // An explosion close to the floor marks it as well.
     if(e.splash&&e.piece!==undefined&&e.at[1]<e.splash*.7)floorMark(BLAST,e.at[0]+e.normal[0]*.6,e.at[2]+e.normal[2]*.6,wide,{power:.3,soot:.7})
