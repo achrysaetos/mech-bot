@@ -12,7 +12,7 @@ const times=(n,f)=>Array.from({length:n},(_,i)=>f(i)).flat()
 export const MODELS={
   dart:{length:2.1,radius:.112},petal:{length:1.15,radius:.118},ap:{length:.86,radius:.088},he:{length:1.42,radius:.158},
   cannon:{length:.5,radius:.066},bomb:{length:1,radius:.12},missile:{length:2.1,radius:.25},rocket:{length:2.3,radius:.282},
-  micro:{length:.78,radius:.112},siege:{length:2.28,radius:.42},cap:{length:.045,radius:.18}
+  micro:{length:.78,radius:.112},siege:{length:2.28,radius:.42},grenade:{length:.76,radius:.22},cap:{length:.045,radius:.18}
 }
 
 // Colour as on a screen, metalness, roughness, grooves cut by the rifling. The colours in the geometry are
@@ -20,7 +20,7 @@ export const MODELS={
 const SKINS=Object.fromEntries(Object.entries({
   olive:[0x44472f,0,.58],drab:[0x57573f,0,.56],grey:[0x7f8482,0,.5],slate:[0x484d50,0,.48],black:[0x17181a,0,.44],
   yellow:[0x8d7233,0,.56],brown:[0x3f2d21,0,.58],white:[0xb0afa5,0,.6],ivory:[0xa89e85,0,.6],mustard:[0x73551d,0,.46],rust:[0x5b2011,0,.46],stone:[0x8b8778,0,.55],oxide:[0x93361f,.12,.5],cream:[0xb9b3a2,.08,.62],pink:[0x8e1a55,0,.42],
-  steel:[0xa09f9b,1,.33],dark:[0x5b5c60,1,.4],tungsten:[0x84838a,1,.28],alloy:[0xb9bbbd,1,.42],copper:[0x9c6a50,1,.38],scored:[0x9c6a50,1,.38,44],brass:[0x9e8450,1,.36],bronze:[0xa27a35,.9,.3],
+  steel:[0xa09f9b,1,.33],dark:[0x5b5c60,1,.4],tungsten:[0x84838a,1,.28],alloy:[0xb9bbbd,1,.42],copper:[0x9c6a50,1,.38],scored:[0x9c6a50,1,.38,44],brass:[0x9e8450,1,.36],bronze:[0xa27a35,.9,.3],gold:[0xa3762a,.82,.33],
   graphite:[0x232325,0,.7],plastic:[0x3b3d3f,0,.78],glass:[0x07090d,0,.07],lens:[0x3a4048,0,.1],nylon:[0x20211f,0,.5],gap:[0x0b0b0c,0,.9],ember:[0x5b2414,0,.9]
 }).map(([k,[hex,metal,rough,grooves=0]])=>[k,[...new Color(hex).toArray(),metal,rough,grooves]]))
 const BARE=[...SKINS.steel.slice(0,3),SKINS.steel[4]],SOOT=[.012,.011,.01,.92]
@@ -253,6 +253,15 @@ const FORMS={
     m.add(times(6,i=>turned(turn([[.14,0,'gap'],[.14,.026,'graphite',.4],[.1,.028,'graphite',.7],[.045,.05,'steel'],[.04,.054,'steel'],[.04,.06,i%2?'dark':'steel'],[.142,.045,'dark']],{n:10}),0,.2*cos(i*PI/3),.2*sin(i*PI/3))))
     m.add(around(4,[...fin([[.255,.18,.72,.04,.45],[.34,.175,.68,.032,.9],[.55,.12,.42,.022],[.565,.15,.4,.018]],{skin:'steel',bevel:.024,tip:.008}),...rail(.27,.2,.68,.09,.014,'dark')],PI/4),30)
     m.add(times(10,i=>stud(.27,.8,.013,'dark',{n,k:i*4+1})))
+    return m
+  },
+  // The shell that shows in the drum of the grenade launcher (src/armory/items/grenades/model.js). Its fuse burns in the base.
+  grenade(){
+    const m=new Model('grenade',{soot:[.2,-.03,.55],girth:.21}),R=.21,n=36
+    m.add(turn([[.05,0,'ember'],[.05,.045,'gap'],[.012,.055,'steel'],[0,.07,'steel'],[0,.17,'dark'],[.03,R-.008,'olive*'],[.045,R,'olive'],
+      ...belt(.1,.15,R-.002,.217,'olive'),...seam(.3,R,'olive',.006),[.44,R,stripe('yellow','olive',9)],[.445,.214,'copper'],[.487,.214,'copper'],
+      [.49,R,'gold*'],[.515,R,'gold'],[.59,.193,'gold'],[.652,.162,'gold'],[.7,.115,'gold'],[.71,.06,'steel*'],[.748,.044,'steel'],[.76,.03,'steel'],[.76,0,'steel']],{n}))
+    m.add(stencil('HE',{r:R,z:.22,size:.09,n}))
     return m
   },
   // The brittle disc that shuts a tube, as the rocket leaves it: one piece has broken out along the scores.

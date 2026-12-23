@@ -42,6 +42,9 @@ export const ROUNDS={
     smoke:{from:.08,spread:.075,dense:1.3,life:.7,tone:PALE,ragged:1,gap:1.6,curl:.5},ember:.07,glow:{power:60,radius:11}},
   siege:{body:'siege',spin:0,sway:[.12,.9],motor:{length:7,width:.36,power:11,lights:.06,flow:22},
     smoke:{from:.3,spread:.42,dense:2.3,life:1.1,tone:PALE,ragged:1,gap:2,curl:1},ember:.07,glow:{power:900,radius:30}},
+  // It bounces and tumbles, so src/arena/fx/grenades.js draws the shell itself and the fuse that burns in it.
+  grenade:{every:1,tracer:{hue:RED,power:4,width:.05},
+    smoke:{from:.09,spread:.07,dense:.55,life:.6,tone:GREY,ragged:.8,gap:1.4,curl:.3},glow:{power:9,radius:7}},
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:2.5,life:.13,hot:.5}},
