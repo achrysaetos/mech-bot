@@ -140,7 +140,7 @@ Scenery that comes between the eye and the player's mech dissolves, and in the r
 No screen has a bar or a number for the health of a mech. It is read off the machine, as on the arena floor.
 
 - **Own mech.** The figure in the corner is a cutaway of this very mech. `keep()` in [cutaway.js](cutaway.js) gets its triangles while it is built, and the drawing has its real plates and its real frame. The light skin is the armour. Front plates crack and get darker, side and top plates get thinner, and a plate that breaks falls off and leaves the frame open. The signs are the machinery, where it sits in the mech: a bearing for a joint, a muzzle for a barrel, rounds for a loader, a ring for the reactor, fins for the radiator, a nozzle, a wheel for the balance and a lens. A sign appears when its piece is worn, and it breaks as the piece does, so that it can be read without its colour. The figure moves as the mech does.
-- **Words.** At most three lines name what is wrong, each with a line to its part. A new one comes first for five seconds, then the worst.
+- **Words.** At most three lines name what is wrong, each with a line to its part. A new one comes first for five seconds, then the worst. What is only worn is told for these five seconds, if there is room, and then only its sign stays.
 - **Core.** It holds, is cracked, breached or going. From breached on, a lamp lights the lower edge of the picture. The instruments swing with a hit, go out when the reactor stutters, and worn sensors send noise from the sides.
 - **Rival.** Under its name stands what its gunner would call out: what just broke, or else the worst that can be seen from outside. What is only worn does not show from outside, so it is not told.
 
