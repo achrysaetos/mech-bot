@@ -88,8 +88,13 @@ try{
   await test('a finish can be skipped, but not at once',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.beat()
     T.run(.4);arena.skip();const early=arena.scene?.name
-    T.run(.8);arena.skip();const late=arena.scene?.name,{fighters}=arena.match.battle
-    return {early,late,checks:{'not at once':early==='finish','later':late==='victory','the loser is down':!fighters[1].alive}}
+    T.run(.8)
+    // Enter skips the finish, and then it belongs to the result.
+    let heard=0;const hear=()=>heard++,enter=()=>{heard=0;dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',key:'Enter',cancelable:true}));return heard}
+    addEventListener('keydown',hear)
+    const taken=enter(),late=arena.scene?.name,left=enter(),{fighters}=arena.match.battle
+    removeEventListener('keydown',hear)
+    return {early,late,taken,left,checks:{'not at once':early==='finish','later':late==='victory','the loser is down':!fighters[1].alive,'the key skips and goes no further':taken===0,'the next one reaches the result':left===1}}
   })
   await test('nobody wins a draw, and the result still comes',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.fight(200)
