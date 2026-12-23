@@ -284,7 +284,8 @@ export function cutaway({mirror=true}={}){
     if(!stage&&!bare)return
     const r=sizeOf(w.spec)*(stage?1:.75)*max(1,13/scale),j=jolt[w.id]??0
     c.save();c.translate(x,-y);if(mirror&&kind!=='barrel')c.scale(-1,1);c.scale(r,r);c.lineCap='round';c.lineJoin='round'
-    if(stage){c.beginPath();c.arc(0,0,1.55,0,2*PI);c.fillStyle=EDGE;c.globalAlpha=.78;c.fill();c.globalAlpha=1}
+    // What is only worn stays quiet, what fails has a dark ground of its own.
+    if(stage){c.beginPath();c.arc(0,0,stage>1?1.55:1.2,0,2*PI);c.fillStyle=EDGE;c.globalAlpha=stage>1?.82:.45;c.fill();c.globalAlpha=1}
     c.beginPath();SIGNS[kind](c,g,j,f.drive.boost??0,w)
     const px=1/(r*scale)
     c.strokeStyle=EDGE;c.globalAlpha=stage?1:.5;c.lineWidth=3.6*px;c.stroke()

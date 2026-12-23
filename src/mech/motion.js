@@ -2,8 +2,7 @@
 import {Vector3, Quaternion} from 'three'
 import {blank} from './figure.js'
 
-const {sin,cos,min,max,exp,hypot,atan2}=Math,WEAR=5,GIVE=1.5,HEAVE=6,SWING=2,RISE=.6
-const toward=(from,to,most)=>Math.abs(to-from)>most?from+Math.sign(to-from)*most:to
+const {sin,cos,min,max,exp,hypot,atan2}=Math,WEAR=5,GIVE=1.5,HEAVE=6,SWING=8,RISE=.6
 export const UP=new Vector3(0,1,0),SIDES=['L','R'],vector=(...v)=>new Vector3(...v)
 export const wrapped=a=>atan2(sin(a),cos(a))
 export function log(q,out=vector()){
@@ -62,7 +61,7 @@ export class Motion{
     this.tracks={};this.marks=[];this.length=0;this.pose=blank()
     // How far the floor moved each hand and elbow away from their keys. It wears off, so that no arm jumps, and
     // has a limit, so that an arm that cannot get clear does not wind up.
-    this.moved=Object.fromEntries(SIDES.map(s=>[s,{at:vector(),elbow:vector()}]));this.now=0
+    this.moved=Object.fromEntries(SIDES.map(s=>[s,{at:vector(),elbow:vector()}]));this.knees={};this.now=0
   }
   key(name,t,v,ease){
     (this.tracks[name]??=new Track()).key(t,v.isVector3?v:vector(...v),ease)
@@ -108,14 +107,26 @@ export class Motion{
       hand.at.addScaledVector(m.at,left);hand.elbow.addScaledVector(m.elbow,left)
     }
     this.deep??=figure.depth(pose)
-    const height=pose.hips.at.y,knees=SIDES.map(s=>pose.foot[s].knee.y)
+    const height=pose.hips.at.y
     figure.settle(pose,this.deep*max(0,1-t/RISE))
-    // What the floor adds to the height of the hips and to the way of a knee comes and goes no faster than a body can.
-    const adds=[pose.hips.at.y-height,...SIDES.map((s,i)=>pose.foot[s].knee.y-knees[i])],was=this.adds??adds
-    this.adds=adds.map((n,i)=>toward(was[i],n,(i?SWING:HEAVE)*dt))
-    if(this.adds.some((n,i)=>n!==adds[i])){
-      pose.hips.at.y=height+this.adds[0];SIDES.forEach((s,i)=>{pose.foot[s].knee.y=knees[i]+this.adds[i+1]});figure.solve(pose)
+    // What the floor adds to the height of the hips comes and goes no faster than a body can.
+    const lift=pose.hips.at.y-height;this.lift??=lift
+    const step=lift-this.lift,most=HEAVE*dt
+    this.lift+=max(-most,min(most,step))
+    if(Math.abs(step)>most){pose.hips.at.y=height+this.lift;figure.solve(pose)}
+    // Nor does a knee go round its leg any faster, where the way that it should point crosses the leg.
+    let late=false
+    for(const s of SIDES){
+      const {knee}=pose.foot[s],{along,way}=figure.bent(s,knee),last=this.knees[s]
+      if(last){
+        last.addScaledVector(along,-last.dot(along)).normalize()
+        if(last.angleTo(way)>SWING*dt){
+          way.copy(last).applyAxisAngle(along,(vector().crossVectors(last,way).dot(along)<0?-SWING:SWING)*dt);knee.copy(way);late=true
+        }
+      }
+      this.knees[s]=way
     }
+    if(late)figure.solve(pose)
     for(const s of SIDES){const m=moved[s],{at,elbow}=pose.hand[s];m.at.copy(at).sub(m.from).clampLength(0,GIVE);m.elbow.copy(elbow).sub(m.way).clampLength(0,1)}
     figure.steady(this.held??={},dt)
     return pose
