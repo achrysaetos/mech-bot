@@ -25,7 +25,13 @@ export function climate(mech){
   w.vents=[...[...mounts].map(m=>mech.mounts[m]&&{at:at(mech.mounts[m].at),r:SOOTY}),...(mech.jets||[]).map(j=>({at:at(j.at),r:SOOTY*1.6}))].filter(Boolean)
   return w
 }
-export const kind=(finish,[,,,glow])=>glow||PLAIN.includes(finish)||BARE.includes(finish)?0:METAL.includes(finish)?.5:1
+// A gun that changes hands brings its own paint, named after it: 'rifle/light'.
+const base=finish=>finish.split('/').pop()
+// 1 for paint, .5 for metal that was never painted, 0 for what does not wear.
+function kind(finish,[,metalness,,glow]){
+  const name=base(finish)
+  return glow||PLAIN.includes(name)||BARE.includes(name)?0:METAL.includes(name)||metalness>=.75?.5:1
+}
 
 // For every corner of every triangle of a piece, in the order of toTriangles(): how far it is from
 // the four nearest sharp outside edges of its face. Those distances are linear over the triangle, so
@@ -83,7 +89,7 @@ export function wearer(weather,finishes){
     for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
     // Small fittings keep their paint, or the chips would be larger than the piece.
     const size=lo.map((n,i)=>hi[i]-n).sort((a,b)=>a-b)[1]
-    const chips=weather.chips*(own.chips??1)*(TRIM[mat]??1)*Math.min(1,Math.max(.2,size/.5)),dust=weather.dust*(own.dust??1),soot=weather.soot*(own.soot??1)
+    const chips=weather.chips*(own.chips??1)*(TRIM[base(mat)]??1)*Math.min(1,Math.max(.2,size/.5)),dust=weather.dust*(own.dust??1),soot=weather.soot*(own.soot??1)
     const reach=weather.vents.filter(({at,r})=>near.set(...lo).max(spot.copy(at).min(near.set(...hi))).min(spot.set(...hi)).distanceTo(at)<4*r+1)
     const byte=n=>Math.round(255*Math.min(1,n)),fixed=[byte(what),byte(chips/MOST),0,byte(dust/MOST)]
     return (x,y,z,out)=>{
