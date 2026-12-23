@@ -2,6 +2,7 @@
 // movement hangs on the level of its stance: 0 stands, 1 has the right knee on the floor.
 import {MathUtils, Vector3} from 'three'
 import {turned} from '../../mech/drive.js'
+import {sole} from '../../mech/hull.js'
 
 const {clamp,smoothstep,lerp:mix}=MathUtils
 // The part of the level between a and b, eased.
@@ -22,6 +23,25 @@ const gone=side=>(s,drive)=>{
   turned(under.copy(sole).sub(drive.pos),-drive.yaw)
   return clamp((under.z-home.z)/(at[2]-home.z),0,1)*smoothstep(s.brace,0,.15)
 }
+// How far, up to `far`, a signal can push a part before its lowest point meets the floor. For a joint whose
+// parent stands in its new pose already.
+function down(drive,part,signal,far){
+  const {joint,points}=sole(drive.mech,part),j=drive.mech.joints[joint],{p,q:{x,y,z,w}}=drive.joints[j.parent],{at}=drive.mech.joints[j.parent]
+  const up=[2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x)],rise=v=>up[0]*v[0]+up[1]*v[1]+up[2]*v[2]
+  const push=[0,0,0],lean=j.turn.find(([axis,name])=>!axis&&name===signal)?.[2]||0
+  for(const [axis,name,gain] of j.move)if(name===signal)push[axis]+=gain
+  const start=p.y+rise(j.at.map((n,i)=>n-at[i])),sinks=-rise(push)
+  if(sinks<=0)return 0
+  let go=far
+  // It leans while it runs, so the way to the floor takes a few rounds to find.
+  for(let round=0;round<4;round++){
+    const c=Math.cos(go*lean),d=Math.sin(go*lean),b=up[1]*c+up[2]*d,e=up[2]*c-up[1]*d
+    let low=Infinity
+    for(let i=0;i<points.length;i+=3)low=Math.min(low,up[0]*points[i]+b*points[i+1]+e*points[i+2])
+    go=clamp(go+(start-go*sinks+low)/sinks,0,far)
+  }
+  return go
+}
 // What a walking body does with its hips. A kneeling one has them locked between a foot and a knee, so
 // only its torso rocks.
 const LOOSE=['idle','tread','step','move','land','load']
@@ -31,10 +51,10 @@ export const kneeling={
   charge:s=>s['raise.overcharge']||0,
   hot:s=>s['recoil.overcharge']||0,
   // The rails warm with every shot. The charge heats them before the shot, and they are the last to cool.
-  rails:s=>Math.max(.45*(s['recoil.rail']||0),.55*s.charge,s.hot),
-  radiators:s=>Math.max(.2*(s['recoil.rail']||0),.35*s.charge,.85*s.hot,.6*(s.vent||0)),
+  rails:s=>Math.max(.45*(s['recoil.rail']||0),.6*s.charge,.7*s.hot**.25),
+  radiators:s=>Math.max(.2*(s['recoil.rail']||0),.45*s.charge,.59*s.hot**.25,.6*(s.vent||0)),
   // It sits in its own steam while the cloak lets the heat out.
-  steam:s=>smoothstep(s.hot,.2,.7),
+  steam:s=>smoothstep(s.hot,.05,.35),
   // The kick of the charged shot is over long before the heat is.
   jolt:s=>Math.max(s.hot**9,.7*(s['recoil.rail']||0)),
   // The cloak: a third open for a plain shot, half open once the knee is down, wide open to charge and to cool.
@@ -55,7 +75,7 @@ export const kneeling={
   // leg gives under the kick.
   dig:(s,drive)=>{
     const want=smoothstep(s.brace,.8,.99)*s.lead*(1-(s.swap||0))
-    return want&&clamp((drive.levels?.dig||0)+drive.rig.above('spade.L')/RUN,0,want)
+    return want?()=>down(drive,'spade.L','dig',want):0
   },
   toeL:toes('L'),toeR:toes('R')
 }

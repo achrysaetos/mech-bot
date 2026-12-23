@@ -251,6 +251,19 @@ const tests={
     assert.deepEqual(shots.slice(0,3).map(e=>e.weapon),['rail','charge','rail']);assert.ok(shots.slice(0,2).every(e=>e.thrown===0))
     assert.ok(into.tick>=shots[0].tick&&set.tick<of('charge').find(e=>e.weapon==='charge').tick,'it kneels once the first shot is out')
     shots.forEach((e,i)=>assert.ok(!i||e.tick-shots[i-1].tick>=240,'and reloads after every shot'))
+    // One tap on the big trigger is enough at any moment: winding up, thrown by the shot, reloading.
+    const strong=block({weapons:{rail:{...rail,impulse:45},charge},brace:mech.brace})
+    for(let at=10;at<290;at+=20){
+      const [big]=fight(strong,target,{ticks:900,input:(b,i)=>({primary:i<290,special:i>=at&&i<at+10})}).of('fire').filter(e=>e.weapon==='charge')
+      assert.ok(big&&big.tick-at<440,'a tap at '+at+' fires at '+big?.tick)
+    }
+    // On its thrusters it cannot kneel, so the big shot does not keep the rifle quiet.
+    assert.ok(fight(mech,target,{ticks:480,input:{primary:true,special:true,boost:true,forward:1}}).of('fire').filter(e=>e.weapon==='rail').length>1)
+  },
+  'a shot that overheats its mech does not let go of the stance'(){
+    const mech=block({weapons:{w:{...shell,impulse:10,brace:.5,windup:.5,heat:60,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    const {of}=fight(mech,target,{ticks:300,input:(b,i)=>({primary:i===0}),each:(b,i)=>{if(!i)b.fighters[0].heat=90}})
+    assert.ok(of('overheat').length);assert.equal(of('fire').length,1);assert.deepEqual(of('brace').map(e=>e.phase),['in','set','out','up'])
   },
   'one pull of a gun that needs the stance is one shot, with a wind-up or without'(){
     for(const windup of [0,.2]){
@@ -348,7 +361,8 @@ const tests={
   'guns, thrusters and jumps draw on one heat budget'(){
     const hot=block({weapons:{w:{...shell,damage:1,heat:5,cooldown:.25}},chassis:{jump:{speed:8,windup:.1}}})
     const peak=(input,top=0)=>{const {battle}=fight(hot,target,{ticks:60,input,each:b=>top=Math.max(top,b.fighters[0].heat)});return [top,battle.fighters[0].heat]}
-    assert.deepEqual(peak({boost:true,forward:1}),[7,7],'boosting does not cool');assert.ok(peak({jump:true})[0]>7)
+    assert.deepEqual(peak({boost:true,forward:1}),[7,7],'boosting does not cool')
+    assert.ok(fight(hot,target,{ticks:300,input:(b,i)=>({boost:i%20<12,forward:1})}).battle.fighters[0].heat>5,'nor does tapping it');assert.ok(peak({jump:true})[0]>7)
     const both=fight(hot,target,{ticks:600,input:{primary:true,boost:true,forward:1}}),guns=fight(hot,target,{ticks:600,input:{primary:true}})
     assert.ok(both.of('overheat').length&&!guns.of('overheat').length,'the same fire overheats only a mech on thrusters')
   },

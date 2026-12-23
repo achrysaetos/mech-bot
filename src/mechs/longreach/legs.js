@@ -91,7 +91,7 @@ export function thigh(f,s){
     for(const y of [.86,1.4])g.on(q,7,y,.42,-.07).pad(M,O,.13,.07,.09,.02,.008)
   })
   const o=g.on(f,6,1.72,.48)
-  if(s>0)rungs(o,4,-.4,{w:.34,pitch:.3,out:.11})
+  if(s>0)rungs(o,3,-.4,{w:.34,pitch:.3,out:.11})
   else{o.panel(G,[[-.12,-.42],[-.12,.3],[-.05,.4],[.12,.4],[.12,-.3],[.05,-.42]],-.03,.02,.014,.018,.006);o.grille([0,.05,.02],.16,.46,6,M,.035);pin(o,[[0,-.33]],.02,.014)}
   // Rams and lines down the open back.
   both(f,q=>{

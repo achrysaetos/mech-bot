@@ -31,7 +31,7 @@ export default biped({
   glow:0x38d8ff,
   finishes:{...PAINT,glow:[0xe2fbff,.1,.2,0x38d8ff,4.2],lamp:[0xfff0d2,.05,.2,0xffdca8,7]},
   frame,girth:{legs:.86,arms:.84,foot:.95},
-  bones:{chest:null,back:null,head:null,waist:null,forearm:null,hand:null,thigh:null,knee:null,shin:null,foot:null},
+  bones:{chest:null,back:null,head:null,waist:null,upperarm:null,forearm:null,hand:null,thigh:null,knee:null,shin:null,foot:null},
   armour:tailor(frame,{upperarm:{L:along('L',upperarm),R:along('R',upperarm)},chest,back,head,waist,pauldron:{L:plateL,R:plateR},forearm:{L:forearm,R:gunarm},hand:{L:hand,R:fist},thigh,knee,shin,foot},{shoulder:[0,0,-.06],hand:{L:[-1,0,.04],R:[-1.62,0,0]},foot:1,toe:TOE}),
   hit:{pauldron:{L:[{box:[[.62,-.15,-.05],[1.45,3.3,1.9]]}],R:[{box:[[.35,.3,-.3],[1.6,1.1,3.4]]}]}},
 
@@ -86,8 +86,8 @@ export default biped({
   zones:{lock:{hp:120,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
   jets:[-1,1].map(s=>({part:'back',at:[.476*s,6.692,-.974],dir:[0,-.992,-.404],radius:.22,length:3.4})),
-  // The heat of the shot leaves from under the five middle vanes of the cloak.
-  vents:FOLDS.slice(1,-1).map(({long},i)=>({part:'vane'+(i+1),at:[0,-.62*long,-.2],dir:[0,-.8,-.6]})),
+  // The heat of the shot rises off the five middle vanes of the cloak, whose outer faces look up when it is open.
+  vents:FOLDS.slice(1,-1).map(({long},i)=>({part:'vane'+(i+1),at:[0,-.5*long,.2],dir:[0,-.25,.97]})),
   pilot:{range:[45,85]},lamp:{at:[0,10.76,1.36],color:0x38d8ff,power:.11},
   weapons:{
     wrist:{name:'Wrist guns',kind:'shell',slot:'secondary',mount:'wrist',damage:3.9,burst:6,gap:.07,cooldown:.9,speed:160,range:60,spread:.02,heat:6,kick:.12},
