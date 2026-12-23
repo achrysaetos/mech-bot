@@ -139,8 +139,8 @@ export const MOMENTS={
 
   // ---- New guns, the crews, smoke, bricks and the little turret ----
   rack({stage,at},{when}){
-    const up=[at[0],16,at.at(-1)],name={siren:'siren',lower:'winch',down:'setdown',broken:'setdown'}[stage]
-    if(name)this.say('place.'+name,stage==='down'||stage==='broken'?at:up,{when})
+    const floor=[at[0],1,at.at(-1)],up=[at[0],16,at.at(-1)],name={siren:'siren',lower:'winch',lift:'winch',down:'setdown',broken:'setdown',loaded:'hoist'}[stage]
+    if(name)this.say('place.'+name,stage==='siren'||stage==='lower'?up:floor,{when})
     if(stage==='siren')this.say('place.lamp',up,{when:when+.2})
   },
   swap({who,stage,at,weapon},{when}){

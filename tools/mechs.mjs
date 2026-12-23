@@ -22,8 +22,8 @@ export const mechsPlugin={name:'mechs',setup(build){
     return {resolveDir:root,contents:ids.map((id,i)=>`import m${i} from './src/mechs/${id}/mech.js'`).join('\n')+`\nexport const mechs=[${ids.map((_,i)=>'m'+i)}]`}
   })
 }}
-// --mech=<id> from the command line, and the arguments that are left.
+// --mech=<id> and --gun=<id> from the command line, and the arguments that are left.
 export function pick(argv=process.argv.slice(2)){
-  const flag=argv.find(a=>a.startsWith('--mech='))
-  return {id:flag?flag.slice(7):'kestrel',rest:argv.filter(a=>a!==flag)}
+  const flag=name=>argv.find(a=>a.startsWith(name)),mech=flag('--mech='),gun=flag('--gun=')
+  return {id:mech?mech.slice(7):'kestrel',gun:gun?.slice(6),rest:argv.filter(a=>a!==mech&&a!==gun)}
 }

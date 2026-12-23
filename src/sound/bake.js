@@ -7,15 +7,15 @@ import {IMPACTS, FLIGHT} from './impacts.js'
 import {PLACE, room} from './place.js'
 import {COCKPIT} from './cockpit.js'
 import {SUPPORT} from './support.js'
+import {breach, cutter, siege} from '../arsenal/numbers.js'
 
 // The left and the right gun of a pair sound the same.
 export const voiceOf=id=>GUNS[id]?id:id.replace(/[LR]$/,'')
-// The three guns that the crane brings are not in any blueprint.
-const CRANE=['breach','cutter','siege']
 
 // What the recipes need to know about the mechs of a match, small enough to send to a worker.
 export function order(mechs,{radius=80}={}){
-  const guns=new Map(CRANE.map(id=>[id,{id}]))
+  // The guns that the crane brings are not in any blueprint.
+  const guns=new Map([breach,cutter,siege].map(({id,weapon})=>[id,{id,windups:[weapon.windup]}]))
   for(const m of mechs)for(const w of Object.values(m.weapons)){
     const id=voiceOf(w.id),known=guns.get(id),{kind,damage,burst,gap,speed,lob,windup,cooldown}=w
     if(known)known.windups=[...new Set([...known.windups||[],windup])]
