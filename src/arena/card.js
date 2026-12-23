@@ -1,5 +1,6 @@
 // The two dialogs of the arena, New fight and the result, and the small parts they share with hud.js.
 import {Quaternion, Vector3} from 'three'
+import {hull, zoneName} from './readout.js'
 import {cycle, punch} from './autopilot.js'
 
 const ICONS={
@@ -31,32 +32,12 @@ export const button=(cls,name,label,onclick,...kids)=>el('button'+cls,{type:'but
 // 'Kestrel 07' with the mark 07 is Kestrel wherever the mark stands beside it.
 export const short=(name,mech)=>name.endsWith(' '+mech.mark)?name.slice(0,-mech.mark.length-1):name
 export const clockOf=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
-const HANDS={L:'left ',R:'right '}
-export function zoneName(key){
-  const [,base,side,count]=/^(.+?)([LR]?)(\d*)$/.exec(key),name=(HANDS[side]||'')+base+(count&&' '+count)
-  return name[0].toUpperCase()+name.slice(1)
-}
+export {zoneName}
 
 // The colour of the armour, to tell the mechs apart at a glance.
 export const paint=mech=>'#'+mech.finishes.armor[0].toString(16).padStart(6,'0')
 
 const spot=new Vector3(),turn=new Quaternion()
-function hull(points){
-  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
-  const half=list=>{
-    const out=[]
-    for(const p of list){
-      while(out.length>1){
-        const a=out.at(-2),b=out.at(-1)
-        if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break
-        out.pop()
-      }
-      out.push(p)
-    }
-    return out.slice(0,-1)
-  }
-  return [...half(points),...half(points.toReversed())]
-}
 // The mech from the front, drawn from its hit volumes in the rest pose, one path per volume.
 export function figure(mech){
   const box=[Infinity,Infinity,-Infinity,-Infinity]
@@ -211,13 +192,13 @@ export function results({stills,again,anew,closed}){
   )
   return {node,open(match,names,tone){
     const {tally,rules,winner,mode,player}=match,{fighters}=match.battle,[title,text]=verdict(match,names)
-    const most=Math.max(1,...tally.map(t=>t.dealt)),end=match.battle.time-match.clock
+    const most=Math.max(1,...tally.map(t=>t.dealt)),{fought}=match
     const best=winner===null?null:fighters.find(f=>tally[f.id].place===1)
     marks.dataset.tone=tone(best)
     marks.replaceChildren(...best?[el('img',{alt:'',src:stills.get(best.mech.id)||''})]:[],...best&&mode!=='teams'?[el('b.ar-mark',{},best.mech.mark)]:[],el('div',{},
-      el('h2.ar-heading',{},title),el('p',{},`${text} after ${clockOf(end-rules.countdown)}`)))
+      el('h2.ar-heading',{},title),el('p',{},`${text} after ${clockOf(fought)}`)))
     rows.replaceChildren(...fighters.toSorted((a,b)=>tally[a.id].place-tally[b.id].place).map(f=>{
-      const t=tally[f.id],lived=(t.downAt??end)-rules.countdown
+      const t=tally[f.id],lived=mode==='duel'||t.downAt===null?fought:t.downAt-rules.countdown
       return el('tr'+(f.team===winner?'.ar-won':''),{},el('td',{},String(t.place)),
         el('th.ar-who',{scope:'row','data-tone':tone(f)},el('b.ar-mark',{},f.mech.mark),names[f.id],...f.id===player?[el('em.ar-you',{},'You')]:[]),
         el('td.ar-dealt',{},el('i',{style:`transform:scaleX(${(t.dealt/most).toFixed(3)})`}),el('span',{},String(Math.round(t.dealt)))),

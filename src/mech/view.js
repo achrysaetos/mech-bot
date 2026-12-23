@@ -1,6 +1,7 @@
 import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
 import {dress} from './support.js'
+import {climate} from './worn.js'
 
 const UP=new Vector3(0,1,0)
 const built=new Map()
@@ -20,20 +21,21 @@ export class MechView{
     this.root=new Group();this.root.name=mech.id
     this.loose=new Set();this.hidden=new Set()
     if(detail==='full'){
-      const {root,stats}=compile(mech,{audit:false})
+      const {root,stats}=compile(mech,{audit:false,worn:true})
       this.model=root;this.root.add(root);this.stats=stats
       this.nodes=this.names.map(n=>root.getObjectByName(n))
       this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]
       this.equip()
+      for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
     const {geometry,stats,centres}=light(mech,detail)
     this.stats=stats;this.centres=centres
-    // One texel per part: how charred it is, and how brightly it flashes from a hit.
+    // One texel per part: how charred it is, how brightly it flashes from a hit, and how hot its metal is.
     this.wear=new DataTexture(new Float32Array(this.names.length*4),this.names.length,1,RGBAFormat,FloatType)
     this.wear.magFilter=this.wear.minFilter=NearestFilter;this.wear.needsUpdate=true
     const material=new MeshStandardMaterial({name:'fight',vertexColors:true,metalness:1,roughness:1})
-    material.userData.wear=this.wear
+    Object.assign(material.userData,{wear:this.wear,weather:climate(mech)})
     this.materials=[material]
     this.nodes=this.names.map(name=>{const b=new Bone();b.name=name;return b})
     const mesh=this.model=new SkinnedMesh(geometry,material)
@@ -52,6 +54,10 @@ export class MechView{
       node.quaternion.copy(q)
       node.position.fromArray(this.mech.joints[joint].at).applyQuaternion(q).negate().add(p)
     })
+    for(const [part,signal] of this.mech.heats){
+      const hot=Math.round(Math.min(1,Math.max(0,drive.levels[signal]))*255)/255
+      if(this.wear&&hot!==this.wear.image.data[this.names.indexOf(part)*4+2])this.mark({hot},[part])
+    }
     this.root.quaternion.setFromAxisAngle(UP,drive.yaw)
     if(world)this.root.position.copy(drive.pos)
   }
@@ -77,30 +83,34 @@ export class MechView{
   // Put a part that broke off back on the mech.
   retrieve(part){
     if(!this.loose.delete(part))return
-    this.root.add(this.node(part));this.hide(part,false);this.mark({char:0,flash:0},[part]);this.dressed=null
+    this.root.add(this.node(part));this.hide(part,false);this.mark({char:0,flash:0,hot:0},[part]);this.dressed=null
   }
-  // char darkens a part and puts out its lights, flash makes it glow. Both run from 0 to 1.
-  mark({char,flash},parts=this.names){
+  // char darkens a part and puts out its lights, flash makes it glow, hot makes its metal glow with heat. All run from 0 to 1.
+  mark({char,flash,hot},parts=this.names){
     if(!this.wear)return
     const {data}=this.wear.image
     for(const part of parts){
       const i=this.names.indexOf(part)*4
       if(char!==undefined)data[i]=char
       if(flash!==undefined)data[i+1]=flash
+      if(hot!==undefined)data[i+2]=hot
     }
     this.wear.needsUpdate=true
   }
   // Undo release, hide and mark, and return to the pose the geometry was modelled in.
   restore(){
-    for(const part of this.loose)this.root.add(this.node(part))
-    this.loose.clear();this.hidden.clear()
+    for(const part of this.loose)this.retrieve(part)
+    this.hidden.clear()
     for(const n of this.nodes){n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true}
     this.root.position.set(0,0,0);this.root.quaternion.identity()
-    this.mark({char:0,flash:0})
+    this.mark({char:0,flash:0,hot:0})
     this.dressed=null;this.equip()
   }
   // The pose has jumped, for one part or for all. The picture then forgets where it was before.
-  cut(part){this.jumped=part&&this.jumped!==true?[...this.jumped||[],part]:true}
+  cut(part){
+    const {userData}=this.model
+    userData.cut=part&&userData.cut!==true?[...userData.cut||[],part]:true
+  }
   dispose(){
     this.nodes.forEach(n=>n.removeFromParent());this.root.removeFromParent()
     this.materials.forEach(m=>m.dispose());this.wear?.dispose()

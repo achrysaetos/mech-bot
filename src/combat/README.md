@@ -28,8 +28,10 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire, up to 50 degrees off it, or fly straight |
 | `primary`, `secondary`, `special` | true while the trigger is held |
 | `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it |
+| `vent` | true for as long as the pilot wants the heat vents open |
 | `smoke` | true while the key is held. One canister goes for each new press |
 | `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
+| `swap` | true to change the right-arm gun at a rack. See below |
 
 The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
 
@@ -62,6 +64,9 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `windup` | 0 | Seconds between the trigger and the shot of a gun, so that an enemy can see it coming. A stun cancels it |
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
+| `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
+| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
+| `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |
@@ -78,9 +83,23 @@ Kestrel deals about 55 damage a second to another Kestrel at 40 m with every tri
 
 ## Recoil
 
-Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A stance raises the limit. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
+Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next one adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
 
 A mech declares its stance in `brace`, see [Building a mech](../mechs/README.md#the-stance).
+
+## Heat
+
+Guns, thrusters and jumps draw on one budget of 100, so nobody can fire everything while boosting. The numbers are `HEAT` in [heat.js](heat.js).
+
+- A shot costs its `heat`. Lighting the thrusters costs 7 and a jump 8.
+- A mech loses `cooling` per second, and nothing at all while its thrusters burn.
+- `vent` opens the hatches and dumps 55 a second. They open from 15 heat up and stay open for at least 0.6 seconds. A mech can walk with open hatches, but it can't shoot, boost or jump.
+- At 100 it overheats: the same helplessness, at normal cooling, until it is down to 40.
+- Open hatches and an overheated mech take half as much damage again from others.
+
+## Aim
+
+`f.spread` is the radius in radians of the circle that the next shot falls in, on top of the gun's own `spread`. It is small for a mech that stands or walks. Boosting, flying, the kick of its own guns and hits open it at once, and it closes over about a second. A stance can make it smaller. The numbers are `AIM` in [aim.js](aim.js). Missiles, mines and blades ignore it.
 
 ## Health and hit volumes
 
@@ -124,9 +143,13 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 
 | Type | Fields |
 | --- | --- |
-| `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines |
+| `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines. With `pellets`, `shots` has the id of each ball |
 | `charge` | `who, weapon, windup`: a gun with a `windup` started to aim. Until the shot, its `phase` is `windup` and its `clock` counts down |
-| `beam` | `who, weapon, from, to` |
+| `beam` | `who, weapon, from, to`, and `heat` for one with `cut`: 0 to 1, how deep it has got |
+| `swap` | `who, weapon, stage, left, at, rack`: `drop`, `reach`, `lock`, `wake`, `ready`, or `cut` when it failed |
+| `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
+| `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
+| `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
@@ -137,7 +160,8 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `down` | `who, by, at` |
 | `overheat`, `cooled` | `who` |
-| `smoke` | `who, cloud, at, radius, life, left`: a cloud starts. `cloud` is its id and `left` the canisters that remain |
+| `vent` | `who, open`: the heat vents open or shut |
+| `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
 | `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
 | `intercept` | `who, by, shot, from, at, left`: the interceptor of `who` hit a shot of `by`. The `fade` of that shot follows |
 | `empty` | `who, system`: the last charge is used |
@@ -152,14 +176,43 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 
 Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
 
+## Guns that change hands
+
+A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun on its right arm. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+
+| Step | Seconds | What happens |
+| --- | --- | --- |
+| `drop` | .3 | The claws open and the old gun falls |
+| `reach` | .7, longer when the body has to turn | Feet planted. The rack's loader brings the new gun to the arm |
+| `lock` | .5 | Feet planted. The claws shut at the end of it |
+| `wake` | 1 | The mech walks, the new gun cannot fire yet |
+
+Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. A stun, a shove away from the rack or a lost arm ends the swap, and the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty.
+
+- `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
+- `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
+- `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
+- `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
+- `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
+- `battle.rearm(f)` gives a mech its own gun back, whole.
+
+A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
+
 ## State
 
-Read anything below. Change nothing but `battle.arena.radius`.
+Read anything below. Change nothing but `battle.arena.radius`, except with these calls between two rounds:
+
+| Call | Effect |
+| --- | --- |
+| `fighter.mend(zone,share)` | Gives a zone back `share` of its armour. A zone that was lost works again, with its weapons |
+| `fighter.station({at,yaw})` | Puts a mech somewhere else, at rest. Damage and heat stay |
+| `fighter.cease()` | Stops every shot that is being wound up or fired |
+| `battle.clear()` | Takes away every shot, mine and pool, with a `fade` for each |
 
 | Where | What |
 | --- | --- |
 | `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields`, `clouds` |
-| `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes`, `kick` (`{standing,now}`, what it can take in kN·s), `braceState` (`{name,kind,phase,clock,level,bite}` or null), `open` (`{why,left}` while it cannot act or defend itself, or null), `given(name)` (what its stance does to `cooldown`, `spread`, `windup`, `heat` or `swap`), `askBrace(seconds)` |
+| `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `venting`, `ventLeft` (seconds until the vents have done their work), `spread` (radians), `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes`, `kick` (`{standing,now}`, what it can take in kN·s), `braceState` (`{name,kind,phase,clock,level,bite}` or null), `open` (`{why,left}` while it cannot act or defend itself, or null), `given(name)` (what its stance does to `cooldown`, `spread`, `windup`, `heat` or `swap`), `askBrace(seconds)` |
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |

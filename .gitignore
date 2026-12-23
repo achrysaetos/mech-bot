@@ -1,4 +1,4 @@
-/node_modules/
+/node_modules
 /checks/
 /index.html
 /*.zip
@@ -11,3 +11,4 @@ Thumbs.db
 !/render/pilot.png
 !/render/inspector.png
 !/render/Kestrel-07-preview.gif
+__pycache__/

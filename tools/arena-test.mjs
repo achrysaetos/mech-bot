@@ -8,7 +8,7 @@ import {mechIds, loadMech} from './mechs.mjs'
 
 const mechs=await Promise.all(mechIds().map(loadMech)),kestrel=mechs.find(m=>m.id==='kestrel')
 const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
-const levels=[{skill:.35},{skill:.9}]
+const levels=[{skill:.35},{skill:.9}],single={rounds:{duel:null}}
 
 // Frame times for a card that needs `pixels` ms for a full picture on top of `fixed` ms.
 const settle=(fixed,pixels,screen=1000/60)=>{const g=governor();for(let i=0;i<2000;i++)g.frame(Math.max(screen,fixed+pixels*g.scale**2));return g.scale}
@@ -64,7 +64,7 @@ console.log('The ring and the count both end a match')
 
 for(const mech of mechs){
   const used=new Set()
-  const m=run(new Match({entries:[{mech,pilot:{skill:.65}},{mech:kestrel,pilot:'player'}],seed:5}),RULES.countdown+RULES.limit.duel,events=>events.forEach(e=>e.type==='fire'&&used.add(e.weapon)))
+  const m=run(new Match({entries:[{mech,pilot:{skill:.65}},{mech:kestrel,pilot:'player'}],seed:5,rules:single}),RULES.countdown+RULES.limit.duel,events=>events.forEach(e=>e.type==='fire'&&used.add(e.weapon)))
   assert.equal(m.winner,m.battle.fighters[0].team,mech.id+' cannot beat a target that stands still before the ring closes')
   assert.deepEqual(Object.keys(mech.weapons).filter(id=>!used.has(id)),[],mech.id+' never fires these weapons')
   assert.equal(m.tally[0].downs,1)
@@ -73,7 +73,7 @@ for(const mech of mechs){
 const uneven=run(new Match({entries:[0,1,1].map(team=>({mech:kestrel,team})),seed:3}))
 assert.equal(uneven.mode,'teams');assert.equal(uneven.winner,1,'two against one')
 let better=0,looks=0,inside=0,jammed=0
-const bouts=16
+const bouts=40
 for(let i=0;i<bouts;i++){
   const mech=mechs[i%mechs.length]
   const m=run(new Match({entries:[{mech,pilot:levels[i%2]},{mech,pilot:levels[1-i%2]}],seed:30+i}),420,(_,m)=>{

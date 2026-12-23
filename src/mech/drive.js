@@ -1,6 +1,7 @@
 import {Vector3, Quaternion, Euler, MathUtils} from 'three'
 import {Legs} from './legs.js'
 import {Brace} from './brace.js'
+import {servo} from './servo.js'
 import {Rig} from './rig.js'
 import {stack} from './layers.js'
 import {reach} from './reach.js'
@@ -33,18 +34,20 @@ export const SKID=9
 //   marks           moments of a motion that were reached and not yet reported, for sound, dust and camera
 //   stand           the stance it takes and how it rocks under its own guns, see brace.js
 //   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
+//   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
+//   point           {mount: world position} where an aimed arm points instead of at the target
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   // `layers` are extra ones for this drive alone, on top of the usual stack.
   constructor(mech,{layers=[]}={}){
-    this.mech=mech;this.limit=LIMIT
+    this.mech=mech;this.limit=LIMIT;this.hold={};this.point={}
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
     this.stand=new Brace(this)
     // Seconds stretch with the cube root of the weight, metres with the height of the hips.
     this.tempo=Math.cbrt(mech.chassis.mass||1);this.size=(mech.joints['hip.L']?.at[1]||5.498)/5.498
-    this.rig=new Rig(this);this.layers=stack(layers).map(make=>make(this))
+    this.rig=new Rig(this)
     this.still=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     const arms=['L','R'].filter(side=>['shoulder','elbow','wrist'].every(n=>mech.joints[n+'.'+side]))
     this.limbs=Object.fromEntries(arms.flatMap(side=>{
@@ -60,15 +63,16 @@ export class Drive{
       if(below.has(parent)||below.has(follow?.joint)||below.has(look)||below.has(mech.joints[look]?.parent))below.add(n)
     }
     this.early=mech.order.filter(n=>!below.has(n)&&!own.has(n));this.late=mech.order.filter(n=>below.has(n)&&!own.has(n))
+    this.layers=stack(layers).map(make=>make(this))
     this.reset()
   }
   reset({at=[0,0],yaw=0}={}){
     const {mech}=this
     Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,tread:0,yaw,angular:0,move:0,marks:[],lame:{L:0,R:0},staggered:0,fallen:0,
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
-      forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
+      forward:0,strafe:0,slide:0,rise:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
-    for(const a of this.aimed)a.yaw=a.pitch=0
+    for(const a of this.aimed)Object.assign(a,{yaw:0,pitch:0,vy:0,vp:0,goal:null})
     this.stand.reset()
     this.walker?.reset()
     for(const l of this.layers)l.reset?.()
@@ -147,6 +151,7 @@ export class Drive{
       if(this.altitude<=0){this.altitude=this.vy=0;this.impact=1}
     }
     this.fly=damp(this.fly,smoothstep(this.altitude,0,.98),this.vy>0?12:26,dt)
+    this.rise=damp(this.rise,clamp(this.vy/7,-1,1),18,dt)
     this.jet=damp(this.jet,Math.max(this.boost,this.vy>.5?1:this.altitude>0?.24:0),12,dt)
     const now=turned(this.vel.clone(),-this.yaw)
     // Limited per step, so that running into a wall does not flip the pose.
@@ -159,45 +164,20 @@ export class Drive{
     // Feet leave the ground in the air, on thrusters and when shoved. They land again once the
     // stride has faded and the speed is one the gait can follow.
     const skate=c.hover>0?this.boost>.135||pace>c.gait?.glide*c.walk:pace>1.1*c.boost
-    const free=this.walker&&!stand.bite&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
+    const free=this.walker&&!stand.locked&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
+    // Off the thrusters and still too fast to walk: it digs its feet in.
+    this.slide=damp(this.slide,this.walker&&!input.boost&&skate&&this.boost<.5&&this.altitude<=0?1:0,this.slide<.5?11:7,dt)
     this.move=damp(this.move,free?0:clamp(rate/c.full,0,1),9,dt)
     this.walker?.step(dt,free)
     if(this.landed.length)this.tread=1
     for(const l of this.layers)l.step?.(dt,input)
   }
-  // Turn the aimed joints until their mount points at a world position. The error is measured
-  // on the last solved pose, so recoil, lean and joints further along the arm are included.
-  servo(target,dt){
-    this.aiming=damp(this.aiming,target?1:0,8,dt)
-    for(const a of this.aimed){
-      const {aim,parent}=a.joint
-      const reach=aim.rate*dt
-      let yaw=-a.yaw,pitch=-a.pitch
-      if(target){
-        const {at,dir}=this.muzzle(aim.mount,true)
-        quat(0,this.yaw,0,inverse).multiply(parent?(this.joints[parent].calm||this.joints[parent]).q:spare.identity()).invert()
-        const {arc}=this.mech.mounts[aim.mount],pivot=this.locate(a.joint.name,a.joint.at,vector(),true),want=vector(...target).sub(pivot)
-        // Nearer than the muzzle there is no line to follow. The barrel then only faces that way.
-        if(want.length()>at.distanceTo(pivot)+1)want.add(pivot).sub(at)
-        if(arc)loft(want,arc)
-        want.normalize().applyQuaternion(inverse)
-        const have=dir.applyQuaternion(inverse)
-        yaw=Math.min(Math.hypot(want.x,want.z),Math.hypot(have.x,have.z))>.05?wrap(Math.atan2(want.x,want.z)-Math.atan2(have.x,have.z)):0
-        pitch=Math.asin(clamp(have.y,-1,1))-Math.asin(clamp(want.y,-1,1))
-      }
-      const [lo,hi]=aim.yaw,goal=a.yaw+yaw,round=hi-lo>=2*PI-1e-6
-      // When the short way round ends outside the range, take the long way.
-      if(!round&&goal>hi&&goal-2*PI>=lo)yaw-=2*PI
-      else if(!round&&goal<lo&&goal+2*PI<=hi)yaw+=2*PI
-      a.yaw+=clamp(yaw*30*dt,-reach,reach)
-      a.yaw=round?wrap(a.yaw):clamp(a.yaw,lo,hi)
-      a.pitch=clamp(a.pitch+clamp(pitch*30*dt,-reach,reach),...aim.pitch)
-    }
-  }
+  // Turn the aimed joints until their mounts point at a world position, or home without one.
+  servo(target,dt){servo(this,target,dt)}
   signals(){
     const {phase,move,fly,boost,forward:fw,impact,altitude,mech,stand,tread}=this
     const swing=Math.cos(phase)*move,pace=swing*fw
-    const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),lift:altitude+boost*mech.chassis.hover,
+    const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),rise:fly*this.rise,apex:fly*(1-Math.abs(this.rise)),veer:boost*this.strafe,slide:this.slide,lift:altitude+boost*mech.chassis.hover,
       forward:fw,strafe:this.strafe,steer:this.angular,bank:this.angular*fw,surge:this.surge,slew:this.slew,
       stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),
@@ -244,7 +224,7 @@ export class Drive{
     if(limb)this.grasp(name,limb,out,parent)
   }
   pose(){
-    const s=this.signals(),{rig}=this
+    const s=this.levels=this.signals(),{rig}=this
     rig.write(this.layers,s)
     this.settle(s)
     if(rig.grounded){
@@ -282,7 +262,7 @@ export class Drive{
     if(name.startsWith('shoulder')){
       reach(limb,out.p,parent.q,goal.at,goal.bends?goal.bend:null,limb.upper,limb.lower)
       out.q.slerp(limb.upper,goal.w)
-    }else if(name.startsWith('elbow'))out.q.slerp(limb.lower,goal.w)
+    }else if(name.startsWith('elbow'))out.q.slerp(goal.fores?goal.fore:limb.lower,goal.w)
     else if(goal.aims)out.q.slerp(goal.q,goal.w*goal.aims)
   }
   // How fast a joint moves through the world, in m/s, from the last two poses.
@@ -300,6 +280,9 @@ export class Drive{
     const m=this.mech.mounts[mount]
     return {at:this.locate(m.joint,m.at,vector(),calm),dir:this.heading(m.joint,m.dir,vector(),calm)}
   }
+  // Where a shot leaves and the line it is aimed along. The gun may be thrown off that line by its own kick,
+  // but whoever fires it knows its swing and waits for the middle of it.
+  bore(mount){return {at:this.muzzle(mount).at,dir:this.muzzle(mount,true).dir}}
   get status(){
     return this.wall?'Limit':this.prelaunch?'Lift':this.altitude>.01?'Airborne':this.impact>.23?'Landing':this.boost>.18?'Boost':this.vel.length()>.35?'Walk':Math.abs(this.angular)>.08?'Turn':'Idle'
   }

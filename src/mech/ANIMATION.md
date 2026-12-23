@@ -8,7 +8,7 @@ Every mech has one `Drive`. 120 times a second `drive.step()` moves it and `driv
 | --- | --- |
 | gain tables, aim | blueprints, `drive.js` |
 | `carriage`: walk, turn, boost, land, stand | `carriage.js`, `legs.js` |
-| `handling`: aim, fire, reload, gun swap, stances | `handling.js` |
+| `handling`: aim, fire, reload, gun swap, stances | `handling.js`, see [HANDLING.md](HANDLING.md) |
 | `reactions`: hits, stumbles, falls, getting up, limping, collapse | `reactions.js` |
 | `scene`: entrances, crew breaks, finishing blows, victory | `scene.js` |
 | `follow`: loose parts and arms swing after the body, plates rattle | `follow.js` |
@@ -44,7 +44,7 @@ Angles in radians, order Y X Z as in the blueprints, lengths in metres. +x is th
 | `rig.unaim(what,w)` | fade out the aiming of these joints as well |
 | `rig.foot(side,{at,turn,space,knee},w)` | the goal of an ankle, with its full rotation, and the direction the knee points: `space:'world'`, or `'body'` (model coordinates, from the middle between the feet). Without it the walk decides |
 | `rig.hang(side,w)` | the leg stops standing on its foot and hangs from the hip. Bend it with `rig.turn('hip.L',...)`, `'knee.L'`, `'ankle.L'` |
-| `rig.hand(side,{at,turn,space,elbow},w)` | the goal of a wrist: on the floor, on a gun, on a knee. `space` also takes a joint name, for a point that rides on it |
+| `rig.hand(side,{at,turn,space,elbow},w)` | the goal of a wrist: on the floor, on a gun, on a knee. `space` also takes a joint name, for a point that rides on it. `fore`, a Quaternion, sets the full turn of the forearm, for an arm that locks onto something |
 | `rig.root({at,turn},w)` | the middle of the hips in the world, with its full rotation (a Quaternion or three angles). For falls and for being thrown. The arms, chest and head keep hanging from it |
 | `rig.has(joint)` | whether this mech has the joint. A wrong name in any other call is an error |
 | `rig.noise(k,hz)` | a smooth value from -1 to 1 for channel k |
@@ -89,7 +89,25 @@ for(const m of run.step(dt))drive.mark(m)             // in step(). run.pose(rig
 Marks so far: `slap` (the toes come down after the heel, with `leg`), `skid` (feet on the floor while it still slides, with `speed`).
 
 ## How a mech carries itself
-`carriage.js` moves the body over the real footprints, with the same few rules for a stride, a side step, a turn and a stop. What differs from mech to mech is a table of numbers, `manner` in the blueprint, explained line by line at the top of `carriage.js`. Step timing and the path of the foot are in `chassis.gait`.
+`carriage.js` moves the body over the real footprints, with the same few rules for a stride, a side step, a turn and a stop. What differs from mech to mech is a table of numbers in its own `manner.js`, explained line by line at the top of `carriage.js`:
+
+- `poses` holds small turns of any joint for `stand`, `walk`, `dash` and `air`, for a hunch, a raised gun or an arm that trails.
+- `habits` is what it does while it stands: where the weight goes, where it looks, and a small pose. One follows the other, and any motion ends them.
+- `loose` changes how parts swing, by the kinds in `follow.js` or by the name of a joint.
+
+Step timing and the path of the foot are in `chassis.gait`:
+
+| Field | What it does |
+| --- | --- |
+| `time`, `rest`, `start` | seconds for a swing, for the beat with both feet down, and before the first step |
+| `lift`, `arch` | clearance of a small step, and what a full stride adds, metres |
+| `toe` | how much it lands on the heel, radians. Negative lands on the toes |
+| `stamp` | how late and hard the foot falls. 2.4 is Kestrel, 4 stamps, 2 sets it down softly |
+| `peel` | how far the back heel comes up before the foot leaves |
+| `narrow` | how much closer to the middle line the feet land in a walk, as a share |
+| `bow` | how far the swinging foot goes out round the other leg |
+| `stand` | where the feet stand at rest: `{L:{at:[x,z],yaw},R:{...}}`, metres at Kestrel's size from the rest pose |
+| `gather` | how fast the legs come to their place in the air and on thrusters |
 
 ## Weight
 `drive.tempo` is 1 for Kestrel's 40 t, about 1.2 for Thunderhead and .85 for Stiletto: multiply your seconds by it. `import {Spring} from './spring.js'`: `spring.step(goal,dt)`, `spring.kick(v)`, made with `new Spring({hz,damp})`. Don't animate loose parts, plates or the lag of arms and head behind the body: `follow` does it for whatever you do, from the real motion.

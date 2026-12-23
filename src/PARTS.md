@@ -55,16 +55,19 @@ export const vents=battle=>{
 | `input(input,f)` | Before a mech obeys its pilot. Returns the input to use |
 | `before(dt)` | Everyone has moved and is posed. No weapon has fired yet |
 | `ready(yes,f,w)` | A trigger is pulled and the weapon could fire. Return false to hold it back |
+| `cooling(rate,f)` | Heat that the mech loses per second. Return the rate to use, or 0 |
 | `spread(radians,f,spec)` | Scatter of the shot that is leaving. Returns the radians to use |
 | `fired(f,w,at,dir)` | A shot has just left the barrel |
 | `sees(yes,from,e)` | Can `e` be made out from this point? Ask with `battle.sees(from,e)`. Missiles, computer pilots and the display do |
 | `trace(hit,from,step,r,owner)` | What a moving ball meets first: `{t,who,zone}`, with `t` as a share of `step`. Return a nearer hit, or the same one |
+| `landed(f,spec,hit,at,dir,source)` | A shot, a beam or a blow has met something. `hit.who` is null for scenery |
 | `blow(amount,{by,who,zone,spec,weapon,side,at,dir,source})` | Damage after armour, before it lands. Return what is left, or 0 to stop it. `spec` is null for the ring and the count |
 | `restage(solids)` | The cover has changed for the next round. `battle.solids` already holds the new pieces |
 | `after(dt)` | Everything has landed. `battle.events` holds what happened in this tick |
 
 - To stop a shot in flight, set `spent=true` on it in `before` and emit your event.
 - Report what happens with `battle.emit(type,{who,...})`. The match, the page and the sound get it.
+- Warm a mech with `battle.warm(f,amount)`. It trips the overheat at 100 like a shot does.
 - Keep your state on the fighter under one name of your own, such as `f.support`. `f.open` belongs to the brace: `{why,left}` while a mech cannot act, or null. Open vents are `f.venting` or `f.overheated`.
 
 ## Adding something to see or hear
@@ -72,7 +75,7 @@ export const vents=battle=>{
 A layer is a function that takes the stage and returns the hooks it needs. Register it in [arena/layers.js](arena/layers.js). The page makes it once and resets it for each fight.
 
 ```js
-export const smoke=({root,fx,place,eye,ground,software})=>({
+export const smoke=({root,fx,place,eye,ground,software,pipeline})=>({
   reset(match,cast){},          // a new fight. cast[i] is {fighter,view,wake,body}
   event(e,match){},             // every event, in order
   update(world,match,dt){},     // each picture. `world` seconds have passed in the fight, `dt` on the clock on the wall
@@ -81,7 +84,7 @@ export const smoke=({root,fx,place,eye,ground,software})=>({
 })
 ```
 
-`root` is the scene group for everything in the arena.
+`root` is the scene group for everything in the arena. A `MechView` that you add goes through `pipeline.adopt(view)` first.
 
 ## Moving a mech
 
