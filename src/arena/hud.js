@@ -245,7 +245,8 @@ export function hud({mechs,stills,actions}){
     put(count,phase==='over'?'Fight over':phase==='overtime'?`Ring ${round(match.ring)} m`+(mode==='duel'?'':` · ${alive} left`):mode==='duel'?'':`${alive} of ${battle.fighters.length} left`)
     flag(root,'late',phase==='overtime');flag(root,'final',phase==='fight'&&match.clock<=10)
     if(phase!=='over')return
-    ended||=now
+    // A finishing blow comes first.
+    if(!ended||document.body.classList.contains('scene-finish'))ended=now
     flag(root,'over',filed&&!record.node.open)
     // The camera shows the last explosion and then the winner first. Slow motion stretches the fight
     // clock, so the wall clock sets the latest moment.

@@ -36,11 +36,11 @@ export const kestrel={
     me.play(falling)
     if(!short){
       // From the floor, straight up: a spark in the sky that grows legs.
-      s.cut({of:floor,from:[4.6,1.1,15],look:body(),fov:[13,30],time:1.15,ease:'in',lag:.05,hand:.35,sees:[]})
+      s.cut({of:floor,from:[4.6,1.1,15],look:body(),fov:[17,15],time:1.5,ease:'line',lag:.05,hand:.35,sees:[]})
       s.text.black(0);s.send('arrive')
       yield* drop(s,me,{to:30,speed:[52,66]})
     }
-    s.cut({of:floor,from:[[-8.4,.8,13.5],[-8,1,12.6]],look:short?body(-1):[[-.2,17,0],[.2,3.4,0]],fov:[40,38],time:.72,ease:'line',lag:.07,hand:.3})
+    s.cut({of:floor,from:[[-9.4,.8,15.5],[-9,1,14.6]],look:short?body(-1):[[-.2,18,0],[.2,5.4,0]],fov:[40,38],time:.72,ease:'line',lag:.07,hand:.3})
     s.text.black(0)
     if(short)s.send('arrive')
     yield* drop(s,me,{to:0,speed:[66,15],flare:true})
@@ -49,7 +49,7 @@ export const kestrel={
     s.pace(.32);yield .13;s.pace(1)
     yield .5
     // Close and low, over the rim of the shield, as it gets up.
-    s.cut({of:floor,from:[[6.6,1.7,9.6],[5.6,2.6,9]],look:[[.4,4.8,1],[0,8.6,.4]],fov:[34,30],time:1.9,ease:'soft'},{of:floor,from:[-6.6,1.7,9.6],look:[[0,4.8,1],[0,8.4,0]],fov:34,time:1.9})
+    s.cut({of:floor,named:true,from:[[6.6,1.7,9.6],[5.6,2.6,9]],look:[[2.4,4.8,1],[1.9,8,.4]],fov:[38,34],time:1.9,ease:'soft'},{of:floor,from:[-6.6,1.7,9.6],look:[[0,4.8,1],[0,8.4,0]],fov:34,time:1.9})
     s.name()
     yield short?1.1:1.55
     me.aim(()=>me.ahead(60,7));s.send('ready')

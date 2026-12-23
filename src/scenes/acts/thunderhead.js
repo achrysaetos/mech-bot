@@ -31,18 +31,18 @@ export const thunderhead={
       yield 1.15
     }
     // The long lens stacks it up against its own dust.
-    s.cut({of:corner,from:[[2.6,1.5,46],[1.6,1.6,44]],look:[[0,7.2,-9],[0,6.6,-3]],fov:[17.5,16],time:2.2,ease:'line',hand:.55,sees:[me]},{of:corner,from:[7,2,30],look:[0,6.8,-6],fov:25,time:2.2})
+    s.cut({of:corner,from:[[3.4,1.3,20],[2.6,1.4,19]],look:[[0,7.4,-9],[0,6.8,-4]],fov:[26,28],time:2.2,ease:'line',hand:.5,sees:[me]})
     s.text.black(0)
     yield short?.9:1.9
-    s.name()
     // Down on its heels, close to the ground.
-    s.cut({of:corner,from:[[7.4,.8,4.6],[7,.9,4.9]],look:[[1.4,2.6,-1.2],[1,3.2,-1]],fov:[38,36],time:1.2,ease:'out',hand:.25,sees:[me]},{of:corner,from:[-7.4,.8,4.6],look:[-1.4,2.6,-1.2],fov:38,time:1.2})
+    s.cut({of:corner,from:[[8.6,.8,7.6],[8.2,.9,7.9]],look:[[1.2,3.4,-1.2],[.8,4.2,-1]],fov:[42,40],time:1.2,ease:'out',hand:.25,sees:[me]},{of:corner,from:[-7.4,.8,4.6],look:[-1.4,2.6,-1.2],fov:38,time:1.2})
     yield there
     me.stop();me.input.brace=true;me.play(settle)
     yield .5
     s.send('land')
     yield .3
-    s.cut({of:corner,from:[[-6.2,1.2,13],[-5.4,1.3,11.6]],look:[[0,7.6,0],[0,8.6,0]],fov:[42,38],time:1.7,ease:'soft',hand:.15,sees:[me]},{of:corner,from:[6.2,1.2,13],look:[0,8,0],fov:42,time:1.7})
+    s.cut({of:corner,named:true,from:[[7.2,1.2,15],[6.4,1.3,13.6]],look:[[2.1,7,0],[1.9,8,0]],fov:[42,39],time:1.7,ease:'soft',hand:.15,sees:[me]})
+    s.name()
     me.aim(()=>me.ahead(150,16));s.send('ready')
     yield short?.7:1.25
     me.input.brace=false

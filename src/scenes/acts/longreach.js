@@ -51,7 +51,7 @@ export const longreach={
     s.name()
     // Down the length of the rifle.
     const muzzle=()=>me.drive.muzzle('rail').at
-    s.cut({of:floor,from:[[-1.2,8.2,24],[-1.4,8.3,22.4]],look:[[-1.4,8.4,0],[-1.5,8.6,0]],fov:[25,22],time:1.4,ease:'out',hand:.15,sees:[]},{of:floor,from:[4,6,18],look:muzzle,fov:30,time:1.4})
+    s.cut({of:floor,named:true,from:[[1.4,7.2,24],[1.2,7.4,22.4]],look:[[2.6,7.8,0],[2.4,8,0]],fov:[27,24],time:1.4,ease:'out',hand:.15,sees:[]},{of:floor,from:[4,6,18],look:muzzle,fov:30,time:1.4})
     me.aim(()=>me.ahead(90,8));s.send('ready')
     yield short?.7:1.05
   },

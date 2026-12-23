@@ -4,12 +4,20 @@
 import {Vector3, MathUtils} from 'three'
 import {cast} from '../combat/shapes.js'
 
-const {clamp,lerp,degToRad}=MathUtils,{sin,hypot,max,exp}=Math
+const {clamp,lerp,degToRad,radToDeg}=MathUtils,{sin,cos,tan,atan,hypot,min,max,exp}=Math
+export const WIDE=2.39                // the shape of the picture between the black bars
 const UP=new Vector3(0,1,0),FLOOR=.45,EASE={
   line:k=>k,
   soft:k=>k*k*(3-2*k),
   out:k=>1-(1-k)**3,
   in:k=>k*k*k
+}
+const TURNS=[.35,-.35,.7,-.7,1.1,-1.1,1.6,-1.6]
+const turned=([x,y,z],a)=>[x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a)]
+// The same shot seen in a mirror.
+export const flip=s=>{
+  const turn=v=>Array.isArray(v)?Array.isArray(v[0])?v.map(turn):[-v[0],v[1],v[2]]:v
+  return {...s,from:turn(s.from),look:turn(s.look),roll:Array.isArray(s.roll)?s.roll.map(r=>-r):-(s.roll??0)}
 }
 const pair=v=>Array.isArray(v?.[0])?v:[v,v],range=v=>Array.isArray(v)?v:[v,v]
 const wave=(t,k)=>.55*sin(t*(1.1+k*.37)+k*5)+.3*sin(t*(2.3+k*.53)+k*11)+.15*sin(t*(4.9+k*.71)+k*3)
@@ -37,10 +45,12 @@ export function lens({ground}){
   return {
     reset(m){match=m;shot=null},
     clear,good,
-    // Shots in order of preference. The first one with a clear view is taken.
-    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, back}
+    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, real}
+    // The first shot with a clear view is taken. If there is none, the first one goes round the actor.
+    // `fov` is the angle that the picture between the bars shows from top to bottom.
     cut(...shots){
-      const next=shots.flat().find(good)??shots.flat()[0]
+      const round=TURNS.map(a=>({...shots[0],from:pair(shots[0].from).map(p=>typeof p==='function'?p:turned(p,a))}))
+      const next=[...shots,...round].find(good)??shots[0]
       shot={time:3,ease:'soft',hand:.12,roll:0,lag:.12,...next};shot.frame=frameOf(shot.of);clock=0;fresh=true
       return shot
     },
@@ -58,7 +68,7 @@ export function lens({ground}){
       // A person holds this camera, a little.
       const reach=at.distanceTo(to)*degToRad(1)*shot.hand
       out.at=at.toArray();out.to=[to.x+wave(clock,1)*reach,to.y+wave(clock,2)*reach,to.z+wave(clock,3)*reach]
-      out.fov=lerp(f,g,k);out.roll=lerp(...range(shot.roll),k);out.cut=fresh;fresh=false
+      out.fov=radToDeg(2*atan(tan(degToRad(lerp(f,g,k))/2)/min(1,innerWidth/innerHeight/WIDE)));out.roll=lerp(...range(shot.roll),k);out.cut=fresh;fresh=false
       return out
     }
   }

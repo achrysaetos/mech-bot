@@ -13,15 +13,14 @@ export function* drop(s,me,{to,speed:[a,b],flare=false}){
     if(end)return
   }
 }
-// Slide along the way it faces from one speed to another, without a step.
-export function* glide(s,me,{speed:[a,b],time,yaw=me.drive.yaw,turn=0,until}){
-  const {drive}=me
-  for(let t=0;t<time;t+=TIMESTEP){
-    const k=t/time,v=a+(b-a)*k*k
+// Slide the way it faces without a step: `over` metres, from a speed to a standstill, or at that speed until `until()`.
+export function* glide(s,me,{speed,over,until,each}){
+  const {drive}=me,yaw=drive.yaw,time=over?1.5*over/speed:9
+  for(let t=0;t<time&&!until?.();t+=TIMESTEP){
+    const v=over?speed*(1-(t/time)**2):speed
     drive.vel.set(Math.sin(yaw)*v,0,Math.cos(yaw)*v)
-    drive.angular=turn*(1-k)
-    if(until?.())return
+    each?.(t/time)
     yield TIMESTEP
   }
-  drive.vel.set(0,0,0)
+  if(over)drive.vel.set(0,0,0)
 }

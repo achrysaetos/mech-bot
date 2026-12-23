@@ -32,8 +32,8 @@ try{
     const {match}=arena
     while(match.phase==='ready')match.step()
     for(let i=0;i<600;i++)arena.advance(1/120)
-    match.finish(match.battle.fighters[1],'pike',Infinity)
-    match.battle.blows.length=0
+    match.tally[1].last={by:0,time:match.battle.time}
+    match.count=()=>{delete match.count;match.finish(match.battle.fighters[1],'count',Infinity)}
     arena.advance(1/120)
   },{scene,you,foe,seed:Number(flags.seed??7),short:!!flags.short})
   const log=[],pictures=[]
@@ -44,7 +44,7 @@ try{
     if(now.name+now.stage!==stage){stage=now.name+now.stage;log.push(t.toFixed(2)+' '+now.name+' '+now.stage)}
     const due=stills?stills.some(s=>Math.abs(s-t)<.5/fps):t>=from&&(flags.film||t>=from+k*every-1e-6)
     if(!due)continue
-    await page.evaluate(()=>arena.paint())
+    await page.evaluate(k=>arena.paint(k),Number(flags.sharp??1))
     const file=frames+String(++k).padStart(4,'0')+'.jpg'
     await page.screenshot({path:file,quality:92,type:'jpeg',timeout:90000});pictures.push([file,t])
   }

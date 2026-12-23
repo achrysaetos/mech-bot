@@ -32,7 +32,7 @@ export function* finish(s){
     s.send('fatal',foe)
     s.pace(.25)
     s.cut(
-      {of:foe.facing(me),from:[[6.4,3.4,8.6],[5.2,3,7.6]],look:foe.heart.bind(foe,undefined),fov:[38,32],time:1,ease:'out',real:true,hand:.5,sees:[foe]},
+      {of:foe.facing(me),from:[[7.4,3.4,11],[6.4,3,10]],look:foe.heart.bind(foe,undefined),fov:[40,36],time:1,ease:'out',real:true,ride:true,hand:.5,sees:[foe]},
       {of:foe.facing(me),from:[[-6.4,3.4,8.6],[-5.2,3,7.6]],look:foe.heart.bind(foe,undefined),fov:[38,32],time:1,ease:'out',real:true,hand:.5}
     )
     me.aim(foe)
@@ -43,6 +43,7 @@ export function* finish(s){
     // From behind the loser, at the one who comes for it.
     const spot=post(s,me,foe,act.range)
     if(spot)me.place(spot)
+    me.ready()
     foe.fade()
     s.cut(
       {of:foe.facing(me),from:[[-4.6,2.4,-9.4],[-3.8,2.2,-8.6]],look:[[1.4,4.2,14],[1,4.6,14]],fov:[34,30],time:1.5,ease:'line',hand:.25,sees:[me]},
@@ -92,13 +93,13 @@ export function* victory(s){
   for(;;){
     const front=me.ground()
     s.cut(
-      {of:front,from:[[5.6,1.5,14.5],[3.2,2,13]],look:[[4.4,7.2,0],[3.9,7.6,0]],fov:[38,36],time:14,ease:'line',hand:.12,sees:[me]},
-      {of:front,from:[[-4.6,1.5,14.5],[-6.2,2,13]],look:[[4.4,7.2,0],[3.9,7.6,0]],fov:[38,36],time:14,ease:'line',hand:.12}
+      {of:front,from:[[-5.6,1.5,15.5],[-3.2,2,14]],look:[[-4.8,7.2,0],[-4.2,7.6,0]],fov:[38,36],time:14,ease:'line',hand:.12,sees:[me]},
+      {of:front,from:[[4.6,1.5,15.5],[6.2,2,14]],look:[[-4.8,7.2,0],[-4.2,7.6,0]],fov:[38,36],time:14,ease:'line',hand:.12}
     )
     yield 14
     s.cut(
-      {of:front,from:[[-9.5,5.6,9.4],[-11.5,6.6,5.4]],look:[[3,7.8,0],[1.6,7.8,2.4]],fov:[33,33],time:14,ease:'line',hand:.12,sees:[me]},
-      {of:front,from:[[9.5,3.6,10],[7.5,4,12]],look:[3.6,7.4,-2],fov:34,time:14,ease:'line',hand:.12}
+      {of:front,from:[[9.5,5.6,9.4],[11.5,6.6,5.4]],look:[[-3,7.8,1.5],[-1.6,7.8,3.4]],fov:[33,33],time:14,ease:'line',hand:.12,sees:[me]},
+      {of:front,from:[[-9.5,3.6,10],[-7.5,4,12]],look:[-3.6,7.4,-2],fov:34,time:14,ease:'line',hand:.12}
     )
     yield 14
   }

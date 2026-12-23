@@ -3,12 +3,12 @@
 import {Vector3, MathUtils} from 'three'
 import {wrap} from '../mech/drive.js'
 
-const {clamp}=MathUtils,{hypot,atan2,sin,cos}=Math
+const {clamp}=MathUtils,{hypot,atan2,sin,cos,min}=Math
 const KESTREL=13.4887
 
 export class Actor{
-  constructor({fighter,view,wake,body},match,fx){
-    Object.assign(this,{fighter,view,wake,body,match,fx,id:fighter.id,mech:fighter.mech,drive:fighter.drive,
+  constructor({fighter,view,wake,body},match,fx,emit){
+    Object.assign(this,{fighter,view,wake,body,match,fx,emit,id:fighter.id,mech:fighter.mech,drive:fighter.drive,
       size:fighter.mech.height/KESTREL,input:{},goal:null,trigger:null,events:[],shown:true})
     this.home={at:[this.drive.pos.x,this.drive.pos.z],yaw:this.drive.yaw}
   }
@@ -40,6 +40,14 @@ export class Actor{
   aim(target){this.sight=target}
   // A point ahead of it: so many metres away, so high.
   ahead(far,high,yaw=this.drive.yaw){return new Vector3(this.at.x+sin(yaw)*far,high,this.at.z+cos(yaw)*far)}
+  // For the last shot: cool, steady and loaded.
+  ready(){
+    const {fighter}=this
+    Object.assign(fighter,{heat:0,overheated:false,stun:0,slows:[]})
+    for(const w of Object.values(fighter.weapons))Object.assign(w,{phase:'ready',clock:0,left:0})
+  }
+  // Whether the guns of a slot still work.
+  armed(slot){return Object.values(this.fighter.weapons).some(w=>w.spec.slot===slot&&!w.disabled)}
   // Pull a trigger until its guns have started.
   pull(slot){this.pulled=slot;this.events.length=0}
   // The input of this tick.
@@ -50,7 +58,12 @@ export class Actor{
       if(d<goal.near)goal.done=true
       const turn=wrap((goal.done?goal.yaw??drive.yaw:atan2(dx,dz))-drive.yaw)
       input.steer=clamp(turn*3,-1,1)
-      if(!goal.done){input.forward=goal.pace*clamp(1.2-Math.abs(turn)*1.6,0,1);input.boost=goal.boost&&Math.abs(turn)<.5}
+      if(!goal.done){
+        // It stops thrusting in time, and walks the rest.
+        const {boost,walk,brake=19}=drive.mech.chassis,speed=drive.vel.length()
+        input.forward=goal.pace*clamp(1.2-Math.abs(turn)*1.6,0,1)
+        input.boost=goal.boost&&Math.abs(turn)<.5&&d>goal.near+min(speed,boost)**2/(2*brake)+walk*.8
+      }
     }
     if(this.pulled){
       input[this.pulled]=true
@@ -65,6 +78,10 @@ export class Actor{
     const i=this.events.findIndex(e=>e.type===type&&test(e))
     return i<0?null:this.events.splice(0,i+1).at(-1)
   }
+  // Which corner of the ground it starts from.
+  corner(ground){return ground.corners?.findIndex(c=>hypot(c.at[0]-this.home.at[0],c.at[1]-this.home.at[1])<1)}
+  // It comes to rest with its whole weight: dust, sound and a shake, as from a jump.
+  thud(){this.emit('land',{who:this.id,at:[this.at.x,0,this.at.z]})}
   // A flash, smoke or dust at a point. Kinds: see `burst` in src/arena/effects.js.
   burst(kind,at,options){this.fx.burst(kind,at,options)}
   // Beaten, but still on its feet: shots go on hitting it, and it falls when the scene says so.

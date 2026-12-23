@@ -18,24 +18,26 @@ const cool=clip({keys:[{t:0},
 
 export const stiletto={
   *entrance(s,me,{short}){
-    const {home}=me,far=short?26:44,corner=()=>({at:me.at.clone().set(home.at[0],0,home.at[1]),yaw:home.yaw,size:me.size})
+    const {home}=me,far=short?40:62,corner=()=>({at:me.at.clone().set(home.at[0],0,home.at[1]),yaw:home.yaw,size:me.size})
     me.place({at:[home.at[0]-Math.sin(home.yaw)*far,home.at[1]-Math.cos(home.yaw)*far],yaw:home.yaw})
-    me.input.boost=true;s.send('arrive')
-    // The camera lies on the floor where it will stop.
-    s.cut({of:corner,from:[[2.6,.6,15],[2.4,.7,14.4]],look:[[0,5,-30],[0,4.4,-4]],fov:[24,34],time:1.5,ease:'in',hand:.3,sees:[]})
+    s.send('arrive')
+    // The camera lies on the floor beside the place where it will stop.
+    const chest=()=>me.heart().setY(me.heart().y-1.6*me.size),slip=short?18:30
+    s.cut({of:corner,from:[[4.6,.6,15],[4.2,.7,14]],look:chest,fov:[17,42],time:1.6,ease:'in',hand:.3,sees:[]})
     s.text.black(0)
-    yield ()=>gone(me,home)<(short?17:21)
+    me.input.boost=true
+    yield* glide(s,me,{speed:48,until:()=>gone(me,home)<slip})
     me.input={};me.play(slide)
-    const sparks=()=>{
-      const foot=me.drive.locate('ankle.L',me.mech.joints['ankle.L'].at);foot.y=.2
-      me.burst('sparks',foot,{size:1.6,v:me.drive.vel.clone().multiplyScalar(.05).setY(.5)})
-      if(Math.random()<.4)me.burst('dust',foot,{size:1.1})
-    }
     let tick=0
-    yield* glide(s,me,{speed:[me.drive.vel.length(),0],time:short?1:1.25,until(){if(++tick%3===0)sparks();return gone(me,home)<.6}})
-    s.send('land')
-    yield .16
-    s.cut({of:corner,from:[[-6,1.4,8.2],[-5,3.6,7.8]],look:[[0,4.2,0],[0,8,0]],fov:[40,34],time:1.2,ease:'soft',hand:.2,sees:[me]},{of:corner,from:[6,1.4,8.2],look:[0,7,0],fov:38,time:1.2})
+    yield* glide(s,me,{speed:48,over:slip,each(){
+      if(++tick%3)return
+      const foot=me.drive.locate('ankle.L',me.mech.joints['ankle.L'].at).setY(.2)
+      me.burst('sparks',foot,{size:1.6,v:me.drive.vel.clone().multiplyScalar(.05).setY(.5)})
+      if(Math.random()<.5)me.burst('dust',foot,{size:1.1})
+    }})
+    me.thud();s.send('land')
+    yield .2
+    s.cut({of:corner,named:true,from:[[7.4,1.4,10.4],[6.4,3.6,9.8]],look:[[1.6,4.4,0],[1.5,8,0]],fov:[42,37],time:1.2,ease:'soft',hand:.2,sees:[me]})
     s.name()
     yield .3
     me.aim(()=>me.ahead(40,8));s.send('ready')

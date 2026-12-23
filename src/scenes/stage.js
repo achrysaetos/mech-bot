@@ -15,7 +15,7 @@ import {card} from './card.js'
 import {entrance} from './entrance.js'
 import {finish, victory} from './finish.js'
 
-const LONGEST=20                      // seconds after which a wait gives up, so that no scene can hang
+const LONGEST=6                       // seconds after which a wait gives up, so that no scene can hang
 const SCRIPTS={entrance,finish,victory}
 
 export function stage({eye,place,fx,ground}){
@@ -23,14 +23,15 @@ export function stage({eye,place,fx,ground}){
   const calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,cast=[],now=null
 
-  const send=(stage,actor=null,at=null)=>{
+  const emit=(type,detail)=>now.events.push({type,time:match.battle.time,...detail})
+  const send=(stage,actor=null)=>{
     now.stage=stage
-    now.events.push({type:'scene',scene:now.name,stage,who:actor?.id??null,at:(at??actor?.drive.pos??new Vector3()).toArray(),time:match.battle.time})
+    emit('scene',{scene:now.name,stage,who:actor?.id??null,at:(actor?.at??new Vector3()).toArray()})
   }
   // Begin a scene. `then` is called when it has ended or was skipped.
   function play(name,options={},then=null){
     stop()
-    const actors=cast.map(c=>new Actor(c,match,fx))
+    const actors=cast.map(c=>new Actor(c,match,fx,emit))
     now={name,stage:null,then,events:[],actors,pace:1,wait:0,until:null,waited:0,clock:0,age:0}
     now.script=SCRIPTS[name]({match,battle:match.battle,ground,place,fx,actors,camera,text,options,send,during,
       cut:camera.cut,pace(value){now.pace=value}})
