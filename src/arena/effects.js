@@ -406,7 +406,7 @@ export function effects({software,pipeline}){
   // --- drawing ---
   function face(camera){
     // Until the picture is drawn in passes, the camera has to see this layer itself.
-    if(!world.seeing.value)camera.layers.enable(AIR)
+    if(world.seeing&&!world.seeing.value)camera.layers.enable(AIR)
     streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
     streaks.begin();flares.begin()
     if(match)flight.face(match)
