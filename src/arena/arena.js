@@ -127,8 +127,9 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   // The end of a duel: the finishing blow, the rival's gun, and the winner behind the result.
   function close(){match.shown=true;scenes.play('finish',{},()=>scenes.play('victory'))}
-  function paint(){
-    const ratio=software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale
+  // `sharp` sets the pixels per CSS pixel, for pictures.
+  function paint(sharp){
+    const ratio=sharp||(software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale)
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
     const {camera}=eye
@@ -184,7 +185,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   const mode={switchOn,suspend,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
-    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},eye,get scenes(){return scenes},get scene(){return scenes?.state??null},skip:()=>scenes?.skip(),close,
+    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,get scenes(){return scenes},get scene(){return scenes?.state??null},skip:()=>scenes?.skip(),close,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
   if(new URLSearchParams(location.search).has('verify'))window.arena=mode
   return mode
