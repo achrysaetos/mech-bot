@@ -3,6 +3,7 @@
 // The model is seen from the front and drawn as in a mirror, so that the left arm is on the left.
 import {Matrix4, Quaternion, Vector3, MathUtils} from 'three'
 import {SIDES} from '../mech/works.js'
+import {survey} from '../damage/survey.js'
 
 const {min,max,abs,ceil,floor,round,hypot,sin,cos,atan2,exp,PI}=Math,{clamp,lerp}=MathUtils
 const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
@@ -21,7 +22,7 @@ const FALL=.85                                    // seconds that a plate takes 
 // ---- The model, seen from the front ----
 const models=new WeakMap()
 // Called while the mech is built, with the body that the arena shows. The drawing is made from its triangles.
-export const keep=(mech,{geometry,pieces})=>models.set(mech,{geometry,pieces})
+export const keep=(mech,base)=>models.set(mech,base)
 
 // The plate or the frame of one limb as a small picture: how far each spot is, which piece it is on and which way it faces.
 function look(geometry,index,pieces,scale,[x0,y1],w,h){
@@ -90,7 +91,7 @@ function cracks(w,h,solid,seed,size){
 
 // Every limb of a mech as two pictures, what covers it and what is in it, for `scale` pixels a metre.
 function draft(mech,scale){
-  const {geometry,pieces}=models.get(mech),index=geometry.index.array,{array:at}=geometry.attributes.position,rows={}
+  const base=models.get(mech),{geometry}=base,{pieces,plates}=survey(mech,base),index=geometry.index.array,{array:at}=geometry.attributes.position,rows={}
   const owner={};for(const z of Object.values(mech.zones))for(const p of z.parts)owner[p]=z.name
   for(const p of pieces){
     const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
@@ -99,7 +100,10 @@ function draft(mech,scale){
     if(long<SPECK||min(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])<.012)continue
     const joint=above(mech,mech.parts[p.part].joint),zone=owner[p.part]??'core',key=zone+'|'+joint
     const g=rows[key]??={zone,joint,lo:[1e9,1e9],hi:[-1e9,-1e9],near:0,mass:0,plate:[],frame:[]}
-    g[p.layer==='bone'?'frame':'plate'].push(p);g.near+=(lo[2]+hi[2])/2*long;g.mass+=long
+    if(p.layer!=='bone')g.plate.push(p)
+    // Not every limb has a frame of its own. Then the solid blocks, the rods and the seals under its plates are the frame.
+    if(p.layer==='bone'||!plates[p.plate]?.thin)g.frame.push(p)
+    g.near+=(lo[2]+hi[2])/2*long;g.mass+=long
     for(const c of [0,1]){g.lo[c]=min(g.lo[c],lo[c]);g.hi[c]=max(g.hi[c],hi[c])}
   }
   const fine=scale*FINE,front={}
@@ -163,8 +167,8 @@ const inside=({w,h,plate,frame},{rear},weak)=>paint(w,h,(k,d,i)=>{
   const cover=halo(plate?.solid??frame.solid,w,h,k)
   if(!cover&&!all)return
   const rim=plate&&shell>.5&&(plate.solid[k-1]<.5||plate.solid[k+1]<.5||plate.solid[k-w]<.5||plate.solid[k+w]<.5)
-  const drawn=max(frame?frame.line[k]*.62:0,rim?.55:0)
-  spot(d,i,edge,[0,1,2].map(c=>lerp(ink[c],foe[c],weak)),drawn,max(drawn,max(body*.8,(rear?.72:.2)*all,cover*.4)))
+  const drawn=max(frame?max(frame.line[k]*.66,frame.light[k]*frame.solid[k]*.2):0,rim?.55:0)
+  spot(d,i,edge,[0,1,2].map(c=>lerp(ink[c],foe[c],weak)),drawn,max(drawn,max(body*.86,(rear?.72:.2)*all,cover*.4)))
 })
 
 // ---- The signs of the machinery ----
@@ -184,8 +188,8 @@ const SIGNS={
   barrel(c,g,j,a,w){const [x,y]=w.bent??[0,0];arc(c,1,0,2*PI);arc(c,.42,0,2*PI,x*g*.62,-y*g*.62);if(g>.5){const t=atan2(-y,x);for(const u of [-.45,.45]){c.moveTo(cos(t+PI+u)*.6,sin(t+PI+u)*.6);c.lineTo(cos(t+PI+u*1.2)*1.35,sin(t+PI+u*1.2)*1.35)}}},
   // Three rounds in a rack that no longer lie straight.
   feed(c,g,j){for(let i=-1;i<2;i++){const t=(i===0?-1:i*.6)*(g*.75+j*.5),x=i===1?g*.5:0,y=i*.72;c.moveTo(x-cos(t)*.9,y-sin(t)*.9);c.lineTo(x+cos(t)*.9,y+sin(t)*.9)}},
-  // A ring of six blocks round the fire. They go out one by one.
-  reactor(c,g,j){const n=6-round(g*5);for(let i=0;i<n;i++)arc(c,1,i*PI/3-PI/2+.14,(i+1)*PI/3-PI/2-.14);arc(c,.42*(1-j*.7)*(1-.55*g),0,2*PI)},
+  // A ring of six blocks round the fire. One after the other breaks and only a stump of it is left.
+  reactor(c,g,j){const n=6-round(g*5);for(let i=0;i<6;i++){const at=(i+.5)*PI/3-PI/2,half=i<n?PI/6-.14:.07;arc(c,1,at-half,at+half)}arc(c,.42*(1-j*.7)*(1-.55*g),0,2*PI)},
   // Fins in a frame. One after the other breaks and hangs, and the frame opens at the foot.
   cooling(c,g){
     c.moveTo(g>.5?-.35:0,.95);c.lineTo(-1.1,.95);c.lineTo(-1.1,-.95);c.lineTo(1.1,-.95);c.lineTo(1.1,.95);c.lineTo(g>.5?.45:0,.95)

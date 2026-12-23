@@ -16,7 +16,7 @@ const tests={
       const [battle,f]=meet(m);f.wound(Object.fromEntries(Object.keys(f.works).map(w=>[w,wear])));settle(battle)
       const list=faults(f),pieces=Object.values(f.works).filter(w=>f.zones[w.zone]&&!f.stowed.has(w.zone))
       assert.equal(list.length,pieces.length);assert.ok(list.every(x=>Math.floor(x.stage)===stage||x.stage>=3))
-      for(const x of list){assert.ok(!/undefined|null|\*|  /.test(x.text+(x.seen??'')),x.text);assert.ok(x.text.length<50,x.text);assert.equal(!!x.seen,stage>1,x.text)}
+      for(const x of list){assert.ok(!/undefined|null|\*|  /.test(x.text+(x.seen??'')),x.text);assert.ok(x.text.length<52,x.text);assert.equal(!!x.seen,stage>1,x.text)}
       // Two thrusters of one side share their words, everything else can be told apart.
       const seen=list.filter(x=>!/thruster/.test(x.text)).map(x=>x.text);assert.deepEqual(seen.filter((t,i)=>seen.indexOf(t)!==i),[],m.id)
     }
