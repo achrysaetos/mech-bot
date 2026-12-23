@@ -159,7 +159,7 @@ export function hud({mechs,stills,actions}){
     stale=true
   }
   const who=id=>el('b',{'data-tone':match.mode==='brawl'?'':toneOf(match.battle.fighters[id])},full[id])
-  const felled=e=>e.by===null?[who(e.who),e.unarmed?' has no weapon left':' burned out in the ring']:[who(e.by),el('i.ar-by'),who(e.who)]
+  const felled=e=>e.by===null?[who(e.who),e.unarmed?' has no weapon left':e.buried?' was buried':e.ring?' burned out in the ring':' destroyed itself']:[who(e.by),el('i.ar-by'),who(e.who)]
   function event(e,next){
     dash.event(e)
     if(e.type==='phase'){

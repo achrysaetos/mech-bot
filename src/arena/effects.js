@@ -255,7 +255,7 @@ export function effects({software,pipeline,wind}){
       // A plain shot that meets a mech is drawn by its hit.
       if(e.struck!==null)return
       u.copy(n)
-      const wall=y>.25,steel=made==='steel',k=.45+1.5*s
+      const wall=y>.25,steel=made==='steel'||e.material==='glass',k=.45+1.5*s
       if(wall){
         // Pulverised concrete leaves the hole as a jet, then hangs in front of it.
         gas.add(JET,x-u.x*.2,y-u.y*.2,z-u.z*.2,0,0,0,{size:k*between(1.2,1.7),life:.7+.5*s,color:steel?PAINT:CONCRETE,opacity:steel?.4:.9,burn:0,way:[u.x,u.y+.12,u.z],drag:3})
@@ -346,11 +346,11 @@ export function effects({software,pipeline,wind}){
       spray(x,y,z,0,.2,0,26,9,.03,{wide:1})
     },
     crash(e){
-      const [x,,z]=e.at,wide=e.size||2
+      const [x,z]=e.from||[e.at[0],e.at[2]],wide=e.size||2
       if(!e.tower){skirt(x,z,5+min(8,e.count||1),wide*.4,5+wide,1+wide*.4,{color:CONCRETE,opacity:.7,life:3});shards(STONE,x,.3,z,0,.8,0,4+wide*2,6,.3);return}
       // A tower comes down: a wall of dust as high as a mech rolls out from the whole length of it.
       // `at` is its middle and `to` its top end.
-      const [i,j]=e.to||[x,z],dx=i-x,dz=j-z,long=hypot(dx,dz),fx=long?dx/long:1,fz=long?dz/long:0
+      const [i,j]=e.to,dx=i-x,dz=j-z,long=hypot(dx,dz),fx=long?dx/long:1,fz=long?dz/long:0
       for(let k=round(30*full);k>0;k--){
         const t=between(-1,1),side=random()<.5?-1:1,s=between(7,17),at=between(.6,2.4)
         gas.add(PUFF,x+dx*t-fz*side*at,between(.5,2.4),z+dz*t+fx*side*at,-fz*side*s+fx*between(-2,6),between(.5,3.5),fx*side*s+fz*between(-2,6),
