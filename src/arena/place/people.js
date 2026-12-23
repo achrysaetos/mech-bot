@@ -120,8 +120,9 @@ void main(){
   tone=side=vec4(0.);
   float cover=t>1.1?0.:1.;
   if(cover>0.){
-    vec3 p=eye+way*t;vec2 e=vec2(1.,-1.)*.003;
-    vec3 n=normalize(e.xyy*body(p+e.xyy).x+e.yyx*body(p+e.yyx).x+e.yxy*body(p+e.yxy).x+e.xxx*body(p+e.xxx).x);
+    vec3 p=eye+way*t,n=vec3(0.);
+    for(int i=0;i<4;i++){vec3 k=vec3(ivec3((i+3)>>1,i>>1,i)&1)*2.-1.;n+=k*body(p+k*.003).x;}
+    n=normalize(n);
     float shut=0.;for(int i=1;i<5;i++){float h=.028*float(i);shut+=(h-body(p+n*h).x)/float(i);}
     float open=clamp(1.-3.2*shut,.18,1.);
     int id=int(d.y+.5);

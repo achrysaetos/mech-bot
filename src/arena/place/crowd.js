@@ -76,7 +76,7 @@ export function crowd({bays,put,home}){
       vec3 coat=w<.3?vec3(.014,.016,.021):w<.48?vec3(.045,.046,.05):w<.6?vec3(.035,.055,.095):w<.71?vec3(.1,.085,.06):w<.79?vec3(.16,.16,.155):w<.86?vec3(.1,.024,.022):w<.93?vec3(.055,.062,.038):w<.965?vec3(.38,.37,.35):w<.985?vec3(.2,.125,.04):vec3(.25,.03,.027);
       float fan=smoothstep(.62,.86,abs(where.x)/r)*step(e.z,.42);
       coat=mix(coat,(where.x*home>0.?vec3(.02,.15,.16):vec3(.32,.075,.018))*(.45+.9*e.y),fan);
-      coat=mix(coat,e.y<.6?vec3(.03,.045,.08):e.y<.88?vec3(.07,.075,.075):vec3(.24,.19,.055),rainy*step(.45,e.x)*(1.-fan*.6));
+      coat=mix(coat,e.y<.6?vec3(.036,.045,.062):e.y<.88?vec3(.07,.075,.075):vec3(.24,.19,.055),rainy*step(.45,e.x)*(1.-fan*.6));
       vec3 skin=mix(vec3(.4,.23,.155),vec3(.085,.043,.028),e.w<.5?e.w*.7:e.w),dull=v>(pose<.5?1.06:1.46)?vec3(.075,.05,.036):e.x<.5?vec3(.03,.042,.07):vec3(.05,.046,.042);
       vec3 c=mix(mix(dull,coat,clamp(s.g,0.,1.)),skin,clamp(s.b,0.,1.))*s.r;
       // Light: the sky over the arena, the sun where the roof lets it in, the floodlights that miss the floor.
@@ -85,10 +85,10 @@ export function crowd({bays,put,home}){
       float sun=max(0.,dot(N,keyDir))*open;
       float deep=mix(.3,1.,smoothstep(.1,1.1,v))*(row<17.?1.:mix(1.,.62,(row-17.)/19.));
       vec3 light=(mix(groundColor*.6,skyColor,N.y*.4+.5)*(.6+.4*dot(N,-out_))+spill)*deep+(lamps*max(0.,dot(N,toward)+.12*(1.-length(toward)))+keyColor*sun)*mix(.35,1.,deep);
-      vec3 col3=c*light*.62;
+      vec3 col3=c*light;
       // Phones held up, and the flash of a camera now and then.
       vec2 hand=q-vec2(.1,pose<.5?1.0:pose>2.5?1.9:1.42);
-      float phone=step(e.x,phones)*(1.-smoothstep(.02,.05,length(hand*vec2(1.,.7))));
+      float rim=max(abs(hand.x)*1.9,abs(hand.y)),soft=max(.006,fwidth(id.y)*1.2),phone=step(e.x,phones)*(1.-smoothstep(.06-soft,.06+soft,rim));
       float tick=floor(time*9.+e.z*9.);float snap=step(.9992-.0009*clamp(hot,0.,1.),dice(n+tick*1.7).x)*(1.-smoothstep(.03,.12,length(hand)));
       col3+=phone*vec3(.8,1.1,1.5)*1.6+snap*vec3(22.);
       gl_FragColor=vec4(col3,smoothstep(.08,.5,s.a));
