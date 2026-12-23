@@ -3,7 +3,6 @@
 //   after   once the last round of a pull has gone, and before the next pull
 //   charge  from the trigger to the shot
 // `db` is how loud next to a 38 point rifle at 0. Interface: README.md
-import {} from './dsp.js'
 import {works, cannon, rail, bolt, launch, tube, climb} from './parts.js'
 import {kestrel} from './guns/kestrel.js'
 import {thunderhead} from './guns/thunderhead.js'

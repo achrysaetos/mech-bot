@@ -1,6 +1,5 @@
 // The arena itself: its machines, the weather, the crane, the crews, and the echo of the place. Interface: README.md
 import {RATE, white, pink, brown, tone, fall, ring, plate, fade, shape, gain, drive, filter, mix, low, high, band, stack, echo, loop, between, scatter, silence, dice, clip, level, tape, shelf} from './dsp.js'
-import {} from './parts.js'
 
 const {exp,sin,cos,PI,min,max,sqrt,round,floor}=Math,TAU=PI*2
 
@@ -111,7 +110,7 @@ export const PLACE={
   }},
   core:{db:-16,loops:true,make:rnd=>{
     const s=6,beat=t=>.4+.6*(.5-.5*cos(TAU*t*4/s))**2
-    return stack([[shape(bed(rnd,'air-fan',s,{rate:.5,piece:2}),beat),0,1],[shape(even(low(hum(rnd,'electric-mains',s,50,{rate:.5}),700)),t=>.4+.6*beat(t)),0,.5],[shape(tone(s,t=>40,[.5,1,.7,.5,.3,.2,.12]),beat),0,.5]],s)
+    return stack([[shape(bed(rnd,'air-fan',s,{rate:.5,piece:2}),beat),0,1],[shape(even(loop(low(hum(rnd,'electric-mains',s+.5,50,{rate:.5}),700),.5)),t=>.4+.6*beat(t)),0,.5],[shape(tone(s,t=>40,[.5,1,.7,.5,.3,.2,.12]),beat),0,.5]],s)
   }},
   screen:{db:-20,loops:true,make:rnd=>{const s=4;return stack([[high(hum(rnd,'electric-mains',s,50),80),0,1],[bed(rnd,'electric-weld',s,{rate:1.2,piece:1.2}),0,.12]],s)}},
   flag:{db:-18,loops:true,make:flag},

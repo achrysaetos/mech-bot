@@ -1,6 +1,5 @@
 // What happens at the other end: armour that is hit, ground that is hit, explosions, and parts that come off.
 import {white, brown, tone, fall, fade, shape, envelope, drive, low, high, band, stack, tape, loop, echo, blast, jet, between, scatter, clip, level, weave, count, filter} from './dsp.js'
-import {} from './parts.js'
 
 const {exp,sin,PI,abs,min,max,sqrt,floor,round}=Math
 
