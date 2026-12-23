@@ -206,7 +206,7 @@ vec4 floorMarks(vec2 p,float gap){
 }`,
   // The concrete of a working deck is dark, darkest where most of the fighting is.
   // Hatches lie at .35: concrete, but painted over darker still.
-  call:'floorMarks(p,past1.a*5.-1.);ground*=mix(.6,1.05,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(lies.r>.2?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
+  call:'floorMarks(p,past1.a*5.-1.);ground*=mix(.8,1.18,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(lies.r>.2?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
 }
 export function lift(k){
   // The plate, flush with the floor, on four legs. Its centre is the origin.

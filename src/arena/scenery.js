@@ -29,8 +29,7 @@ export function scenery(ground,{software=false}={}){
     past:{value:maps.past},lay:{value:maps.lay},span:{value:ground_.SPAN},unit:{value:1}}
   const steel=steelMaterial(u),o=new T.Object3D()
   // What never moves casts its shadow into the map that is drawn once.
-  // `melts` lets it dissolve where it stands between the eye and the mech of whoever plays.
-  const solid=(mesh,{still=true,shadow=true,into=root}={})=>{mesh.userData.still=still;mesh.userData.melts=mesh.material===steel;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh);return mesh}
+  const solid=(mesh,{still=true,shadow=true,into=root}={})=>{mesh.userData.still=still;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh);return mesh}
   const one=(geometry,at=[0,0,0],yaw=0,more)=>{const m=new T.Mesh(geometry,steel);m.position.set(...at);m.rotation.y=yaw;return solid(m,more)}
   // One mesh for each run of neighbours around the ring, so that what lies behind the camera is skipped.
   const around=(geometry,slots,run=4,more)=>{
