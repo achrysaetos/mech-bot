@@ -4,7 +4,7 @@ import numpy as np
 F=np.float32
 def shade(density,heat,thick,glow):
     """density,heat are [x,y,z] with the eye at +z. Returns [y,x] arrays, y down."""
-    d=np.maximum(density,0)*thick/density.shape[0]
+    d=np.maximum(density,0)*thick/density.shape[1]
     half=.5*d
     def through(axis,back):
         a=np.flip(d,axis) if back else d
@@ -21,6 +21,6 @@ def shade(density,heat,thick,glow):
     norm=1/np.maximum(alpha,1e-4)
     six=[(part*lit(through(ax,back))).sum(2)*norm for ax,back in ((0,True),(0,False),(1,True),(1,False),(2,True),(2,False))]
     fire=np.maximum(heat,0)
-    e=(see*glow*fire**3*np.minimum(1,4*fire)/density.shape[0]).sum(2)
+    e=(see*glow*fire**3*np.minimum(1,4*fire)/density.shape[1]).sum(2)
     turn=lambda a:np.flipud(a.T).astype(F)
     return [turn(a) for a in six],turn(alpha),turn(e)
