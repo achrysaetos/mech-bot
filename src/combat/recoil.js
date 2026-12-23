@@ -7,10 +7,11 @@ const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3),{min,max}=Math
 const FIRING=1.1                // seconds that a mech counts as firing after a shot
 const SLIDE=[.8,3.5]            // metres thrown back at the limit, and for each limit more
 const DAZE=[.35,.6,1.1]         // seconds of stumbling at the limit, for each limit more, and at most
+const HEAVY=.4,FADE=3.5         // a shot of this share of the limit leaves the body rocking for up to FADE seconds, and the next one adds to it
 const LOOSE=2.2                 // a mech off the ground or on its thrusters is pushed this much further
 
 export const recoil=battle=>{
-  for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,pending:null}
+  for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null}
   const at=f=>round(f.middle)
   function report(f){
     const {stand}=f.drive
@@ -44,6 +45,7 @@ export const recoil=battle=>{
         const r=f.recoil,{stand}=f.drive
         report(f)
         for(const key of ['asked','firing','left'])r[key]=max(0,r[key]-dt)
+        r.load=max(0,r.load-stand.standing*dt/FADE)
         // A stance that helps lets the clocks of the guns run faster.
         const faster=(w,name)=>{const k=f.given(name);if(k!==1&&w.clock)w.clock=max(1e-5,w.clock-dt*(1/k-1))}
         for(const w of Object.values(f.weapons)){
@@ -58,9 +60,12 @@ export const recoil=battle=>{
       r.firing=FIRING
       if(brace)r.asked=max(r.asked,brace)
       if(!impulse)return
-      const back=dir.clone().setY(0).normalize().negate(),share=stand.recoil(impulse,turned(back.clone(),-drive.yaw))
+      const back=dir.clone().setY(0).normalize().negate(),share=(impulse+r.load)/stand.limit
+      stand.recoil(impulse,turned(back.clone(),-drive.yaw))
+      if(impulse>HEAVY*stand.standing)r.load+=impulse
       const grounded=drive.altitude<=0&&drive.boost<.3,thrown=grounded&&share>1?SLIDE[0]+SLIDE[1]*(share-1):0
       if(thrown){
+        r.load=0
         r.left=min(DAZE[2],DAZE[0]+DAZE[1]*(share-1))
         stand.fall()
         if(drive.stagger)drive.stagger({x:back.x,z:back.z,power:share})

@@ -1,7 +1,7 @@
 import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
-import {climate} from './worn.js'
 import {dress} from './support.js'
+import {climate} from './worn.js'
 
 const UP=new Vector3(0,1,0)
 const built=new Map()
@@ -25,8 +25,8 @@ export class MechView{
       this.model=root;this.root.add(root);this.stats=stats
       this.nodes=this.names.map(n=>root.getObjectByName(n))
       this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]
-      for(const m of this.materials)m.userData.weather=climate(mech)
       this.equip()
+      for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
     const {geometry,stats,centres}=light(mech,detail)
