@@ -1,7 +1,7 @@
 // The screen of the break between two rounds: the three jobs, the chief's line, and what the rival's
 // crew is doing. It stays at the left and the lower edge, because the picture behind it shows the work.
 import {look, el, key, ticks} from '../ui/look.js'
-import {BREAK, gone, gunsOf} from './crew.js'
+import {BREAK, gone, gunsOf, returns} from './crew.js'
 import {chief} from './chief.js'
 import {partName, plain} from './names.js'
 import {SYSTEMS} from '../combat/support.js'
@@ -12,12 +12,13 @@ const css=`
 #crew[hidden]{display:none}
 #crew button{pointer-events:auto}
 #crew :is(.mine,.theirs){background:var(--shade)}
-#crew .mine{box-sizing:border-box;width:calc(356px + var(--left));align-self:stretch;display:flex;flex-direction:column;padding:var(--top) 24px var(--foot) var(--left)}
+#crew .mine{box-sizing:border-box;width:calc(356px + var(--left));align-self:stretch;display:flex;flex-direction:column;max-height:100dvh;padding:var(--top) 24px var(--foot) var(--left)}
 #crew .theirs{box-sizing:border-box;width:calc(284px + var(--right));padding:18px var(--right) var(--foot) 24px}
 #crew .count .t96{margin-bottom:10px}
 #crew .says{margin:22px 0 auto;text-wrap:pretty}
 #crew .says p+p{margin-top:2px}
 #crew .head{display:flex;justify-content:space-between;align-items:baseline;margin-top:22px;padding-bottom:8px;border-bottom:1px solid var(--ink3)}
+#crew .jobs{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;pointer-events:auto}
 #crew .job{width:100%;padding:10px 0;border-bottom:1px solid var(--ink3)}
 #crew .job>div{display:flex;align-items:baseline;gap:0 10px}
 #crew .job .key{margin-right:0}
@@ -35,18 +36,22 @@ const css=`
 #crew .bar b{position:absolute;inset:0 auto 0 0;background:var(--ink)}
 #crew .bar b.gain{background:var(--you)}
 #crew .foe-bar b{background:var(--foe)}
+#crew .box .dim{white-space:nowrap}
 #crew .box{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:2px}
 #crew .ticks i.gain{background:var(--you)}
-#crew .act{padding-top:14px;min-height:64px}
+#crew .act{flex:none;padding-top:14px;min-height:64px}
 #crew .act button{color:var(--you)}
 #crew .act button:disabled{color:var(--ink2);cursor:default}
 #crew .you-bar b{background:var(--you)}
 #crew .task{padding-top:12px}
 #crew .across{margin-top:10px}
 #crew.watching .mine{width:calc(304px + var(--left));align-self:flex-end;padding-top:18px}
-#crew.watching :is(.says,.jobs,.act,.head),#crew:not(.watching) .own{display:none}
-.crew-break #arenaHud>:is(.ar-top,.ar-table,.ar-feed,.ar-tags,.ar-lock,.ar-stage,.ar-detail,.ar-logo,.ar-shade),.crew-break #arenaPad,body:has(>#arenaHud.ar-clean)>#crew{display:none!important}
-@media(max-width:760px){
+#crew.watching :is(.count,.says,.jobs,.act,.head),#crew:not(.watching) .own{display:none}
+/* Hidden, but still laid out: the display measures itself during the break too. Who only watches keeps the clock. */
+.crew-break #arenaHud>:is(#arenaDash,.ar-table,.ar-feed,.ar-tags,.ar-stage),body:has(>#arenaHud:is(.ar-clean,.ar-resting))>#crew{visibility:hidden!important}
+body:has(>#crew.watching) .dk-top{visibility:visible}
+.crew-break #arenaPad{display:none!important}
+@media(max-width:760px) and (orientation:portrait){
   #crew{--edge:16px;--foot:max(14px,env(safe-area-inset-bottom));flex-direction:column-reverse;justify-content:flex-start;align-items:stretch}
   #crew .mine{width:auto;align-self:auto;padding:10px var(--right) var(--foot) var(--left)}
   #crew .theirs{width:auto;padding:12px var(--right) 0 var(--left)}
@@ -62,16 +67,38 @@ const css=`
   #crew .head{margin-top:10px;padding-bottom:6px}
   #crew.watching .mine{width:auto;align-self:auto}
 }
-@media(max-height:560px) and (min-width:761px){
-  #crew{--top:12px;--foot:12px}
+@media(max-height:719px) and (orientation:landscape){
+  #crew{--top:14px;--foot:14px}
   #crew .count{display:grid;grid-template-columns:auto 1fr;gap:0 12px}
   #crew .count .t96{grid-area:1/1/3/2;margin:0;font-size:54px}
-  #crew .says{margin-top:4px}
+  #crew .count :is(.t20,.dim){align-self:start}
+  #crew .count .t20{align-self:end}
+  #crew .says{margin-top:14px}
+}
+/* A phone held sideways, or a small one held upright. */
+@media(max-height:560px) and (orientation:landscape),(max-height:640px) and (orientation:portrait){
+  #crew{--top:max(10px,env(safe-area-inset-top));--foot:max(10px,env(safe-area-inset-bottom))}
+  #crew .says{margin-top:6px}
   #crew .says p:first-child{display:none}
   #crew .says .t20{font-size:16px}
   #crew .head{margin-top:6px;padding-bottom:4px}
   #crew .job{padding:5px 0}
+  #crew .job .more{padding-top:0}
+  #crew .none .more{display:none}
+  #crew .bar{margin:5px 0 3px}
   #crew .act{padding-top:6px;min-height:0}
+}
+@media(max-height:560px) and (orientation:landscape){
+  #crew{--edge:20px}
+  #crew .mine{width:calc(330px + var(--left));padding-right:18px}
+  #crew .theirs{width:calc(230px + var(--right));padding:10px var(--right) var(--foot) 18px}
+}
+@media(max-height:400px) and (orientation:landscape){
+  #crew .count .dim:last-child,#crew .head{display:none}
+  #crew .count{align-items:center}
+  #crew .count .t20{grid-row:1/3;align-self:center}
+  #crew .says{margin-bottom:8px}
+  #crew .job:first-child{border-top:1px solid var(--ink3)}
 }
 @media(pointer:coarse){#crew .key{display:none}#crew .job .more{padding-left:0}#crew .turn i{padding:8px 14px}}`
 
@@ -86,7 +113,10 @@ const bar=(now,gain=0)=>el('span.bar',{},el('b.gain',{style:`width:${Math.round(
 const part=(f,j)=>partName(f.mech,j.zone).toLowerCase()
 const WORDS={
   patch:{order:(f,j)=>'Patch the '+part(f,j),doing:(f,j)=>'patching the '+part(f,j),done:(f,j)=>`The ${part(f,j)} ${is(part(f,j))} back in shape.`},
-  rearm:{order:()=>'Load the support systems',doing:()=>'loading the support systems',done:()=>'The support systems are full again.'},
+  rearm:{order:()=>'Load the support systems',doing:()=>'loading the support systems',done:f=>{
+    const full=f.support.filter(s=>!s.lost).map(s=>system(s.id))
+    return full.length===f.support.length?'The support systems are full again.':`The ${list(full)} ${is(list(full))} full again.`
+  }},
   refit:{order:(f,j)=>'Fit the '+system(j.take),doing:(f,j)=>'fitting the '+system(j.take),done:(f,j)=>`The ${system(j.take)} ${is(system(j.take))} on.`}
 }
 const word=(f,job,form)=>WORDS[job.kind][form](f,job)
@@ -94,12 +124,12 @@ const word=(f,job,form)=>WORDS[job.kind][form](f,job)
 // The three rows. `why` says why there is nothing to do, and `show` what a job changes.
 const KINDS=[
   {kind:'patch',name:'Patch',label:(j,f)=>partName(f.mech,j.zone),
-    why:()=>`Every part has more than ${BREAK.broken*100}% of its armour.`,
+    why:f=>`Nothing that a crew can weld is below ${BREAK.broken*100}%.${f.health<BREAK.broken?' The core cannot be patched.':''}`,
     show(f,{zone}){
-      const z=f.zones[zone],off=gone(f,zone),name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
-      const back=[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]
+      const z=f.zones[zone],off=gone(f,zone),back=returns(f,zone),name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
+      const gains=[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]
       const now=off?0:z.hp/z.max,armour=BREAK.share*100+'% of its armour'
-      return [bar(now,BREAK.share-now),el('p',{},off?`Comes back with ${list([...back,armour])}.`:`Goes from ${percent(z)}% to ${armour}.`)]
+      return [bar(now,BREAK.share-now),el('p',{},off?`Comes back with ${list([...gains,armour])}.`:`Goes from ${percent(z)}% to ${armour}${back?`, with ${list(gains)} back in its hand`:''}.`)]
     }},
   {kind:'rearm',name:'Re-arm',label:()=>'Support systems',
     why:f=>f.support.length?'What is left of your support systems is full.':'This mech carries no support systems.',
@@ -114,7 +144,7 @@ const KINDS=[
 ]
 
 export function breakroom({root,eye}){
-  let match=null,me=null,foe=null,open=false,live=false,across=false,rows=[],at=0,drawn='',said=[]
+  let match=null,me=null,foe=null,open=false,live=false,across=false,turned=false,rows=[],at=0,drawn='',said=[]
   const title=el('p.t20.caps.dim'),count=el('p.t96.caps'),score=el('p.dim'),words=el('p.t20'),core=el('span.dim'),jobs=el('div.jobs',{role:'radiogroup',ariaLabel:'Jobs for your crew'})
   const task=el('p.task.t20'),done=el('b'),progress=el('span.bar.you-bar',{},done)
   const go=el('button.t20.caps',{type:'button',onclick:()=>act()}),note=el('p.dim')
@@ -130,7 +160,7 @@ export function breakroom({root,eye}){
     const name=el('h2.t20.caps.'+tone),health=el('span.dim'),text=el('p'),fill=el('b'),lane=el('span.bar.'+tone+'-bar',{},fill)
     return {node:el(tone==='you'?'div.own':'div',{},el('div.box',{},name,health),text,lane),set(f,c){
       const whose=tone==='foe'&&match.player>=0?'Their':'The'
-      say(name,f.name);say(health,`Core ${Math.round(f.health*100)}%`)
+      say(name,f.name+(match.player<0&&foe.name===match.battle.fighters[0].name?' '+'AB'[f.id]:''));say(health,`Core ${Math.round(f.health*100)}%`)
       say(text,c.phase==='done'?c.job?word(f,c.job,'done'):`${whose} crew leaves it as it is.`
         :c.phase==='works'?`${whose} crew is ${word(f,c.job,'doing')}.`
         :c.phase==='picks'?`${whose} crew is choosing.`:`${whose} crew chooses second.`)
@@ -155,7 +185,11 @@ export function breakroom({root,eye}){
     if(c.phase==='picks'&&job())match.choose(me.id,job().id)
     else if(c.phase==='works'||c.phase==='done')match.crew.hurry(me.id)
   }
-  function turn(){across=!across;eye.follow(across?foe.id:null)}
+  // Those who only watch look from one corner to the other.
+  function turn(to=!across){
+    across=to;turned=true;eye.follow(across?foe.id:me?null:0)
+    side.setAttribute('aria-pressed',across);say(side.lastChild,across?'Look back':'Look across')
+  }
 
   function draw(){
     const {chief:best,phase}=mine()
@@ -179,7 +213,7 @@ export function breakroom({root,eye}){
     :c.phase==='picks'?`Your chief decides in ${Math.max(0,Math.ceil(match.crew.deadline(c)-match.crew.time))} seconds.`
     :c.ready?match.crew.settled?'':'The round starts when both crews are done.':''
   function start(){
-    open=true;across=false;drawn='';document.body.classList.add('crew-break')
+    open=true;turned=false;drawn='';document.body.classList.add('crew-break')
     if(!me)return
     const c=mine()
     rows=KINDS.map(k=>({...k,jobs:c.jobs.filter(j=>j.kind===k.kind),option:0}))
@@ -193,10 +227,10 @@ export function breakroom({root,eye}){
     say(score,fact.kind==='totals'?'':`Round ${match.round-1}: you dealt ${lost(foe.id)} and took ${lost(me.id)}.`)
   }
   function stop(){
-    if(across)turn()
+    if(turned){turn(false);eye.follow(null)}
     open=false;node.hidden=true;document.body.classList.remove('crew-break')
   }
-  const KEYS={Digit1:()=>pick(0),Digit2:()=>pick(1),Digit3:()=>pick(2),ArrowUp:()=>move(-1),ArrowDown:()=>move(1),ArrowLeft:()=>flip(-1),ArrowRight:()=>flip(1),Enter:act,NumpadEnter:act,Tab:turn}
+  const KEYS={Digit1:()=>pick(0),Digit2:()=>pick(1),Digit3:()=>pick(2),ArrowUp:()=>move(-1),ArrowDown:()=>move(1),ArrowLeft:()=>flip(-1),ArrowRight:()=>flip(1),Enter:act,NumpadEnter:act,Tab:()=>turn()}
   addEventListener('keydown',e=>{
     if(!open||!live||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return
     const does=me||e.code==='Tab'?KEYS[e.code]:null
@@ -234,8 +268,6 @@ export function breakroom({root,eye}){
         say(task,c.phase==='works'?`Your crew is ${word(me,c.job,'doing')}.`:c.job?word(me,c.job,'done'):'Your mech goes on as it is.')
         done.style.width=(c.job?crew.progress(c):0)*100+'%'
       }
-      side.setAttribute('aria-pressed',across)
-      say(side.lastChild,across?'Look back':'Look across')
     }
   }
 }

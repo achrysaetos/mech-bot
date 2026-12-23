@@ -21,6 +21,7 @@ export function player({canvas,pause}){
   let match=null,me=null,sight=null,enabled=false,ticks=0,mouse=0,guard=true,zoom=1,arrow=0,slot='primary'
   // How the person points: a captured mouse, a free cursor or a finger.
   let mode='cursor',refused=false,cursor=[0,0],aspect=1
+  let round=0,again=false
 
   const playing=()=>enabled&&!!me?.alive&&PLAY.has(match.phase)&&!document.body.classList.contains('scene')
   const captured=()=>document.pointerLockElement===canvas
@@ -29,9 +30,16 @@ export function player({canvas,pause}){
     const on=playing()
     buttons.show(on&&mode==='touch')
     canvas.style.cursor=on&&mode!=='touch'?'none':''
-    if(on)return
+    if(on){if(again){again=false;capture()}return}
     release()
-    if(captured())document.exitPointerLock()
+    // A break needs the mouse for its buttons. The next round takes it back, which a page may do if it let go itself.
+    if(captured()){again=match.phase==='break';document.exitPointerLock()}
+  }
+  // At the start of each round it looks from its corner at the nearest enemy.
+  function face(){
+    round=match.round
+    sight=new Sight(match.battle,me,rig(me.mech,innerWidth/innerHeight))
+    sight.take(sight.foes.sort((a,b)=>a.drive.pos.distanceTo(me.drive.pos)-b.drive.pos.distanceTo(me.drive.pos))[0],true)
   }
   const down=code=>keys.has(code)||(taps.get(code)??0)>ticks||code.startsWith('Mouse')&&(mouse&+code.slice(5))>0||buttons.has(code)
   // The gun that the aim is worked out for: the strongest one on the trigger that was pulled last.
@@ -43,6 +51,7 @@ export function player({canvas,pause}){
 
   function input(){
     ticks++;show()
+    if(me&&match.round!==round)face()
     if(!playing())return {}
     const {stick}=buttons,pull={}
     for(const s in TRIGGERS){pull[s]=TRIGGERS[s].some(down);if(pull[s])slot=s}
@@ -167,9 +176,8 @@ export function player({canvas,pause}){
     // The camera says how wide the picture is and how broad the mech, which decides where the eye goes.
     frame(ratio,wide){aspect=ratio;if(sight)sight.rig=rig(me.mech,ratio,wide)},
     reset(m){
-      match=m;me=m.battle.fighters[m.player]??null;ticks=0;lastArrow=-99;zoom=1;guard=true;slot='primary';release()
-      sight=me&&new Sight(m.battle,me,rig(me.mech,innerWidth/innerHeight))
-      if(me){sight.take(sight.foes.sort((a,b)=>a.drive.pos.distanceTo(me.drive.pos)-b.drive.pos.distanceTo(me.drive.pos))[0],true);buttons.build(me)}
+      match=m;me=m.battle.fighters[m.player]??null;ticks=0;lastArrow=-99;zoom=1;guard=true;slot='primary';again=false;release()
+      if(me){face();buttons.build(me)}else sight=null
       if(matchMedia('(pointer:coarse)').matches)mode='touch'
       show()
     },

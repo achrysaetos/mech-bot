@@ -21,10 +21,23 @@ try{
   assert.ok(lost>0,'the arm lies on the floor')
   await run(2);await snap('lost')
   assert.equal(await until('bell',1),'bell');await run(.5);await snap('bell')
+  // The mouse is free for the buttons of the break, and the next round takes it back.
+  const held=()=>page.evaluate(()=>document.pointerLockElement!==null)
+  await page.evaluate(()=>arena.suspend(false));await page.mouse.click(640,300);await page.waitForFunction(()=>document.pointerLockElement);await page.evaluate(()=>arena.suspend(true))
+  await page.evaluate(()=>arena.hands.sight.turn(2.5,.3))
   const mine=()=>page.evaluate(()=>{const {phase,job,ready}=arena.match.crew.corners[0];return [phase,job?.id??null,ready]})
   const press=async code=>{await page.evaluate(()=>arena.suspend(false));await page.keyboard.press(code);await page.evaluate(()=>arena.suspend(true))}
   assert.equal(await until('break',2),'break');await run(1);await snap('break')
   // The player is hurt more, so the rival's crew chooses first.
+  assert.equal(await held(),false)
+  // Every line is on the screen, in low windows and on phones too. The pause sign has the picture to itself.
+  const shown=()=>page.evaluate(()=>[...document.querySelectorAll('#crew :is(.mine,.theirs,.act)>*,#crew .job,#arenaDash>*')].filter(e=>e.checkVisibility({visibilityProperty:true})).map(e=>{const {top,left,right,bottom}=e.getBoundingClientRect();return [e.className||e.tagName,top>=-.5&&left>=-.5&&bottom<=innerHeight+.5&&right<=innerWidth+.5]}))
+  for(const [width,height] of [[1024,600],[844,390],[375,667],[1280,720]]){
+    await page.setViewportSize({width,height});const lines=await shown()
+    assert.ok(lines.length>8&&!lines.some(([name])=>/^dk-/.test(name)));assert.deepEqual(lines.filter(([,fits])=>!fits),[],width+' x '+height)
+  }
+  await page.evaluate(()=>arena.suspend(false));await page.waitForFunction(()=>!document.querySelector('#arenaHud.ar-halted'))
+  await page.keyboard.press('KeyP');assert.deepEqual(await shown(),[]);await page.keyboard.press('KeyP');assert.ok((await shown()).length);await page.evaluate(()=>arena.suspend(true))
   assert.deepEqual(await mine(),['waits',null,false]);await press('Enter');assert.deepEqual((await mine())[1],null)
   await run(2.5);await press('Digit3');await snap('refit');await press('Digit2');await snap('rearm')
   await press('Digit1');await press('ArrowRight');await press('ArrowLeft');await snap('choose')
@@ -32,9 +45,18 @@ try{
   await run(1);await press('Tab');await run(1);await snap('across');await press('Tab')
   await run(5);await snap('patched');await press('Enter');assert.deepEqual(await mine(),['done','patch:armR',true])
   assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR;return [body.pieces.length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
-  assert.equal(await until('fight',2),'fight');await run(1);await snap('round2')
+  assert.equal(await until('fight',2),'fight');await run(.1)
+  assert.ok(await page.evaluate(()=>{const {match,hands:{sight}}=arena;return sight.lock===1&&sight.off(match.battle.fighters[1].centre)<.2}),'the player looks at the rival again')
+  await page.waitForFunction(()=>document.pointerLockElement,null,{timeout:5000})
+  await run(1);await snap('round2')
   assert.equal(await until('fight',3)==='fight'||await page.evaluate(()=>arena.match.phase==='over'),true)
   await run(1);await snap('round3')
+  // Two computer pilots: the clock stays, and Tab goes from one corner to the other.
+  await page.evaluate(()=>arena.start({entries:[{id:'kestrel',pilot:{skill:.3}},{id:'kestrel',pilot:{skill:.3}}],seed:4,rules:{}}));await page.evaluate(()=>arena.suspend(true))
+  await page.evaluate(()=>{const {match}=arena;while(match.phase!=='break'&&match.phase!=='over'){for(const f of match.battle.fighters)f.zones.core.hp=f.zones.core.max;arena.advance(1/30)}});await run(1)
+  assert.deepEqual(await page.evaluate(()=>[arena.match.phase,document.querySelector('.dk-top').checkVisibility({visibilityProperty:true}),...[...document.querySelectorAll('#crew h2')].filter(e=>e.checkVisibility()).map(e=>e.textContent)]),['break',true,'Kestrel 07 A','Kestrel 07 B'])
+  const seen=[];for(let i=0;i<2;i++){await press('Tab');await run(.2);seen.push(await page.evaluate(()=>[arena.eye.watch,document.querySelector('#crew .across').textContent]))}
+  assert.deepEqual(seen,[[1,'TabLook back'],[0,'TabLook across']]);await snap('watch')
   assert.deepEqual(errors,[])
   console.log('Rounds, bell and break in the page checked')
 }finally{await browser.close()}

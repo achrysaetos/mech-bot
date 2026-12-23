@@ -20,7 +20,7 @@ import {prizeOf} from './prize.js'
 export const RULES={
   countdown:3,
   limit:{duel:180,teams:150,brawl:180},     // length of a fight that has one round
-  rounds:{duel:[60,60,Infinity]},           // length of each round
+  rounds:{duel:[60,60,Infinity]},           // length of each round. Only a duel can have more than one
   bell:2.5,
   patience:80,         // seconds that a round without a clock may last before the ring gets a clock of `warning`
   warning:10,
@@ -49,7 +49,7 @@ export class Match{
     order.forEach((who,k)=>place[who]=places[k])
     const mechs=outfit(entries)
     this.corners=place
-    this.lengths=this.rules.rounds[mode]??[this.rules.limit[mode]]
+    this.lengths=mode==='duel'&&this.rules.rounds.duel||[this.rules.limit[mode]]
     this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids},toughness:this.rules.toughness[mode],
       fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
@@ -57,7 +57,9 @@ export class Match{
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined
     this.round=1;this.fought=0;this.crew=null;this.prize=null;this.ledger=new Ledger(this.battle)
     this.tally=this.battle.fighters.map(()=>({dealt:0,downs:0,fired:0,landed:0,downAt:null,place:null,last:null,unarmed:0}))
-    this.fallen=[];this.landed=new Set()
+    this.fallen=[];this.landed=new Set();this.salvos=new Map()
+    // The gun that each mech was built with, also while it lies in a rack or the other mech holds it.
+    this.own=this.battle.fighters.map(f=>f.hand?.gun??null)
   }
   get player(){return this.pilots.indexOf(null)}
   // Still standing first, by remaining core. Then the others, last to fall first.
@@ -95,7 +97,7 @@ export class Match{
     if(battle.ended&&(live||late)){
       this.winner=this.events.find(e=>e.type==='end')?.team??null
       this.standings.forEach((id,i)=>this.tally[id].place=i+1)
-      if(this.mode==='duel'&&this.winner!==null)this.prize=prizeOf(battle.fighters.find(f=>f.team!==this.winner))
+      if(this.mode==='duel'&&this.winner!==null){const loser=battle.fighters.find(f=>f.team!==this.winner);this.prize=prizeOf(loser,this.own[loser.id])}
       this.hold('over')
     }else if(this.phase==='over')this.clock+=dt
     else this.tick(dt)
@@ -163,12 +165,17 @@ export class Match{
   record(e){
     const {tally}=this,by=tally[e.by],own=e.by===e.who
     this.ledger.record(e)
-    if(e.type==='fire'||e.type==='swing'){tally[e.who].fired++;return}
+    if(e.type==='fire'||e.type==='swing'){
+      tally[e.who].fired++
+      // A load of pellets is one shot.
+      for(const id of e.shots??[])this.salvos.set(id,e.shot)
+      return
+    }
     if(e.type==='hit'){
       if(own)return
       by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
       // A pool that burns was not aimed.
-      const key=e.shot??e.by+e.weapon+e.time
+      const key=this.salvos.get(e.shot)??e.shot??e.by+e.weapon+e.time
       if(e.field===undefined&&!this.landed.has(key)){this.landed.add(key);by.landed++}
     }else if(e.type==='down'){
       const mine=tally[e.who],{last}=mine
