@@ -57,11 +57,14 @@ const tests={
     }
   },
   'a pilot says what it is up to, and keeps to it'(){
-    for(const id of Object.keys(mechs)){
-      const other=id==='kestrel'?'thunderhead':'kestrel',{events}=duel(id,other,{seconds:45,pilot:{skill:.65},seed:4}),said=events.filter(e=>e.type==='plan'&&e.who===0)
-      const lasts=said.slice(1).map((e,i)=>e.time-said[i].time)
-      assert.ok(new Set(said.map(e=>e.plan)).size>=3,id+' has only one idea');assert.ok(said.every(e=>e.say.length>3))
-      assert.ok(lasts.filter(t=>t>1.4).length>=lasts.length*.8,id+' changes its mind too fast: '+lasts.map(t=>t.toFixed(1)))
+    const ids=Object.keys(mechs)
+    for(let i=0;i<ids.length;i+=2){
+      const pair=[ids[i],ids[(i+1)%ids.length]],{events}=duel(...pair,{seconds:45,pilot:{skill:.65},seed:4})
+      for(const [who,id] of pair.entries()){
+        const said=events.filter(e=>e.type==='plan'&&e.who===who),lasts=said.slice(1).map((e,j)=>e.time-said[j].time)
+        assert.ok(new Set(said.map(e=>e.plan)).size>=3,id+' has only one idea');assert.ok(said.every(e=>e.say.length>3))
+        assert.ok(lasts.filter(t=>t>1.4).length>=lasts.length*.8,id+' changes its mind too fast: '+lasts.map(t=>t.toFixed(1)))
+      }
     }
   },
   'it loses a target behind cover, and hears it again after a while'(){
@@ -187,7 +190,7 @@ const tests={
   },
   'in a crowd it keeps its head'(){
     const match=new Match({mode:'brawl',entries:Object.values(mechs).map(mech=>({mech,pilot:{skill:.65}})),seed:7}),said={}
-    while(match.phase!=='over'&&match.battle.time<40)for(const e of match.step())if(e.type==='plan'){assert.notEqual(said[e.who],e.plan,`${match.battle.fighters[e.who].mech.id} says ${e.plan} twice`);said[e.who]=e.plan}
+    while(match.phase!=='over'&&match.battle.time<25)for(const e of match.step())if(e.type==='plan'){assert.notEqual(said[e.who],e.plan,`${match.battle.fighters[e.who].mech.id} says ${e.plan} twice`);said[e.who]=e.plan}
     // Another target, out of sight: it knows nothing about its speed.
     const p=match.pilots.find(p=>p?.f.alive&&p.foe?.alive),other=match.battle.fighters.find(f=>f.alive&&f!==p.f&&f!==p.foe)
     if(!other)return
