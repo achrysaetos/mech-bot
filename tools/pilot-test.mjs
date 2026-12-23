@@ -22,10 +22,10 @@ import {BEND} from '../src/combat/wear.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),racked=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
-const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each}={})=>{
+const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each,until}={})=>{
   const match=new Match({entries:[{mech:mechs[a],pilot:{skill}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
   before?.(match)
-  while(match.phase!=='over'&&match.battle.time<seconds){events.push(...match.step());each?.(match)}
+  while(match.phase!=='over'&&match.battle.time<seconds&&!until?.(match)){events.push(...match.step());each?.(match)}
   return {match,events,me:match.pilots[0]}
 }
 // Any moment that a fight could bring.
@@ -91,11 +91,13 @@ const tests={
   'it fetches the gun from a rack and uses it'(){
     for(const id of ['kestrel','broadside']){
       if(!mechs[id].hand)continue
+      // The racks stand on the floor after 18 seconds. How soon it gets there hangs on what it is busy with.
       const used=[1,2,3,4].filter(seed=>{
-        const {events}=duel(id,'longreach',{seconds:32,ground:open,seed}),took=events.find(e=>e.type==='swap'&&e.who===0&&e.stage==='ready')
-        return took&&events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time)
+        let took=null,shot=false
+        duel(id,'longreach',{seconds:50,ground:open,seed,until:()=>shot,each:({battle})=>{for(const e of battle.events){if(e.type==='swap'&&e.who===0&&e.stage==='ready')took=e.weapon;shot||=e.type==='fire'&&e.who===0&&e.weapon===took}}})
+        return shot
       })
-      assert.ok(used.length>=2,`${id} used a gun from a rack in ${used.length} of 4 fights`)
+      assert.ok(used.length>=3,`${id} used a gun from a rack in ${used.length} of 4 fights`)
     }
   },
   'what it cannot see stays hidden from it'(){
