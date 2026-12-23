@@ -99,8 +99,8 @@ export class Drive{
   get footing(){return this.limp.jump&&this.altitude<=0&&!this.prelaunch}
   get brace(){return this.stand.eased}
   get bite(){return this.stand.bite}
-  // How well its feet push, as a share. A stance can take some of that away.
-  get purchase(){const {spec,eased}=this.stand;return spec?mix(1,spec.stop,eased):1}
+  // How well its feet push, as a share. A stance can take that away, but never all of it: others divide by this.
+  get purchase(){const {spec,eased}=this.stand;return spec?Math.max(1e-6,mix(1,spec.stop,eased)):1}
   // How far it travels in the next h seconds, if the pilot keeps asking for the same.
   coast(h,out=vector()){
     const {thrust=Infinity,accel}=this.mech.chassis,{purchase}=this

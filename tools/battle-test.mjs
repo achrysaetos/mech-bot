@@ -318,6 +318,27 @@ const tests={
     const [,set,out,up]=of('brace')
     assert.equal(out.tick,60);assert.ok(up.tick-out.tick>=58);assert.ok(at[up.tick]-at[set.tick]<.05);assert.ok(at[199]-at[up.tick]>3)
   },
+  'no part flies off while a mech aims, walks, jumps, boosts and takes its stance'(){
+    const plays=[{forward:1},{side:1},{brace:true},{forward:1,brace:true},{forward:1,jump:true},{forward:1,boost:true,brace:true}]
+    for(const m of roster){
+      let far=0,part
+      const input=play=>({fighters:[,foe]},i)=>({...i<60||i>220?{}:play,target:1,aim:foe.middle.toArray()})
+      const each=({fighters:[{drive}]})=>{
+        drive.pose()
+        for(const [n,{p}] of Object.entries(drive.joints)){
+          const d=p.distanceTo(drive.joints[m.root].p),gone=Number.isFinite(d)?d:Infinity
+          if(gone>far){far=gone;part=n}
+        }
+      }
+      for(const play of plays)fight(m,target,{ticks:300,far:60,input:input(play),each})
+      assert.ok(far<1.2*m.height,`${part} of ${m.id} is ${far.toFixed(1)} m from its hips`)
+    }
+  },
+  'a stance that takes all grip away leaves a mech where it is'(){
+    const d=new Drive(block({brace:{name:'Dig',kind:'dig',in:.1,out:.1,stop:0}}))
+    for(let i=0;i<60;i++)d.step({brace:true,forward:+(i>30)})
+    assert.ok(d.stand.set);for(const p of [d.coast(.5),d.pos])assert.ok(p.length()<.01)
+  },
   'heavy mechs start and stop slower, and every mech takes a kick its own way'(){
     const pace=mech=>{const d=new Drive(mech);for(let i=0;i<60;i++)d.step({forward:1});return d.vel.length()/mech.chassis.walk}
     const by=[...roster].sort((a,b)=>a.chassis.mass-b.chassis.mass)
