@@ -10,9 +10,9 @@ const point=(p,to)=>Array.isArray(p)?to.fromArray(p):to.copy(p)
 
 // The last hour of a clear day after a hot week: a low sun through dust, and a cold sky opposite.
 export const DUSK={
-  key:{dir:[-.07,.29,-.955],color:[1,.56,.27],power:3.1},
-  sky:{zenith:[.055,.085,.15],horizon:[.42,.27,.18],ground:[.05,.04,.035],power:1,clouds:.62},
-  haze:{color:[.115,.082,.066],density:.0042,floor:26,sun:.34,high:.0006},
+  key:{dir:[-.07,.29,-.955],color:[1,.68,.42],power:3.4},
+  sky:{zenith:[.075,.105,.16],horizon:[.4,.33,.27],ground:[.05,.045,.04],power:1,clouds:.62},
+  haze:{color:[.075,.075,.08],density:.0034,floor:24,sun:.2,high:.0005},
   floods:[],lamps:[],exposure:.92,room:150
 }
 export class Lights{
