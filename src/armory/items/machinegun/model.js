@@ -26,10 +26,10 @@ const tube=(f,mat,p,n,sides)=>{
 function cartridge(f){
   const r=.063,z=-.46
   if(far(f)){f.disk('brass/bronze',[0,0,-.05],'z',r,.82,0,5);return}
-  f.turn('brass/bronze',O,'z',[[.01,z],[r,z],[r,z+.025],[r*.8,z+.04],[r*.98,z+.065],[r*.93,z+.53],[r*.6,z+.6],[r*.6,z+.66]],14)
-  f.turn('copper/bronze',O,'z',[[r*.55,z+.64],[r*.54,z+.74],[r*.34,z+.86],[.005,z+.93]],12)
+  f.turn('brass/bronze',O,'z',[[.01,z],[r,z],[r,z+.025],[r*.8,z+.04],[r*.98,z+.065],[r*.93,z+.53],[r*.6,z+.6],[r*.6,z+.66]],12)
+  f.turn('copper/bronze',O,'z',[[r*.55,z+.64],[r*.54,z+.74],[r*.34,z+.86],[.005,z+.93]],10)
   if(!f.lite)f.disk('copper/bronze',[0,0,z+.001],'z',.022,.012,.002,12)
-  for(const u of [-.25,.05])f.disk(D,[0,0,u],'z',r*1.12,.07,.008,14)
+  for(const u of [-.25,.05])f.disk(D,[0,0,u],'z',r*1.12,.07,.008,12)
 }
 // Links between this round and the next one, which lies at `to`.
 const link=(f,to)=>{if(!f.lite)for(const u of [-.25,.05])f.link(D,[0,0,u],[to[0]*.98,to[1]*.98,u],.024,.004,8)}
@@ -72,7 +72,7 @@ function receiver(f,g){
   g.hull(D,'z',[[REAR-.14,0,0,0,0,section(.29,-.36,.34,.1)],[REAR+.02,0,0,0,0,section(.35,-.43,.41,.1)]],.02)
   bolts(g.at([0,0,REAR-.13],[0,PI,0]),[[-.21,.25],[.21,.25],[-.21,-.27],[.21,-.27]],0,.03)
   tube(g,C,[[.13,REAR-.1],[.21,REAR-.1],[.21,REAR-.24],[.185,REAR-.27],[.185,REAR-.44],[.165,REAR-.47],[.13,REAR-.47]],28,10)
-  if(!far(g))for(let i=0;i<3;i++)g.disk(D,[0,0,REAR-.3-i*.055],'z',.195,.025,.006,28)
+  if(!far(g))for(let i=0;i<3;i++)g.disk(D,[0,0,REAR-.3-i*.055],'z',.195,.025,.006,22)
   if(far(g))return
   // Slot of the cocking handle on the outer side, and the plaque.
   const o=g.at([-.33,0,0],[0,-PI/2,0])
@@ -120,7 +120,7 @@ function box(f,g){
   }
   if(far(f))return
   K.band(b,D,-.34,-.29,.014).band(b,D,.29,.34,.014)
-  stencil(K.on(b,e.in,0,.5),'BELT',[0,.02,.004],.2,'stencil')
+  stencil(K.on(b,e.in,0,.5),'BELT',[0,.03,.004],.17,'stencil')
   // Its back wall.
   const r=b.at([0,0,-l/2-.01],[0,PI,0])
   r.pad('bore',[.05,0,0],.52,.4,.02,.05,.003);r.border(S,shape(.62,.5,.09).map(([x,y])=>[x+.05,y]),-.02,.04,.055,.012)
@@ -174,7 +174,7 @@ export const bay=i=>f=>{
   for(let k=0;k<n;k++){const z=start+(k+.5)*pitch;p.push([core,z-pitch*.3],[fin,z-pitch*.2],[fin,z+pitch*.2],[core,z+pitch*.3])}
   p.push([core,b])
   if(f.crowd)g.disk('ember',[0,0,(a+b)/2],'z',fin*.9,b-a,0,6)
-  else g.turn('ember',O,'z',p,28)
+  else g.turn('ember',O,'z',p,24)
 }
 export function muzzle(f){
   const g=f.at([X,0,0]),a=BAYS.at(-1),z=a+.34
