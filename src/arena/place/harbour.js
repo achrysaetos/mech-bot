@@ -44,10 +44,12 @@ const hall=(k,p,turn,w,d,h)=>{
   }
 }
 
-// The quay in the arena's own coordinates: a deck from the wall to the edge of the water.
+// The quay in the arena's own coordinates: a deck from the wall to the edge of the water, and what stands on it.
+// They are two pieces because the deck throws no shadow, and is so wide that it would make all others coarse.
 export const RAILS=[-158,-188]
-export function quay(k){
-  const rand=lcg(5),y=4.2,edge=-196,[a0,a1]=[128*D,232*D],n=14
+const y=4.2,edge=-196
+function deck(k){
+  const rand=lcg(5),[a0,a1]=[128*D,232*D],n=14
   for(let i=0;i<n;i++){
     const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n,p=(t,r)=>[Math.sin(t)*r,y,Math.cos(t)*r],flat=t=>[Math.sin(t)/-Math.cos(t)*-edge,y,edge]
     k.face('asphalt',[p(a,126),flat(a),flat(b),p(b,126)])
@@ -84,14 +86,17 @@ export function quay(k){
     const x=(rand()-.5)*230,z=-142-rand()*18,long=9+rand()*22,turn=1.57+(rand()-.5)*.5
     for(const s of [-1,1])flat('dark',x+Math.cos(turn)*s*.95,z-Math.sin(turn)*s*.95,.34,long,turn,.03+i*.0003)
   }
+  ship(k,150,-217,Math.PI/2,.62,rand)
+}
+export function quay(k){
   // Rows of containers, a hall, lamp posts and lorries.
+  const rand=lcg(11)
   for(const [x,z,t,w,l,h] of [[-70,-145,.46,5,1,3],[-98,-133,.66,6,1,4],[74,-143,-.48,5,1,4],[100,-131,-.66,5,1,3],[-46,-151,.3,3,1,2],[48,-150,-.32,3,1,2],[-60,-173,1.57,3,2,2],[36,-173,1.57,2,2,3],[96,-172,1.57,3,3,3]])stack(k,[x,y,z],t,w,l,h,rand)
   hall(k,[-138,y,-150],.62,54,30,19)
   for(let i=-6;i<=6;i++)if(i)lampPost(k,[i*24,y,-154],10,i%2?Math.PI:0)
   for(const [x,z,t,m] of [[-30,-148,1.4,'orange'],[27,-181,1.57,'blue'],[-14,-181,1.57,'red'],[62,-181,-1.57,'primer']])lorry(k,[x,y,z],t,m)
-  // Two gantries that load the ships, on their rails, and a freighter at its moorings.
+  // Gantries that load the ships, on their rails.
   quayCrane(k,-112,y,-173,Math.PI);quayCrane(k,128,y,-173,Math.PI);quayCrane(k,176,y,-173,Math.PI)
-  ship(k,150,-217,Math.PI/2,.62,rand)
 }
 // ---- the far side: x to the east, z to the north, all of it south of the quay ----
 const quayCrane=(k,x,y,z,turn,s=1)=>{
@@ -135,5 +140,5 @@ export function hills(k){
     for(let i=0;i<n;i++){const p=top(i),q=top(i+1),deep=v=>[v[0]*1.12,SEA-10,v[2]*1.12];k.face('damp',[[p[0]*.93,SEA-2,p[2]*.93],[q[0]*.93,SEA-2,q[2]*.93],q,p].reverse());k.face('damp',[p,q,deep(q),deep(p)].reverse())}
   }
 }
-export const parts={quay,docks,hills}
+export const parts={deck,quay,docks,hills}
 export const piece=(name,fine)=>build(parts[name],name,fine)
