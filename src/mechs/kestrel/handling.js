@@ -12,6 +12,7 @@ const cover={base:{move:[.1,-.98,-.34],turn:[.1,-.34,0]},chest:[.16,.04,0],neck:
 // Turns the forearm about its own length, muzzle still on the target.
 const cant=k=>({kick:[-.11*k,.86*k,-.49*k]})
 export const handling={
+  kick:{chest:[1.6,.42,1.4],hips:[1.1,.42,2,.5],head:.6},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{
     // The spent slug goes out over the back of the forearm, and a flick of the wrist seats the next one.

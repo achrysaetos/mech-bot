@@ -30,8 +30,8 @@ export const SWAPS={
   // The new gun comes off the rack: the body drops under it, heaves it up past level and lets it settle.
   wake:both([
     {t:0,base:{move:[-.12,-.5,.05],turn:[.04,-.08,-.03]},chest:[.06,-.08,-.04],'shoulder.L':[.12,0,.26],'elbow.L':[-.55,0,0]},
-    {t:.2,ease:'in',base:{move:[-.2,-.72,.1],turn:[.08,-.04,-.05]},chest:[.14,-.04,-.08],'shoulder.R':{kick:[.24,0,0]},'shoulder.L':[-.1,0,.2],'elbow.L':[-.6,0,0]},
-    {t:.52,ease:'out',base:{move:[.1,-.08,-.12],turn:[-.05,.08,.03]},chest:[-.1,.08,.06],'shoulder.R':{kick:[-.24,0,-.04]},'elbow.R':{kick:[-.1,0,0]},'shoulder.L':[-.2,0,.12],'elbow.L':[-.4,0,0]},
+    {t:.2,ease:'in',base:{move:[-.2,-.72,.1],turn:[.06,-.04,-.05]},chest:[.1,-.04,-.08],'shoulder.R':{kick:[.24,0,0]},'shoulder.L':[-.1,0,.2],'elbow.L':[-.6,0,0]},
+    {t:.52,ease:'out',base:{move:[.1,-.08,-.12],turn:[-.05,.08,.03]},chest:[-.07,.08,.06],'shoulder.R':{kick:[-.1,0,-.04]},'elbow.R':{kick:[-.04,0,0]},'shoulder.L':[-.2,0,.12],'elbow.L':[-.4,0,0]},
     {t:.78,base:{move:[0,-.26,0]},chest:[.03,0,0],'shoulder.R':{kick:[.06,0,0]}},
     {t:1}
   ])

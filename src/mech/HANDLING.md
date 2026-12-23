@@ -1,0 +1,53 @@
+# How a mech uses its guns
+
+## In one paragraph
+`handling.js` is one layer of the animation ([ANIMATION.md](ANIMATION.md)). It moves the body behind the guns: squaring up, winding up, the kick, the reload, the swap at the rack, and the way into and out of the stance. The rules own every time and every number. The layer reads their clocks and shows them. What one mech does is a table in `src/mechs/<id>/handling.js`, and a mech without that table still gets the kick, the swap and the look.
+
+## Who moves what
+| Motion | File |
+| --- | --- |
+| The gun follows its target like a heavy thing on a motor | `servo.js` |
+| The kick runs through gun, arm, chest and hips | `kickback.js` |
+| Poses of the four phases of a gun swap | `handover.js` |
+| The arm takes hold of the gun in the rack | `reach.js`, `meet()` |
+| Everything of one mech | `src/mechs/<id>/handling.js` |
+| Moving parts of the gun itself: slides, barrels, shutters, spades | the mech's `mech.js`, on signals |
+
+## The table of a mech
+```js
+export const handling={
+  kick:{arm:[2.4,.5,.7,.1],chest:[1.6,.42,1.4],hips:[1.1,.42,2,.5],head:.6},
+  ready:clip({keys:[{t:0},{t:1,...guard}]}),
+  guns:{pike:{wind:clip(...),reload:clip(...)}},
+  thump:.07,
+  brace:{in:clip(...),out:clip(...)},
+  vent:clip(...),
+  swap:{wake:clip(...)}
+}
+```
+| Field | Meaning |
+| --- | --- |
+| `kick.arm`, `kick.gear` | hertz, damping, metres that the gun runs back, radians that the muzzle climbs. `gear` is for guns on the back or the chest |
+| `kick.chest` | hertz, damping, how much a shot above or beside the waist twists it |
+| `kick.hips` | hertz, damping, how far they are shoved, how much of that goes down |
+| `kick.head` | how much of the turn of the chest the head takes back |
+| `ready` | what the body adds while it has a target, at `t` 1 |
+| `guns.<id>.wind` | clip over the windup, 0 to 1 |
+| `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
+| `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>` |
+| `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
+| `thump` | metres that the hips drop when the stance locks |
+| `brace.in`, `brace.out` | clips over the way down and the way up. `t` 1 is the finished stance. With `bite` in the rules, 1 to 2 is the bite |
+| `vent` | the pose while it vents heat, at `t` 1 |
+| `swap` | own clips in place of the shared `drop`, `reach`, `lock` and `wake` |
+
+`kick` is measured at a third of what the body can take standing. Bigger and smaller shots scale from there by the `impulse` of the weapon, and the limit of the stance makes the body stiffer.
+
+## Rules of thumb
+- A clip adds to what is below it, so an empty key means no change. Leave the legs to the walk: shift `base` and the knees follow.
+- Use `kick:[x,y,z]` in a clip for a swing that must take the gun off its target. `turn` on an arm that aims is taken back by the aim.
+- Heavy mechs get lower hertz and more reach. Never raise the damping above .6: the swing back is what sells the weight.
+- `swap.dock` moves with the mech. `meet()` solves the forearm onto it on every tick and leans the hips when the arm is too short.
+
+## Checks
+`node tools/swap-test.mjs` checks that the arm meets the gun. `npm run check -- <id> --fast` checks that every gun still hits from every range. `node tools/motion.mjs` films a motion.

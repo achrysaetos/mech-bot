@@ -71,7 +71,7 @@ export class Drive{
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
       forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
-    for(const a of this.aimed)a.yaw=a.pitch=0
+    for(const a of this.aimed)Object.assign(a,{yaw:0,pitch:0,vy:0,vp:0,wy:undefined,wp:undefined})
     this.stand.reset()
     this.walker?.reset()
     for(const l of this.layers)l.reset?.()

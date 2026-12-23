@@ -8,7 +8,7 @@ import {swaps} from './handover.js'
 import {Spring} from './spring.js'
 import {meet} from './reach.js'
 
-const {clamp,damp,smoothstep}=MathUtils,{PI,atan2,hypot,sin,abs}=Math
+const {clamp,damp,smoothstep}=MathUtils,{PI,atan2,hypot,sin,exp,abs}=Math
 // The level at t on [t, level] keys.
 export function curve(keys,t){
   if(t<=keys[0][0])return keys[0][1]
@@ -28,8 +28,8 @@ export const handling=drive=>{
   const plan=mech.handling||{},tempo=drive.tempo||1,size=drive.size||1,change=swaps(plan.swap)
   const kick=drive.kickback=new Kickback(drive),guns=Object.entries(plan.guns||{})
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
-  const look={yaw:spring(2.6,.7),pitch:spring(2.6,.7)},coil=spring(1.4,.8),shift=[0,1,2].map(()=>spring(2.2,.9))
-  const thump=spring(2.1,.38),weight=spring(1.5,.42),all=[look.yaw,look.pitch,coil,thump,weight,...shift]
+  const look={yaw:spring(2.6,.7),pitch:spring(2.6,.7)},coil=spring(1.4,.8)
+  const thump=spring(2.1,.38),weight=spring(1.5,.42),all=[look.yaw,look.pitch,coil,thump,weight]
   const drop=far=>thump.kick(far*2*PI*thump.hz*1.7)     // the hips go down by `far` metres and swing back
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
@@ -75,11 +75,9 @@ export const handling=drive=>{
       // metre towards it.
       const stage=swap?.dock&&mech.hand?swap.phase:null,part=swap?.time?1-swap.left/swap.time:1
       now.grip=stage==='reach'?smoothstep(part,.05,.8):stage==='lock'?1:stage==='wake'?1-smoothstep(part,0,.3):0
-      if(stage==='reach'||stage==='lock'){
-        meet(drive,swap.dock,now.goal)
-        ;['x','y','z'].forEach((k,i)=>{now.lean[i]=clamp(now.lean[i]+now.goal.shift[k]*(stage==='lock'?16:7)*dt,-FAR,k==='y'?.3:FAR)})
-      }else for(let i=0;i<3;i++)now.lean[i]=damp(now.lean[i],0,6,dt)
-      shift.forEach((s,i)=>s.step(now.lean[i],dt))
+      const taking=stage==='reach'||stage==='lock'
+      if(taking)meet(drive,swap.dock,now.goal)
+      ;['x','y','z'].forEach((k,i)=>{now.lean[i]=taking?clamp(now.lean[i]+now.goal.shift[k]*(1-exp(-30*now.grip*dt)),-FAR,k==='y'?.3:FAR):damp(now.lean[i],0,6,dt)})
       if(!fighting)return
       for(const [id,row] of guns){
         const t=waited(id),{cues}=drive
@@ -109,8 +107,9 @@ export const handling=drive=>{
         play(brace.in,rig,stand.level+stand.bite,1-now.out)
         play(brace.out||brace.in,rig,brace.out?1-stand.level+(stand.spec.bite?1-stand.bite:0):stand.level+stand.bite,now.out)
       }
-      if(swap)play(change[swap.phase],rig,swap.time?1-swap.left/swap.time:1)
-      rig.move('base',...shift.map(x=>x.at))
+      // Dug in, or on its way out of the floor, the body has less left to give.
+      if(swap)play(change[swap.phase],rig,swap.time?1-swap.left/swap.time:1,1-.6*stand.eased)
+      rig.move('base',...now.lean)
       if(now.grip>0)rig.hand('R',now.goal,now.grip)
       // A heavy gun drags its shoulder down, and the body leans against it.
       const load=weight.at*(1-stand.eased*.5)

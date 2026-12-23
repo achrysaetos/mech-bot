@@ -7,6 +7,7 @@ import { MechView } from './mech/view.js'
 import { createPilot } from './pilot.js'
 import { inspector } from './lab.js'
 import { studio } from './studio.js'
+import './render/scans/sheets.js'
 
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const params=new URLSearchParams(location.search)
