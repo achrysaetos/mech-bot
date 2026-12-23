@@ -3,7 +3,7 @@
 // `kick` is in kN s a shot and `mass` in tonnes. `breach` is how much harder a hit bites into cover, `round` how the shot looks in the air. `after` gives the gun's own signals: [seconds since the shot, level] in turn.
 export const breach={
   id:'breach',name:'Breach cannon',good:'Deadly inside 25 metres.',cost:'Kicks so hard that it throws you back.',family:'stream',shots:6,kick:30,mass:7,hp:170,
-  weapon:{kind:'shell',damage:10,pellets:8,burst:2,gap:.05,spread:.085,speed:260,range:48,cooldown:1.7,shove:.1,heat:12,radius:.12,kick:.45,breach:4,round:'canister'},
+  weapon:{kind:'shell',damage:14,pellets:8,burst:2,gap:.05,spread:.24,speed:260,range:48,cooldown:1.7,shove:.1,heat:12,radius:.12,kick:.45,breach:4,round:'canister'},
   after:{open:[[.25,0],[.45,1],[1.1,1],[1.3,0]],case:[[.45,0],[.7,1],[1.3,1],[1.31,0]],load:[[.75,0],[1.05,1],[1.3,1],[1.31,0]]}
 }
 // `cut` is how many times harder a pulse bites once the beam has stayed on one part to the end. The core is too thick for that.
@@ -14,5 +14,5 @@ export const cutter={
 // `blast` is what comes out of the back: metres, half angle in radians and damage at the tube.
 export const siege={
   id:'siege',name:'Siege tube',good:'One rocket that flattens cover and whoever hides behind it.',cost:'Burns everything 20 metres behind you.',family:'explosive',shots:1,kick:0,mass:9,hp:150,
-  weapon:{kind:'shell',damage:420,splash:11,speed:120,range:180,windup:1.2,cooldown:3,heat:10,shove:2,radius:.4,stun:1.2,kick:.5,breach:6,armoured:true,round:'siege',blast:{length:20,angle:.42,damage:70}}
+  weapon:{kind:'shell',damage:640,splash:11,speed:120,range:180,windup:1.2,cooldown:3,heat:10,shove:2,radius:.4,stun:1.2,kick:.5,breach:6,armoured:true,round:'siege',blast:{length:20,angle:.42,damage:70}}
 }
