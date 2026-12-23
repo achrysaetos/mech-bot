@@ -1,6 +1,8 @@
 // The two materials of the arena: the floor, and everything that stands on it or around it.
 // Their paint, wear and light are worked out in world space.
 import * as T from 'three'
+import {lit} from '../render/lit.js'
+import {scans, scansGLSL} from '../render/scans.js'
 
 const TAU=2*Math.PI,SPAN=176                   // metres that the map of old damage covers
 const HAZE=new T.Color(0x101923),NEAR=80,FAR=400,tone=HAZE.toArray().map(n=>n.toFixed(5)).join()
@@ -43,59 +45,6 @@ function gritMap(){
   const t=new T.DataTexture(px,size,size)
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
   t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
-  return t
-}
-// Four kinds of 4 m floor slab: tone, roughness and the slope of the surface.
-function slabMap(){
-  const n=768,e=1024,kinds=4,px=new Uint8Array(n*n*4*kinds),rand=lcg(173)
-  for(let kind=0;kind<kinds;kind++){
-    // Height, and tone with roughness in the green channel. Drawn on a grid of 1024.
-    const h=sketch(n,n),c=sketch(n,n)
-    h.scale(n/e,n/e);c.scale(n/e,n/e)
-    const both=(draw,high,tone)=>{for(const [ctx,style] of [[h,high],[c,tone]]){ctx.fillStyle=ctx.strokeStyle=style;draw(ctx)}}
-    const frame=(x,y,w,l,wide)=>ctx=>{ctx.lineWidth=wide;ctx.strokeRect(x,y,w,l)}
-    both(ctx=>ctx.fillRect(0,0,e,e),'#8c8c8c','#808a80')
-    for(let i=0;i<420;i++){
-      const l=20+rand()*260
-      c.fillStyle=rand()<.5?'#5c8c5c0c':'#a8649c0e';c.fillRect(rand()*e,rand()*e,rand()<.6?l:1.4,rand()<.4?l:1.4)
-    }
-    if(kind===3)for(let x=0;x<20;x++)for(let y=0;y<20;y++)both(ctx=>{
-      // Tread plate: short raised bars that alternate in direction.
-      ctx.save();ctx.translate(65+x*47,65+y*47);ctx.rotate((x+y)%2?.785:-.785);ctx.beginPath();ctx.ellipse(0,0,17,5,0,0,TAU);ctx.fill();ctx.restore()
-    },'#c4c4c4','#98689830')
-    if(kind===1){
-      both(ctx=>ctx.fillRect(507,0,10,e),'#202020','#1c9c1c')
-      both(ctx=>{ctx.fillRect(500,0,2,e);ctx.fillRect(522,0,2,e)},'#b0b0b0','#a87ca8')
-      for(const y of [60,928])for(const x of [186,698]){
-        both(ctx=>{ctx.beginPath();ctx.roundRect(x,y,140,36,16);ctx.fill()},'#303030','#309830')
-        both(ctx=>{ctx.beginPath();ctx.roundRect(x+34,y+11,72,14,7);ctx.fill()},'#909090','#987098')
-      }
-    }
-    if(kind===2){
-      both(frame(210,210,604,604,9),'#303030','#24a024')
-      both(frame(223,223,578,578,2),'#c0c0c0','#a87ca8')
-      for(let i=0;i<9;i++)both(ctx=>{ctx.beginPath();ctx.roundRect(330,400+i*26,364,13,6);ctx.fill()},'#101010','#10b010')
-      for(const x of [256,512,768])for(const y of [256,768])bolt(x,y)
-    }
-    for(const x of [66,958])for(const y of [66,958])if(kind!==1)bolt(x,y)
-    // The joint around the slab, half on each side, with a worn upper edge.
-    both(frame(0,0,e,e,15),'#101010','#14a814')
-    both(frame(11,11,e-22,e-22,5),'#707070','#a874a8')
-    c.fillStyle='#a094a0a0';c.font='bold 26px monospace';if(kind!==3)c.fillText(['C7 · 40-S','C7 · 41-L','C7 · 77-V'][kind],110,76)
-    function bolt(x,y){
-      const dot=(r,high,tone)=>both(ctx=>{ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()},high,tone)
-      dot(21,'#303030','#289828');dot(15,'#a8a8a8','#a070a0');dot(6,'#404040','#308830')
-    }
-    const high=h.getImageData(0,0,n,n).data,tone=c.getImageData(0,0,n,n).data
-    for(let y=0,i=kind*n*n*4,k=0;y<n;y++)for(let x=0;x<n;x++,i+=4,k+=4){
-      const fuzz=(rand()+rand()-1)*15
-      px[i]=tone[k]+fuzz;px[i+1]=tone[k+1]-fuzz*.7
-      px[i+2]=128+((x?high[k-4]:high[k])-(x<n-1?high[k+4]:high[k]))*.5
-      px[i+3]=128+((y?high[k-n*4]:high[k])-(y<n-1?high[k+n*4]:high[k]))*.5
-    }
-  }
-  const t=new T.DataArrayTexture(px,n,n,kinds)
-  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true
   return t
 }
 // Everything that happened here before: soot (r), scraped lanes (g), oil (b), and in the alpha channel
@@ -149,36 +98,6 @@ function pastMap(solids){
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
   return t
 }
-// Shade of the cover, which never moves: the shadow of the key light (r) and the sky that the cover hides (g).
-// The shadow map only reaches as far as the camera needs it. This one holds for the whole floor.
-const SUN=new T.Vector3(-5.4,14.5,7.5).normalize()             // where studio.js puts the key light
-function shadeMap(solids){
-  const n=512,k=n/SPAN,px=new Uint8Array(n*n*2).fill(255)
-  for(const s of solids){
-    const [w,h,d]=s.size||[2*s.r,s.height,2*s.r],c=Math.cos(s.yaw||0),e=Math.sin(s.yaw||0),wide=Math.max(w,d)/2,reach=wide+h
-    const lx=SUN.x*c-SUN.z*e,lz=SUN.x*e+SUN.z*c,far=(h+3)/SUN.y
-    const gap=s.r?(x,y,z)=>Math.hypot(x,y,z)-s.r:(x,y,z)=>{
-      const u=Math.abs(x)-w/2,v=Math.abs(z)-d/2,t=y-h
-      return Math.hypot(Math.max(u,0),Math.max(v,0),Math.max(t,0))+Math.min(Math.max(u,v,t),0)
-    }
-    const span=v=>[Math.max(0,Math.floor((v-reach)*k+n/2)),Math.min(n,Math.ceil((v+reach)*k+n/2))],[i0,i1]=span(s.at[0]),[j0,j1]=span(s.at[1])
-    for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){
-      const dx=(i+.5-n/2)/k-s.at[0],dz=(j+.5-n/2)/k-s.at[1],x=dx*c-dz*e,z=dx*e+dz*c,o=(j*n+i)*2,near=Math.max(0,gap(x,0,z))
-      // Follow the light upwards. The closer it passes to the edge of the cover, the deeper the half shade.
-      let light=1
-      for(let t=.2;t<far&&light>-1;){
-        const away=gap(x+lx*t,SUN.y*t,z+lz*t)
-        light=Math.min(light,away/(.12+t*.045));t+=Math.max(.35,Math.abs(away)*.9)
-      }
-      light=T.MathUtils.smoothstep(light,-1,1)
-      const sky=1-.55*(1-near/Math.hypot(near,h*.45))*wide/(wide+near)*T.MathUtils.smoothstep(reach-Math.hypot(dx,dz),0,3)
-      px[o]*=light;px[o+1]*=sky
-    }
-  }
-  const t=new T.DataTexture(px,n,n,T.RGFormat)
-  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true
-  return t
-}
 // Stencils, blurred on purpose: the shaders cut them at half height, which keeps the edge sharp at any size.
 const STENCILS=['01','02','03','04','05','06','A','B','C','20','40','60','07','08','09'],CELL=512
 function stencilMap(){
@@ -222,13 +141,12 @@ float glyph(vec2 p,float n,float f){
   return clamp((v-.5)/clamp(f*50.,.02,1.)+.5,0.,1.)*step(abs(p.x-.5),.5)*step(abs(p.y-.5),.5);
 }
 `
-const floorHead=shared+marking+`
-varying vec2 spot;
-uniform sampler2D past,shade;
-uniform mediump sampler2DArray slabs;
+// ---- floor ----
+// The marks of the first Crucible, in its own metres. A place with other marks hands its own function over:
+// vec4 marks(vec2 p,float near): colour, and how much of the ground it hides. near is a noise from 0 to 1.
+const oldMarks=marking+`
 uniform float edge;
-float sun=1.;
-const vec3 CHALK=vec3(.42,.43,.4),OCHRE=vec3(.6,.27,.055),COAL=vec3(.012,.014,.018);
+const vec3 CHALK=vec3(.36,.36,.33),OCHRE=vec3(.42,.17,.03),COAL=vec3(.012,.013,.015);
 vec2 fold(vec2 p,float bearing,float count,float turn,out float k,out mat2 axes){
   float s=6.2831853/count;
   k=floor(bearing/s-turn+.5);
@@ -236,26 +154,13 @@ vec2 fold(vec2 p,float bearing,float count,float turn,out float k,out mat2 axes)
   axes=mat2(cos(b),sin(b),-sin(b),cos(b));
   return axes*p;
 }
-`
-const floorPaint=`
-  vec2 p=spot,dx=dFdx(p),dy=dFdy(p);
+vec4 marks(vec2 p,float gap,float ragged){
+  vec2 dx=dFdx(p),dy=dFdy(p);
   float r=length(p);
   vec2 er=p/max(r,.001),et=vec2(er.y,-er.x);
   #define FOOT(a) max(abs(dot(dx,a))+abs(dot(dy,a)),.0004)
   float fr=FOOT(er),ft=FOOT(et);
-  vec2 id=floor(p*.25);
-  vec3 dice=fract(sin(vec3(dot(id,vec2(12.71,31.17)),dot(id,vec2(26.95,18.33)),dot(id,vec2(41.92,37.19))))*4375.85453);
-  int turn=int(dice.x*4.);
-  mat2 spin=turn==0?mat2(1.,0.,0.,1.):turn==1?mat2(0.,1.,-1.,0.):turn==2?mat2(-1.,0.,0.,-1.):mat2(0.,-1.,1.,0.);
-  float kind=dice.y<.5?0.:dice.y<.76?1.:dice.y<.86?2.:3.;
-  vec4 slab=textureGrad(slabs,vec3(spin*(fract(p*.25)-.5)+.5,kind),spin*dx*.25,spin*dy*.25);
-  vec4 broad=texture2D(grit,p/43.),near=texture2D(grit,p.yx/7.3+.37),old=texture2D(past,p/${SPAN.toFixed(1)}+.5);
-  float gap=old.a*2.55;vec2 cover=texture2D(shade,p/${SPAN.toFixed(1)}+.5).rg;
-  float soot=clamp(old.r*1.5-(near.r-.4)*.6*old.r,0.,1.);
-  float scrape=old.g*(.45+.55*slab.r+near.b);
-  float oil=smoothstep(.3,.95,old.b+(near.a-.5)*.7+(near.r-.5)*.4);
-
-  // Paint. Every mark is a line in polar coordinates, or in the frame of its own sixth of the floor.
+  // Every mark is a line in polar coordinates, or in the frame of its own sixth of the floor.
   float bearing=atan(p.x,p.y),k,j,m;mat2 ax,bx,cx;
   vec2 a=fold(p,bearing,6.,0.,k,ax),b=fold(p,bearing,6.,.5,j,bx),c=fold(p,bearing,12.,.5,m,cx);
   float fu=FOOT(vec2(ax[0][0],ax[1][0])),fv=FOOT(vec2(ax[0][1],ax[1][1])),gu=FOOT(vec2(bx[0][0],bx[1][0])),gv=FOOT(vec2(bx[0][1],bx[1][1]));
@@ -280,116 +185,187 @@ const floorPaint=`
   ochre=max(ochre,line(gap-1.25,.1,fp)*step(.12,gap)*step(gap,2.4));
   // Sector numbers read upright from the stands behind them. The labels of the 20, 40 and 60 m rings lie elsewhere.
   bool sector=abs(a.x)<8.,first=b.y<27.;
-  chalk=max(chalk,glyph(sector?(vec2(a.x,48.-a.y)+(near.ra-.5)*.22)/15.+.5:vec2(c.x,57.4-c.y)/3.6+.5,sector?mod(k+6.,6.):11.,sector?max(fu,fv)/15.:fp/3.6)*(sector?1.:step(.5,mod(m+.5,2.))));
+  chalk=max(chalk,glyph(sector?(vec2(a.x,48.-a.y)+(ragged-.5)*.22)/15.+.5:vec2(c.x,57.4-c.y)/3.6+.5,sector?mod(k+6.,6.):11.,sector?max(fu,fv)/15.:fp/3.6)*(sector?1.:step(.5,mod(m+.5,2.))));
   chalk=max(chalk,glyph(vec2(b.x+3.4,(first?17.2:37.)-b.y)/3.6+.5,first?9.:10.,max(gu,gv)/3.6));
   // Hazard bands at the edge of the arena and around the reactor.
   float band=line(r-edge,.95,fr),moat=line(r-9.,.7,fr);
   float slash=dash(bearing*edge+(r-edge),6.2831853*edge/200.,.5,fr+ft),slash2=dash(bearing*9.+(r-9.),2.3562,.5,fr+ft);
   ochre=max(ochre,band*slash+moat*slash2);coal=max(coal,band*(1.-slash)+moat*(1.-slash2));
   chalk=max(chalk,line(abs(r-edge)-1.12,.07,fr));
-  float worn=smoothstep(.5,.72,near.r*.34+near.a*.24+slab.r*.2+old.g*.62+soot*.16);
-  float keep=(1.-worn*.92)*(1.-.6*smoothstep(.2,.5,near.b))*(.62+.38*broad.a);
-  vec3 paint=(CHALK*chalk+OCHRE*ochre+COAL*coal)/max(chalk+ochre+coal,.001);
-  float painted=min(chalk+ochre+coal,1.)*keep;
-
-  // Steel, then what lies on it.
-  float tone=(.3+1.4*slab.r)*(1.+(dice.z-.5)*.32)*(.72+.56*broad.r)*(.9+.2*near.r);
-  diffuseColor.rgb=mix(vec3(.05,.056,.064),vec3(.058,.056,.054),dice.x*.7)*tone;
-  diffuseColor.rgb+=vec3(.03,.032,.034)*scrape;
-  diffuseColor.rgb=mix(diffuseColor.rgb,paint*(.45+.77*slab.r),painted*.6);
-  diffuseColor.rgb*=1.-.86*soot;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.009,.011),oil*.8);
-  // Drain channels: a grating between two kerbs.
-  float drain=line(r-68.,.42,fr)*step(r,70.)+line(r-11.2,.32,fr);
-  float grate=dash(bearing*68.,.8901,.45,ft);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.05,.056)*(.12+.88*grate),clamp(drain,0.,1.));
-  diffuseColor.rgb+=.03*(line(r-68.5,.05,fr)+line(r-67.5,.05,fr));
+  return vec4((CHALK*chalk+OCHRE*ochre+COAL*coal)/max(chalk+ochre+coal,.001),min(chalk+ochre+coal,1.));
+}
 `
-const floorLight=`
-  // Six floodlights overlap on the floor. The light falls off towards the wall.
-  vec2 spill=vec2(abs(b.x),b.y);
-  float d0=length(spill-vec2(0.,37.)),d1=length(spill-vec2(32.04,18.5));
-  float pool=.44+.64*(exp(-d0*d0/360.)+exp(-d1*d1/360.))+.12*exp(-r*r/200.);
-  pool*=mix(1.,.36,smoothstep(74.,86.,r));
-  outgoingLight*=pool*cover.g*(1.-.5*exp(-gap*2.6))*mix(.5,1.,min(sun,cover.r));
-  // Lamps on the kerb, and the two stacks beside each gate.
-  float third=(fract(bearing*.4774648+.5)-.5)*2.0943951;
-  vec2 pier=vec2(abs(sin(third))*r-14.6,cos(third)*r-86.5);
-  float kerb=mix(exp(-max(0.,85.-r)*.42)*(.45+.55*cos(bearing*108.)),exp(-dot(pier,pier)/14.),smoothstep(.66,.74,cos(bearing*3.)));
-  outgoingLight+=mix(vec3(.16,.07,.018),vec3(.55,.012,.008),alarm)*kerb*(.4+slab.r);
-  outgoingLight+=vec3(.2,.006,.004)*alarm*(1.-heat)*(smoothstep(66.,84.,r)*.5+band*slash*2.4);
-  // What the ring has passed over keeps glowing along its joints and cracks.
+// Steps along the mirrored ray until it passes behind a solid, then takes the colour from the last picture.
+const mirror=`
+uniform sampler2D mirrored;uniform mat4 wasView;
+vec2 seenAt(vec3 v){return .5+.5*v.xy/(-v.z*lens);}
+vec4 mirrorAt(vec3 at,vec3 d,float blur){
+  vec3 v=(viewMatrix*vec4(at,1.)).xyz,u=(viewMatrix*vec4(d,0.)).xyz;
+  float t=.5+.5*dither(gl_FragCoord.xy+turnBy),before=0.;
+  for(int i=0;i<18;i++){
+    vec3 q=v+u*t;
+    if(q.z>-.2)break;
+    vec2 st=seenAt(q);
+    if(st.x<0.||st.x>1.||st.y<0.||st.y>1.)break;
+    float behind=-q.z-solidDepth(st);
+    if(behind>0.&&behind<1.2+(t-before)*1.6){
+      float a=before,b=t;
+      for(int k=0;k<5;k++){float m=(a+b)*.5;q=v+u*m;st=seenAt(q);if(-q.z>solidDepth(st))b=m;else a=m;}
+      vec4 c=wasView*vec4(at+d*b,1.);vec2 was=c.xy/c.w*.5+.5,e=min(was,1.-was);
+      if(c.w<=0.)break;
+      float edge=clamp(min(e.x,e.y)*9.,0.,1.);
+      return vec4(min(textureLod(mirrored,was,blur).rgb,vec3(24.)),edge);
+    }
+    before=t;t*=1.42;t+=.35;
+  }
+  return vec4(0.);
+}
+`
+// Drops that hit standing water. Each cell has a drop of its own that lands again and again.
+const rain=`
+vec2 drops(vec2 p){
+  vec2 sum=vec2(0.);
+  for(int k=0;k<3;k++){
+    vec2 q=p*(1.6+.7*float(k))+vec2(17.3,5.1)*float(k),id=floor(q),f=fract(q)-.5;
+    vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9)))+float(k))*43758.5453);
+    float age=fract(clock*(1.1+h.z*.6)+h.x*7.);vec2 d=f-(h.xy-.5)*.5;
+    float l=length(d),w=l-age*.42;
+    sum+=d/max(l,.01)*sin(w*58.)*exp(-w*w*620.)*(1.-age)*step(h.z,raining*1.1);
+  }
+  return sum;
+}
+`
+const floorGround=`
+  vec2 p=spot,dx=dFdx(p),dy=dFdy(p);
+  float broad=max(length(dx),length(dy)),r=length(p);
+  vec4 past1=texture2D(past,p/span+.5);
+  vec4 stain=texture(scanMap,vec3(p/23.,WEAR)),fine=texture(scanMap,vec3(p.yx/5.7+.31,WEAR));
+  // Concrete is cast in bays of 6 m, steel lies in plates of 3 m. Each one is turned another way and has its own past.
+  float plate=PLATE,bayed=plate>.5?3.:6.;
+  vec2 cell=floor(p/bayed),inside=abs(p/bayed-cell-.5)*bayed;
+  vec3 dice=fract(sin(vec3(dot(cell,vec2(12.71,31.17)),dot(cell,vec2(26.95,18.33)),dot(cell,vec2(41.92,37.19)))+plate)*4375.85453);
+  int turn=int(dice.x*4.);
+  mat2 spin=turn==0?mat2(1.,0.,0.,1.):turn==1?mat2(0.,1.,-1.,0.):turn==2?mat2(-1.,0.,0.,-1.):mat2(0.,-1.,1.,0.);
+  float layer=plate>.5?(dice.y<.42?TREAD:STEEL):(dice.y<.3?CRACKS:CONCRETE),metres=plate>.5?(dice.y<.42?1.5:1.6):(dice.y<.3?6.:4.);
+  vec3 at=vec3(spin*p/metres+dice.yz*7.,layer);
+  vec4 near=textureGrad(scanMap,at,spin*dx/metres,spin*dy/metres),hue=textureGrad(scanTint,at,spin*dx/metres,spin*dy/metres);
+  float joint=bayed*.5-max(inside.x,inside.y)+(fine.b-.5)*.03,gap=clamp(1.-joint/max(.022,broad),0.,1.)*min(1.,.05/broad),lip=clamp(1.-joint/max(.14,broad),0.,1.)*min(1.,.3/broad);
+  float grime=clamp(.5+(stain.b-.5)*1.5+(fine.b-.5)*.7,0.,1.);
+  float soot=clamp(past1.r*1.3*(.6+.8*fine.b),0.,1.),scrape=past1.g*(.4+fine.g*2.),oil=smoothstep(.35,.9,past1.b+(fine.b-.5)*.7);
+  vec3 ground=hue.rgb*near.r*2.*mix(.82,1.12,dice.z);
+  ground*=mix(vec3(.5,.46,.42),vec3(.98,.96,.94),1.-grime*.85);
+  // Rust creeps out of the joints between the plates, and dark water out of those in the concrete.
+  float creep=lip*smoothstep(.35,.7,fine.b+lip*.25);
+  ground=mix(ground,plate>.5?vec3(.13,.052,.022)*near.r*2.:ground*vec3(.42,.4,.38),creep*.8);
+  float roughs=plate>.5?.4+(near.g-.5)*.36+creep*.4:.82+(near.g-.5)*.28;
+  float metals=plate*(1.-creep);
+  // Paint, worn off where feet and skates have been.
+  vec4 mark=MARKS;
+  float kept=mark.a*(1.-scanChips(fine.r,.26+.5*past1.g+.4*lip+.35*smoothstep(.5,.8,stain.b)))*(.72+.28*near.r*2.);
+  ground=mix(ground,mark.rgb*(.62+.38*near.r*2.)*mix(1.,.6,grime),kept);
+  roughs=mix(roughs,.62,kept);metals*=1.-kept;
+  ground=mix(ground,ground*.13+.004,soot);roughs=mix(roughs,.93,soot);metals*=1.-soot*.8;
+  ground+=vec3(.05,.049,.047)*clamp(scrape,0.,1.)*(plate>.5?1.6:.7);
+  ground=mix(ground,vec3(.009,.0085,.008),oil*.85);roughs=mix(roughs,.3,oil);metals*=1.-oil;
+  ground*=1.-gap*.9;roughs=mix(roughs,1.,gap);
+  vec2 slope=(.5-near.ba)*2.*(plate>.5?(dice.y<.42?1.:.2):.55)*spin*(1.-.7*oil);
+  slope+=(dice.yz-.5)*.012;
+  // Water gathers in the low places first: worn hollows, and along the joints.
+  float hollow=.55*stain.b+.3*(1.-hue.a)+.15*fine.b-.12*lip+WATER,pool1=0.;
+  if(wetness>0.){
+    pool1=smoothstep(0.,.05,hollow-mix(.98,.5,wetness));
+    ground*=mix(1.,plate>.5?.8:.46,wetness*.95);
+    roughs=mix(roughs,plate>.5?.2:.34,wetness*.85);
+    ground=mix(ground,ground*.55+vec3(.004,.0042,.004),pool1);
+    roughs=mix(roughs,.045,pool1);metals*=1.-pool1;slope*=1.-pool1*.97;
+    if(raining>0.&&broad<.25)slope+=drops(p)*(.12+.88*pool1)*.2*(1.-smoothstep(.06,.25,broad))*smoothstep(0.,.3,raining);
+  }
+  diffuseColor.rgb=max(ground,vec3(.002));
+`
+const floorGlow=`
+  // What the closing ring has passed over keeps glowing along its joints and cracks.
   if(heat>0.){
-    float past1=r-ring,burnt=smoothstep(-.3,1.2,past1)*heat;
-    float flow=texture2D(grit,p/5.+vec2(time*.011,-time*.017)).r,crack=pow(1.-abs(near.a*2.-1.),9.),joint=1.-smoothstep(.12,.3,slab.r);
-    float ember=.1+.9*exp(-max(0.,past1)/13.);
-    outgoingLight=mix(outgoingLight,outgoingLight*vec3(.55,.26,.22),burnt);
-    outgoingLight+=burnt*ember*(vec3(.15,.011,.005)*(.4+flow)+vec3(2.2,.2,.02)*flow*smoothstep(.3,.75,broad.a)*(crack*.75+joint*.9*(1.-smoothstep(.05,.6,fp))));
-    float lick=.45+1.1*texture2D(grit,p/3.1+vec2(-time*.09,time*.13)).r;
-    outgoingLight+=heat*(line(past1,.26,max(fr,.02))*vec3(5.6,1.7,.2)+exp(-abs(past1)*1.5)*vec3(1.9,.27,.02)*lick+exp(-max(0.,-past1)/5.5)*step(past1,0.)*vec3(.3,.055,.01)*lick);
+    float past2=r-ring,burnt=smoothstep(-.3,1.8,past2)*heat;
+    float flow=texture2D(grit,p/7.+vec2(time*.011,-time*.017)).r,crack=smoothstep(.25,.05,near.r)+gap*1.2;
+    float ember=.12+.88*exp(-max(0.,past2)/16.);
+    totalEmissiveRadiance+=burnt*ember*(vec3(.16,.014,.002)*(.3+flow)+vec3(7.,1.1,.09)*flow*flow*crack);
+    float lick=.45+1.1*texture2D(grit,p/4.5+vec2(-time*.09,time*.13)).r,line1=clamp(1.-abs(past2)/max(.35,broad),0.,1.)*min(1.,.7/broad);
+    totalEmissiveRadiance+=heat*(line1*vec3(16.,5.,.7)+(exp(-abs(past2)*.9)*vec3(5.,1.1,.12)+exp(-max(0.,-past2)/9.)*step(past2,0.)*vec3(1.1,.26,.035))*lick*diffuseColor.rgb*6.);
   }
 `
-function floorMaterial(u){
+// u: ring, heat, alarm, time, grit, past, and what the marks need. unit is how many metres one unit of the marks is.
+export function floorMaterial(u,{marks=oldMarks,call='marks(p/unit,past1.a*2.55,fine.b)',plate='step(r,23.*unit)',water='0.'}={}){
   const m=new T.MeshStandardMaterial({roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u)
-    s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=position.xz;')
-    s.fragmentShader=floorHead+s.fragmentShader.replace('#include <color_fragment>',floorPaint)
-      .replace('#include <roughnessmap_fragment>',`
-        float roughnessFactor=clamp(.34+.5*slab.g+(dice.y-.5)*.12+(near.r-.5)*.1-scrape*.12+soot*.2,.38,.95);
-        roughnessFactor=mix(mix(roughnessFactor,.72,painted),.42,oil);`)
-      .replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(.32,.05,max(painted,max(soot,oil)));')
-      .replace('#include <normal_fragment_maps>',`
-        vec2 slope=(slab.ba*2.-1.)*spin*1.7*(1.-oil*.8)+(dice.yz-.5)*.012;
-        normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));`)
-      // The key light works harder on the floor than on the steel, so that everything stands in its own shadow.
-      .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );','$&directLight.color*=UNROLLED_LOOP_INDEX==0?vec3(1.24,1.38,1.6)*cover.r:vec3(.45);')
-        .replace('getShadow( directionalShadowMap','sun=getShadow( directionalShadowMap'))
-      .replace('#include <aomap_fragment>','reflectedLight.directSpecular*=mix(.5,.16,max(painted,max(soot,oil)));reflectedLight.indirectSpecular*=1.-.7*oil;')
-      .replace('#include <opaque_fragment>',floorLight+'#include <opaque_fragment>')
+    Object.assign(s.uniforms,u,scans)
+    s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xz;')
+    s.fragmentShader=shared+'uniform sampler2D past;uniform float span,unit;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+marks+mirror+rain+
+      s.fragmentShader.replace('#include <color_fragment>',floorGround.replace('MARKS',call).replace('PLATE',plate).replace('WATER',water))
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.04,1.);')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
+      .replace('#include <normal_fragment_maps>','normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));')
+      .replace('#include <emissivemap_fragment>',floorGlow)
   }
-  return m
+  return lit(m)
 }
-// Everything from cover.js: finish and glow per vertex, weathering in the frame of the piece.
-function steelMaterial(u){
+
+// ---- everything that stands on the floor or around it ----
+// Vertex colour, and in finish: metal, roughness, glow, and how much of the paint is chipped. A roughness of .85 or
+// more without metal is concrete. Weather and wear are worked out from the shape and the place of the piece.
+const steelGround=`
+  vec3 side=normalize(face),q=local;
+  float metalled=step(.5,coat.x),concrete=(1.-metalled)*step(.845,coat.y),painted=(1.-metalled)*(1.-concrete);
+  float layer=concrete>.5?WALL:metalled>.5?(coat.y>.5?CAST:STEEL):PAINT;
+  vec3 bump;
+  vec4 near=scanBox(layer,q/(concrete>.5?4.:metalled>.5?1.6:1.4),side,bump);
+  // Upright faces keep v along y, so streaks run down.
+  vec3 wide=abs(side);vec2 flat1=wide.y>.7?q.xz:wide.x>wide.z?q.zy:q.xy;
+  vec4 worn=texture(scanMap,vec3(flat1/3.1,WEAR)),far1=texture(scanMap,vec3(flat1/13.+.37,WEAR));
+  float up=clamp(world1.y,0.,1.),upright=1.-smoothstep(.4,.75,abs(world1.y));
+  float foot=exp(-max(spot.y,0.)/2.2),run=smoothstep(.5,.85,worn.a*.6+far1.a*.55)*upright;
+  float grime=clamp((worn.b-.45)*.9+(far1.b-.45)*1.1+.35*foot+.16*up,0.,1.);
+  float chip=scanChips(worn.r,painted*(.015+.16*coat.w+.05*foot+.05*smoothstep(.6,.9,far1.b)));
+  float rust=max(chip*smoothstep(.35,.6,far1.b+worn.b*.3),metalled*coat.w*smoothstep(.55,.8,worn.b*.6+far1.b*.6));
+  vec3 base=diffuseColor.rgb;
+  base*=mix(1.,near.r*2.,concrete>.5?.9:metalled>.5?.8:.35)*mix(.88,1.08,far1.r*.3+.7*worn.b);
+  base=mix(base,vec3(.2,.19,.18)*near.r*2.,chip);
+  base=mix(base,vec3(.115,.047,.02)*(.5+near.r),rust*.85);
+  base=mix(base,base*vec3(.4,.36,.32),grime*(concrete>.5?.75:.6));
+  base=mix(base,base*(painted+metalled>.5?vec3(.46,.34,.25):vec3(.42,.4,.38)),run*.7);
+  // Dust settles on what faces up, unless it rains.
+  base=mix(base,vec3(.13,.108,.085),smoothstep(.6,1.,up)*.3*(1.-wetness)*(1.-chip));
+  float roughs=mix(coat.y,.5,chip*(1.-rust))+(near.g-.5)*.32+rust*.35+grime*.16-run*.05;
+  float metals=mix(coat.x,.9,chip)*(1.-rust)*(1.-grime*.5);
+  diffuseColor.rgb=max(base,vec3(.002));
+`
+export function steelMaterial(u){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u)
-    s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying vec4 coat;varying vec3 shine,spot,local,side;varying float loose;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    Object.assign(s.uniforms,u,scans)
+    s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      loose=step(1.,length(instanceMatrix[3].xz));coat=finish;shine=glow*finish.z*8.;local=position+dot(instanceMatrix[3].xz,vec2(.713,.437));side=normal;
-      spot=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;`)
-    s.fragmentShader=shared+'varying vec4 coat;varying vec3 shine,spot,local,side;varying float loose;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec3 w=abs(side);
-      vec2 q=w.y>.72?local.xz:w.x>w.z?local.zy:local.xy;
-      vec4 broad=texture2D(grit,q/9.7),fine=texture2D(grit,q*.83+.31);
-      // Grime runs down in thin lines. A few small chips go through the paint.
-      float run=texture2D(grit,vec2(q.x*.55,q.y*.02+.4)).a*(1.-smoothstep(.5,.8,w.y));
-      float foot=1.-smoothstep(0.,2.6,spot.y+(broad.r-.5)*2.4);
-      float chip=smoothstep(.655,.68,fine.a*.6+broad.r*.25+fine.b*.25);
-      diffuseColor.rgb*=(.93+.14*broad.r)*(.95+.1*fine.r)*(.96+.08*fine.g)*(1.-.13*smoothstep(.45,.75,run))*(1.-.45*foot);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.03,.032),chip*.6);
-      float bare=loose*coat.w*smoothstep(.47,.55,fine.a*.5+broad.r*.3+fine.g*.2);
-      diffuseColor.rgb+=vec3(.05,.052,.054)*fine.b*(1.-chip)+vec3(.13,.137,.145)*bare;`)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(coat.y+(fine.r-.5)*.09+(fine.g-.5)*.1+.2*chip+.12*foot-.16*bare,.16,.95);')
-      .replace('#include <metalnessmap_fragment>','float metalnessFactor=coat.x;')
-      .replace('#include <normal_fragment_maps>','normal=normalize(normal+mat3(viewMatrix)*(vec3(fine.g,fine.r*.4+.3,1.-fine.g)-.5)*.07);')
+      mat4 stands=modelMatrix;
+      #ifdef USE_INSTANCING
+        stands=stands*instanceMatrix;
+      #endif
+      vec3 grown=vec3(length(stands[0].xyz),length(stands[1].xyz),length(stands[2].xyz));
+      turned=mat3(viewMatrix)*mat3(stands[0].xyz/grown.x,stands[1].xyz/grown.y,stands[2].xyz/grown.z);
+      coat=finish;shine=glow*finish.z*8.;face=normal/grown;world1=normalize(mat3(stands)*(normal/(grown*grown)));
+      local=position*grown+fract(stands[3].xzx*vec3(.0713,.0437,.0291))*vec3(11.,0.,11.);
+      spot=(stands*vec4(position,1.)).xyz;`)
+    s.fragmentShader=shared+'varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+scansGLSL+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+steelGround)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.16,1.);')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
+      .replace('#include <normal_fragment_maps>','normal=normalize(normal+turned*(normalize(side+bump*(concrete>.5?.7:metalled>.5?.3:.12))-side));')
       .replace('#include <emissivemap_fragment>',`
-      // Warm lamps turn red with the alarm. The core of the reactor flickers.
-      float warm=step(shine.b*1.5,shine.r),core=step(shine.g*4.5,shine.r);
-      vec3 burn=mix(shine,vec3(shine.r*1.15,shine.g*.06,shine.b*.1),alarm*warm*(1.-core));
-      burn*=mix(1.,.35+1.5*texture2D(grit,q*.11+vec2(time*.013,time*.031)).r,core);
-      totalEmissiveRadiance=burn;`)
-      .replace('#include <opaque_fragment>',`
-      float base=length(spot.xz),past1=base-ring;
-      outgoingLight*=mix(.42,1.,smoothstep(-.3,1.9,spot.y));
-      outgoingLight*=mix(vec3(1.),vec3(.62,.3,.26),smoothstep(0.,2.,past1)*heat*step(base,84.));
-      outgoingLight+=heat*exp(-abs(past1)/3.2)*exp(-max(0.,spot.y)/6.)*vec3(.75,.13,.02)*(.3+diffuseColor.r*5.);
-      // The hall loses itself in the dark above the stands.
-      outgoingLight=mix(outgoingLight,vec3(${tone}),step(120.,base)*(.35+.6*smoothstep(30.,80.,spot.y)));
-      #include <opaque_fragment>`)
+        // Warm lamps turn red with the alarm. The core of the reactor flickers.
+        float warm=step(shine.b*1.5,shine.r),core=step(shine.g*4.5,shine.r);
+        vec3 burn=mix(shine,vec3(shine.r*1.15,shine.g*.06,shine.b*.1),alarm*warm*(1.-core));
+        burn*=mix(1.,.35+1.5*texture2D(grit,flat1*.11+vec2(time*.013,time*.031)).r,core);
+        totalEmissiveRadiance=burn*(1.-.5*grime);
+        float past1=length(spot.xz)-ring;
+        totalEmissiveRadiance+=heat*exp(-abs(past1)/4.5)*exp(-max(0.,spot.y)/8.)*vec3(2.4,.55,.07)*diffuseColor.rgb;`)
   }
-  return m
+  return lit(m)
 }
-export {TAU,HAZE,NEAR,FAR,tone,lcg,sketch,gritMap,slabMap,pastMap,shadeMap,stencilMap,shared,marking,floorMaterial,steelMaterial}
+export {TAU,HAZE,NEAR,FAR,tone,lcg,sketch,gritMap,pastMap,stencilMap,shared,marking,oldMarks}
