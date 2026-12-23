@@ -2,8 +2,7 @@
 // Fire, smoke and dust are gas.js, sparks and marks are particles.js, shots in flight are not here.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {world} from '../render/world.js'
-import {air, AIR} from '../render/layers.js'
+import {air} from '../render/layers.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {tracers} from './tracers.js'
@@ -225,7 +224,7 @@ export function effects({software,pipeline}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,3+3*s,1.4*s,5*s,.9+.6*s,{opacity:.34,life:1.8,delay:.05})
-      if(s<1.5)eject(c,e.mount,x,y,z,a,b,d,s)
+      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing)eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       const [a,b,d]=e.to,s=heft(spec.damage)
@@ -417,8 +416,6 @@ export function effects({software,pipeline}){
 
   // --- drawing ---
   function face(camera){
-    // Until the picture is drawn in passes, the camera has to see this layer itself.
-    if(world.seeing&&!world.seeing.value)camera.layers.enable(AIR)
     streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
     streaks.begin();flares.begin()
     if(match)flight.face(match)
