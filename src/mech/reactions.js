@@ -28,6 +28,7 @@ function standing(mech,figure){
 }
 
 // Only for the skeleton that biped() makes.
+const LEGS=SIDES.flatMap(s=>['hip.'+s,'knee.'+s])
 const ARMS=SIDES.flatMap(s=>['shoulder.'+s,'elbow.'+s,'wrist.'+s])
 const BODY=['waist','chest','neck',...SIDES.flatMap(s=>['shoulder.','elbow.','wrist.','hip.','knee.','ankle.'].map(n=>n+s))]
 export const reactions=drive=>BODY.every(n=>drive.rig.has(n))?new Reactions(drive):{}
@@ -127,6 +128,16 @@ export class Reactions{
     else if(kind==='rise')this.tell('rise',{seconds:round(motion.length)})
     else this.tell('fall',{way:motion.way,kind:'knee',final:this.dead})
     motion.sample(0)
+    // A figure bends its legs on their hinges. The walk also rolls the bones about themselves, and lets go of that slowly.
+    const face=new Quaternion().setFromAxisAngle(UP,drive.yaw)
+    this.act.rolls=Object.fromEntries(LEGS.map(n=>[n,this.figure.world[n].q.clone().invert().multiply(face.clone().multiply(drive.joints[n].q))]))
+  }
+  // A leg joint of the motion with what is left of that roll, for itself and for the bone above it.
+  leg(n,{t,rolls}){
+    const {figure}=this,q=figure.local(n),left=1-smooth(t/LET_GO),up=figure.parent[n]
+    if(left<=0)return q
+    if(rolls[up])q.premultiply(under.copy(NONE).slerp(rolls[up],left).invert())
+    return rolls[n]?q.multiply(under.copy(NONE).slerp(rolls[n],left)):q
   }
   tumble(ask){
     const {drive}=this,{x,z}=ask
@@ -255,7 +266,8 @@ export class Reactions{
         const {at,turn}=act.motion.pose.hips
         rig.root({at,turn:under.copy(coil).invert().premultiply(turn)},w)
         rig.hold('chest',figure.local('chest').premultiply(coil),upper)
-        for(const n of ['neck',...SIDES.flatMap(s=>['hip.'+s,'knee.'+s,'ankle.'+s])])rig.hold(n,figure.local(n),w)
+        rig.hold('neck',figure.local('neck'),w)
+        for(const n of [...LEGS,'ankle.L','ankle.R'])rig.hold(n,this.leg(n,act),w)
         if(act.kind!=='stagger')for(const n of SIDES.flatMap(s=>['shoulder.'+s,'elbow.'+s]))rig.hold(n,figure.local(n),upper)
       }
       rig.hold('waist',coil,w);for(const s of SIDES)rig.hang(s,w)

@@ -131,7 +131,7 @@ export function carriage(drive){
   }
   return {
     reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=0;low=[0,0];sunk=false;own=1;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
-    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2},
+    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2;low=low.map((n,i)=>drive.ails.low['LR'[i]]-goals.heave/size)},
     step(dt,input){
       const {tempo:slow}=drive,pace=drive.vel.length(),walk=mech.chassis.walk
       aim(input)
@@ -184,6 +184,7 @@ export function carriage(drive){
       rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+at('peer')-.012*calm*breath,.24*at('steer')-man.gaze*at('counter')+at('look')-.28*at('follow'),-.83*man.gaze*at('tilt')-.4*at('roll'))
       // The lower the hips, the higher the arms, so that what they carry stays off the floor.
       const deep=low.map(n=>Math.max(0,n-squat/size-.35)),chest=at('tilt')+at('roll')
+      drive.deep={L:deep[0],R:deep[1]}
       if(deep[0]||sunk||was.altitude>0)rig.floor()
       for(const [i,[side,k]] of [['L',1],['R',-1]].entries()){
         if(!rig.has('shoulder.'+side))continue

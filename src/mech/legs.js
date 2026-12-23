@@ -217,6 +217,7 @@ export class Legs{
   }
   swing(a,dt){
     const {drive,gait,size}=this,{stand,ails,yaw}=drive,l=this.legs[a.id],{knee,hip,ankle,drag}=ails.leg[l.id]
+    l.slides=false
     a.elapsed+=dt*(a.goal?1:1+.9*this.taut)
     // The foot is off the floor before it goes anywhere. It rises gently and falls with its weight.
     // A worn hip is slow to bring the thigh along, and a worn knee folds late and lets the foot drop.
