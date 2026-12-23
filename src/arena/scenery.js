@@ -30,13 +30,23 @@ export function scenery(ground,{software=false}={}){
   root.name='crucible';far.name='harbour';root.add(far)
   const gale={value:new T.Vector2()}
   const stencil={value:ground_.stencilMap()},home={value:1},maps=ground_.floorMaps(ground,{stencil,home})  // home: which end is teal, 1 east, -1 west
-  const u={ring:{value:radius},heat:{value:0},alarm:{value:0},time:{value:0},grit:{value:gritMap()},stencil,
+  const u={ring:{value:radius},heat:{value:0},alarm:{value:0},furnace:{value:0},time:{value:0},grit:{value:gritMap()},stencil,
     past:{value:maps.past},lay:{value:maps.lay},span:{value:ground_.SPAN},home}
   const steel=steelMaterial(u),o=new T.Object3D(),twice=[]
   // Large pieces have a plain twin without bolts, bevels and thin parts, for when they stand far away.
   const both=(from,name)=>{const g=from.piece(name);g.userData.plain=from.piece(name,.13);return g}
   // What never moves casts its shadow into the map that is drawn once.
-  const solid=(mesh,{still=true,shadow=true,into=root}={})=>{mesh.userData.still=still;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh);if(mesh.geometry.userData.plain)twice.push({mesh,full:mesh.geometry,box:null});return mesh}
+  const solid=(mesh,{still=true,shadow=true,into=root}={})=>{
+    mesh.userData.still=still;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh)
+    const full=mesh.geometry,{plain}=full.userData
+    if(plain){
+      // The twin that is not on show hangs hidden in the same place, so that the loading screen sends both to the card.
+      const spare=new T.Mesh(plain,steel),at=new T.Matrix4();spare.visible=false
+      if(mesh.isInstancedMesh)mesh.getMatrixAt(0,at);else{mesh.updateMatrix();at.copy(mesh.matrix)}
+      spare.applyMatrix4(at);into.add(spare);twice.push({mesh,spare,full,plain,box:null})
+    }
+    return mesh
+  }
   const one=(geometry,at=[0,0,0],yaw=0,more)=>{const m=new T.Mesh(geometry,steel);m.position.set(...at);m.rotation.y=yaw;return solid(m,more)}
   // One mesh for each run of neighbours around the ring, so that what lies behind the camera is skipped.
   const around=(geometry,slots,run=4,more)=>{
@@ -53,7 +63,7 @@ export function scenery(ground,{software=false}={}){
   around(both(gates,'tower'),GATES,1)
   const mast=both(cranes,'mast');for(const a of cranes.MASTS)one(mast,[0,0,0],a)
   one(both(cranes,'portal'),[0,0,-146]);cranes.CRANES.forEach(({at:[x,z]},i)=>one(both(cranes,i?'shaftS':'shaftN'),[x,0,z]))
-  one(both(harbour,'quay'));one(both(harbour,'deck'),[0,0,0],0,{shadow:false})
+  one(both(harbour,'quay'));one(both(harbour,'works'));one(harbour.piece('deck'),[0,0,0],0,{shadow:false})
   for(const name of ['docks','hills'])one(harbour.piece(name,.6),[0,0,0],0,{shadow:false,into:far})
   far.add(sea(u.time))
 
@@ -82,9 +92,9 @@ export function scenery(ground,{software=false}={}){
 
   // ---- what lives ----
   const put=mesh=>{root.add(mesh);return mesh}
-  const people=crowd({bays:BAYS,put,home:u.home}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put,home:u.home}),cars=fleet({steel,root}),birds=gulls({put}),above=sky({root,far,software})
+  const people=crowd({bays:BAYS,put,home:u.home,alarm:u.alarm}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put,home:u.home}),cars=fleet({steel,root}),birds=gulls({put}),above=sky({root,far,software})
   const flames=put(fire({grit:u.grit,ring:u.ring,heat:u.heat,time:u.time,gale}))
-  const ember=heart({grit:u.grit,time:u.time});root.add(ember.root)
+  const ember=heart({grit:u.grit,time:u.time,glow:u.furnace});root.add(ember.root)
   const ship=heli({steel,root}),watch=new T.Vector3()
   const glow=new T.PointLight(0xffa055,900,42,2);root.add(glow)
   const {light,weather}=above
@@ -109,10 +119,10 @@ export function scenery(ground,{software=false}={}){
     face(camera){
       const lens=camera.fov/50
       for(const t of twice){
-        const {mesh,full}=t,{plain}=full.userData
+        const {mesh,spare,full,plain}=t
         if(!t.box){mesh.updateWorldMatrix(true,false);t.box=new T.Box3().setFromObject(mesh)}
         const away=t.box.distanceToPoint(camera.position)*lens
-        mesh.geometry=away>(mesh.geometry===plain?82:90)?plain:full
+        const bare=away>(mesh.geometry===plain?82:90);mesh.geometry=bare?plain:full;spare.geometry=bare?full:plain
       }
     },
     // Something happened in the fight. The stands answer, louder the bigger it was.
@@ -175,7 +185,7 @@ export function scenery(ground,{software=false}={}){
     by.crane0.level=cars.list[0].level;by.crane1.level=cars.list[1].level;by.rain.level=weather.rain;by.flag.level=min(1,Math.hypot(...weather.wind)/16)
   }
   function dispose(){
-    root.traverse(m=>{m.geometry?.userData.plain?.dispose();m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose();if(m.isInstancedMesh)m.dispose()})
+    root.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose();if(m.isInstancedMesh)m.dispose()})
     for(const {value} of Object.values(u))value?.dispose?.()
     people.dispose();maps.dispose()
     root.removeFromParent()

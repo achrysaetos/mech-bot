@@ -75,7 +75,7 @@ function stencilMap(){
 // ---- shaders ----
 const shared=`
 uniform sampler2D grit;
-uniform float ring,heat,alarm,time;
+uniform float ring,heat,alarm,furnace,time;
 `
 // Line and dash coverage, averaged over the footprint f of a pixel. Thin paint fades instead of shimmering.
 const marking=`
@@ -92,7 +92,6 @@ float glyph(vec2 p,float n,float f){
 `
 // ---- floor ----
 // A place hands over its own marks: vec4 marks(vec2 p,...) gives a colour, and how much of the ground it hides.
-// Water mirrors little from above, so there only what stands in puddles is worth following.
 // Steps along the mirrored ray until it passes behind a solid, then takes the colour from the last picture.
 export const mirror=`
 uniform sampler2D mirrored;uniform mat4 wasView;
@@ -220,6 +219,11 @@ const floorGround=`
   diffuseColor.rgb=max(ground,vec3(.002));
 `
 const floorGlow=`
+  // The light of the closed reactor in the middle. Bare steel scatters little of it, and water nothing.
+  if(furnace>0.&&r<44.){
+    float flow=texture2D(grit,p/9.+vec2(time*.02,-time*.03)).r;
+    totalEmissiveRadiance+=furnace*diffuseColor.rgb*(1.-pool1)*(1.-.88*metalnessFactor)*FURNACE*smoothstep(44.,12.,r)*smoothstep(4.,12.,r)/(1.+r*r*.007)*(.65+.7*flow)*(.93+.07*sin(time*2.1));
+  }
   // What the closing ring has passed over keeps glowing along its joints and cracks.
   if(heat>0.){
     float past2=r-ring,burnt=smoothstep(-.3,1.8,past2)*heat;
@@ -230,13 +234,14 @@ const floorGlow=`
     totalEmissiveRadiance+=heat*(line1*vec3(16.,5.,.7)+(exp(-abs(past2)*.9)*vec3(5.,1.1,.12)+exp(-max(0.,-past2)/9.)*step(past2,0.)*vec3(1.1,.26,.035))*lick*diffuseColor.rgb*6.);
   }
 `
-// u: ring, heat, alarm, time, grit, past, and what the marks need.
+// u: ring, heat, alarm, furnace (the light of the closed reactor), time, grit, past, and what the marks need.
 export function floorMaterial(u,{marks,call,plate,water='0.'}){
   const m=new T.MeshStandardMaterial({roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans,scars)
     s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xz;')
-    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR float dull=mix(.36,.15,smoothstep(.35,.7,normalize(eyeAt-spotAt).y));vec4 seen=vec4(0.);if(material.roughness<dull)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(dull*.5,dull,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
+    // Water mirrors little from above, so there only what stands in puddles is worth following.
+    s.fragmentShader=shared+'#define FURNACE vec3(9.,2.6,.35)\nuniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR float dull=mix(.36,.15,smoothstep(.35,.7,normalize(eyeAt-spotAt).y));vec4 seen=vec4(0.);if(material.roughness<dull)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(dull*.5,dull,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
       s.fragmentShader.replace('#include <color_fragment>',floorGround.replace('MARKS',call).replace('PLATE',plate).replace('WATER',water))
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.04,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
