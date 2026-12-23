@@ -30,7 +30,7 @@ export function seam(f,...points){
 export function patch(f,x0,y0,x1,y1,mat='faded',c=.05){
   if(f.crowd)return
   const outline=d=>[[x0-d,y0-d],[x0-d,y1+d-c],[x0-d+c,y1+d],[x1+d,y1+d],[x1+d,y0-d+c],[x1+d-c,y0-d]]
-  f.plate('gap','z',outline(.012),-.02,.0035,.0004,'seam');f.plate(mat,'z',outline(0),-.02,.013,.006)
+  f.plate('gap','z',outline(.012),-.0285,.0036,.0004,'seam');f.plate(mat,'z',outline(0),-.0235,.013,.006)
 }
 // A lifting eye welded to a deck.
 export function eye(f,k=1){
