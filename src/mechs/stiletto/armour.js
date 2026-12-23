@@ -2,7 +2,7 @@ import {O} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, fit, edges} from '../../mech/plating.js'
 import {ridge} from '../../mech/fittings.js'
 import {blade} from './blade.js'
-import {eye, hatch, jack, lamp, loom, louvre, pin, rungs, seam} from './detail.js'
+import {collar, eye, hatch, jack, lamp, loom, louvre, pin, rungs, seam} from './detail.js'
 import {VENT} from './gear.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',E='edge'
@@ -50,7 +50,7 @@ export function chest(root){
     blade(g,A,[[-.62,-.32],[-.55,.06],[.2,.3],[1.05,.62],[.62,-.02],[.5,-.36]],[[-.3,-.12],[.55,.2]],{t:.13,k:.4})
     // Flank: open machinery under the arm.
     const side=a.face([1.02,.86,-.05],'x');side.pad(D,O,.92,.9,.3,.14,.026);louvre(side.at([-.12,.05,.16]),.52,.66,8,{depth:.09,ajar:.7});rungs(side.at([.33,-.32,.15]),3,{w:.18,pitch:.26})
-    a.disk(F,[1.44,1.6,.1],'x',.5,.62,.03,36);a.disk('bronze',[1.68,1.6,.1],'x',.46,.1,.018,36);a.disk('nickel',[1.6,1.6,.1],'x',.52,.04,.01,36)
+    a.disk(F,[1.44,1.6,.1],'x',.5,.62,.03,36);a.disk('bronze',[1.68,1.6,.1],'x',.46,.1,.018,36);a.disk('nickel',[1.6,1.6,.1],'x',.52,.04,.01,36);collar(a,[1.32,1.6,.1],'x',.5,12,{d:.16,turn:.13})
     jack(a,[.42,-.42,.5],[.86,.52,.72],.066,'z');jack(a,[.62,-.5,-.1],[1.0,.6,-.05],.07,'z')
     loom(a,[[.26,-.4,.62],[.52,-.2,.84],[.82,.12,.8],[.98,.5,.6]],{n:3,r:.03,pitch:.066,across:[.8,0,-.6],clamps:[1,2]});loom(a,[[.5,-.5,.3],[.82,-.2,.42],[1.05,.2,.34],[1.12,.6,.1]],{n:3,r:.02,pitch:.05,across:[0,0,1],mats:['bronze','nickel','rubber'],clamps:[1,2]})
   }
@@ -61,7 +61,7 @@ export function back(root){
   f.hose(D,[[0,-.34,-.96],[0,.3,-1.14],[0,1.2,-1.24],[0,1.92,-1.0]],.1)
   // Spine: a column of vertebrae between the wing roots.
   for(let i=0;i<7;i++)f.at([0,-.18+i*.32,-1.12-.16*Math.sin(i*.52)],[-.1+.06*i,PI,0]).at(O).pad(i%2?M:G,O,.36-.02*Math.abs(i-3),.2,.34,.06,.016)
-  for(let i=0;i<7;i++)f.at([0,-.18+i*.32,-1.31-.16*Math.sin(i*.52)],[-.1+.06*i,PI,0]).pad(i%2?E:W,O,.05,.13,.05,.014,.005)
+  for(let i=0;i<7;i++)f.at([0,-.18+i*.32,-1.31-.16*Math.sin(i*.52)],[-.1+.06*i,PI,0]).pad(i%2?E:M,O,.05,.13,.05,.014,.005)
   for(const s of [-1,1]){
     const a=f.flip(s)
     // Radiator between the blades. Its cover is a part of its own, because it opens.
@@ -71,7 +71,7 @@ export function back(root){
     if(!f.lite)for(let i=0;i<13;i++)p.pad(M,[-.23+i*.035,.04,.03],.009,.98,.05,.002,.001)
     for(const x of [-.24,.2])p.link('bronze',[x,-.46,.05],[x,.54,.05],.022);p.border(M,[[-.28,-.5],[-.3,.4],[-.1,.58],[.24,.56],[.28,.16],[.2,-.5]],0,.03,.03,.006)
     // Trunnion that carries the wing.
-    a.disk(F,[.8,1.62,-1.12],'x',.33,.66,.028,36);a.disk('bronze',[.98,1.62,-1.12],'x',.35,.08,.014,36)
+    a.disk(F,[.8,1.62,-1.12],'x',.33,.66,.028,36);a.disk('bronze',[.98,1.62,-1.12],'x',.35,.08,.014,36);collar(a,[.7,1.62,-1.12],'x',.33,9,{w:.08,h:.04,d:.12})
     loom(a,[[.42,1.85,-1.0],[.6,2.1,-1.2],[.78,1.98,-1.38],[.84,1.7,-1.42]],{n:3,r:.032,pitch:.07,across:[.8,0,.6],clamps:[1,2]});loom(a,[[.3,.1,-.95],[.62,.0,-1.15],[.92,.4,-1.2],[.94,1.1,-1.2]],{n:3,r:.024,pitch:.055,across:[.7,0,.7],mats:['bronze','rubber','nickel'],clamps:[2]})
     // The way up for the crew, beside the spine.
     rungs(a.at([.26,1.5,-1.3],[.05,PI,0]),2,{w:.16,pitch:.24,out:.06})
@@ -168,10 +168,10 @@ export function waist(f){
   }
   f.hull(D,'y',[[5.35,0,-.26,.6,.66,.2],[5.7,0,-.3,1.1,1.0,.3],[6.2,0,-.3,1.36,1.1,.32],[6.45,0,-.26,1.0,.84,.26]],.03)
   const c=f.at([0,6.05,.5],[-.12,0,0]);const flat=slab(c,L,mirrorX([[.24,.3],[.42,.06],[.26,-.36],[.03,-1.02]]),{t:.4,c:.08});flat.panel(A,mirrorX([[.12,.14],[.2,.02],[.1,-.3],[.02,-.56]]),-.04,.026,.016,.02,.007);louvre(flat.at([0,-.06,.028]),.2,.2,4,{depth:.04});pin(flat,[[-.26,.08],[.26,.08],[-.2,-.24],[.2,-.24],[-.09,-.6],[.09,-.6]],0,.013);flat.warning([0,.21,0],.8)
-  const t=f.at([0,6.0,-.86],[.14,PI,0]);slab(t,A,mirrorX([[.3,.3],[.36,-.02],[.2,-.5],[.04,-.95]]),{t:.24,c:.07});louvre(t.at([0,.0,.01]),.38,.36,6,{depth:.07});pin(t,[[-.2,.2],[.2,.2],[-.13,-.4],[.13,-.4],[0,-.68]],0,.013);eye(t.at([0,-.3,0]),.05)
+  const t=f.at([0,6.16,-1.02],[.2,PI,0]);slab(t,A,mirrorX([[.3,.3],[.36,-.02],[.2,-.5],[.04,-.95]]),{t:.24,c:.07});louvre(t.at([0,.0,.01]),.38,.36,6,{depth:.07});pin(t,[[-.2,.2],[.2,.2],[-.13,-.4],[.13,-.4],[0,-.68]],0,.013);eye(t.at([0,-.3,0]),.05)
   for(const s of [-1,1]){
     const a=f.flip(s)
-    a.disk(F,[.72,6.2,-.3],'x',.46,.56,.03,36);a.disk('bronze',[.86,6.2,-.3],'x',.48,.07,.014,36)
+    a.disk(F,[.72,6.2,-.3],'x',.46,.56,.03,36);a.disk('bronze',[.86,6.2,-.3],'x',.48,.07,.014,36);collar(a,[.72,6.2,-.3],'x',.56,14,{d:.16,w:.09,turn:.1})
     const k=a.at([.72,5.96,.36],[-.24,.42,.12]);slab(k,G,[[-.22,.3],[.26,.32],[.34,.06],[.2,-.5],[.0,-.86],[-.18,-.4]],{t:.13,c:.045});pin(k,[[-.12,.2],[.2,.2],[.22,.0],[.08,-.4],[-.08,-.3]],0,.013);hatch(k.at([.04,-.04,0]),.2,.24,A,{mark:false})
     // Bracket on top of the hip that carries a support box, and the pivot of the hip knife.
     a.hull(F,'x',[[.5,-.06,6.62,.5,.34,.08],[.96,-.02,6.68,.62,.16,.05],[1.62,.0,6.68,.6,.13,.045]],.016);a.pad(M,[1.3,6.76,.0],.6,.6,.05,.08,.012,'y')
@@ -188,6 +188,7 @@ export function thigh(f,s,l){
   t.piece(f,W,.62,.74,{bevel:.014}).piece(f,L,.78,1.86,{bevel:.028}).piece(f,G,1.9,l-.36,{bevel:.024})
   for(const k of [e.upout,e.upin]){const q=t.on(f,k,1.2,.5);q.panel(A,[[-.14,-.26],[-.17,.16],[-.09,.27],[.16,.27],[.16,-.14],[.08,-.26]],-.04,.026,.016,.02,.007);t.rivets(f,k,1.62,[.12,.36,.62,.88],.013).rivets(f,k,.86,[.2,.8],.013);pin(q,[[-.09,.19],[.1,.19],[.09,-.16],[-.08,-.19]],.026,.012);seam(t.on(f,k,1.56,.5),[-.24,0],[.24,0])}
   t.on(f,e.upout,1.72,.5).flip(s).warning(O,.9);t.on(f,e.upout,1.12,.5).at([0,0,.026]).ticks([0,.06,0],.14);rungs(t.on(f,e.out,.98,.5),1,{w:.24});louvre(t.on(f,e.in,1.3,.5),.34,.5,6,{depth:.05})
+  for(const k of [e.upout,e.upin]){const q=t.on(f,k,2.06,.5);seam(q,[-.2,-.04],[.2,-.04],{w:.014,bolts:4});eye(q.at([0,.1,0]),.04)}
   // Outer knife, point up.
   const b=f.at([.63,1.5,.02],[0,PI/2,0]).at(O,[0,0,.08])
   const flat=blade(b,[A,A],[[-.3,-.62],[-.36,.1],[-.16,.62],[.22,1.24],[.34,.4],[.26,-.4],[.04,-.86]],[[-.02,-.4],[.04,.62]],{t:.15,k:.4,cuts:[[[-.6,.5],[.7,.36]]]});flat.hub([-.01,.08,0],.13,M,6);flat.slash(-.04,-.34,0,.03,.11,W,3);pin(flat,[[-.16,-.2],[.12,-.2],[-.18,.3],[.16,.26],[.03,.62],[.02,-.56]],0,.013)
@@ -209,7 +210,9 @@ export function shin(f,s,l){
   const g=f.at([0,1.72,.66],[-.045,0,0]);const flat=blade(g,[A,L,A],mirrorX([[.04,1.44],[.27,.84],[.32,.1],[.2,-.78],[.03,-1.46]]),[[0,-.9],[0,.95]],{t:.26,k:.4,cuts:[[[-.6,-.7],[.6,-.7]],[[-.6,.98],[.6,.98]]]})
   flat.panel(A,mirrorX([[.02,.92],[.12,.6],[.14,.06],[.07,-.6]]),-.04,.026,.016,.02,.007);pin(flat,[[0,.72],[-.07,.4],[.07,.4],[-.07,-.1],[.07,-.1],[0,-.44]],.026,.012);pin(flat,[[0,1.08],[0,-.96]],0,.013);flat.at([0,.14,.026]).ticks([0,.05,0],.1);flat.flip(s).warning([.02,-.74,0],.5)
   for(const k of [e.upout,e.upin]){const q=b.on(f,k,.95,.55);louvre(q,.2,.5,7,{depth:.05,ajar:.6});b.rivets(f,k,1.4,[.2,.5,.8],.013).rivets(f,k,1.66,[.2,.5],.013).rivets(f,k,.56,[.3,.7],.013)}
-  const o=b.on(f,e.out,1.0,.5);o.slash(-.08,-.3,0,.035,.14,W,3);rungs(o.at([0,-.06,0]),5,{w:.28});louvre(b.on(f,e.in,1.9,.5),.36,.56,6,{depth:.06});hatch(b.on(f,e.in,1.0,.5),.36,.6,A)
+  const o=b.on(f,e.out,1.0,.5);o.slash(-.08,-.3,0,.035,.14,W,3);rungs(o.at([0,-.06,0]),5,{w:.28});const u=b.on(f,e.out,2.02,.5);u.panel(L,[[-.2,-.38],[-.24,.1],[-.14,.36],[.14,.36],[.24,.22],[.24,-.2],[.12,-.38]],-.05,.026,.018,.022,.008);hatch(u.at([.02,-.1,.024]),.24,.3,A);seam(u.at([0,0,.026]),[-.16,.2],[.18,.2],{w:.012,bolts:4});pin(u,[[-.15,-.32],[.08,-.32],[-.18,.08],[.19,-.14],[-.1,.31],[.1,.31]],.026,.012);
+  for(const [k,x] of [[e.upout,1],[e.upin,-1]]){const q=b.on(f,k,1.98,.5);q.pad(D,[0,.0,.0],.16,.56,.05,.03,.01);for(const y of [-.2,0,.2])q.pad(M,[0,y,.025],.2,.05,.04,.014,.005);loom(q,[[.03*x,-.36,.02],[.02*x,-.2,.05],[.0,.2,.05],[-.03*x,.4,.0]],{n:3,r:.017,pitch:.044,clamps:[]})}
+  louvre(b.on(f,e.in,1.9,.5),.36,.56,6,{depth:.06});hatch(b.on(f,e.in,1.0,.5),.36,.6,A)
   // Two knives on the calf, on either side of the lift jet.
   for(const z of [-1,1]){
     const a=f.flip(z),h=a.at([.42,1.72,-.36],[0,PI/2+.16,0])

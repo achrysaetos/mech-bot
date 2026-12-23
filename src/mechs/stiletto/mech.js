@@ -4,7 +4,7 @@ import {both, offset} from '../../mech/blueprint.js'
 import {tailor, bone} from '../../mech/tailor.js'
 import * as armour from './armour.js'
 import {pistol, pod, fin, vane, vent, skeg, burner, cradle, MUZZLE, CELLS, NOZZLE, FIN, VANE, STRUT, VENT, SKEG, LIFT} from './gear.js'
-import {right} from './smg.js'
+import {right, bolt, magazine, THROW} from './smg.js'
 import {paint} from './paint.js'
 import {slide, HOLD} from './slide.js'
 
@@ -16,7 +16,8 @@ const side=(s,[x,y,z])=>[s*x,y,z]
 
 // The hand closes .6 m below the wrist, and the gun lies across the fist.
 const hand=[-1.32,0,0],toe={L:.16,R:.3}
-const fist=s=>offset(side(s,frame.wrist),turned([-s*.05,-.6,0],hand))
+const fist=s=>offset(side(s,frame.wrist),turned([-s*.05,-.6,0],hand)),held=[hand[0]+Math.PI/2,0,0]
+const slam=turned([0,0,-THROW],held)
 // The locking plate on the right forearm, just behind the hand. The gun is level.
 const seat=[-3.05,6.72,.86],off=p=>p.map((n,i)=>n-seat[i])
 const coupling={joint:'elbow.R',at:seat,turn:[0,0,0],feed:off([-2.92,7.34,-.34]),grip:off(fist(-1))}
@@ -49,7 +50,7 @@ export default biped({
   },
   glow:0xff3fb4,
   finishes:{
-    ...paint,white:[0x9a9484,.2,.5],
+    ...paint,white:[0x8f897b,.2,.52],bronze:[0x6b503d,.72,.44],
     warhead:[0x8f2a35,.2,.45],ember:[0x3a130a,.2,.6,0xff5a1c,1.5],glow:[0xffe6f5,.1,.2,0xff3fb4,4.2]
   },
 
@@ -60,7 +61,9 @@ export default biped({
   bones:{chest:null,back:null,head:null,forearm:null,shin:null,foot:null},
   armour:tailor(frame,plates,{hand,toe,shoulder:[0,0,0],foot:1.16}),
   parts:{
-    'smg.L':{joint:'wrist.L',at:fist(1),turn:[hand[0]+Math.PI/2,0,0],draw:pistol,
+    'bolt.L':{joint:'bolt.L',at:fist(1),turn:held,draw:f=>bolt(f,1)},
+    'mag.L':{joint:'mag.L',at:fist(1),turn:held,draw:magazine},
+    'smg.L':{joint:'wrist.L',at:fist(1),turn:held,draw:pistol,
       hit:[{box:[[0,.8,.3],[.6,1,2.6]]},{capsule:[[0,.86,1.5],[0,.86,2.7]],r:.24}]},
     'cradle':{joint:coupling.joint,at:coupling.at,turn:coupling.turn,draw:f=>cradle(f,coupling)},
     ...both((k,s)=>({
@@ -89,6 +92,9 @@ export default biped({
   joints:{
     base:{move:{y:{skid:-.9}},turn:{x:{dash:.2,skid:-.16,surge:.06},z:{bend:-.18,slip:-.14}}},
     chest:{turn:{x:{dash:.16,skid:.12},z:{strafe:-.05,bend:-.08,slip:.05}}},
+    // Each shot throws the bolt back. The magazine can drop out of the left gun.
+    'bolt.L':{parent:'wrist.L',at:fist(1),move:{y:{'recoil.smgL':slam[1]},z:{'recoil.smgL':slam[2]}}},
+    'mag.L':{parent:'wrist.L',at:offset(fist(1),turned([0,.3,.94],held))},
     neck:{turn:{x:{dash:-.32},z:{bend:.2,slip:.08}}},
     ...both((k,s)=>({
       ['shoulder.'+k]:{turn:{x:{dash:-.36}}},

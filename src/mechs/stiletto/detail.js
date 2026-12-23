@@ -56,6 +56,16 @@ export function loom(f,pts,{n=3,r=.022,pitch=.055,across=[1,0,0],mats=['rubber',
     f.at(pts[c]).pad(M,O,x,y,z,.012,.004)
   }
 }
+// A ring of clamps round a drum. `axis` is the axis of the drum, r its radius, `d` how long the clamps are.
+export function collar(f,at,axis,r,n,{w=.1,h=.05,d=.12,mat=M,bolts=true,turn=0}={}){
+  const q=f.face(at,axis)
+  if(f.lite)n=Math.ceil(n/2)
+  for(let i=0;i<n;i++){
+    const a=turn+i*2*Math.PI/n,c=q.at([r*Math.cos(a),r*Math.sin(a),0],[0,0,a])
+    c.pad(mat,O,h*2,w,d,.014,.005)
+    if(bolts&&!f.lite)for(const k of [-1,1])c.at([h,0,k*d*.25],[0,Math.PI/2,0]).disk('nickel',[0,0,.003],'z',.014,.014,.003,6,'fastener')
+  }
+}
 // A position light in a guard.
 export function lamp(f,mat='glow',r=.03){
   if(f.lite)return

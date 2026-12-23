@@ -2,7 +2,7 @@ import {O, shape} from '../../mech/forge.js'
 import {Shell, slab, fit, edges} from '../../mech/plating.js'
 import {nozzle} from '../../mech/fittings.js'
 import {blade} from './blade.js'
-import {eye, hatch, jack, loom, louvre, pin, seam} from './detail.js'
+import {collar, eye, hatch, jack, loom, louvre, pin, seam} from './detail.js'
 import {body} from './smg.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',E='edge',T='tint',S='straw'
@@ -51,7 +51,7 @@ export function pod(f,s){
     q.link('nickel',[0,y0-.09,0],[0,y1+.09,0],.055)
     for(const y of [y0,y1]){q.hull(F,'y',[[y-.06,0,.1,.3,.44,.08],[y+.06,0,.1,.3,.44,.08]],.014);q.disk('bronze',[0,y,0],'y',.12,.15,.01,24)}
   }
-  const n=f.at(NOZZLE.at,[0,NOZZLE.turn[1],0]).face(O,'z',-1).at(O,[NOZZLE.turn[0],0,0]);n.disk(F,[0,0,-.16],'z',.34,.3,.024,36);nozzle(n,.9)
+  const n=f.at(NOZZLE.at,[0,NOZZLE.turn[1],0]).face(O,'z',-1).at(O,[NOZZLE.turn[0],0,0]);n.disk(F,[0,0,-.16],'z',.34,.3,.024,36);collar(n,[0,0,-.16],'z',.34,10,{w:.07,h:.03,d:.2});nozzle(n,.9)
   n.hoop('ember',[0,0,.27],'z',.315,.255,.05,.006,36);n.hoop(T,[0,0,.44],'z',.452,.4,.07,.006,40);n.hoop(S,[0,0,.36],'z',.44,.39,.05,.006,40)
   // Fuel and control lines round the nozzle.
   for(let i=0;i<6;i++){const a=PI*i/3+.3;n.link('nickel',[.3*Math.cos(a),.3*Math.sin(a),-.3],[.36*Math.cos(a),.36*Math.sin(a),.08],.018,.003)}
