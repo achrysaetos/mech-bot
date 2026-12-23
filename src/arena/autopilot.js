@@ -149,6 +149,7 @@ export class Autopilot{
       cool:!this.battle.glows?.(f)&&f.heat<40,                // smoke would hide it
       threat:this.threat,                                     // how much of the target's firepower is ready
       calm:this.battle.time-this.heard,                       // seconds since the target last fired
+      age:this.plan?this.battle.time-this.plan.since:0,       // seconds since it took up its plan and said so
       ready:alpha?heavy.reduce((sum,w)=>sum+(w.phase==='ready'&&!w.clock?volley(w.spec):0),0)/alpha:0
     }
   }

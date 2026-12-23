@@ -158,6 +158,47 @@ const tests={
     const rookie=first(0),ace=first(1)
     assert.ok(ace>.19&&ace<.6,'an ace needs '+ace);assert.ok(rookie>.59,'a rookie needs '+rookie)
   },
+  'it gets out of sight when it has to, and keeps moving where nothing hides it'(){
+    for(const id of Object.keys(mechs)){
+      const tower={at:[-14,-14],size:[12,15,12],kind:'pylon',material:'steel'},run=solids=>{
+        const seen=[],way=[]
+        duel(id,id==='longreach'?'kestrel':'longreach',{seconds:14,ground:{...open,solids,pads:[]},before:({pilots:[p]})=>{const {cover}=p.book.plans;p.book={...p.book,plans:{cover}}},each:({battle,phase,pilots:[p]})=>{
+          const [a,b]=battle.fighters,t=battle.time-5
+          if(t<0)place(a,0,0)
+          // The other one walks across, so that the spot which hides it moves too.
+          place(b,Math.max(0,t)*3,55,Math.PI);a.zones.core.hp=a.zones.core.max
+          if(phase!=='fight'||!p.foe||t<0)return
+          seen.push(p.mind.seen);way.push(a.drive.pos.clone())
+        }})
+        return {seen,way}
+      }
+      const {seen}=run([tower]),late=seen.slice(-480),far=run([]).way
+      assert.ok(late.filter(yes=>!yes).length>late.length*.9,`${id} stands in view beside its cover for ${(late.filter(Boolean).length/120).toFixed(1)} s of 4`)
+      assert.ok(far[300].distanceTo(far[0])>9,`${id} stands still in the open`)
+    }
+  },
+  'it calls a big attack before the shot'(){
+    for(const [id,plan,gun] of [['kestrel','drive','rack'],['broadside','ripple','ripple'],['longreach','nest','rail'],['longreach','long','overcharge']]){
+      let from=null
+      const {events}=duel(id,'thunderhead',{seconds:16,ground:open,each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters
+        if(from===null){place(a,0,0);a.heat=0}
+        place(b,0,48,Math.PI);b.zones.core.hp=b.zones.core.max
+        if(phase!=='fight'||battle.time<6||from!==null||!p.mind.seen)return
+        // Loaded, whatever it did before.
+        for(const w of Object.values(a.weapons))w.clock=0
+        p.adopt(plan,p.survey());from=battle.time
+      }}),shot=events.find(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>from)
+      assert.ok(shot,`${id} never fires its ${gun}`)
+      assert.ok(shot.time-from>1.3&&shot.time-from<4.5,`${id} fires its ${gun} ${(shot.time-from).toFixed(1)} s after the call`)
+    }
+  },
+  'Stiletto takes a gun only when it lies close by'(){
+    const {me}=duel('stiletto','kestrel',{seconds:8,ground:open}),{want}=me.book.plans.fetch,s={...me.s,pain:0,threat:0}
+    const at=(d,own=false)=>{me.rack=()=>({id:'cutter',at:me.f.drive.pos,d,ahead:9,worth:1,score:1,own});return want(s,me)}
+    assert.ok(at(12)>.6);assert.equal(at(40),0)
+    Object.defineProperty(me,'bare',{value:true});assert.equal(at(40,true),1)
+  },
   'whoever comes after it finds its vents open'(){
     const steel={at:[0,20],size:[60,30,4]}
     let open=0
