@@ -9,9 +9,10 @@ const {min,max,abs,ceil,floor,round,hypot,sin,cos,atan2,exp,PI}=Math,{clamp,lerp
 const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 export const TONES=[INK,INK,YOU,FOE]              // by stage
 // The joints that the figure bends at. Everything else moves with the one above it.
-const MAIN=/^(waist|chest|neck|(hip|knee|ankle|shoulder|elbow)\.[LR])$/
+const MAIN=/^(waist|chest|neck|(hip|knee|ankle|heel|shoulder|elbow)\.[LR])$/
 const UPPER=/^(chest|neck|shoulder|elbow)/,NEXT={hip:'knee',knee:'ankle',shoulder:'elbow'}
 const SKIN=.24                                    // metres that a side plate is thick in the drawing, more than it is
+const RIM=6                                       // and pixels that it has at least, so that a gap can be seen
 const FINE=2                                      // samples for each pixel, both ways
 const SPECK=.16                                   // metres: what is smaller leaves no line
 const CALM=5.5                                    // how fast the figure follows, slow enough that a step is only a sway
@@ -118,7 +119,7 @@ function draft(mech,scale){
       return {solid:soften(W,H,k=>s.id[k]?1:0),line:soften(W,H,k=>e[k]),light:soften(W,H,k=>s.id[k]?clamp(.8+(s.face[k*2]*-.0016+s.face[k*2+1]*.0022),.55,1):0)}
     }
     const plate=sheet(g.plate),frame=sheet(g.frame)
-    return {...g,w,h,x0,y1,plate,frame,...plate&&{skin:edges(w,h,plate.solid,min(SKIN*scale,w*.2)),crack:cracks(w,h,plate.solid,seed+3,scale/14)}}
+    return {...g,w,h,x0,y1,plate,frame,...plate&&{skin:edges(w,h,plate.solid,min(max(RIM,SKIN*scale),w*.22)),crack:cracks(w,h,plate.solid,seed+3,scale/14)}}
     // Limb by limb from the back to the front, and in each the frame before what is bolted on it.
   }).sort((a,b)=>front[a.joint]-front[b.joint]||!!a.plate-!!b.plate||a.near-b.near)
 }

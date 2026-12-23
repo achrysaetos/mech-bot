@@ -257,7 +257,7 @@ export function menu({title,act}){
           return el('div',{'data-in':''},el('span.num',{},n),bar)
         }))
       }
-      table.append(el('span.small.soft',{'data-in':''},'Broken'),...r.broken.map(text=>el('p.small',{'data-in':'',style:'margin-bottom:.8em'},text[0].toUpperCase()+text.slice(1))))
+      table.append(el('span.small.soft',{'data-in':''},'Damaged'),...r.broken.map(text=>el('p.small',{'data-in':'',style:'margin-bottom:.8em'},text[0].toUpperCase()+text.slice(1))))
       const fact=(label,text)=>[el('span.small.soft',{'data-in':''},label),el('span',{'data-in':'',style:'grid-column:2/4'},text)]
       table.append(...fact('Time',Math.floor(r.seconds/60)+':'+String(r.seconds%60).padStart(2,'0')),...fact('Record',`${r.record.won} won, ${r.record.lost} lost`))
       const gain=r.gun?[el('div.gm-gain',{},rule(),el('p.small.soft',{'data-in':'',style:'margin-top:.6em'},'You keep the'),el('h3.st.you',{'data-in':''},r.gun.name),el('p',{'data-in':''},r.gun.good),el('p.soft',{'data-in':''},r.gun.cost))]:[]

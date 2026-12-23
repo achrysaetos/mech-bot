@@ -170,8 +170,8 @@ export function glass(){
 
   // ---- Guns that the crane brings ----
   function drops(f,sight,keys){
-    // Nothing is written over the player's own mech, nor one name over the other: a marker steps aside.
-    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=max(height*.17,words+30*S),low=height*.7
+    // Nothing is written over the player's own mech, nor over its figure at the edge, nor one name over the other: a marker steps aside.
+    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=max(height*.17,words+30*S),low=height*(keys?.62:.7)
     const taken=sight.part?[[sight.x+(sight.x>width-270*S?-206:208)*S,nameAt(sight)-56*S]]:[]
     const free=(x,y)=>!(abs(x-midX)<tall*.75&&abs(y-midY)<tall)&&taken.every(([u,v])=>abs(x-u)>92*S||abs(y-v)>50*S)
     for(const r of match.battle.racks??[]){

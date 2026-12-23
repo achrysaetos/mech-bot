@@ -57,10 +57,10 @@ const css=`
 @keyframes dkNew{0%{opacity:0;transform:translateX(-10px)}}
 .dk-hull{font-size:calc(20px*max(1,var(--u)));line-height:1.1;margin-top:2px}
 .dk-hull[data-level="0"]{color:var(--ink2)}.dk-hull[data-level="2"]{color:var(--you)}.dk-hull[data-level="3"]{color:var(--foe)}
-.dk-facts{display:grid;gap:5px;font-size:calc(17px*max(1,var(--u)));white-space:nowrap;padding-bottom:2px}
+.dk-facts{position:relative;display:grid;gap:5px;font-size:calc(17px*max(1,var(--u)));white-space:nowrap;padding-bottom:2px}
 .dk-list{display:contents}
 .dk-row{display:flex;align-items:center;gap:8px;transition:color .16s}
-.dk-row .key{margin:0}
+.dk-row .key{margin:0;background:#07090ab0}
 .dk-row.off{color:var(--ink2)}.dk-row.off .ticks{opacity:.6}
 .dk-row.gone{color:var(--ink3)}.dk-row.gone span:nth-of-type(1){text-decoration:line-through}
 .dk-row.lit{color:var(--you)}
