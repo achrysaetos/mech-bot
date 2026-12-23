@@ -6,7 +6,7 @@ import {RACK} from '../combat/racks.js'
 import {flown} from './sight.js'
 
 const {max,min,hypot,tan}=Math
-export const SLOTS=[['primary','LMB'],['secondary','RMB'],['special','Q']]
+export const SLOTS=[['primary','LMB'],['secondary','RMB'],['special','F']]
 export const HOT=100,COOLED=40,CRACK=15
 const GUNS=['shell','beam','missile']
 

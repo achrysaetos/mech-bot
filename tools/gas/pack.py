@@ -33,9 +33,9 @@ for d in data.values():
     six=np.moveaxis(d[:,:6],1,-1);span=np.maximum(span,np.percentile(np.abs((six[d[:,6]>.1]-m)@v),99.7,axis=0))
 HOT=14.;table={}
 def cut(name):
-    d=data[name];n=d.shape[-1];axis=(np.arange(n)+.5)/n
+    d=data[name];n,wide=d.shape[-2:]
     # What reaches the wall of the box fades out before it.
-    far=np.minimum(axis,1-axis)/.07;side=np.clip(far,0,1);up=side.copy()
+    wall=lambda m:np.clip((np.minimum(np.arange(m),np.arange(m)[::-1])+.5)/n/.07,0,1);side=wall(wide);up=wall(n)
     if name in FLOOR:up[n//2:]=1
     d=d.copy();d[:,6:8]*=(side*side*(3-2*side))[None,None,None,:]*(up*up*(3-2*up))[None,None,:,None]
     a=d[:,6];see=np.maximum(a,np.minimum(1,d[:,7]*.5));rects=[]
@@ -53,12 +53,12 @@ def cut(name):
         x0,x1,y0,y1=r[i];g=(np.arange(SIZE)+.5)/SIZE
         py=(1-(y1-(y1-y0)*g))*n-.5;px=(x0+(x1-x0)*g)*n-.5
         at=np.meshgrid(py,px,indexing='ij');take=lambda f,o=3:map_coordinates(f,at,order=o,mode='constant')
-        al=np.clip(take(a[i]),0,1);wide=gaussian_filter(a[i],2.5)+1e-4;w2=gaussian_filter(a[i],9)+1e-4
+        al=np.clip(take(a[i]),0,1);w1=gaussian_filter(a[i],2.5)+1e-4;w2=gaussian_filter(a[i],9)+1e-4
         four=[]
         for j in range(4):
             f=np.tensordot(v[:,j],d[i,:6]-m[:,None,None],1)
-            near=gaussian_filter(f*a[i],2.5)/wide;far=gaussian_filter(f*a[i],9)/w2
-            k=np.clip(a[i]/.12,0,1);k2=np.clip(wide/.06,0,1);f=f*k+(1-k)*(near*k2+far*(1-k2))
+            near=gaussian_filter(f*a[i],2.5)/w1;far=gaussian_filter(f*a[i],9)/w2
+            k=np.clip(a[i]/.12,0,1);k2=np.clip(w1/.06,0,1);f=f*k+(1-k)*(near*k2+far*(1-k2))
             four.append(np.clip(.5+.5*map_coordinates(f,at,order=1,mode='nearest')/span[j],0,1))
         hot=np.clip(np.maximum(take(d[i,7]),0)/HOT,0,1)**.4
         y,x=divmod(i,GRID);s=np.s_[y*SIZE:(y+1)*SIZE,x*SIZE:(x+1)*SIZE]

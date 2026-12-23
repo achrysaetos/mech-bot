@@ -216,7 +216,7 @@ export class Gas{
     this.mesh.visible=true
   }
   // look, where, speed, then: size m, life s, drag 1/s, rise m/s², color, opacity, burn (1 as simulated), glare (more light in the
-  // first moment), delay s, turn, spin, way (for a jet), swell (how much it grows on top), wind 0 to 1.
+  // first moment), delay s, turn, spin, way (for a jet), swell (how much it grows on top), wind (how much of the wind it follows, 0 to 1).
   add(look,x,y,z,vx,vy,vz,{size=1,life=1,drag=1,rise=0,color=[.07,.066,.062],opacity=1,burn=1,glare=0,delay=0,turn=between(-.5,.5),spin=0,way=null,start=0,swell=0,wind=.5}={}){
     const {rows}=this,d=rows.data,vary=between(.9,1.1),full=rows.count===rows.most
     let i=rows.next()
@@ -238,7 +238,8 @@ export class Gas{
     this.rows.data[i+24]=++this.names;this.held.set(this.names,cloud)
     return cloud
   }
-  step(dt){
+  // `wind` is the wind over the arena in m/s, for x and z. The stands take most of it off near the floor.
+  step(dt,[blowX,blowZ]=[0,0]){
     const {rows}=this,d=rows.data
     for(let k=rows.count-1;k>=0;k--){
       const i=k*WIDTH
@@ -250,8 +251,8 @@ export class Gas{
         d[i]=cloud.x;d[i+1]=cloud.y;d[i+2]=cloud.z;d[i+8]=cloud.size;d[i+9]=cloud.left
         continue
       }
-      const slow=exp(-d[i+9]*dt),air=min(1,d[i+1]*.12)*dt*d[i+22]
-      d[i+3]=d[i+3]*slow+1.4*air;d[i+4]=(d[i+4]+d[i+10]*dt)*slow;d[i+5]=d[i+5]*slow-.9*air
+      const slow=exp(-d[i+9]*dt),air=min(1,.1+d[i+1]*.09)*d[i+22],a=blowX*air,b=blowZ*air
+      d[i+3]=a+(d[i+3]-a)*slow;d[i+4]=(d[i+4]+d[i+10]*dt)*slow;d[i+5]=b+(d[i+5]-b)*slow
       d[i]+=d[i+3]*dt;d[i+1]=max(0,d[i+1]+d[i+4]*dt);d[i+2]+=d[i+5]*dt
       if(d[i+20]!==JET)d[i+17]+=d[i+18]*dt
     }
