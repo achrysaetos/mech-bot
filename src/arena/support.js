@@ -87,7 +87,7 @@ export function support({root,fx,eye,software}){
       zone.gone=true;body.glow.delete(e.zone)
       const {turn:rest}=fighter.mech.hit.find(v=>v.zone===e.zone),out=V(0,0,1).applyQuaternion(turn.set(...rest)).applyQuaternion(view.node(e.zone).quaternion).applyQuaternion(view.root.quaternion)
       body.where(e.zone,at).addScaledVector(out,.3)
-      flares.add(at.x,at.y,at.z,5.6,.1,WHITE,5.5,STAR);flares.add(at.x,at.y,at.z,8.5,.16,EMBER,1.7);flares.add(at.x,at.y,at.z,6.4,.2,WHITE,.5,SHELL,.85)
+      flares.add(at.x,at.y,at.z,3.2,.06,WHITE,5,STAR);flares.add(at.x,at.y,at.z,5.6,.12,EMBER,1.1);flares.add(at.x,at.y,at.z,4.6,.17,WHITE,.4,SHELL,.85)
       fx.burst('pop',at,{size:2.2});spark(at,out,26,26,.8)
       // A flat brick blows straight out, and a little to every side along the armour.
       for(let i=0;i<7;i++)fx.burst('trail',p.copy(at).addScaledVector(n.randomDirection(),.5),{size:between(.8,1.4),v:q.copy(out).multiplyScalar(between(10,34)).addScaledVector(n,9)})
