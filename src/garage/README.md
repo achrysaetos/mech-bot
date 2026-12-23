@@ -42,5 +42,6 @@ npm run page
 node tools/garage-shots.mjs title walk near fit --mech=1    # pictures in checks/garage/
 node tools/garage-shots.mjs gun prize --guns=3              # the wall, with guns that were won
 node tools/berth-strip.mjs                                  # a berth letting go, as a strip of pictures
+node tools/garage-film.mjs --mech=1                         # a film: walk up to a mech, take it, walk out (needs ffmpeg)
 npm run test:garage                                         # choices and saves, then the whole way through in a real page
 ```
