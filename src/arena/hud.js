@@ -11,6 +11,7 @@ const FEED=5,STAY=6500
 const LEAD=.05                  // a row moves up when it has this much more health than the one above
 const PHONE=700                 // up to this width the fallen leave the standings, see style.js
 const put=(node,text)=>{if(node.seen!==text)node.textContent=node.seen=text}
+const VIEW={high:'Camera from above',shoulder:'Camera at the shoulder'}
 const flag=(node,name,on)=>{if(node.classList.contains('ar-'+name)!==on)node.classList.toggle('ar-'+name,on)}
 
 // A level from 0 to 1. The page is touched only when the bar moves by a visible amount.
@@ -49,7 +50,7 @@ export function hud({mechs,stills,actions}){
   const dash=cockpit({follow:id=>track(id)}),reopen=el('button.ar-reopen',{type:'button',onclick:()=>file()},'Results')
   const table=el('div.ar-table',{role:'group',ariaLabel:'Fighters. Select one to follow it.'}),feed=el('div.ar-feed',{role:'log',ariaLabel:'Fight log'})
   const tags=el('div.ar-tags',{'aria-hidden':'true'}),stage=el('div.ar-stage',{role:'status'})
-  const rest=el('div.ar-paused',{},el('b.ar-heading',{},'Paused'),el('button.ar-go',{type:'button',onclick:()=>toggle()},icon('play'),el('span',{},'Continue')))
+  const rest=el('div.ar-paused',{},el('b.ar-heading',{},'Paused'),el('button.ar-go',{type:'button',onclick:()=>toggle()},icon('play'),el('span',{},'Continue')),el('button.ar-view',{type:'button',onclick:()=>actions.camera()},el('span'),el('kbd',{},'V')))
   const setup=chooser({mechs,stills,start:begin,closed})
   const record=results({stills,again:()=>begin({entries:match.entries.map(({mech,...e})=>e)}),anew:()=>{record.node.close();compose()},closed})
   const root=el('div',{id:'arenaHud'},tags,dash.node,reopen,rack,table,feed,stage,rest,
@@ -99,7 +100,7 @@ export function hud({mechs,stills,actions}){
     // Nothing that is typed in a dialog may reach the controls of a mech.
     if(busy()){e.stopPropagation();return}
     if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
-    const act={KeyP:toggle,KeyN:compose,KeyH:()=>veil(!clean),Escape:clean&&(()=>veil(false))}[e.code]
+    const act={KeyP:toggle,KeyN:compose,KeyH:()=>veil(!clean),Escape:clean&&(()=>veil(false)),KeyV:held&&match.player>=0&&actions.camera}[e.code]
     if(act){e.preventDefault();e.stopImmediatePropagation();act()}
   },true)
 
@@ -286,7 +287,7 @@ export function hud({mechs,stills,actions}){
     clock(now)
     dash.update(dt,{hands,watch:id})
     if(match.mode!=='duel')standings(now)
-    flag(root,'playing',!!hands.sight);flag(root,'touch',hands.mode==='touch')
+    flag(root,'playing',!!hands.sight);put(rest.lastChild.firstChild,VIEW[hands.view]);flag(root,'touch',hands.mode==='touch')
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     label(camera,now)
     if(!still)speak(now)
