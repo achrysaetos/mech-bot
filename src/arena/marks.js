@@ -9,7 +9,7 @@ import {big, guns, lands} from './gunnery.js'
 import {bearing, flat, pace} from './feet.js'
 
 const {PI,abs,min,max,sqrt}=Math,{lerp:mix,clamp}=MathUtils
-const KILL=4.2                           // what the end of the fight is worth, against one function of the rival
+const KILL=2.4                           // what the end of the fight is worth, against one function of the rival
 const WAIT=3                             // seconds that it adds to every reckoning, so that a scratch is not worth a change
 const NEAR=.6                            // share of what gets through that reaches the piece which was aimed at
 const ROOM=[.1,.5]                        // metres that have to be free round the line of fire, for a sure shot and for a wide one
@@ -26,7 +26,7 @@ const DOES={
   elbow:(w,c)=>.6*c.fire(id=>c.arm(id)===w.spec.side),
   optics:(w,c)=>.25+.5*c.fire(id=>c.foe.weapons[id].spec.kind==='missile'),
   // One that limps already loses less by the next joint.
-  hip:(w,c)=>.5*c.walks,knee:(w,c)=>.8*c.walks,ankle:(w,c)=>.35*c.walks,
+  hip:(w,c)=>.5*c.walks(w),knee:(w,c)=>.8*c.walks(w),ankle:(w,c)=>.35*c.walks(w),
   // The quicker it is, the more it lives by its thrusters.
   thruster:(w,c)=>1.3*w.spec.load*c.swift,
   cooling:(w,c)=>.3+.7*c.foe.heat/100,
@@ -45,7 +45,7 @@ function stakes(p){
   const {f,foe,mind,skill,book,plan}=p,{mech}=foe,d=flat(mind.pos,f.drive.pos),{aim}=book.plans[plan?.id]??{}
   const power=guns(foe).map(w=>[w.id,lands(foe,w,d,f.mech,.022)+.3*lands(foe,w,min(d,w.spec.range*.6),f.mech,.022)]),all=power.reduce((sum,[,n])=>sum+n,0)||1
   const under=(joint,top)=>!!joint&&(joint===top||under(mech.joints[joint].parent,top))
-  const c={foe,d,walks:min(1,foe.strain.speed)**3,swift:clamp(pace(foe).run/pace(f).run,.4,1.5),fire:fits=>power.reduce((sum,[id,n])=>sum+(fits(id)?n:0),0)/all,
+  const c={foe,d,walks:({spec})=>1-.8*foe.strain.lame[spec.side==='L'?'R':'L'],swift:clamp(pace(foe).run/pace(f).run,.4,1.5),fire:fits=>power.reduce((sum,[id,n])=>sum+(fits(id)?n:0),0)/all,
     arm:id=>foe.armOf[mech.weapons[id].mounts[0]],hangs:(id,joint)=>under(mech.mounts[mech.weapons[id].mounts[0]].joint,joint)}
   const likes=kind=>(book.hunts?.[kind]??1)*(aim?.includes(kind)?HELD:1)
   // A beginner thinks of the whole machine.

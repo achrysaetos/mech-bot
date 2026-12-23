@@ -401,7 +401,7 @@ const tests={
   'it steps out only for a gun that it has'(){
     for(const [id,plans] of Object.entries({kestrel:['corner'],longreach:['corner'],thunderhead:['corner','shell'],broadside:['corner']})){
       const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open})
-      const s={calm:0,hid:true,lost:1.5,met:true,camps:2,heat:0,d:60,pain:0,seen:false},wants=()=>plans.map(plan=>p.book.plans[plan].want(s,p))
+      const s={calm:0,hid:true,lost:1.5,met:true,camps:2,heat:0,d:60,pain:0,bare:0,seen:false},wants=()=>plans.map(plan=>p.book.plans[plan].want(s,p))
       p.post=()=>({hide:p.f.drive.pos.clone(),out:p.f.drive.pos.clone(),cover:'x',side:1});p.wall=()=>null
       assert.ok(wants().every(n=>n>0),id+' with its guns wants '+wants())
       Object.defineProperty(p,'kit',{value:[]});assert.deepEqual(wants(),plans.map(()=>0),id+' without a gun')
@@ -529,11 +529,14 @@ const tests={
     assert.ok(dashes.length>1,'it never dodges');assert.ok(Math.min(...gaps)>2.4,'it dodges everything')
   }
 }
-// Each processor takes the next test. An argument picks the tests by a part of their name, or `|` parts.
+// Each processor takes the next test, also after one has failed. An argument picks the tests by a part of
+// their name, or `|` parts.
 if(isMainThread){
-  const wanted=process.argv[2]?.split('|')??[''],names=Object.keys(tests).filter(name=>wanted.some(part=>name.includes(part)))
-  await Promise.all(Array.from({length:Math.min(availableParallelism(),names.length)},()=>new Promise((done,fail)=>{
+  const wanted=process.argv[2]?.split('|')??[''],names=Object.keys(tests).filter(name=>wanted.some(part=>name.includes(part))),all=names.length
+  let failed=0
+  await Promise.all(Array.from({length:Math.min(availableParallelism(),all)},()=>new Promise((done,fail)=>{
     const worker=new Worker(new URL(import.meta.url)),next=()=>names.length?worker.postMessage(names.shift()):worker.terminate().then(done)
-    worker.on('message',name=>{console.log('ok  ',name);next()});worker.on('error',fail);next()
+    worker.on('message',([name,error])=>{console.log(error?'FAIL ':'ok   ',name);if(error){failed++;console.log(error)}next()});worker.on('error',fail);next()
   })))
-}else parentPort.on('message',name=>{tests[name]();parentPort.postMessage(name)})
+  console.log(failed?failed+' of '+all+' failed':'Pilots: all '+all+' passed');process.exitCode=failed?1:0
+}else parentPort.on('message',name=>{let error;try{tests[name]()}catch(e){error=e.stack}parentPort.postMessage([name,error])})
