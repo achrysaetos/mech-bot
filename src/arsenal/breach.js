@@ -135,13 +135,15 @@ function barrels(f){
     // One turned piece, open from the chamber to the muzzle.
     pipe(q,'steel',[[.256,FACE+.92],[.262,FACE+.02],[.282,FACE],[.372,FACE],[.38,FACE+.02],[.38,1.72],[.352,1.78],...rings([[1.86,.07,.374],[2.02,.05,.368]],.35),[.345,2.5],[.33,3.3],...rings([[3.66,.05,.35],[3.8,.05,.348],[3.94,.05,.346]],.326),[.322,4.0],[.322,4.12],[.256,4.12]],32)
     pipe(q,'bore',[[.248,FACE+.95],[.259,FACE+.95],[.259,4.1],[.248,4.1]],28)
-    // Soot, and the toothed crown that bites into armour.
-    pipe(q,'soot',[[.252,4.0],[.34,4.0],[.392,4.06],[.4,4.1],[.4,4.3],[.384,4.33],[.262,4.33],[.252,4.31]],32)
-    const n=8
+    // The brake: ribs between two rings, open to the bore, so that half of the gas leaves sideways.
+    const n=8,rib=[.262,.31,.392]
+    pipe(q,'soot',[[.252,3.98],[.34,3.98],[.388,4.03],[.396,4.05],[.396,4.1],[.262,4.12]],32)
+    pipe(q,'soot',[[.262,4.32],[.396,4.34],[.402,4.36],[.402,4.41],[.386,4.43],[.262,4.43]],32)
     for(let i=0;i<n;i++){
-      const a=i*2*PI/n+PI/n,w=.2,arc=(r,k)=>[r*Math.cos(a+k),r*Math.sin(a+k)]
-      q.plate('soot','z',[arc(.268,-w),arc(.268,0),arc(.268,w),arc(.39,w*.92),arc(.39,0),arc(.39,-w*.92)].reverse(),4.29,MUZZLE-.02,.014)
-      if(!f.lite)q.at([.385*Math.cos(a+PI/n),.385*Math.sin(a+PI/n),4.2],[0,0,a+PI/n]).pad('bore',[.012,0,0],.012,.1,.1,.02,.003)
+      const a=i*2*PI/n,r=q.at([0,0,0],[0,0,a]),t=q.at([0,0,0],[0,0,a+PI/n])
+      r.plate('soot','z',[[rib[0],-.045],[rib[2],-.062],[rib[2],.062],[rib[0],.045]],4.08,4.36,.01)
+      // Teeth of hard steel, worn bright, that bite into armour.
+      t.hull('steel','z',[[4.42,.33,0,.118,.17,.02],[4.5,.33,0,.112,.158,.02],[MUZZLE-.02,.322,0,.05,.085,.012]],.01)
     }
   })
   // Block between and around the chambers.
