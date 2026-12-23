@@ -24,7 +24,7 @@ export const ROUNDS={
     smoke:{from:.025,spread:.01,dense:.25,life:.5,tone:GREY,ragged:.5,gap:3,curl:.1},glow:{power:12,radius:6}},
   ap:{body:'ap',spin:30,every:1,tracer:{hue:HOT,power:42,width:.075,dull:1},
     smoke:{from:.05,spread:.035,dense:.75,life:1.5,tone:GREY,ragged:.75,gap:2.4,curl:.3},ember:.03,glow:{power:60,radius:11}},
-  he:{body:'he',spin:9,every:1,tracer:{hue:HOT,power:18,width:.07,dull:1},
+  he:{body:'he',spin:9,every:1,tracer:{hue:HOT,power:12,width:.06,dull:1},
     smoke:{from:.08,spread:.07,dense:1,life:2,tone:DARK,ragged:.85,gap:2.2,curl:.4},ember:.012,glow:{power:50,radius:10}},
   dart:{body:'dart',spin:0,every:1,tracer:{hue:WHITE,power:70,width:.07,dull:1},
     smoke:{from:.06,spread:.05,dense:.8,life:1.7,tone:PALE,ragged:.9,gap:2.2,curl:.35},ember:.04,
@@ -47,7 +47,7 @@ export const ROUNDS={
 export {STEEL}
 // How big a weapon looks: 1 for a rifle round of 38 points.
 export const heft=damage=>Math.min(2.3,Math.max(.34,Math.sqrt(damage/38)))
-const SIZE={cannon:k=>.62+.8*k,ap:k=>.6+.4*k,he:k=>.55+.32*k,bomb:k=>.7+.4*k,missile:k=>.7+.5*k,rocket:k=>.7+.5*k}
+const SIZE={dart:k=>Math.max(.6,.8*k-.57),cannon:k=>.62+.8*k,ap:k=>.6+.4*k,he:k=>.55+.32*k,bomb:k=>.7+.4*k,missile:k=>.7+.5*k,rocket:k=>.7+.5*k}
 const guess=s=>s.kind==='beam'?'beam':s.kind==='missile'?s.homing<1?'rocket':s.damage>10||s.splash>=2?'missile':'micro'
   :s.lob?'bomb':s.drop?'he':s.speed>=300?'dart':s.radius>=.3&&s.speed<240?'bolt':s.damage>=25?'ap':'cannon'
 const known=new WeakMap()

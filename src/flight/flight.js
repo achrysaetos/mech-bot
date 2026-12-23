@@ -77,6 +77,8 @@ export function flight({root,pipeline,software}){
       if(live&&t.u<=nodes[i+4]+.01)break
       const n=live?-1:(t.first+j)%NODES*NODE,born=live?t.born:nodes[n+3],u=live?t.u:nodes[n+4]
       live?drift(t,t.x,t.y,t.z,born,u,4):drift(t,nodes[n],nodes[n+1],nodes[n+2],born,u,4)
+      // Wide old smoke needs only every other point.
+      if(had!==false&&j<t.count-1&&spot[7]>look.gap*.5&&floor(u/look.gap+.5)%2)continue
       const d=density(t,born)
       if(had!==false){
         const from=spot[8]
@@ -100,7 +102,7 @@ export function flight({root,pipeline,software}){
         s.trail=trail(round.smoke,round.size);s.trail.ember=round.ember
         if(!round.motor)begin(s.trail,s.at.x,s.at.y,s.at.z,s.dir,s.born)
       }
-      if(round.wake)wakes.push(s.wake={look:round.wake,from:s.at.clone(),to:s.at.clone(),born:s.born,hue:tint(f.mech).toArray(),seed:s.seed})
+      if(round.wake)wakes.push(s.wake={look:round.wake,k:round.size,from:s.at.clone(),to:s.at.clone(),born:s.born,hue:tint(f.mech).toArray(),seed:s.seed})
       if(round.sheds)shed(s,round.sheds,f)
       shots.set(id,s)
     }
@@ -225,7 +227,7 @@ export function flight({root,pipeline,software}){
     const {look,from,to,hue}=w,t=(now-w.born)/look.life,[r,g,b]=hue,far=from.distanceTo(to)
     if(t>=1||far<.1)return
     // White from the heat, then the colour of the coils, then orange where metal burns in the air.
-    const wide=look.width*(1+4*t),power=look.power*exp(-t*7),cold=min(1,t*2.2)
+    const wide=look.width*w.k*(1+4*t),power=look.power*w.k*exp(-t*7),cold=min(1,t*2.2)
     tubes.put(from.x,from.y,from.z,wide,to.x,to.y,to.z,wide,r*(1-cold)+cold,g*(1-cold)+.42*cold,b*(1-cold)+.14*cold,BEAM,power,power,.04+.9*t,0,0,far,w.seed,.8)
     shimmer(from.x,from.y,from.z,wide*5,to.x,to.y,to.z,wide*5,.004*(1-t),.004*(1-t),far)
   }

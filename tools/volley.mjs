@@ -1,5 +1,5 @@
 // Pictures of a weapon in flight, on a fixed lane of the real arena, at the full quality of the page.
-//   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=24]
+//   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=24] [--cost]
 // view: side, chase, incoming, muzzle, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
 // first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
 import {mkdirSync, writeFileSync} from 'node:fs'
@@ -72,12 +72,19 @@ try{
         }
         const cam=q.view.startsWith('cam:')&&q.view.slice(4).split(',').map(Number),[from,to,fov]=cam?[cam.slice(0,3),cam.slice(3,6),cam[6]??45]:views[q.view]??views.side
         c.position.set(...from);c.up.set(0,1,0);c.fov=fov;c.lookAt(...to);c.layers.enable(1)
-        arena.paint()
-        return {jpg:document.querySelector('canvas').toDataURL('image/jpeg',.93),time:match.battle.time-stage.fired,shots:match.battle.shots.length}
-      },{t,view,range,Z,slow})
+        let cost=''
+        if(q.cost){
+          // Milliseconds with and without what flies. Only the difference between two runs on one machine means something.
+          const gl=document.querySelector('canvas').getContext('webgl2'),group=arena.place.root.parent.getObjectByName('flight'),time=on=>{group.visible=on;const t=performance.now();for(let i=0;i<3;i++)arena.paint();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return (performance.now()-t)/3}
+          time(true);const off=time(false),on=time(true);cost=` with ${on.toFixed(0)} without ${off.toFixed(0)} ms`
+        }
+        // The edges settle over a few pictures.
+        for(let i=0;i<4;i++)arena.paint()
+        return {cost,jpg:document.querySelector('canvas').toDataURL('image/jpeg',.93),time:match.battle.time-stage.fired,shots:match.battle.shots.length}
+      },{t,view,range,Z,slow,cost:'cost' in flags})
       const file=`${out}/${mech}-${weapon}-${view.split(':')[0]}${slow<1?'-slow':''}-${i}.jpg`
       writeFileSync(file,Buffer.from(shot.jpg.split(',')[1],'base64'))
-      console.log(file,'t='+shot.time.toFixed(3),'shots='+shot.shots)
+      console.log(file,'t='+shot.time.toFixed(3),'shots='+shot.shots+shot.cost)
     }
   }
 }finally{await browser.close()}
