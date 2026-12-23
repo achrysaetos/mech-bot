@@ -16,7 +16,7 @@ export function curve(keys,t){
   for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){const [a,u]=keys[i-1],[b,v]=keys[i];return u+(v-u)*smoothstep(t,a,b)}
   return keys.at(-1)[1]
 }
-// What a gun without a number of its own kicks with, in kN·s: missiles and beams leave a nudge.
+// What missiles and beams kick with, in kN·s. They push nobody, but a body that sends off a dozen of them shows it.
 const nudge=spec=>spec.kind==='missile'?spec.damage*.09:spec.kind==='beam'?spec.damage*.12:0
 const LIGHT=4           // tonnes of a gun that an arm carries without showing it
 const FAR=1.3           // metres that the hips shift to bring the coupling to the rack
@@ -64,7 +64,7 @@ export const handling=drive=>{
     },
     hear(e){
       if(e.type==='fire'){
-        const spec=mech.weapons[e.weapon],impulse=spec.impulse||nudge(spec)
+        const spec=mech.weapons[e.weapon],impulse=max(spec.impulse||0,nudge(spec))
         const at=turned(spot.fromArray(e.at).sub(drive.pos),-drive.yaw).toArray(),dir=turned(spot.fromArray(e.dir),-drive.yaw).toArray()
         // A beam that burns on would leave its own barrel at an angle if the pushes added up.
         kick.shot(e.weapon,impulse/stand.standing,at,dir,spec.kind==='beam'&&spec.burst>4?.12:1)
@@ -115,8 +115,13 @@ export const handling=drive=>{
         const t=waited(id),{cues}=drive
         // 0 when the shot has left, 1 when the next one can go.
         cues['reload.'+id]=t??1
-        // Whoever holds a beam stays as it stands until the beam ends, and then takes its time to get up.
-        if(row.burn)now.set[id]=drive.arms[id]?.phase==='firing'?1:max(cues['raise.'+id]||0,(now.set[id]||0)-dt/.7)
+        // It goes into the firing pose by the clock of the windup. Out of it the pose only fades: played backwards
+        // the clip would go through every move that led up to the shot. A beam is held until it ends.
+        if(row.wind){
+          const {phase}=drive.arms[id]||{},set=now.set[id]??={at:0,share:0}
+          if(phase==='windup')Object.assign(set,{at:cues['raise.'+id],share:1})
+          else if(phase!=='firing'||!row.burn)set.share=max(0,set.share-dt/(row.burn?.7:.45))
+        }
         if(row.open)cues['open.'+id]=t===null?0:curve(row.open,t)
         if(row.load)cues['load.'+id]=t===null?0:curve(row.load,t)
         // The rammer drives a shell home: the body feels it like a small shot the other way.
@@ -137,13 +142,14 @@ export const handling=drive=>{
       rig.turn('neck',look.pitch.at*.8,clamp(look.yaw.at-chest-coil.at*.2,-1,1)*.85,0)
       for(const [id,row] of guns){
         const burn=s['burn.'+id]||0,t=waited(id)
-        play(row.wind,rig,row.burn?now.set[id]||0:s['raise.'+id]||0)
+        if(row.wind&&now.set[id])play(row.wind,rig,now.set[id].at,smoothstep(now.set[id].share,0,1))
         if(burn>.002){
           play(row.burn,rig,1,burn)
           // Too quick for the eye to follow, and never the same twice.
           const b=burn*(row.shake||0),at=drive.time
           rig.kick('elbow.R',b*sin(at*83),b*.8*sin(at*71+1),0);rig.kick('chest',b*.5*sin(at*47),0,b*.6*sin(at*59+2));rig.move('base',b*1.6*sin(at*53),b*sin(at*67),0)
         }
+        if(row.salvo&&drive.arms?.[id]?.phase==='firing')play(row.salvo,rig,burst(drive.arms[id]))
         if(t!==null)play(row.reload,rig,t,row.dug===undefined?1:1+(row.dug-1)*stand.eased)
       }
       const {brace}=plan
@@ -170,4 +176,5 @@ export const handling=drive=>{
     }
   }
 }
-const swapped=({left,time})=>time?smoothstep(1-left/time,.3,1):1
+// How far a burst is: 0 at the first shot, 1 at the last.
+const burst=({left,clock,spec})=>clamp(1-(left-1+clock/spec.gap)/(spec.burst-1),0,1)

@@ -68,6 +68,22 @@ const tests={
       assert.ok(low>.45,JSON.stringify(go)+' tips it to '+low)
     }
   },
+  'no shot and no reload tears a joint round in one tick'(){
+    const names=['base','waist','chest','neck','shoulder.L','elbow.L','shoulder.R','elbow.R']
+    for(const id of ids){
+      const own=mechs[id],{slot:hand}=own.weapons[own.hand.home]
+      const shots=[...Object.entries(own.weapons).map(([gun,{slot}])=>[own,gun,slot]),...Object.values(crane).map(gun=>[own.refit([],{instead:gun}),gun.id,hand])]
+      for(const [mech,gun,slot] of shots)for(const brace of [false,true]){
+        let last=null;const top={by:0}
+        film(mech,{seconds:5,input:t=>({brace,[slot]:t>2&&t<2.1}),see:({t,drive})=>{
+          const now=names.map(n=>drive.joints[n].q.clone())
+          if(t>1.8)now.forEach((q,i)=>{const by=q.angleTo(last[i])*180/Math.PI;if(by>top.by)Object.assign(top,{by,t,name:names[i]})})
+          last=now
+        }})
+        assert.ok(top.by<12,`${id}${brace?' in its stance':''}, ${gun}: ${top.name} turns ${top.by} degrees in one tick, at ${top.t} s`)
+      }
+    }
+  },
   'no hand and no hip jumps while it changes guns'(){
     for(const id of ids){
       const most={'wrist.L':.45,'wrist.R':.35,base:.15},all=Object.keys(most).map(name=>[name,stride(name)]);let swapped=false

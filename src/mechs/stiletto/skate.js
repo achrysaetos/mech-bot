@@ -94,7 +94,7 @@ export const skate=drive=>{
     },
     pose(rig,s){
       const ground=1-s.fly,st=stop.at*ground,b=body.at*ground,h=head.at*ground,w=clamp(max(legs.at,stop.at),0,1)*ground
-      if(w<.002&&!hold&&grip.at<.002&&abs(b)+abs(h)<.002)return
+      if(w<.002&&!hold&&grip.at<.002&&abs(b)+abs(h)+abs(stop.at)<.002)return
       const [dx,dz]=way(),q=trail.at,straight=abs(dz)
       rig.take('base',w)
       // Down over the folded leg, ahead of it at the start and behind its blades in the stop.
