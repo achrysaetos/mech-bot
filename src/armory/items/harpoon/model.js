@@ -192,7 +192,7 @@ function drum(f){
   pipe(o,'oxide',[[.6,-.045],[.76,-.045],[.76,.045],[.6,.045]],52,20);pipe(o,'forged/dark',[[.14,-.05],[.27,-.05],[.27,.06],[.14,.06]],30)
   for(let i=0;i<5;i++)o.at(O,[0,0,i*2*PI/5]).hull('oxide','y',[[.24,0,0,.17,.08,.02],[.63,0,0,.13,.08,.02]],.012)
   pipe(o,'steel/mid',[[.755,-.05],[.79,-.05],[.79,.05],[.755,.05]],52,20)
-  const n=lite?0:40,t=fine(o);for(let i=0;i<n;i++)t.at(O,[0,0,i*2*PI/n]).plate('steel/mid','z',[[.785,-.036],[.842,-.018],[.842,.018],[.785,.036]],-.048,.048,0)
+  const n=lite?0:40,t=fine(o);for(let i=0;i<n;i++)t.at(O,[0,0,i*2*PI/n]).plate('steel/mid','z',[[.785,-.036],[.842,-.018],[.842,.018],[.785,.036]],-.048,.048,.004)
   if(!lite){ringOf(o,[0,0,.06],.205,10,.02);for(let i=0;i<5;i++)o.at(O,[0,0,i*2*PI/5]).pad('stencil',[0,.68,.047],.09,.1,.004,.01,.001)}
 }
 function sheave(f){
@@ -201,12 +201,12 @@ function sheave(f){
 }
 function pinion(f){
   const q=f.face([X-.345,DRUM[1]-.735,0],'x',-1);q.disk('steel/mid',O,'z',.115,.1,.01,20);q.disk('forged/dark',[0,0,.05],'z',.05,.1,.01,16)
-  if(!far(f)){const t=fine(q);for(let i=0;i<10;i++)t.at(O,[0,0,i*PI/5]).plate('steel/mid','z',[[.1,-.03],[.155,-.014],[.155,.014],[.1,.03]],-.048,.048,0)}
+  if(!far(f)){const t=fine(q);for(let i=0;i<10;i++)t.at(O,[0,0,i*PI/5]).plate('steel/mid','z',[[.1,-.03],[.155,-.014],[.155,.014],[.1,.03]],-.048,.048,.004)}
 }
 // The brake band: it lies on the upper half of the inner flange and glows when the cable runs out under load.
 function band(f){
   const o=f.at([X+.33,DRUM[1],DRUM[2]]),k=far(f)?6:f.lite?12:30,a0=-.15*PI,a1=.95*PI
-  for(let i=0;i<k;i++){const a=a0+(a1-a0)*(i+.5)/k,w=2*(FLANGE+.03)*Math.sin((a1-a0)/k/2);o.at(O,[-a,0,0]).pad('steel/mid',[0,0,FLANGE+.028],.105,w+.004,.045,.008,0,'z')}
+  for(let i=0;i<k;i++){const a=a0+(a1-a0)*(i+.5)/k,w=2*(FLANGE+.03)*Math.sin((a1-a0)/k/2);o.at(O,[-a,0,0]).pad('steel/mid',[0,0,FLANGE+.028],.105,w+.004,.045,.008,.008,'z')}
   const e=o.at(O,[-a0,0,0]);e.pad('forged/dark',[0,0,FLANGE+.09],.12,.08,.16,.016,.006)
 }
 // Rollers on both sides of the cable, on a block that wanders across with each turn of the drum.

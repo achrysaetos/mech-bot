@@ -187,6 +187,8 @@ export const cable=(item,{lead,seat})=>battle=>{
       for(const g of guns){
         const {f,w}=g,l=w.line,{cues}=f.drive,was=l?l.length:0
         w.rig=max(0,w.rig-dt);w.scorch=max(0,w.scorch-dt/2.6)
+        // The arm of the mech and the display go by the clock, and the last seconds of this are a reload.
+        if(w.rig)w.clock=max(w.clock,min(w.rig,w.spec.cooldown))
         if(l){
           w.clock=w.spec.cooldown;l.from.copy(spot(g,'lead'))
           if(w.disabled||!f.alive||f.stowed.has(w.id)){snap(g,l.from);w.rig=0}
