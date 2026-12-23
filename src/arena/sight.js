@@ -120,10 +120,11 @@ export class Sight{
     if(carry)Object.assign(this,this.face(this.point))
     this.settle();this.pin()
   }
-  // A tap on the picture, `left` and `up` of the middle of the view, turns the view there. On a part
-  // of an enemy the sight stays with that part.
-  tap(left,up){
-    const dir=heading(this.yaw+left,this.pitch+up),{far,part}=this.probe(dir),foe=part&&this.battle.fighters[part.who]
+  // The free cursor, at a place on the picture as angles() takes it.
+  cursor(x,y){this.offset(...this.angles(x,y))}
+  // A tap on the picture turns the view there. On a part of an enemy the sight stays with that part.
+  tap(x,y){
+    const [left,up]=this.angles(x,y),dir=heading(this.yaw+left,this.pitch+up),{far,part}=this.probe(dir),foe=part&&this.battle.fighters[part.who]
     this.hold=null
     this.swing=foe&&foe.team!==this.f.team?{id:part.who,zone:part.zone,left:SWING}:{at:dir.multiplyScalar(far).add(this.eye),left:SWING}
   }
@@ -243,7 +244,7 @@ export class Sight{
     this.solved=clamp(this.solved+(close?dt/SOLVE:-dt/SPOIL),0,1)
     this.aim.copy(this.goal)
     if(!foe||!gun)return
-    const {spec}=gun,{pos}=this.f.drive,t=flight(spec,hypot(this.goal.x-pos.x,this.goal.z-pos.z),this.goal.y-pos.y-this.rig.rise)
+    const {spec}=gun,{pos}=this.f.drive,t=flight(spec,hypot(this.goal.x-pos.x,this.goal.z-pos.z),this.goal.y-pos.y-this.f.mech.height*.63)
     this.aim.addScaledVector(this.drift,HOLD*(1-exp(-t/HOLD))*smoothstep(this.solved,0,1)*(spec.homing?.4:1))
     this.aim.y=max(.3,this.aim.y)
   }
