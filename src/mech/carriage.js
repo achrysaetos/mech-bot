@@ -131,7 +131,7 @@ export function carriage(drive){
   }
   return {
     reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=0;low=[0,0];sunk=false;own=1;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
-    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2},
+    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2;low=low.map((n,i)=>drive.ails.low['LR'[i]]-goals.heave/size)},
     step(dt,input){
       const {tempo:slow}=drive,pace=drive.vel.length(),walk=mech.chassis.walk
       aim(input)

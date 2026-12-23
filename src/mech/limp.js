@@ -49,7 +49,7 @@ export function weak({strain:{k}}){
 export function limp(drive){
   // Only for the skeleton that biped() makes.
   if(!drive.walker||!['base','waist','chest','neck','shoulder.L','elbow.L','shoulder.R','elbow.R'].every(n=>drive.rig.has(n)))return {}
-  const {tempo,size,walker,mech}=drive,way=poiseOf(mech).limp,guard=Object.entries(way.guard),braced=Object.fromEntries(SIDES.map(s=>[s,way.guard['shoulder.'+s]?GUARD:0]))
+  const {tempo,size,walker,mech}=drive,way=poiseOf(mech).limp,guard=Object.entries(way.guard),firm=mech.handling?.brace?.firm??[],braced=Object.fromEntries(SIDES.map(s=>[s,way.guard['shoulder.'+s]?GUARD:0]))
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
   const sag={L:new Spring(),R:new Spring()},stiff=2*PI*2.1/tempo
   // heave   up over the good leg, to the left and to the right     tip     the chest comes after the hips
@@ -57,7 +57,7 @@ export function limp(drive){
   // over    the chest over a bad hip                                swirl   the body turns on when the feet have stopped
   // power   what a worn reactor has left for the body               neck    the head jerks up, turn: and looks aside
   const heave=spring(3,1),tip=spring(.8,.34),rush=spring(.95,.6),fling=spring(1.05,.55),over=spring(.95,.5),swirl=spring(.5,.3)
-  const power=spring(1.25,.42),nod=spring(1.7,.42),glance=spring(1.8,.6),wade=spring(.8,.8),all=[...Object.values(sag),heave,tip,rush,fling,over,swirl,power,nod,glance,wade]
+  const power=spring(1.25,.42),nod=spring(1.7,.42),glance=spring(1.8,.6),side=spring(1.8,.6),wade=spring(.8,.8),all=[...Object.values(sag),heave,tip,rush,fling,over,swirl,power,nod,glance,side,wade]
   const now={}
   const hold={share:1}
   function begin(){
@@ -101,9 +101,11 @@ export function limp(drive){
     if(now.next<0){now.tries++;now.up=1;now.next=1.7+2.4*chance(now.tries)}
     now.up=max(0,now.up-dt/(1.1*tempo))
     const o=felt(now.optics),up=smoothstep(now.up,0,.55)
-    nod.step(o*(1-up),dt);glance.step(o*up*(chance(now.tries+.5)<.5?-1:1),dt)
+    side.step(.3*sin(now.tries*2.4),dt);nod.step(o*(1-up),dt);glance.step(o*up*(chance(now.tries+.5)<.5?-1:1),dt)
   }
-  const step=(dt,input={})=>{
+  // Without a `dt` everything goes at once to where a mech ends up that has stood like this for a while.
+  const step=dt=>{
+    const cut=dt===null,go=(s,goal)=>cut?s.reset(goal):s.step(goal,dt)
     feel(dt)
     const {ails,stand,altitude,boost,fly,surge,forward,move}=drive,{leg,both}=ails
     hold.share=1-(stand.spec?.speed===0?stand.eased:0)
@@ -116,10 +118,11 @@ export function limp(drive){
       const load=max(walker.leg(s).load,smoothstep(t,.68,1))
       // It gives way further the longer it stands, until the mech heaves itself up again.
       const dead=smoothstep(l.knee,.5,1)
-      now.creep[s]=still>.5?now.creep[s]+dead*dt/(CREEP[0]*tempo):damp(now.creep[s],0,3,dt)
+      now.creep[s]=cut?0:still>.5?now.creep[s]+dead*dt/(CREEP[0]*tempo):damp(now.creep[s],0,3,dt)
       if(now.creep[s]>1){now.creep[s]=0;sag[s].kick(-.9*size)}
       const at=sag[s],goal=ground*size*(way.sag*SAG*k*(max(REST*(1-move),load)+.45*brake)+CREEP[1]*dead*now.creep[s]**1.6)
-      at.v+=clamp(stiff*stiff*(goal-at.at)-(at.v>0?1.2:2.4)*stiff*at.v,-(at.v>0?CATCH:LIFT/tempo**2),DROP)*dt;at.at+=at.v*dt
+      if(cut)at.reset(goal)
+      else{at.v+=clamp(stiff*stiff*(goal-at.at)-(at.v>0?1.2:2.4)*stiff*at.v,-(at.v>0?CATCH:LIFT/tempo**2),DROP)*dt;at.at+=at.v*dt}
       // The knee caves in under what it carries, and trembles.
       const strain=min(1,max(0,sag[s].at)/(.6*size))
       l.cave=CAVE*strain+.09*dead*strain*drive.rig.noise(SIDE[s]+22,SHAKE[0])
@@ -129,25 +132,26 @@ export function limp(drive){
       if(swing){up-=SIDE[s]*spare*sin(PI*min(1,t))**2;throws+=SIDE[s]*h*(t<.14?.35:-1)*ground}
       lean+=SIDE[s]*h*load*ground*(.35+.65*move)*(1-.6*abs(drive.strafe))
     }
-    heave.step(up,dt);tip.step(sag.L.at-sag.R.at,dt);rush.step(.16*size*ahead,dt);fling.step(throws,dt);over.step(lean,dt)
-    wade.step(WADE*way.sag*felt(both)*ground,dt)
+    go(heave,up);go(tip,sag.L.at-sag.R.at);go(rush,.16*size*ahead);go(fling,throws);go(over,lean)
+    go(wade,WADE*way.sag*felt(both)*ground)
     for(const s of SIDES)ails.low[s]=wade.at+(.72*(sag.L.at+sag.R.at)+2.6*TILT[0]*SIDE[s]*(sag.L.at-sag.R.at))/size-braced[s]*max(now.sore.L,now.sore.R)
     // A landing drives a bad knee in, the harder the fall.
     if(altitude>0)now.air=drive.vy
     else if(now.air<0){for(const s of SIDES)sag[s].kick(-.42*now.air*felt(leg[s].knee));now.air=0}
-    now.jet=boost*now.veer;sway(dt)
-    swirl.kick(-(drive.angular-now.angular));now.angular=drive.angular;swirl.step(0,dt)
+    now.jet=boost*now.veer;if(!cut)sway(dt)
+    swirl.kick(-(drive.angular-now.angular));now.angular=drive.angular;go(swirl,0)
     const g=max(felt(now.gyro),.9*abs(now.jet)),out=size*STEP*g*now.x
-    ails.catch=damp(ails.catch,out*ground*(1-.5*abs(drive.strafe)),8,dt)
-    hang(dt)
+    ails.catch=cut?0:damp(ails.catch,out*ground*(1-.5*abs(drive.strafe)),8,dt)
+    if(cut)for(const [s,goal] of [[nod,felt(now.optics)],[glance,0],[side,.3*sin(now.tries*2.4)]])s.reset(goal)
+    else hang(dt)
     // The power comes and goes in no rhythm, and the body breathes with it.
     const r=felt(now.reactor),short=max(0,.35+drive.rig.noise(51,.17)+.4*drive.rig.noise(52,.43))
     now.out=max(0,now.out-dt);now.breath+=dt*2*PI*(.3+.2*drive.rig.noise(53,.13))/tempo
-    power.step(now.out?1:.55*r*short,dt)
+    go(power,now.out?1:.55*r*short)
   }
   return Object.assign(hold,{
-    reset(){begin();feel(null);if(drive.ails.leg.L.bad||drive.ails.leg.R.bad)walker.reset()},
-    settle(){for(const s of all)s.reset();Object.assign(now,{x:0,z:0,vx:0,vz:0,caught:0,out:0,creep:{L:0,R:0}})},
+    reset(){begin();step(null);if(drive.ails.leg.L.bad||drive.ails.leg.R.bad)walker.reset()},
+    settle(){Object.assign(now,{x:0,z:0,vx:0,vz:0,caught:0,out:0,air:0});step(null)},
     hear(e){
       if(e.type==='stutter')now.out=.42*tempo
       // Its own gun throws it onto its knees.
@@ -172,7 +176,7 @@ export function limp(drive){
       }
       if(wade.at>1e-4){const w=wade.at;rig.move('base',0,-size*w,-.1*size*w);rig.turn('chest',.5*w,0,0);rig.turn('neck',-.42*w,0,0)}
       // Held there all the time, and not only when the hips are down: an arm this heavy does not flap.
-      const w=max(now.sore.L,now.sore.R);if(w)for(const [n,row] of guard)rig.turn(n,...row.map(a=>a*w))
+      const w=max(now.sore.L,now.sore.R);if(w)for(const [n,row] of guard){const k=w*(firm.includes(n)?1-drive.stand.eased:1);rig.turn(n,...row.map(a=>a*k))}
       const g=max(felt(now.gyro),.9*abs(now.jet))
       if(g>1e-4){
         const list=LIST*felt(now.gyro)*(1-boost)+HANG*now.jet,roll=list+FALL*g*now.x,pitch=.7*FALL*g*now.z
@@ -187,7 +191,7 @@ export function limp(drive){
         rig.turn('chest',.75*low-.045*breath,0,.05*re*n(54,.1));rig.turn('neck',.55*low+.03*breath,0,0)
         for(const s of SIDES){rig.turn('shoulder.'+s,-.5*low*(1-aiming)+.35*out,0,SIDE[s]*.03*breath);rig.turn('elbow.'+s,.35*out)}
       }
-      if(nod.at||glance.at)rig.turn('neck',DROOP[0]*nod.at,DROOP[1]*glance.at,.3*nod.at*sin(now.tries*2.4)+.1*glance.at)
+      if(nod.at||glance.at)rig.turn('neck',DROOP[0]*nod.at,DROOP[1]*glance.at,nod.at*side.at+.1*glance.at)
       // Near its end it hangs over, and it leans to where an arm is gone.
       const spent=smoothstep(now.worn,.45,.95)*way.hurt
       if(spent){rig.move('base',0,-.22*size*spent,0);rig.turn('chest',.13*spent,0,0);rig.turn('neck',.08*spent,0,0)}

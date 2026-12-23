@@ -7,7 +7,7 @@ import {Spring} from './spring.js'
 import {quat} from './drive.js'
 
 const {clamp,damp,smoothstep}=MathUtils,{abs,exp,hypot}=Math,UP=new Vector3(0,1,0)
-const BENT=4              // how many times further a barrel is bent to the eye than for its shots
+const BENT=7              // how many times further a barrel is bent to the eye than for its shots
 const LIMP=side=>({['shoulder.'+side]:[.1,0,0],['elbow.'+side]:[.34,0,0]}) // how a dead arm hangs, in radians from the rest pose
 const TUCK=.46            // radians that the elbow is bent more, to carry the gun close to the body
 const SAG={down:.3,tilt:-.2} // a dead shoulder sinks in its mount: metres, and radians that its plate tips outwards
@@ -21,7 +21,9 @@ const JERK=1.1            // radians a second that a dead drive shakes its load 
 export const slack=drive=>{
   const {mech,stand}=drive,{tempo=1,size=1}=drive,spring=(hz,damp)=>new Spring({hz:hz/tempo,damp}),seen={}
   const arms=['L','R'].filter(side=>mech.works['shoulder.'+side]&&mech.works['elbow.'+side]).map((side,i)=>({side,s:i?-1:1,joints:['shoulder.'+side,'elbow.'+side],limp:Object.entries(mech.handling?.limp?.[side]??LIMP(side)),
-    aims:!!mech.joints['shoulder.'+side].aim,firm:!!mech.handling?.brace?.firm?.includes('shoulder.'+side),heave:spring(.95,.6),shake:spring(2.5,.16),shot:0,stuck:false}))
+    aims:!!mech.joints['shoulder.'+side].aim,firm:!!mech.handling?.brace?.firm?.includes('shoulder.'+side),heave:spring(.95,.6),shake:spring(2.5,.16),shot:0,stuck:false,there:1}))
+  // An arm without a gun to aim gives up what it holds with all that turns on it, but for a gun that turns by itself.
+  for(const a of arms)a.falls=a.aims?a.joints:drive.rig.groups['arm'+a.side].filter(n=>a.joints.includes(n)||!mech.joints[n].aim)
   const works=Object.values(mech.works),mounts=works.filter(w=>w.kind==='motor').map(w=>({id:w.id,joint:w.turns,side:Math.sign(mech.joints[w.turns].at[0]),shake:spring(2.8,.16),stuck:false}))
   // The joint that a barrel hangs from, and the ways to its left and up. A mount on a limb has no barrel of its own.
   const barrels=works.filter(w=>w.kind==='barrel').flatMap(w=>{
@@ -36,7 +38,7 @@ export const slack=drive=>{
     reset(){
       for(const id of ids)seen[id]=drive.strain.k[id]??0
       for(const b of barrels)b.now=[...drive.strain.bend[b.mount]??[0,0]]
-      for(const a of arms){a.heave.reset();a.shake.reset();a.shot=0}
+      for(const a of arms){a.heave.reset();a.shake.reset();a.shot=0;a.there=stand.gone.has('arm'+a.side)?0:1}
       for(const m of mounts)m.shake.reset()
     },
     hear(e){if(e.type==='fire'){const side=drive.kickback?.guns[e.weapon]?.[e.mount]?.side;for(const a of arms)if(a.side===side)a.shot=1}},
@@ -48,17 +50,18 @@ export const slack=drive=>{
       for(const a of arms){
         const [shoulder]=a.joints,gone=seen[shoulder],at=drive.offsets[shoulder]
         loose(a,shoulder,gone)
-        a.heave.step(at?.goal&&!at.stuck?gone*clamp(at.rise/FULL,-.2,1):0,dt);a.shake.step(0,dt);a.shot*=exp(-1.6*dt)
+        // The body has nothing to heave for once the arm is off.
+        a.there=damp(a.there,stand.gone.has('arm'+a.side)?0:1,4,dt)
+        a.heave.step(at?.goal&&!at.stuck&&!stand.gone.has('arm'+a.side)?gone*clamp(at.rise/FULL,-.2,1):0,dt);a.shake.step(0,dt);a.shot*=exp(-1.6*dt)
       }
       for(const m of mounts){loose(m,m.joint,seen[m.id]);m.shake.step(0,dt)}
     },
     pose(rig,s){
-      arms.forEach(({side,s:out,joints:[shoulder,elbow],limp,aims,firm,heave,shake,shot},i)=>{
-        const gone=seen[shoulder],weak=seen[elbow],hold=1-(firm?1:.8)*stand.eased
+      arms.forEach(({side,s:out,joints:[shoulder,elbow],falls,there,limp,aims,firm,heave,shake,shot},i)=>{
+        const gone=seen[shoulder]*there,weak=seen[elbow]*there,hold=1-(firm?1:.8)*stand.eased
         if(gone>.001){
           const given=gone*free*hold,hung=given*(aims?1-s.aiming:1),held=aims?given*s.aiming:0,h=heave.at
-          // An arm without a gun to aim gives up what it holds with all that turns on it.
-          rig.take(aims?[shoulder,elbow]:'arm'+side,hung)
+          rig.take(falls,hung)
           for(const [joint,[x,y,z]] of limp)rig.turn(joint,x*hung,y*hung,z*hung)
           if(aims){rig.turn(shoulder,TUCK*held);rig.turn(elbow,-TUCK*held)}
           rig.turn('chest',-HEAVE.chest*h,0,out*(HEAVE.roll*h-LEAN*given));rig.turn('neck',HEAVE.chest*h*.7,0,out*LEAN*.8*given)
