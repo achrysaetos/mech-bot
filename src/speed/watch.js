@@ -17,7 +17,7 @@ const keep=value=>{try{localStorage.setItem(KEY,JSON.stringify(value))}catch{}}
 export function watch({r,pipeline,canvas,software,key=true}){
   const gl=r.getContext(),pixel=new Uint8Array(4),pace=pacer(),book=log(),fights=[]
   const wait=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-  let {choice='auto'}=recall(),level='medium',began=0,busy=0,board=null,told=0,ended=null,settled=false,held=false,resting=false,rested=0,quick=false
+  let {choice='auto'}=recall(),level='medium',began=0,busy=0,board=null,told=0,ended=null,settled=false,held=false,resting=false,rested=0,still=STILL[1],quick=false
   if(!LEVELS[choice])choice='auto'
   // Half as many pictures, unless this machine can draw them all with every pixel.
   const half=()=>resting&&!quick&&!held
@@ -56,7 +56,9 @@ export function watch({r,pipeline,canvas,software,key=true}){
       }
     }
     const {steps}=LEVELS[level]
-    pace.set(steps,fit(steps,0,ms));rested=fit(steps,0,ms,GOAL*2);quick=ms<=GOAL;tune()
+    pace.set(steps,fit(steps,0,ms));rested=fit(steps,0,ms,STILL[1]);quick=ms<=GOAL
+    still=ms*cost(steps[rested])<=STILL[0]*cost(steps[0])?STILL[0]:STILL[1]
+    tune()
   }
   // Everything about one fight, once it is decided or left.
   function close(match){
@@ -110,7 +112,7 @@ export function watch({r,pipeline,canvas,software,key=true}){
       if(!software)tune()
     },
     // Whether it is time for the next picture, `gap` milliseconds after the last one.
-    due:gap=>!half()||!gap||gap>=STILL,
+    due:gap=>!half()||!gap||gap>=still,
     // `gap` is the time since the picture before this one, or 0 after a pause.
     start(gap,match){
       if(gap>0&&!document.hidden){book.frame(gap,busy,match.battle.time,pace.at);if(!software){if(!half())pace.frame(gap);tune()}}
