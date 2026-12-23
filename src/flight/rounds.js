@@ -45,7 +45,7 @@ export const ROUNDS={
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:2.5,life:.13,hot:.5}},
-  cutter:{beam:{hue:[1,.26,.03],width:.05,power:3,hot:.7,held:true}}
+  cutter:{beam:{hue:[1,.26,.03],width:.05,power:3,hot:.35,held:true}}
 }
 
 // How big a weapon looks: 1 for a rifle round of 38 points.

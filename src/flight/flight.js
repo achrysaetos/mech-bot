@@ -189,7 +189,7 @@ export function flight({root,pipeline,software}){
     const f=match.battle.fighters[e.who],spec=f.mech.weapons[e.weapon],round=roundOf(spec),look=round.beam??ROUNDS.beam.beam
     let b=look.held&&beams.find(b=>b.who===e.who&&b.weapon===e.weapon&&now-b.time<.25)
     if(!b)beams.push(b={who:e.who,weapon:e.weapon,look,k:round.k,from:new T.Vector3().fromArray(e.from),to:new T.Vector3().fromArray(e.to),way:null,aim:new T.Vector3(),far:0,hue:look.hue??tint(f.mech).toArray(),bite:0,
-      lasts:look.held?spec.gap*1.2+.08:look.life})
+      lasts:look.held?spec.gap*1.2+.05:look.life})
     b.time=e.time;b.bite=e.heat??0;b.fighter=f;b.mount=spec.mounts[0]
     b.aim.fromArray(e.to).sub(q.fromArray(e.from));b.far=b.aim.length();b.aim.normalize();b.way??=b.aim.clone()
   }
@@ -234,7 +234,7 @@ export function flight({root,pipeline,software}){
   const tone=new T.Color()
   function ray(b){
     const {look,from,to,hue}=b,age=now-b.time,k=.75+.5*b.k,w=look.width*k*(1+1.6*b.bite)
-    const on=look.held?1-ease(b.lasts-.08,b.lasts,age):max(0,1-age/look.life)**1.4,[r,g,l]=hue
+    const on=look.held?1-ease(b.lasts-.05,b.lasts,age):max(0,1-age/look.life)**1.4,[r,g,l]=hue
     if(on>0){
       const power=look.power*on*(look.held?.75+.25*sin(now*170)*sin(now*43):1)
       lights.put(from.x,from.y,from.z,w,to.x,to.y,to.z,w,r,g,l,BEAM,power,power,0,0,0,0,0,.15)
