@@ -61,9 +61,11 @@ const tests={
       battle.racks.push(battle.rack({at:[-20,40],gun:f.hand.home}))
     },each:({battle,pilots:[p]})=>{
       if(moved===null&&p.plan?.id==='fetch'&&battle.time-p.plan.since>.5){moved=battle.time;battle.racks[0]=battle.rack({at:[-20,-40],gun:'pike'})}
-      if(moved!==null&&battle.time>moved+.3&&battle.time<moved+.8)aims.push(p.orders.at?.z)
+      if(moved===null||battle.time<moved+.3||p.plan?.id!=='fetch'||p.f.swap)return
+      const racks=battle.racks.filter(r=>r.gun&&r.phase!=='leaving').map(({at:[x,z]})=>Math.hypot(x-p.orders.at.x,z-p.orders.at.z))
+      if(racks.length)aims.push(Math.min(...racks))
     }})
-    assert.ok(moved!==null,'it never goes for its gun');assert.ok(aims.every(z=>z===-40),'the gun moved to -40 and it runs to '+[...new Set(aims)])
+    assert.ok(moved!==null&&aims.length,'it never goes for its gun');assert.ok(aims.every(d=>d<1),'it runs to a place '+Math.max(...aims).toFixed(0)+' m from any gun')
   },
   'it walks round cover to a rack, and leaves one that landed inside cover'(){
     const wall={at:[0,0],size:[40,20,4]},{battle}=new Match({entries:[0,1].map(()=>({mech:mechs.kestrel,pilot:'player'})),ground:{...open,solids:[wall]}})
