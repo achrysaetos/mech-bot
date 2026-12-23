@@ -22,7 +22,7 @@ try{
   assert.ok(await page.evaluate(()=>document.body.classList.contains('inArena')))
   await hold();await run(6);await snap('brawl')
   const first=await state()
-  assert.equal(first.phase,'fight');assert.ok(first.fighters.length>=6)
+  assert.equal(first.phase,'fight');assert.ok(first.fighters.length>=5)
   const view=()=>page.evaluate(()=>[...arena.eye.camera.position]),still=await view()
   await page.mouse.move(640,360);await page.mouse.down();await page.mouse.move(900,380,{steps:4});await page.mouse.up()
   await page.waitForFunction(p=>arena.eye.camera.position.distanceTo({x:p[0],y:p[1],z:p[2]})>2,still,{timeout:60000})

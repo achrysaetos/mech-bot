@@ -11,7 +11,10 @@ A fight has three stages, and a new part belongs in one or two of them.
 | Part | Rules | Picture and sound |
 | --- | --- | --- |
 | Weight, movement, recoil, the brace | `src/mech/drive.js`, `legs.js`, `brace.js`, `src/combat/recoil.js` | signals for the joints |
-| Walks, hit reactions, falls | none: movement numbers stay with the part above | signals and poses in `src/mech/` |
+| The animation system, and how each mech walks, turns, boosts, lands and stands | none: movement numbers stay with the part above | `src/mech/body.js`, the poses in `legs.js` |
+| Hits, stumbles, falls, getting up, limping | `src/mech/fall.js`: a mech that is down cannot act | `reel.js` |
+| Aiming, firing, reloads, gun changes, getting into and out of the brace | none: the timing comes from the rules | poses in `src/mech/` |
+| Entrances, crew breaks, finishing blows, victory | none | a layer, and `eye.guest` for the camera |
 | Heat and steady aim | `src/combat/heat.js`, `aim.js` | |
 | Changing guns, crane drops | `src/combat/hands.js`, `racks.js`, `src/arsenal/numbers.js` | `src/arena/armoury.js` |
 | The three crane guns | | `src/arsenal/breach.js`, `cutter.js`, `siege.js` |
@@ -25,7 +28,7 @@ A fight has three stages, and a new part belongs in one or two of them.
 | Light, materials, final picture | | `src/studio.js`, `src/render/` |
 | Surface textures | | `src/render/scans/` |
 | Controls and display in a fight | `src/arena/player.js` | `hud.js`, `cockpit.js` |
-| Title, garage, choices, results | the setup that `arena.start({entries,seed})` takes | `card.js` and new files |
+| Title, garage, choices, results | the setup that `arena.start({entries,seed})` takes | `src/garage/`, `src/ui/`, and `card.js` until they land |
 | Computer pilots | `src/arena/autopilot.js` | |
 | Sound | | `src/sound/`, a layer |
 | Mechs | `src/mechs/<id>/mech.js` | `src/mechs/<id>/` |
@@ -79,6 +82,10 @@ export const smoke=({root,fx,place,eye,ground,software})=>({
 
 `root` is the scene group for everything in the arena.
 
+## Moving a mech
+
+A pose moves the hit volumes, so poses belong to the rules: they run in the same 120 ticks without a browser, and the same seed must give the same fight. Work in layers, each with its own weight, on top of the shared walk. Let only one layer own the whole body at a time, and let the feet that stand on the ground stay where they are. Movement that is only for the eye, such as a shaking antenna, goes in a layer of the page.
+
 ## Before you open a pull request
 
 Work on your own branch and open the pull request into `claude/project-thread-wm243a`. Open it early with the first part that works, and send more later. Small ones join within minutes, big ones collide.
@@ -90,4 +97,4 @@ npm run test:battle && npm run test:arena    # rules, pilots, and the real page
 npm run check -- <id> --fast                 # for each mech you touched
 ```
 
-Leave out `docs/index.html`. Say in the pull request which names and events are new.
+Leave out `docs/index.html`. Say in the pull request which names and events are new. Send a message to the thread "Build mech arena fights" when it is ready to join.
