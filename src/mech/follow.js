@@ -37,11 +37,12 @@ export function follow(drive){
   // What the stance ties down, with all that hangs from it.
   const firm=new Set(mech.handling?.brace?.firm)
   for(const n of mech.order)if(firm.has(mech.joints[n].parent))firm.add(n)
+  const stands=n=>!!n&&(n.startsWith('ankle.')||stands(mech.joints[n].parent))
   const hangs=Object.values(mech.joints).filter(j=>j.parent&&!j.look&&!j.follow&&!j.spin).flatMap(j=>{
     const kind=rig.groups.gear.includes(j.name)?'gear':j.name.split('.')[0]
     // What a foot carries is stood on, so it cannot swing.
     // The barrels of a gun are stiff, or a long muzzle would swing through the floor.
-    if(!LOOSE[kind]||j.parent.startsWith('ankle')||j.name.includes(':'))return []
+    if(!LOOSE[kind]||stands(j.parent)||j.name.includes(':'))return []
     const set={...LOOSE[kind],...own[kind],...own[j.name]}
     // The forearm points the gun together with the shoulder above it.
     const aims=!!(j.aim||(kind==='elbow'&&mech.joints[j.parent].aim))

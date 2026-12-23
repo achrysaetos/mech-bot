@@ -11,14 +11,14 @@ import {stagger, drop} from './stumble.js'
 import {poiseOf} from './poise.js'
 import {Spring} from './spring.js'
 
-const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion()
+const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion(),coil=new Quaternion(),under=new Quaternion()
 const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)}
 const round=n=>Math.round(n*1e3)/1e3
 const DRAG=.045 // metres a tick
-const SCRAPE=.5  // metres that a dragged foot goes from one mark on the floor to the next
-const LET_GO=.25 // seconds in which the arms leave the pose that a stumble broke off
+const LET_GO=.25 // seconds in which the arms and the waist leave the pose that a stumble broke off
 const FADE=.28   // seconds in which the walk takes over again
 const RAISE=.8   // seconds in which the chest and the arms go back to the target, while the legs still stand up
+const SCRAPE=.5  // metres that a dragged foot goes from one mark on the floor to the next
 const LOWER=['hips','head','legL','legR'],UPPER=['torso','armL','armR']
 // Where each mech's joints are when it stands still, looking along z.
 const rest=new WeakMap()
@@ -54,6 +54,7 @@ export class Reactions{
   // A cut in the picture: whatever it was in the middle of is over.
   settle(){
     this.act=this.asked=null;this.reel.reset()
+    for(const t of this.toes)t.on=false
     Object.assign(this.drive,{staggered:0,fallen:this.dead&&!this.drive.spared?Infinity:0,loose:false})
   }
   get figure(){return this.shape??=new Figure(this.drive.mech)}
@@ -125,7 +126,8 @@ export class Reactions{
   play(kind,motion,{next=null,slip=null,rest=false,push=null,power=1}={}){
     const {drive}=this
     this.act={kind,motion,t:0,next,slip,rest,marks:0};this.spot.copy(drive.pos);drive.loose=false
-    if(kind==='stagger')this.act.arms=ARMS.map(n=>{const {q}=drive.joints[n];return drive.joints[drive.mech.joints[n].parent].q.clone().invert().multiply(q)})
+    const own=n=>drive.joints[drive.mech.joints[n].parent].q.clone().invert().multiply(drive.joints[n].q)
+    this.act.waist=own('waist');if(kind==='stagger')this.act.arms=ARMS.map(own)
     if(kind==='stagger')this.tell('stagger',{dir:push.map(round),power:round(power)})
     else if(kind==='rise')this.tell('rise',{seconds:round(motion.length)})
     else this.tell('fall',{way:motion.way,kind:'knee',final:this.dead})
@@ -258,6 +260,9 @@ export class Reactions{
     if(Math.abs(sum)>.001){
       rig.move('base',0,-.62*size*sum*w,0);rig.turn('base',.1*sum*w,0,-.17*lean*w)
       rig.turn('chest',.09*sum*w,.08*lean*w,.05*lean*w);rig.turn('neck',-.12*sum*w,-.05*lean*w,.1*lean*w)
+      // A shield over the bad leg comes up, or it would strike the floor at every step.
+      const s=this.poise.shield
+      if(s){const up=-.18*(s==='L'?l:r)*(1+worn)*w;rig.turn('shoulder.'+s,up,0,0);rig.turn('elbow.'+s,up,0,0)}
       rig.floor()
     }
     const tilt=(this.gone.has('armL')?-1:0)+(this.gone.has('armR')?1:0)
@@ -267,17 +272,21 @@ export class Reactions{
   pose(rig){
     const {act,figure,reel}=this,w=act?.w??(act?1:0),upper=act&&act.kind!=='stagger'?act.upper??1:w
     if(act&&w>0){
+      // The figure has its hips and waist in one piece, so a waist that was turned comes back first.
+      coil.identity();if(act.waist&&act.t<LET_GO)coil.copy(act.waist).slerp(NONE,smooth(act.t/LET_GO))
       rig.take(LOWER,w);rig.take(UPPER,upper);rig.free(w)
       if(act.kind==='fall'){
         const {rag}=this.fall;this.read(rag)
         rig.root(this.lies.hips,1)
         for(const l of rag.links)rig.hold(l.joint,rag.local(l.name),1)
       }else{
-        rig.root(act.motion.pose.hips,w)
+        const {at,turn}=act.motion.pose.hips
+        rig.root({at,turn:under.copy(coil).invert().premultiply(turn)},w)
+        rig.hold('chest',figure.local('chest').premultiply(coil),upper)
         for(const n of ['neck',...SIDES.flatMap(s=>['hip.'+s,'knee.'+s,'ankle.'+s])])rig.hold(n,figure.local(n),w)
-        for(const n of ['chest',...act.kind==='stagger'?[]:SIDES.flatMap(s=>['shoulder.'+s,'elbow.'+s])])rig.hold(n,figure.local(n),upper)
+        if(act.kind!=='stagger')for(const n of SIDES.flatMap(s=>['shoulder.'+s,'elbow.'+s]))rig.hold(n,figure.local(n),upper)
       }
-      rig.hold('waist',NONE,w);for(const s of SIDES)rig.hang(s,w)
+      rig.hold('waist',coil,w);for(const s of SIDES)rig.hang(s,w)
       if(act.kind!=='stagger'){rig.unaim(LOWER,w);rig.unaim(UPPER,upper);rig.bare(w)}
       // A stumble tears the hands away from a gun or a knee, but not in one tick.
       else if(act.t<LET_GO)ARMS.forEach((n,i)=>rig.hold(n,act.arms[i],w*(1-smooth(act.t/LET_GO))))

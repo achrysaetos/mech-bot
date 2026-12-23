@@ -13,7 +13,7 @@ const WATCH=30,CAP=120*420
 const load=({mechs})=>Promise.all((mechs?.split(',')??mechIds()).map(loadMech))
 // One fight, and what each pilot did in it.
 function play(mechs,seed,{skill=.65,toughness}={}){
-  const rules=toughness?{toughness:{duel:+toughness,teams:+toughness,brawl:+toughness}}:{}
+  const same={duel:+toughness,teams:+toughness,brawl:+toughness},rules=toughness?{toughness:same,parts:same}:{}
   const match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:+skill}})),seed,rules}),{battle}=match
   const rows=battle.fighters.map(f=>({id:f.mech.id,looks:0,far:0,gears:[0,0,0],speed:0,line:0,hot:0,unarmed:0,dealt:{},shots:{},stunned:0}))
   let ticks=0,overtime=false

@@ -3,6 +3,8 @@
 //   color   linear tint      finish  metal, roughness, strength of the glow, 1 on a bevel (paint wears off there)
 //   glow    colour of the glow
 // Concrete is what has no metal and a roughness of .85 or more. Units are metres.
+// A drawing can be built plain, for things that stand far away: what is thinner than `fine` metres is left out,
+// unless it glows, and edges lose their bevel.
 import {BufferAttribute, BufferGeometry, Color, Euler, Float32BufferAttribute, Matrix4, Quaternion, ShapeUtils, Vector2, Vector3} from 'three'
 import {GLOW} from '../../mech/palette.js'
 
@@ -18,7 +20,9 @@ export const FINISH={
   lamp:[0xffe2bd,0,.4,0xffc98a,7],warm:[0xffd9a8,0,.5,0xffb56b,2.2],office:[0xdfe9f2,0,.5,0xbcd4ea,1.5],
   beacon:[0xff5a3a,0,.4,0xff1c08,7],green:[0xa8ffce,0,.4,0x35ff8a,4],flood:[0xf4f8ff,0,.3,0xe4eeff,8],
   // A wall that lamps shine on where no real light reaches.
-  lit:[0x9a9c9c,0,.9,0xb4c6d8,.55]
+  lit:[0x9a9c9c,0,.9,0xb4c6d8,.55],
+  // The same in a room with warm lamps, near them and away from them.
+  cosy:[0x9a7a58,0,.9,0xffa860,1.25],cosyB:[0x7a5a40,0,.9,0xff9450,.42]
 }
 const looks={}
 const lookOf=name=>looks[name]??=(()=>{
@@ -57,6 +61,12 @@ class Kit{
   }
   // A box around p. `bevel` cuts its edges. `skip` leaves out sides nobody sees, such as 'y-' or 'z+ y-'.
   box(mat,p,size,{turn,bevel=0,skip=''}={}){
+    const {fine}=this.out
+    if(fine){
+      const [,mid,most]=size.toSorted((a,b)=>a-b)
+      if((mid<fine||most<fine*3)&&!lookOf(mat).strength)return this
+      bevel=0
+    }
     if(turn){this.at(p,turn).box(mat,O,size,{bevel,skip});return this}
     const [w,h,d]=size.map(s=>s/2),[x,y,z]=p,b=Math.min(bevel,w*.9,h*.9,d*.9),half=[w,h,d]
     const at=(a,s,b1,s1,b2,s2)=>{const q=[0,0,0];q[a]=s*half[a];q[(a+1)%3]=s1*(half[(a+1)%3]-b1);q[(a+2)%3]=s2*(half[(a+2)%3]-b2);return [q[0]+x,q[1]+y,q[2]+z]}
@@ -84,6 +94,7 @@ class Kit{
   }
   // A bar from p to q, w wide and h high. `up` says which way its height points.
   beam(mat,p,q,w=.2,h=w,{up=UP,bevel=0,skip=''}={}){
+    if(this.out.fine)skip+=' z- z+'
     e1.set(q[0]-p[0],q[1]-p[1],q[2]-p[2])
     const long=e1.length();if(long<1e-6)return this
     e1.divideScalar(long);const side=e2.crossVectors(up.isVector3?up:v.set(...up),e1)
@@ -95,6 +106,8 @@ class Kit{
   }
   // A round bar or pipe from p to q, without ends unless `cap`.
   tube(mat,p,q,r=.1,sides=6,{cap=false,r2=r}={}){
+    const {fine}=this.out
+    if(fine){if(Math.max(r,r2)*2<fine)return this;sides=Math.min(sides,Math.max(r,r2)>.6?8:4)}
     const a=new Vector3(...p),b=new Vector3(...q),k=this.at(p,new Quaternion().setFromUnitVectors(new Vector3(0,0,1),b.clone().sub(a).normalize())),long=a.distanceTo(b)
     const ring=(z,r)=>Array.from({length:sides},(_,i)=>{const t=i/sides*Math.PI*2;return [Math.cos(t)*r,Math.sin(t)*r,z]}),lo=ring(0,r),hi=ring(long,r2)
     for(let i=0;i<sides;i++){
@@ -106,6 +119,7 @@ class Kit{
   }
   // A solid turned around the y axis through p. The profile is [radius, height] from below to above, on the outside.
   lathe(mat,p,profile,sides=24,{from=0,to=Math.PI*2,sharp=.5}={}){
+    if(this.out.fine)sides=Math.max(6,Math.ceil(sides/2))
     const k=this.at(p),slope=profile.slice(1).map(([r,y],i)=>{const dr=r-profile[i][0],dy=y-profile[i][1],l=Math.hypot(dr,dy)||1;return [dy/l,-dr/l]})
     const point=(t,[r,y])=>[Math.sin(t)*r,y,Math.cos(t)*r]
     for(let j=0;j<slope.length;j++){
@@ -158,11 +172,15 @@ class Kit{
     }
     return this
   }
+  // Draws something thin that is needed far away too.
+  whole(draw){const {fine}=this.out;this.out.fine=0;draw(this);this.out.fine=fine;return this}
   // A railing 1.1 m high along a line of points, with a rail at the knee.
   rail(mat,points,{h=1.1,every=1.8,r=.035}={}){
+    if(this.out.fine>.2)return this
     for(let i=0;i<points.length-1;i++){
       const [p,q]=[points[i],points[i+1]],long=Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]),posts=Math.max(1,Math.round(long/every))
-      for(const y of [h,h*.52])this.beam(mat,[p[0],p[1]+y,p[2]],[q[0],q[1]+y,q[2]],r*2,r*2,{skip:'z- z+'})
+      for(const y of this.out.fine?[h]:[h,h*.52])this.whole(k=>k.beam(mat,[p[0],p[1]+y,p[2]],[q[0],q[1]+y,q[2]],r*2,r*2,{skip:'z- z+'}))
+      if(this.out.fine)continue
       for(let j=i?1:0;j<=posts;j++){const t=j/posts,b=[0,1,2].map(k=>p[k]+(q[k]-p[k])*t);this.beam(mat,b,[b[0],b[1]+h,b[2]],r*1.8,r*1.8,{up:[0,0,1],skip:'z- z+'})}
     }
     return this
@@ -170,6 +188,7 @@ class Kit{
   // Open steps from p up to q.
   stairs(mat,p,q,wide,{rail='galvan'}={}){
     const a=new Vector3(...p),b=new Vector3(...q),flat=new Vector3(b.x-a.x,0,b.z-a.z),run=flat.length(),rise=b.y-a.y,steps=Math.max(2,Math.round(rise/.2)),k=this.at(p,[0,Math.atan2(flat.x,flat.z),0])
+    if(this.out.fine)return k.beam(mat,[0,0,0],[0,rise,run],wide,.2),this
     for(let i=1;i<=steps;i++)k.box(mat,[0,rise*i/steps-.03,run*(i-.5)/steps],[wide,.06,run/steps*1.05])
     for(const s of [-1,1]){
       k.beam(mat,[s*wide/2,0,0],[s*wide/2,rise,run],.08,.3)
@@ -178,6 +197,7 @@ class Kit{
     return this
   }
   ladder(mat,p,h,{cage=false}={}){
+    if(this.out.fine)return this
     for(const s of [-1,1])this.box(mat,[p[0]+s*.25,p[1]+h/2,p[2]],[.06,h,.06],{skip:'y- y+'})
     for(let y=.3;y<h;y+=.32)this.box(mat,[p[0],p[1]+y,p[2]],[.5,.04,.04],{skip:'x- x+'})
     if(cage)for(let y=2.4;y<h;y+=1.1)for(const [x0,z0,x1,z1] of [[-.38,0,-.3,.6],[-.3,.6,.3,.6],[.3,.6,.38,0]])this.beam(mat,[p[0]+x0,p[1]+y,p[2]+z0],[p[0]+x1,p[1]+y,p[2]+z1],.05,.05,{skip:'z- z+'})
@@ -186,6 +206,7 @@ class Kit{
   // A standing person, 1.8 m, facing +Z. Only for places that no camera gets near.
   person(p,coat='orange',turn=0,arms=0){
     const k=this.at(p,[0,turn,0])
+    if(this.out.fine)return this.out.fine<.4&&k.whole(k=>k.box(coat,[0,.95,0],[.45,1.7,.26],{skip:'y-'})),this
     for(const s of [-1,1]){
       k.box('rubber',[s*.11,.42,0],[.15,.84,.17],{skip:'y+ y-'})
       k.beam(coat,[s*.27,1.42,0],[s*(.3+arms*.1),.95+arms*.75,.12+arms*.1],.11,.11)
@@ -194,13 +215,13 @@ class Kit{
     return this
   }
 }
-export function kit(){
-  const out={position:[],normal:[],tint:[],finish:[],glow:[],index:[]}
+export function kit(fine=0){
+  const out={fine,position:[],normal:[],tint:[],finish:[],glow:[],index:[]}
   return new Kit(out,new Matrix4())
 }
 // Turn a drawing into a geometry. `draw(k)` gets an empty board.
-export function build(draw,name=""){
-  const k=kit();draw(k)
+export function build(draw,name="",fine=0){
+  const k=kit(fine);draw(k)
   const {position,normal,tint,finish,glow,index}=k.out,g=new BufferGeometry(),bytes=(list,size)=>new BufferAttribute(Uint8Array.from(list,n=>Math.round(Math.max(0,Math.min(1,n))*255)),size,true)
   g.setAttribute('position',new Float32BufferAttribute(position,3))
   g.setAttribute('normal',new BufferAttribute(Int8Array.from(normal,n=>Math.round(n*127)),3,true))

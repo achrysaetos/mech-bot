@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {lcg, sketch} from '../materials.js'
 import {build} from './kit.js'
+import {Pass} from '../../render/screen.js'
 
 const TAU=Math.PI*2
 export const EDGE=126,SPAN=252                                     // where the floor ends, and what the map covers
@@ -28,8 +29,10 @@ export function outline(piece){
 // Two pictures of the whole floor.
 //   past  R old soot, G lanes that feet and skates have scraped, B oil, A distance to the nearest hatch that
 //         cover rises from: 0 is 1 m inside it, 1 is 4 m away
-//   lay   R steel plate (1) or concrete (0), G how low the ground lies: water stands where it is high
-export function floorMaps(ground,n=1536){
+//   lay   R steel plate (1) or concrete (0), G how low the ground lies: water stands where it is high, B whether
+//         anything is painted or let in here. Most of the floor is bare, and needs no look at the marks
+// The card itself fills in B, with the same shader that draws the marks later: call develop(renderer).
+export function floorMaps(ground,{stencil,home},n=1536){
   const k=n/SPAN,rand=lcg(90125),spot=v=>n/2+v*k,at=(r,a)=>[spot(Math.sin(a)*r),spot(Math.cos(a)*r)]
   const kind=sketch(n,n),wet=sketch(n,n),old=sketch(n,n)
   // Material. Steel lies where things stand, roll or rise, concrete everywhere else.
@@ -91,7 +94,18 @@ export function floorMaps(ground,n=1536){
     }
   }
   const picture=(data,format)=>{const t=new T.DataTexture(data,n,n,format);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t}
-  return {past:picture(px,T.RGBAFormat),lay:picture(two,T.RGFormat)}
+  const past=picture(px,T.RGBAFormat),bare=picture(two,T.RGFormat)
+  const target=new T.WebGLRenderTarget(n,n,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,anisotropy:4})
+  const trace=new Pass('floor marks',{past:{value:past},bare:{value:bare},stencil,home},`
+#define finer 1.5
+uniform sampler2D past,bare;uniform float home;out vec4 o;
+${marksGLSL}
+void main(){
+  vec2 p=(st-.5)*${SPAN.toFixed(1)};
+  Marks m=marks(p,texture(past,st).a*5.-1.,dFdx(p)*finer,dFdy(p)*finer);
+  o=vec4(texture(bare,st).rg,step(.002,max(max(m.cover,m.metal),max(m.gap,m.drain))),1.);
+}`)
+  return {past,lay:target.texture,develop(r){trace.run(r,target);r.setRenderTarget(null)},dispose(){target.dispose();bare.dispose();trace.mesh.material.dispose()}}
 }
 // Stencils, blurred on purpose: the shader cuts them at half height, which keeps the edge sharp at any size.
 const STENCILS=['01','02','03','04','05','06','A','B','E','W','N','30','60','90','C7','KEEP CLEAR'],CELL=512
@@ -116,7 +130,8 @@ export function stencilMap(){
   return t
 }
 // What is painted on the floor, and the metal let into it. Every mark is a distance, so it is sharp at any size.
-//   Marks m=marks(p,gap)   p metres, gap metres to the nearest hatch of a piece of cover (negative inside)
+//   Marks m=marks(p,gap,dx,dy)   p metres, gap metres to the nearest hatch of a piece of cover (negative inside),
+//                                dx and dy how p changes from pixel to pixel
 //   m.paint  its colour, m.cover how much of the spot it covers, before wear
 //   m.metal  bare steel of a rail,  m.gap  a dark joint or groove
 //   m.drain  a grating over a drain,  m.bars  its bars, the rest is a hole
@@ -134,10 +149,10 @@ float glyph(vec2 p,float n,float f){
   float v=textureLod(stencil,vec2(mod(n,4.)+c.x,3.-floor(n/4.)+c.y)*.25,clamp(log2(f*512.),0.,8.)).r;
   return clamp((v-.5)/clamp(f*50.,.02,1.)+.5,0.,1.)*step(abs(p.x-.5),.5)*step(abs(p.y-.5),.5);
 }
-Marks marks(vec2 p,float gap){
+Marks marks(vec2 p,float gap,vec2 dx,vec2 dy){
   const vec3 CHALK=vec3(.5,.51,.48),OCHRE=vec3(.6,.28,.045),COAL=vec3(.012,.014,.018),EAST=vec3(.05,.36,.36),WEST=vec3(.55,.12,.03);
   float r=length(p),bearing=atan(p.x,p.y);
-  vec2 dx=dFdx(p)*finer,dy=dFdy(p)*finer,er=p/max(r,.001),et=vec2(er.y,-er.x);
+  vec2 er=p/max(r,.001),et=vec2(er.y,-er.x);
   #define FOOT(a) max(abs(dot(dx,a))+abs(dot(dy,a)),.0004)
   float fr=FOOT(er),ft=FOOT(et),fx=FOOT(vec2(1.,0.)),fz=FOOT(vec2(0.,1.)),fp=max(fx,fz);
   float chalk=0.,ochre=0.,coal=0.,side=0.,metal=0.,groove=0.;
@@ -196,17 +211,17 @@ Marks marks(vec2 p,float gap){
 
 // The marks in the shape that floorMaterial() asks for: colour and cover, how much steel, how low.
 export const floorLook={
-  marks:`uniform sampler2D lay;uniform float home;vec2 lies;
+  marks:`uniform sampler2D lay;uniform float home;vec3 lies;
 ${marksGLSL}
-vec4 floorMarks(vec2 p,float gap){
-  Marks m=marks(p,gap);
+vec4 floorMarks(vec2 p,float gap,vec2 dx,vec2 dy){
+  Marks m=marks(p,gap,dx,dy);
   vec3 c=mix(m.paint,vec3(.27,.28,.29),m.metal);float a=max(m.cover,m.metal);
   c=mix(c,vec3(.02)+.07*m.bars,m.drain);a=max(a,m.drain);
   return vec4(mix(c,vec3(.004),m.gap),max(a,m.gap));
 }`,
   // The concrete of a working deck is dark, darkest where most of the fighting is.
   // Hatches lie at .35: concrete, but painted over darker still.
-  call:'floorMarks(p,past1.a*5.-1.);ground*=mix(.8,1.18,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(lies.r>.2?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
+  call:'lies.b>.002?floorMarks(p,past1.a*5.-1.,dx,dy):vec4(0.);ground*=mix(.8,1.18,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(lies.r>.2?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rgb).r)',water:'(lies.g-.3)*.55'
 }
 export function lift(k){
   // The plate, flush with the floor, on four legs. Its centre is the origin.
@@ -230,4 +245,4 @@ export function pit(k){
   k.face('damp',[[-s,-h,s],[s,-h,s],[s,-h,-s],[-s,-h,-s]])
 }
 export const parts={lift,pit}
-export const piece=name=>build(parts[name],name)
+export const piece=(name,fine)=>build(parts[name],name,fine)

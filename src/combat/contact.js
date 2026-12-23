@@ -23,7 +23,7 @@ function part(battle,a,b){
   const [low,high]=a.drive.altitude<b.drive.altitude?[a,b]:[b,a],min=a.mech.chassis.radius+b.mech.chassis.radius
   if(high.drive.altitude>low.drive.altitude+low.mech.height*.7)return
   const push=b.drive.pos.clone().sub(a.drive.pos).setY(0),d=push.length()
-  if(d>=min)return
+  if(!(d<min))return   // nor when a place is not a number
   if(d<1e-6)push.set(1,0,0);else push.divideScalar(d)
   ram(battle,a,b,push);ram(battle,b,a,push.clone().negate())
   const ma=a.mech.chassis.mass,mb=b.mech.chassis.mass,share=a.drive.fallen?0:b.drive.fallen?1:mb/(ma+mb)   // nobody pushes a mech along the floor

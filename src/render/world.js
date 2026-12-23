@@ -10,7 +10,7 @@ export const blank={
   away:dot(new Float32Array([4000]),RedFormat,FloatType),                   // no solid in sight
   bright:dot(new Float32Array([1]),RedFormat,FloatType)                     // nothing in the way of the key light
 }
-export const POOL=16,FLOODS=12,BANKS=4
+export const POOL=16,FLOODS=20,BANKS=4
 export const world={
   keyDir:v(new Vector3(-.314,.843,.436)),keyColor:v(new Color(1,1,1)),keySize:v(.01),
   keyAt:v(new Vector4(0,0,0,0)),                                            // a lamp instead of a sun: where, and 1/cos of its cone
@@ -25,6 +25,7 @@ export const world={
   nearFacts:v(new Vector4(1,1,1,0)),farFacts:v(new Vector4(1,1,1,0)),      // one texel in uv, width and depth in metres, in use
   poolAt:v(new Float32Array(POOL*4)),poolColor:v(new Float32Array(POOL*3)),poolCount:v(0),poolMiddle:v(new Vector3()),poolSize:v(new Vector3()),
   floodAt:v(new Float32Array(FLOODS*4)),floodDir:v(new Float32Array(FLOODS*4)),floodColor:v(new Float32Array(FLOODS*3)),floodCount:v(0),
+  beamCount:v(0),searching:v(0),                                            // the last floods only show in the air. How bright searchlights burn
   bankAt:v(new Float32Array(BANKS*4)),bankIs:v(new Float32Array(BANKS*2)),bankCount:v(0),   // smoke: middle and radius, how thick and how worn
   aisle:v(new Vector4(0,0,0,0)),                                            // what the camera follows, and how wide the smoke in front of it stays thin
   wetness:v(0),raining:v(0),
@@ -36,14 +37,14 @@ export const worldGLSL=`
 uniform vec3 keyDir,keyColor,kick,skyColor,groundColor,eyeAt,hazeColor,hazeSun,hazeShape;
 uniform vec4 keyAt,nearFacts,farFacts;
 uniform vec2 pixel,lens,aside;
-uniform float keySize,clock,shutter,turnBy,wetness,raining,seeing;
+uniform float keySize,clock,shutter,turnBy,wetness,raining,seeing,searching;
 uniform highp sampler2D solids,surfaces,nearShade,farShade;
 uniform mat4 nearBox,farBox;
 uniform vec4 poolAt[${POOL}],floodAt[${FLOODS}],floodDir[${FLOODS}];
 uniform vec3 poolColor[${POOL}],floodColor[${FLOODS}];
 uniform vec4 bankAt[${BANKS}],aisle;
 uniform vec2 bankIs[${BANKS}];
-uniform int poolCount,floodCount,bankCount;
+uniform int poolCount,floodCount,beamCount,bankCount;
 uniform vec3 poolMiddle,poolSize;
 
 // Metres along the view axis to the solid behind this pixel. uv is gl_FragCoord.xy*pixel.
@@ -140,7 +141,7 @@ vec3 poolLight(int i,vec3 at,out vec3 d){
 vec3 floodLight(int i,vec3 at,out vec3 d){
   vec4 l=floodAt[i],a=floodDir[i];d=l.xyz-at;
   float far=dot(d,d);d*=inversesqrt(max(far,1e-4));
-  return floodColor[i]*smoothstep(a.w,mix(a.w,1.,.5),-dot(d,a.xyz))/max(far,1.);
+  return floodColor[i]*smoothstep(a.w,mix(a.w,1.,l.w<-2.?.7:.5),-dot(d,a.xyz))/(far+abs(l.w));
 }
 // All light that arrives at a point in the air, for smoke and dust. As bright as white paint would be in it.
 vec3 airLight(vec3 at){

@@ -131,19 +131,24 @@ try{
       match=await begin();arena.eye.follow(0)
       const {crews}=arena.scenes,said=crews.said,told=[],plans=new Set()
       crews.said=()=>{const l=said();told.push(...l.filter(e=>e.who===0).map(e=>e.stage));return l}
-      let bad=0,far=0,job=null
+      let bad=0,far=0,job=null,tall=null,low=Infinity,floor=0
       for(let i=0;i<ticks;i++){
         pick(match);arena.advance(1/120)
         if(crews.on){
           plans.add(crews.plan);const c=crews.corners[0],{camera}=arena.eye;job??=c.work?.job.kind
           if(!Number.isFinite(camera.position.x+camera.quaternion.w))bad++
+          // The mech goes down on its legs, and nothing of it goes through the floor.
+          if(i%12===0){
+            const {view,body}=c,own=view.names.filter(n=>body.parts[n]&&!view.hidden.has(n)&&!view.loose.has(n)&&!c.work?.come.includes(n)&&!c.work?.go.includes(n)),chest=view.node(c.root??=own.find(n=>body.parts[n].joint===c.fighter.mech.root)??own[0]).position.y
+            tall??=chest;low=Math.min(low,chest);floor=Math.min(floor,c.bounds(own).min.y)
+          }
           if(c.work&&c.work.t>4.4&&c.work.t<4.8)far=Math.max(far,c.work.truck.tip.distanceTo(c.work.home.at))
         }
       }
       delete crews.said;crews.said=said
       const c=crews.corners[0],{view,body,fighter}=c,small=view.names.filter(n=>!view.hidden.has(n)&&!view.loose.has(n)&&view.node(n).scale.x!==1)
       arena.eye.follow(null)
-      return {told,plans:[...plans],small,far,job,checks:{'the fight is the same':JSON.stringify(match.battle.snapshot())===plain,'the job is done':job===kind,
+      return {told,plans:[...plans],small,far,job,sinks:tall-low,floor,checks:{'the mech rests on its legs':tall-low>.3,'it stays out of the floor':floor>-.05,'the fight is the same':JSON.stringify(match.battle.snapshot())===plain,'the job is done':job===kind,
         'it says what happens':['down','in','clear','up'].every(s=>told.includes(s))&&(kind==='rearm'||told.includes('dock')),
         'every picture comes':['in','near','far','up'].every(p=>plans.has(p)),'the lift gets there':far<1.2,'the camera is somewhere':!bad,
         'it is over':!crews.on&&arena.eye.kind!=='guest','nothing is left away':!small.length,'the part is back on':!lose||!body.zones[lose].gone&&!fighter.zones[lose].lost}}

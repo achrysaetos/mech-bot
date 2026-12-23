@@ -283,17 +283,44 @@ export class Hull{
   }
   hang(ids,bone){this.forget(ids);this.skin.hang(ids,bone);this.unhook(ids);this.cargo.set(bone-this.bones(),ids)}
   forget(ids){const own=new Set(ids);for(const [i,list] of this.cargo)if(list.some(id=>own.has(id)))this.cargo.set(i,list.filter(id=>!own.has(id)))}
-  // Pieces that would hang in the air without these: what only they hold.
+  // Pieces that would hang in the air without these: what only they hold. A limb may come off at any time, so
+  // what is not part of it must have a hold elsewhere.
   orphans(ids){
-    const {view,facts:{pieces,links,roots},skin}=this,away=new Set([...view.hidden,...view.loose]),cut=new Uint8Array(pieces.length)
-    for(const p of pieces)if(skin.owned[p.id].gone||away.has(p.part))cut[p.id]=1
+    const {view,facts:{pieces,links,roots,holds},skin}=this,away=new Set([...view.hidden,...view.loose]),was=new Uint8Array(pieces.length),out=new Set()
+    for(const p of pieces)if(skin.owned[p.id].gone||away.has(p.part))was[p.id]=1
     // Plates that swing or lie on the floor hold nothing.
-    for(const list of this.cargo.values())for(const id of list)cut[id]=1
-    const before=reach(links,roots,cut)
+    for(const list of this.cargo.values())for(const id of list)was[id]=1
+    const cut=was.slice()
     for(const id of ids)cut[id]=1
-    const after=reach(links,roots,cut),out=[]
-    for(let id=0;id<pieces.length;id++)if(before[id]&&!after[id]&&!cut[id])out.push(id)
-    return out
+    const next=new Set(ids.flatMap(id=>links[id]).filter(id=>!cut[id]))
+    for(const {limb,up} of holds){
+      if(limb&&ids.every(id=>limb[id]))continue
+      const HELD=1,OPEN=2,state=new Uint8Array(pieces.length),gone=id=>cut[id]||limb?.[id]
+      // Most pieces still have the short way to the frame that they had on the whole mech.
+      const stands=id=>{
+        let k=id
+        while(!gone(k)&&!state[k]&&up[k]!==k)k=up[k]
+        if(gone(k)||state[k]===OPEN)return false
+        for(k=id;!state[k];k=up[k])state[k]=HELD
+        return true
+      }
+      // The others look for one through all that they touch.
+      const search=id=>{
+        const all=[id];state[id]=OPEN
+        for(let i=0;i<all.length;i++)for(const n of links[all[i]]){
+          if(gone(n)||state[n]===OPEN)continue
+          if(stands(n)){for(const k of all)state[k]=HELD;return []}
+          state[n]=OPEN;all.push(n)
+        }
+        return all
+      }
+      const lost=[]
+      for(const id of next)if(up[id]>=0&&!gone(id)&&!state[id]&&!stands(id))lost.push(...search(id))
+      if(!lost.length)continue
+      const before=reach(links,roots,limb?was.map((c,id)=>c|limb[id]):was)
+      for(const id of lost)if(before[id])out.add(id)
+    }
+    return [...out]
   }
   // All that leaves with a plate, or null for one that stays, whatever it looks like: it holds up half a limb.
   takes(plate,also){

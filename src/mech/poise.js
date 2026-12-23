@@ -10,6 +10,7 @@
 //   death    how it goes when nothing throws it: a style of fall.js, how much further `ahead` or `aside`
 //            to its left it goes than the last shot pushed
 //   hurt     how far it hunches when it is nearly beaten
+//   shield   the arm with a shield that reaches down to the shins, which a limp has to lift
 const COMMON={
   tempo:1,
   reel:{hz:1.5,loose:1},
@@ -19,7 +20,8 @@ const COMMON={
   fall:{stiff:1},
   death:{style:'kneel',ahead:1.6,aside:0},
   rise:{style:'knee',wait:1.1,seconds:3.9,hold:.25},
-  hurt:1
+  hurt:1,
+  shield:false
 }
 const OWN={
   // A duellist: always gets the shield between itself and the shot, props itself on the pike.
@@ -27,7 +29,8 @@ const OWN={
     knee:{guard:'L',hold:.4},
     rise:{guard:'L',prop:'R',gun:'R',hold:.35},
     sink:{down:'R',hand:'R',guard:'L',hold:.9},
-    death:{ahead:.3,aside:2.5}
+    death:{ahead:.3,aside:2.5},
+    shield:'L'
   },
   // A gun carriage: every step is a stomp, nothing about it is quick, and the first try fails.
   thunderhead:{

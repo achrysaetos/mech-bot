@@ -24,7 +24,8 @@ export const RULES={
   bell:2.5,
   patience:80,         // seconds that a round without a clock may last before the ring gets a clock of `warning`
   warning:10,
-  toughness:{duel:4,teams:2.75,brawl:3.5},
+  toughness:{duel:4,teams:2.75,brawl:3.5},  // of the core
+  parts:{duel:2.5,teams:2.75,brawl:3.5},    // and of the rest. In a duel arms and guns go first, so the crews have work
   closing:50,          // seconds for the ring to close completely
   burn:[.03,.004],     // share of the core lost per second outside the ring, and its growth per second
   count:10             // seconds that a mech without a working weapon has left
@@ -50,7 +51,7 @@ export class Match{
     const mechs=outfit(entries)
     this.corners=place
     this.lengths=mode==='duel'&&this.rules.rounds.duel||[this.rules.limit[mode]]
-    this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids,wall:ground.wall},toughness:this.rules.toughness[mode],
+    this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids,wall:ground.wall},toughness:this.rules.toughness[mode],parts:this.rules.parts[mode],
       fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
     this.supply=supply(this)
@@ -58,8 +59,6 @@ export class Match{
     this.round=1;this.fought=0;this.crew=null;this.prize=null;this.ledger=new Ledger(this.battle)
     this.tally=this.battle.fighters.map(()=>({dealt:0,downs:0,fired:0,landed:0,downAt:null,place:null,last:null,unarmed:0}))
     this.fallen=[];this.landed=new Set();this.salvos=new Map()
-    // The gun that each mech was built with, also while it lies in a rack or the other mech holds it.
-    this.own=this.battle.fighters.map(f=>f.hand?.gun??null)
   }
   get player(){return this.pilots.indexOf(null)}
   // Still standing first, by remaining core. Then the others, last to fall first.
@@ -81,6 +80,7 @@ export class Match{
     })
     if(live)this.supply.step()
     this.events=battle.step(inputs)
+    for(const p of this.pilots)if(p?.news){battle.emit('plan',{who:p.id,...p.news});p.news=null}
     if(live){
       this.fought+=dt
       // The battle has looked for a winner already, before the rules strike.
@@ -97,7 +97,7 @@ export class Match{
     if(battle.ended&&(live||late)){
       this.winner=this.events.find(e=>e.type==='end')?.team??null
       this.standings.forEach((id,i)=>this.tally[id].place=i+1)
-      if(this.mode==='duel'&&this.winner!==null){const loser=battle.fighters.find(f=>f.team!==this.winner);this.prize=prizeOf(loser,this.own[loser.id])}
+      if(this.mode==='duel'&&this.winner!==null)this.prize=prizeOf(battle.fighters.find(f=>f.team!==this.winner))
       this.hold('over')
     }else if(this.phase==='over')this.clock+=dt
     else this.tick(dt)
