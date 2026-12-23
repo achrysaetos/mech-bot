@@ -1,0 +1,89 @@
+// Whatever hangs from the body comes after it. Arms, shoulder plates, the head and the gear that a mech
+// brings are weights on springs, driven by how their pivots really moved from one pose to the next. So
+// they answer every motion alike: a footfall, a stop, a hit, a fall. The top layer, over all others.
+import {Vector3, Quaternion} from 'three'
+import {Spring} from './spring.js'
+import {hull} from './hull.js'
+import {TIMESTEP, turned} from './drive.js'
+
+const vector=(...v)=>new Vector3(...v),AXES=['x','y','z'],UP=vector(0,1,0)
+// hz        how fast it swings back
+// damp      how soon it rests
+// share     how much of the push it takes. 1 hangs free
+// most      the furthest it can swing, radians
+// steady    how much of the swing is left while the joint aims
+const LOOSE={
+  neck:{hz:2.1,damp:.32,share:.3,most:.16,steady:.8},
+  shoulder:{hz:1.05,damp:.34,share:.5,most:.34,steady:.14},
+  elbow:{hz:1.5,damp:.3,share:.42,most:.4,steady:.25},
+  pauldron:{hz:3.1,damp:.2,share:.3,most:.11,steady:1},
+  gear:{hz:3.6,damp:.17,share:.22,most:.09,steady:.25}
+}
+const force=vector(),lag=vector(),now=vector(),axis=vector(),facing=new Quaternion(),frame=new Quaternion(),change=new Quaternion()
+
+// The middle of what hangs from a joint, seen from the joint.
+function middle(mech,name){
+  const [part,side]=name.split('.')
+  const to={neck:[0,.55,.35],shoulder:mech.joints['elbow.'+side]?.at,elbow:mech.joints['wrist.'+side]?.at}[part]
+  if(part==='neck')return vector(...to)
+  if(to)return vector(...to).sub(vector(...mech.joints[name].at))
+  const sum=vector();let n=0
+  for(const {joint,points} of Object.values(hull(mech)))if(joint===name)for(let i=0;i<points.length;i+=3,n++)sum.add(axis.fromArray(points,i))
+  return n?sum.divideScalar(n):sum
+}
+export function follow(drive){
+  const {mech,tempo,rig}=drive,own=mech.manner?.loose||{}
+  const hangs=Object.values(mech.joints).filter(j=>j.parent&&!j.look&&!j.follow&&!j.spin).flatMap(j=>{
+    const kind=rig.groups.gear.includes(j.name)?'gear':j.name.split('.')[0]
+    if(!LOOSE[kind])return []
+    const set={...LOOSE[kind],...own[kind],...own[j.name]}
+    return set.share?[{joint:j,set,springs:AXES.map(()=>new Spring({hz:set.hz/tempo,damp:set.damp}))}]:[]
+  })
+  const track=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),v:vector(),dv:vector()}]))
+  const spins=Object.fromEntries([...new Set(hangs.map(h=>h.joint.parent))].map(n=>[n,{q:new Quaternion(),w:vector(),dw:vector()}]))
+  let seen=-1,known=0
+  drive.tracker={velocity:(name,out)=>known>1?out.copy(track[name].v):null}
+  return {
+    reset(){known=0;seen=-1;for(const h of hangs)for(const s of h.springs)s.reset()},
+    settle(){this.reset()},
+    // Where everything went since the last pose.
+    solved(){
+      const dt=(drive.tick-seen)*TIMESTEP
+      if(known&&dt<=0)return
+      facing.setFromAxisAngle(UP,drive.yaw)
+      for(const [n,t] of Object.entries(track)){
+        turned(now.copy(drive.joints[n].p),drive.yaw).add(drive.pos)
+        if(known){lag.copy(now).sub(t.p).divideScalar(dt);t.dv.copy(lag).sub(t.v);t.v.copy(lag)}
+        t.p.copy(now)
+      }
+      for(const [n,t] of Object.entries(spins)){
+        frame.copy(facing).multiply(drive.joints[n].q)
+        if(known){
+          change.copy(t.q).invert().premultiply(frame);if(change.w<0)change.set(-change.x,-change.y,-change.z,-change.w)
+          lag.set(change.x,change.y,change.z).multiplyScalar(2/dt);t.dw.copy(lag).sub(t.w);t.w.copy(lag)
+        }
+        t.q.copy(frame)
+      }
+      seen=drive.tick;known++
+      // The first two poses only give a place and a speed.
+      if(known<3)return
+      for(const h of hangs){
+        h.at??=middle(mech,h.joint.name);h.size??=Math.max(.35,h.at.length())
+        const {dw,q}=spins[h.joint.parent]
+        frame.copy(q).invert()
+        // Pushed back by the change of speed at its pivot, and left behind by the turn of what carries it.
+        force.copy(track[h.joint.name].dv).applyQuaternion(frame).clampLength(0,6)
+        lag.copy(dw).applyQuaternion(frame).clampLength(0,4)
+        axis.crossVectors(force,h.at).divideScalar(h.size*h.size).sub(lag)
+        h.springs.forEach((s,i)=>s.kick(axis.getComponent(i)*h.set.share))
+      }
+    },
+    step(dt){for(const h of hangs)for(const s of h.springs)s.step(0,dt)},
+    pose(rig){
+      for(const {joint,set,springs} of hangs){
+        const w=joint.aim?1+(set.steady-1)*drive.aiming:1,[x,y,z]=springs.map(s=>w*set.most*Math.tanh(s.at/set.most))
+        if(x||y||z)rig.turn(joint.name,x,y,z)
+      }
+    }
+  }
+}
