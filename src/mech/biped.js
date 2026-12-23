@@ -72,9 +72,9 @@ function extend(joint,more){
 
 // The joints of the body and what the guns do to them. How a mech moves on its feet is in carriage.js.
 const bearing=(k,point)=>({
-  base:{at:[0,0,0],turn:{x:{kickZ:.075},z:{kickX:-.075}},move:{x:{kickX:.22*k},y:{lift:1,down:-2.6*k},z:{kickZ:.3*k}}},
+  base:{at:[0,0,0],move:{y:{lift:1,down:-2.6*k}}},
   waist:{at:point.waist,parent:'base'},
-  chest:{at:point.chest,parent:'base',turn:{x:{down:.55,kickZ:.09},y:{kickX:.05}},aim:{mount:'heading',yaw:[-.7,.7],rate:2.2}},
+  chest:{at:point.chest,parent:'base',turn:{x:{down:.55}},aim:{mount:'heading',yaw:[-.7,.7],rate:2.2}},
   neck:{at:point.neck,parent:'chest'}
 })
 const limbs=(side,s,at)=>({
@@ -142,7 +142,7 @@ function spine(f,length){
 
 // Every field there is. A misspelt one would otherwise do nothing, without a word.
 const words=text=>text.split(' ')
-const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets lamp shots pilot cooling signals coupling gun guns swap support weather')
+const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets lamp shots pilot cooling signals support heats coupling gun guns swap handling weather marks')
 const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
   chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel thrust boostAccel boostThrust brake heave sway gravity hover jump steady gait trail')}
 const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin'),zones:words('hp vital sheds armor lost weapons parts')}

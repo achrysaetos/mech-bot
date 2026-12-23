@@ -75,7 +75,7 @@ export const vents=battle=>{
 A layer is a function that takes the stage and returns the hooks it needs. Register it in [arena/layers.js](arena/layers.js). The page makes it once and resets it for each fight.
 
 ```js
-export const smoke=({root,fx,place,eye,ground,software})=>({
+export const smoke=({root,fx,place,eye,ground,software,pipeline})=>({
   reset(match,cast){},          // a new fight. cast[i] is {fighter,view,wake,body}
   event(e,match){},             // every event, in order
   update(world,match,dt){},     // each picture. `world` seconds have passed in the fight, `dt` on the clock on the wall
@@ -84,7 +84,7 @@ export const smoke=({root,fx,place,eye,ground,software})=>({
 })
 ```
 
-`root` is the scene group for everything in the arena.
+`root` is the scene group for everything in the arena. A `MechView` that you add goes through `pipeline.adopt(view)` first.
 
 ## Moving a mech
 
