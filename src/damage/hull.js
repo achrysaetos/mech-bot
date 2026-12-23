@@ -10,7 +10,7 @@
 //   save(), load()    everything that lasts, as plain data
 //   leaks             places that smoke, burn or spark: {part,at,normal,kind,level,left}
 import * as T from 'three'
-import {survey} from './survey.js'
+import {survey, reach} from './survey.js'
 import {Shell} from './shell.js'
 import {Scars, POCK, CRATER, BURN, TEAR, GOUGE, DENT, WIDE} from './scars.js'
 import {soup, tube, strip} from './kit.js'
@@ -29,7 +29,7 @@ export class Hull{
   // `zones` are {name,parts:[{name}],gone}. drop(outline,{normal,dir,power,plate,part}) gets every plate that
   // comes off, with its `node`, and reclaim() should give back a bone when all of them are in use.
   constructor({mech,view,zones,drop,reclaim}){
-    Object.assign(this,{mech,view,zones,drop,reclaim,clock:0,leaks:[],swings:[],ropes:[],stumps:[],log:[],tasks:[],shell:null})
+    Object.assign(this,{mech,view,zones,drop,reclaim,clock:0,leaks:[],swings:[],ropes:[],stumps:[],log:[],tasks:[],cargo:new Map(),shell:null})
     this.facts=survey(view.mech,view.base)
     this.plates=this.facts.plates.map(p=>({...p,stage:WHOLE,load:0,since:0,cuts:0}))
     this.scars=new Scars(view.wear,view.materials[0].userData.scars,view.base.geometry.boundingBox??(view.base.geometry.computeBoundingBox(),view.base.geometry.boundingBox))
@@ -46,6 +46,8 @@ export class Hull{
   }
   // The geometry is copied when the first plate bends, not before.
   get skin(){return this.shell??=new Shell(this.view,this.view.base,this.facts)}
+  // Do the slow work of the first wound now.
+  ready(){this.skin;this.scars.volumes()}
   bones(){return this.view.names.length}
   // World -> rest pose of a part, for points and for directions.
   into(part,p,out,point=true){
@@ -140,7 +142,7 @@ export class Hull{
       return false
     }
     // A plate takes only so many dents, or it would end as a crumpled ball.
-    if(plate.stage>=LOOSE||plate.cuts>1+plate.area/3||plate.since<BITE*(plate.stage+.7)&&blow.damage<BITE)return false
+    if(plate.stage>=LOOSE||plate.cuts>1+plate.area/(plate.thin?3:5)||plate.since<BITE*(plate.stage+.7)&&blow.damage<BITE)return false
     plate.since=0
     this.later(()=>this.bite(plate,blow,worn))
     return true
@@ -228,13 +230,31 @@ export class Hull{
   give(bone){
     const i=typeof bone==='number'?bone-this.bones():this.view.spares.indexOf(bone)
     this.view.spares[i].scale.setScalar(0);if(!this.free.includes(i))this.free.push(i)
+    // What it carried is gone with it, or it would show up again on the next plate.
+    this.skin.drop(this.cargo.get(i)??[]);this.cargo.delete(i)
+  }
+  hang(ids,bone){this.skin.hang(ids,bone);this.cargo.set(bone-this.bones(),ids)}
+  // Pieces that would hang in the air without these: what only they hold.
+  orphans(ids){
+    const {view,facts:{pieces,links,roots},skin}=this,own=new Set(ids),away=new Set([...view.hidden,...view.loose]),cut=id=>skin.owned[id].gone||away.has(pieces[id].part)
+    const after=reach(links,roots,id=>own.has(id)||cut(id))
+    return [...reach(links,roots,cut)].filter(id=>!after.has(id)&&!own.has(id))
+  }
+  // All that leaves with a plate, or null for one that stays, whatever it looks like: it holds up half a limb.
+  takes(plate,also){
+    const crew=this.crowd(plate),own=crew.flatMap(p=>p.pieces).filter(id=>!this.skin.owned[id].gone),size=ids=>ids.reduce((sum,id)=>sum+this.facts.pieces[id].area,0)
+    if(!own.length)return null
+    also??=this.orphans(own)
+    if(size(also)<=max(2,1.2*size(own)))return {crew,also,ids:[...own,...also]}
+    plate.thin=false
+    return null
   }
   // Swing a plate on the edge that is furthest from the blow, or on its top edge.
   sag(plate,{normal,at}){
-    const bone=this.bone(plate.part)
+    const load=this.takes(plate),bone=load?this.bone(plate.part):-1
     if(bone<0)return false
-    const crew=this.crowd(plate),ids=crew.flatMap(p=>p.pieces),{centre}=plate,face=plate.normal
-    this.skin.hang(ids,bone)
+    const {crew,ids}=load,{centre}=plate,face=plate.normal
+    this.hang(ids,bone)
     for(const p of crew)p.stage=LOOSE
     // The hinge lies in the plate, level more often than not, at its upper or its far edge.
     const down=V(0,-1,0).addScaledVector(face,face.y).normalize(),far=centre.clone().sub(at).addScaledVector(face,-centre.clone().sub(at).dot(face))
@@ -247,19 +267,22 @@ export class Hull{
     return true
   }
   // Off it goes.
-  tear(plate,{at,normal,dir,damage=20,heat=false}={}){
+  tear(plate,{at,normal,dir,damage=20,heat=false,also=null}={}){
     if(plate.stage>=GONE)return
-    const crew=this.crowd(plate),ids=crew.flatMap(p=>p.pieces).filter(id=>!this.skin.owned[id].gone)
-    if(!ids.length||this.view.loose.has(plate.part))return
+    const load=this.view.loose.has(plate.part)?null:this.takes(plate,also)
+    if(!load)return
+    const {crew,ids}=load
+    also=load.also
     const held=this.swings.find(s=>s.plate===plate.id)
     let bone=held?held.bone:this.bone(plate.part)
     if(held)this.swings.splice(this.swings.indexOf(held),1)
-    for(const p of crew){p.stage=GONE;this.log.push({tear:p.id})}
+    for(const p of crew){p.stage=GONE;this.log.push({tear:p.id,also:p===plate?also:[]})}
+    for(const p of this.plates)if(p.stage<GONE&&also.includes(p.main))p.stage=GONE
     // The places of its bolts, and the soot that was blown behind it.
     const {box,centre,normal:face,area}=plate,part=this.index[plate.part],inside=centre.clone().addScaledVector(face,-plate.thick)
     this.scars.add({part,at:inside.toArray(),r:sqrt(area),wide:sqrt(area)*1.1,soot:.5,strip:.25,mark:false})
     if(bone<0){this.skin.drop(ids);return}
-    this.skin.hang(ids,bone)
+    this.hang(ids,bone)
     this.cables(plate,area>1.6?2:area>.9&&Math.random()<.6?1:0)
     if(Math.random()<.75)this.leak(plate.part,inside,face,heat?'fire':Math.random()<.5?'spark':'smoke',clamp(area*.4,.4,1))
     this.drop?.(this.loose(ids,bone),{normal:this.out(plate.part,face,V(),false),dir:dir?this.out(plate.part,dir,V(),false):null,power:clamp(sqrt(damage/40),.6,1.7),plate:plate.id,part:plate.part})
@@ -488,7 +511,7 @@ export class Hull{
     this.drop=({node})=>this.give(node)
     for(const l of log){
       if(l.rings)this.carve(l)
-      else if(l.tear!==undefined){if(this.plates[l.tear].stage<GONE)this.tear(this.plates[l.tear])}
+      else if(l.tear!==undefined){if(this.plates[l.tear].stage<GONE)this.tear(this.plates[l.tear],{also:l.also})}
       else if(l.sever)this.sever(l.sever,l.keep)
     }
     this.work();this.drop=drop;this.log=structuredClone(log);this.leaks=[]

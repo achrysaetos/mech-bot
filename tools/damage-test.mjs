@@ -60,7 +60,7 @@ assert(real/hits>.9,'most hits must find the armour')
 for(const [i,b] of bodies.entries()){
   const text=JSON.stringify(b.save()),other=stage(new Match({entries:mechs.map(mech=>({mech})),seed:+seed})).bodies[i]
   other.load(JSON.parse(text));sound(other)
-  const off=body=>new Set(body.hull.plates.filter(p=>p.stage>3).flatMap(p=>p.pieces)),gone=body=>{const plates=off(body);return body.hull.shell.owned.map((o,id)=>o.gone&&!plates.has(id)?id:-1).filter(id=>id>=0).join()},stages=body=>body.hull.plates.map(p=>Math.min(p.stage,2)+(p.stage>3)).join('')
+  const off=body=>new Set([...body.hull.plates.filter(p=>p.stage>3).flatMap(p=>p.pieces),...body.hull.log.flatMap(l=>l.also??[])]),gone=body=>{const plates=off(body);return body.hull.shell.owned.map((o,id)=>o.gone&&!plates.has(id)?id:-1).filter(id=>id>=0).join()},stages=body=>body.hull.plates.map(p=>Math.min(p.stage,2)+(p.stage>3)).join('')
   assert.equal(gone(other),gone(b));assert.equal(stages(other),stages(b))
   assert.equal(JSON.stringify(other.save().hull.marks.length),JSON.stringify(b.save().hull.marks.length))
   console.log(mechs[i].id,'saves',Math.round(text.length/1024)+' KiB')

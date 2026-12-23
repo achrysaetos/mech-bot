@@ -1,5 +1,5 @@
 // What damage needs to know about the pieces that a mech is drawn from: which of them are armour
-// plates that can come off, what sits on each plate, and which plates it carries.
+// plates that can come off, what sits on each plate, which plates it carries, and what holds what.
 import {Vector3, Box3} from 'three'
 import {PLAIN} from '../mech/palette.js'
 
@@ -62,7 +62,34 @@ export function survey(mech,{geometry,pieces}){
     const box=p.box.clone().expandByScalar(.04)
     if(box.intersectsBox(q.box)&&box.distanceToPoint(q.centre)<.12&&near.copy(q.centre).sub(p.centre).dot(p.normal)>.03)p.carries.push(q.id)
   }
-  const out={pieces:all,plates,byPart:Object.groupBy(all,p=>p.part)}
+  const byPart=Object.groupBy(all,p=>p.part),out={pieces:all,plates,byPart,...bonds(all,Object.values(mech.zones).find(z=>z.vital).parts)}
   known.set(geometry,out)
   return out
+}
+
+// Which pieces touch in the rest pose: `links[id]` lists the neighbours of a piece. Whatever has no way
+// to one of the `roots`, the frame of the body, would hang in the air.
+const TOUCH=.03
+function bonds(all,body){
+  const links=all.map(()=>[]),tie=(p,q)=>{links[p.id].push(q.id);links[q.id].push(p.id)},own=new Set(body)
+  const order=all.toSorted((p,q)=>p.box.min.y-q.box.min.y),meets=(p,q)=>
+    p.box.min.x<q.box.max.x+TOUCH&&q.box.min.x<p.box.max.x+TOUCH&&p.box.min.z<q.box.max.z+TOUCH&&q.box.min.z<p.box.max.z+TOUCH
+  order.forEach((p,i)=>{for(let k=i+1;k<order.length&&order[k].box.min.y<p.box.max.y+TOUCH;k++)if(meets(p,order[k]))tie(p,order[k])})
+  const frame=all.filter(p=>own.has(p.part)).sort((p,q)=>(q.layer==='bone')-(p.layer==='bone')||q.area-p.area),roots=frame.slice(0,3).map(p=>p.id)
+  // Some pieces touch nothing even on a whole mech. The nearest piece that is held holds them.
+  for(let held=reach(links,roots);held.size<all.length;held=reach(links,roots)){
+    let least=Infinity,pair=null
+    for(const p of all)if(!held.has(p.id))for(const id of held){
+      const d=p.centre.distanceToSquared(all[id].centre)
+      if(d<least){least=d;pair=[p,all[id]]}
+    }
+    tie(...pair)
+  }
+  return {links,roots}
+}
+// Every piece with a way to the roots that does not lead through `cut`.
+export function reach(links,roots,cut=()=>false){
+  const held=new Set(roots.filter(id=>!cut(id)))
+  for(const id of held)for(const next of links[id])if(!held.has(next)&&!cut(next))held.add(next)
+  return held
 }

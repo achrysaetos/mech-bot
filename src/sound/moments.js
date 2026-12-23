@@ -133,7 +133,7 @@ export const MOMENTS={
     else if(phase==='bell'){all('place.bell');this.crowd('cheer',.6,true)}
     else if(phase==='ready')this.count=99
     else if(phase==='overtime')all('place.siren')
-    else if(phase==='break'){for(const c of this.match.crew?.corners||[])this.say('place.stand',[c.at[0],1,c.at.at(-1)],{when})}
+    else if(phase==='break'){for(const c of this.match.corners||[])this.say('place.stand',[c.at[0],1,c.at.at(-1)],{when})}
     else if(phase==='over'){all('place.finish',{when:when+(this.match.battle.fighters.some(f=>!f.alive)?1.9:0)});this.crowd('roar',2.4,true)}
   },
 

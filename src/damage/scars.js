@@ -11,7 +11,8 @@ export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5
 // that the bone belongs to. Row 1 has one per part: primer, lights out. The rows below hold the wounds.
 export const WIDE=256,ROWS=6,MOST=255
 const CELL=.3,GRID=.17
-const SOOT=190               // paint shows through the thickest soot, or every long fight would end in black
+// However long the fight, paint shows through the soot and stays between the bare patches.
+const SOOT=125,STRIP=102
 
 const nothing=(format,type,internal)=>{
   const t=new T.Data3DTexture(new Uint8Array(4),1,1,1)
@@ -44,6 +45,7 @@ export class Scars{
     // Whole cells, so that both volumes and the material agree on where a cell is.
     this.cs=span.toArray().map((n,i)=>n/this.cd[i]);this.fs=span.toArray().map((n,i)=>n/this.fd[i])
     this.cells=make(this.cd,T.RGBAIntegerFormat,T.NearestFilter,'RGBA8UI');this.field=make(this.fd,T.RGBAFormat,T.LinearFilter)
+    this.cells.needsUpdate=this.field.needsUpdate=true
     u.scarCells.value.dispose();u.scarField.value.dispose()
     u.scarCells.value=this.cells;u.scarField.value=this.field;u.scarLow.value.copy(this.low);u.scarSpan.value.copy(span)
   }
@@ -89,7 +91,8 @@ export class Scars{
         if(f<=0)continue
         const g=f*f*(3-2*f)
         // Each layer covers a share of what is still clean.
-        if(data[i]<SOOT)data[i]+=round((SOOT-data[i])*min(1,soot*g));data[i+1]+=round((255-data[i+1])*min(1,strip*g))
+        if(data[i]<SOOT)data[i]+=round((SOOT-data[i])*min(1,soot*g))
+        if(data[i+1]<STRIP)data[i+1]+=round((STRIP-data[i+1])*min(1,strip*2*g))
       }
     }
   }
@@ -141,7 +144,7 @@ vec4 scarGrain(sampler2D e,vec3 p,vec3 n){
   return texture2D(e,p.zy,1.6)*w.x+texture2D(e,p.xz,1.6)*w.y+texture2D(e,p.xy,1.6)*w.z;
 }
 // The light of hot steel, from yellow over red to nothing.
-vec3 hotSteel(float h){h=max(0.,h*1.3-.3);return vec3(3.4*h,1.15*h*h*h,.35*h*h*h*h*h);}
+vec3 hotSteel(float h){h=max(0.,h*1.3-.3);return vec3(3.4*h*h,1.15*h*h*h*h,.35*h*h*h*h*h);}
 void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout vec3 lip,inout vec3 ember,vec3 p,vec3 n,float cavity,sampler2D enamel){
   ember*=1.-vScar.w;
   vec4 field=texture(scarField,(p-scarLow)/scarSpan);
@@ -151,7 +154,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   float big=(broad.r-.5)*2.2,fine=(small.r-.5)*2.2;
   // How far a point is into the bare steel, the primer, a hole and the soot.
   float peel=field.g*1.5-.62-big*.75-fine*.42;
-  float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.17,-.1,peel),hole=0.,burnt=0.,soot=field.r*(1.02+big*1.1+fine*.4),fresh=0.;
+  float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.085,-.035,peel),hole=0.,burnt=0.,soot=field.r*max(.2,1.05+big*1.1+fine*.7),fresh=0.;
   vec3 glow=vec3(0.);
   lip+=(small.yzw-vec3(.5,.5,0.))*.3*bare;
   for(int i=0;i<4;i++){
@@ -204,7 +207,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       burnt=max(burnt,.55*(1.-smoothstep(.3,.75,l)));
       lip+=(small.yzw-vec3(.5,.5,0.))*.9*(1.-smoothstep(.7,1.,l));
       soot=max(soot,.8*exp(-raw*raw*.8)*(.75+fine*.8));
-      glow+=hotSteel(heat*(smoothstep(.2,.45,l)-smoothstep(.5,.8,l+fine*.16)));
+      glow+=hotSteel(heat*(.72+.9*fine)*(smoothstep(.2,.45,l)-smoothstep(.45,.8,l+fine*.3)));
     }else if(kind<4.5){
       // A graze: a long bright scratch that is deepest where it starts.
       float cut=1.-smoothstep(.2,.32,l+.12*sin(along*40./r)*fine);

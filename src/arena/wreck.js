@@ -200,6 +200,8 @@ export class Body{
     this.scale=sqrt(fighter.mech.height/13.5)
     this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
     this.hull=new Hull({mech:fighter.mech,view,zones:this.zones,drop:(...a)=>this.scatter(...a),reclaim:()=>this.clear(this.pieces.find(p=>p.plate&&p.asleep))})
+    // Now, behind the loading screen, and not at the first shot.
+    this.hull.ready()
     this.hands()
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
     wake.lamp?.removeFromParent()
@@ -375,10 +377,10 @@ export class Body{
     const chest=core.parts.find(p=>p.name==='chest')??core.parts.reduce((a,b)=>b.mass>a.mass?b:a),at=this.at
     death.at?at.copy(death.at):this.where(chest.name,at)
     fx.burst('boom',at,{size:1.4+mech.height*.32*power})
-    hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
-    // One arm goes with it, if there is one left, but not the one that holds a gun the winner may take.
+    // One arm goes first, because cutting it cannot wait, but not the one that holds a gun the winner may take.
     const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
     if(arms.length>1||arms.length&&random()<.5)this.shed(arms[Math.floor(random()*arms.length)],{dir,power:1.25*power})
+    hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
     for(const z of zones)if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})
     for(const z of zones)if(!z.gone){z.char=max(z.char,z===core?.5:.34);view.mark({char:z.char},z.parts.map(p=>p.name))}
     hull.burn(chest.name,3,scale)

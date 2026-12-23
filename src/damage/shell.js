@@ -323,7 +323,7 @@ export class Shell{
         }
       }
       if(!dead.length)continue
-      this.smooth(moved.map(m=>m.poly))
+      this.smooth(moved.map(m=>m.poly),open?.72:.45)
       if(raw)for(const {poly,j} of moved)if(j>=last)poly.forEach(raw)
       result.push([id,dead,[...kept,...moved.map(m=>m.poly)]])
     }
@@ -333,7 +333,7 @@ export class Shell{
   }
   // New normals for metal that has moved: smooth over gentle bends, sharp over folds. Corners that
   // sit on the outer edge of a dent keep the normal they had.
-  smooth(polys,fold=.72){
+  smooth(polys,fold){
     const faces=polys.map(poly=>{
       a.fromArray(poly[0]);const n=V()
       for(let k=2;k<poly.length;k++)n.add(p.crossVectors(b.fromArray(poly[k-1]).sub(a),c.fromArray(poly[k]).sub(a)))
