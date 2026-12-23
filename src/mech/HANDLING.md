@@ -39,7 +39,7 @@ export const handling={
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
 | `thump` | metres that the hips drop when the stance locks |
-| `knee` | the part that a kneeling mech comes down on. The floor stops it dead, the chest folds over the blow, and from then until it rises the hips ride over the planted knee, whatever the kick does to the rest. It reports `motion` with the mark `knee` and the `speed` it hit with |
+| `knee` | the part that a kneeling mech comes down on, or a list: the first one that is still on the mech. The floor stops it dead, the chest folds over the blow, and from then until it rises the hips ride over the planted knee, whatever the kick does to the rest. It reports `motion` with the mark `knee` and the `speed` it hit with |
 | `brace.in`, `brace.out` | clips over the way down and the way up. `t` 1 is the finished stance. With `bite` in the rules, 1 to 2 is the bite |
 | `body` | for a stance that clips can't show: `drive=>({reset,step(dt,input),pose(rig,signals),share})`. It poses the whole body itself, and `share`, 0 to 1, tells how much of the body is its own. Stiletto's slide is one (`src/mechs/stiletto/skate.js`) |
 | `brace.firm` | joints that stop swinging in the stance, with all that hangs from them: a shield that stands on the floor |
@@ -55,6 +55,7 @@ The guns from the crane have their own rows in `carried.js`, one for all mechs. 
 - A clip adds to what is below it, so an empty key means no change. Leave the legs to the walk: shift `base` and the knees follow.
 - Use `kick:[x,y,z]` in a clip for a swing that must take the gun off its target. `turn` on an arm that aims is taken back by the aim.
 - Heavy mechs get lower hertz and more reach. Never raise the damping above .6: the swing back is what sells the weight.
+- The gun in the hand never goes through the floor. The forearm lifts it `CLEAR` metres above it, whatever a clip or a kick asks for.
 - `swap.dock` moves with the mech. `meet()` solves the forearm onto it on every tick and leans the hips when the arm is too short.
 
 ## Aim and hits

@@ -215,6 +215,7 @@ export function defineMech(spec){
   const manner=spec.manner||{}
   for(const table of [...Object.values(manner.poses||{}),...(manner.habits||[]).map(h=>h.turn||{})])for(const [name,at] of Object.entries(table)){known(joints,name,'manner');point(at,'manner '+name)}
   for(const h of manner.habits||[])need(h.hold>0,'every habit in manner needs hold, in seconds')
+  for(const part of [spec.handling?.knee||[]].flat())known(parts,part,'handling.knee')
   const {support}=spec
   if(support){
     need(support.carry.length===2&&support.carry.every(id=>support.fits.includes(id)),'support.carry needs two of '+support.fits.join(', '))
