@@ -1,7 +1,7 @@
 // Fights without a browser, to balance the roster and watch what the pilots do.
 //   node tools/arena-sim.mjs duel [rounds]    every pair, `rounds` times
 //   node tools/arena-sim.mjs brawl [rounds]   everybody at once
-//   --mechs=a,b,c      only these   --skill=.65
+//   --mechs=a,b,c      only these   --skill=.65   --toughness=3
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
 import {Match} from '../src/arena/match.js'
@@ -12,8 +12,9 @@ const [mode='brawl',rounds=mode==='duel'?2:12]=process.argv.slice(2).filter(a=>!
 const WATCH=30,CAP=120*420
 const load=({mechs})=>Promise.all((mechs?.split(',')??mechIds()).map(loadMech))
 // One fight, and what each pilot did in it.
-function play(mechs,seed,skill=.65){
-  const match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill}})),seed}),{battle}=match
+function play(mechs,seed,{skill=.65,toughness}={}){
+  const rules=toughness?{toughness:{duel:+toughness,teams:+toughness,brawl:+toughness}}:{}
+  const match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:+skill}})),seed,rules}),{battle}=match
   const rows=battle.fighters.map(f=>({id:f.mech.id,looks:0,far:0,gears:[0,0,0],speed:0,line:0,hot:0,unarmed:0,dealt:{},shots:{},stunned:0}))
   let ticks=0,overtime=false
   while(match.phase!=='over'&&ticks++<CAP){
@@ -29,11 +30,11 @@ function play(mechs,seed,skill=.65){
     }
   }
   rows.forEach((row,i)=>{const t=match.tally[i];Object.assign(row,{won:match.winner===battle.fighters[i].team,place:t.place??mechs.length,downs:t.downs,lasted:t.downAt??battle.time})})
-  return {seconds:battle.time,overtime,draw:match.winner===null||match.phase!=='over',rows}
+  return {seconds:match.fought,round:match.round,overtime,draw:match.winner===null||match.phase!=='over',rows}
 }
 if(!isMainThread){
   const mechs=await load(workerData)
-  parentPort.on('message',({pick,seed})=>parentPort.postMessage({pick,...play(pick.map(i=>mechs[i]),seed,workerData.skill&&+workerData.skill)}))
+  parentPort.on('message',({pick,seed})=>parentPort.postMessage({pick,...play(pick.map(i=>mechs[i]),seed,workerData)}))
 }else if(process.argv[1]===import.meta.filename){
   const mechs=await load(flags),jobs=[],every=mechs.map((_,i)=>i)
   if(mechs.length<2)throw Error('A fight needs two mechs. Known: '+mechIds().join(', '))
@@ -46,7 +47,7 @@ if(!isMainThread){
     worker.on('message',m=>{results.push(m);next()});worker.on('error',fail);next()
   })))
   const lengths=results.map(r=>r.seconds).sort((a,b)=>a-b),at=q=>Math.round(lengths[Math.floor(q*(lengths.length-1))])
-  console.log(`${results.length} fights in ${((performance.now()-t0)/1000).toFixed(1)} s. They last ${at(0)} / ${at(.25)} / ${at(.5)} / ${at(.75)} / ${at(1)} s (quartiles). Overtime ${results.filter(r=>r.overtime).length}, draws ${results.filter(r=>r.draw).length}.`)
+  console.log(`${results.length} fights in ${((performance.now()-t0)/1000).toFixed(1)} s. They take ${at(0)} / ${at(.25)} / ${at(.5)} / ${at(.75)} / ${at(1)} s of fighting (quartiles). Overtime ${results.filter(r=>r.overtime).length}, draws ${results.filter(r=>r.draw).length}.${mode==='duel'?` They end in round 1, 2, 3: ${[1,2,3].map(n=>Math.round(results.filter(r=>r.round===n).length/results.length*100)+'%').join(', ')}.`:''}`)
   const mean=(rows,f)=>rows.reduce((sum,r)=>sum+f(r),0)/rows.length
   console.table(Object.fromEntries(mechs.map((m,i)=>{
     const rows=results.flatMap(r=>r.rows.filter((_,k)=>r.pick[k]===i)).filter(r=>r.looks),per=k=>+mean(rows,r=>r[k]/r.looks).toFixed(2)
