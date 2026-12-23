@@ -90,7 +90,7 @@ export function follow(drive){
     pose(rig){
       const free=1-drive.stand.eased
       for(const {joint,set,aims,firm,limb,springs} of hangs){
-        const w=((limb?rig.swing:1)*(aims?1+(set.steady-1)*drive.aiming:1)*(firm?free:1)),[x,y,z]=springs.map(s=>w*set.most*Math.tanh(s.at/set.most))
+        const w=(limb?rig.swing:1)*(aims?1+(set.steady-1)*drive.aiming:1)*(firm?free:1),[x,y,z]=springs.map(s=>w*set.most*Math.tanh(s.at/set.most))
         // The aim must not chase what swings by itself: two springs after each other never rest.
         if(x||y||z)rig.kick(joint.name,x,y,z)
       }
