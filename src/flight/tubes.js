@@ -5,11 +5,12 @@
 //   LIGHT  a tracer or a glowing wire: only adds light
 //   FLAME  burning gas, marched through in short steps. The head is the nozzle, the tail is the tip
 //   BEAM   light that dust in the air scatters towards the eye
+//   HEAT   hot air: shifts the picture behind it. Goes in a Tubes of its own, on the WARP layer
 import * as T from 'three'
 import {world, worldGLSL} from '../render/world.js'
 import {gas} from './gas.js'
 
-export const SMOKE=0,LIGHT=1,FLAME=2,BEAM=3
+export const SMOKE=0,LIGHT=1,FLAME=2,BEAM=3,HEAT=4
 const {min,max}=Math,WIDTH=20,NAMES=['tail','head','tone','power','span']
 
 // tail, head   where it ends, and how thick it is there: the distance at which it falls to 61%
@@ -59,7 +60,7 @@ const fragment=worldGLSL+shared.replace('uniform vec2 pixel;','')+`
 uniform highp sampler3D gas;
 float erf(float x){float y=x*x;return sign(x)*sqrt(1.-exp(-y*(1.2732+.147*y)/(1.+.147*y)));}
 // The colour of glowing soot, from dark red through orange to nearly white.
-vec3 glowing(float t){return vec3(1.,.36*t+.42*t*t,.03+.5*t*t*t)*t*t;}
+vec3 glowing(float t){float k=t*t*t;return vec3(1.,.2+.5*t*t,.015+.34*k*t)*k;}
 void main(){
   vec3 d=normalize(ray);
   float kind=hue.w,c=dot(d,axis),flatness=max(1.-c*c,1e-4),lean=inversesqrt(flatness);
@@ -80,18 +81,29 @@ void main(){
   vec3 place=cameraPosition+back*d*at;
   float level_=mix(level.x,level.y,share),heat=facts.x,age=facts.y,ragged=facts.z,path=mix(course.x,course.y,share);
 
+  if(kind==4.){
+    // Rolls backwards and up, finer than the smoke. In parts of the height of the picture, so less far away.
+    vec3 q=back*(from+axis*held)+cameraPosition;
+    vec2 push=texture(gas,q*.45+vec3(0.,-clock*.9,clock*.4)).rg+texture(gas,q*1.3-vec3(clock*.7,clock*1.6,0.)).gr*.6-.8;
+    gl_FragColor=vec4(push*level_*body*min(1.,14./at),0.,0.);
+    return;
+  }
   if(kind==1.){
-    float core=exp(-1.6*far),light=min(body*level_,240.);
+    float core=exp(-1.6*far),light=min(body,4.)*level_;
     gl_FragColor=vec4(mix(hue.rgb,vec3(1.,.9,.76)*max(hue.r,hue.b),core*.8)*light*clearness(place),0.);
     return;
   }
   if(kind==3.){
     // Dust drifts through the beam. A few grains flare up.
     vec3 q=back*(from+axis*held)+cameraPosition;
-    vec4 n=texture(gas,q*.31+vec3(0.,-clock*.05,0.)),m=texture(gas,q*1.9+n.rgb*.2);
-    float dust=mix(1.,.35+1.1*n.r*(.5+m.b)+2.6*pow(m.a,9.),ragged),torn=smoothstep(facts.x-.25,facts.x+.2,n.r*.6+m.r*.4+.001);
-    float core=exp(-3.*far);
-    gl_FragColor=vec4(mix(hue.rgb,vec3(1.,.95,.92),core*.92)*min(body*level_,240.)*dust*mix(1.,torn,step(.001,facts.x))*clearness(place),0.);
+    vec4 n=texture(gas,q*.17+vec3(0.,-clock*.05,0.)),m=texture(gas,q*1.3+n.rgb*.2);
+    float dust=.35+1.1*n.r*(.5+m.b)+2.6*pow(m.a,9.);
+    // As it dies it leaves the straight line, thins out in places and comes apart.
+    vec2 off=vec2(dot(gap,sideA),dot(gap,sideB))/wide+(vec2(n.g,n.b)-.5)*4.*heat;
+    float torn=smoothstep(heat-.22,heat+.16,n.r*.75+m.r*.25+.02);
+    body*=exp(.5*(far-dot(off,off)));far=dot(off,off);
+    float core=exp(-3.*far)*(1.-.7*heat);
+    gl_FragColor=vec4(mix(hue.rgb,vec3(1.,.95,.92),core*ragged)*min(body,2.2)*level_*dust*mix(1.,torn,step(.001,heat))*clearness(place),0.);
     return;
   }
 
@@ -111,7 +123,7 @@ void main(){
       float shape=mix(.62,1.5,smoothstep(0.,.3,down))*(1.-.45*down),q=length(r+(n.rg-.5)*1.5*down)/shape;
       float gas_=smoothstep(1.,.25,q)*smoothstep(1.,.72,down)-(1.-m.b*.6-n.r*.55)*mix(.15,1.5,down);
       if(gas_<=0.)continue;
-      float hot=clamp(gas_*1.5,0.,1.)*mix(1.12,.5,down);
+      float hot=clamp(gas_*1.35,0.,1.)*mix(1.05,.55,down);
       // The first stretch is clean and burns white in beads.
       hot+=.35*smoothstep(.42,0.,down)*smoothstep(.7,0.,q)*(.6+.4*cos(down*run*8.));
       float a=1.-exp(-gas_*step_*3.2/wide);
@@ -124,7 +136,7 @@ void main(){
 
   vec3 skin=(gap-d*reach*wide*.62)/wide;
   vec3 local=vec3(dot(skin,sideA),dot(skin,sideB),path*.9);
-  vec3 q=vec3(local.xy*.15,local.z*.17)+course.z+vec3(0.,0.,-age*.02);
+  vec3 q=vec3(local.xy*.15,local.z*.3)+course.z+vec3(0.,0.,-age*.02);
   vec4 n=texture(gas,q);
   vec4 m=texture(gas,q*2.7+(n.gbr-.5)*.16);
   float lumps=n.r*.5+m.b*.32+m.r*.18;
@@ -135,17 +147,17 @@ void main(){
   cover*=smoothstep(.6,5.,at);
   if(cover<.003)discard;
   vec3 sun=mat3(viewMatrix)*keyDir,n_=normalize(skin+(gap/wide)*.6);
-  vec3 toSun=vec3(dot(sun,sideA)*.15,dot(sun,sideB)*.15,dot(sun,axis)*.17/max(wide,.2))*.9;
+  vec3 toSun=vec3(dot(sun,sideA)*.15,dot(sun,sideB)*.15,dot(sun,axis)*.3/max(wide,.2)*wide)*.9;
   float shade=texture(gas,q+toSun).r*.6+m.b*.4;
   float thickness=1.-exp(-level_*.8),facing=dot(n_,sun);
-  float lit=mix(1.,clamp(.5+.62*facing+(lumps-shade)*2.2,.04,1.5),thickness);
+  float lit=mix(1.,clamp(.46+.62*facing+(lumps-shade)*2.6,.03,1.6),thickness);
   // Smoke between the eye and the light shines at its thin edges.
   lit+=pow(max(dot(d,sun),0.),5.)*(1.6-1.3*cover);
   float up=(back*n_).y*.5+.5;
-  vec3 color=hue.rgb*(keyColor*lit+mix(groundColor,skyColor,up)*(.65+.7*lumps));
-  // Heat goes out at the edges first and lasts longest between the lumps.
+  // Heat goes out at the edges first and lasts longest between the lumps. Hot smoke is still soot.
   float ember=heat*clamp(1.35-far*.4,0.,1.)*(.35+1.3*lumps);
-  color+=glowing(clamp(ember,0.,1.2))*14.;
+  vec3 color=hue.rgb*(1.-.7*min(ember,1.))*(keyColor*lit+mix(groundColor,skyColor,up)*(.65+.7*lumps));
+  color+=glowing(clamp(ember,0.,1.1))*16.;
   gl_FragColor=vec4(hazed(color,place)*cover,cover);
 }`
 

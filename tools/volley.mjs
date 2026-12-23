@@ -1,12 +1,12 @@
 // Pictures of a weapon in flight, on a fixed lane of the real arena, at the full quality of the page.
-//   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=36.5]
+//   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=24]
 // view: side, chase, incoming, muzzle, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
 // first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
 
 const words=process.argv.slice(2),jobs=words.filter(a=>!a.startsWith('--')),flags=Object.fromEntries(words.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
-const {out='checks/volley'}=flags,range=+(flags.range??50),Z=+(flags.lane??36.5),slow='slow' in flags?.25:1,[W,H]=(flags.size??'1280x720').split('x').map(Number)
+const {out='checks/volley'}=flags,range=+(flags.range??50),Z=+(flags.lane??24),slow='slow' in flags?.25:1,[W,H]=(flags.size??'1280x720').split('x').map(Number)
 if(!jobs.length)throw Error('Say what to fire, for example "kestrel rack side .35,1"')
 
 const browser=await launch()

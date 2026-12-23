@@ -2,10 +2,10 @@
 // smoke and their light. A layer of the arena (src/PARTS.md). It reads the battle and changes nothing.
 import * as T from 'three'
 import {tint} from '../arena/effects.js'
-import {air} from '../render/layers.js'
+import {air, warp} from '../render/layers.js'
 import {lit} from '../render/lit.js'
 import {world} from '../render/world.js'
-import {Tubes, SMOKE, LIGHT, FLAME, BEAM} from './tubes.js'
+import {Tubes, SMOKE, LIGHT, FLAME, BEAM, HEAT} from './tubes.js'
 import {MODELS, forge, material} from './models.js'
 import {ROUNDS, STEEL, roundOf} from './rounds.js'
 
@@ -18,6 +18,7 @@ const Z=new T.Vector3(0,0,1)
 export function flight({root,pipeline,software}){
   const group=new T.Group();group.name='flight';root.add(group)
   const tubes=new Tubes(software?1400:2600);group.add(air(tubes.mesh))
+  const haze=new Tubes(96);group.add(warp(haze.mesh))
   const bodies={},metal=lit(material())
   for(const name in MODELS){
     const mesh=new T.InstancedMesh(forge(name),metal,{cap:64,petal:24,cannon:32}[name]??40)
@@ -187,7 +188,7 @@ export function flight({root,pipeline,software}){
       }
     }
     if(tracer){
-      const power=s.bright?tracer.power:tracer.power*tracer.dull,w=tracer.width*(s.bright?1:.6)*round.size,l=min(s.gone,max(blur,w*4)),x=at.x-dir.x*half*.8,y=at.y-dir.y*half*.8,z=at.z-dir.z*half*.8
+      const power=s.bright?tracer.power:tracer.power*tracer.dull,w=tracer.width*(s.bright?1:.6)*round.size,l=min(s.gone,max(blur,w*4)),x=at.x-dir.x*half,y=at.y-dir.y*half,z=at.z-dir.z*half
       const [r,g,b]=hue
       tubes.put(x-dir.x*l,y-dir.y*l,z-dir.z*l,w*.7,x,y,z,w,r,g,b,LIGHT,power*.55,power,.8,0,0,l,s.seed,0)
       if(s.bright)tubes.put(x-dir.x*l,y-dir.y*l,z-dir.z*l,w*2.6,x,y,z,w*3,r,g*.8,b*.7,LIGHT,power*.012,power*.03,0,0,0,l,s.seed,0)
@@ -197,6 +198,7 @@ export function flight({root,pipeline,software}){
       const fresh=exp(-(age-motor.lights)/.09),beat=1+.1*sin(now*91+s.seed*40)+.07*sin(now*57+s.seed*70),l=motor.length*round.size*(1+.9*fresh)*beat,w=motor.width*round.size*(1+.8*fresh)
       const x=at.x-dir.x*half*.97,y=at.y-dir.y*half*.97,z=at.z-dir.z*half*.97
       tubes.put(x-dir.x*l,y-dir.y*l,z-dir.z*l,w,x,y,z,w,1,.92,.8,FLAME,motor.power*.6,motor.power*(1+fresh),0,age,0,l,s.seed,motor.flow)
+      shimmer(x-dir.x*l*3,y-dir.y*l*3,z-dir.z*l*3,w*5,x,y,z,w*2,0,.0035,l*3)
     }
     if(glow&&(s.bright||round.tracer?.dull===1)&&(!motor||s.lit)){
       const k=round.size**2
@@ -204,25 +206,28 @@ export function flight({root,pipeline,software}){
       pipeline?.glow(at,tone.setRGB(...(motor?FIRE:hue)),glow.power*k,glow.radius*sqrt(k))
     }
   }
+  const shimmer=(ax,ay,az,ar,bx,by,bz,br,pa,pb,far)=>haze.put(ax,ay,az,ar,bx,by,bz,br,0,0,0,HEAT,pa,pb,0,0,0,far,0,0)
   const tone=new T.Color(),FIRE=[1,.55,.22]
   function ray(b){
     const {look,from,to,hue}=b,age=now-b.time,k=.75+.5*b.k,w=look.width*k*(1+1.6*b.bite)
     const on=max(0,1-age/look.life)**1.4,[r,g,l]=hue,far=from.distanceTo(to)
     if(on>0){
       const power=look.power*on*(look.held?.75+.25*sin(now*170)*sin(now*43):1)
-      tubes.put(from.x,from.y,from.z,w,to.x,to.y,to.z,w,r,g,l,BEAM,power,power,0,0,0,far,b.seed,.35)
-      tubes.put(from.x,from.y,from.z,w*4.5,to.x,to.y,to.z,w*4.5,r,g,l,BEAM,power*.022,power*.022,0,0,0,far,b.seed,1)
+      tubes.put(from.x,from.y,from.z,w,to.x,to.y,to.z,w,r,g,l,BEAM,power,power,0,0,0,far,b.seed,.62)
+      tubes.put(from.x,from.y,from.z,w*3,to.x,to.y,to.z,w*3,r,g,l,BEAM,power*.03,power*.03,0,0,0,far,b.seed,0)
       for(const [i,s] of [.12,.5,.88].entries())pipeline?.glow(p.copy(from).lerp(to,s),tone.setRGB(r,g,l),90*k*on,14)
     }
     // The air on its path stays hot for a moment and breaks up.
     const rest=min(1,age/look.glow)
-    if(rest<1&&age>0)tubes.put(from.x,from.y,from.z,w*(1.2+2.6*rest),to.x,to.y,to.z,w*(1.2+2.6*rest),r,g*.9+.05,l*.9+.02,BEAM,2.6*(1-rest)**2,2.6*(1-rest)**2,.12+.75*rest,0,0,far,b.seed,1)
+    if(rest<1&&age>0)tubes.put(from.x,from.y,from.z,w*(1.2+2.6*rest),to.x,to.y,to.z,w*(1.2+2.6*rest),r,g*.9+.05,l*.9+.02,BEAM,1.6*(1-rest)**2,1.6*(1-rest)**2,.1+.8*rest,0,0,far,b.seed,1)
   }
   function ghost(w){
     const {look,from,to,hue}=w,t=(now-w.born)/look.life,[r,g,b]=hue,far=from.distanceTo(to)
     if(t>=1||far<.1)return
-    const wide=look.width*(1+2.2*t),power=look.power*exp(-t*5.5)
-    tubes.put(from.x,from.y,from.z,wide,to.x,to.y,to.z,wide,r*.5+.5*exp(-t*3),g*.6+.36,b*.6+.3,BEAM,power,power,.02+.8*t,0,0,far,w.seed,.8)
+    // White from the heat, then the colour of the coils, then orange where metal burns in the air.
+    const wide=look.width*(1+4*t),power=look.power*exp(-t*7),cold=min(1,t*2.2)
+    tubes.put(from.x,from.y,from.z,wide,to.x,to.y,to.z,wide,r*(1-cold)+cold,g*(1-cold)+.42*cold,b*(1-cold)+.14*cold,BEAM,power,power,.04+.9*t,0,0,far,w.seed,.8)
+    shimmer(from.x,from.y,from.z,wide*5,to.x,to.y,to.z,wide*5,.004*(1-t),.004*(1-t),far)
   }
 
   return {
@@ -230,7 +235,7 @@ export function flight({root,pipeline,software}){
     get busy(){return {shots:shots.size,trails:trails.length,tubes:tubes.count}},
     reset(match){
       shots.clear();spare.push(...trails);trails=[];wakes=[];beams=[];bits=[];counts={};now=match?.battle.time??0
-      tubes.begin();tubes.mesh.geometry.instanceCount=0
+      tubes.begin();haze.begin();tubes.mesh.geometry.instanceCount=haze.mesh.geometry.instanceCount=0
       for(const name in bodies)bodies[name].count=0
     },
     event(e,match){
@@ -261,13 +266,13 @@ export function flight({root,pipeline,software}){
     },
     face(camera){
       for(const name in bodies)bodies[name].count=0
-      tubes.begin()
+      tubes.begin();haze.begin()
       for(const t of trails)smoke(t)
       for(const w of wakes)ghost(w)
       for(const b of beams)ray(b)
       for(const s of shots.values())show(s)
       for(const b of bits)put(b.body,b.at,b.turn,b.size*min(1,(b.life-b.age)*4))
-      tubes.end(camera)
+      tubes.end(camera);haze.end(camera)
       for(const name in bodies)bodies[name].instanceMatrix.needsUpdate=true
     }
   }
