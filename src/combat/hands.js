@@ -162,6 +162,8 @@ export const hands=battle=>{
     if(!f.mech.hand)continue
     f.hand={home:f.mech.hand.home,gun:null,riders:null}
     f.hand.riders=riders(f)
+    // It takes a tenth of a second, so not in the middle of the first gun change.
+    stance(f.mech)
     hold(f,battle.forge(f.mech.hand.guns[f.mech.hand.home]));pose(f)
   }
   const armed=battle.fighters.filter(f=>f.hand)
