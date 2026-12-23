@@ -214,8 +214,9 @@ export function breakroom({root,eye}){
     go.replaceChildren(...go.disabled?[]:[key('Enter')],text)
     draw()
   }
+  const seconds=n=>n===1?'1 second':n+' seconds'
   const hint=c=>c.phase==='waits'?'They came out of the round better, so they go first. You can answer their job.'
-    :c.phase==='picks'?`Your chief decides in ${Math.max(0,Math.ceil(match.crew.deadline(c)-match.crew.time))} seconds.`
+    :c.phase==='picks'?`Your chief decides in ${seconds(Math.max(0,Math.ceil(match.crew.deadline(c)-match.crew.time)))}.`
     :c.ready?match.crew.settled?'':'The round starts when both crews are done.':''
   function start(){
     open=true;turned=false;drawn='';document.body.classList.add('crew-break')

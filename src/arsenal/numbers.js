@@ -3,7 +3,7 @@
 // `kick` is in kN s a shot and `mass` in tonnes. `breach` is how much harder a hit bites into cover, `round` how the shot looks in the air. `after` gives the gun's own signals: [seconds since the shot, level] in turn.
 export const breach={
   id:'breach',name:'Breach cannon',good:'Deadly inside 25 metres.',cost:'Kicks so hard that it throws you back.',family:'stream',shots:6,kick:30,mass:7,hp:170,
-  weapon:{kind:'shell',damage:14,pellets:8,burst:2,gap:.05,spread:.24,speed:260,range:48,cooldown:1.7,shove:.1,heat:12,radius:.12,kick:.45,breach:4,round:'canister'},
+  weapon:{kind:'shell',damage:21,pellets:8,burst:2,gap:.05,spread:.2,speed:260,range:56,cooldown:1.7,shove:.1,heat:12,radius:.12,kick:.45,breach:4,round:'canister'},
   after:{open:[[.25,0],[.45,1],[1.1,1],[1.3,0]],case:[[.45,0],[.7,1],[1.3,1],[1.31,0]],lift:[[.66,0],[.8,1],[1.3,1],[1.31,0]],load:[[.8,0],[1.05,1],[1.3,1],[1.31,0]],
     tray:[[.66,0],[.8,1],[1.14,1],[1.28,0]],ram:[[.8,0],[1.05,1],[1.07,1],[1.14,0]]}
 }

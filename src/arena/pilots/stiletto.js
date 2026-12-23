@@ -10,7 +10,8 @@ export const stiletto={
   likes:{breach:.8,cutter:.4,siege:.3},
   needs:['wings','legL','legR'],
   plans:{
-    ...drills({near:35,hot:86,cover:'Cooling off.',veil:'Now you see me.'}),
+    // The walk to a rack costs it more than the gun gives, so it takes only what lies on its way.
+    ...drills({near:35,hot:86,far:18,cover:'Cooling off.',veil:'Now you see me.'}),
     // Round and round, too close for a long gun, always the same way.
     circle:{hold:[3,5.5],say:'Round we go.',want:()=>.5,
       orders:(s,p)=>({band:[12,24],pace:s.d>30&&s.heat<70||s.heat<35?'run':'walk',side:.7*p.book.side,care:.1,heat:90})},

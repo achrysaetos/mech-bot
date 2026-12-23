@@ -74,36 +74,40 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 
 ### What they do, and what beats it
 
-| Mech | Plan | What you see | What beats it |
-| --- | --- | --- | --- |
-| Every mech | `cover` | Runs out of sight, still shooting at you | Go after it. It opens its vents where you cannot see it, and needs a moment to shut them |
-| | `wall` | Stops and fires at the concrete you hide behind | Leave before it opens, or hide behind steel |
-| | `fetch` | Walks straight to a rack | Shoot the arm while it stands there: it takes double damage |
-| | `spend` | Holds a gun that is not its own | Stay past 50 m from a breach cannon. Keep moving across a cutting beam |
-| All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side. Not if you never shoot | Aim at that side and be first, come round it, or break the concrete |
-| Every mech | `veil` | Smoke, and it is gone | It comes out on the side it does not favour |
-| Kestrel | `trade` | Walks, square to you, shield up while your guns are loaded | Run across. Walking is not enough, it turns with you |
-| | `drive` | Stops dead, then the missile rack fires | Put steel between you and it, and dodge late |
-| | `flank` | Runs wide round you, also when you use one corner twice | Turn with it and hit it on the way |
-| | `hunt` | Has lost you, and runs wide round the corner | Wait for it there |
-| | `punish` | Comes at you when your guns are empty or your vents are open | Do both out of its sight |
-| Thunderhead | `move` | Walks to new ground | Attack now. It cannot use its howitzers well |
-| | `dig` | Spades down, both howitzers in turn | Get round its side |
-| | `shell` | Fires at the steel you went behind | Leave that cover at once |
-| | `shove` | Backs away from you | Stay on it |
-| Longreach | `stalk` | Runs across the open to its next firing spot | Close in |
-| | `nest` | On one knee | Break the line, come from the side |
-| | `long` | On one knee, a long charge | Get behind something solid |
-| | `fend` | Runs from you | Run it down. It cannot kneel |
-| Broadside | `advance` | Walks at you, cannons running, with rockets while you are far away | Stay past 46 m, where only the rockets reach |
-| | `pin` | Rockets while it closes in | Run across, not back |
-| | `ripple` | Plants its feet | Get behind something solid |
-| | `hold` | Waits in the open | Take the long shots |
-| Stiletto | `circle` | Runs round you, always the same way | Turn against it |
-| | `bait` | Walks in the open. Only for machines slower than it | Keep your big gun loaded |
-| | `dive` | Runs at your back when your big guns are empty | Move, and save one shot for it |
-| | `away` | Leaves, always to the same side. Not from someone as quick | Aim there |
-| Every mech | `last` | Nearly dead. Each one has its own way | Do not hurry |
+Each pilot has weak moments and strong ones. In a weak moment the player can deal more than it takes, so that is the time to press. In a strong one every answer costs something, and the best one only loses less. The answers come from 560 duels in which a good pilot tried seven of them at random against every plan. For the rare plans (`wall`, `veil`, `last`, `hold`, `shell`, `bait` and `away`) they are a guess. "Stand firm" means: stop, brace, and fire the big guns.
+
+| Mech | Plan | What you see | Moment | What pays |
+| --- | --- | --- | --- | --- |
+| Every mech | `cover` | Runs out of sight, still shooting at you | Weak | Keep shooting. It is hot or hurt |
+| | `wall` | Stops and fires at the concrete you hide behind | Strong | Leave before it opens, and go behind steel |
+| | `fetch` | Walks straight to a rack. Stiletto only if one is close by | Weak | Stand firm and shoot the arm while it stands there: it takes double damage |
+| | `spend` | Holds a gun that is not its own | Strong | Stand firm or keep your distance. Never run round it |
+| | `veil` | Smoke, and it is gone | Even | It comes out on the side it does not favour |
+| | `last` | Nearly dead. Each one has its own way | Even | Do not hurry |
+| All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side. Not if you never shoot | Weak | Stand firm, aim at that side and be first. Go up close to Thunderhead. Do not back away |
+| Kestrel | `trade` | Walks, square to you, shield up while your guns are loaded | Even | Trade shots. Running round it is a mistake, it turns with you |
+| | `drive` | Calls it, stops dead, and the missile rack fires | Even | Shoot back, because it stands still. Running costs more than the missiles |
+| | `flank` | Runs wide round you, also when you use one corner twice | Weak | Stand firm and hit it on the way |
+| | `hunt` | Has lost you, and runs wide round the corner | Even | Wait for it there, braced |
+| | `punish` | Comes at you when your guns are empty or your vents are open | Even | Stand firm. Do not hide or run round it |
+| Thunderhead | `move` | Walks to new ground | Weak | Attack now. It cannot use its howitzers well |
+| | `dig` | Spades down, both howitzers in turn | Strong | Trade shots and wait until it moves. Do not back away or run round it: the howitzers reach far to both sides |
+| | `shell` | Fires at the steel you went behind | Strong | Leave that cover at once, to the side |
+| | `shove` | Backs away from you | Weak | Stay on it, a little to the side |
+| Longreach | `stalk` | Runs across the open to its next firing spot | Weak | Shoot. It only uses its light guns |
+| | `nest` | On one knee | Strong | Get behind something solid. Standing still or stepping sideways is worst |
+| | `long` | Calls it, goes on one knee, and charges for more than three seconds | Strong | Get behind something solid. There is time |
+| | `fend` | Runs from you | Weak | Run it down. It cannot kneel |
+| Broadside | `advance` | Walks at you, cannons running, with rockets while you are far away | Weak | Stand firm. Its cannons only reach 46 m |
+| | `pin` | Rockets while it closes in | Weak | Back away and keep shooting |
+| | `ripple` | Calls it, plants its feet, and fires all eighteen tubes | Strong | Keep shooting. Do not turn your back to run for cover |
+| | `hold` | Waits in the open | Weak | Take the long shots |
+| Stiletto | `circle` | Runs round you, always the same way | Strong | Stand firm and turn with it. Do not run |
+| | `bait` | Walks in the open. Only for machines slower than it | Even | Do not waste your big gun on it |
+| | `dive` | Runs at your back when your big guns are empty | Strong | Stand firm, and shoot when it is close |
+| | `away` | Leaves, always to the same side. Not from someone as quick | Even | Aim there |
+
+In `drive`, `ripple`, `nest` and `long` the big gun waits for at least a second and a half after the call, so that there is time to answer (`warned` in [pilots/drills.js](pilots/drills.js)). Broadside's ripple and Longreach's overcharge never fire without that call (`called` in their books). Kestrel's missiles and Longreach's rifle can also go off in other plans.
 
 ### Can a person read them?
 
@@ -112,7 +116,7 @@ npm run rivals -- 6                            # every pairing, six times for ea
 npm run rivals -- 20 --mechs=kestrel,thunderhead --players=plain,reader
 ```
 
-It measures how long plans last, how often a watcher names the plan from what can be seen, how much more a player wins who answers the plan, and how often holding every button wins.
+It measures how long plans last, how often a watcher names the plan from what can be seen, how often a player wins who answers it right, wrong or not at all, and how often holding every button or standing still wins. A player who answers right has to win more than the plain one, and one who answers wrong less. The table of each mech shows what a player gains a second in each plan.
 
 ## The player
 

@@ -10,5 +10,8 @@ Thumbs.db
 /render/*
 !/render/pilot.png
 !/render/inspector.png
+!/render/arena.jpg
+!/render/crew.jpg
+!/render/garage.jpg
 !/render/Kestrel-07-preview.gif
 __pycache__/

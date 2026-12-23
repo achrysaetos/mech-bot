@@ -251,7 +251,7 @@ export class Autopilot{
     this.orders=this.flee(this.brief(s))
     // All weapons share one aim point. It belongs to the best gun that the plan may use, and for a moment
     // to a lobbed weapon that is ready, because that one has to aim much further ahead.
-    const {fire=()=>true}=this.orders,may=this.kit.filter(w=>fire(w,this)),kit=may.length?may:this.kit
+    const may=this.kit.filter(w=>this.may(w)),kit=may.length?may:this.kit
     const lob=this.tick%240<100&&kit.find(w=>w.spec.lob&&s.d<w.spec.range&&(w.phase!=='ready'||!w.clock))
     this.gun=lob||kit.map(w=>[volley(w.spec)*CHANCE[w.spec.kind](w.spec,s.d,this.foe.mech,this.sway)/(.25+w.clock),w]).sort((a,b)=>b[0]-a[0])[0]?.[1]||null
     this.look()
@@ -322,10 +322,12 @@ export class Autopilot{
     if(smoke&&this.puff!==plan.since&&this.charges('smoke')){this.puff=plan.since;this.press=battle.time+.1}
     return {brace:!!brace&&!dash,vent:this.vent,smoke:battle.time<this.press,swap:!!swap&&!f.swap&&!!battle.offer?.(f)}
   }
+  // Does its plan let it fire this gun? What the book lists as `called` is only for a plan that says so on the radio.
+  may(w){const {fire,call}=this.orders;return (call||!this.book.called?.(w))&&(!fire||fire(w,this))}
   // Pull a trigger only for a gun that the plan allows and a shot that is worth its heat. The guns that
   // the plan is about come first: the others leave enough room for them.
   trigger(far){
-    const {f,foe,battle,mind}=this,{fire=()=>true,main=null,heat:cap=75,blind=false,reckless=false,through=false}=this.orders
+    const {f,foe,battle,mind}=this,{main=null,heat:cap=75,blind=false,reckless=false,through=false}=this.orders
     const pull=this.pull={primary:false,secondary:false,special:false}
     if(f.overheated||this.vent||f.stun>0||!blind&&!through&&(!mind.seen||mind.view<this.react))return
     const {kit}=this,ready=kit.filter(w=>w.phase==='ready'&&w.clock===0)
@@ -336,7 +338,7 @@ export class Autopilot{
     for(const w of main?ready.sort((a,b)=>main(b,this)-main(a,this)):ready){
       // One trigger fires every gun in its slot, so it costs the heat of them all.
       const {spec}=w,group=ready.filter(o=>o.spec.slot===spec.slot),more=pull[spec.slot]?0:group.reduce((sum,o)=>sum+o.spec.heat,0)
-      if(!fire(w,this)||!mind.seen&&!through&&spec.splash<3||!(reckless&&main?.(w,this))&&topples(f,group))continue
+      if(!this.may(w)||!mind.seen&&!through&&spec.splash<3||!(reckless&&main?.(w,this))&&topples(f,group))continue
       const most=foe.health<.12?HOT:main?main(w,this)?cap:cap-saved:thrift(w)>best*.55?cap:cap-22
       if(more&&heat+more>most)continue
       if(WORTH[spec.kind](battle,f,foe,w,aim)){pull[spec.slot]=true;heat+=more}
