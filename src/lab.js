@@ -22,7 +22,7 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
       // {input,seconds} drives the mech first. {cues} sets attack signals, such as strike.blade.
       const drive=new Drive(view.mech)
       for(let i=0;i<(pose.seconds||0)/TIMESTEP;i++){drive.step(pose.input||{});drive.pose()}
-      Object.assign(drive.cues,pose.cues);drive.pose();shown.apply(drive,{world:false})
+      Object.assign(drive.cues,pose.cues);/*STANDIN*/if(pose.feet)for(const l of drive.legs){const g=pose.feet[l.id];l.sole.set(...g.at);l.footYaw=g.yaw};drive.pose();shown.apply(drive,{world:false})
     }
     r.shadowMap.needsUpdate=true
     setLook(yaw??a,pitch??p,span??h,target??t)

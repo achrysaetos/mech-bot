@@ -4,7 +4,7 @@ import {tailor} from '../../mech/tailor.js'
 import {MathUtils} from 'three'
 import {fist} from '../../mech/fist.js'
 import {pointing} from '../../arsenal/carry.js'
-import {chest, back, magazine, waist, skirt, slat, RADIATOR, BRICKS} from './torso.js'
+import {chest, back, magazine, waist, guard, skirt, slat, RADIATOR, BRICKS} from './torso.js'
 import * as works from './works.js'
 import {head} from './head.js'
 import {pauldron, forearm, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
@@ -75,7 +75,8 @@ export default biped({
       ['ram.'+side]:{parent:'tray.'+side,at:place(gunframe(s),HINGE),move:run(['strike.'+side])},
       ['lift.'+side]:{parent:'gun.'+side,at:place(gunframe(s),HINGE),spin:{axis:along0,by:{['lift.'+side]:-s*SWING}}},
       ['round.'+side]:{parent:'lift.'+side,at:place(gunframe(s),HINGE),move:run(['round.'+side])},
-      ['skirt.'+side]:{parent:'waist',at:[s*1.12,5.6,.86],follow:{joint:'hip.'+side,by:.6}},
+      ['skirt.'+side]:{parent:'waist',at:[s*1.12,5.6,.86],follow:{joint:'hip.'+side,by:.8}},
+      ['guard.'+side]:{parent:'waist',at:[s*2.24,5.6,-.24],follow:{joint:'hip.'+side,by:.7}},
       ...trailJoints(side,s,frame.ankle)
     })),
     // Each slat swings out a little further than the one below it.
@@ -91,6 +92,7 @@ export default biped({
       ['block.'+side]:{joint:'block.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:block},
       ...Object.fromEntries(Object.entries({tray,ram,round}).map(([name,draw])=>[name+'.'+side,{joint:name+'.'+side,turn:[-RISE,0,SWING],mirror:s<0,zone:'gun'+side,draw}])),
       ['skirt.'+side]:{joint:'skirt.'+side,turn:[-.5,.24,.06],mirror:s<0,draw:skirt},
+      ['guard.'+side]:{joint:'guard.'+side,mirror:s<0,draw:guard},
       ...trailParts(side,s)
     })),
     ...Object.fromEntries(Object.entries(louvres).map(([name,{s}])=>[name,{joint:name,turn:RADIATOR.turn,mirror:s<0,draw:slat}])),
