@@ -7,7 +7,9 @@ import {hull} from '../src/mech/hull.js'
 import {Motion} from '../src/mech/motion.js'
 import {kneeling, measure} from '../src/mech/rise.js'
 import {Battle} from '../src/combat/battle.js'
+import {poiseOf} from '../src/mech/poise.js'
 import {loadMech, mechIds} from './mechs.mjs'
+import {wound} from './motion/wound.mjs'
 
 const DT=1/120,v=new Vector3()
 const named=(...a)=>a.join(' ')
@@ -97,22 +99,37 @@ for(const mech of mechs){
   assert(told.find(e=>e.type==='rise')?.t<5,mech.id+' hangs on a wall')
 }
 
+// The bad leg is the one that folds. In a stumble the body comes down on its side before the good foot catches
+// it, and in a fall to one knee it is the bad knee that hits the floor.
+const ruin=(d,s)=>wound(d,{['knee.'+s]:1,['hip.'+s]:1,['ankle.'+s]:1},['leg'+s]),across={L:'R',R:'L'}
+for(const mech of mechs)for(const bad of ['L','R'])for(const [name,joint,power] of [['a stumble','hip.',1.3],['a fall to one knee','knee.',2]]){
+  let lower=0
+  play(mech,(d,i)=>{
+    if(!i)wound(d,{['knee.'+bad]:.8})
+    if(i===HIT)d.stagger({x:0,z:-1,power})
+    if(i>HIT)lower=Math.max(lower,d.joints[joint+across[bad]].p.y-d.joints[joint+bad].p.y)
+  },1.5)
+  assert(lower>(power>1.75?1.2:.25),named(mech.id,'in',name,'folds its bad leg',bad,'only',lower.toFixed(2),'m'))
+}
+
 // A dead leg is dragged. What it tells about the floor adds up to the way that its foot went.
 for(const mech of mechs){
-  const limp=play(mech,d=>{d.lame.R=1},5,{input:{forward:1}}),marks=limp.told.filter(e=>e.type==='scrape'),far=marks.reduce((n,{at,from})=>n+Math.hypot(at[0]-from[0],at[2]-from[2]),0)
-  assert(marks.length&&marks.every(e=>e.leg==='R'),mech.id+' drags its dead leg, and only that')
-  assert(Math.abs(far/limp.drive.pos.z-1)<.25,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
+  // One that hops holds it up instead.
+  const hops=poiseOf(mech).limp.drag<0
+  const limp=play(mech,(d,i)=>{if(!i)ruin(d,'R')},5,{input:{forward:1}}),marks=limp.told.filter(e=>e.type==='scrape'),far=marks.reduce((n,{at,from})=>n+Math.hypot(at[0]-from[0],at[2]-from[2]),0)
+  assert(!!marks.length===!hops&&marks.every(e=>e.leg==='R'),mech.id+' drags its dead leg, and only that')
+  if(!hops)assert(Math.abs(far/limp.drive.pos.z-1)<.25,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
   assert(limp.lowest>-.06,named(mech.id,'limps through the floor',limp.lowest.toFixed(3)))
   assert(!play(mech,()=>{},2,{input:{forward:1}}).told.length,mech.id+' has whole legs and scrapes nothing')
   // Moved to another place in the middle of a step, as after the last blow, it scrapes nothing on the way.
-  const cut=play(mech,(d,i)=>{d.lame.R=1;if(i>240&&d.reactions.dragging&&d.pos.x<20)d.place({at:[30,0]})},4,{input:{forward:1}})
+  const cut=play(mech,(d,i)=>{if(!i)ruin(d,'R');if(i>240&&(hops||d.reactions.dragging)&&d.pos.x<20)d.place({at:[30,0]})},4,{input:{forward:1}})
   assert(cut.drive.pos.x>20&&cut.told.every(({at,from})=>Math.hypot(at[0]-from[0],at[2]-from[2])<2),mech.id+' scrapes over the whole floor when it is moved')
   // Nearly beaten and with a target ahead, nothing that hangs from it strikes the floor and throws it up:
   // its hips change their speed no harder than in a healthy walk.
   const jerk=act=>{const hips=play(mech,act,8,{input:{forward:1,aim:[0,8,200]}}).hips.slice(240);return Math.max(...hips.slice(2).map((h,i)=>Math.abs(h.y-2*hips[i+1].y+hips[i].y)/DT))}
   const whole=jerk(()=>{})
   for(const leg of ['L','R']){
-    const limping=jerk(d=>{d.lame[leg]=1;d.reactions.worn=1})
+    const limping=jerk((d,i)=>{if(!i)ruin(d,leg);d.worn=1})
     assert(limping<1.5*whole+.5,named(mech.id,'hops on its dead leg',leg,limping.toFixed(1),'m/s in a tick, walking',whole.toFixed(1)))
   }
 }
@@ -147,7 +164,7 @@ const at=(tick,...a)=>(battle,i)=>{if(i===tick)blow(battle,...a)}
   assert.equal(again.of('fall').length,1,'it is not thrown down again as soon as it stands')
   const leg=fight(at(60,.1,'legL',1e5))
   assert.equal(leg.of('fall')[0]?.kind,'knee','a leg that is shot through gives way')
-  assert.equal(leg.battle.fighters[1].drive.lame.L,1,'and it limps from then on')
+  assert.equal(leg.battle.fighters[1].drive.strain.lame.L,1,'and it limps from then on')
   const last=fight(at(60,1,'core',1e5),{seconds:9})
   assert(last.of('fall')[0]?.final,'a beaten mech falls for good');assert.equal(last.of('settled').length,1);assert.equal(last.of('rise').length,0)
   const story=r=>JSON.stringify(r.events)
