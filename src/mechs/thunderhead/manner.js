@@ -1,7 +1,7 @@
 // A siege engine on legs: wide, flat, stamping steps, and one great block of a body that rolls over each of them.
 // The fields are explained in src/mech/carriage.js, and those of `gait` in src/mech/ANIMATION.md.
 export const manner={
-  crouch:.22,carry:.35,bounce:.3,over:.2,lurch:.08,
+  crouch:.38,carry:.35,bounce:.3,over:.2,lurch:.08,
   // Below 0 the hips lean with the chest, as one block.
   list:-.03,tilt:.125,
   twist:.015,counter:.012,swing:.02,

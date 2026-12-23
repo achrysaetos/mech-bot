@@ -55,7 +55,7 @@ export function rims({verts,faces},tag){
     const {n,c}=planes[i],lines=[]
     let convex=true
     f.forEach((vi,k)=>{
-      const a=verts[vi],wi=f[(k+1)%f.length],b=verts[wi],other=edges.get(key(wi,vi)),u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...u)
+      const a=verts[vi],wi=f[(k+1)%f.length],b=verts[wi],other=edges.get(key(wi,vi)),u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(u[0],u[1],u[2])
       if(l<1e-6)return
       // Points into the face, square to the edge.
       const v=[(n[1]*u[2]-n[2]*u[1])/l,(n[2]*u[0]-n[0]*u[2])/l,(n[0]*u[1]-n[1]*u[0])/l],line={a,v,vi,wi}
@@ -82,7 +82,7 @@ const depth=({a,v},p)=>v[0]*(p[0]-a[0])+v[1]*(p[1]-a[1])+v[2]*(p[2]-a[2])
 // The four bytes that go with a vertex: kind of finish, chips, soot and dust.
 export function wearer(weather,finishes){
   const spot=new Vector3(),near=new Vector3()
-  // A function for a piece, which writes the bytes of one of its points to `out`.
+  // A function for a piece, which writes the bytes of one of its points to `out`, from place `i` on.
   return ({mat,unit,m})=>{
     const own=weather.parts[unit]||{},what=kind(mat,finishes[mat]),lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
     for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
@@ -91,10 +91,10 @@ export function wearer(weather,finishes){
     const chips=weather.chips*(own.chips??1)*(TRIM[usual(mat)]??1)*Math.min(1,Math.max(.2,size/.5)),dust=weather.dust*(own.dust??1),soot=weather.soot*(own.soot??1)
     const reach=weather.vents.filter(({at,r})=>near.set(...lo).max(spot.copy(at).min(near.set(...hi))).min(spot.set(...hi)).distanceTo(at)<4*r+1)
     const byte=n=>Math.round(255*Math.min(1,n)),fixed=[byte(what),byte(chips/MOST),0,byte(dust/MOST)]
-    return (x,y,z,out)=>{
+    return (x,y,z,out,i)=>{
       let black=0
       for(const {at,r} of reach)black+=Math.exp(-spot.set(x,y,z).distanceTo(at)/r)
-      out.push(fixed[0],fixed[1],byte(black*soot),fixed[3])
+      out[i]=fixed[0];out[i+1]=fixed[1];out[i+2]=byte(black*soot);out[i+3]=fixed[3]
     }
   }
 }
