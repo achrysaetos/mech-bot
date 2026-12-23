@@ -186,7 +186,8 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | [scenery.js](scenery.js), [place/](place/) | The arena itself. See below |
 | [materials.js](materials.js) | The steel, the concrete and the floor that the place is made of |
 | [cover.js](cover.js) | The dome of the reactor. All other cover is in [cover/](cover/README.md) |
-| [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
+| [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions, smoke, oil and puddles |
+| [ailing.js](ailing.js) | What broken machinery shows: oil, sparks, heat, and light that fails |
 | [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
 | [director.js](director.js) | The camera |
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
