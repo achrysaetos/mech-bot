@@ -1,4 +1,5 @@
 import {biped, aim} from '../../mech/biped.js'
+import {handling} from './handling.js'
 import {tailor, bone} from '../../mech/tailor.js'
 import {head} from './head.js'
 import {chest, waist} from './torso.js'
@@ -37,6 +38,7 @@ export default biped({
         {capsule:[[0,.5,3.4],[0,.5,9.75]],r:.44},{capsule:[[0,1.5,.45],[0,1.5,2.8]],r:.25}]},
     wristguns:{joint:'elbow.L',...bone(frame.elbow.L,frame.wrist.L,{down:true}),draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]}
   },
+  handling,
   arms:{L:aim('wrist',{kick:.03}),R:aim('rail',{kick:.16,yaw:[-.15,.65]})},
   mounts:{rail:{part:'rifle',at:[0,.5,10.2]},wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   manner,

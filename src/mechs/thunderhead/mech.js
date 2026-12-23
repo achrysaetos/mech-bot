@@ -2,6 +2,7 @@ import {biped} from '../../mech/biped.js'
 import {both, frameOf, place, direct} from '../../mech/blueprint.js'
 import {tailor} from '../../mech/tailor.js'
 import {fist} from '../../mech/fist.js'
+import {handling} from './handling.js'
 import {pointing} from '../../arsenal/carry.js'
 import {chest, back, magazine, waist, skirt, slat, RADIATOR, BRICKS} from './torso.js'
 import * as works from './works.js'
@@ -54,11 +55,8 @@ export default biped({
   // A smoke rack or an interceptor stands on each shoulder, and bricks go on the cheeks and the lower glacis.
   support:{carry:['bricks','interceptor'],...Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}])),
     bricks:BRICKS.map(b=>({joint:'chest',at:place(frameOf(b),b.on),turn:b.turn}))},
-  coupling:ring,gun:{...autocannon,slot:'secondary',aim:{rate:2.6},jolt:.03},
+  coupling:ring,handling,gun:{...autocannon,slot:'secondary',aim:{rate:2.6},jolt:.03},
   joints:{
-    // Dug in, the hips drop and the body leans into the guns, which come down level.
-    base:{move:{y:{brace:-.72},z:{brace:.12}}},
-    chest:{turn:{x:{brace:.05}}},
     ...both((side,s)=>({
       ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.4,.6],yaw:[-.08,.08],rate:1.1}},
       // The tube runs back along its own axis.
