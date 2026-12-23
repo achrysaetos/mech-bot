@@ -16,7 +16,7 @@ console.log('luck',luck)
 let dice=0,now=0
 Math.random=()=>{dice=dice+0x6d2b79f5|0;let t=Math.imul(dice^dice>>>15,1|dice);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
 performance.now=()=>now+=.7
-const {Body}=await import('../src/arena/wreck.js'),{Gas,FLAME,PUFF}=await import('../src/arena/gas.js')
+const {Body}=await import('../src/arena/wreck.js'),{Gas,FLAME,PUFF}=await import('../src/arena/gas.js'),{effects,OIL}=await import('../src/arena/effects.js'),{Rows}=await import('../src/arena/particles.js')
 
 const mechs=await Promise.all(pair.split(',').map(loadMech))
 const same=(a,b,what)=>{for(let i=0;i<b.length;i++)if(a[i]!==b[i])assert.fail(what+' differs at '+i+': '+a[i]+' instead of '+b[i])}
@@ -151,6 +151,9 @@ for(const b of bodies){for(const z of Object.keys(b.zones))b.mend(z);whole(b);so
     const works=Object.values(f.works).filter(w=>!f.stowed.has(w.zone))
     assert.equal(ailing.sores.size,works.length,'every broken piece shows');assert(works.every(w=>ailing.sores.get(w.id).leak),'at a place on the mech')
     assert(ailing.sores.get('reactor').open&&ailing.power<.8&&b.fires.size===1,'a dead reactor burns in the open chest, and the lamps are low')
+    // The hole stays where it is while its side is open, however thin the other plates get.
+    for(const z of Object.values(f.zones))for(const s in z.plate)if(z.plate[s]>0)z.plate[s]=1
+    ailing.stale=true;run(b,1);const {side,open}=ailing.sores.get('reactor');assert(open&&side==='front','the hole in front of the reactor closes, and opens again at the '+side)
     assert(ailing.sight<.8||ailing.sight>=0);assert(works.filter(w=>/hip|knee|ankle/.test(w.spec.kind)).every(w=>hull.ropes.includes(ailing.sores.get(w.id).hose)),'burst hoses hang from the legs')
     sound(b)
     for(const z of Object.keys(f.zones)){f.mend(z,1);b.mend(z)}
@@ -158,6 +161,15 @@ for(const b of bodies){for(const z of Object.keys(b.zones))b.mend(z);whole(b);so
     assert.equal(ailing.sores.size,0);assert.equal(ailing.power,1);assert.equal(hull.leaks.length,0);assert(Object.values(b.zones).every(z=>(z.lit??1)===1),'the lamps are on again')
     assert(hull.plates.every(p=>p.stage===0)&&hull.scars.list.every(w=>!w.sore));b.pieces.slice().forEach(p=>b.clear(p));whole(b)
   }
+}
+// A side without plates of its own is torn open too: most heads have one.
+for(const b of bodies){
+  const {fighter:f,hull}=b,bare=['front','side','rear','top'].filter(side=>f.zones.head.plate?.[side]!==undefined&&!b.zones.head.plates.some(p=>p.side===side&&!p.inner))
+  for(const side of bare){
+    const e={type:'breach',who:f.id,by:1-f.id,zone:'head',side,at:f.middle.toArray(),dir:[0,0,-1]},torn=()=>hull.scars.list.filter(w=>w.kind===3).length,before=torn()
+    b.event(e,match);b.work();assert(e.fell===0&&torn()>before,'the head of '+f.mech.id+' is open and looks whole: '+side)
+  }
+  b.mend('head')
 }
 // Nothing stays in the arena when the match is over.
 const root=bodies[0].view.root.parent
@@ -168,5 +180,13 @@ assert.equal(root.children.length,0,'left in the arena');assert([...fires,...lam
   const gas=new Gas(20),smoke=n=>{for(let i=0;i<n;i++)gas.add(PUFF,0,1,0,0,0,0)},burning=()=>{let n=0;for(let k=0;k<gas.rows.count;k++)if(gas.rows.data[k*(gas.rows.data.length/20)+24])n++;return n}
   smoke(9);const a=gas.hold(FLAME),b=gas.hold(FLAME);smoke(95);gas.step(.1);assert.equal(burning(),2,'smoke puts out a fire')
   a.over=true;gas.step(.1);smoke(45);assert.equal(burning(),1);b.over=true;gas.step(.1);assert.equal(burning()+gas.held.size,0)
+}
+// However much runs out, a puddle lies there until it has dried, and sparks find room between the drops.
+{
+  const fx=effects({software:false,pipeline:{flash(){}},weather:{wet:0}}),next=Rows.prototype.next;let lost=0
+  Rows.prototype.next=function(){if(this.count===this.most)lost++;return next.call(this)}
+  const match={battle:{fighters:[]}},at=new Vector3(),v=new Vector3(0,.2,0)
+  for(let i=0;i<60*20;i++){at.set(Math.random()*60,3,Math.random()*60);fx.fluid(OIL,at,v,60,6);fx.update(1/60,match)}
+  Rows.prototype.next=next;assert.equal(lost,0,'oil or puddles vanish at once')
 }
 console.log('damage ok')
