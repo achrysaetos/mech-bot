@@ -14,7 +14,7 @@ export const TAIL=-1.12,TIP=1.5
 export const lead=[X,TOP,NOSE],seat=[X,0,RING]
 
 export default {
-  muzzle:[X,0,MUZZLE],tip:'barrel',
+  muzzle:[X,0,RING+TIP+.02],tip:'barb',
   joints:{
     barrel:{at:[X,0,0],move:{z:{recoil:-.34}}},
     drum:{at:DRUM,spin:{axis:'x',by:{reel:1}}},
