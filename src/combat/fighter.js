@@ -26,24 +26,35 @@ export class Fighter{
     this.stamp=-1;this.staged=null
     // Its machinery. `bent` is the way in which a barrel is bent, once something has hit it. combat/wear.js keeps all of it.
     this.works=Object.fromEntries(Object.values(mech.works).map(spec=>[spec.id,{id:spec.id,zone:spec.zone,spec,wear:0,stage:0,bent:null}]))
-    this.strain=SOUND;this.crowd={};this.guns={};this.feeds={};this.armOf={}
+    this.strain=SOUND;this.crowd={};this.guns={};this.feeds={};this.armOf={};this.turns={}
     for(const w of Object.values(mech.works)){
       this.crowd[w.zone]=(this.crowd[w.zone]??0)+1
       for(const m of w.mounts??[])(this.guns[m]??=[]).push(this.works[w.id])
       if(w.kind==='feed')for(const id of w.weapons)(this.feeds[id]??=[]).push(this.works[w.id])
     }
-    for(const [id,{joint}] of Object.entries(mech.mounts))for(let n=joint;n;n=mech.joints[n].parent)if(/^(shoulder|elbow|wrist)\./.test(n))this.armOf[id]=n.slice(-1)
+    for(const [id,{joint}] of Object.entries(mech.mounts)){
+      this.turns[id]=[]
+      for(let n=joint;n;n=mech.joints[n].parent){
+        if(/^(shoulder|elbow|wrist)\./.test(n))this.armOf[id]=n.slice(-1)
+        if(n!=='chest'&&mech.joints[n].aim)this.turns[id].push(n)
+      }
+    }
     // The zones that turn with the chest, when it looks another way than the hips.
     const above=j=>!!j&&(j==='chest'||above(mech.joints[j].parent))
     this.upper=new Set(mech.hit.filter(v=>above(v.joint)).map(v=>v.zone))
     fit(this,support)
   }
+  // How much of its gimbal a gun has left. A worn joint does not bring it the last degrees to its target.
+  grasp(mount){return Math.min(1,...(this.turns[mount]??[]).map(joint=>this.strain.servo[joint]?.slow??1))**2}
+  // The way that a zone looks. Flat on its back the chest looks nowhere, and the hips decide.
+  fore(zone){
+    const chest=this.upper.has(zone)&&this.drive.heading('chest',[0,0,1]).setY(0)
+    return chest&&chest.length()>.3?chest.normalize():turned(vector(0,0,1),this.drive.yaw)
+  }
   // The side of a zone that a blow along `dir` meets.
   facing(zone,dir){
     if(dir.y<-.7)return 'top'
-    // Flat on its back the chest looks nowhere, and the hips decide.
-    const chest=this.upper.has(zone)&&this.drive.heading('chest',[0,0,1]).setY(0),fore=chest&&chest.length()>.3?chest.normalize():turned(vector(0,0,1),this.drive.yaw)
-    const ahead=-dir.dot(fore)
+    const ahead=-dir.dot(this.fore(zone))
     return ahead>.5?'front':ahead<-.5?'rear':'side'
   }
   // A zone without a scratch.
@@ -128,7 +139,7 @@ export class Fighter{
     if(drive.staggered)return {why:'staggered',left:drive.staggered}
     if(stand.phase==='out'&&stand.spec.speed===0)return {why:'rising',left:stand.clock}
     if(this.venting)return {why:'vent',left:this.ventLeft||0}
-    return this.overheated?{why:'heat',left:Math.max(0,this.heat-40)/this.mech.cooling}:null
+    return this.overheated?{why:'heat',left:Math.max(0,this.heat-40)/(this.mech.cooling*this.strain.cooling)}:null
   }
   // The hit volumes changed, or the joints moved within a tick.
   touch(){this.stamp=-1}

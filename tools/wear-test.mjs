@@ -5,6 +5,8 @@ import {biped} from '../src/mech/biped.js'
 import {SOUND, SIDES} from '../src/mech/works.js'
 import {Battle} from '../src/combat/battle.js'
 import {flaw, loss, stageOf} from '../src/combat/wear.js'
+import {Sight} from '../src/arena/sight.js'
+import {rig} from '../src/arena/shoulder.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),{kestrel,stiletto,broadside,longreach,thunderhead}=mechs
@@ -39,16 +41,22 @@ const tests={
   },
   'plate wears first, and lets more through the thinner it gets'(){
     const battle=meet(),e=battle.fighters[1],z=e.zones.legL,through=[]
-    for(let i=0;i<4;i++){const was=e.works['knee.L'].wear;shoot(battle,'knee.L',14);through.push(e.works['knee.L'].wear-was)}
+    const thin=z.whole.front*.22
+    for(let i=0;i<4;i++){const was=e.works['knee.L'].wear;shoot(battle,'knee.L',thin);through.push(e.works['knee.L'].wear-was)}
     assert.ok(z.plate.front>0&&z.plate.front<z.whole.front&&z.plate.rear===z.whole.rear)
     assert.ok(through.every((n,i)=>n>0&&(!i||n>through[i-1])),through.join())
-    battle.events=[];shoot(battle,'knee.L',60)
+    battle.events=[];shoot(battle,'knee.L',z.plate.front+1)
     const [breach]=battle.events.filter(e=>e.type==='breach');assert.deepEqual([breach.zone,breach.side],['legL','front'])
-    const bare=e.works['knee.L'].wear;shoot(battle,'knee.L',14);assert.ok(e.works['knee.L'].wear-bare>2*through[3])
+    const bare=e.works['knee.L'].wear;shoot(battle,'knee.L',thin);assert.ok(e.works['knee.L'].wear-bare>2*through[3])
   },
   'a shot hurts what it hits: the knee, not the hip'(){
     const e=(battle=>{for(let i=0;i<6;i++)shoot(battle,'knee.L',20);return battle.fighters[1]})(meet())
     assert.ok(e.works['knee.L'].wear>5*e.works['hip.L'].wear);assert.equal(e.works['knee.R'].wear,0);assert.ok(e.strain.speed===1||e.dirty)
+  },
+  'a shot that meets no machinery leaves all of it alone'(){
+    const battle=meet(),e=battle.fighters[1],{joint,at}=e.works.reactor.spec,way=new Vector3(0,0,1),off=[1.9,0,0]
+    for(let i=0;i<20;i++)battle.damage(battle.fighters[0],e,'core',9,'test',e.drive.locate(joint,at.map((n,k)=>n+off[k])).addScaledVector(way,-.5),way,{},SHELL)
+    const worn=e.inside('core').map(w=>w.wear);assert.ok(e.zones.core.plate.front===0);assert.ok(Math.max(...worn)<.2,'a shot past the reactor wears it: '+worn)
   },
   'function falls bit by bit, and each step says so once'(){
     const battle=meet(),e=battle.fighters[1],speeds=[],told=[]
@@ -71,6 +79,12 @@ const tests={
     const half=jump([['knee.L',.7]]);assert.deepEqual(half.filter(e=>e.type==='buckle').map(e=>e.leg),['L']);assert.ok(half.some(e=>e.type==='stagger')&&!half.some(e=>e.type==='fall'))
     assert.ok(jump([['knee.R',1]]).some(e=>e.type==='fall'&&e.kind==='knee'))
   },
+  'it gives way under a hard stop or a heavy shove too, never on a good knee and not twice in a row'(){
+    const stops=wear=>{const battle=meet(kestrel,kestrel,{far:110}),f=battle.fighters[0],ev=[];f.wound({'knee.L':wear});for(let k=0;k<6;k++)ev.push(...run(battle,140,[{side:k%2?1:-1,boost:true}],()=>{f.heat=0}),...run(battle,120));return ev.filter(e=>e.type==='buckle')}
+    assert.deepEqual(stops(.35),[]);const dead=stops(1);assert.ok(dead.length>1&&dead.every((e,i)=>e.cause==='stop'&&e.leg==='L'&&(!i||e.time-dead[i-1].time>5)),JSON.stringify(dead))
+    const shove=(wear,damage)=>{const battle=meet(),e=battle.fighters[1];e.wound({'knee.R':wear});run(battle,1);battle.blows.push([battle.fighters[0],{...SHELL,push:.3,damage},{t:0,who:1,zone:'core'},e.centre,new Vector3(0,0,1),{}]);return run(battle,30).filter(e=>e.type==='buckle').map(e=>e.cause)}
+    assert.deepEqual([shove(1,75),shove(1,10),shove(.2,75)],[['shove'],[],[]])
+  },
   'a bent barrel always misses to the same side, and a pilot can aim off'(){
     const battle=meet(),f=battle.fighters[0];shoot(battle,'barrel.pike',50,{who:0,dir:[1,0,0]})
     ruin(battle,0,'barrel.pike');run(battle,1);const {bend}=flaw(f,f.weapons.pike.spec);assert.ok(Math.abs(bend[0])>.02)
@@ -81,8 +95,41 @@ const tests={
     const fire=works=>{const battle=meet(thunderhead);ruin(battle,0,...works);return run(battle,2400,[{aim:[0,8,30],secondary:true}]).filter(e=>e.type==='fire'&&e.weapon==='autocannon').length}
     const good=fire([]),bad=fire(['feed.autocannon']);assert.ok(bad<.75*good&&bad>.3*good,bad+' of '+good)
     const battle=meet(thunderhead),ev=[];for(let i=0;i<40&&!ev.some(e=>e.stage===3);i++){battle.events=[];shoot(battle,'feed.autocannon',12,{who:0,dir:[0,0,-1]});ev.push(...battle.events)}
-    assert.equal(ev.filter(e=>e.type==='jam').length,2);const after=run(battle,400,[{aim:[0,8,30],secondary:true}]),clear=after.findIndex(e=>e.type==='cleared'),shot=after.findIndex(e=>e.type==='fire'&&e.weapon==='autocannon')
+    assert.equal(ev.filter(e=>e.type==='jam').length,1,'the second hit makes the same jam longer');assert.equal(battle.fighters[0].weapons.autocannon.jam.left,2.4);const after=run(battle,400,[{aim:[0,8,30],secondary:true}]),clear=after.findIndex(e=>e.type==='cleared'),shot=after.findIndex(e=>e.type==='fire'&&e.weapon==='autocannon')
     assert.ok(clear>=0&&shot>clear)
+  },
+  'weapons with one loader are one gun, and a second hit does not start its jam again'(){
+    const battle=meet(longreach),f=battle.fighters[0],cue=()=>f.drive.cues['jam.rail'],break_=stage=>{while(f.works['feed.rail'].stage<stage)shoot(battle,'feed.rail',2,{who:0,dir:[0,0,-1]})},ev=[],turns=[]
+    f.zones.rail.hp=1e4;battle.events=[];break_(2);ev.push(...battle.events);ev.push(...run(battle,100,[],()=>turns.push(cue())))
+    battle.events=[];break_(3);ev.push(...battle.events);assert.ok(f.weapons.overcharge.jam&&f.weapons.rail.jam);ev.push(...run(battle,400,[],()=>f.weapons.rail.jam&&turns.push(cue())))
+    assert.deepEqual(ev.filter(e=>/jam|cleared/.test(e.type)).map(e=>[e.type,e.weapon]),[['jam','rail'],['cleared','rail']]);assert.ok(turns.length>300&&turns.every((t,i)=>!i||t>=turns[i-1]),'the arm jumps back')
+  },
+  'a lost belt, a worn loader and a stance multiply'(){
+    const battle=meet(broadside),[f]=battle.fighters,{spec}=f.weapons.rotaryR,[loader]=f.feeds.rotaryR;ruin(battle,0,loader.id);run(battle,1);const dead=flaw(f,spec).slow
+    f.zones.belt.lost=true;assert.ok(Math.abs(flaw(f,spec).slow-1.8*dead)<1e-9)
+    const wait=(brace,...works)=>{const battle=meet(thunderhead);ruin(battle,0,...works);run(battle,300,[{brace}]);const w=battle.fighters[0].weapons.autocannon;w.clock=1;let n=0;while(w.clock){battle.step([{brace}]);n++}return n}
+    const up=wait(false,'feed.autocannon')/wait(false),dug=wait(true,'feed.autocannon')/wait(true);assert.ok(Math.abs(up-dug)<.1&&up>1.7,`a dead loader costs ${up} standing and ${dug} dug in`)
+  },
+  'a leg with three dead joints is never worse than none'(){
+    for(const m of Object.values(mechs))for(const side of 'LR'){
+      const battle=meet(m),f=ruin(battle,0,...['hip.','knee.','ankle.'].map(k=>k+side)),can=()=>[f.strain.speed*f.wounds.speed,f.strain.turn*f.wounds.turn,f.strain.boost*f.wounds.speed,f.strain.kick,f.strain.grip,f.drive.stand.firm]
+      run(battle,1);const lame=can();battle.damage(battle.fighters[1],f,'leg'+side,1e4,'test',f.centre,new Vector3(0,0,1));run(battle,1);can().forEach((n,i)=>assert.ok(n<=lame[i]+1e-9,`${m.id}: ${lame[i]} on dead joints, ${n} without the leg, at ${i}`))
+    }
+  },
+  'on a bad ankle it slides on when it stops'(){
+    const slide=(...works)=>{const battle=meet(kestrel,kestrel,{far:110}),f=ruin(battle,0,...works);run(battle,240,[{forward:1,boost:true}]);const from=f.drive.pos.clone();run(battle,900);return f.drive.pos.distanceTo(from)}
+    const good=slide(),one=slide('ankle.L'),two=slide('ankle.L','ankle.R');assert.ok(one>1.7*good&&two>1.2*one&&two<3.6*good,[good,one,two].join())
+  },
+  'the seconds that a hot mech is open are true, also with a worn radiator'(){
+    for(const wear of [0,.5,1])for(const vent of [false,true]){
+      const battle=meet(),[f]=battle.fighters;f.wound({cooling:wear});run(battle,1);f.heat=90;if(!vent)battle.warm(f,20);f.heat=Math.min(f.heat,100);battle.step([{vent}]);const {left}=f.open;let n=0;while(f.open){battle.step([{vent}]);n++}
+      assert.ok(Math.abs(n/120-left)<.06,`${vent?'vents':'overheats'} at wear ${wear}: says ${left}, takes ${n/120}`)
+    }
+  },
+  'what breaks through a shield hurts once, and pushes once'(){
+    const go=(open,hp)=>{const battle=meet(),[a,e]=battle.fighters,{shield}=e.zones;shield.hp=hp;e.venting=open;for(const z of Object.values(e.zones))if(z.plate)Object.assign(z.plate,{front:0,side:0});battle.events=[]
+      battle.damage(a,e,'shield',60,'test',e.volumes.find(v=>v.zone==='shield').at.clone(),new Vector3(0,0,1),{},{...SHELL,push:.3});return {hits:battle.events.filter(e=>e.type==='hit').map(e=>e.damage),load:e.balance.load}}
+    const shut=go(false,1),open=go(true,1),whole=go(false,1e3);assert.equal(shut.hits.length,2);assert.ok(Math.abs(open.hits[1]/shut.hits[1]-1.5)<.03,open.hits+' and '+shut.hits);assert.ok(Math.abs(shut.load-whole.load)<1e-9)
   },
   'dead tubes keep their rockets, on their own side only'(){
     const battle=meet(broadside,kestrel,{far:60});ruin(battle,0,'feed.rockets.L')
@@ -92,11 +139,23 @@ const tests={
     const off=works=>{const battle=meet(longreach,kestrel,{far:40}),f=ruin(battle,0,...works);let sum=0;run(battle,600,i=>[{aim:[Math.sin(i/60)*18,6,40]}],i=>{if(i<200)return;const {at,dir}=f.drive.muzzle('rail');sum+=dir.angleTo(new Vector3(Math.sin(i/60)*18,6,40).sub(at))});return sum}
     assert.ok(off(['shoulder.R'])>1.6*off([]))
   },
+  'a dead shoulder or mount costs the last degrees to the target'(){
+    for(const [m,gun,joint] of [[longreach,'rail','shoulder.R'],[broadside,'rotaryR','shoulder.R']]){
+      const battle=meet(m),f=battle.fighters[0],{spec}=f.weapons[gun],[mount]=spec.mounts,far=()=>{const {at,dir}=f.drive.bore(mount),to=dir.clone().applyAxisAngle(new Vector3(0,1,0),.1);f.input={...f.input,aim:to.clone().multiplyScalar(50).add(at).toArray()};return battle.line(f,spec,at,dir,mount).angleTo(to)}
+      assert.ok(far()<.02);ruin(battle,0,joint);run(battle,1);assert.ok(far()>.06,gun)
+    }
+  },
+  'dim sensors take longer to work out the lead'(){
+    const wait=wear=>{const battle=meet(),[f,foe]=battle.fighters;f.wound({optics:wear});run(battle,2);const sight=new Sight(battle,f,rig(kestrel,16/9,undefined,'shoulder'));sight.take(foe,true);let n=0;while(sight.solved<1&&n<999){sight.track(1/120,f.weapons.pike);n++}return n}
+    const good=wait(0),dim=wait(1);assert.ok(dim>2.5*good&&dim<500,good+' and '+dim)
+  },
   'heat: a dead radiator cools slower, a dying reactor runs hotter and cuts out on a long burn'(){
     const heat=(works,wear=1)=>{const battle=meet(),f=ruin(battle,0);for(const w of works)f.works[w].wear=wear;f.heat=80;run(battle,240);return f.heat}
     assert.ok(heat(['cooling'])>heat([])+10)
     const burn=works=>{const battle=meet(kestrel,kestrel,{far:70});ruin(battle,0,...works);return run(battle,480,[{side:1,boost:true}]).filter(e=>e.type==='stutter').length}
     assert.equal(burn([]),0);assert.ok(burn(['reactor'])>=2)
+    // It pays for lighting them once, not after each cut.
+    {const battle=meet(kestrel,kestrel,{far:70}),f=ruin(battle,0,'reactor'),warm=battle.warm;let paid=0;battle.warm=(f,n)=>{paid++;warm.call(battle,f,n)};run(battle,480,[{side:1,boost:true}]);assert.equal(paid,1)}
   },
   'a plate that is bolted on anywhere guards what is behind it, and what is too much for it goes on'(){
     const guard=(joint,at)=>biped({...bare,parts:{pad:{joint,at,zone:'pad',draw(f){f.disk('mid',[0,0,0],'z',.7,.2)},hit:[{box:[[0,0,0],[1.4,1.4,.2]]}]}},zones:{pad:{hp:80,sheds:true,bolted:true}}})
