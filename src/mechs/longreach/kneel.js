@@ -8,6 +8,8 @@ const {clamp,smoothstep,lerp:mix}=MathUtils
 const span=(a,b)=>s=>smoothstep(s.brace,a,b)
 // How far the foot of the kneeling leg stands on its toes, in radians.
 export const HEEL=.95
+// How far the calf spade can run down along the shin, in metres.
+export const RUN=1.65
 const leg=(drive,side)=>drive.legs.find(l=>l.id===side)
 // The toes bend back as much as the heel comes up, so they stay flat on the floor. In the air they hang.
 const toes=side=>(s,drive)=>{const l=leg(drive,side);return Math.max(0,l.spec.tilt.reduce((sum,[,name,gain])=>sum+gain*(s[name]||0),l.roll))*(1-.7*s.fly)}
@@ -47,7 +49,11 @@ export const kneeling={
   port:s=>smoothstep(s.brace,.1,.72)*(1-(s.swap||0)),pocket:s=>smoothstep(s.brace,.7,.98)*(1-(s.swap||0)),
   // The shoe of the knee lock runs out to meet the floor.
   lock:span(.4,.8),
-  // Last of all the spade behind the left heel runs down and bites.
-  dig:s=>smoothstep(s.brace,.8,.99)*s.lead*(1-(s.swap||0)),
+  // Last of all the spade behind the left heel runs down until it meets the floor, and follows it while the
+  // leg gives under the kick.
+  dig:(s,drive)=>{
+    const want=smoothstep(s.brace,.8,.99)*s.lead*(1-(s.swap||0))
+    return want&&clamp((drive.levels?.dig||0)+drive.rig.above('spade.L')/RUN,0,want)
+  },
   toeL:toes('L'),toeR:toes('R')
 }

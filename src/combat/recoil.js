@@ -14,9 +14,9 @@ const LOOSE=2.2                 // a mech off the ground or on its thrusters is 
 export const recoil=battle=>{
   for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null}
   const at=f=>round(f.middle)
-  // Two weapons can share a barrel, such as a rifle and its charged shot. It fires one
-  // of them at a time, and after any shot both wait for the reload.
-  const shared=(a,b)=>a!==b&&a.spec.mounts?.some(m=>b.spec.mounts?.includes(m))
+  // A big shot that needs the stance can share its barrel with a plain one. The barrel fires one of them
+  // at a time, and after any shot both wait for the reload.
+  const shared=(a,b)=>a!==b&&(a.spec.brace||b.spec.brace)&&a.spec.mounts?.some(m=>b.spec.mounts?.includes(m))
   const taken=(f,w)=>Object.values(f.weapons).some(o=>(o.phase==='windup'||o.phase==='firing')&&shared(o,w))
   function report(f){
     const {stand}=f.drive

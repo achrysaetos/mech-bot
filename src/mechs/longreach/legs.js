@@ -160,12 +160,12 @@ export function shin(f,s){
   })
   const o=g.on(f,6,2.0,.5)
   // The crew climbs up the outer side of the left leg.
-  if(s>0)rungs(g.on(f,6,1.95,.5),6,-.8,{w:.34,pitch:.3,out:.11})
+  if(s>0)rungs(g.on(f,6,1.95,.5),5,-.8,{w:.34,pitch:.3,out:.11})
   else{
     o.panel(L,[[-.13,-.3],[-.13,.42],[-.02,.62],[.14,.62],[.14,-.12],[.04,-.3]],-.03,.022,.014,.018,.008)
     pin(o,[[.06,.5],[-.04,-.18]],.022,.018);pin(g.on(f,6,1.24,.5),[[0,0]])
+    o.slash(-.05,-.5,0,.04,.16,'ivory',3)
   }
-  o.slash(-.05,s>0?-.98:-.5,0,.04,.16,'ivory',3)
   // Open back: slim rams on pins, and lines.
   both(f,q=>{
     q.ram([.2,.62,-.3],[.27,2.45,-.5],.055)

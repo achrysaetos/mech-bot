@@ -125,7 +125,7 @@ export function upperarm(f,s,n){
   w.slash(-.05,.14,0,.034,.13,'ivory',3);w.ticks([0,-.12,0],.09,M);pin(w,[[-.13,.4],[.13,.4],[-.1,-.36],[.1,-.36]],0,.022)
 }
 function slabPlate(f,n){
-  for(const [x,y] of [[-.13,.4],[.13,.4],[-.1,-.36],[.1,-.36]])f.disk(D,[x,y,-.1],'z',.045,.2,.008,14)
+  for(const [x,y] of [[-.13,.4],[.13,.4],[-.1,-.36],[.1,-.36]])f.disk(D,[x,y,-.14],'z',.045,.2,.008,14)
   slab(f,L,[[-.21,.38],[-.13,.5],[.13,.5],[.21,.38],[.18,-.36],[.1,-.48],[-.1,-.48],[-.18,-.36]],{t:.07,c:.035,under:null})
   return f
 }
@@ -240,7 +240,7 @@ export function plateR(f){
   if(f.lite)return
   // Lifting eye, a step along the edge and panel lines, all in the size of the people who work on it.
   eye(tail.on(1,1,-.18,.05).at(O,[0,0,.2]),.9);const step=tail.on(0,1,0,.05);grab(step,[-.2,0,.1],[.2,0,.1])
-  seam(tail.on(2,1),[-.3,.24],[.05,.24],[.05,-.3]);seam(hood.on(1,0),[-.24,.34],[-.24,-.05],[.2,-.05])
+  seam(tail.on(2,1),[-.3,.24],[.17,.24],[.17,-.3]);seam(hood.on(1,0),[-.24,.34],[-.24,-.05],[.2,-.05])
   if(tail.bed){const {f:p,poly}=tail.bed;p.plate(A,'z',insetPoly(poly,.014),-.02,.018,.008);p.grille([0,.04,.018],.3,.3,4,M,.045)}
   for(const u of [-.42,.42])tail.on(2,0,u,-.44).bolt(0,0,0,.022)
   tail.on(2,1).slash(-.05,0,0,.034,.13,'ivory',3)

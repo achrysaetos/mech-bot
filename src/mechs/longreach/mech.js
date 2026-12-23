@@ -9,7 +9,7 @@ import {plateL, plateR, upperarm, forearm, hand, wristguns} from './arms.js'
 import {gunarm, fist, pocket, SEAT, FACE, FIST} from './gunarm.js'
 import {thigh, knee, shin, spade, foot, toes, lock, HINGE} from './legs.js'
 import rail from './rifle.js'
-import {kneeling, HEEL, FEET} from './kneel.js'
+import {kneeling, HEEL, FEET, RUN} from './kneel.js'
 import {PAINT} from './paint.js'
 import {manner, gait} from './manner.js'
 
@@ -18,8 +18,8 @@ const frame={hip:[1.08,6.9,-.18],knee:[1.36,4.25,1.1],ankle:[1.56,.86,-.2],waist
   elbow:{L:[2.78,7.9,-.35],R:[3.02,7.7,-.75]},wrist:{L:[2.92,6.4,.85],R:[3.02,7.8,1.3]}}
 // The feet turn out by this much. The toes hinge at the ball of the foot.
 const TOE=.2,BALL=[frame.ankle[0]+.66*Math.sin(TOE),.3,frame.ankle[2]+.66*Math.cos(TOE)]
-// The ground spade of the left leg runs this far down the shin, behind the heel, and swings out by this angle.
-const RUN=1.57,SWING=.24
+// How far the ground spade of the left leg swings out behind the heel on its way down.
+const SWING=.24
 // The hinge of the shoulder pocket, and the middle of the sole of the knee lock while the leg is straight.
 const POCKET=[-3.82,9.85,-.6],LOCK=[-1.42,frame.knee[1]-.9,frame.knee[2]+.87]
 
