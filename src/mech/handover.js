@@ -10,7 +10,7 @@ export const SWAPS={
   // The claws open, the arm throws the old gun off and the body springs up without its weight.
   drop:both([
     {t:0},
-    {t:.4,ease:'out',base:{move:[.05,-.22,-.05],turn:[0,.08,.02]},chest:[.04,.16,.03],'shoulder.L':[-.1,0,.1],'elbow.L':[-.3,0,0]},
+    {t:.5,ease:'soft',base:{move:[.05,-.22,-.05],turn:[0,.08,.02]},chest:[.04,.16,.03],'shoulder.L':[-.1,0,.1],'elbow.L':[-.3,0,0]},
     {t:1,...hang}
   ]),
   // Hips and shoulder go out to the rack, the other arm swings back against them.
@@ -24,7 +24,7 @@ export const SWAPS={
   lock:both([
     {t:0,...reach},
     {t:.62,ease:'in',...press},
-    {t:.74,ease:'hit',base:{move:[-.05,-.4,-.02],turn:[-.02,-.06,.02]},chest:[-.04,-.05,.03],'shoulder.L':[.05,0,.36],'elbow.L':[-.5,0,0]},
+    {t:.84,ease:'soft',base:{move:[-.14,-.42,0],turn:[0,-.08,0]},chest:[-.02,-.07,.01],'shoulder.L':[.08,0,.32],'elbow.L':[-.5,0,0]},
     {t:1,base:{move:[-.12,-.5,.05],turn:[.04,-.08,-.03]},chest:[.06,-.08,-.04],'shoulder.L':[.12,0,.26],'elbow.L':[-.55,0,0]}
   ]),
   // The new gun comes off the rack: the body drops under it, heaves it up past level and lets it settle.

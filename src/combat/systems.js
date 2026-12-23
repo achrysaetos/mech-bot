@@ -8,6 +8,7 @@ import {steadiness} from './aim.js'
 import {support} from './support.js'
 import {racks} from './racks.js'
 import {hands} from './hands.js'
+import {balance} from './balance.js'
 
 export const systems=[
   cover,
@@ -17,5 +18,6 @@ export const systems=[
   steadiness,
   support,
   racks,
-  hands
+  hands,
+  balance
 ]

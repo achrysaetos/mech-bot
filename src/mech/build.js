@@ -101,11 +101,12 @@ export function compile(mech,{named=false,audit=true,worn=false}={}){
     }
     stats.units[unit]={parts:sub.length,triangles:n};stats.triangles+=n
   }
-  if(worn)for(const {mesh,geometry} of press(mech,drawn).meshes)mesh.geometry=geometry
+  const {meshes,marks}=worn?press(mech,drawn):{meshes:[],marks:[]}
+  for(const {mesh,geometry} of meshes)mesh.geometry=geometry
   const box=new Box3().setFromObject(root)
   stats.size=box.getSize(new Vector3()).toArray().map(a=>+a.toFixed(4))
   stats.min=box.min.toArray();stats.max=box.max.toArray()
-  return {root,stats}
+  return {root,marks,stats}
 }
 
 // The fight version: the whole mech in one mesh with one bone per part and its colours in the

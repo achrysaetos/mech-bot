@@ -103,18 +103,24 @@ function unpackTint({width,data},into,layer,size){
     into[o]=data[i];into[o+1]=data[i+1];into[o+2]=data[i+2];into[o+3]=data[h]
   }
 }
-// Milliseconds that decoding and unpacking took, for tests.
+// Milliseconds spent waiting for pictures and unpacking them, for tests.
 export const scansTime={decode:0,unpack:0}
 const breathe=()=>new Promise(done=>setTimeout(done))
 let loading
-// sheets is {steel:{map:Uint8Array,tint:Uint8Array},..}. One layer at a time, with a pause between, so that the page stays awake.
+// sheets is {steel:{map:Uint8Array,tint:Uint8Array},..}. The browser decodes on threads of its own, so the next few layers
+// are on their way while one is unpacked. Not all at once: a decoded layer takes 20 MB. The pause between layers keeps the
+// page awake.
+const AHEAD=3
 export function loadScans(sheets,type='image/avif'){
   return loading??=(async()=>{
-    const {value:m}=scans.scanMap,{value:t}=scans.scanTint
-    for(const [name,sheet] of Object.entries(sheets)){
+    const {value:m}=scans.scanMap,{value:t}=scans.scanTint,all=Object.entries(sheets),coming=[]
+    const decode=({map,tint})=>Promise.all([pixels(map,type),tint&&pixels(tint,type)])
+    for(const [i,[name]] of all.entries()){
       const layer=LAYER[name.toUpperCase()]
       if(layer===undefined)throw Error('No layer for the scan '+name)
-      const a=performance.now(),[grey,tinted]=await Promise.all([pixels(sheet.map,type),sheet.tint&&pixels(sheet.tint,type)]),b=performance.now()
+      while(coming.length<Math.min(all.length,i+AHEAD))coming.push(decode(all[coming.length][1]))
+      const a=performance.now(),[grey,tinted]=await coming[i],b=performance.now()
+      coming[i]=null
       unpack(grey,m.image.data,layer,SIZE)
       if(tinted)unpackTint(tinted,t.image.data,layer,TINT)
       scansTime.decode+=b-a;scansTime.unpack+=performance.now()-b
