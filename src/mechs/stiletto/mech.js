@@ -73,7 +73,7 @@ export default biped({
     'mag.L':{joint:'mag.L',at:fist(1),turn:held,draw:magazine},
     'smg.L':{joint:'wrist.L',at:fist(1),turn:held,draw:pistol,
       hit:[{box:[[0,.8,.3],[.6,1,2.6]]}]},
-    'front.L':{joint:'front.L',at:fist(1),turn:held,draw:front,hit:[{capsule:[[0,.86,1.5],[0,.86,2.7]],r:.24}]},
+    'smg.L:front':{joint:'smg.L:front',at:fist(1),turn:held,draw:front,hit:[{capsule:[[0,.86,1.5],[0,.86,2.7]],r:.24}]},
     'cradle':{joint:coupling.joint,at:coupling.at,turn:coupling.turn,draw:f=>cradle(f,coupling)},
     ...both((k,s)=>({
       ['pod.'+k]:{joint:'pod.'+k,...podded(s),draw:f=>pod(f,s),hit:[{box:[[.05,.35,-.1],[.75,2.3,1.2]]}]},
@@ -99,7 +99,7 @@ export default biped({
   joints:{
     // Each shot throws the bolt back. The magazine can drop out of the left gun.
     'bolt.L':{parent:'wrist.L',at:fist(1),move:{y:{'recoil.smgL':slam[1]},z:{'recoil.smgL':slam[2]}}},
-    'front.L':{parent:'wrist.L',at:offset(fist(1),turned(FRONT,held))},
+    'smg.L:front':{parent:'wrist.L',at:offset(fist(1),turned(FRONT,held))},
     'mag.L':{parent:'wrist.L',at:offset(fist(1),turned([0,.3,.94],held))},
     ...both((k,s)=>({
       // The pods tip back in a dash, and lean against the way it wants to go.
@@ -125,7 +125,7 @@ export default biped({
 
   arms:{L:aim('gunL',{kick:.05})},
   mounts:{
-    gunL:{part:'front.L',at:MUZZLE},
+    gunL:{part:'smg.L:front',at:MUZZLE},
     ...both(k=>({['cell'+k]:{part:'pod.'+k,at:offset(CELLS.at,[0,.06,.3]),dir:turned([0,0,1],CELLS.turn)}}))
   },
   pilot:{range:[12,26]},

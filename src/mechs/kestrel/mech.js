@@ -109,12 +109,12 @@ export default biped({
     chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
     guns:{at:guns,parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}},
     tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')},
-    'tubes.front':{parent:'tubes',at:offset(guns,turned([0,0,FRONT],GUNS))}
+    'guns:front':{parent:'tubes',at:offset(guns,turned([0,0,FRONT],GUNS))}
   },
   parts:{
     guns:{joint:'guns',turn:GUNS,zone:'guns',draw:boom,hit:[{box:[[0,0,.1],[1.4,1.5,2.9]]},{box:[[0,0,2.9],[.6,1.2,2.9]]}]},
     tubes:{joint:'tubes',at:guns,turn:GUNS,zone:'guns',draw:tubes},
-    'tubes.front':{joint:'tubes.front',at:guns,turn:GUNS,zone:'guns',draw:front},
+    'guns:front':{joint:'guns:front',at:guns,turn:GUNS,zone:'guns',draw:front},
     ...Object.fromEntries(['rackA','rackB'].map((name,i)=>[name,{joint:'pods',at:lifted([1.498+1.026*i,10.484,-2.283]),turn:POD,zone:'rack',draw:f=>pod(f,i),hit:[{box:[[0,0,0],[1,1.6,2.6]]}]}])),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{joint:'louvre'+i,draw:f=>louvre(f,i)}])),
     ...both((side,s)=>({
@@ -136,8 +136,8 @@ export default biped({
   },
 
   mounts:{
-    gunHigh:{part:'tubes.front',at:[0,.317,4.33]},
-    gunLow:{part:'tubes.front',at:[0,-.317,4.33]},
+    gunHigh:{part:'guns:front',at:[0,.317,4.33]},
+    gunLow:{part:'guns:front',at:[0,-.317,4.33]},
     rackA:{part:'rackA',at:[0,.1,1.25]},
     rackB:{part:'rackB',at:[0,.1,1.25]}
   },

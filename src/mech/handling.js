@@ -18,6 +18,7 @@ export function curve(keys,t){
 }
 // What missiles and beams kick with, in kN·s. They push nobody, but a body that sends off a dozen of them shows it.
 const nudge=spec=>spec.kind==='missile'?spec.damage*.09:spec.kind==='beam'?spec.damage*.12:0
+const COUGH=1.5         // how much harder a rocket that stays in its tube pulls than one that leaves it kicks
 const LIGHT=4           // tonnes of a gun that an arm carries without showing it
 const FAR=1.3           // metres that the hips shift to bring the coupling to the rack
 const CLEAR=.45         // metres that the muzzle of the gun in the hand stays above the floor
@@ -36,7 +37,7 @@ export const handling=drive=>{
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
     kick.reset();own?.reset();for(const s of all)s.reset()
-    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,clear:0,lean:[0,0,0],rammed:{},set:{},wound:{},wait:{},clip:null,part:0,shown:0})
+    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,clear:0,lean:[0,0,0],rammed:{},set:{},wound:{},wait:{},stuck:{},clip:null,part:0,shown:0})
   }
   reset()
   // How far the wait for the next shot is, 0 to 1, or null when there is none.
@@ -71,6 +72,8 @@ export const handling=drive=>{
         // A beam that burns on would leave its own barrel at an angle if the pushes added up.
         kick.shot(e.weapon,impulse/stand.standing,at,dir,{mount:e.mount,climb:spec.kind==='beam'&&spec.burst>4?.12:1})
       }
+      // A rocket that lights up and stays in its tube pulls the launcher forward.
+      if(e.type==='misfire')kick.shot(e.weapon,COUGH*nudge(mech.weapons[e.weapon])/stand.standing,turned(spot.fromArray(e.at).sub(drive.pos),-drive.yaw).toArray(),turned(spot.fromArray(e.dir).negate(),-drive.yaw).toArray(),{mount:e.mount})
       // Spades that hit rock.
       if(e.type==='brace'&&e.phase==='set'&&stand.spec.speed===0&&!plan.knee)drop(plan.thump??.16)
       // The arm is suddenly light, and heavy again when the claws let the rack go.
@@ -132,6 +135,11 @@ export const handling=drive=>{
         }
         if(row.open)cues['open.'+id]=t===null?0:curve(row.open,t)
         if(row.load)cues['load.'+id]=t===null?0:curve(row.load,t)
+        // While it works a jammed gun free, whatever else it does with it waits. A swap cuts it off half way.
+        const {jam}=drive.arms[id]??{},stuck=now.stuck[id]??={t:1,share:0}
+        if(jam)Object.assign(stuck,{t:cues['jam.'+id],share:1})
+        else stuck.share=damp(stuck.share,0,12,dt)
+        if(jam)for(const [level,keys] of Object.entries(row.cycle??{}))cues[level+'.'+id]=max(cues[level+'.'+id]??0,curve(keys,stuck.t))
         // The rammer drives a shell home: the body feels it like a small shot the other way.
         if(row.ram){
           const struck=t!==null&&t>=row.ram.at
@@ -158,7 +166,9 @@ export const handling=drive=>{
           rig.kick('elbow.R',b*sin(at*83),b*.8*sin(at*71+1),0);rig.kick('chest',b*.5*sin(at*47),0,b*.6*sin(at*59+2));rig.move('base',b*1.6*sin(at*53),b*sin(at*67),0)
         }
         if(row.salvo&&drive.arms?.[id]?.phase==='firing')play(row.salvo,rig,burst(drive.arms[id]))
-        if(wait?.share>.002)play(row.reload,rig,wait.t,wait.share*(row.dug===undefined?1:1+(row.dug-1)*stand.eased))
+        const stuck=now.stuck[id]?.share??0,firm=k=>1+(k-1)*stand.eased
+        if(wait?.share>.002)play(row.reload,rig,wait.t,wait.share*(1-stuck)*firm(row.dug??1))
+        play(row.jam,rig,now.stuck[id]?.t,stuck*firm(.5))
       }
       const {brace}=plan
       if(brace&&stand.phase!=='up')rig.blend(()=>{

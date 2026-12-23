@@ -44,7 +44,7 @@ export default biped({
     // The left forearm lies along the raised knee, and the head leans to the sight.
     'elbow.L':{turn:{x:{port:-.85}}},neck:{turn:{x:{port:.07},y:{port:-.06},z:{port:.13}}},
     pocket:{parent:'pauldron.R',at:POCKET,turn:{x:{pocket:-1.7}}},
-    'wristguns.front':{parent:'elbow.L',at:place(frameOf(WRIST),FRONT)},
+    'wristguns:front':{parent:'elbow.L',at:place(frameOf(WRIST),FRONT)},
     lock:{parent:'kneecap.R',at:LOCK,move:{y:{lock:-.09},z:{lock:.075}}},
     ...both((side,s)=>{
       const shin=frameOf(bone(frame.ankle,frame.knee,{s})),[x,y,z]=direct(shin,[0,-1,0]).map(n=>n*RUN)
@@ -61,14 +61,14 @@ export default biped({
     ...both((side,s)=>({['toes.'+side]:{joint:'toe.'+side,at:[s*frame.ankle[0],0,frame.ankle[2]],turn:[0,TOE,0],mirror:s<0,draw:toes,hit:[{box:[[0,.3,1.4],[1,.6,1.8]]}]}})),
     ...Object.fromEntries(FOLDS.map(({turn},i)=>['vane'+i,{joint:'vane'+i,turn,draw:f=>vane(f,i)}])),
     wristguns:{joint:'elbow.L',...WRIST,draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]},
-    'wristguns.front':{joint:'wristguns.front',...WRIST,draw:front}
+    'wristguns:front':{joint:'wristguns:front',...WRIST,draw:front}
   },
   handling,
   arms:{L:aim('wrist',{kick:.03})},
   // A gun locks on outside the right forearm, which lies along the line of fire. Its feed comes from the elbow.
   coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
   gun:{...rail,slot:'primary',aim:{yaw:[-.15,.65],pitch:[-1.7,1]}},
-  mounts:{wrist:{part:'wristguns.front',at:[.72,-3.06,.05],dir:[0,-1,0]}},
+  mounts:{wrist:{part:'wristguns:front',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   manner,
   signals:kneeling,
   heats:{'rail:barrel':'rails',...Object.fromEntries(FOLDS.map((_,i)=>['vane'+i,'radiators']))},
