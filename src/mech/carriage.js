@@ -95,7 +95,9 @@ export function carriage(drive){
     seen+=dt
     const {shift=0,look=[0,0],over=0}=habit<0?{}:now(),free=1-drive.aiming,calm=quiet*free*(1-drive.stand.eased),part=over?Math.min(1,seen/over):1
     const [far,round]=man.scan,side=clamp(input.side||0,-1,1)
-    walker.shift=damp(walker.shift,shift*quiet*(1-.5*drive.aiming)*(1-drive.stand.eased),3.2/tempo,dt)
+    // It never puts its weight on a bad leg to rest the good one.
+    const {away}=drive.ails
+    walker.shift=damp(walker.shift,(shift*(1-.5*drive.aiming)*(1-abs(away))+away)*quiet*(1-drive.stand.eased),3.2/tempo,dt)
     const [yaw,pitch]=look.map((n,i)=>(from[i]+(n-from[i])*part)*calm)
     Object.assign(goals,{follow:yaw,peer:pitch,look:yaw+free*(man.glance*side+drive.move*far*clamp(1.7*sin(2*PI*drive.time/round),-1,1))})
     acts.forEach((s,i)=>s.step(habit>=0&&i===habit%acts.length?calm:0,dt))
