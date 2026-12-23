@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {cast} from '../combat/shapes.js'
 import {clearance} from './paths.js'
+import {peep} from '../render/peep.js'
 import {grounds} from './grounds.js'
 
 const {sin,cos,tan,asin,atan,atan2,hypot,abs,min,max,exp,sqrt,sign,round,PI}=Math
@@ -27,7 +28,7 @@ const SHOTS={
   down:{max:3,fov:36,glide:.7,turn:1,drift:.1,orbit:[.3]},
   hero:{max:Infinity,fov:36,glide:.8,turn:1.2,drift:.12,orbit:[-.6,.6]},
   free:{max:Infinity,fov:42,glide:.3,turn:.18,drift:0},
-  chase:{max:Infinity,fov:45,glide:.2,turn:.42,drift:0,give:.35},
+  chase:{max:Infinity,fov:52,glide:.2,turn:.42,drift:0},
   sweep:{max:Infinity,fov:46,glide:.2,turn:1,drift:0},
   meet:{max:Infinity,fov:40,glide:.5,turn:1,drift:.12}
 }
@@ -417,7 +418,6 @@ export function director({canvas}){
     if(kind==='follow')s.reach=max(h*1.9+w,broad/.5)
     if(kind==='down')s.reach=max(h*2.4+w,broad/.55,18)
     if(kind==='hero')s.reach=max(h*1.9+w,broad/.5)
-    if(kind==='chase')s.reach=max(h*1.75+w*1.3,broad/.58)
     s.hold=s.reach?[main]:s.cast.map(c=>c.t)
     return s
   }
@@ -464,7 +464,6 @@ export function director({canvas}){
     const calmly=calm.matches?.35:1
     tow(s,goal.lead).multiplyScalar(pace)
     if(s.kind==='sweep')return sweep(s)
-    if(s.kind==='chase')return chase(s,dt,hands)
     if(s.kind==='low'||s.kind==='meet'){
       // Fixed on the floor, creeping sideways a little.
       const side=s.push*(s.kind==='meet'?1.6:.5)*calmly
@@ -506,64 +505,20 @@ export function director({canvas}){
     along(s,k,goal.at);aim(s,k,goal.at)
     goal.lens=half(s.fov)
   }
-  // Behind and above the player. The mech stays in the lower third and beside the line to its target.
-  function chase(s,dt,hands){
-    const {main}=s,{drive}=main.f,foe=tracks[hands?.target]
-    s.other=foe?.f.alive?foe:null
-    let line=drive.yaw,far=60
-    if(s.other){line=bearing(main,s.other);far=apart(main,s.other)}
-    if(s.cut)s.line=line
-    // Two mechs in contact turn round each other faster than anyone wants to look.
-    s.line+=clamp(wrap(line-s.line)*(1-exp(-dt*mix(2.2,7,smoothstep(far,0,16)))),-2.4*dt,2.4*dt)
-    const intro=match.phase==='ready'&&!calm.matches?1-smoothstep(1-match.clock/match.rules.countdown,0,.7):0
-    // Step aside far enough to see the target past the mech. A tall screen looks over it instead.
-    const tall=aspect<1,near=exp(-max(0,far)/16),step=(s.other?aside(s)*mix(1,.75,smoothstep(far,30,75)):9*deg)*(tall?.45:1)
-    let el=clamp(((tall?25:17)+9*near)*deg+look.el-intro*.16,-.02,1.25)
-    s.reach=max(main.h*1.75+main.w*1.3,main.w/half(s.fov)/aspect/.58)
-    s.zoom=look.zoom*mix(1,.82,intro);s.loose=max(intro,min(1,hypot(look.turn,look.el)/.5))
-    // Over the other shoulder when cover hides the target from this one. On a tall screen the names
-    // on the left would cover a target on that side, so come back from there as soon as possible.
-    if(s.other&&!s.loose&&(s.wait-=dt)<=0){
-      const clear=side=>seen(place(s,s.line+side*step,el,trial),s.other,FRESH)>.5
-      s.wait=.25
-      if((tall&&s.side<0||!clear(s.side))&&clear(-s.side)){s.side=-s.side;s.wait=2.5}
-    }
-    const turn=s.line+s.side*step+look.turn+intro*2.3
-    // Come in front of whatever stands between the camera and the mech, or over it when it is too near.
-    let clear=0
-    mark.copy(main.at);mark.y+=main.top*.8
-    for(let up=0;up<4&&clear<.45;up++){
-      if(up)el+=12*deg
-      ray.copy(place(s,turn,el,trial)).sub(mark)
-      clear=match.battle.solids.reduce((k,o)=>cast(mark,ray,o,1.2,k),1)
-    }
-    clear=max(.45,clear)
-    s.cut?s.boom.set(clear):s.boom.to(clear,clear<s.boom.x?.25:.8,dt)
-    s.zoom*=s.boom.x
-    if(s.cut){round_.set(turn);rise.set(el)}
-    else{round_.turn(turn,look.held?.12:.36,dt);rise.to(el,look.held?.12:.45,dt)}
-    place(s,round_.x,rise.x,goal.at)
-    goal.lens=half(s.fov+4*drive.boost)
-  }
-  // Point the chase camera: the mech low in the frame, the target above and beside it.
-  function compose(s,from,ahead){
-    const east=t=>t.at.x-from.x+ahead*(t.vel.x*pace-at.x.v),north=t=>t.at.z-from.z+ahead*(t.vel.z*pace-at.z.v)
-    const {main,other}=s,tv=lens.x,dx=east(main),dz=north(main),d=hypot(dx,dz)
-    const own=atan2(main.at.y+main.top*.5-from.y,d),low=mix(aspect<1?.2:.32,.05,s.loose)
-    view.yaw=atan2(dx,dz);view.pitch=own+atan(low*tv);view.need=0
-    if(!other)return
-    const ex=east(other),ez=north(other),e=hypot(ex,ez),free=1-s.loose,back=smoothstep(d/s.reach,.3,.8)
-    const top=atan2(other.at.y+other.top-from.y,e)
-    // The buttons of a phone cover the lowest part of a tall screen, and it has no width to spare.
-    // With the wall behind it the camera comes close, and the mech sinks to the foot of the picture.
-    const [side,high,deep]=aspect<1?[.75,.86,mix(.85,.58,back)]:[.55,.72,mix(1.2,.72,back)],most=atan(tv*aspect*side)
-    view.yaw+=clamp(wrap(atan2(ex,ez)-view.yaw)*.58,-most,most)*free
-    view.pitch=max(view.pitch,min(top-atan(tv*high),own+atan(tv*deep))*free+view.pitch*(1-free))
-    view.need=tan((top-own)/2)/.72*free
+  // Over the shoulder of the player, straight along the sight: whatever the crosshair is on, the guns
+  // aim at.
+  function ride(s,hands){
+    const {main}=s,{sight,zoom}=hands
+    hands.frame(aspect,main.slim)
+    camera.position.copy(sight.eye);yaw.set(sight.yaw);pitch.set(sight.pitch)
+    lens.set(tan((sight.rig.fov+6*main.f.drive.boost)*deg/2)/zoom)
+    peep.peepEye.value.set(...camera.position,1);peep.peepLook.value.copy(sight.dir)
+    peep.peepMech.value.set(main.f.drive.pos.x,main.f.drive.altitude+sight.rig.rise,main.f.drive.pos.z,main.h*.62)
+    s.other=tracks[sight.lock]??null
   }
 
   // ---- Hands on ----
-  const look={turn:0,el:0,zoom:1,held:false,back:[new Spring(),new Spring()]},drag={x:0,y:0,zoom:1},fingers=new Map()
+  const drag={x:0,y:0,zoom:1},fingers=new Map()
   let live=false,travel=0
   // The inspector and the pilot page share this canvas, so only listen while the arena is open.
   const rest=()=>Object.assign(drag,{x:0,y:0,zoom:1})
@@ -592,14 +547,7 @@ export function director({canvas}){
     const moved=turn!==0||el!==0||zoom!==1,held=moved||fingers.size>0&&travel>6
     rest()
     idle=held?0:idle+dt
-    look.held=held
-    if(playing){
-      look.zoom=clamp(look.zoom*zoom,.6,1.8);look.turn=wrap(look.turn+turn);look.el=clamp(look.el+el,-.5,1)
-      if(idle<1.2){look.back[0].set(look.turn);look.back[1].set(look.el);return}
-      look.back[0].to(0,.6,dt);look.back[1].to(0,.6,dt)
-      look.turn=look.back[0].x;look.el=look.back[1].x
-      return
-    }
+    if(playing)return
     if(!moved)return
     if(shot.kind!=='free'){
       // Take the camera from where it is and hold what it was showing.
@@ -634,8 +582,7 @@ export function director({canvas}){
   function run(dt){
     const player=tracks[match.player],{phase}=match,over=phase==='over'
     if(player?.f.alive&&!over){
-      // The very first call comes before the lock, so start again when that is there.
-      if(shot?.kind!=='chase'||shot.main!==player||match.battle.tick<3)air(make('chase',player,null,{side:1,wait:0,boom:new Spring()}))
+      if(shot?.kind!=='chase'||shot.main!==player)air(make('chase',player))
       return
     }
     if(phase==='ready'){opening();return}
@@ -742,6 +689,22 @@ export function director({canvas}){
     free(camera.position,-.4,0)
     return spot.distanceTo(camera.position)
   }
+  // Fly the camera of any other shot, and aim it from where it is.
+  function film(dt,hands){
+    peep.peepEye.value.w=0
+    // Something hit the camera: a cut hides that better than a jump.
+    if(carry(shot,dt,hands)>.5&&shot.age>.8&&FIND[shot.kind]){
+      shot.kind==='down'||shot.kind==='hero'?cut(shot.kind,shot.main,shot.other,{age:shot.age}):next()
+      carry(shot,dt,hands)
+    }
+    const s=shot,{cut:fresh}=s
+    // Aim from there. The lens opens when the cast no longer fits.
+    if(fresh)lens.set(goal.lens)
+    if(s.kind!=='sweep')gaze(camera.position,s.cast,fresh?0:.28)
+    const open=clamp(max(goal.lens,view.need),half(NARROW),half(WIDE)),aim=s.kind==='sweep'?.1:.28
+    if(fresh){lens.set(open);yaw.set(view.yaw);pitch.set(view.pitch)}
+    else{lens.to(open,open>lens.x?.35:.8,dt);yaw.turn(view.yaw,aim,dt);pitch.to(view.pitch,aim,dt)}
+  }
   function update(dt,m,hands){
     clock+=dt;aspect=innerWidth/innerHeight
     const k=dt*pace
@@ -762,19 +725,9 @@ export function director({canvas}){
     if(shot)handle(dt,playing)
     run(dt)
     shot.age+=dt
-    // Something hit the camera: a cut hides that better than a jump.
-    if(carry(shot,dt,hands)>.5&&shot.age>.8&&FIND[shot.kind]){
-      shot.kind==='down'||shot.kind==='hero'?cut(shot.kind,shot.main,shot.other,{age:shot.age}):next()
-      carry(shot,dt,hands)
-    }
-    const s=shot,{cut:fresh}=s
-    // Aim from there. The lens opens when the cast no longer fits.
-    if(fresh)lens.set(goal.lens)
-    if(s.kind==='chase')compose(s,camera.position,fresh?0:.16)
-    else if(s.kind!=='sweep')gaze(camera.position,s.cast,fresh?0:.28)
-    const open=clamp(max(goal.lens,view.need),half(NARROW),half(WIDE)),aim=s.kind==='chase'?.16:s.kind==='sweep'?.1:.28
-    if(fresh){lens.set(open);yaw.set(view.yaw);pitch.set(view.pitch)}
-    else{lens.to(open,open>lens.x?.35:.8,dt);yaw.turn(view.yaw,aim,dt);pitch.to(view.pitch,aim,dt)}
+    if(shot.kind==='chase'&&hands?.sight)ride(shot,hands)
+    else film(dt,hands)
+    const s=shot
     s.cut=false
     camera.fov=2*atan(lens.x)/deg
 
@@ -810,7 +763,6 @@ export function director({canvas}){
       })
       heat=new Float32Array(tracks.length**2)
       shot=null;followed=null;lately=[];idle=IDLE;beat=0;wideAt=clock;knock={age:Infinity,hold:0};trauma=0;pace=1;watch=null
-      Object.assign(look,{turn:0,el:0,zoom:1,held:false})
       update(0,m)
     },
     event(e){

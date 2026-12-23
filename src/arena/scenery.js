@@ -3,6 +3,7 @@
 // next to the camera and calm at the far edge. All steelwork comes from cover.js.
 import * as T from 'three'
 import {cast, EDGE, HEAD, ROWS, SCREEN, SLOT, TILT} from './cover.js'
+import {peep, peepGLSL} from '../render/peep.js'
 
 const TAU=2*Math.PI,SPAN=176                   // metres that the map of old damage covers
 const HAZE=new T.Color(0x101923),NEAR=80,FAR=400,tone=HAZE.toArray().map(n=>n.toFixed(5)).join()
@@ -379,12 +380,13 @@ function floorMaterial(u){
 function steelMaterial(u){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u)
+    Object.assign(s.uniforms,u,peep)
     s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying vec4 coat;varying vec3 shine,spot,local,side;varying float loose;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       loose=step(1.,length(instanceMatrix[3].xz));coat=finish;shine=glow*finish.z*8.;local=position+dot(instanceMatrix[3].xz,vec2(.713,.437));side=normal;
       spot=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;`)
-    s.fragmentShader=shared+'varying vec4 coat;varying vec3 shine,spot,local,side;varying float loose;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader=peepGLSL+shared+'varying vec4 coat;varying vec3 shine,spot,local,side;varying float loose;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      peepAt(spot);
       #include <color_fragment>
       vec3 w=abs(side);
       vec2 q=w.y>.72?local.xz:w.x>w.z?local.zy:local.xy;
