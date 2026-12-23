@@ -2,8 +2,9 @@
 import * as T from 'three'
 import {MAST, LOWER, UPPER, SLOT, HALF} from './stadium.js'
 import {lcg} from '../materials.js'
+import {decal} from '../../render/layers.js'
 
-export function flags({bays,put}){
+export function flags({bays,put,home}){
   const rand=lcg(404),COLS=10,ROWS=4,position=[],uv=[],index=[]
   for(let j=0;j<=ROWS;j++)for(let i=0;i<=COLS;i++){position.push(i/COLS,j/ROWS,0);uv.push(i/COLS,j/ROWS)}
   for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){const a=j*(COLS+1)+i;index.push(a,a+1,a+COLS+2,a,a+COLS+2,a+COLS+1)}
@@ -20,10 +21,10 @@ export function flags({bays,put}){
   }
   g.setAttribute('at',new T.InstancedBufferAttribute(new Float32Array(at),3));g.setAttribute('look',new T.InstancedBufferAttribute(new Float32Array(look),4));g.setAttribute('tint',new T.InstancedBufferAttribute(new Float32Array(tint),3))
   g.instanceCount=at.length/3
-  const u={time:{value:0},wind:{value:new T.Vector2(4,3)},keen:{value:.5}},m=new T.MeshStandardMaterial({roughness:.8,metalness:0,side:T.DoubleSide})
+  const u={time:{value:0},wind:{value:new T.Vector2(4,3)},keen:{value:.5},home},m=new T.MeshStandardMaterial({roughness:.8,metalness:0,side:T.DoubleSide})
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u)
-    s.vertexShader='attribute vec3 at,tint;attribute vec4 look;uniform float time,keen;uniform vec2 wind;varying vec3 dye;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`
+    s.vertexShader='attribute vec3 at,tint;attribute vec4 look;uniform float time,keen,home;uniform vec2 wind;varying vec3 dye;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`
       float speed=length(wind),bold=look.w*keen,along=max(uv.x,0.),t=time+look.z;
       vec2 dir=speed>.1?wind/speed:vec2(1.,0.);
       vec3 lean=vec3(0.,1.,0.),fly;
@@ -39,10 +40,12 @@ export function flags({bays,put}){
       vec3 bent=normalize(wide-fly*cos(ph)*7.5*amp/look.x);
       vec3 objectNormal=bent;`).replace('#include <begin_vertex>',`
       vec3 transformed;dye=tint;
+      // Whoever waves a colour waves that of the mech at this end.
+      if(home<0.&&look.w>.5&&abs(tint.r-tint.b)>.2)dye=tint.r>tint.b?vec3(.03,.3,.3):vec3(.5,.12,.025);
       if(uv.x<0.){float r=.035;transformed=at+lean*(position.y*(look.y+2.2)-.0)+vec3(position.x,0.,position.z)*r*look.w;dye=vec3(.2);}
       else transformed=at+lean*(look.w*2.2+position.y*look.y)+fly*along*look.x*(1.-.06*speed*.05)+wide*(sin(ph)*amp+sin(ph*.43+2.)*amp*.8);`)
     s.fragmentShader='varying vec3 dye;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=dye;')
   }
-  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.userData.quick=true;put(mesh)
+  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.userData.quick=true;put(decal(mesh))
   return {update(dt,wind,keen){u.time.value=(u.time.value+dt)%3600;u.wind.value.set(wind[0],wind[1]);u.keen.value+=(Math.min(1,keen)-u.keen.value)*Math.min(1,dt)}}
 }

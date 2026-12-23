@@ -10,6 +10,7 @@ const {clamp,damp}=MathUtils,{PI,hypot,atan2,asin,abs,sign,min,sqrt}=Math
 const inverse=new Quaternion(),spare=new Quaternion(),held=new Vector3()
 const JUMP=.12   // radians in one tick from which a goal has jumped and is not followed but swung to
 const GRIP=90    // how fast the motor gets to the speed it is asked for, 1/s
+const PARK=1.2   // seconds without a target after which a gun on the back goes to its rest
 const LEARN=9    // how fast it learns the speed of the target, 1/s
 const bearing=v=>[atan2(v.x,v.z),-asin(clamp(v.y,-1,1))]
 // Seconds to reach its top speed, how hard it follows a small error in 1/s, and how late it brakes: above 1 it
@@ -45,7 +46,12 @@ export function servo(drive,target,dt){
       const have=dir.applyQuaternion(inverse)
       yaw=Math.min(hypot(want.x,want.z),hypot(have.x,have.z))>.05?wrap(wy-atan2(have.x,have.z)):0
       pitch=wp+asin(clamp(have.y,-1,1))
-    }else a.goal=null
+      a.lost=0
+    }else{
+      // A mech that is dazed for a moment does not put its guns away. Arms and chest hang as the body does.
+      a.goal=null;a.lost+=dt
+      if(a.lost<PARK&&name!=='chest')yaw=pitch=0
+    }
     const [lo,hi]=aim.yaw,goal=a.yaw+yaw,round=hi-lo>=2*PI-1e-6
     // When the short way round ends outside the range, take the long way.
     if(!round&&goal>hi&&goal-2*PI>=lo)yaw-=2*PI

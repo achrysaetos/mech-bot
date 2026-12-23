@@ -17,7 +17,7 @@ export function fire(u){
     // Tongues of flame: noise that rises faster the finer it is, and pulls itself into points.
     float tongue(float n){
       vec2 p=vec2(at.x*n,at.y);
-      float warp=texture2D(grit,vec2(p.x*.9+time*.02,p.y*.5-time*.34)).a-.5;
+      float warp=texture2D(grit,vec2(p.x*.875+time*.02,p.y*.5-time*.34)).a-.5;
       float slow=texture2D(grit,vec2(p.x+warp*.1+.013*time,p.y*.55-time*.3)).r;
       float fast=texture2D(grit,vec2(p.x*2.-warp*.12-.02*time,p.y*1.1-time*.62)).a;
       float fine=texture2D(grit,vec2(p.x*5.+warp*.2,p.y*2.3-time*1.15)).r;
