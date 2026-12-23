@@ -203,6 +203,12 @@ const tests={
     assert.equal(kept.thrown,0);assert.ok(kept.share<1);assert.ok(held.battle.fighters[0].drive.pos.length()<.05)
     assert.deepEqual(held.of('brace').map(e=>e.phase),['in','set']);assert.equal(held.battle.fighters[0].braceState.phase,'set')
   },
+  'two heavy shots at once count together, and light ones never add up'(){
+    const twin=gap=>fight(block({weapons:{w:{...shell,impulse:22,cooldown:9,burst:2,gap,damage:1}}}),target,{ticks:900}).of('recoil').map(e=>e.thrown>0)
+    assert.deepEqual(twin(.3),[false,true]);assert.deepEqual(twin(3),[false,false])
+    const {of}=fight(block({weapons:{w:{...shell,impulse:3,cooldown:.1,damage:1}}}),target,{ticks:900})
+    assert.ok(of('recoil').length>60&&of('recoil').every(e=>e.share<.1))
+  },
   'a gun can put its mech into the stance before it fires'(){
     const mech=block({weapons:{w:{...shell,impulse:60,brace:.5,windup:.2,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
     const {of}=fight(mech,target,{ticks:400,input:(b,i)=>({primary:i===10,forward:+(i>150)})}),[into,set,out,up]=of('brace')
