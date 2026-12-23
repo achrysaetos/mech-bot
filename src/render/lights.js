@@ -72,7 +72,7 @@ export class Lights{
       const f=flashes[i];f.age+=dt
       if(f.age>=f.life)flashes.splice(i,1)
       // Right before the lens, in a close-up, a full flash would wash out the picture.
-      else{const t=f.age/f.life;f.now=f.power*(1-t)*(1-t)*min(1,f.at.distanceToSquared(eye)/81)}
+      else{const t=f.age/f.life;f.now=f.power*(1-t)*(1-t)*min(1,f.at.distanceToSquared(eye)/144)}
     }
     for(const g of glows)g.now=g.power
     const all=flashes.concat(glows)
