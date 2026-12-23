@@ -9,7 +9,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail tip chambers casing clasp joints parts slot aim jolt'.split(' ')
+const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail tip chambers casing vents clasp joints parts slot aim jolt'.split(' ')
 export const armOf=gun=>gun.jolt??Math.min(.24,.03+.03*Math.sqrt(gun.kick||0))
 
 // The joints and parts of one gun, named after it, in the format of a biped blueprint.

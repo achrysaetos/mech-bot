@@ -13,7 +13,7 @@ export function head(f){
   const lid=new Shell('y',[[.64,fit(PLAN,1.06,1.08)],[.76,fit(PLAN,1.05,1.05)],[1.0,fit(PLAN,.8,.76,0,-.07)],[1.1,fit(PLAN,.62,.58,0,-.11)]]),e=edges(lid)
   lid.piece(f,'light',.64,1.1,{bevel:.022})
   lid.band(f,'armor',.655,.72,.016,.006)
-  const n=lid.on(f,e.up,.88,.5);n.pad('mid',[0,0,0],.2,.26,.05,.04,.01);n.pad('hot',[0,.0,.03],.05,.15,.02,.015,.004)
+  const n=lid.on(f,e.up,.88,.5);n.pad('mid',[0,0,0],.2,.26,.05,.04,.01)
   for(const k of [e.upout,e.upin]){const p=lid.on(f,k,.89,.45);p.slash(-.1,0,0,.04,.15,'ivory',3);lid.rivets(f,k,.79,[.12,.88],.02)}
   for(const k of [e.out,e.in])lid.rivets(f,k,.79,[.2,.8],.02)
   // Three periscopes that follow the faces of the prow.

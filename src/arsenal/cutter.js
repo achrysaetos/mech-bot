@@ -20,6 +20,7 @@ export default smith(numbers,{
     ceramic:[0xa79c86,.02,.3],can:[0x4d534d,.35,.5],ember:[0x2a0d05,.2,.6,0xff4510,2.6],lens:[0xffc48c,.05,.14,0xff7a24,5]
   },
   muzzle:[X,0,LENS+.06],
+  vents:FLAPS.map(a=>around(.5,a,1.06)),
   joints:{
     ...each(FLAPS,'flap',a=>({at:around(FLAP.r,a,FLAP.z),spin:{axis:out(a,-1),by:{raise:.3,burn:.3}}})),
     ...each(PRONGS,'prong',a=>({at:around(PRONG.r,a,PRONG.z),spin:{axis:out(a,1),by:{raise:.46,burn:.46}}})),

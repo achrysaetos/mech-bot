@@ -240,7 +240,6 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const p of parts){if(!view.loose.has(p))view.hide(p,gone);view.cut(p)}
     }
   }
-  const muzzleOf=(f,id)=>f.drive.muzzle(f.mech.hand.mounts[id])
   function event(e){
     const f=match.battle.fighters[e.who],s=stands.get(e.rack)
     if(e.type==='swap'){
@@ -308,11 +307,13 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const s of [...stands.values()])battle.racks.includes(s.rack)?serve(s,world):strike(s)
       for(const g of loose)fall(g,world)
       brass.update(world)
-      // The beam gun blows off its heat after each burn.
+      // The beam gun blows off its heat through its flaps, during each burn and after it.
       for(const {fighter:f} of cast)for(const w of Object.values(f.weapons)){
-        if(!w.held||!w.spec.cut||!f.alive||w.phase!=='ready'||w.clock<w.spec.cooldown-1.1||random()>world*26)continue
-        const {at:tip,dir}=muzzleOf(f,w.id)
-        fx.burst('steam',tip.addScaledVector(dir,-between(1.4,3)),{size:.55,v:to.set(between(-2,2),2,between(-2,2))})
+        const vents=f.mech.hand?.guns[w.id]?.vents
+        if(!vents||!w.held||!f.alive||!(w.phase==='firing'||w.phase==='ready'&&w.clock>w.spec.cooldown-1.1)||random()>world*22)continue
+        const p=V(),q=Q();plateOf(f,p,q)
+        const [x,y,z]=vents[Math.floor(random()*vents.length)],out=V(x+1.06,y,0).normalize()
+        fx.burst('steam',V(x,y,z).applyQuaternion(q).add(p),{size:.5,v:out.multiplyScalar(3.4).add(to.set(0,0,-1.5)).applyQuaternion(q)})
       }
     }
   }
