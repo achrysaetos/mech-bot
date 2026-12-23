@@ -42,11 +42,28 @@ try{
   const to=await at()
   assert.ok(Math.hypot(to[0]-from[0],to.at(-1)-from.at(-1))>4,'W does not move the mech')
   assert.ok(await page.evaluate(i=>arena.match.tally[i].fired,me)>0,'J does not fire')
+  // The display follows the fight: a broken arm, an open rack in reach, and the swap.
+  const shown=q=>page.evaluate(q=>{const n=document.querySelector(q);return !!n&&n.checkVisibility({visibilityProperty:true})},q),words=q=>page.textContent(q)
+  assert.ok(await shown('.dk-guns')&&await shown('.dk-own')&&await shown('.dk-rival'))
+  assert.ok(!await shown('#arenaPad')&&!await shown('.ar-toggle')||(await state()).paused,'buttons for a finger show to a mouse')
+  const gun=await page.evaluate(()=>{
+    const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
+    window.broken=arm.name;battle.damage(me,foe,arm.name,1e4,'test',foe.centre,foe.centre.set(0,0,1))
+    const {home,guns}=me.mech.hand
+    window.fresh=Object.keys(guns).find(id=>id!==home);battle.drop(fresh,{at:[me.drive.pos.x+4,me.drive.pos.z+4]}).left=.01
+    return guns[fresh].name.toLowerCase()
+  })
+  await run(.1);await page.evaluate(()=>arena.match.battle.racks.forEach(r=>r.left=.01));await run(.2)
+  assert.equal(await page.evaluate(()=>document.querySelector('.dk-rival [data-zone="'+broken+'"]').dataset.level),'lost')
+  assert.ok((await words('.dk-ask')).includes('Take the '+gun),'the rack in reach is not offered')
+  await page.keyboard.down('e');await run(.4);await page.keyboard.up('e');assert.match(await words('.dk-ask'),/Reaching|Locking|away/)
+  await run(2.6);assert.ok((await words('.dk-guns')).toLowerCase().includes(gun),'the new gun is not in the list')
   await snap('play')
   for(const [width,height] of PHONES){
     await page.setViewportSize({width,height});await run(.2);await snap('play-'+width)
     const off=await page.evaluate(()=>[...document.querySelectorAll('#arenaPad button,#arenaHud button')].filter(b=>b.offsetParent&&getComputedStyle(b).visibility!=='hidden').filter(b=>{const r=b.getBoundingClientRect();return r.width&&(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)}).map(b=>b.title||b.ariaLabel||b.textContent))
     assert.deepEqual(off,[],'buttons outside a '+width+' px screen')
+    if(width===PHONES[0][0]){await page.touchscreen.tap(200,330);await run(.1);assert.ok(await shown('#arenaPad')&&!await shown('.dk-guns'),'a finger brings the buttons');await snap('touch')}
   }
   await page.setViewportSize({width:1280,height:720})
   await page.keyboard.press('?');await page.waitForSelector('#manual[open]')

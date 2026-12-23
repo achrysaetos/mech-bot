@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {GLOW} from './mech/palette.js'
 import {controls as aging, vertexGLSL, fillGLSL, wornGLSL} from './mech/worn.js'
+import {lit} from './render/lit.js'
+import {scans, scansGLSL} from './render/scans.js'
 
 // One periodic field: overspray at three scales, fine abrasions and occasional scoring.
 // Projection uses the original vertex frame, so it survives inspection and turntable motion.
@@ -32,78 +34,43 @@ export function coating(seed=7007){
   return t
 }
 
-const header=`
-uniform sampler2D surveyZ;
-uniform sampler2D enamel;
-uniform vec2 raster;
-uniform vec2 planes;
-uniform float focal;
-uniform vec2 guard;
-uniform int channel;
-uniform float indirectAmount;
-uniform float rangeAO;
-varying vec3 vehicleP;
-varying vec3 vehicleN;
-vec4 coatField(vec3 p,vec3 n){
-  vec3 w=pow(abs(n),vec3(6.));
-  w/=max(dot(w,vec3(1.)),.001);
-  return texture2D(enamel,p.zy)*w.x + texture2D(enamel,p.xz)*w.y + texture2D(enamel,p.xy)*w.z;
-}
-// Project a horizon search in metres, fading samples at depth breaks instead of
-// letting the edge of a foreground panel draw a halo on a distant surface.
-float contact(vec3 p, vec3 n){
-  vec2 uv=gl_FragCoord.xy/raster;
-  float sizeM=-p.z/focal;
-  float radius=min(rangeAO/sizeM,raster.y*.154);
-  float sum=0.;
-  float turn=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
-  float angle=turn*.6981317;
-  vec2 dir=vec2(cos(angle),sin(angle));
-  for(int k=0;k<9;k++){
-    float horizon=0.;
-    for(int j=0;j<6;j++){
-      float b=(float(j)+.37+.43*fract(turn+float(k)*.618034))/6.;
-      vec2 stepPix=dir*(1.12+b*b*radius);
-      vec2 q=(uv+stepPix/raster-.5)*guard+.5;
-      float d=texture2D(surveyZ,q).r;
-      float z=planes.x*planes.y/(planes.y-d*(planes.y-planes.x));
-      vec3 v=vec3(p.xy*(z/-p.z-1.)+stepPix*z/focal,-z-p.z);
-      float r2=dot(v,v)+1e-7;
-      float h=(dot(n,v)-max(.0009,sizeM*.22))*inversesqrt(r2);
-      float w=1.-smoothstep(.09,1.25,r2/(rangeAO*rangeAO));
-      horizon=max(horizon,w*max(0.,h-.032));
-    }
-    sum+=horizon;
-    dir=mat2(.76604444,.64278761,-.64278761,.76604444)*dir;
-  }
-  return max(.065,pow(max(1.-sum/9.,.0),2.42));
-}
-`
-// Materials of the fight version carry metalness, roughness, glow and paint per vertex, and read
-// scorch marks and hit flashes for each part from a small texture.
+// Materials of the fight version carry metalness, roughness, glow and paint per vertex, and read what has
+// happened to each part from a small texture: soot, the flash of a hit, and heat.
 const perPart={
   vertex:`
 attribute vec4 finish;
 attribute vec3 glow;
-uniform sampler2D wear;
+uniform highp sampler2D wear;
 varying vec4 partFinish;
 varying vec3 partGlow;
-varying vec2 partWear;
+varying vec3 partWear;
 `,
   fill:`
       partFinish=finish;partGlow=glow*finish.z*${GLOW.toFixed(1)};
-      partWear=texelFetch(wear,ivec2(int(skinIndex.x),0),0).xy;
+      partWear=texelFetch(wear,ivec2(int(skinIndex.x),0),0).xyz;
 `,
   fragment:`
 varying vec4 partFinish;
 varying vec3 partGlow;
-varying vec2 partWear;
+varying vec3 partWear;
 #define enamelAmount partFinish.w
 `
 }
-export function surface(mat,controls,paint=true){
+const fragment=`
+uniform sampler2D enamel;
+varying vec3 vehicleP;
+varying vec3 vehicleN;
+// Steel that is this hot, from 0 to 1, gives off this light: dull red, orange, yellow, nearly white.
+vec3 ember(float hot){
+  float k=mix(800.,2150.,hot);
+  vec3 c=exp(-vec3(22150.,26640.,31200.)/k)/exp(-vec3(22150.,26640.,31200.)/2150.);
+  return c*vec3(10.,6.4,2.7)*smoothstep(0.,.12,hot);
+}
+`
+// The paint, metal and rubber of a mech. The scans give the fine grain, worn() the years in the field.
+export function surface(mat,shared,paint=true){
   const {wear,weather:old}=mat.userData
-  const u={...controls,...(wear?{wear:{value:wear}}:{enamelAmount:{value:paint?1:0}}),...old&&aging(old)}
+  const u={...shared,...scans,...(wear?{wear:{value:wear}}:{enamelAmount:{value:paint?1:0}}),...old&&aging(old)}
   mat.customProgramCacheKey=()=>(wear?'fight':'full')+(old?' worn':'')
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u)
@@ -112,70 +79,39 @@ export function surface(mat,controls,paint=true){
       vehicleP = position;
       vehicleN = normal;
     `+(wear?perPart.fill:'')+(old?fillGLSL:''))
-    s.fragmentShader=(wear?perPart.fragment:'uniform float enamelAmount;\n')+header+(old?wornGLSL:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    s.fragmentShader=(wear?perPart.fragment:'uniform float enamelAmount;\n')+scansGLSL+fragment+(old?wornGLSL:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       `+(wear?'roughnessFactor*=partFinish.y;':'')+`
-      vec4 paint = coatField(vehicleP*.88,normalize(vehicleN));
-      float aged=(paint.r-.5)*enamelAmount;
-      float scrape=paint.a*enamelAmount;
-      diffuseColor.rgb *= 1.+aged*.35+scrape*.64;
-      roughnessFactor=clamp(roughnessFactor+aged*.39-scrape*.26,.12,.89);
-      `+(wear?`
-      diffuseColor.rgb*=1.-.82*partWear.x;
-      roughnessFactor=mix(roughnessFactor,.89,partWear.x);`:'')+`
-    `).replace('#include <normal_fragment_maps>',`
-      #include <normal_fragment_maps>
-      vec3 grain = vec3(paint.yz-.5,paint.g*.5-paint.b*.5);
-      normal = normalize(normal + mat3(viewMatrix)*grain*.125*enamelAmount);
-      float cavity = indirectAmount>0. ? contact(-vViewPosition,normalize(normal)) : 1.;
     `).replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
-      `+(wear?'metalnessFactor*=partFinish.x*(1.-.7*partWear.x);':'')+`
+      `+(wear?'metalnessFactor*=partFinish.x;':'')+`
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      `+(wear?'totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y;':'')+(old?`
-      vec3 lip=vec3(0.);
-      worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,normalize(vehicleN),vRim,vWorn,cavity,max(0.,dot(normal,mat3(viewMatrix)*vec3(0.,1.,0.))),enamel);
-      normal=normalize(normal+mat3(viewMatrix)*lip);`:'')+`
-    `).replace('#include <aomap_fragment>',`
-      float vis=mix(1.,cavity,indirectAmount);
-      reflectedLight.indirectDiffuse*=vis;
-      reflectedLight.indirectSpecular*=pow(vis,.83);
-    `).replace('#include <opaque_fragment>',`
-      if(channel==1)outgoingLight=vec3(cavity);
-      if(channel==2)outgoingLight=vec3(roughnessFactor);
-      if(channel==3)outgoingLight=vec3(paint.r);
-      if(channel==4)outgoingLight=diffuseColor.rgb;
-      if(channel==5)outgoingLight=totalEmissiveRadiance;
-      #include <opaque_fragment>
-    `)
-  }
-  return mat
+      vec3 restN=normalize(vehicleN),lip=vec3(0.),grain;
+      float cavity=cornersAt(vViewPosition.z).x;
+      `+(old?`
+      // Rolled plate under paint, cast steel in the joints and frames, moulded rubber in the hoses.
+      float kind=vWorn.x>.75?PAINT:vWorn.x>.25?(partMetal(metalnessFactor)>.5?CAST:STEEL):RUBBER;
+      vec4 fine=scanBox(kind,vehicleP/(kind==PAINT?1.4:kind==CAST?.9:1.1),restN,grain);
+      diffuseColor.rgb*=mix(1.,fine.r*2.,(kind==PAINT?.35:.7)*enamelAmount);
+      roughnessFactor=clamp(roughnessFactor+(fine.g-.5)*(kind==PAINT?.3:.42)*enamelAmount,.1,.97);
+      lip+=grain*(kind==PAINT?.07:.22)*enamelAmount;
+      worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,restN,vRim,vWorn,cavity,max(0.,(vec4(normal,0.)*viewMatrix).y),enamel);
+      normal=normalize(normal+tilted(lip,restN,normal));`:'')+(wear?`
+      float char_=partWear.x;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.013,.012),char_*.86);
+      roughnessFactor=mix(roughnessFactor,.93,char_);metalnessFactor*=1.-.7*char_;
+      totalEmissiveRadiance=partGlow*(1.-char_)+vec3(2.6,1.5,.7)*partWear.y;
+      if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));`:'')+`
+    `).replace('void main() {',`
+float partMetal(float m){return step(.55,m);}
+// A tilt that was found in the pose the model was drawn in, turned with the part to where it is now.
+vec3 tilted(vec3 lip,vec3 rest,vec3 now){
+  vec3 px=dFdx(vehicleP),py=dFdy(vehicleP),qx=dFdx(-vViewPosition),qy=dFdy(-vViewPosition);
+  mat3 from=mat3(px,py,rest*length(px)),to=mat3(qx,qy,now*length(px));
+  return determinant(from)==0.?vec3(0.):to*(inverse(from)*lip);
 }
-export function ambientPass(r,seed){
-  const z=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
-  const zOnly=new T.MeshDepthMaterial({colorWrite:false})
-  const cam=new T.PerspectiveCamera()
-  const uniforms={
-    surveyZ:{value:z.depthTexture},raster:{value:new T.Vector2()},
-    planes:{value:new T.Vector2()},focal:{value:1},guard:{value:new T.Vector2()},
-    enamel:{value:coating(seed)},channel:{value:0},indirectAmount:{value:1},rangeAO:{value:.725}
+void main() {`)
   }
-  return {uniforms,prepare(scene,camera,w,h,amount){
-    uniforms.indirectAmount.value=amount
-    if(amount===0)return
-    const W=Math.ceil(w*1.18),H=Math.ceil(h*1.18)
-    cam.copy(camera);cam.zoom*=h/H;cam.aspect=W/H;cam.updateProjectionMatrix()
-    uniforms.planes.value.set(camera.near,camera.far)
-    uniforms.focal.value=camera.projectionMatrix.elements[5]*h*.5
-    uniforms.guard.value.set(w/W,h/H);uniforms.raster.value.set(w,h)
-    z.setSize(W,H)
-    const previous=scene.overrideMaterial,update=r.shadowMap.needsUpdate
-    try{
-      scene.overrideMaterial=zOnly;r.setRenderTarget(z);r.shadowMap.needsUpdate=false
-      r.render(scene,cam)
-    }finally{
-      r.setRenderTarget(null);scene.overrideMaterial=previous;r.shadowMap.needsUpdate=update
-    }
-  }}
+  return lit(mat)
 }

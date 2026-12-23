@@ -215,7 +215,7 @@ export class Body{
       if(fighter.mech.zones[e.zone].vital)return
       if(e.sheds)this.shed(zone,e)
       else{zone.lost=true;zone.char=.9;view.mark({char:.9},zone.parts.map(p=>p.name))}
-    }else if(e.type==='crew'){if(e.stage==='done'&&e.zone)this.mend(e.zone)}
+    }else if(e.type==='crew'){if(e.stage==='done')for(const zone of new Set([e.zone,e.gun]))if(zone)this.mend(zone)}
     else if(e.type==='down')this.dying={t:0,length:.5+.02*fighter.mech.height,next:0,away:this.away(e,V())}
   }
   // A hit lights up the plates around it.
