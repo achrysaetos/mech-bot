@@ -37,8 +37,7 @@ void main(){
   #endif
   now=modelMatrix*now;place=now.xyz;
   #ifdef USE_SKINNING
-    vec4 rest=bindMatrix*was;
-    was=wasBone(skinIndex.x)*rest*skinWeight.x+wasBone(skinIndex.y)*rest*skinWeight.y+wasBone(skinIndex.z)*rest*skinWeight.z+wasBone(skinIndex.w)*rest*skinWeight.w;
+    was=wasBone(skinIndex.x)*(bindMatrix*was);
   #else
     was=wasWorld*was;
   #endif
