@@ -25,7 +25,7 @@ export function caseView(gun){
 }
 function blueprint(gun,{joints,parts}){
   const {id}=gun
-  return defineMech({id:'gun-'+id,name:gun.name,height:3,finishes:{...palette,...ARENA,...paints(gun)},
+  return defineMech({id:'gun-'+id.toLowerCase(),name:gun.name,height:3,finishes:{...palette,...ARENA,...paints(gun)},
     joints:{plate:{at:O},...joints},parts,mounts:{[id]:{part:id,at:O}},
     // Its only use is that the joints know the signals of the gun.
     weapons:{[id]:{kind:'beam',slot:'primary',mount:id,damage:1,range:1,cooldown:1}},

@@ -13,7 +13,7 @@ import {first} from './shapes.js'
 
 export const SWAP={drop:.3,reach:.7,lock:.5,wake:1}
 const NEXT={drop:'reach',reach:'lock',lock:'wake'}
-const REACH=7           // metres from the rack, for a mech of 2.9 m radius
+const REACH=7           // metres from the rack. A mech wider than 2.9 m gets as much more
 const SLIP=2            // metres that a mech can be shoved further away before it loses the gun
 const SIDE=[-2,-.7]     // where the rack stands during a swap, in radians from straight ahead. The right side is negative
 const OPEN=2            // damage to an arm with open claws
@@ -78,7 +78,7 @@ export const hands=battle=>{
   battle.offer=f=>{
     if(!f.alive||!f.hand||f.swap||f.stun>0||f.zones[arm(f)]?.lost||f.drive.altitude>0||f.drive.prelaunch)return null
     const far=r=>Math.hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z)
-    return battle.racks.filter(r=>r.phase==='ready'&&r.gun&&!r.taker&&f.weapons[r.gun.id]&&far(r)<=REACH+f.mech.chassis.radius-2.9).sort((a,b)=>far(a)-far(b))[0]??null
+    return battle.racks.filter(r=>r.phase==='ready'&&r.gun&&!r.taker&&f.weapons[r.gun.id]&&far(r)<=REACH+Math.max(0,f.mech.chassis.radius-2.9)).sort((a,b)=>far(a)-far(b))[0]??null
   }
   // The mech gets the gun back that it was built with, wherever that is. For a new round or a repair.
   battle.rearm=f=>{
