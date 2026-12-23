@@ -55,5 +55,6 @@ npm run sound                                   # every sound of a duel, its lev
 npm run sound -- wav gun.howitzer               # checks/sound/gun.howitzer.shot-1.wav ...
 npm run page && npm run sound -- fight          # 30 s of a real fight as the page mixes it
 npm run sound -- fight --film --seconds=20      # with the picture
+npm run sound -- fight --scene=ending           # the finishing blow and the victory, or --scene=entrance
 npm run test:sound
 ```
