@@ -175,7 +175,7 @@ export class Autopilot{
       score+=line?.22:(f.overheated||care>1.6?.3:-.25*(2-patience))
       if(gear)score+=.2*abs(sin(way-atan2(at.x-pos.x,at.z-pos.z)))*min(1,speed/8)*(d<this.ideal*1.6?1:.3)
       if(gear)score+=.12*cos(way-this.way)*(this.gear?1:.4)
-      if(gear===2)score-=.13
+      if(gear===2)score-=.13+.55*(f.heat/100)**2
       if(lane&&gear)score+=urge*cos(way-along)
       if(gear&&this.flip*sin(way-atan2(at.x-pos.x,at.z-pos.z))>0)score+=.07
       const out=p.length()-edge+3
@@ -241,7 +241,7 @@ export class Autopilot{
     const across=vector(base.z-pos.z,0,pos.x-base.x).normalize()
     this.spot.copy(base).addScaledVector(across,this.wobble[0]*flat);this.spot.y=max(.4,this.spot.y+this.wobble[1]*flat*.6)
 
-    const input={forward:0,side:0,steer:0,boost:this.gear===2,jump:this.hop,aim:this.spot.toArray(),target:foe.id}
+    const input={forward:0,side:0,steer:0,boost:this.gear===2,jump:this.hop,aim:this.spot.toArray(),target:foe.id,vent:this.vents()}
     const bearing=atan2(this.spot.x-pos.x,this.spot.z-pos.z)
     const local=wrap(this.way-drive.yaw)
     // Face the target when a weapon can use it, or the way ahead on a long march.
@@ -252,10 +252,16 @@ export class Autopilot{
     if(this.tick%LOOK===0)this.trigger(flat)
     return Object.assign(input,this.pull)
   }
+  // Open the vents in cover, or when the heat leaves no room for another shot. Close them once cold.
+  vents(){
+    const {f,foe}=this
+    if(f.venting)return f.heat>6
+    return f.heat>76||f.heat>45&&!this.sees(this.eye(f.drive.pos),foe.centre)
+  }
   // Pull a trigger only when the shot is worth its heat: in range, in line and not into a wall.
   trigger(flat){
     const {f,foe}=this,pull=this.pull={primary:false,secondary:false,special:false}
-    if(f.overheated||f.stun>0)return
+    if(f.overheated||f.venting||f.stun>0)return
     const ready=this.kit.filter(w=>w.phase==='ready'&&w.clock===0)
     const thrift=w=>punch(w.spec)*w.spec.burst/max(1,w.spec.heat)
     const best=max(0,...this.kit.map(thrift))
@@ -304,5 +310,15 @@ export class Autopilot{
       }
       return false
     }
+  }
+
+  // Which of these jobs its crew should do in the break. crew.js describes the jobs and `seen`.
+  job(jobs,seen){return seen.chief}
+  // It stands in its corner again, everybody has moved, and so has the cover.
+  regroup(){
+    const {match,battle,f}=this
+    this.paths=pathsIn(match.ground.stages?.[match.round-1]??match.ground,battle.solids,f.mech.chassis.radius)
+    this.mark=null;this.quiet=this.stuck=this.detour=this.gear=0;this.hop=false;this.pull={}
+    this.drift.set(0,0,0);this.review=0
   }
 }

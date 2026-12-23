@@ -210,17 +210,17 @@ export function scenery(real,{software=false}={}){
     return (dt,match)=>{
       if((wait-=dt)>0)return
       wait=.5
-      const {phase,battle:{fighters}}=match,left=Math.max(0,Math.ceil(match.clock)),state=[phase,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
+      const {phase,battle:{fighters}}=match,endless=match.clock===Infinity,left=endless?0:Math.max(0,Math.ceil(match.clock)),state=[phase,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
       if(state===shown)return
       shown=state
-      const hot=phase==='overtime'||(phase==='fight'&&left<=10),red='#ff5a3c',ink='#f5f3eb',win=phase==='over'
+      const hot=phase==='overtime'||(phase==='fight'&&left<=10&&!endless),red='#ff5a3c',ink='#f5f3eb',win=phase==='over'
       ctx.fillStyle='#060b11';ctx.fillRect(0,0,W,H)
       ctx.fillStyle=hot?'#3a0f0b':'#101b26';ctx.fillRect(0,0,W,112)
       ctx.fillStyle=hot?red:'#eda14a';ctx.fillRect(0,112,W,5)
       text('THE CRUCIBLE','36','78','italic 900 58px Arial',ink)
-      const label={ready:'STAND BY',fight:'FIGHT',overtime:'RING CLOSING',over:'RESULT'}[phase]
+      const label={ready:'STAND BY',fight:match.rounds>1?'ROUND '+match.round:'FIGHT',bell:'END OF ROUND '+match.round,break:'ROUND '+match.round+' IN',overtime:'RING CLOSING',over:'RESULT'}[phase]
       text(label,win?W-36:W-250,76,'700 44px '+face,hot?'#ffb09a':'#adb9bf','right')
-      if(!win)text(phase==='ready'?left:Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),W-36,86,'700 82px '+face,hot?red:ink,'right')
+      if(!win&&!endless)text(phase==='ready'?left:Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),W-36,86,'700 82px '+face,hot?red:ink,'right')
       const sides=[...new Set(fighters.map(f=>f.team))],order=match.standings,cols=order.length>4?2:1,rows=Math.ceil(order.length/cols),step=Math.min(210,500/rows),wide=(W-36*(cols+1))/cols
       const top=134+(500-step*rows)/2
       order.forEach((id,i)=>{

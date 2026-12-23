@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {Vector3} from 'three'
 import {defineMech} from '../src/mech/blueprint.js'
 import {Battle} from '../src/combat/battle.js'
 import {Drive} from '../src/mech/drive.js'
@@ -204,6 +205,20 @@ const tests={
     const {battle}=fight(kestrel,target,{ticks:240,input:(b,i)=>({steer:9,aim:i===50?[NaN,0,0]:[0,5,20]})})
     assert.ok(battle.fighters[0].drive.angular<=kestrel.chassis.turn+1e-9);assert.ok(Number.isFinite(battle.fighters[0].drive.muzzle('pike').at.x))
   },
+  'a mended zone works again and stops shots again'(){
+    const b=new Battle({fighters:[{mech:kestrel,at:[0,-20]},{mech:kestrel,at:[0,20],yaw:Math.PI}]}),[f,e]=b.fighters
+    const zones=()=>new Set(f.volumes.map(v=>v.zone)),strike=zone=>b.damage(e,f,zone,1e4,'pike',f.centre,new Vector3(0,0,-1))
+    strike('armR');strike('legL');strike('legR');b.step([{},{}])
+    assert.ok(!zones().has('armR')&&f.weapons.pike.disabled&&!f.wounds.jump)
+    const {speed}=f.wounds
+    f.mend('legL',.6)
+    assert.ok(f.wounds.speed>speed&&f.wounds.speed<1&&!f.wounds.jump,'the other leg is still lost')
+    f.mend('legR',.6);f.mend('armR',.6)
+    assert.deepEqual(f.wounds,{speed:1,turn:1,jump:true})
+    b.rearm(f);assert.ok(zones().has('armR')&&!f.weapons.pike.disabled,'the arm gets its gun back')
+    assert.equal(f.zones.armR.hp,f.zones.armR.max*.6)
+    f.mend('armL',.6);assert.equal(f.zones.armL.hp,f.zones.armL.max,'armour that is there stays')
+  },
   'a gun over the limit throws its mech back, and a stance holds it'(){
     const gun={...shell,impulse:60,cooldown:9,damage:1}
     const loose=fight(block({weapons:{w:gun}}),target),[shot]=loose.of('recoil')
@@ -243,6 +258,25 @@ const tests={
     const by=[...roster].sort((a,b)=>a.chassis.mass-b.chassis.mass)
     if(by.length>1)assert.ok(pace(by[0])>1.2*pace(by.at(-1)))
     for(const m of roster)assert.ok(Object.values(m.weapons).every(w=>w.impulse>=0))
+  },
+  'guns, thrusters and jumps draw on one heat budget'(){
+    const hot=block({weapons:{w:{...shell,damage:1,heat:5,cooldown:.25}},chassis:{jump:{speed:8,windup:.1}}})
+    const peak=(input,top=0)=>{const {battle}=fight(hot,target,{ticks:60,input,each:b=>top=Math.max(top,b.fighters[0].heat)});return [top,battle.fighters[0].heat]}
+    assert.deepEqual(peak({boost:true,forward:1}),[7,7],'boosting does not cool');assert.ok(peak({jump:true})[0]>7)
+    const both=fight(hot,target,{ticks:600,input:{primary:true,boost:true,forward:1}}),guns=fight(hot,target,{ticks:600,input:{primary:true}})
+    assert.ok(both.of('overheat').length&&!guns.of('overheat').length,'the same fire overheats only a mech on thrusters')
+  },
+  'open vents dump the heat, hold the fire and cost armour'(){
+    const mech=block({weapons:{shell}}),run=vent=>fight(mech,block({weapons:{beam:{...beam,damage:10,cooldown:3}}}),{ticks:90,reply:TRIGGER,input:(b,i)=>({primary:i>2,boost:i>2,vent:vent&&i<60}),each:(b,i)=>{if(!i)b.fighters[0].heat=60}})
+    const open=run(true),shut=run(false)
+    assert.deepEqual(open.of('vent',0).map(e=>e.open),[true,false]);assert.ok(Math.abs(open.of('vent',0)[1].tick/120-.6)<.05,'they stay open for the shortest time')
+    assert.equal(shut.of('vent').length,0)
+  },
+  'the circle opens on thrusters and closes again'(){
+    const at={},mech=block({weapons:{shell:{...shell,damage:1}}}),{battle}=fight(mech,target,{ticks:480,input:(b,i)=>({boost:i>=60&&i<180,forward:1}),each:(b,i)=>{at[i]=b.fighters[0].spread}})
+    assert.ok(at[59]<.01&&at[179]>.02&&at[400]<.01)
+    const wide=(boost,n=0)=>{const {battle:b}=fight(mech,target,{ticks:2400,input:{primary:true,boost},each:b=>{for(const s of b.shots)n=Math.max(n,Math.abs(Math.atan2(s.vel.x,s.vel.z)))}});return n}
+    assert.ok(wide(true)>wide(false)*2)
   },
   'smoke hides a cool mech and shows a hot one'(){
     const hidden=carrier(['smoke','bricks'],{weapons:{w:{...beam,range:300}}}),seen=[]
