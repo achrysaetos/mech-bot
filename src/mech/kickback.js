@@ -47,17 +47,15 @@ export class Kickback{
     this.drive=drive;this.head=given.head??KICK.head;this.hold=given.hold??KICK.hold
     const slow=n=>n/tempo
     this.guns={}
-    for(const {mounts:[mount],id} of Object.values(mech.weapons)){
-      if(!mount)continue
+    this.links={}
+    for(const {mounts,id,mass} of Object.values(mech.weapons))for(const mount of mounts){
       // The first of these joints that the gun hangs from carries it.
       let joint=mech.mounts[mount].joint,side=null,carrier=joint
       for(let n=joint;n;n=mech.joints[n].parent)if(/^shoulder\.[LR]$/.test(n))side=n.at(-1)
       if(!side)while(mech.joints[carrier].parent&&!['chest','base','waist'].includes(mech.joints[carrier].parent))carrier=mech.joints[carrier].parent
-      this.guns[id]={side,carrier:side?'arm'+side:carrier,climb:CARRIED[id]?.climb??row(side?'arm':'gear')[3],pace:min(1,sqrt(LIGHT/(mech.weapons[id].mass||LIGHT)))}
-    }
-    this.links={}
-    for(const {side,carrier} of Object.values(this.guns)){
-      const [hz,damp,reach]=row(side?'arm':'gear')
+      const [hz,damp,reach,climb]=row(side?'arm':'gear')
+      if(side)carrier='arm'+side
+      ;(this.guns[id]??={})[mount]={side,carrier,climb:CARRIED[id]?.climb??climb,pace:min(1,sqrt(LIGHT/(mass||LIGHT)))}
       this.links[carrier]??={side,joint:side?null:carrier,reach,run:new Link(slow(hz),damp),lift:new Link(slow(hz)*.72,.55),rattle:new Link(9,.22),arm:[0,0,0],from:[0,0,0]}
     }
     const [ch,cd,twist]=row('chest'),[hh,hd,shift,sink]=row('hips')
@@ -67,9 +65,9 @@ export class Kickback{
   }
   reset(){for(const l of this.all)l.reset();this.asleep=true;this.shots=0}
   // A shot of `share` of what the body can take on its feet, along dir from the muzzle `at`, both in the
-  // mech's own frame. `climb` is how much of its throw the muzzle makes.
-  shot(weapon,share,at,dir,climb=1){
-    const gun=this.guns[weapon]
+  // mech's own frame. `climb` is how much of its throw the muzzle makes. Without a mount, the first one kicks.
+  shot(weapon,share,at,dir,{climb=1,mount}={}){
+    const mounts=this.guns[weapon]||{},gun=mounts[mount]||Object.values(mounts)[0]
     if(!gun||!(share>0))return
     const link=this.links[gun.carrier],s=size(share)/size(1/3),back=dir.map(n=>-n),waist=this.drive.joints.chest.p
     link.from=[at[0]-waist.x,at[1]-waist.y,at[2]-waist.z]

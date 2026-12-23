@@ -36,7 +36,7 @@ export const handling={
 | `guns.<id>.wind` | clip over the windup, 0 to 1. After the shot its last pose fades out by itself, over what `salvo` and `reload` add |
 | `guns.<id>.salvo` | clip over a burst, 0 at the first shot and 1 at the last. `reload` has to begin with the pose it ends in |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
-| `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 0, and how many radians the arm trembles |
+| `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 1, and how many radians the arm trembles |
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
 | `thump` | metres that the hips drop when the stance locks |
