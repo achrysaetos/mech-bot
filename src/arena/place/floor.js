@@ -230,4 +230,4 @@ export function pit(k){
   k.face('damp',[[-s,-h,s],[s,-h,s],[s,-h,-s],[-s,-h,-s]])
 }
 export const parts={lift,pit}
-export const piece=name=>build(parts[name])
+export const piece=name=>build(parts[name],name)
