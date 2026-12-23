@@ -2,6 +2,7 @@
 // Their paint, wear and light are worked out in world space.
 import * as T from 'three'
 import {lit} from '../render/lit.js'
+import {peep, peepGLSL} from '../render/peep.js'
 import {scans, scansGLSL} from '../render/scans.js'
 
 const TAU=2*Math.PI,SPAN=176                   // metres that the map of old damage covers
@@ -340,9 +341,9 @@ const steelGround=`
   diffuseColor.rgb=max(base,vec3(.002));
 `
 export function steelMaterial(u){
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1})
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1});m.userData.peep=true
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,scans)
+    Object.assign(s.uniforms,u,scans,peep)
     s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       mat4 stands=modelMatrix;
@@ -354,7 +355,7 @@ export function steelMaterial(u){
       coat=finish;shine=glow*finish.z*8.;face=normal/grown;world1=normalize(mat3(stands)*(normal/(grown*grown)));
       local=position*grown+fract(stands[3].xzx*vec3(.0713,.0437,.0291))*vec3(11.,0.,11.);
       spot=(stands*vec4(position,1.)).xyz;`)
-    s.fragmentShader=shared+'varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+scansGLSL+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+steelGround)
+    s.fragmentShader=shared+'varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n#define PEEP_TURN turnBy\n'+peepGLSL+scansGLSL+s.fragmentShader.replace('#include <color_fragment>','peepAt(spot);\n#include <color_fragment>\n'+steelGround)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.16,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
       .replace('#include <normal_fragment_maps>','normal=normalize(normal+turned*(normalize(side+bump*(concrete>.5?.7:metalled>.5?.3:.12))-side));')
