@@ -4,12 +4,13 @@
 import {Vector3} from 'three'
 import {big} from '../gunnery.js'
 import {den, refuge} from '../corners.js'
+import {flat} from '../feet.js'
 
 const {abs,max,sin,cos,atan2,PI}=Math
 export const light=w=>!big(w.spec)
-// A big attack is called first. The gun it is about stays quiet for `secs`, so that whoever hears the call
-// and sees the stance has time to answer.
-export const warned=(s,gun,secs)=>w=>!gun(w)||s.age>secs
+// A big attack is called first. The gun it is about stays quiet for `secs` seconds of the plan, so that
+// whoever hears the call and sees the stance has time to answer.
+export const warned=(p,gun,secs)=>w=>!gun(w)||p.battle.time-p.plan.since>secs
 const turn=a=>atan2(sin(a),cos(a))
 // How far round the target a place is, seen from the line between the two mechs: 0 is this side of it,
 // PI the far side. + is to the pilot's left.
@@ -20,12 +21,14 @@ export const beside=(p,s,side,d,angle=1.9)=>p.seek(({at,d:far,walk})=>{
   return (a*side>0?1:0)-abs(abs(a)-angle)-abs(far-d)/25-walk/90
 })
 // Out of sight. `lair` is what refuge() of corners.js found: the spot moves round its cover as the target
-// moves. With nothing to hide behind it runs backwards and to one side, so as not to stand in the open.
-export const hide=(p,s,lair)=>{
-  const cover=lair&&p.battle.solids.find(o=>o.id===lair.cover)
-  if(cover)lair.at=den(p,cover)??lair.at
-  p.at=lair?.at??null
-  return {...lair?{at:p.at,step:true,show:-1}:{band:[s.d+12,s.d+40],side:.6*p.book.side},pace:'run'}
+// moves. When the cover is gone, or no longer hides it, it looks for another one. With nothing to hide
+// behind it runs backwards and to one side, so as not to stand in the open.
+export const hide=(p,s,lair,near=30)=>{
+  // A wall with a hole in it is several solids under one id.
+  const {pos}=p.f.drive,cover=p.battle.solids.filter(o=>o.id===lair.cover),at=cover.map(o=>den(p,o)).filter(Boolean).sort((a,b)=>flat(a,pos)-flat(b,pos))[0]
+  if(at)lair.at=at
+  else if(!lair.at||!cover.length||s.seen&&flat(lair.at,pos)<3)Object.assign(lair,refuge(p,near))
+  return {...lair.at?{at:lair.at,step:true}:{band:[s.d+12,s.d+40],side:.6*p.book.side},show:-1,pace:'run'}
 }
 // A point behind the target's back, or in front of it for a negative distance.
 export const behind=(p,d)=>{const {yaw}=p.mind;return new Vector3(p.mind.pos.x-sin(yaw)*d,0,p.mind.pos.z-cos(yaw)*d)}
@@ -41,7 +44,7 @@ export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='Th
   // target this close and just as quick there is no getting away, so it stays and fights.
   cover:{own:true,hold:[1.8,4.5],say:cover,want:(s,p)=>s.hot?1:s.pain>.2||s.heat>hot?s.seen&&s.d<32&&p.f.mech.chassis.boost<p.foe.mech.chassis.boost*1.1?.45:.74:0,done:s=>s.heat<20&&s.pain<.08&&s.ready>.7,
     begin:(s,p)=>{p.lair=refuge(p,near)},
-    orders:(s,p)=>({...hide(p,s,p.lair),smoke:s.seen&&s.cool,fire:w=>s.seen||light(w),heat:s.seen?80:45})},
+    orders:(s,p)=>({...hide(p,s,p.lair,near),smoke:s.seen&&s.cool,fire:w=>s.seen||light(w),heat:s.seen?80:45})},
   // You hide behind something that breaks. It stands still and takes the wall away.
   wall:{hold:[1.6,5],say:wall,want:(s,p)=>{const t=s.hid&&s.lost>.35&&s.lost<7&&s.heat<60?p.wall():0;return t&&t<4.5?.92-t*.05:0},
     done:s=>s.lost===0,fail:s=>s.lost>9,

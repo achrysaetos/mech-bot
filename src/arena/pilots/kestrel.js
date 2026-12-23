@@ -22,7 +22,7 @@ export const kestrel={
     // It stops dead and lets the rack go. You dodge, and the rifle is already waiting there.
     drive:{hold:[3.6,4.8],say:'Rack away. Run.',want:(s,p)=>loaded(p)&&s.heat<50&&s.d<75&&s.seen?.7:0,done:(s,p)=>!loaded(p),
       begin:(s,p)=>{p.at=p.f.drive.pos.clone()},
-      orders:(s,p)=>({at:p.at,pace:'still',main:rack,fire:warned(s,rack,1.5),heat:94,firm:true,brace:true})},
+      orders:(s,p)=>({at:p.at,pace:'still',main:rack,fire:warned(p,rack,1.5),heat:94,firm:true,brace:true})},
     // You cannot hit back just now.
     punish:{hold:[1.8,3.5],say:'There. Now.',want:s=>s.open&&s.seen&&s.d<65?1.1:0,done:s=>!s.open,
       orders:(s,p)=>({band:[26,44],pace:'run',side:.1*p.book.side,care:.05,heat:97})},

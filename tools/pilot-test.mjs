@@ -13,6 +13,8 @@ import {dodge} from '../src/arena/feet.js'
 import {guns} from '../src/arena/gunnery.js'
 import {jobsFor} from '../src/arena/crew.js'
 import {pathsIn} from '../src/arena/paths.js'
+import {refuge} from '../src/arena/corners.js'
+import {hide} from '../src/arena/pilots/drills.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
@@ -33,7 +35,7 @@ const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
 
 const tests={
   'every plan can be told, wanted and carried out'(){
-    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless','step','home'])
+    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless','step','home','call'])
     const books=[...Object.values(mechs),Object.create(mechs.kestrel,{id:{value:'stranger'}})]
     for(const mech of books){
       const book=playbook(mech),{plans,side,needs=[],likes={}}=book,most={}
@@ -160,7 +162,7 @@ const tests={
   },
   'it gets out of sight when it has to, and keeps moving where nothing hides it'(){
     for(const id of Object.keys(mechs)){
-      const tower={at:[-14,-14],size:[12,15,12],kind:'pylon',material:'steel'},run=solids=>{
+      const tower={at:[-14,-14],size:[12,15,12],kind:'pylon',material:'steel'},run=(solids,lose=false)=>{
         const seen=[],way=[]
         duel(id,id==='longreach'?'kestrel':'longreach',{seconds:14,ground:{...open,solids,pads:[]},before:({pilots:[p]})=>{const {cover}=p.book.plans;p.book={...p.book,plans:{cover}}},each:({battle,phase,pilots:[p]})=>{
           const [a,b]=battle.fighters,t=battle.time-5
@@ -168,29 +170,54 @@ const tests={
           // The other one walks across, so that the spot which hides it moves too.
           place(b,Math.max(0,t)*3,55,Math.PI);a.zones.core.hp=a.zones.core.max
           if(phase!=='fight'||!p.foe||t<0)return
+          if(lose&&t>4)battle.solids.length=0
           seen.push(p.mind.seen);way.push(a.drive.pos.clone())
         }})
         return {seen,way}
       }
-      const {seen}=run([tower]),late=seen.slice(-480),far=run([]).way
+      const {seen}=run([tower]),late=seen.slice(-480),far=run([]).way,bare=run([tower],true).way
       assert.ok(late.filter(yes=>!yes).length>late.length*.9,`${id} stands in view beside its cover for ${(late.filter(Boolean).length/120).toFixed(1)} s of 4`)
       assert.ok(far[300].distanceTo(far[0])>9,`${id} stands still in the open`)
+      assert.ok(bare[900].distanceTo(bare[480])>9,`${id} stays where its cover was`)
     }
   },
+  'behind a wall with a hole it stays on its side of the hole'(){
+    const {me}=duel('kestrel','longreach',{seconds:6,ground:{...open,pads:[]}}),half=x=>Object.assign(solid({at:[x,0],size:[8,14,4]}),{id:'wall',material:'concrete'})
+    me.battle.solids.push(half(-6),half(6));place(me.f,6,9);me.mind.pos.set(0,0,-45)
+    const lair=refuge(me,30)
+    assert.equal(lair.cover,'wall')
+    for(let i=0;i<3;i++)assert.ok(hide(me,me.survey(),lair).at.x>2,'it runs across the hole')
+  },
   'it calls a big attack before the shot'(){
-    for(const [id,plan,gun] of [['kestrel','drive','rack'],['broadside','ripple','ripple'],['longreach','nest','rail'],['longreach','long','overcharge']]){
-      let from=null
-      const {events}=duel(id,'thunderhead',{seconds:16,ground:open,each:({battle,phase,pilots:[p]})=>{
+    for(const [id,plan,gun,least] of [['kestrel','drive','rack',1.45],['broadside','ripple','ripple',1.45],['longreach','nest','rail',1.45],['longreach','long','overcharge',3.1]]){
+      let asked=false
+      const {events}=duel(id,'thunderhead',{seconds:14,ground:open,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters
-        if(from===null){place(a,0,0);a.heat=0}
-        place(b,0,48,Math.PI);b.zones.core.hp=b.zones.core.max
-        if(phase!=='fight'||battle.time<6||from!==null||!p.mind.seen)return
-        // Loaded, whatever it did before.
+        if(!asked)place(a,0,0)
+        place(b,0,54,Math.PI);a.zones.core.hp=a.zones.core.max;b.zones.core.hp=b.zones.core.max
+        // It takes up the plan by itself, in its next thought, with an older plan behind it and every gun loaded.
+        if(phase!=='fight'||battle.time<6||asked||!p.mind.seen||p.tick%12||p.plan.id===plan)return
+        asked=true;a.heat=0;p.plan.since=battle.time-9;p.plan.least=0;p.mood={[plan]:99}
         for(const w of Object.values(a.weapons))w.clock=0
-        p.adopt(plan,p.survey());from=battle.time
-      }}),shot=events.find(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>from)
-      assert.ok(shot,`${id} never fires its ${gun}`)
-      assert.ok(shot.time-from>1.3&&shot.time-from<4.5,`${id} fires its ${gun} ${(shot.time-from).toFixed(1)} s after the call`)
+      }}),call=events.find(e=>e.type==='plan'&&e.who===0&&e.plan===plan&&e.time>6)
+      assert.ok(call,`${id} does not take up ${plan}`)
+      const shot=events.find(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>=call.time),wait=shot?.time-call.time
+      assert.ok(wait>least&&wait<4.5,`${id} fires its ${gun} ${wait?.toFixed(2)} s after the call`)
+    }
+  },
+  'no plan fires the biggest guns without a call'(){
+    for(const [id,gun] of [['broadside','ripple'],['longreach','overcharge']]){
+      const {book}=duel(id,'kestrel',{seconds:6}).me,{plans,called}=book,shots=[]
+      assert.ok(called({spec:mechs[id].weapons[gun]}),`${id} does not call its ${gun}`)
+      for(const plan of Object.keys(plans))duel(id,'thunderhead',{seconds:11,ground:open,each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters
+        place(a,0,0);place(b,0,44,Math.PI);a.heat=0;b.zones.core.hp=b.zones.core.max
+        if(phase!=='fight'||!p.s)return
+        if(p.plan?.id!==plan){if(['fetch','spend','wall'].includes(plan))return;p.adopt(plan,p.survey())}
+        p.plan.least=99
+        for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon===gun&&!plans[plan].orders(p.s,p).call)shots.push(plan)
+      }})
+      assert.deepEqual(shots,[],id+' fires its '+gun+' in these')
     }
   },
   'Stiletto takes a gun only when it lies close by'(){

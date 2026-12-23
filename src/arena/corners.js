@@ -49,16 +49,19 @@ export function den(p,cover){
   const at=behind(cover,from,deep,max(-wide,Math.min(wide,off)))
   return room(p,at)&&!p.sees(p.eye(at),p.eye(mind.pos,foe))?at:null
 }
-// The best piece of cover to get behind, at least `near` metres from the target: {cover, at}, or null.
-export function refuge(p,near){
-  const {battle,mind,f}=p,{pos}=f.drive,to=bearing(pos,mind.pos)
-  let best=-Infinity,pick=null
+// The best piece of cover to get behind, at least `near` metres from the target: {cover, at}. Both are null
+// when there is none. `fits` may turn a solid down.
+export function refuge(p,near,fits=()=>true){
+  const {battle,mind,f,foe}=p,{pos}=f.drive,to=bearing(pos,mind.pos),target=p.eye(mind.pos,foe)
+  // Someone who is out of sight already does not cross the open for a better place.
+  const open=p.sees(p.eye(pos),target)?()=>0:at=>[.25,.5,.75].filter(k=>p.sees(p.eye(pos.clone().lerp(at,k)),target)).length
+  let best=-Infinity,pick={cover:null,at:null}
   for(const s of battle.solids){
-    if(s.rack!==undefined||flat(s,pos)>45)continue
+    if(s.rack!==undefined||flat(s,pos)>45||!fits(s))continue
     const at=den(p,s)
     if(!at)continue
     // A way that leads past the target is a long one.
-    const walk=flat(at,pos),score=(s.material==='steel'?.15:0)-walk/25*(1+.6*max(0,cos(bearing(pos,at)-to)))-max(0,near-flat(at,mind.pos))/20
+    const walk=flat(at,pos),score=(s.material==='steel'?.15:0)-walk/25*(1+.6*max(0,cos(bearing(pos,at)-to)))-max(0,near-flat(at,mind.pos))/20-.5*open(at)
     if(score>best){best=score;pick={cover:s.id,at}}
   }
   return pick

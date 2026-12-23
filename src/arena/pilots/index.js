@@ -19,8 +19,10 @@
 //     through shoots at a wall that breaks, to get at the target behind it
 //     smoke   lets one canister go             swap    takes the gun of a rack in reach
 //     reckless  fires a main gun even if it throws the mech on its back
+//     call    its line on the radio announces the guns that the book lists as `called`, so it may fire them
 // A book also has `side`, the side it mostly dodges to and goes round you (+1 is its own left), `likes`,
-// how much it wants each of the crane's guns, and `needs`, the parts its crew repairs first.
+// how much it wants each of the crane's guns, `needs`, the parts its crew repairs first, and `called`, the
+// guns so big that no plan fires them without a call.
 // Each function gets the survey `s` of the fight and the pilot `p` (survey() and seek() in autopilot.js).
 import {anyone} from './anyone.js'
 import {broadside} from './broadside.js'
