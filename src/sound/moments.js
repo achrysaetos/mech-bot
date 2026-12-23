@@ -5,6 +5,13 @@ import {voiceOf} from './bake.js'
 
 const {min,max,abs,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),between=(a,b)=>a+(b-a)*random()
 const SMALL=/^(smoke|interceptor|brick\d?)$/           // boxes on the armour, not limbs
+const DROP=9                                            // metres that a loose piece falls in the first second, as in arena/wreck.js
+const LAST={knee:'seize',hip:'seize',ankle:'seize',shoulder:'seize',elbow:'seize',motor:'seize',feed:'seize',thruster:'nozzle',cooling:'radiator',optics:'glass'}
+const KNOCK=.34                                          // seconds into its sound at which a jammed gun is struck
+// When a mech strikes its jammed gun, as shares of the time that it needs: where the `jam` motion in its handling.js hits.
+const knocks=(mech,weapon)=>{const hits=mech.handling?.guns?.[weapon]?.jam?.keys?.filter(k=>k.ease==='hit').map(k=>k.t);return hits?.length?hits:[.45,.7]}
+// What the player's own shots do far away is louder than it would be, small hits most of all. He listens for it.
+const dealt=(score,by,who,damage=0)=>score.own(by)&&!score.own(who)?clamp(13-damage/8,6,12):0
 export const HELD=.2                                    // pulses closer than this are one beam, in seconds
 
 export const MOMENTS={
@@ -15,7 +22,7 @@ export const MOMENTS={
     if(!exact)return
     a.charging.set(weapon,this.say(exact,this.chest(a.f),{when,rate:exact.slice(name.length)/windup,follow:()=>this.chest(a.f),gain:this.own(who)?2:0}))
     const me=this.mine
-    if(me&&me.f.id!==who&&spec?.damage>60&&a.f.input.target===me.f.id)this.tell('pit.threat',{when})
+    if(me&&me.f.id!==who&&spec?.damage>60&&a.f.input.target===me.f.id)this.warn('threat',when)
   },
   fire({who,weapon,at,time},{when,spec,last}){
     const a=this.actors[who],voice='gun.'+voiceOf(weapon),own=this.own(who)
@@ -40,12 +47,12 @@ export const MOMENTS={
   overheat({who},{when}){
     const a=this.actors[who]
     this.say('aid.open',this.chest(a.f),{when});this.excite(.08)
-    if(this.own(who))this.tell('pit.overheat',{when})
+    if(this.own(who))this.warn('overheat',when)
   },
   cooled({who},{when}){
     this.say(this.actors[who].id+'.cool',this.chest(this.actors[who].f),{when:when+.4})
     this.say('aid.shut',this.chest(this.actors[who].f),{when})
-    if(this.own(who))this.tell('pit.cooled',{when})
+    if(this.own(who))this.warn('cooled',when)
   },
   vent({who,open},{when}){this.say(open?'aid.open':'aid.shut',this.chest(this.actors[who].f),{when})},
 
@@ -61,9 +68,11 @@ export const MOMENTS={
     if(material==='steel'||material==='glass')this.say(damage<12?'hit.ping':'hit.hit',at,{when,gain:-2})
     else this.say(damage<16?'hit.dirt':'hit.rubble',at,{when,gain:clamp(3*log2(damage/(damage<16?5:40)),-6,4)})
   },
-  hit({who,by,weapon,struck,zone,damage,at,field},{when,spec}){
-    const e=this.actors[who],own=this.own(who),heat=field!==undefined||spec?.kind==='beam'
-    const [name,middle]=/shield/.test(struck||'')&&damage>8?['shield',40]:damage<7?['ping',3.5]:damage<21?['hit',13]:damage<56?['clang',34]:['crush',90]
+  // Plate rings, and a player can be calm. Open machinery does not ring any more.
+  hit({who,by,weapon,struck,zone,damage,at,field},{when,spec,bare}){
+    const e=this.actors[who],own=this.own(who),heat=field!==undefined||spec?.kind==='beam',{bolted,vital}=e.f.mech.zones[struck]??{}
+    const [name,middle]=bare?damage<7?['hurt.nick',3.5]:damage<30?['hurt.gut',14]:['hurt.maul',50]
+      :bolted&&damage>8?['hit.shield',40]:damage<7?['hit.ping',3.5]:damage<21?['hit.hit',13]:damage<56?['hit.clang',34]:['hit.crush',90]
     const gain=clamp(3*log2(damage/middle),-6,4),rate=between(.95,1.05)*(40/e.tons)**.15,burn=(gain,far)=>{
       // A beam that stays on strikes twelve times a second, and all of it is one long burn.
       if(this.clock-(e.seared??-9)<.22)return
@@ -72,24 +81,68 @@ export const MOMENTS={
     if(by===who||field!==undefined)burn(-8)
     else{
       if(heat)burn(gain,own)
-      this.say('hit.'+name,at,{when,rate,gain:heat?gain-7:gain,near:own})
+      this.say(name,at,{when,rate,gain:gain+dealt(this,by,who,damage)-(heat?7:0),near:own})
       this.excite(damage/900)
     }
     if(!own||damage<4)return
     this.tell('pit.jolt',{when,gain:clamp(6*log2(damage/60),-16,3),rate})
     const force=clamp((damage-25)/90,0,1)
     if(force>0){this.mixer.daze(.35+.6*force,1+1.6*force);if(force>.35)this.tell('pit.ears',{when,gain:-8+8*force})}
-    if(damage>12&&e.f.health<.5&&random()<.4)this.tell('pit.spark',{when:when+between(.05,.4)})
+    if(bare&&damage>12&&(vital||struck==='head'))this.tell('pit.spark',{when:when+.08})
   },
-  zone({who,zone,sheds,at},{when}){
+  zone({who,by,zone,sheds,at},{when}){
     const a=this.actors[who],vital=a.f.mech.zones[zone]?.vital
     if(vital)return
+    if(a.f.mech.zones[zone]?.bolted){MOMENTS.breach.call(this,{who,by,zone,at},{when});return}
     const small=SMALL.test(zone)
     this.say(sheds&&!small?'hit.tear':'hit.snap',at,{when,rate:small?1.35:(40/a.tons)**.2,gain:small?-7:0})
     if(small)return
     this.excite(.45);this.crowd('gasp',.35)
-    if(this.own(who))this.tell('pit.lost',{when:when+.25})
+    if(this.own(who))this.warn('lost',when+.25)
   },
+  // ---- Armour and machinery, see src/combat/wear.js ----
+  // A plate tears off. It falls as long as it has to, and lands on the side that the shot came from.
+  breach({who,by,zone,side,at,dir=[0,0,0]},{when}){
+    const {f}=this.actors[who],own=this.own(who),size=dealt(this,by,who,60)+clamp(3*log2((f.zones[zone].whole?.[side]??60)/60),-5,3),fall=Math.sqrt(max(0,at[1]-.5)/DROP)
+    this.say('hurt.breach',at,{when,gain:size+(own?2:0),near:own})
+    this.say('hurt.plate',[at[0]-4*dir[0],.3,at[2]-4*dir[2]],{when:when+fall,gain:size})
+    this.excite(.2)
+    if(own)this.tell('pit.jolt',{when,gain:-5})
+  },
+  // Worn is heard in what the piece does. Only what breaks makes a sound of its own.
+  fail({who,by,work,kind,stage},{when}){
+    const a=this.actors[who],{f}=a,own=this.own(who),dead=stage===3
+    if(stage<2||f.works[work].spec.weapons?.some(id=>f.weapons[id].jam))return
+    const name=!dead&&LAST[kind]==='seize'?'burst':LAST[kind]??kind
+    if(kind==='reactor')a.missed=this.clock+when
+    this.say('hurt.'+name,this.piece(f,work),{when:when+.05,gain:(dead?1:-3)+(own?4:dealt(this,by,who,60)),near:own,rate:between(.96,1.04)*(40/a.tons)**.2})
+    if(!own)return
+    this.tell('pit.jolt',{when:when+.05,gain:dead?-6:-11,rate:.8});this.warn(dead?'lost':'fault',when+.45)
+  },
+  // The gun sticks, the mech strikes it loose, and it runs home.
+  jam({who,weapon,seconds},{when}){
+    const {f,freeing}=this.actors[who],near=this.own(who),gain=near?4:0,follow=()=>this.breech(f,weapon),at=follow()
+    this.say('hurt.jam',at,{when,near,gain,follow})
+    freeing.set(weapon,knocks(f.mech,weapon).map(share=>this.say('hurt.knock',at,{when:when+share*seconds-KNOCK,near,gain,follow})))
+  },
+  cleared({who,weapon},{when}){
+    const {f,freeing}=this.actors[who],near=this.own(who)
+    if(f.alive&&!f.weapons[weapon].disabled)this.say('hurt.clear',this.breech(f,weapon),{when,near,gain:near?4:0})
+    else for(const v of freeing.get(weapon)??[])if(v)this.mixer.cut(v)
+    freeing.delete(weapon)
+  },
+  misfire({who,at},{when}){const near=this.own(who);this.say('hurt.dud',at,{when,near,gain:near?5:0})},
+  stutter({who},{when}){
+    const {f}=this.actors[who],near=this.own(who);this.actors[who].burning=this.clock
+    this.say('hurt.choke',this.piece(f,Object.keys(f.works).find(id=>f.works[id].spec.kind==='thruster')),{when,near,gain:near?3:0})
+    if(near)this.tell('pit.jolt',{when,gain:-12})
+  },
+  buckle({who,leg,power},{when}){
+    const a=this.actors[who],near=this.own(who)
+    this.say('hurt.buckle',this.piece(a.f,'knee.'+leg),{when,near,gain:clamp(6*log2(power)-3,-3,3)+(near?2:0),rate:(40/a.tons)**.2})
+    this.excite(.15);if(near)this.tell('pit.jolt',{when:when+.6,gain:-3})
+  },
+
   down({who,at},{when}){
     const a=this.actors[who],from=[at[0],at[1]+a.f.mech.height*.5,at[2]],last=.5+.02*a.f.mech.height
     // It only goes down on a knee. The rest comes with the finishing blow, see `scene`.
@@ -105,15 +158,18 @@ export const MOMENTS={
   },
 
   // ---- Machines ----
-  step({who,at},{when}){
-    const a=this.actors[who],{drive}=a.f,pace=clamp(drive.vel.length()/a.f.mech.chassis.walk,0,1.6)
-    this.say(a.id+'.step',at,{when,rate:between(.96,1.05),gain:-3+3*pace+(this.own(who)?1:0),near:this.own(who)})
+  // It puts a bad leg down softly and falls onto the good one: a limp is heard as light and heavy in turn.
+  step({who,leg,at},{when}){
+    const a=this.actors[who],{drive,strain:{lame}}=a.f,pace=clamp(drive.vel.length()/a.f.mech.chassis.walk,0,1.6),spared=lame[leg]-lame[leg==='L'?'R':'L']
+    this.say(a.id+'.step',at,{when,rate:between(.96,1.05)*(1-.08*max(0,-spared)),gain:-3+3*pace-(spared>0?7:4)*spared+(this.own(who)?1:0),near:this.own(who)})
+    this.strain(a,leg,{when,gain:2*pace-2})
     if(random()<.22)this.say(a.id+'.creak',this.chest(a.f),{when:when+between(.05,.3)})
   },
   jump({who,at},{when}){this.say(this.actors[who].id+'.jump',at,{when})},
   land({who,at},{when}){
     const own=this.own(who)
     this.say(this.actors[who].id+'.land',at,{when,near:own})
+    for(const leg of ['L','R'])this.strain(this.actors[who],leg,{when,gain:3})
     if(own)this.tell('pit.jolt',{when,gain:-6})
   },
   // A part of a falling mech meets the floor: the trunk with all its weight, an arm or a knee with less.

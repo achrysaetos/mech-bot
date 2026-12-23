@@ -6,16 +6,22 @@ import {MOMENTS, HELD} from './moments.js'
 import {characterOf} from './machines.js'
 import {louder} from './mixer.js'
 
-const {min,max,abs,hypot,sqrt,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
+const {min,max,abs,hypot,sqrt,sin,exp,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const between=(a,b)=>a+(b-a)*random()
 const FLYING=6,WHOOSH=16                                // loops for shots in the air, and how near one must pass to be heard
+const JOINTS=['knee','hip','ankle']
+const CATCH=1.4                                         // a worn drive groans when it breaks loose, at most once in so many seconds
+// The alarms of the cockpit share one loudspeaker: how urgent each is, and for how many seconds it speaks.
+const ALARMS={overheat:[3,1],threat:[3,.28],core:[2,.88],outside:[2,.46],lock:[2,.13],lost:[1,.64],fault:[1,.5],hot:[1,.32],cooled:[0,.39]}
+// How starved something that runs badly is right now, 0 to 1: about `hz` gulps a second, never at an even pace.
+const gulp=(t,hz)=>clamp(.45+1.5*sin(6.28*hz*t+1.9*sin(1.7*hz*t)),0,1)
 
 // Eight pellets that strike in the same tick are one blow.
 function merge(queue){
   const blows=new Map(),out=[]
   for(const q of queue){
     const {e}=q,key=e.type==='hit'&&e.field===undefined?[e.who,e.by,e.weapon,e.time].join():null,twin=key&&blows.get(key)
-    if(twin){twin.e.damage+=e.damage;continue}
+    if(twin){twin.e.damage+=e.damage;twin.bare||=q.bare;continue}
     const own={...q,e:{...e}}
     if(key)blows.set(key,own)
     out.push(own)
@@ -25,10 +31,10 @@ function merge(queue){
 
 export class Score{
   constructor(mixer,eye,place){this.mixer=mixer;this.eye=eye;this.place=place;this.actors=[];this.queue=[];this.flying=new Map();this.beds=new Map();this.quiet()}
-  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,staged:false,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map(),levels:new Map()})}
+  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,staged:false,lockAt:0,coreAt:0,outAt:0,tuned:0,said:{until:0},shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
-    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),venting:false,hot:false}))
+    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
     this.count=Math.ceil(match.clock)+1
   }
   stop(){
@@ -40,11 +46,13 @@ export class Score{
   // The fighter that the person sits in, or null.
   get mine(){const {player}=this.match;return player>=0&&this.eye.watch===player?this.actors[player]:null}
   // Events come in before the picture moves on. They are played together with it, each at its own moment.
-  // `last` and `spec` have to be read now, because the fight goes on.
+  // `last`, `spec` and `bare` have to be read now, because the fight goes on.
   event(e){
     // In a hit, `who` is the one that was struck. The gun belongs to the other.
     const w=e.weapon&&this.actors[e.type==='hit'?e.by:e.who]?.f.weapons[e.weapon]
-    this.queue.push({e,spec:w?.spec,last:e.type==='fire'&&!!w&&w.left<=0})
+    // Whether a shot met plate or went into open machinery.
+    const zone=e.type==='hit'&&this.actors[e.who].f.zones[e.struck]
+    this.queue.push({e,spec:w?.spec,last:e.type==='fire'&&!!w&&w.left<=0,bare:!!zone?.plate&&!(zone.plate[e.side]>0)})
   }
   update(world,match,dt){
     const {mixer,eye}=this,{battle}=match,pace=max(.05,eye.pace??1)
@@ -54,7 +62,7 @@ export class Score{
     // The veil of walls between a sound and the ear is looked up a few times a second.
     if((this.tuned-=dt)<=0){this.tuned=.12;this.shade.clear()}
     // A sound that fails is not worth a fight that stops.
-    for(const {e,spec,last} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
+    for(const {e,spec,last,bare} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,bare,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
     this.from=battle.time
     for(const a of this.actors)this.body(a,world,dt)
     this.shots(battle,pace);this.arena(match,dt);this.cockpit(match,dt)
@@ -74,10 +82,26 @@ export class Score{
   say(name,at,o={}){return this.mixer.play(name,{at,...o,behind:at?this.behind(at,o.key):0})}
   // Something heard from inside the cockpit, only when the person sits in one.
   tell(name,o){if(this.mine)this.mixer.play(name,o)}
+  // An alarm. A more urgent one cuts in, any other has to wait until the loudspeaker is free. Returns whether it spoke.
+  warn(name,when=0){
+    const [rank,seconds]=ALARMS[name],{said,clock}=this,busy=clock<said.until
+    if(!this.mine||busy&&rank<=said.rank)return false
+    if(busy)this.mixer.cut(said.voice)
+    this.said={rank,until:clock+when+seconds,voice:this.mixer.play('pit.'+name,{when})}
+    return true
+  }
   // Whether this duel ends with a finishing blow. Then nobody breaks apart before it.
   get filmed(){return this.actors.some(a=>a.f.drive.spared)}
   own(who){return this.mine?.f.id===who}
   chest(f){const p=f.drive.pos;return [p.x,f.drive.altitude+f.mech.height*.55,p.z]}
+  // Where a piece of machinery is now, and the breech of a gun.
+  piece(f,id){const w=f.works[id];return w?f.drive.locate(w.spec.joint,w.spec.at).toArray():this.chest(f)}
+  breech(f,weapon){return this.piece(f,Object.keys(f.works).find(id=>{const {kind,weapons}=f.works[id].spec;return kind==='feed'&&weapons.includes(weapon)}))}
+  // Weight comes on a leg. The worst of its joints speaks, louder the further it is gone.
+  strain(a,leg,{when=0,gain=0}={}){
+    const {k}=a.f.strain,[kind,gone]=JOINTS.map(j=>[j,k[j+'.'+leg]??0]).sort((x,y)=>y[1]-x[1])[0],own=this.own(a.f.id)
+    if(gone>.08)this.say('hurt.'+(gone>.97?'post':kind),this.piece(a.f,kind+'.'+leg),{when:when+.03,rate:between(.95,1.05)*(40/a.tons)**.2,gain:.7*louder(gone)+gain+(own?3:0),near:own})
+  }
   // What the stands think of it: 0 to 1.
   excite(by){this.thrill=min(1.3,this.thrill+by)}
 
@@ -101,13 +125,18 @@ export class Score{
       else a.turns.set(name,q.clone())
     }
     a.work+=(min(1,spin/14)-a.work)*(1-Math.exp(-dt*14))
-    const speed=drive.vel.length()/f.mech.chassis.walk,jet=f.alive?drive.jet:0
+    const speed=drive.vel.length()/f.mech.chassis.walk,jet=f.alive?drive.jet:0,{k,lame}=f.strain
+    // What a worn reactor and worn thrusters burn comes in gulps. A reactor that has just failed nearly stands.
+    const starved=(k.reactor??0)*gulp(this.clock,2.3),choked=clamp(2.2*(1-f.strain.boost),0,1)*gulp(this.clock,3.1),miss=.55*exp(-(((this.clock-a.missed-.42)/.22)**2))
     run('servo',id+'.servo',f.alive?louder(a.work)+(own?2:0):-60,.72+.5*a.work)
-    run('engine',id+'.engine',f.alive?-5+4*min(1,speed)+3*jet+3*min(1,f.heat/100)+(own?3:0):-60,.94+.12*min(1.4,speed)+.22*jet)
-    run('thrust',id+'.thrust',jet>.02?louder(jet)+(own?1:0):-60,.82+.26*jet)
-    run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(max(clamp((drive.push.length()-1)/5,0,1.4),drive.reactions?.dragging?.4:0)):-60,.8+.05*drive.push.length())
+    run('engine',id+'.engine',f.alive?-5+4*min(1,speed)+3*jet+3*min(1,f.heat/100)+(own?3:0)-7*starved-8*miss:-60,(.94+.12*min(1.4,speed)+.22*jet)*(1-.16*starved-miss),{time:.03})
+    run('thrust',id+'.thrust',jet>.02?louder(jet)+(own?1:0)-15*choked:-60,(.82+.26*jet)*(1-.22*choked),{time:.025})
+    run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(max(clamp((drive.push.length()-1)/5,0,1.4),drive.reactions?.dragging?.9*max(lame.L,lame.R):0)):-60,.8+.05*drive.push.length())
     const open=f.alive&&(f.overheated||f.venting)
     run('steam','aid.steam',open?-1:-60,1)
+    this.arms(a,run)
+    // Nothing takes the heat away from a dead radiator, so the metal around it stretches and ticks.
+    if(!open&&f.alive&&k.cooling>.35&&f.heat>45&&this.clock>a.ticked){a.ticked=this.clock+between(1.8,2.6);this.say(id+'.cool',this.piece(f,'cooling'),{gain:8*k.cooling*f.heat/100+(own?4:0),near:own})}
     if(jet>.25&&a.jet<=.25&&this.clock-a.burning>.35)this.say(id+'.ignite',at,{near:own})
     if(jet<.2&&a.jet>=.2){this.say(id+'.cut',at,{near:own});a.burning=this.clock}
     a.jet=jet
@@ -122,6 +151,24 @@ export class Score{
     if(own)for(const w of a.armed)if(!f.weapons[w]||f.weapons[w].disabled)a.armed.delete(w)
       else if(f.weapons[w].phase==='ready'&&!f.weapons[w].clock){a.armed.delete(w);this.tell('pit.ready')}
   }
+  // Turrets and arms. A worn drive grates for as long as it turns, and lets go with a groan when it was stuck.
+  arms(a,run){
+    const {f}=a,{offsets}=f.drive,own=this.own(f.id)
+    let most=0,at
+    for(const name in f.strain.servo){
+      const o=offsets[name],{slow}=f.strain.servo[name],gone=clamp(1.4*(1-slow),0,1)
+      if(!o||!f.alive||gone<.08)continue
+      const turns=gone*min(1,1.5*hypot(o.vy||0,o.vp||0)/(o.joint.aim.rate*slow)),since=a.stuck.get(name)
+      if(turns>most){most=turns;at=name}
+      if(o.stuck){if(since===undefined)a.stuck.set(name,this.clock)}
+      else if(since!==undefined){
+        a.stuck.delete(name)
+        if(gone>.35&&this.clock-since>.12&&this.clock>a.caught){a.caught=this.clock+CATCH;this.say('hurt.loose',this.joint(f,name),{gain:louder(gone)+(own?3:0),near:own,rate:(40/a.tons)**.2})}
+      }
+    }
+    run('grate','hurt.grate',most>.02?louder(most)+(own?3:0):-60,(.8+.35*most)*(40/a.tons)**.2,at&&{at:this.joint(f,at)})
+  }
+  joint(f,name){return f.drive.locate(name,f.mech.joints[name].at).toArray()}
 
   // ---- Shots in the air ----
   shots(battle,pace){
@@ -205,14 +252,14 @@ export class Score{
   cockpit(match,dt){
     const me=this.mine
     if(!me||!me.f.alive||['ready','break','over'].includes(match.phase))return
-    const {f}=me,{battle}=match,{clock}=this,tell=name=>this.tell(name)
+    const {f}=me,{battle}=match,{clock}=this
     let near=Infinity
     for(const s of battle.shots)if(s.target===f.id&&!s.back)near=min(near,s.at.distanceTo(f.centre))
-    if(near<Infinity&&clock>this.lockAt){tell('pit.lock');this.lockAt=clock+clamp(near/110,.13,.7)}
+    if(near<Infinity&&clock>this.lockAt&&this.warn('lock'))this.lockAt=clock+clamp(near/110,.13,.7)
     const hot=f.heat>78&&!f.overheated
-    if(hot&&!me.hot)tell('pit.hot')
+    if(hot&&!me.hot)this.warn('hot')
     me.hot=f.heat>(me.hot?68:78)
-    if(f.health<.25&&clock>this.coreAt){tell('pit.core');this.coreAt=clock+1.1+3*f.health}
-    if(match.phase==='overtime'&&hypot(f.drive.pos.x,f.drive.pos.z)>match.ring&&clock>this.outAt){tell('pit.outside');this.outAt=clock+.9}
+    if(f.health<.25&&clock>this.coreAt&&this.warn('core'))this.coreAt=clock+1.1+3*f.health
+    if(match.phase==='overtime'&&hypot(f.drive.pos.x,f.drive.pos.z)>match.ring&&clock>this.outAt&&this.warn('outside'))this.outAt=clock+.9
   }
 }
