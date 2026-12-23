@@ -45,7 +45,7 @@ export function heli({steel,root}){
       vec3 c=hazed(vec3(.02)+(skyColor*.5+keyColor*.12)*.12,where);gl_FragColor=vec4(c,smear*.62);}`})
   const disc=new T.Mesh(new T.PlaneGeometry(16.5,16.5).rotateX(-PI/2),blade);disc.position.y=3.75;disc.renderOrder=6;ship.add(disc)
   const tail=new T.Mesh(new T.PlaneGeometry(2.9,2.9).rotateY(PI/2),blade);tail.position.set(.34,3.1,-11);tail.renderOrder=6;ship.add(tail)
-  const light={at:[0,0,0],to:[0,0,0],color:[.86,.94,1],power:0,angle:.075,shaft:true}
+  const light={at:[0,0,0],to:[0,0,0],color:[.86,.94,1],power:0,angle:.055,shaft:true}
   const s={a:PI*1.12,v:0,want:PI*.86,wait:9,high:54,rise:0,lean:0,leanV:0,nose:0,roll:0,aim:[0,0,0],aimV:[0,0,0]},at=new T.Vector3(),to=new T.Vector3(),q=new T.Quaternion(),Z=new T.Vector3(0,0,1)
   let seed=31,clock=0
   const random=()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296

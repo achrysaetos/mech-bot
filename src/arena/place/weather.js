@@ -10,8 +10,8 @@ const toward=(bearing,high)=>[Math.sin(bearing*D)*Math.cos(high*D),Math.sin(high
 // key: the light that casts shadows. `floods` is how bright each of the six masts burns, `beams` how much of it shows.
 export const MOODS=[
   {name:'dusk',key:{dir:toward(184,16.6),color:[1,.66,.39],power:4.2,size:.0095},
-    sky:{zenith:[.07,.1,.16],horizon:[.36,.31,.27],ground:[.05,.045,.04],power:1,clouds:.7},
-    haze:{color:[.068,.07,.077],density:.0028,floor:26,sun:.18,high:.00025},exposure:.95,adapt:.3,floods:0,tone:[1,.93,.82],
+    sky:{zenith:[.062,.11,.2],horizon:[.36,.31,.27],ground:[.05,.045,.04],power:1,clouds:.62},
+    haze:{color:[.068,.07,.077],density:.0022,floor:26,sun:.16,high:.00018},exposure:.95,adapt:.3,floods:0,tone:[1,.93,.82],
     weather:{wet:.42,rain:0,wind:[2.5,4.5],gust:.35,heat:0},spill:[.02,.02,.02],phones:.03},
   {name:'storm',key:{dir:toward(203,52),color:[.7,.86,1],power:.55,size:.09},
     sky:{zenith:[.035,.05,.066],horizon:[.1,.135,.16],ground:[.012,.016,.019],power:1,clouds:.97},
@@ -123,7 +123,7 @@ function falling(software){
       vec3 l=skyColor*3.4+.03+keyColor*(.25+2.*pow(max(dot(look/far,keyDir),0.),6.)),d;
       for(int i=0;i<floodCount;i++)l+=floodLight(i,mid,d)*(.35+3.*pow(max(dot(look/far,d),0.),5.));
       for(int i=0;i<poolCount;i++)l+=poolLight(i,mid,d)*.5;
-      float a1=(sheet?.36:.5)*pow(thin,.75)*smoothstep(2.,5.,far)*(sheet?smoothstep(14.,26.,far)*(1.-smoothstep(48.,60.,far)):1.-smoothstep(11.,15.,far))*step(0.,p.y);
+      float a1=(sheet?.3:.36)*pow(thin,.75)*smoothstep(2.,5.,far)*(sheet?smoothstep(14.,26.,far)*(1.-smoothstep(48.,60.,far)):1.-smoothstep(11.,15.,far))*step(0.,p.y);
       c=vec4(l*1.25,a1*clearness(mid));across=position.x;where=e.xyz;
     }`,fragmentShader:'varying vec4 c;varying float across;varying vec3 where;\n'+worldGLSL+`
     void main(){float a=c.a*(1.-across*across*.7)*soften(-where.z,.4);gl_FragColor=vec4(c.rgb*a,a);}`})

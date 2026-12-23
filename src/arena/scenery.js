@@ -29,7 +29,8 @@ export function scenery(ground,{software=false}={}){
     past:{value:maps.past},lay:{value:maps.lay},span:{value:ground_.SPAN},unit:{value:1}}
   const steel=steelMaterial(u),o=new T.Object3D()
   // What never moves casts its shadow into the map that is drawn once.
-  const solid=(mesh,{still=true,shadow=true,into=root}={})=>{mesh.userData.still=still;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh);return mesh}
+  // `melts` lets it dissolve where it stands between the eye and the mech of whoever plays.
+  const solid=(mesh,{still=true,shadow=true,into=root}={})=>{mesh.userData.still=still;mesh.userData.melts=mesh.material===steel;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh);return mesh}
   const one=(geometry,at=[0,0,0],yaw=0,more)=>{const m=new T.Mesh(geometry,steel);m.position.set(...at);m.rotation.y=yaw;return solid(m,more)}
   // One mesh for each run of neighbours around the ring, so that what lies behind the camera is skipped.
   const around=(geometry,slots,run=4,more)=>{
@@ -134,7 +135,7 @@ export function scenery(ground,{software=false}={}){
     // The reactor glows through the seams of its dome. In the last round it has sunk, and the iris over it lights the middle.
     warmth+=((stage===2?1:0)-warmth)*min(1,world*.6);if(forced)warmth=stage===2?1:0
     ember.set(warmth);glow.position.y=4-7*warmth;glow.distance=42+26*warmth
-    glow.intensity=(700+4600*warmth)*(1+.12*sin(u.time.value*5.1)+.08*sin(u.time.value*11.7))
+    glow.intensity=(700+1500*warmth)*(1+.12*sin(u.time.value*5.1)+.08*sin(u.time.value*11.7))
     // The noise of the stands swells quickly and dies away slowly.
     thrill=max(0,thrill-dt*.16*(1+thrill));mood=min(1.15,(phase==='ready'?.34:phase==='over'?.95:closing?.62:.3)+thrill*.75);place.crowd.mood=mood
     people.update(world,mood);people.uniforms.phones.value=above.mood.phones;people.uniforms.rainy.value=weather.wet>.3&&weather.rain>.1?1:people.uniforms.rainy.value*(weather.rain>.05?1:.999)
@@ -145,7 +146,7 @@ export function scenery(ground,{software=false}={}){
     let n=0;watch.set(0,0,0)
     for(const f of battle.fighters)if(f.alive){watch.add(f.drive.pos);n++}
     if(n)watch.divideScalar(n);watch.y+=6
-    ship.update(world,{target:watch,wind:weather.wind,power:above.mood.floods*1.8})
+    ship.update(world,{target:watch,wind:weather.wind,power:above.mood.floods*5})
     if(ship.light.power>0)light.floods.push(ship.light)
     by.heli.at[0]=ship.ship.position.x;by.heli.at[1]=ship.ship.position.y;by.heli.at[2]=ship.ship.position.z
     by.crane0.level=cars.list[0].level;by.crane1.level=cars.list[1].level;by.rain.level=weather.rain;by.flag.level=min(1,Math.hypot(...weather.wind)/16)
