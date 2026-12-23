@@ -49,7 +49,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // behind the loading screen.
   async function announce(key,text){
     if(made.has(key))return
-    made.add(key)
+    made.add(key);performance.mark('load '+text)
     if(running){classList.remove('ready');panel.show(false);sign.textContent=text}
     await new Promise(ok=>setTimeout(ok,30))
   }
@@ -88,7 +88,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     eye.enable(true);hands.enable(true);panel.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
     for(const {wake} of cast)wake.flames.visible=true
-    paint();classList.add('ready')
+    paint();classList.add('ready');performance.mark('load ready')
   }
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){

@@ -15,6 +15,12 @@ export function bench({mode,r,pipeline,canvas}){
     const info=gl.getExtension('WEBGL_debug_renderer_info')
     return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
   }
+  // How long each step of loading took, from the marks that viewer.js and arena.js leave.
+  function loading(){
+    const marks=performance.getEntriesByType('mark').filter(m=>m.name.startsWith('load '))
+    const end=marks.findIndex(m=>m.name==='load ready')
+    return marks.slice(0,end+1).map((m,i,all)=>[m.name.slice(5),Math.round((all[i+1]?.startTime??m.startTime)-m.startTime)]).concat([['page to ready',Math.round(marks[end]?.startTime??0)]])
+  }
   // Milliseconds for one picture of the present moment.
   function cost(times=6){
     mode.paint();finish()
@@ -57,6 +63,6 @@ export function bench({mode,r,pipeline,canvas}){
       move:{mean:round(moves.reduce((a,b)=>a+b,0)/moves.length),worst:round(Math.max(...moves))},
       curve:ms.map(n=>round(n,1))}
   }
-  return {card,cost,steps,skip,begin,fight,finish,r,gl,pipeline,canvas,
+  return {card,loading,cost,steps,skip,begin,fight,finish,r,gl,pipeline,canvas,
     size:()=>[canvas.width,canvas.height]}
 }

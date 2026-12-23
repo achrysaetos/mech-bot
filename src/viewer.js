@@ -23,6 +23,7 @@ function frames({min,max}){
 }
 const v=a=>new T.Vector3().fromArray(a)
 async function boot(){
+  performance.mark('load Starting')
   if(wanted&&wanted!==mech.id)throw Error('There is no mech '+wanted+'. Known: '+mechs.map(m=>m.id).join(', '))
   const r=new T.WebGLRenderer({canvas,alpha:true,premultipliedAlpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
   r.setClearColor(0,0)
@@ -37,8 +38,9 @@ async function boot(){
   canvas.setAttribute('aria-label',mech.name+'. Drag to orbit, scroll to zoom. Press the question mark key for controls.')
   // Building the geometry blocks for about a second. Let the loading screen appear first.
   await new Promise(ok=>setTimeout(ok,30))
+  performance.mark('load Building the inspection model')
   const view=new MechView(mech,{detail:'full'}),shots=mech.shots||frames(view.stats)
-  scene.add(view.root)
+  scene.add(view.root);performance.mark('load Setting up the light')
   const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
   pipeline.adopt(view);pipeline.stage(view)
   // The pilot or the arena, while one of them has the screen. Null in the inspector.
