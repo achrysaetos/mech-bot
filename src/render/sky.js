@@ -58,7 +58,7 @@ void main(){
     sky+=sun*disc*smoothstep(.99994,.99997,c)*60.*(1.-thick);
   }
   sky=mix(sky,ground,smoothstep(0.,-.06,up));
-  sky=mix(sky,hazeLight(d),(1.-exp(-hazeShape.x*hazeShape.y*2.2/max(up+.02,.02)-hazeShape.z*900.))*smoothstep(-1.,0.,up)*step(0.,hazeShape.x-1e-7));
+  sky=mix(sky,hazeLight(d),(1.-exp(-hazeShape.x*hazeShape.y/max(up,.012)*exp(-max(up,0.)*340./hazeShape.y)-hazeShape.z*700.))*smoothstep(-1.,0.,up)*step(0.,hazeShape.x-1e-7));
   gl_FragColor=vec4(sky,1.);
 }`}))
   mesh.name='sky';mesh.frustumCulled=false;mesh.renderOrder=1e4

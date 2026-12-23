@@ -96,7 +96,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){
     const world=dt*eye.pace
-    lapse+=world;drawn+=dt
+    lapse+=world
+    drawn+=dt
     spare=Math.min(.1,spare+world)
     while(spare>=TIMESTEP){
       spare-=TIMESTEP

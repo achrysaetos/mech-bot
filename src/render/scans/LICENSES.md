@@ -25,3 +25,9 @@ Every picture here is made from material that its author has released under [CC0
 | `grate` | drawn here, with the steel of `steel` |
 | `clad` | box_profile_metal_sheet (Poly Haven), CorrugatedSteel005 (ambientCG) |
 | `hose` | drawn here, with the rubber of `rubber` |
+
+## Marks
+`marks` is drawn by `tools/scans/marks.js`. It holds pictures of letters and no font. The letters come from fonts that may be used for this without a condition:
+
+- [Big Shoulders Stencil](https://fonts.google.com/specimen/Big+Shoulders+Stencil), [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed), [Saira Stencil One](https://fonts.google.com/specimen/Saira+Stencil+One), [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono): SIL Open Font License 1.1
+- [Permanent Marker](https://fonts.google.com/specimen/Permanent+Marker): Apache License 2.0

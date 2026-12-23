@@ -33,6 +33,7 @@ const frame=shot=>{
 }
 try{
  await open(page,'?test&mech='+id+(gun?'&gun='+gun:'')+'&seed='+(process.env.SEED||7007),'inspectModel')
+ await page.waitForSelector('body[data-scans]')
  console.log(await page.evaluate(()=>{let g=document.querySelector('canvas').getContext('webgl2');return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}))
  mkdirSync(process.env.DIR||'checks',{recursive:true})
  for(let item of rest.length?rest:['main:final']){

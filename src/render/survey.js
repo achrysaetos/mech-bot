@@ -1,7 +1,7 @@
 // Goes through the scene before each picture and finds out what is in it: which pass draws an object,
 // what casts a shadow, where a solid was in the last picture, and which lamps burn.
 import {DataTexture, FloatType, Matrix4, NearestFilter, RGBAFormat, Skeleton, Vector3} from 'three'
-import {AIR, DECAL, NEARBY, SOLID, STILL, WARP} from './layers.js'
+import {AIR, DECAL, MIST, NEARBY, SOLID, STILL, WARP} from './layers.js'
 import {lit} from './lit.js'
 
 const JUMP=6                                    // a part that moves further than this in one picture has jumped
@@ -12,7 +12,7 @@ export class Survey{
     this.glow=glow;this.prepass=prepass;this.known=new WeakSet();this.still=[];this.skins=[];this.solids=[]
   }
   run(scene){
-    this.still.length=this.skins.length=this.solids.length=0;this.warps=false
+    this.still.length=this.skins.length=this.solids.length=0;this.warps=this.mists=false
     this.visit(scene)
   }
   visit(o){
@@ -30,6 +30,7 @@ export class Survey{
     if(!this.known.has(o))this.meet(o)
     const {mask}=o.layers
     if(mask===bit(WARP))this.warps=true
+    if(mask===bit(MIST))this.mists=true
     if(!(mask&bit(SOLID)))return
     const still=!!o.userData.still
     o.layers.mask=mask&~(bit(NEARBY)|bit(STILL))|(o.castShadow?bit(NEARBY)|(still?bit(STILL):0):0)
