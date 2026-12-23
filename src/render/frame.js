@@ -25,7 +25,7 @@ export class Frame{
     this.r=r;this.scene=scene;this.place=place
     // pixels: the most that the smoothed picture gets. The last step enlarges it to the canvas. scale: share of its width
     // that solids are drawn at. detail: 0 leaves out what only close views show.
-    this.quality={pixels:2.2e6,scale:.67,taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.4,shadowSize:2048,shadeTaps:10,motionBlur:true,bloomLevels:6,detail:1}
+    this.quality={pixels:2.2e6,scale:.67,taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.4,shadowSize:2048,shadeTaps:10,motionBlur:true,bloomLevels:6,smoke:14,detail:1}
     this.lights=new Lights();this.shadows=new Shadows(r,scene);this.prepass=new Prepass();this.occlusion=new Occlusion()
     this.haze=new Haze();this.mist=new Mist();this.resolve=new Resolve();this.probe=new Probe(r);this.sky=sky();this.sky.visible=false;scene.add(this.sky)
     this.toView=new Matrix3();this.eyeTurn=new Matrix3()
