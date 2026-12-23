@@ -3,13 +3,11 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {air} from '../render/layers.js'
-import {tint} from './tint.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
 const {clamp}=T.MathUtils,TAU=PI*2
-export {tint}
 const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
