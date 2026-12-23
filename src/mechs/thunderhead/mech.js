@@ -19,6 +19,7 @@ const box=[5.08,5.72,.34],ball=[-.86,7.925,1.962]
 
 import autocannon from './autocannon.js'
 import {pointing} from '../../arsenal/carry.js'
+import {manner, gait} from './manner.js'
 // The plate sits on the outer side of the right forearm, three quarters of the way to the hand.
 function hold(a,b){
   const at=a.map((n,i)=>(n+(b[i]-n)*.72)*(i?1:-1)),out=[-a[0],a[1],a[2]],end=[-b[0],b[1],b[2]]
@@ -72,7 +73,8 @@ export default biped({
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
   zones:{core:{hp:480,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
-  chassis:{walk:3.8,boost:12.5,mass:1.5},
+  manner,
+  chassis:{gait,walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
   signals:{brace:(s,d)=>d.cues.brace??0,bite:(s,d)=>d.cues.bite??0},
