@@ -32,6 +32,9 @@ const deck=place(frameOf({at:frame.shoulder,turn:[0,0,-DECK.tilt]}),DECK.at)
 const wait=(d,id)=>d.cues['reload.'+id]??(d.cues['recoil.'+id]?.34-.34*d.cues['recoil.'+id]:null)
 const slide=t=>t===null||t>=.34?0:t<.025?sin(t/.025*PI/2):(1+cos((t-.025)/.315*PI))/2
 const ramming=t=>t===null?0:smoothstep(t,.61,.66)
+// Where the shell is on its line, 1 is one shell's length ahead of the tray, and how far it is below the tray:
+// it slides back out of the drum and comes up onto the tray, long before the tray swings.
+const travel=t=>t===null?1:t<.4?1-smoothstep(t,.1,.25):ramming(t),sunk=t=>t===null?.7:.7*(1-smoothstep(t,.22,.34))
 const gunframe=s=>frameOf({at:trunnion(s),turn:[-RISE,0,0],mirror:s<0})
 // The hinges of the radiator slats, in model coordinates.
 const along0=direct(gunframe(1),[0,0,1]),run=signals=>Object.fromEntries(['y','z'].map((k,i)=>[k,Object.fromEntries(signals.map(n=>[n,RAM*along0[i+1]]))]))
@@ -63,7 +66,7 @@ export default biped({
   // A smoke rack or an interceptor stands on each shoulder, and bricks go on the cheeks and the lower glacis.
   support:{carry:['bricks','interceptor'],...Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}])),
     bricks:BRICKS.map(b=>({joint:'chest',at:place(frameOf(b),b.on),turn:b.turn}))},
-  coupling:ring,handling,gun:{...autocannon,slot:'secondary',aim:{rate:2.6},jolt:.03},
+  coupling:ring,handling,gun:{...autocannon,slot:'secondary',aim:{rate:2.6}},
   joints:{
     ...both((side,s)=>({
       ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.4,.6],yaw:[-.08,.08],rate:1.1}},
@@ -115,9 +118,9 @@ export default biped({
     return {
       ['slide.'+side]:at(slide),
       ['strike.'+side]:at(t=>t===null?0:ramming(t)*(1-smoothstep(t,.67,.72))),
-      ['round.'+side]:at(ramming),
+      ['round.'+side]:at(travel),
       // The shell goes with the tray until it is rammed. Then it stays in line with the tube.
-      ['lift.'+side]:at((t,s)=>t!==null&&t>=.66?1:s['load.'+id]||0)
+      ['lift.'+side]:at((t,s)=>t!==null&&t>=.66?1:(s['load.'+id]||0)-sunk(t))
     }
   }),
   shots:{

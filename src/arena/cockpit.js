@@ -3,7 +3,7 @@
 // The crosshair with heat and reloads is in glass.js.
 import {look, el, key, ticks} from '../ui/look.js'
 import {figure, clockOf} from './card.js'
-import {triggers, zoneName} from './readout.js'
+import {triggers, zoneName, unarmed, landing} from './readout.js'
 
 const {ceil,max,min,round}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const SAY=3.4,GAP=.35          // seconds that a line stays, and until the next one
@@ -62,8 +62,8 @@ const css=`
 .dk-rival{right:max(26px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 92px);display:grid;justify-items:end;gap:8px;text-align:right}
 .dk-rival .dk-facts{justify-items:end;gap:2px;font-size:calc(15px*max(1,var(--u)))}
 .dk-guns{right:max(26px,env(safe-area-inset-right));bottom:var(--y);display:grid;gap:calc(13px*var(--u));justify-items:end;text-align:right;white-space:nowrap}
-/* The sound button stands below while nobody plays, and in a pause. */
-:is(#arenaDash:not(.dk-play),.ar-halted #arenaDash) .dk-guns{bottom:calc(var(--y) + 34px)}
+/* The sound button stands below whenever style.js shows it: while nobody plays, and in a pause. */
+#arenaHud:not(.ar-playing:not(.ar-halted)) .dk-guns{bottom:calc(var(--y) + 34px)}
 .dk-gun{display:grid;grid-template-columns:1fr auto;gap:1px 12px;align-items:center;width:max-content}
 .dk-gun .key{grid-area:1/2/3/3;margin:0;width:2.7em;height:2.1em}
 .dk-gun .t20{font-size:calc(20px*max(1,var(--u)))}
@@ -78,6 +78,7 @@ const css=`
 .dk-gun:is([data-state=lost],[data-state=empty]) .dk-load{visibility:hidden}
 .dk-gun small b{font-weight:500}.dk-gun small .warn{color:var(--you)}
 .dk-ask{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);text-align:center;white-space:nowrap;display:grid;justify-items:center;gap:6px;font-size:22px;padding:7px 16px;background:var(--shade)}
+.dk-ask p{margin:0}
 .dk-ask .key{border-color:var(--you);color:var(--you)}
 .dk-steps{display:flex;gap:4px}
 .dk-steps i{width:58px;height:4px;background:linear-gradient(var(--you),var(--you)) no-repeat left/calc(var(--v,0)*100%) 100%,var(--ink3)}
@@ -117,6 +118,7 @@ const flag=(node,name,on)=>{on=!!on;if(node.classList.contains(name)!==on)node.c
 const show=(node,on)=>{if(node.hidden===!!on)node.hidden=!on}
 const level=(node,v)=>{v=round(v*200)/200;if(node.level!==v)node.style.setProperty('--v',node.level=v)}
 const secs=n=>max(.1,n).toFixed(1)+' s'
+const rounds=n=>n+(n===1?' shot':' shots'),lower=name=>name[0].toLowerCase()+name.slice(1)
 
 // A mech seen from the front. A zone fills with red as it breaks and is only an outline once it is gone.
 function body(f){
@@ -168,7 +170,7 @@ export function cockpit({follow}){
   const time=el('div.t54'),round_=el('div.t13.caps'),left=el('div.t13.dim')
   const top=el('div.dk-top',{},sides[0].node,el('div.dk-clock',{},round_,time,left),sides[1].node)
   const mine=el('div.dk-own.dk-me'),other=el('div.dk-rival.dk-foe'),arms=el('div.dk-guns')
-  const word=el('span'),steps=el('div.dk-steps',{},...Object.keys(STEPS).map(()=>el('i'))),ask=el('div.dk-ask',{hidden:true},word,steps)
+  const out=el('p.foe'),word=el('span'),steps=el('div.dk-steps',{},...Object.keys(STEPS).map(()=>el('i'))),ask=el('div.dk-ask',{hidden:true},out,word,steps)
   const line=el('div.dk-lines.gone',{role:'status'})
   const node=el('div.ui',{id:'arenaDash'},top,mine,other,arms,ask,line)
 
@@ -206,7 +208,7 @@ export function cockpit({follow}){
       if(g.node.dataset.state!==t.state)g.node.dataset.state=t.state
       put(g.state,t.state==='load'?secs(t.wait):t.state==='hot'&&you.venting?'Vents open':WORDS[t.state])
       put(g.cost,gone||!w.spec.heat?'':w.spec.heat+' heat')
-      put(g.shots,gone||t.shots===null||t.shots===undefined?'':t.shots+(t.shots===1?' shot':' shots'))
+      put(g.shots,gone||t.shots===null||t.shots===undefined?'':rounds(t.shots))
       put(g.warn,!gone&&t.throws?'Kicks you over':'')
       level(g.load,t.ready)
     })
@@ -217,6 +219,8 @@ export function cockpit({follow}){
     if(open)return [OPEN[open.why]+(open.left>.05?' '+secs(open.left):''),true]
     if(f.stun>0)return ['Stunned '+secs(f.stun),true]
     if(f.swap&&f.swap.phase!=='wake')return ['Changing guns',true]
+    const bare=unarmed(match,f)
+    if(bare)return ['No weapon'+(bare.own?'':' '+secs(bare.left)),true]
     return [f!==you&&f.braceState?.phase==='set'&&f.mech.brace.start==='hold'?f.braceState.name:'',false]
   }
   function hold(){
@@ -228,15 +232,19 @@ export function cockpit({follow}){
     put(left,mode!=='duel'?fighters.filter(f=>f.alive).length+' of '+fighters.length+' left':phase==='break'?`Round ${n} next`:c===Infinity?'Until one is down':'')
   }
   function prompt(){
-    const {swap}=you??{},offer=keys&&!swap?match.battle.offer?.(you):null
-    show(ask,offer||swap&&keys);show(steps,swap)
+    const {swap}=you??{},live=match.phase==='fight'||match.phase==='overtime',offer=keys&&live&&!swap?match.battle.offer?.(you):null,bare=keys&&unarmed(match,you)
+    show(ask,offer||swap&&keys||bare);show(steps,swap);show(out,bare);show(word,offer||swap)
+    if(bare){
+      const {own,rack,left}=bare
+      put(out,'No weapon left. '+(own?`Your gun lands in ${ceil(landing(own))} s`:rack&&!offer?`Take the ${lower(rack.gun.name)}: ${ceil(left)} s`:`Out in ${ceil(left)} s`))
+    }
     if(swap){
       put(word,STEPS[swap.phase]);word.offer=null
       Object.keys(STEPS).forEach((phase,i,all)=>level(steps.children[i],i<all.indexOf(swap.phase)?1:phase===swap.phase&&swap.time?1-swap.left/swap.time:0))
     }else if(offer&&word.offer!==offer.gun){
       const {name,shots}=offer.gun
       word.offer=offer.gun;word.seen=null
-      word.replaceChildren(key('E'),`Take the ${name[0].toLowerCase()+name.slice(1)}`+(shots===null?'':`, ${shots} shots`))
+      word.replaceChildren(key('E'),`Take the ${lower(name)}`+(shots===null?'':', '+rounds(shots)))
     }
   }
   // One line at a time: the rival on the radio, or your crew on what broke.
