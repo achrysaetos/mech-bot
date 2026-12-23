@@ -2,6 +2,7 @@
 //   shot    every round
 //   after   once the last round of a pull has gone, and before the next pull
 //   charge  from the trigger to the shot
+// Any other name is a moment of that gun alone, such as `falls` for the bombs of the mortar. moments.js plays it.
 // `db` is how loud next to a 38 point rifle at 0. Interface: README.md
 import {works, cannon, rail, bolt, launch, tube, climb} from './parts.js'
 import {kestrel} from './guns/kestrel.js'
@@ -10,9 +11,10 @@ import {longreach} from './guns/longreach.js'
 import {broadside} from './guns/broadside.js'
 import {stiletto} from './guns/stiletto.js'
 import {crane} from './guns/crane.js'
+import {shoulders} from './guns/shoulders.js'
 
 const {min,max,sqrt}=Math
-export const GUNS={...kestrel,...thunderhead,...longreach,...broadside,...stiletto,...crane}
+export const GUNS={...kestrel,...thunderhead,...longreach,...broadside,...stiletto,...crane,...shoulders}
 
 // ---- Guns nobody has written a recipe for ----
 // The blueprint says enough: kind, damage, rate of fire and speed.
