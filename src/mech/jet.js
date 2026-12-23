@@ -28,7 +28,7 @@ void main(){
   gl_Position=projectionMatrix*p;
 }`
 const flame=worldGLSL+head+`
-uniform highp sampler3D gas;uniform float heat;
+uniform highp sampler3D gas;uniform float heat,foul;
 void main(){
   vec3 d=normalize(at-eye);
   const int STEPS=14;
@@ -41,14 +41,16 @@ void main(){
     float u=p.y/run,far1=p.y/radius;
     // Torn by the air around, the more the further it is from the nozzle.
     vec4 n=textureLod(gas,vec3(p.xz/radius*.17,(p.y-flow)*.045+beat*.37),0.),m=textureLod(gas,vec3(p.xz/radius*.42+n.gb*.12,(p.y-flow*1.15)*.11),0.);
-    float loose=smoothstep(.05,.9,u),r=length(p.xz+(vec2(n.r+m.b,n.g+m.g)-1.)*radius*1.15*loose);
+    float loose=smoothstep(.05-.5*foul,.9-.45*foul,u),r=length(p.xz+(vec2(n.r+m.b,n.g+m.g)-1.)*radius*1.15*loose);
     float q=r/(radius*mix(.86,1.12,smoothstep(0.,.12,u))*(1.-.5*u*u));
     float gone=u+(n.b-.5)*.55*loose,body=smoothstep(1.,.15,q)*smoothstep(1.,.35,gone);
     // Where the gas leaves faster than sound, it bunches up into a row of bright cones.
-    float cell=fract(far1/2.3-.08)-.5,cone=smoothstep(.62,.1,abs(cell)*1.5+q*.72)*exp(-far1*.16)*smoothstep(1.,.5,u)*smoothstep(.1,.8,far1);
+    float cell=fract(far1/2.3-.08)-.5,cone=smoothstep(.62,.1,abs(cell)*1.5+q*.72)*exp(-far1*.16)*smoothstep(1.,.5,u)*smoothstep(.1,.8,far1)*(1.-foul);
     float core=exp(-q*q*6.)*smoothstep(.75,.05,gone);
     vec3 light=mix(vec3(.3,.32,.8),vec3(1.7,.42,.05),smoothstep(.02,.3,u+.12*(1.-q)))*body*(.2+1.1*m.r);
     light+=vec3(3.4,1.3,.26)*core*(.5+.8*m.b)*smoothstep(-.4,.9,far1)+vec3(7.,3.9,1.7)*cone+vec3(1.6,.8,.35)*exp(-far1*1.4)*smoothstep(1.,.4,q);
+    // One that gets too little air burns dark red, in rags.
+    light=mix(light,vec3(2.1,.46,.05)*body*pow(m.r,1.5)*2.4+vec3(1.8,.55,.08)*core*m.b,foul);
     sum+=light;
   }
   gl_FragColor=vec4(sum*each/radius*heat*(.86+.14*sin(clock*61.+beat*17.))*clearness((modelMatrix*vec4(at,1.)).xyz),0.);
@@ -58,14 +60,14 @@ const tube=new T.CylinderGeometry(1,1,1,20,1).translate(0,.5,0)
 export class Jet{
   constructor(radius,length,beat){
     this.length=length
-    this.uniforms={radius:{value:radius},run:{value:length},heat:{value:0},beat:{value:beat}}
+    this.uniforms={radius:{value:radius},run:{value:length},heat:{value:0},foul:{value:0},beat:{value:beat}}
     this.group=air(new T.Mesh(tube.clone(),new T.ShaderMaterial({vertexShader,fragmentShader:flame,transparent:true,depthWrite:false,
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,uniforms:{...world,...this.uniforms,gas:{value:gas()}}})))
     this.group.renderOrder=4;this.group.frustumCulled=false
   }
-  // How hard it pushes, from 0 to 1.
-  burn(push,time){
-    this.uniforms.heat.value=Math.min(1,push*1.25)
+  // How hard it pushes, and how badly it burns, from 0 to 1.
+  burn(push,time,foul=0){
+    this.uniforms.heat.value=Math.min(1,push*1.25);this.uniforms.foul.value=foul
     this.uniforms.run.value=this.length*(.12+push*(.95+.05*Math.sin(time*53)))
   }
 }
