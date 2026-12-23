@@ -8,8 +8,8 @@ const JUMP=6                                    // a part that moves further tha
 const {update}=Skeleton.prototype,at=new Vector3()
 const bit=n=>1<<n
 export class Survey{
-  constructor({glow,prepass}){
-    this.glow=glow;this.prepass=prepass;this.known=new WeakSet();this.still=[];this.skins=[];this.solids=[]
+  constructor({glow,beam,prepass}){
+    this.glow=glow;this.beam=beam;this.prepass=prepass;this.known=new WeakSet();this.still=[];this.skins=[];this.solids=[]
   }
   run(scene){
     this.still.length=this.skins.length=this.solids.length=0;this.warps=this.mists=this.veils=false
@@ -18,6 +18,7 @@ export class Survey{
   visit(o){
     if(!o.visible)return
     if(o.isLight)this.lamp(o)
+    else if(o.isBeam)this.beam(o)
     else if(o.material)this.sort(o)
     for(const c of o.children)this.visit(c)
   }

@@ -166,7 +166,7 @@ class Corner{
   // The pose of the mech and of whatever hangs from a hook, after the body has put every part in its place.
   pose(match,fx,dt){
     const {view,stand,work:w,stage}=this
-    view.apply(stand);this.body.dim(this.lit)
+    view.apply(stand);this.body.dim(this.lit);this.body.trail(stand)
     if(!w)return
     const T=match.crew?.progress(match.crew.corners[this.who])*BREAK.work||0
     w.hooks=[]

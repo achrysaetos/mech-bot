@@ -32,9 +32,9 @@ void main(){
   // Floodlights. The ray is cut with each cone first, and the few steps are taken only inside it, closer
   // together where the lamp is near.
   if(shafts>0.)for(int k=0;k<${FLOODS};k++){
-    if(k>=floodCount)break;
+    if(k>=beamCount)break;
     vec4 lamp=floodAt[k],beam=floodDir[k];
-    if(lamp.w<.5)continue;
+    if(lamp.w<0.)continue;
     vec3 away=eyeAt-lamp.xyz;
     float ra=dot(ray,beam.xyz),ca=dot(away,beam.xyz),cr=dot(away,ray),cc=dot(away,away),w=beam.w*beam.w;
     float a=ra*ra-w,b=ra*ca-w*cr,disc=b*b-a*(ca*ca-w*cc);
@@ -44,11 +44,11 @@ void main(){
     else if(ca+ra*(from+to)*.5<=0.)continue;
     from=max(from,0.);to=min(to,end);
     if(to<=from)continue;
-    float h=sqrt(max(cc-cr*cr,1.)),low=atan((from+cr)/h),high=atan((to+cr)/h),part=(high-low)/4.;
+    float h=sqrt(max(cc-cr*cr,.1)),low=atan((from+cr)/h),high=atan((to+cr)/h),part=(high-low)/4.;
     float light=0.,before=thrown(low);
     for(int i=0;i<4;i++){
       float t=h*tan(low+(float(i)+jump)*part)-cr,after=thrown(low+(float(i)+1.)*part);
-      vec3 p=eyeAt+ray*t,d=lamp.xyz-p;d*=inversesqrt(max(dot(d,d),1.));
+      vec3 p=eyeAt+ray*t,d=lamp.xyz-p;d*=inversesqrt(max(dot(d,d),.01));
       light+=smoothstep(beam.w,mix(beam.w,1.,.5),-dot(d,beam.xyz))*(after-before)*thick(p.y)*clearness(p);
       before=after;
     }
