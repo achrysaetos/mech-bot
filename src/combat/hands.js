@@ -10,11 +10,13 @@ import {Vector3, MathUtils} from 'three'
 import {Drive, TIMESTEP, turned, wrap} from '../mech/drive.js'
 import {frameOf, place, direct} from '../mech/blueprint.js'
 import {first} from './shapes.js'
+import {crane} from '../arsenal/index.js'
 
 export const SWAP={drop:.3,reach:.7,lock:.5,wake:1}
 const NEXT={drop:'reach',reach:'lock',lock:'wake'}
 const REACH=7           // metres from the rack. A mech wider than 2.9 m gets as much more
 const SLIP=2            // metres that a mech can be shoved further away before it loses the gun
+const STILL=2           // metres a second. A faster mech slides on with its old gun in the hand
 const SIDE=[-2,-.7]     // where the rack stands during a swap, in radians from straight ahead. The right side is negative
 const OPEN=2            // damage to an arm with open claws
 const TOSS=.7           // seconds between the last shot and throwing the gun away
@@ -51,8 +53,9 @@ export const hands=battle=>{
   battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,hp:spec.hp*battle.toughness,max:spec.hp*battle.toughness})
   // Longreach's overcharge leaves the barrel of its rifle. Such a weapon of the mech works only with that gun in the hand.
   const riders=f=>Object.values(f.weapons).flatMap(w=>{
-    const {hand,zones}=f.mech,id=!hand.guns[w.id]&&Object.keys(hand.guns).find(g=>zones[g].weapons.includes(w.id))
-    return id?[[w,id]]:[]
+    const {hand,mounts,zones}=f.mech,part=!hand.guns[w.id]&&w.spec.mounts?.length&&mounts[w.spec.mounts[0]].part
+    const gun=part&&Object.keys(hand.guns).find(id=>zones[id]?.parts.includes(part))
+    return gun?[[w,gun]]:[]
   })
   // Put a gun, or nothing, into the hand. Every other gun that this mech could carry is hidden.
   const hold=(f,gun)=>{
@@ -92,7 +95,7 @@ export const hands=battle=>{
     if(!f.hand||f.hand.gun||f.zones[arm(f)].lost)return false
     const gun=battle.recall(f)
     if(!gun)return false
-    for(const r of battle.racks)if(r.gun===gun)r.gun=null
+    for(const r of battle.racks)for(const place of ['gun','spare'])if(r[place]===gun)r[place]=null
     hold(f,gun)
     return true
   }
@@ -127,24 +130,30 @@ export const hands=battle=>{
     end(f)
   }
   const cut=f=>{say(f,'cut');end(f)}
+  // Its crew looks after a mech's own gun that would be lost in a rack.
+  const keep=gun=>{if(gun&&!crane[gun.id])battle.store.push(gun)}
   const advance=(f,dt)=>{
     const s=f.swap,rack=rackOf(f),{pos,yaw}=f.drive
     if(s.phase!=='wake'){
       const far=rack&&Math.hypot(rack.at[0]-pos.x,rack.at[1]-pos.z)
-      if(!rack?.gun||rack.phase!=='ready'||f.stun>0||f.zones[arm(f)].lost||far>Math.max(s.far,REACH)+SLIP){cut(f);return}
+      // The kick of its own guns does not spoil a swap, a stun by somebody else does.
+      if(!rack?.gun||rack.phase!=='ready'||f.stun>f.recoil.left+.02||f.zones[arm(f)].lost||far>Math.max(s.far,REACH)+SLIP){cut(f);return}
       aim(f)
       // A mech that has dug in cannot turn, so it faces the right way first.
       if(Math.abs(wrap(s.yaw-yaw))<.12)f.askBrace?.(.1)
     }
     s.left=Math.max(0,s.left-dt)
     if(s.left>1e-6)return
+    if(s.phase==='drop'&&Math.hypot(f.drive.vel.x,f.drive.vel.z)>STILL)return
     // The body has to face the right way before the claws can close.
     if(s.phase==='reach'&&Math.abs(wrap(s.yaw-yaw))>.12&&s.late<4){s.late+=dt;return}
     if(s.phase==='drop'){
       const old=release(f)
+      // From here on only a shove counts, not the way that it still slides.
+      s.far=Math.max(s.far,Math.hypot(rack.at[0]-pos.x,rack.at[1]-pos.z))
       // Nobody lays an empty gun into a rack.
       if(old?.shots===0)battle.emit('discard',{who:f.id,weapon:old.id,at:round(plate(f).at)})
-      else if(old)rack.spare=old
+      else if(old){keep(rack.spare);rack.spare=old}
     }
     if(s.phase==='lock'){hold(f,rack.gun);rack.gun=null;rack.taker=null;delete f.drive.point[f.mech.hand.mounts[f.mech.hand.home]]}
     if(s.phase==='wake'){s.left=0;say(f,'ready');f.swap=null;return}
@@ -182,7 +191,7 @@ export const hands=battle=>{
     input(input,f){
       const s=f.swap
       if(!s)return input
-      const planted=s.phase==='reach'||s.phase==='lock'
+      const planted=s.phase!=='wake'
       // Spades in the floor would hold it. It lets go, turns and digs in again.
       const turning=(s.phase==='drop'||s.phase==='reach')&&Math.abs(wrap(s.yaw-f.drive.yaw))>=.12
       return {...input,boost:false,jump:false,...turning&&{brace:false},...s.phase!=='wake'&&{steer:clamp(wrap(s.yaw-f.drive.yaw)*5,-1,1)},...planted&&{forward:0,side:0}}
