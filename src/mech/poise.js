@@ -6,8 +6,8 @@
 //   knee     beaten to one knee. `hand`, `guard` and `press` say what the arms do, see rise.js
 //   rise     up from the ground. `style` is the way: knee, fists or kip. `wait` is the least it lies there
 //   sink     the first half of a death by `kneel`. `both` knees, and `rest` if it stays there for good
-//   death    how it goes when nothing throws it: a style of fall.js, how much more `ahead` or `aside`
-//            it goes than the last shot pushed
+//   death    how it goes when nothing throws it: a style of fall.js, how much further `ahead` or `aside`
+//            to its left it goes than the last shot pushed
 //   hurt     how far it hunches when it is nearly beaten
 const COMMON={
   tempo:1,
@@ -25,8 +25,8 @@ const OWN={
   kestrel:{
     knee:{guard:'L',hold:.4},
     rise:{guard:'L',prop:'R',hold:.35},
-    sink:{hand:'down',hold:.9},
-    death:{ahead:.5,aside:1.4}
+    sink:{down:'R',hand:'R',guard:'L',hold:.9},
+    death:{ahead:.3,aside:2.5}
   },
   // A gun carriage: every step is a stomp, nothing about it is quick, and the first try fails.
   thunderhead:{
@@ -43,7 +43,7 @@ const OWN={
     stagger:{pace:1.08,lift:.9,dip:.8,sway:1.4,arms:.45},
     knee:{down:'L',hand:'up',hold:.45,long:1.35},
     rise:{prop:'R',down:'L',hold:.4},
-    death:{style:'crumple',ahead:.8}
+    death:{style:'crumple',ahead:2.6}
   },
   // A brawler: wide and low, catches itself on its fists, gets up like an ape, and dies sitting up.
   broadside:{

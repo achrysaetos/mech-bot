@@ -211,9 +211,9 @@ Every hit pushes: a share of its damage in kN·s, by the kind of shot, in [balan
 | Push over what it can take | What happens |
 | --- | --- |
 | under 1 | The body rocks where it was hit |
-| from 1 | One to three catch steps. It keeps firing, badly aimed, but cannot choose where it goes |
-| from 1.9, or a leg shot through | Down on one knee for about 2.5 seconds. It cannot fire |
-| from 3.6, or from 2.9 at speed | Flat on the ground, then up again in the manner of the mech, 4 to 8 seconds in all |
+| from 1 | One to three catch steps. It keeps firing, badly aimed, but cannot choose where it goes. Hit in the air, it stumbles when it lands |
+| from 1.75, or a leg shot through | Down on one knee for about 2.5 seconds. It cannot fire |
+| from 3.6, from 2.9 at speed, or from 2.2 in the air | Flat on the ground, then up again in the manner of the mech, 4 to 8 seconds in all |
 
 A mech that was down stands firmer for a while: 11 seconds after a knee, 26 after lying on the ground. `drive.staggered` and `drive.fallen` hold the seconds left, and `fighter.open` reports both. How it looks is the `reactions` layer in [../mech/reactions.js](../mech/reactions.js), and what differs from mech to mech is in [../mech/poise.js](../mech/poise.js).
 

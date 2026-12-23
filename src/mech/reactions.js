@@ -9,6 +9,7 @@ import {Fall} from './fall.js'
 import {getUp} from './rise.js'
 import {stagger, drop} from './stumble.js'
 import {poiseOf} from './poise.js'
+import {Spring} from './spring.js'
 
 const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion()
 const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)}
@@ -31,11 +32,14 @@ export const reactions=drive=>BODY.every(n=>drive.rig.has(n))?new Reactions(driv
 export class Reactions{
   constructor(drive){
     this.drive=drive;this.poise=poiseOf(drive.mech)
-    this.reel=new Reel(drive,this.poise.reel);this.gone=new Set();this.told=[];this.spot=vector();this.back=new Quaternion()
+    this.reel=new Reel(drive,this.poise.reel);this.gone=new Set();this.told=[];this.spot=vector();
+    // What a limp does to the body: how far it is on the bad leg, to the left and to the right.
+    this.bad=SIDES.map(()=>new Spring({hz:1.9/drive.tempo,damp:.5}))
     this.reset()
   }
   reset(){
-    Object.assign(this,{act:null,asked:null,dead:false,lost:{L:0,R:0},worn:0,wear:0,sag:0})
+    Object.assign(this,{act:null,asked:null,dead:false,lost:{L:0,R:0},worn:0,wear:0})
+    for(const b of this.bad)b.reset()
     this.reel.reset();this.gone.clear();this.shape?.outline(this.gone);this.told.length=0
     Object.assign(this.drive,{staggered:0,fallen:0,loose:false,reactions:this})
     this.drive.stagger=ask=>{this.ask({kind:'stagger',...ask})};this.drive.topple=ask=>{this.ask({kind:'topple',...ask})}
@@ -83,7 +87,7 @@ export class Reactions{
     if(act?.kind==='fall'){this.fall.final=true;this.fall.lie=0;act.quiet=false;return}
     const style=drive.altitude>.3||power>=2.6?'thrown':act&&act.kind!=='stagger'||this.lost.L||this.lost.R?'crumple':speed>9||power>=1.7?'slam':death.style
     // One that sinks by itself goes forward more often than not, wherever the last shot came from.
-    const ahead=turned(vector(0,0,1),drive.yaw),own=style===death.style?1:0,left=turned(vector(1,0,0),drive.yaw),aside=own*death.aside*((x*left.x+z*left.z||twist)<0?-1:1)
+    const ahead=turned(vector(0,0,1),drive.yaw),own=style===death.style?1:0,left=turned(vector(1,0,0),drive.yaw),aside=own*death.aside
     this.ask({kind:'topple',x:x+ahead.x*own*death.ahead+left.x*aside,z:z+ahead.z*own*death.ahead+left.z*aside,power:max(1.6,power),twist,style})
   }
   // Where the joints are now, for a motion that starts here.
@@ -97,7 +101,7 @@ export class Reactions{
     // A shove that is still running carries it on its feet instead of sliding it.
     const slide=vector(drive.push.x,0,drive.push.z).divideScalar(drive.skid??9),far=min(5,max(slide.length(),(.6+.9*max(0,power-1))*size)),slip=vector(drive.vel.x,0,drive.vel.z)
     const common={at:drive.pos.clone().setY(0),yaw:drive.yaw,x,z,far,power,tempo,twist:ask.twist??0}
-    const down=!!ask.down||power>=1.9
+    const down=!!ask.down||power>=1.75
     if(ask.kind==='topple'&&ask.style==='kneel')return this.play('sink',drop(this.figure,this.pose0(),this.stand,{...common,...poise.sink,stay:true}),{slip,rest:poise.sink.rest,next:()=>this.tumble({...ask,style:'kneel'})})
     if(ask.kind==='topple')return this.tumble(ask)
     if(this.act?.kind==='fall')return
@@ -127,6 +131,8 @@ export class Reactions{
   step(dt){
     const {drive,reel}=this
     reel.step(dt)
+    this.wear+=(this.worn-this.wear)*(1-exp(-dt*1.2))
+    SIDES.forEach((s,i)=>this.bad[i].step((drive.lame[s]||0)*smooth(((drive.walker?.leg(s).load??.5)-.3)/.6)*min(1,drive.move*1.6),dt))
     if(this.asked){const a=this.asked;this.asked=null;this.begin(a)}
     const {act}=this
     if(!act)return
@@ -214,11 +220,20 @@ export class Reactions{
   }
   // Near its end it hangs over, breathes hard and leans to where an arm is gone.
   hurt(rig,w){
-    const worn=smooth((this.worn-.45)/.5)*this.poise.hurt*w*(this.dead?0:1),{drive}=this
+    const worn=smooth((this.wear-.45)/.5)*this.poise.hurt*w*(this.dead?0:1),{drive}=this,size=drive.mech.height/13.5
     if(worn>.001){
-      const heave=rig.noise(41,.35/this.tempo),size=drive.mech.height/13.5
+      const heave=rig.noise(41,.35/this.tempo)
       rig.move('base',0,-.22*size*worn+.03*size*heave*worn,0)
       rig.turn('chest',(.13+.02*heave)*worn,0,0);rig.turn('neck',(.1+.03*rig.noise(42,.5))*worn,0,.05*rig.noise(43,.23)*worn)
+    }
+    // It falls onto a bad leg, and heaves itself over the good one.
+    const [l,r]=this.bad.map(b=>b.at),sum=l+r,lean=l-r
+    if(Math.abs(sum)>.001){
+      rig.move('base',0,-.62*size*sum*w,0);rig.turn('base',.1*sum*w,0,-.13*lean*w)
+      rig.turn('chest',.09*sum*w,.05*lean*w,.05*lean*w);rig.turn('neck',-.12*sum*w,0,.07*lean*w)
+      // What the arms carry stays off the floor.
+      for(const s of SIDES){rig.turn('shoulder.'+s,-.34*sum*w,0,(s==='L'?1:-1)*.1*sum*w);rig.turn('elbow.'+s,-.3*sum*w,0,0)}
+      rig.floor()
     }
     const tilt=(this.gone.has('armL')?-1:0)+(this.gone.has('armR')?1:0)
     if(tilt){rig.turn('chest',0,0,-.07*tilt*w);rig.turn('neck',0,0,.05*tilt*w)}

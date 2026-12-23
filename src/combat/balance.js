@@ -13,11 +13,12 @@ const WORN=.5          // times worse on top, just before it breaks
 const GRIT=[4,1.35]    // seconds after a stumble in which it takes more, and how much more
 const TOUGH=[11,1.9]   // the same after it was on a knee
 const FLOORED=26       // and after it lay on the ground, in seconds
-const DOWN=1.9,FLAT=3.6    // shares of what it can take that put it on a knee, and on the ground
+const DOWN=1.75,FLAT=3.6 // shares of what it can take that put it on a knee, and on the ground
+const AIR=2.2          // the share that knocks it out of the air. After less it stumbles when it lands
 const STRIDE=9,RUSH=2.9 // faster than this many m/s, a smaller share is enough to throw it flat
 
 export const balance=battle=>{
-  for(const f of battle.fighters){f.balance={load:0,x:0,z:0,spin:0,grit:0,tough:0};f.drive.world=battle}
+  for(const f of battle.fighters){f.balance={load:0,x:0,z:0,spin:0,grit:0,tough:0,owed:null};f.drive.world=battle}
   const joint=(f,zone,at)=>{
     let best='chest',near=Infinity
     for(const v of f.mech.hit){
@@ -58,7 +59,7 @@ export const balance=battle=>{
       const arm=at.clone().sub(drive.pos);b.spin+=max(-1,min(1,(arm.z*dir.x-arm.x*dir.z)/2.5))*power
       return amount
     },
-    after(){
+    after(dt){
       for(const e of battle.events)if(e.type==='zone'||e.type==='down')battle.fighters[e.who].drive.hear(e)
       for(const f of battle.fighters){
         const {drive,balance:b}=f,{reactions}=drive
@@ -72,9 +73,15 @@ export const balance=battle=>{
           // A leg that is shot through gives way at once.
           const leg=battle.events.find(e=>e.type==='zone'&&e.who===f.id&&/^leg/.test(e.zone))
           if(leg)power=max(power,DOWN+.1)
-          if(power>=1&&(power>=DOWN||!drive.staggered)&&(drive.altitude<=.05||power>=DOWN)){
+          const air=drive.altitude>.3
+          if(air&&!b.tough&&power>=1&&power<AIR&&power>(b.owed?.power??0))b.owed={...way,power:min(power,DOWN+.1),left:1.4}
+          if(b.owed&&(b.owed.left-=dt)<=0)b.owed=null
+          if(b.owed&&!air){
+            drive.stagger(b.owed)
+            b.owed=null;b.load=b.x=b.z=b.spin=0;b.grit=GRIT[0]
+          }else if(power>=(air?AIR:1)&&(power>=DOWN||!drive.staggered)){
             // Flat on the ground is rare: a huge blow, or a heavy one at speed.
-            const flat=!b.tough&&(power>=FLAT||drive.altitude>.3||speed>STRIDE&&power>=RUSH)
+            const flat=!b.tough&&(power>=FLAT||air||speed>STRIDE&&power>=RUSH)
             if(b.tough)power=min(power,leg?DOWN+.1:1.7)
             drive.stagger({...way,power,twist:max(-.5,min(.5,b.spin*.45)),flat,down:leg?leg.zone.slice(-1):undefined})
             b.load=b.x=b.z=b.spin=0;b.grit=GRIT[0]
