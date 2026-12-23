@@ -3,6 +3,7 @@
 // tall piece gives way on one side, all of it topples towards that side and stays there as low cover.
 // The outer wall and the floor never break. Contract for the other parts: src/arena/cover/README.md
 import {Vector3, Quaternion} from 'three'
+import {turned} from '../mech/drive.js'
 import {cast, solid} from './shapes.js'
 
 const {abs,cos,sin,min,max,round,floor,sqrt,hypot,PI}=Math,UP=new Vector3(0,1,0)
@@ -25,7 +26,7 @@ const FALL=20            // m/s²
 const TALL=1.5           // a part topples in one piece when it is this many times higher than its foot is deep
 const HANG=.3            // seconds that loose blocks still hang on their steel before they fall
 const STUMP=2.4          // metres. Lower remains are trampled
-const RAM={from:8,force:.16,wait:.5,high:.9}
+const RAM={from:8,force:.16,wait:.5,high:.9,press:11}   // metres per second. `press`: what thrusters are worth against a wall that already stopped the mech
 const TOWER={damage:80,parts:3,stun:1.4,shove:4},SLAB={damage:18,most:70,reach:1}
 const RISE=6             // seconds for new cover to come up and old cover to go down
 
@@ -409,7 +410,7 @@ export const cover=battle=>{
 
   // Mechs that run into cover.
   function bump(f){
-    const {pos,altitude}=f.drive,r=f.mech.chassis.radius,was=speed.get(f)
+    const {pos,altitude}=f.drive,r=f.mech.chassis.radius
     if(!f.alive)return
     for(const s of [...battle.solids]){
       const {piece}=s
@@ -427,9 +428,15 @@ export const cover=battle=>{
         }
       })
       if(s.height<=STUMP&&piece.left<1){hurt(piece,cells(r+.8).map(m=>[m,Infinity]),{by:f.id,dir:piece.turn([-a/(gap||1),0,-b/(gap||1)]),cause:'trample'});continue}
-      if(!was||gap<1e-6||(rammed.get(f)??-9)>battle.time-RAM.wait)continue
-      const out=piece.turn([a/gap,0,b/gap]),into=-(was.x*out[0]+was.z*out[2])
-      if(into<RAM.from)continue
+      if(!speed.has(f)||gap<1e-6||(rammed.get(f)??-9)>battle.time-RAM.wait)continue
+      const out=piece.turn([a/gap,0,b/gap]),onto=v=>-(v.x*out[0]+v.z*out[2])
+      let was=speed.get(f),into=onto(was)
+      if(into<RAM.from){
+        // Stopped by the wall with the thrusters still lit: it leans in and shoves, again and again.
+        const {forward=0,side=0,boost}=f.input,go=turned(new Vector3(side,0,forward||(side?0:1)),f.drive.yaw).normalize().multiplyScalar(RAM.press)
+        if(!boost||f.drive.boost<.6||onto(go)<RAM.from)continue
+        was=go;into=onto(go)
+      }
       rammed.set(f,battle.time)
       const power=RAM.force*f.mech.chassis.mass*into*into,high=altitude+f.mech.height*RAM.high
       // The blow spends itself layer by layer. Where it gets all the way through, the mech keeps the speed that is left.

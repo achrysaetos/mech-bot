@@ -3,15 +3,15 @@
 // a tower on its way down or on the floor, or a slab that has lost its hold.
 import * as T from 'three'
 import {KINDS} from '../../combat/cover.js'
-import {Lattice, build, dice, hash, noise, sheet, unwrap} from './shape.js'
-import {SLOTS, coverMaterial, toGeometry, writeBlocks} from './material.js'
+import {Lattice, Soup, dice, draft, hash, noise, sheet, unwrap} from './shape.js'
+import {SLOTS, coverMaterial, pour, room, toGeometry, writeBlocks} from './material.js'
 import {PUFF} from '../gas.js'
 import {CHUNK, FLAKE, SHEET, WIRE, Rubble} from './rubble.js'
 import {BURN, DENT, STAR, Dents} from './dents.js'
 import {silo} from './silo.js'
 import {BLAST, CRUSH, DUST, POCK, SCRAPE, coverMark, coverSheet, floorMark, floorSheet, flushScars, tiles} from './scars.js'
 
-const {abs,atan2,cos,sin,tan,exp,floor,hypot,max,min,round,sqrt,sign,PI,random}=Math,G=20
+const {abs,atan2,cos,sin,tan,exp,ceil,floor,hypot,max,min,round,sqrt,sign,PI,random}=Math,G=20
 const clamp=T.MathUtils.clamp,smooth=T.MathUtils.smoothstep,between=(a,b)=>a+(b-a)*random()
 // The shape changes in steps. In between only the cracks grow, which costs next to nothing.
 const STEPS=[.62,.42,.22],step=h=>h<=0?0:h>STEPS[0]?1:h>STEPS[1]?.52:h>STEPS[2]?.32:.14
@@ -28,8 +28,10 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
   const pieces=ground.pieces.filter(p=>KINDS[p.kind]),tile=tiles(pieces.map(p=>({id:p.id,span:sheet(p.size)})))
   // Towers and walls carry a number. It follows their place in the plan.
   const number=new Map(pieces.map((p,i)=>[p.id,p.kind==='pylon'?1+pieces.filter((o,k)=>o.kind==='pylon'&&k<i).length%9:11+i])),lattices=new Map()
-  const bodies=new Set(),slots=[],queue=new Set(),pending=[]
-  let match=null,battle=null,cast=[],age=0,stale=0,terrain=-1,clock=0
+  const bodies=new Set(),slots=[],queue=new Set(),pending=[],soup=new Soup(36000),spares=[],NONE=Object.assign(new T.BufferGeometry(),{most:0})
+  const warming=[]
+  let job=null                                    // the shape that is being worked on
+  let match=null,battle=null,cast=[],age=0,stale=0,terrain=-1,clock=0,grown=false,wait=0
   // The silos stand for the whole match. They use the last slot, whose blocks are always whole.
   ground.pieces.filter(p=>p.kind==='silo').forEach(({at:[x,z],...size},i)=>{
     const mesh=new T.Mesh(toGeometry(silo(size,i+1),{size:[2*size.r,size.height,2*size.r],grid:[1,1,1]},SLOTS-1,null),material)
@@ -42,7 +44,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     // `shape` is the piece as it was built: its size, grid and place. `cells(n)` is what is left of block n, 1 to 0.
     constructor(shape,cells,kind='piece'){
       const {id}=shape
-      Object.assign(this,{shape,cells,kind,id,tile:tile.get(id)??null,slot:slots.pop()??0,key:'',mesh:new T.Mesh(new T.BufferGeometry(),material),
+      Object.assign(this,{shape,cells,kind,id,tile:tile.get(id)??null,slot:slots.pop()??0,key:'',mesh:new T.Mesh(NONE,material),
         shown:new Float32Array(shape.hp.length).fill(1),easing:true,jolt:{x:0,z:0,vx:0,vz:0,y:0,vy:0},lean:{x:0,z:0},flicker:0,bits:null,piece:null,lift:1})
       if(!lattices.has(id))lattices.set(id,new Lattice({...shape,number:number.get(id)??0}))
       this.lat=lattices.get(id)
@@ -58,16 +60,29 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       this.easing=true
       if(key!==this.key){this.key=key;queue.add(this)}
     }
-    draw(){
-      const {shape,lat,mesh,slot,bits}=this
+    // Work on the new shape until this moment, in milliseconds. True once it is there.
+    draw(until=Infinity){
+      const {shape,lat,mesh,bits}=this
       // The lattice is shared by the bodies that were one piece once, so it is filled again each time.
-      const {soup}=build(shape,n=>step(this.cells(n)),lat)
+      if(job?.body!==this)job={body:this,key:this.key,steps:draft(shape,n=>step(this.cells(n)),lat,soup)}
+      while(!job.steps.next().done)if(performance.now()>until)return false
+      const {key}=job;job=null
       if(bits)settle(soup,shape,bits)
-      mesh.geometry.dispose();mesh.geometry=toGeometry(soup,shape,slot,this.tile)
-      const [W,H,D]=shape.size
-      mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,H/2,0),hypot(W,H,D)/2+2)
-      mesh.visible=true;queue.delete(this);stale=1.2
+      this.hold(soup.count);pour(mesh.geometry,soup,shape,this.slot,this.tile)
+      const [W,H,D]=shape.size;mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,H/2,0),hypot(W,H,D)/2+2)
+      if(key===this.key)queue.delete(this)                   // else it was hit again meanwhile
+      mesh.visible=true;stale=1.2
       this.write()
+      return true
+    }
+    // Room for that many corners: what it has, else the smallest spare that is big enough.
+    hold(n){
+      const {mesh}=this,fits=g=>g.most>=n
+      if(fits(mesh.geometry))return
+      if(mesh.geometry.most)spares.push(mesh.geometry)
+      const best=spares.filter(fits).sort((a,b)=>a.most-b.most)[0]
+      if(best)spares.splice(spares.indexOf(best),1)
+      mesh.geometry=best??room(ceil(n*1.35)+9000)
     }
     write(){writeBlocks(material.blocks,this.slot,this.shape,n=>this.shown[n])}
     ease(dt){
@@ -94,7 +109,9 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       return abs(j.x)+abs(j.z)+abs(j.vx)*.05+abs(j.vz)*.05+j.y>2e-4
     }
     remove(){
-      group.remove(this.mesh);this.mesh.geometry.dispose();bodies.delete(this);queue.delete(this);slots.push(this.slot);stale=max(stale,.4)
+      group.remove(this.mesh);if(this.mesh.geometry.most)spares.push(this.mesh.geometry)
+      if(job?.body===this)job=null
+      bodies.delete(this);queue.delete(this);slots.push(this.slot);stale=max(stale,.4)
     }
     // From the frame of the piece to the world. A tower turns over the edge that it falls over.
     pose({angle=0,fall=null,drop=0,tilt=null}={}){
@@ -342,22 +359,29 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     reset(next,all){
       match=next;battle=next.battle;cast=all;clock=0;terrain=-1
       for(const b of [...bodies])b.remove()
+      while(warming.length)group.remove(warming.pop())
       slots.length=0;for(let i=SLOTS-2;i>=0;i--)slots.push(i)
       queue.clear();rubble.clear();dents.clear();floorSheet.clear();coverSheet.clear()
       follow();for(const b of [...queue])b.draw()
       for(const b of bodies)place(b,0)
+      warm()
       pipeline.stale()
     },
     event(e){show[e.type]?.(e)},
     update(world,_,dt){
       clock+=world
+      if(clock>.5)while(warming.length)group.remove(warming.pop())
       if(battle.terrain!==terrain){terrain=battle.terrain;survey()}
       follow()
-      // One shape for each picture, those that broke first of all.
-      for(const b of [...queue].sort((a,b)=>(a.lift<1)-(b.lift<1)).slice(0,queue.size>6?2:1))b.draw()
+      // A little of the new shapes for each picture. What broke comes before what rises, and what was begun gets finished.
+      const until=performance.now()+(software?1e3:queue.size>6?2.5:1.3)
+      while(queue.size){const b=job?.body??[...queue].sort((a,b)=>(a.lift<1)-(b.lift<1))[0];if(!b.draw(until)||performance.now()>until)break}
       for(const b of [...bodies])place(b,world)
       kicks(world);rubble.update(world)
-      // The shadow map of everything that stands is drawn again a while after the last change.
+      // The shadow map of everything that stands is drawn again a while after the last change, and five times a second
+      // while a tower falls or cover rises.
+      if(grown&&(wait-=dt)<=0){wait=.2;pipeline.shade()}
+      grown=false
       if(stale>0&&(stale-=dt)<=0)pipeline.stale()
       material.uniforms.beat.value=clock
     },
@@ -365,6 +389,13 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     bodies,rubble,material
   }
 
+  // Slabs that come down and the cover of the next round need buffers of their own. They reach the graphics card with
+  // the first picture, behind triangles without a size.
+  function warm(){
+    while(spares.length>8)spares.pop().dispose()
+    while(spares.length<5)spares.push(room(24000))
+    for(const g of spares){const m=new T.Mesh(g,material);g.setDrawRange(0,3);g.attributes.position.array.fill(0,0,9);g.attributes.position.needsUpdate=true;m.frustumCulled=false;group.add(m);warming.push(m)}
+  }
   function place(b,dt){
     let moving=b.swing(dt)
     b.age=(b.age??0)+dt;b.ease(dt)
@@ -380,15 +411,15 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       b.lean.x*=exp(-dt*5);b.lean.z*=exp(-dt*5)
       const quake=.006*exp(-b.age*1.2);b.jolt.x+=quake*between(-1,1);b.jolt.z+=quake*between(-1,1)
       b.pose({angle:b.angle,fall:b.fall});moving=true
-      flicker(b);shed(b,dt)
+      flicker(b);shed(b,dt);grown=true
     }else if(b.piece){
       const {size}=b.shape,h=b.kind==='tower'?size[b.fall.axis]:size[1],up=b.lift*b.lift*(3-2*b.lift),rising=b.lift<1
       if(b.kind==='piece'){const l=leaning(b);if(l)moving=true}
-      if(rising){moving=true;b.jolt.x+=between(-1,1)*4e-4;b.jolt.z+=between(-1,1)*4e-4;if(random()<dt*4)skirt(b.shape.x+between(-.4,.4)*size[0],b.shape.z+between(-.4,.4)*size[2],2,size[2]*.4,3,1.1,{opacity:.4})}
+      if(rising){moving=grown=true;b.jolt.x+=between(-1,1)*4e-4;b.jolt.z+=between(-1,1)*4e-4;if(random()<dt*4)skirt(b.shape.x+between(-.4,.4)*size[0],b.shape.z+between(-.4,.4)*size[2],2,size[2]*.4,3,1.1,{opacity:.4})}
       b.pose({drop:-(h+1.2)*(1-up),fall:b.fall,angle:b.angle});b.mesh.visible=up>.002&&!queue.has(b)||b.mesh.visible&&up>.002
     }
-    const still=!moving
-    if(b.mesh.userData.still!==still){b.mesh.userData.still=still;if(still)stale=max(stale,.3)}
+    const still=!moving,{userData}=b.mesh
+    if(userData.still!==still){userData.still=still;userData.shade=b.kind!=='slab';if(still)stale=max(stale,.3)}
   }
   // A tower that has lost part of its foot leans towards the gap, a warning before it goes. It creeps in jerks.
   function leaning(b){

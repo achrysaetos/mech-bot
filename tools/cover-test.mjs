@@ -80,6 +80,16 @@ const tests={
     const strong=run(false),weak=run(true)
     assert.ok(strong.z<20,'it went through a whole wall');assert.ok(weak.rams&&weak.z>24,'it did not break through: '+weak.z)
   },
+  'a mech that keeps its thrusters lit shoves its way through, one that only walks does not'(){
+    const go=input=>{
+      const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]}),times=[]
+      for(let i=0;i<1800;i++)for(const e of battle.step([input,{}]))if(e.type==='crumble')times.push(e.time)
+      return {z:battle.fighters[0].drive.pos.z,times}
+    }
+    const {z,times}=go({forward:1,boost:true})
+    assert.ok(z>24,'it still stands in front of the wall');assert.ok(times.at(-1)-times[0]>1,'the wall gave way at once')
+    assert.ok(go({forward:1}).z<17)
+  },
   'low stumps are trampled'(){
     const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]}),[piece]=battle.cover
     piece.hp.forEach((h,n)=>{if(piece.cell(n)[1]>0)piece.hp[n]=0})
