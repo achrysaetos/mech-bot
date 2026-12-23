@@ -2,7 +2,7 @@
 import {Vector3, Quaternion} from 'three'
 import {blank} from './figure.js'
 
-const {sin,cos,max,hypot,atan2}=Math
+const {sin,cos,max,exp,hypot,atan2}=Math,WEAR=5,GIVE=1.5,RISE=.6
 export const UP=new Vector3(0,1,0),SIDES=['L','R'],vector=(...v)=>new Vector3(...v)
 export const wrapped=a=>atan2(sin(a),cos(a))
 export function log(q,out=vector()){
@@ -59,6 +59,9 @@ export class Motion{
   constructor(figure,{at,yaw}){
     this.figure=figure;this.origin=at.clone().setY(0);this.yaw=yaw;this.turn=new Quaternion().setFromAxisAngle(UP,yaw);this.back=this.turn.clone().invert()
     this.tracks={};this.marks=[];this.length=0;this.pose=blank()
+    // How far the floor moved each hand and elbow away from their keys. It wears off, so that no arm jumps, and
+    // has a limit, so that an arm that cannot get clear does not wind up.
+    this.moved=Object.fromEntries(SIDES.map(s=>[s,{at:vector(),elbow:vector()}]));this.now=0
   }
   key(name,t,v,ease){
     (this.tracks[name]??=new Track()).key(t,v.isVector3?v:vector(...v),ease)
@@ -85,7 +88,8 @@ export class Motion{
   }
   // The body at time t. Hands with `plant` reach for the floor with whatever they hold.
   sample(t){
-    const {pose,figure,tracks,origin,turn}=this,v=this.spot??=vector()
+    const {pose,figure,tracks,origin,turn,moved}=this,v=this.spot??=vector(),dt=max(0,t-this.now),left=exp(-WEAR*dt)
+    this.now=t
     const get=name=>tracks[name].at(t,v)
     pose.hips.at.copy(get('hips')).applyQuaternion(turn).add(origin)
     turnOf(get('lean'),pose.hips.turn).premultiply(turn)
@@ -98,8 +102,13 @@ export class Motion{
       hand.at.copy(get('hand.'+s)).applyQuaternion(turn).add(origin)
       hand.elbow.copy(get('elbow.'+s)).applyQuaternion(turn).normalize()
       hand.plant=tracks['plant.'+s]?tracks['plant.'+s].at(t,v).x:0
+      const m=moved[s];m.from=hand.at.clone();m.way=hand.elbow.clone()
+      hand.at.addScaledVector(m.at,left);hand.elbow.addScaledVector(m.elbow,left)
     }
-    figure.settle(pose)
+    this.deep??=figure.depth(pose)
+    figure.settle(pose,this.deep*max(0,1-t/RISE))
+    for(const s of SIDES){const m=moved[s],{at,elbow}=pose.hand[s];m.at.copy(at).sub(m.from).clampLength(0,GIVE);m.elbow.copy(elbow).sub(m.way).clampLength(0,1)}
+    figure.steady(this.held??={},dt)
     return pose
   }
 }
