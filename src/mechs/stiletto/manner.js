@@ -1,8 +1,10 @@
 // A fencer and a cat: quick, narrow steps on its toes, side on to the enemy, never quite still.
 // The fields are explained in src/mech/carriage.js, and those of `gait` in src/mech/ANIMATION.md.
 export const manner={
-  crouch:.44,bounce:.3,over:.38,lurch:.14,list:.075,tilt:.02,twist:.06,counter:.022,swing:.015,
-  lean:.05,dash:.66,brace:.26,stomp:.2,spring:1.35,damp:1.4,breathe:1.3,shudder:.4,lead:.9,
+  sink:.42,crouch:.48,dig:.15,bounce:.3,over:.38,lurch:.14,
+  list:.075,tilt:.02,twist:.06,counter:.022,swing:.015,gaze:1,
+  lean:.05,dash:.66,brace:.26,stomp:.2,spring:1.35,damp:1.4,
+  breathe:1.3,shudder:.4,lead:.9,
   poses:{
     stand:{
       base:[.22,-.35,0],chest:[.3,-.25,0],neck:[-.48,.56,-.2],
@@ -10,9 +12,9 @@ export const manner={
       'shoulder.R':[.75,.4,0],'elbow.R':[-1.1,0,0]
     },
     walk:{
-      base:[.2,0,0],chest:[.28,-.25,0],neck:[-.6,.5,-.2],
-      'shoulder.L':[-.9,.42,0],'elbow.L':[.35,0,0],
-      'shoulder.R':[.7,.45,0],'elbow.R':[-1.15,0,0]
+      base:[.24,-.2,0],chest:[.28,-.25,0],neck:[-.5,.48,-.2],
+      'shoulder.L':[-.82,.42,0],'elbow.L':[.35,0,0],
+      'shoulder.R':[.8,.45,0],'elbow.R':[-1.15,0,0]
     },
     dash:{
       base:[.42,-.2,0],chest:[-.24,-.2,0],neck:[-.5,.36,0],
@@ -44,6 +46,6 @@ export const manner={
 }
 export const gait={
   time:.53,rest:.05,start:.02,lead:.42,settle:.22,slack:.5,
-  toe:-.28,arch:.42,stamp:1.6,peel:1.15,narrow:.92,bow:.3,
+  toe:-.28,arch:.45,stamp:1.6,peel:1.15,narrow:.92,bow:.3,
   stand:{L:{at:[-.4,2.1],yaw:0},R:{at:[.3,-1.9],yaw:-.6}}
 }

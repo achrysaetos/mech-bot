@@ -1,7 +1,7 @@
 // A trained soldier: measured steps, gun ready, shield forward, a look before every move.
 // The fields are explained in src/mech/carriage.js, and those of `gait` in src/mech/ANIMATION.md.
 export const manner={
-  crouch:.12,bounce:.75,over:.4,lurch:.13,
+  sink:.12,crouch:.12,bounce:.75,over:.4,lurch:.13,
   list:.07,tilt:.05,twist:.042,counter:.036,swing:.012,
   lean:.1,dash:.31,brace:.21,stomp:.6,
   spring:1.2,damp:1.1,breathe:1.5,lead:1.2,

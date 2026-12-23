@@ -118,7 +118,8 @@ export function carriage(drive){
     }
     lead/=size
     Object.assign(goals,{
-      x:man.over*x*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-fly)*(1-stand.eased),
+      // Less in a side step, or the leg behind couldn't reach the floor.
+      x:man.over*x*(1-.8*move*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
       list:man.list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
       pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace:man.push)*surge*(1-fly)+fly*(.08-.17*rise),
       roll:-(.16*boost*drive.strafe+.05*slew+.055*angular*forward*(1+2*boost)),

@@ -1,11 +1,11 @@
 // A brawler: a hunch, rolling shoulders and heavy feet, always about to charge.
 // The fields are explained in src/mech/carriage.js, and those of `gait` in src/mech/ANIMATION.md.
 export const manner={
-  crouch:.36,bounce:.75,over:.26,lurch:.22,
+  sink:.3,crouch:.36,dig:.4,bounce:.75,over:.26,lurch:.22,
   // Hips and shoulders go against each other. The fists ride on the shoulders and don't swing by themselves.
   list:.12,tilt:.14,twist:.07,counter:.09,swing:0,
   // Under 0 it rocks forward into a stop.
-  lean:.2,dash:.4,brace:-.28,
+  lean:.2,push:.24,dash:.4,brace:-.28,
   stomp:1.1,spring:.95,damp:.9,breathe:1.5,shudder:1.3,lead:.8,
   loose:{neck:{share:.15},shoulder:{share:.13,damp:.5},elbow:{share:.12,damp:.45}},
   poses:{

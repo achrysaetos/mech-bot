@@ -2,7 +2,7 @@
 // carry a foot off in one tick, nor leave it behind. Run on every mech, with a stance of its own or a borrowed one.
 import assert from 'node:assert/strict'
 import {Battle} from '../src/combat/battle.js'
-import {Drive, SKID} from '../src/mech/drive.js'
+import {Drive, SKID, turned} from '../src/mech/drive.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 const TICK=120,JUMP=.35,LOW=.7   // metres an ankle may move in one tick, seen from the mech, and how far the hips may sink
@@ -54,6 +54,19 @@ const tests={
       const b=new Battle({fighters:[{mech:{...m,brace}},{mech:other,at:[0,12],yaw:Math.PI}],toughness:99}),w=watch(b.fighters[0].drive)
       for(let i=0;i<900;i++){b.step([{brace:true},{forward:+(i>240)}]);w.see()}
       smooth({w},m.id+' '+brace.name);assert.ok(w.off<.12,m.id+' '+brace.name+': a foot is left '+w.off.toFixed(2)+' m behind')
+    }
+  },
+  'when it sidesteps, from standing and from a walk: no foot in the other one, and the hips stay up'(m){
+    const wide=Math.max(...m.hit.filter(h=>h.shape==='box'&&/^ankle/.test(h.joint)).map(h=>2*h.half[0]))
+    for(const first of [{},{forward:1}])for(const then of [{side:1},{side:-1},{forward:1,side:1},{forward:-1,side:1}]){
+      let near=9,drop=0
+      drive(m,8,s=>s<2?first:then,(d,i)=>{
+        const [a,b]=d.legs,aside=turned(a.sole.clone().sub(b.sole),-d.yaw)
+        drop=Math.max(drop,-d.walker.drop)
+        if(i>4*TICK&&!d.walker.active)near=Math.min(near,aside.x*(a.s-b.s)/2)
+      })
+      const what=m.id+' '+JSON.stringify([first,then])
+      assert.ok(near>wide,what+': feet '+near.toFixed(2)+' m apart, a foot is '+wide.toFixed(2)+' m wide');assert.ok(drop<.4,what+': the legs pull the hips down '+drop.toFixed(2)+' m')
     }
   }
 }

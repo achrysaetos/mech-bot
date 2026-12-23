@@ -8,13 +8,14 @@ const ease=t=>t*t*(3-2*t),ramp=(t,a,b)=>ease(clamp((t-a)/(b-a),0,1))
 
 // A leg as numbers. The rest pose sets the length of the thigh and the shin, and where the knee points.
 //   sole     where the flat foot stands in the world. Its y is the clearance under the lowest edge
+//   was      the same, one tick earlier
 //   roll     pitch of the foot over its own edge. Positive lifts the heel, negative the toes
 //   load     share of the weight that this leg should carry, for the body above it
 function limb(mech,spec){
   const [h,k,a]=spec.joints.map(n=>vector(...mech.joints[n].at)),upper=k.clone().sub(h),lower=a.clone().sub(k)
   const line=a.clone().sub(h).normalize(),l1=upper.length(),l2=lower.length(),bend=upper.clone().addScaledVector(line,-upper.dot(line)).normalize()
   return {id:spec.id,spec,s:Math.sign(a.x),h,k,a,l1,l2,bend,far:Math.sqrt((l1+l2)**2-(.6*(h.y-a.y))**2),upper:upper.normalize(),lower:lower.normalize(),
-    foot:footing(mech,spec.joints[2]),home:a.clone().setY(0),sole:vector(),footYaw:0,ankle:vector(),hip:vector(),contact:vector(),footQ:new Quaternion(),pole:vector(),
+    foot:footing(mech,spec.joints[2]),home:a.clone().setY(0),sole:vector(),was:vector(),footYaw:0,ankle:vector(),hip:vector(),contact:vector(),footQ:new Quaternion(),pole:vector(),
     roll:0,fall:0,load:.5,turn:0,point:0,error:0,free:0}
 }
 // The knee follows this fraction of the foot's turn.
@@ -32,11 +33,14 @@ export class Legs{
     this.drive=drive;this.gait=gait
     this.legs=mech.chassis.legs.map(spec=>limb(mech,spec))
     this.size=drive.size
+    // How far the body may travel sideways in one step, before the trailing foot would come down in the other one.
+    const wide=Math.max(0,...mech.hit.filter(h=>h.shape==='box'&&this.legs.some(l=>l.spec.joints[2]===h.joint)).map(h=>2*h.half[0]))
+    this.room=Math.max(.5,Math.abs(this.legs[0].home.x-this.legs[1].home.x)-wide-.2)
   }
   leg(side){return this.legs.find(l=>l.id===side)}
   reset(){
     this.active=null;this.next=0;this.gliding=false;this.rest=0;this.beat={id:0,elapsed:0,total:1};this.walking=false;this.asked=[];this.narrow=this.drop=this.shift=this.clear=0;this.still=1;this.at=this.drive.pos.clone()
-    for(const l of this.legs){l.sole.copy(this.anchor(l));l.footYaw=this.facing(l);l.roll=l.fall=0;l.load=.5}
+    for(const l of this.legs){l.sole.copy(this.anchor(l));l.was.copy(l.sole);l.footYaw=this.facing(l);l.roll=l.fall=0;l.load=.5}
   }
   // Short steps are quicker. So are steps faster than a walk, on the way down from the thrusters or while
   // turning at speed, and those of a mech that runs because it has no thrusters to glide on.
@@ -44,7 +48,9 @@ export class Legs{
     const {vel,angular,mech:{chassis:c}}=this.drive,pace=(vel.length()+Math.abs(angular)*this.gait.stance)/c.walk
     // A foot that turns more than half round in one step would go the wrong way.
     const round=1.2/Math.max(.01,Math.abs(angular)*(this.gait.time+this.gait.rest))
-    return (.6+.4*Math.min(1,pace))*Math.min(1,(c.hover>0?1:1.3)/pace,round)
+    // Nor may the body go further aside than there is room between the feet.
+    const aside=Math.abs(turned(line.copy(vel),-this.drive.yaw).x)*(this.gait.time+this.gait.rest)
+    return Math.min((.6+.4*Math.min(1,pace))*Math.min(1,(c.hover>0?1:1.3)/pace,round),this.room/Math.max(aside,1e-6))
   }
   // Where a foot belongs dt seconds from now: under the hip, or where the stance puts it.
   anchor(leg,dt=0){
@@ -77,12 +83,12 @@ export class Legs{
   plant(side,{at,yaw=this.drive.yaw}){
     const id=this.legs.findIndex(l=>l.id===side),l=this.legs[id]
     if(this.active?.id===id)this.active=null
-    l.sole.set(at[0],0,at.at(-1));l.footYaw=yaw;l.roll=l.fall=0;this.gliding=false
+    l.sole.set(at[0],0,at.at(-1));l.was.copy(l.sole);l.footYaw=yaw;l.roll=l.fall=0;this.gliding=false
   }
   step(dt,free){
     const {drive,gait}=this,{yaw,stand,lame}=drive,moved=drive.pos.clone().sub(this.at).setY(0)
     this.at.copy(drive.pos)
-    this.narrow=damp(this.narrow,(gait.narrow||0)*Math.max(0,drive.forward)*drive.move,3,dt)
+    this.narrow=damp(this.narrow,(gait.narrow||0)*Math.max(0,drive.forward-2*Math.abs(drive.strafe))*drive.move,3,dt)
     this.still=damp(this.still,free||drive.vel.length()+Math.abs(drive.angular)*gait.stance>.31?0:1,5,dt)
     // Off the floor a foot turns about its ankle again, and not over its edge.
     this.clear=damp(this.clear,+free,8,dt)
@@ -97,8 +103,8 @@ export class Legs{
         l.seat=seat
         if(!this.gliding){
           l.residual=turned(l.sole.clone().sub(this.anchor(l)),-yaw).clampLength(0,l.far)
-          // It was standing while the body moved on, so it leaves the body behind for a moment.
-          l.drift=turned(drive.vel.clone(),-yaw).multiplyScalar(l.sole.y?0:-.6)
+          // It goes on as it went. A foot that stood leaves the body behind for a moment.
+          l.drift=turned(l.sole.clone().sub(l.was).divideScalar(dt).sub(drive.vel),-yaw).multiplyScalar(.6).clampLength(0,12*this.size)
         }
         // Braking on its feet it slides with one of them far ahead.
         const lead=(way.x*l.s*.8+way.z*l.s>0?1.15:-.7)*slide*this.size,w=gait.gather??11,{residual:r,drift}=l
@@ -112,12 +118,13 @@ export class Legs{
       this.gliding=true
       return
     }
-    if(this.gliding)for(const l of this.legs){l.sole.y=0}
+    for(const l of this.legs){if(this.gliding)l.sole.y=0;l.was.copy(l.sole)}
     this.gliding=false
     // Feet that are locked go along with a body that is shoved by a hit, another mech or a wall.
     if(stand.locked)for(const l of this.legs)if(l.id!==this.active?.id)l.sole.add(moved)
     const {beat}=this
-    this.rest=Math.max(0,this.rest-dt)
+    // A leg at full stretch pulls the hips down, so its foot leaves at once.
+    this.rest=this.drop<-.01*this.size&&this.walking?0:Math.max(0,this.rest-dt)
     if(this.active||this.rest){beat.elapsed+=dt;drive.phase=PI*(Math.min(1,beat.elapsed/beat.total)+beat.id)}
     if(this.asked.length&&this.active&&!this.active.goal)this.active.duration=Math.min(this.active.duration,this.active.elapsed+.12)
     if(!this.active&&this.asked.length){
