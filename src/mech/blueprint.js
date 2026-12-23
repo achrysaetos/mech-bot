@@ -139,7 +139,7 @@ export function defineMech(spec){
       need(!owner[p],'part '+p+' is in zones '+owner[p]+' and '+name)
       owner[p]=name
     }
-    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
+    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
   }
   // Where steam and hot air leave the body, and the zone that takes the place with it when it falls off.
   const vents=(spec.vents||[]).map((v,i)=>{

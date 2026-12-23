@@ -37,6 +37,13 @@ vec3 roomward(vec3 at,vec3 d){
   if(d.y<-1e-3)t=min(t,max(at.y,.05)/-d.y);
   return normalize(at+d*min(t,2e3)-probeAt);
 }
+// One of many lamps: a cheaper highlight than the key light gets, close to it for all but the smoothest steel.
+void lamp(vec3 c,vec3 way,vec3 n,vec3 toEye,float a,inout vec3 color,inout vec3 shine){
+  c*=min(1.,dot(n,way));color+=c;
+  vec3 h=normalize(way+toEye);
+  float nh=clamp(dot(n,h),0.,1.),lh=clamp(dot(way,h),0.,1.),a2=a*a,d=nh*nh*(a2-1.)+1.00001;
+  shine+=c*min(a2/(d*d*max(.1,lh*lh)*(a*4.+2.)),400.);
+}
 vec3 manyBounces(float open,vec3 tone){
   vec3 a=2.0404*tone-.3324,b=-4.7951*tone+.6417,c=2.7552*tone+.6903;
   return max(vec3(open),((open*a+b)*open+c)*open);
@@ -54,7 +61,7 @@ const wet=`
 `
 const light=`
   vec3 geometryPosition=-vViewPosition,geometryNormal=normal,geometryViewDir=normalize(vViewPosition),geometryClearcoatNormal=vec3(0.);
-  vec3 spotAt=eyeAt+(vec4(-vViewPosition,0.)*viewMatrix).xyz,faceN=(vec4(normal,0.)*viewMatrix).xyz,lampDir;
+  vec3 spotAt=eyeAt+(vec4(-vViewPosition,0.)*viewMatrix).xyz,faceN=(vec4(normal,0.)*viewMatrix).xyz;
   vec2 corner=cornersAt(vViewPosition.z);
   #ifdef STANDARD
     material.dfg=texture2D(dfgLUT,vec2(material.roughness,saturate(dot(geometryNormal,geometryViewDir)))).rg;
@@ -74,20 +81,35 @@ const light=`
     }
   }
   float shut=mix(1.,corner.x,.75);
+  vec3 toEye=(vec4(geometryViewDir,0.)*viewMatrix).xyz,lampColor=vec3(0.),lampShine=vec3(0.);
+  #ifdef STANDARD
+    float gloss=material.roughness*material.roughness;
+  #else
+    float gloss=1.;
+  #endif
   for(int i=0;i<${FLOODS};i++){
     if(i>=floodCount)break;
-    vec3 c=floodLight(i,spotAt,lampDir);
-    if(c.g+c.r<1e-4||dot(faceN,lampDir)<=0.)continue;
-    directLight.direction=(viewMatrix*vec4(lampDir,0.)).xyz;directLight.color=c*PI*shut;
-    RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+    vec4 beam=floodDir[i];
+    vec3 way=floodAt[i].xyz-spotAt;
+    float along=-dot(way,beam.xyz),face=dot(way,faceN),far=dot(way,way);
+    // Most points lie outside most beams, so that comes first.
+    if(face<=0.||along<=0.||along*along<=beam.w*beam.w*far)continue;
+    lamp(floodColor[i]*smoothstep(beam.w,mix(beam.w,1.,.5),along*inversesqrt(far))/max(far,1.),way*inversesqrt(far),faceN,toEye,gloss,lampColor,lampShine);
   }
   for(int i=0;i<${POOL};i++){
     if(i>=poolCount)break;
-    vec3 c=poolLight(i,spotAt,lampDir);
-    if(c.g+c.r+c.b<1e-4||dot(faceN,lampDir)<=0.)continue;
-    directLight.direction=(viewMatrix*vec4(lampDir,0.)).xyz;directLight.color=c*PI*shut;
-    RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+    vec4 l=poolAt[i];vec3 way=l.xyz-spotAt;
+    float face=dot(way,faceN),far=dot(way,way),edge=far/(l.w*l.w);
+    if(face<=0.||edge>=1.)continue;
+    edge=1.-edge*edge;
+    lamp(poolColor[i]*edge*edge/max(far,.25),way*inversesqrt(max(far,1e-4)),faceN,toEye,gloss,lampColor,lampShine);
   }
+  #ifdef STANDARD
+    reflectedLight.directDiffuse+=lampColor*shut*material.diffuseContribution;
+    reflectedLight.directSpecular+=lampShine*shut*material.specularColorBlended;
+  #else
+    reflectedLight.directDiffuse+=lampColor*shut*diffuseColor.rgb;
+  #endif
   #if defined(RE_IndirectDiffuse)
     vec3 iblIrradiance=vec3(0.),irradiance=vec3(0.);
   #endif

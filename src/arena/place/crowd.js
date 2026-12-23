@@ -3,8 +3,8 @@
 import * as T from 'three'
 import {lcg, sketch} from '../materials.js'
 import {LOWER, UPPER, SLOT, HALF} from './stadium.js'
-import {far} from '../../render/layers.js'
 import {world, worldGLSL} from '../../render/world.js'
+import {decal} from '../../render/layers.js'
 
 const TAU=Math.PI*2,PITCH=.56,TALL=2.3,WHO=16,POSES=4,CW=64,CH=256
 // One person per cell: R shade, G how much of it is coat, B how much is skin, A cover. Four poses, one above the other.
@@ -45,6 +45,7 @@ function people(){
   const t=new T.CanvasTexture(c.canvas);t.anisotropy=4;t.colorSpace=T.NoColorSpace;t.premultiplyAlpha=false
   return t
 }
+// They are drawn with the solids, so the haze and the light beams in front of them are those of the steps.
 export function crowd({bays,put}){
   const position=[],seat=[],index=[]
   // From the highest row to the lowest, so that whoever sits in front is drawn last.
@@ -62,11 +63,15 @@ export function crowd({bays,put}){
   g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('seat',new T.Float32BufferAttribute(seat,3));g.setIndex(index)
   const u={...world,people:{value:people()},time:{value:0},mood:{value:0},wave:{value:-9},spill:{value:new T.Color(.1,.12,.15)},phones:{value:.05},rainy:{value:0},
     burst:{value:new T.Vector4(0,0,0,0)}}                          // where something happened (x, z), how loud it was, seconds ago
-  const m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,vertexShader:`
-    attribute vec3 seat;varying vec3 id;varying vec3 where;varying float bay;
-    void main(){id=seat;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);where=w.xyz;bay=floor(atan(instanceMatrix[2].x,instanceMatrix[2].z)*7.6394+.5);gl_Position=projectionMatrix*viewMatrix*w;}`,
+  const m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,vertexShader:'#define VERTEX\n'+worldGLSL+`
+    attribute vec3 seat;varying vec3 id,where,lamps;varying float bay;
+    void main(){id=seat;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);where=w.xyz;bay=floor(atan(instanceMatrix[2].x,instanceMatrix[2].z)*7.6394+.5);
+      // The floodlights reach the stands across the floor. They are worked out at the ends of each row.
+      lamps=vec3(0.);vec3 d,front=normalize(vec3(-where.x,.25*length(where.xz),-where.z));
+      for(int i=0;i<floodCount;i++)lamps+=floodLight(i,where,d)*max(0.,dot(front,d)*.8+.2);
+      gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:worldGLSL+`
-    varying vec3 id,where;varying float bay;
+    varying vec3 id,where,lamps;varying float bay;
     uniform sampler2D people;uniform float time,mood,wave,phones,rainy;uniform vec3 spill;uniform vec4 burst;
     vec4 dice(float n){return fract(sin(vec4(n,n+17.3,n+41.7,n+93.1))*vec4(43758.5,22578.1,19642.3,31415.9));}
     void main(){
@@ -112,7 +117,7 @@ export function crowd({bays,put}){
       float open=1.-smoothstep(148.,152.,hr)*(1.-smoothstep(190.,194.,hr))*step(0.,reach);
       float sun=max(0.,dot(inward,keyDir)*.6+.4*max(0.,keyDir.y+.3))*open;
       float deep=mix(.3,1.,smoothstep(.1,1.1,v))*(row<17.?1.:mix(1.,.62,(row-17.)/19.));
-      vec3 light=(skyColor*.55+groundColor*.3+spill)*deep+keyColor*sun*mix(.6,1.,s.r);
+      vec3 light=(skyColor*.55+groundColor*.3+spill)*deep+lamps*mix(.6,1.,s.r)*mix(.45,1.,deep)+keyColor*sun*mix(.6,1.,s.r);
       vec3 col3=c*light*.62;
       // Phones held up, and the flash of a camera now and then.
       vec2 hand=q-vec2(.1,pose<.5?1.0:pose>2.5?1.9:1.42);
@@ -125,7 +130,7 @@ export function crowd({bays,put}){
   for(let i=0;i<bays.length;i+=4){
     const list=bays.slice(i,i+4),mesh=new T.InstancedMesh(g,m,list.length)
     list.forEach((b,k)=>{o.rotation.set(0,b*SLOT,0);o.updateMatrix();mesh.setMatrixAt(k,o.matrix)})
-    mesh.computeBoundingSphere();put(far(mesh))
+    mesh.renderOrder=1;mesh.computeBoundingSphere();put(decal(mesh))
   }
   let tide=0,next=20
   return {
