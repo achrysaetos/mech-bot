@@ -26,6 +26,7 @@ export const SKID=9
 //   joints[name]    {p,q} of each joint in the model frame, which sits at pos and faces yaw
 //   cues            recoil., strike., raise. and spun.<weapon> levels, written by the battle
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
+//   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   constructor(mech){
@@ -47,7 +48,7 @@ export class Drive{
   reset({at=[0,0],yaw=0}={}){
     const {mech}=this
     Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),push:vector(),yaw,angular:0,move:0,
-      boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,phase:0,prelaunch:0,latched:false,
+      boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
       forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
     for(const a of this.aimed)a.yaw=a.pitch=0
@@ -144,7 +145,7 @@ export class Drive{
       forward:fw,strafe:this.strafe,steer:this.angular,bank:this.angular*fw,surge:this.surge,slew:this.slew,
       stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),
-      jet:this.jet,aiming:this.aiming,down:this.down,...this.cues}
+      jet:this.jet,aiming:this.aiming,down:this.down,vent:this.vent,heat:this.heat,...this.cues}
     for(const [name,read] of Object.entries(mech.signals))s[name]=read(s,this)
     return s
   }

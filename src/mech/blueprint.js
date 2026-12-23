@@ -15,7 +15,7 @@ export const WEAPONS={
 }
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
-  'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down']
+  'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down','vent','heat','guard.yaw','guard.pitch','guard.recoil']
 const AXES=['x','y','z']
 
 // Left and right copies of a table. s is +1 on the left (+X) and -1 on the right.
@@ -180,10 +180,16 @@ export function defineMech(spec){
       return {id,joints:chain,sole,trail:gains(slide,'leg '+id+' trail'),tilt:gains({x:tilt},'leg '+id+' tilt')}
     })
   }
+  const {support}=spec
+  if(support){
+    need(support.carry.length===2&&support.carry.every(id=>support.fits.includes(id)),'support.carry needs two of '+support.fits.join(', '))
+    for(const id of support.fits)need(id==='bricks'?zones.brick0:zones[id]?.sheds,'support '+id+' needs its zone')
+    if(support.fits.includes('interceptor'))known(mounts,'interceptor','support')
+  }
   const {range}=spec.pilot||{}
   if(spec.pilot)need(range?.length===2&&range[0]>=0&&range[1]>range[0],'pilot.range needs [near,far] in metres')
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,zones,hit,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null})
+    mounts,weapons,jets,zones,hit,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null})
 }

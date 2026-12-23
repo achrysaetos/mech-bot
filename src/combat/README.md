@@ -27,6 +27,8 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `aim` | World point `[x,y,z]` to point every weapon at, or null |
 | `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire, up to 50 degrees off it, or fly straight |
 | `primary`, `secondary`, `special` | true while the trigger is held |
+| `smoke` | true while the key is held. One canister goes for each new press |
+| `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
 
 The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
 
@@ -89,6 +91,24 @@ A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, i
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
+## Support systems
+
+A mech carries two of three systems as boxes on its body. The rules are in [support.js](support.js). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
+
+| Id | Charges | What it does |
+| --- | --- | --- |
+| `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
+| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It takes one round of a `big` gun, or one explosion of 30 damage or more. Light fire and small rockets only take its few health points |
+| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Bullets, beams and rail shots pass |
+
+A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
+
+`fighters:[{mech,support:['smoke','bricks']}]` picks the two. Without it the mech carries its own standard pair, `mech.support.carry`. `mech.support.fits` lists everything it has a place for, and `SYSTEMS` in support.js has a name and a line of text for each. To carry over what is left into another battle, pass the old `fighter.support` as it is.
+
+Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off. `fighter.refit('smoke','bricks')` takes one system off and puts another on, complete and full. `fighter.spare` is the id of the one left behind, or null.
+
+Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
+
 ## Events
 
 `step` returns what happened, in order. Every event has `type` and `time` in seconds. Positions are world coordinates in metres. `who` is the fighter it happened to or who did it, and `by` is the attacker. An event that a shot caused also has `shot`, its id, and one that a mine or a pool caused has `field`.
@@ -108,6 +128,11 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `down` | `who, by, at` |
 | `overheat`, `cooled` | `who` |
+| `smoke` | `who, cloud, at, radius, life, left`: a cloud starts. `cloud` is its id and `left` the canisters that remain |
+| `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
+| `intercept` | `who, by, shot, from, at, left`: the interceptor of `who` hit a shot of `by`. The `fade` of that shot follows |
+| `empty` | `who, system`: the last charge is used |
+| `guard` | `who, on`: the interceptor was switched |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
 | `end` | `team`: the winner, or null for a draw |
@@ -120,13 +145,17 @@ Read anything below. Change nothing but `battle.arena.radius`.
 
 | Where | What |
 | --- | --- |
-| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields` |
+| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields`, `clouds` |
 | `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes` |
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
+| `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
 | `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds) |
+| `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |
+
+`battle.glows(fighter)` says whether a machine is hot enough to show through smoke. `battle.veiled(from,fighter)` says whether smoke hides it, where `from` is a point or another fighter.
 
 `battle.trace(from,step,radius,fighter)` finds the first enemy of that fighter, scenery or floor on a line: `{t,who,zone}`. `t` is a fraction of `step`, and more than 1 when nothing is in the way. `who` is null for scenery and the floor. Use it to see whether a target is behind cover.
 
