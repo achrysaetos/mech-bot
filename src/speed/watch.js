@@ -1,7 +1,7 @@
 // Keeps the arena smooth and knows how smooth it is. The page tells it when a picture starts and
 // ends. It chooses the level of quality behind the loading screen, lets the pacer change the number
 // of pixels during the fight, and writes down how each fight ran.
-import {LEVELS, ORDER, cost} from './quality.js'
+import {CANVAS, LEVELS, ORDER, cost} from './quality.js'
 import {pacer, fit, GOAL} from './pacer.js'
 import {log} from './log.js'
 
@@ -18,44 +18,42 @@ export function watch({r,pipeline,canvas,software}){
   const wait=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
   let {choice='auto'}=recall(),level='medium',began=0,busy=0,board=null,told=0,ended=null,settled=false,held=false
   if(!LEVELS[choice])choice='auto'
+  function tune(){[pipeline.quality.pixels,pipeline.quality.scale]=pace.step}
   function apply(name){
     level=name
-    const {pixels,least,...values}=LEVELS[name]
-    Object.assign(pipeline.quality,values);tune()
+    const {steps,...values}=LEVELS[name]
+    Object.assign(pipeline.quality,values);pace.set(steps);tune()
   }
-  const tune=()=>{pipeline.quality.scale=LEVELS[level].scale*pace.scale}
-  const floor=()=>LEVELS[level].least/LEVELS[level].scale
-  // Pixels of the canvas per CSS pixel.
+  // Pixels of the canvas per CSS pixel. It never changes in a fight.
   function ratio(width,height){
     if(software)return min(.68,640/height)
-    return min(devicePixelRatio,2,sqrt(LEVELS[level].pixels/(width*height)))
+    return min(devicePixelRatio,2,sqrt(CANVAS/(width*height)))
   }
   // The fight has just been drawn once, so every shader is made. Find out what this machine can hold.
   function settle(paint){
     // Later fights go on from where the last one ended, unless that was not enough.
-    if(software||held||settled&&pace.scale>floor()+.02)return
+    if(software||held||settled&&!pace.lowest)return
     settled=true
-    const time=()=>{
-      pace.set(1,floor());tune();paint();paint();wait()
+    // What a picture of this level takes with every pixel.
+    const time=name=>{
+      apply(name);paint();paint();wait()
       const t=performance.now()
       for(let i=0;i<3;i++)paint()
       wait()
       return (performance.now()-t)/3*MARGIN
     }
-    apply(choice==='auto'?'medium':choice)
-    let ms=time()
+    let ms=time(choice==='auto'?'medium':choice)
     if(choice==='auto'){
-      const at=()=>ORDER.indexOf(level)
-      while(at()>0&&ms*cost(floor())>POOR){apply(ORDER[at()-1]);ms=time()}
-      if(level!==ORDER.at(-1)&&ms<GOAL*.4){
-        const now=level
-        apply(ORDER[at()+1])
-        const more=time()
+      const least=()=>{const {steps}=LEVELS[level];return ms*cost(steps.at(-1))/cost(steps[0])}
+      while(level!==ORDER[0]&&least()>POOR)ms=time(ORDER[ORDER.indexOf(level)-1])
+      if(ms<GOAL*.4){
+        const more=time('high')
         if(more<=GOAL)ms=more
-        else apply(now)
+        else apply('medium')
       }
     }
-    pace.set(fit(1,ms,GOAL,floor()));tune()
+    const {steps}=LEVELS[level]
+    pace.set(steps,fit(steps,0,ms));tune()
   }
   // Everything about one fight, once it is decided or left.
   function close(match){
@@ -92,7 +90,7 @@ export function watch({r,pipeline,canvas,software}){
     if(!board||now-told<500)return
     told=now
     const {perSecond,busy:page}=book.recent()
-    board.textContent=`${perSecond} pictures a second   page ${page} ms   ${canvas.width} x ${canvas.height}   solids ${pipeline.quality.scale.toFixed(2)}   ${level}`
+    board.textContent=`${perSecond} pictures a second   page ${page} ms   screen ${canvas.width} x ${canvas.height}   picture ${(pace.step[0]/1e6).toFixed(2)} million   solids ${pace.step[1]}   ${level}`
   }
   // Without a card, viewer.js has already switched everything off.
   if(!software)apply(level)
@@ -102,7 +100,7 @@ export function watch({r,pipeline,canvas,software}){
     event:e=>book.event(e),
     // `gap` is the time since the picture before this one, or 0 after a pause.
     start(gap,match){
-      if(gap>0&&!document.hidden){book.frame(gap,busy,match.battle.time,pace.scale);pace.frame(gap);tune()}
+      if(gap>0&&!document.hidden){book.frame(gap,busy,match.battle.time,pace.at);pace.frame(gap);tune()}
       began=performance.now()
     },
     end(match){
@@ -122,5 +120,5 @@ export function watch({r,pipeline,canvas,software}){
       if(paint)settle(paint)
     },
     // The same picture on every machine, for a measurement.
-    hold(name='medium',scale=1){held=true;apply(name);pace.set(scale,0);tune()}}
+    hold(name='medium',step=0){held=true;apply(name);pace.set(LEVELS[name].steps,step);tune()}}
 }

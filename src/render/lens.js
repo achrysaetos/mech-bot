@@ -1,39 +1,20 @@
 // What a film camera adds: blur while the shutter is open, light that spreads in the lens, an exposure
-// that follows the scene, the curve of the film, grain.
+// that follows the scene, the curve of the film. The last step brings the result to the size of the screen.
 import {AdditiveBlending, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, WebGLRenderTarget} from 'three'
-import {airGLSL} from './resolve.js'
 import {Pass} from './screen.js'
 import {world, worldGLSL} from './world.js'
 
-const MOVE=airGLSL+`
-uniform sampler2D raw;uniform vec2 inSize,jitter;uniform float airy;
-uniform sampler2D now,warps;uniform vec2 outSize;uniform float blur,warped;uniform mat4 wasView;uniform mat3 eyeTurn;
+const MOVE=`
+uniform sampler2D now,air,moves,warps;uniform vec2 inSize,outSize,jitter;uniform float airy,blur,warped;
 out vec4 o;
-// The lights in the air, which the smoothing leaves out.
-vec3 lights(vec2 uv){
-  if(airy<.5)return vec3(0.);
-  vec2 q=uv*inSize+jitter-.5,f=fract(q);ivec2 i=ivec2(floor(q)),most=ivec2(inSize)-1;
-  vec3 sum=vec3(0.);
-  for(int k=0;k<4;k++){
-    ivec2 c=ivec2(k&1,k>>1),t=clamp(i+c,ivec2(0),most);
-    vec3 s=min(texelFetch(raw,t,0).rgb,400.);
-    sum+=s*(1.-solidShare(t,s))*(c.x==0?1.-f.x:f.x)*(c.y==0?1.-f.y:f.y);
-  }
-  return sum;
-}
 void main(){
   vec2 uv=st;
   if(warped>0.){vec2 w=texture(warps,st).rg;uv+=clamp(w,-.03,.03)*vec2(outSize.y/outSize.x,1.);}
-  vec2 v=texture(surfaces,uv).xy;
-  if(abs(v.x)>9.){
-    float z=solidDepth(uv),is=z<3900.?1.:0.;
-    vec4 c=wasView*vec4(eyeAt*is+eyeTurn*vec3((uv*2.-1.)*lens,-1.)*(is>0.?z:1.),is);
-    v=uv-(c.xy/c.w*.5+.5);
-  }
-  v*=blur;
-  float far=length(v*outSize);v*=min(1.,48./max(far,1e-3));
-  vec3 sum=texture(now,uv).rgb,air=lights(uv);
-  if(far<1.5){o=vec4(sum+air,1.);return;}
+  vec3 sum=texture(now,uv).rgb,light=airy>0.?texture(air,uv+jitter/inSize).rgb:vec3(0.);
+  // Only what moves by itself smears. When the camera turns, the picture stays sharp.
+  vec2 v=blur>0.?texture(moves,uv).zw*blur:vec2(0.);
+  float far=length(v*outSize);v*=min(1.,40./max(far,1e-3));
+  if(far<2.){o=vec4(max(sum+light,0.),1.);return;}
   float all=1.,z=solidDepth(uv),jump=dither(gl_FragCoord.xy+turnBy)-.5;
   for(int i=0;i<8;i++){
     vec2 q=uv+v*((float(i)+.5+jump)/8.-.5);
@@ -41,7 +22,7 @@ void main(){
     float w=solidDepth(q)>z*.93?1.:.15;
     sum+=texture(now,q).rgb*w;all+=w;
   }
-  o=vec4(sum/all+air,1.);
+  o=vec4(max(sum/all+light,0.),1.);
 }`
 const DOWN=`
 uniform sampler2D from;uniform vec2 texel;uniform float first;
@@ -76,8 +57,10 @@ void main(){
   float now=sum/all,old=texelFetch(was,ivec2(0),0).r;
   o=vec4(mix(old,now,quick),0.,0.,1.);
 }`
+// The grade of a place: how far its shadows lean to one colour and its lights to another.
+export const NEUTRAL={contrast:1.16,saturation:1.12,warm:[1.015,1,.975],cool:[.96,1,1.05]}
 const FILM=`
-uniform sampler2D now,glare,meter;uniform vec2 outSize;uniform float bloom,spread,exposure,adapt,grain,sharpen,contrast,saturation,vignette,plain,cutout,backdrop,theme,aspect;
+uniform sampler2D now,glare,meter;uniform vec2 outSize;uniform float bloom,spread,exposure,adapt,contrast,saturation,vignette,plain,cutout,backdrop,theme,aspect;
 uniform vec3 warm,cool;
 out vec4 o;
 const mat3 IN=mat3(.856627153315983,.137318972929847,.11189821299995,.0951212405381588,.761241990602591,.0767994186031903,.0482516061458583,.101439036467562,.811302368396859);
@@ -98,13 +81,6 @@ vec3 screen(vec3 c){return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,
 void main(){
   vec4 src=texture(now,st);src.a=clamp(src.a,0.,1.);
   vec3 c=src.rgb;
-  if(sharpen>0.){
-    vec2 t=1./outSize;
-    vec3 a=texture(now,st+vec2(t.x,0.)).rgb,b=texture(now,st-vec2(t.x,0.)).rgb,d=texture(now,st+vec2(0.,t.y)).rgb,e=texture(now,st-vec2(0.,t.y)).rgb;
-    vec3 lo=min(c,min(min(a,b),min(d,e))),hi=max(c,max(max(a,b),max(d,e)));
-    float l=luma(c),g=luma(hi)-luma(lo),k=sharpen*clamp(1.-g/(l*2.+.02),0.,1.);
-    c=clamp(c+(c*4.-a-b-d-e)*k*.25,lo*.7,hi*1.2);
-  }
   if(backdrop>0.)c/=max(src.a,1e-4);
   vec3 rays=bloom>0.?texture(glare,st).rgb*spread:vec3(0.);
   if(backdrop>0.)c+=rays*bloom*.5;else c=mix(c,rays,bloom);
@@ -120,8 +96,6 @@ void main(){
     // Shadows a little cold, lights a little warm.
     c*=mix(cool,warm,smoothstep(.02,.5,l));
     c=screen(clamp(c,0.,1.));
-    float g=speck(gl_FragCoord.xy+turnBy*3.1);
-    c+=g*grain*(.35+sqrt(max(l,0.))*(1.-l));
   }
   c+=speck(gl_FragCoord.xy+91.)/255.;
   if(cutout>0.){o=vec4(c,src.a);return;}
@@ -134,27 +108,52 @@ void main(){
   }
   o=vec4(c,1.);
 }`
+// From the smoothed picture to every pixel of the screen. The browser would only stretch it, which is soft. The curve
+// goes through the pixels instead of between them, and small differences to what lies around are drawn stronger.
+const ENLARGE=`
+uniform sampler2D now;uniform vec2 inSize;uniform float sharpen;
+out vec4 o;
+void main(){
+  vec2 p=st*inSize,c=floor(p-.5)+.5,f=p-c;
+  vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2;
+  vec2 a=(c-1.)/inSize,b=(c+w2/w)/inSize,d=(c+2.)/inSize;
+  vec3 mid=texture(now,b).rgb,n=texture(now,vec2(b.x,a.y)).rgb,s=texture(now,vec2(b.x,d.y)).rgb,l=texture(now,vec2(a.x,b.y)).rgb,r=texture(now,vec2(d.x,b.y)).rgb;
+  float k0=w.x*w.y,k1=w.x*w0.y,k2=w.x*w3.y,k3=w0.x*w.y,k4=w3.x*w.y;
+  vec3 col=(mid*k0+n*k1+s*k2+l*k3+r*k4)/(k0+k1+k2+k3+k4);
+  vec3 lo=min(mid,min(min(n,s),min(l,r))),hi=max(mid,max(max(n,s),max(l,r)));
+  // Strong edges are sharp already and would get a bright line.
+  float edge=luma(hi)-luma(lo);
+  col+=(col-(n+s+l+r)*.25)*sharpen*(1.-smoothstep(.1,.6,edge));
+  o=vec4(clamp(col,lo-.03,hi+.03)+speck(gl_FragCoord.xy+91.)/255.,1.);
+}`
 const target=(w,h,type=HalfFloatType,filter=LinearFilter)=>new WebGLRenderTarget(w,h,{type,format:RGBAFormat,depthBuffer:false,magFilter:filter,minFilter:filter})
 export class Lens{
-  constructor(shared){
-    this.move=new Pass('motion blur',{...world,now:{value:null},raw:{value:null},thin:{value:null},inSize:{value:[1,1]},jitter:{value:[0,0]},airy:{value:0},warps:{value:null},outSize:{value:[1,1]},blur:{value:0},warped:{value:0},wasView:shared.wasView,eyeTurn:shared.eyeTurn},worldGLSL+MOVE)
+  constructor(){
+    this.move=new Pass('motion blur',{...world,now:{value:null},air:{value:null},moves:{value:null},inSize:{value:[1,1]},jitter:{value:[0,0]},airy:{value:0},warps:{value:null},outSize:{value:[1,1]},blur:{value:0},warped:{value:0}},worldGLSL+MOVE)
     this.down=new Pass('bloom down',{from:{value:null},texel:{value:[0,0]},first:{value:0}},DOWN)
     this.up=new Pass('bloom up',{from:{value:null},texel:{value:[0,0]},weight:{value:1}},UP,{transparent:true,blending:AdditiveBlending})
     this.meter=new Pass('meter',{from:{value:null},was:{value:null},quick:{value:1}},METER)
-    this.film=new Pass('final',{turnBy:world.turnBy,now:{value:null},glare:{value:null},meter:{value:null},outSize:{value:[1,1]},bloom:{value:0},spread:{value:1},exposure:{value:1},adapt:{value:0},grain:{value:0},sharpen:{value:0},
-      contrast:{value:1.16},saturation:{value:1.12},vignette:{value:0},plain:{value:0},cutout:{value:0},backdrop:{value:0},theme:{value:0},aspect:{value:1},warm:{value:[1.015,1,.975]},cool:{value:[.96,1,1.05]}},'uniform float turnBy;'+FILM)
+    this.film=new Pass('final',{now:{value:null},glare:{value:null},meter:{value:null},outSize:{value:[1,1]},bloom:{value:0},spread:{value:1},exposure:{value:1},adapt:{value:0},
+      contrast:{value:1},saturation:{value:1},vignette:{value:0},plain:{value:0},cutout:{value:0},backdrop:{value:0},theme:{value:0},aspect:{value:1},warm:{value:[1,1,1]},cool:{value:[1,1,1]}},FILM)
+    this.enlarge=new Pass('enlarge',{now:{value:null},inSize:{value:[1,1]},sharpen:{value:.5}},ENLARGE)
     this.levels=[];this.eyes=[target(1,1,HalfFloatType,NearestFilter),target(1,1,HalfFloatType,NearestFilter)];this.fresh=true
   }
   // Blur along the way that things have moved, for the share of the picture time in which the shutter is open.
-  // resolve holds the lights that it left out.
+  // resolve holds how they moved, and the lights that it left out.
   blur(r,source,w,h,share,warps,resolve){
     if(this.moved?.width!==w||this.moved.height!==h){this.moved?.dispose();this.moved=target(w,h)}
     const u=this.move.uniforms
-    u.now.value=source.texture;u.outSize.value=[w,h];u.blur.value=share;u.warps.value=warps?.texture??null;u.warped.value=warps?1:0
+    u.now.value=source.texture;u.outSize.value=[w,h];u.blur.value=resolve?share:0;u.warps.value=warps?.texture??null;u.warped.value=warps?1:0
     u.airy.value=resolve?1:0
-    if(resolve){const v=resolve.uniforms;u.raw.value=v.now.value;u.thin.value=v.thin.value;u.inSize.value=v.inSize.value;u.jitter.value=v.jitter.value}
+    if(resolve){const v=resolve.uniforms;u.air.value=resolve.air.texture;u.moves.value=v.moves.value;u.inSize.value=v.inSize.value;u.jitter.value=v.jitter.value}
     this.move.run(r,this.moved)
     return this.moved
+  }
+  // The film's picture at a smaller size than the canvas, and from there to the canvas.
+  finish(r,w,h){
+    if(this.filmed?.width!==w||this.filmed.height!==h){this.filmed?.dispose();this.filmed=target(w,h)}
+    this.film.run(r,this.filmed)
+    const u=this.enlarge.uniforms;u.now.value=this.filmed.texture;u.inSize.value=[w,h];this.enlarge.run(r,null)
   }
   // Every level holds twice the width of the one before. Added up they fall off like light in a real lens.
   bloom(r,source,w,h,count){
@@ -181,7 +180,7 @@ export class Lens{
     return eyes[1]
   }
   free(){
-    this.moved?.dispose();this.moved=null
+    this.moved?.dispose();this.filmed?.dispose();this.moved=this.filmed=null
     this.levels.forEach(l=>l.dispose());this.levels=[]
   }
 }

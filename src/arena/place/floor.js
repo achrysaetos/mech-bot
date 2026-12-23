@@ -137,7 +137,7 @@ float glyph(vec2 p,float n,float f){
 Marks marks(vec2 p,float gap){
   const vec3 CHALK=vec3(.5,.51,.48),OCHRE=vec3(.6,.28,.045),COAL=vec3(.012,.014,.018),EAST=vec3(.05,.36,.36),WEST=vec3(.55,.12,.03);
   float r=length(p),bearing=atan(p.x,p.y);
-  vec2 dx=dFdx(p),dy=dFdy(p),er=p/max(r,.001),et=vec2(er.y,-er.x);
+  vec2 dx=dFdx(p)*finer,dy=dFdy(p)*finer,er=p/max(r,.001),et=vec2(er.y,-er.x);
   #define FOOT(a) max(abs(dot(dx,a))+abs(dot(dy,a)),.0004)
   float fr=FOOT(er),ft=FOOT(et),fx=FOOT(vec2(1.,0.)),fz=FOOT(vec2(0.,1.)),fp=max(fx,fz);
   float chalk=0.,ochre=0.,coal=0.,side=0.,metal=0.,groove=0.;
@@ -206,7 +206,7 @@ vec4 floorMarks(vec2 p,float gap){
 }`,
   // The concrete of a working deck is dark, darkest where most of the fighting is.
   // Hatches lie at .35: concrete, but painted over darker still.
-  call:'floorMarks(p,past1.a*5.-1.);ground*=mix(.6,1.05,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(lies.r>.2?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
+  call:'floorMarks(p,past1.a*5.-1.);ground*=mix(.8,1.18,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(lies.r>.2?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
 }
 export function lift(k){
   // The plate, flush with the floor, on four legs. Its centre is the origin.
@@ -230,4 +230,4 @@ export function pit(k){
   k.face('damp',[[-s,-h,s],[s,-h,s],[s,-h,-s],[-s,-h,-s]])
 }
 export const parts={lift,pit}
-export const piece=name=>build(parts[name])
+export const piece=name=>build(parts[name],name)

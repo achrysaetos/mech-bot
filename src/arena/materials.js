@@ -227,9 +227,9 @@ vec4 mirrorAt(vec3 at,vec3 d,float blur){
 const rain=`
 vec2 drops(vec2 p){
   vec2 sum=vec2(0.);
-  for(int k=0;k<3;k++){
-    vec2 q=p*(1.6+.7*float(k))+vec2(17.3,5.1)*float(k),id=floor(q),f=fract(q)-.5;
-    vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9)))+float(k))*43758.5453);
+  for(int k=0;k<2;k++){
+    vec2 q=p*(1.9+.9*float(k))+vec2(17.3,5.1)*float(k),id=floor(q),f=fract(q)-.5;
+    vec3 h=fract(id.xyx*vec3(.1031,.1030,.0973)+float(k)*.37);h+=dot(h,h.yzx+33.33);h=fract((h.xxy+h.yzz)*h.zyx);
     float age=fract(clock*(1.1+h.z*.6)+h.x*7.);vec2 d=f-(h.xy-.5)*.5;
     float l=length(d),w=l-age*.42;
     sum+=d/max(l,.01)*sin(w*58.)*exp(-w*w*620.)*(1.-age)*step(h.z,raining*1.1);
@@ -238,10 +238,10 @@ vec2 drops(vec2 p){
 }
 `
 const floorGround=`
-  vec2 p=spot,dx=dFdx(p),dy=dFdy(p);
+  vec2 p=spot,dx=dFdx(p)*finer,dy=dFdy(p)*finer;
   float broad=max(length(dx),length(dy)),r=length(p);
   vec4 past1=texture2D(past,p/span+.5);
-  vec4 stain=texture(scanMap,vec3(p/23.,WEAR)),fine=texture(scanMap,vec3(p.yx/5.7+.31,WEAR));
+  vec4 stain=scan(WEAR,p/23.),fine=scan(WEAR,p.yx/5.7+.31);
   // Concrete is cast in bays of 6 m, steel lies in plates of 3 m. Each one is turned another way and has its own past.
   float plate=PLATE,bayed=plate>.5?4.5:6.;
   vec2 cell=floor(p/bayed),inside=abs(p/bayed-cell-.5)*bayed;
@@ -339,7 +339,7 @@ const steelGround=`
   vec4 near=scanBox(layer,q/(concrete>.5?4.:metalled>.5?1.6:1.4),side,bump);
   // Upright faces keep v along y, so streaks run down.
   vec3 wide=abs(side);vec2 flat1=wide.y>.7?q.xz:wide.x>wide.z?q.zy:q.xy;
-  vec4 worn=texture(scanMap,vec3(flat1/3.1,WEAR)),far1=texture(scanMap,vec3(flat1/13.+.37,WEAR));
+  vec4 worn=scan(WEAR,flat1/3.1),far1=scan(WEAR,flat1/13.+.37);
   float up=clamp(world1.y,0.,1.),upright=1.-smoothstep(.4,.75,abs(world1.y));
   float foot=exp(-max(spot.y,0.)/2.2),run=smoothstep(.5,.85,worn.a*.6+far1.a*.55)*upright;
   float grime=clamp((worn.b-.45)*.9+(far1.b-.45)*1.1+.35*foot+.16*up,0.,1.);
