@@ -6,12 +6,13 @@ import {PI, O, shape, Shell, slab, edges, smith, shoe, handle, umbilical, eye, c
 
 // The line of the bore, the axle of the drum and the wheel at the nose. FULL is the drum with all its cable on it.
 const X=-.93,DRUM=[X,.16,-.62],FLANGE=.84,FULL=.66,WIDE=.6,TOP=DRUM[1]+FULL,NOSE=2.6,WHEEL=.26
-const SHEAVE=[X,TOP-WHEEL,NOSE],MUZZLE=3.3,RING=3.46,LINE=.035
+const SHEAVE=[X,TOP-WHEEL,NOSE],LINE=.035
 // The arm turns about its own ram, which lies between the bore and the tube with the second harpoon.
 const RAM=[X-.523,-.12],TUBE=[X-.72,-.62],SWING=2.171,REACH=1.18,STORED=2.45
-export const TAIL=-1.12,TIP=1.5
-// Where the cable leaves the gun, and where the harpoon sits, both in the frame of the coupling.
-export const lead=[X,TOP,NOSE],seat=[X,0,RING]
+export const TAIL=-1.12,TIP=1.5,MUZZLE=3.3,RING=3.46,COCKED=.2
+// Where the cable leaves the gun, and where the ring and the tip of the harpoon are, all in the frame of the coupling.
+export const lead=[X,TOP,NOSE],seat=[X,0,RING+TIP]
+const HOME=[X,0,RING]
 
 export default {
   muzzle:[X,0,RING+TIP+.02],tip:'barb',
@@ -23,7 +24,7 @@ export default {
     carriage:{at:[X,TOP,.34],move:{x:{lay:.2}}},
     run:{at:lead,turn:{y:{lay:-.2/(NOSE-.34)}}},
     band:{at:[X+.32,DRUM[1]+.62,.32],turn:{x:{grip:.16}}},
-    barb:{parent:'barrel',at:seat},
+    barb:{parent:'barrel',at:HOME},
     arm:{at:[...RAM,2.9],move:{z:{reach:REACH}},turn:{z:{swing:SWING}}},
     spare:{parent:'arm',at:[...TUBE,RING],move:{z:{stored:-STORED}}}
   },
@@ -39,7 +40,7 @@ export default {
     band:{joint:'band',draw:band},
     arm:{joint:'arm',draw:arm},
     spare:{joint:'spare',draw:f=>dart(f.at([...TUBE,RING]))},
-    barb:{joint:'barb',draw:f=>{dart(f.at(seat),{open:COCKED});leader(f)}}
+    barb:{joint:'barb',draw:f=>{dart(f.at(HOME),{open:COCKED});leader(f)}}
   },
   heats:{band:'scorch'},
   finishes:{
@@ -52,7 +53,7 @@ const ring=(r,n,a0=0)=>Array.from({length:n},(_,i)=>{const a=a0+i*2*PI/n;return 
 const turned=(k,x,y=0)=>shape(k,k,k*.293).map(([u,v])=>[u+x,v+y])
 
 // ---- the harpoon. Its origin is the ring that the cable is tied to and +z the way it flies. `open` turns the flukes out.
-const HINGE=[.15,.98],FLUKES=4,COCKED=.2
+const HINGE=[.15,.98],FLUKES=4
 export function dart(f,{open=0,bare=false}={}){
   const lite=far(f)
   f.turn('edge/steel',O,'z',[[.07,TAIL],[.12,TAIL+.05],[.12,TAIL+.16],[.1,TAIL+.18],[.1,-.09],[.13,-.07]],24)
@@ -62,7 +63,7 @@ export function dart(f,{open=0,bare=false}={}){
   // Socket, neck and the four-edged point.
   f.turn('forged/dark',O,'z',[[.12,.07],[.215,.12],[.215,.3],[.17,.36],[.15,.8],[.2,.9],[.2,1.02],[.15,1.06]],28)
   f.disk('oxide',[0,0,.21],'z',.223,.1,.008,28)
-  const point=(k,z)=>ring(k,4,0).map(([x,y])=>[x,y])
+  const point=k=>ring(k,4)
   f.hull('forged/dark','z',[[1.0,0,0,0,0,point(.23)],[1.1,0,0,0,0,point(.245)],[1.32,0,0,0,0,point(.135)]],.006)
   f.hull('edge/steel','z',[[1.3,0,0,0,0,point(.15)],[TIP,0,0,0,0,point(.012)]],0)
   if(!lite)for(let i=0;i<4;i++){const q=f.at([0,0,0],[0,0,i*PI/2]);q.plate('edge/steel','x',[[1.03,.2],[1.1,.262],[1.34,.15],[1.31,.12],[1.1,.225],[1.05,.17]],-.012,.012,.003)}
@@ -93,11 +94,9 @@ function body(f,fit){
 function cheeks(f){
   const [,y,z]=DRUM,lite=far(f)
   f.plate('haze','x',[[-1.2,-.62],[-1.12,.02],[-.92,.44],[-.66,.54],[-.34,.5],[.1,.3],[.62,.2],[1.5,-.12],[1.5,-.5],[1.2,-.72],[-1.0,-.86]],-.56,-.46,.022)
-  const o=f.face([X-.44,0,0],'x',-1)
   // Seen from outside, +x of this face is +z of the gun.
-  const s=1
-  const fork=[[z-.27,y+.12],[z-.14,y+.27],[z+.14,y+.27],[z+.27,y+.12],[z+.42,y-.24],[.62,-.4],[.62,-.66],[.36,-.7],[z+.16,y-.28],[z-.1,y-.3],[-1.0,-.74],[-1.2,-.74],[-1.2,-.56],[z-.3,y-.14]]
-  o.with({}).plate('haze','z',[[z-.27,y+.12],[z-.14,y+.27],[z+.14,y+.27],[z+.27,y+.12],[.66,-.36],[.66,-.68],[.34,-.72],[z,y-.27]].map(([a,b])=>[s*a,b]),-.05,.05,.02)
+  const o=f.face([X-.44,0,0],'x',-1)
+  o.plate('haze','z',[[z-.27,y+.12],[z-.14,y+.27],[z+.14,y+.27],[z+.27,y+.12],[.66,-.36],[.66,-.68],[.34,-.72],[z,y-.27]],-.05,.05,.02)
   o.plate('haze','z',[[z-.27,y+.1],[z+.05,y+.2],[z+.1,y-.25],[-.98,-.74],[-1.22,-.74],[-1.22,-.5]],-.048,.048,.02)
   // Bearing caps with their bolts, and the end of the axle.
   for(const [h,m] of [[o.at([z,y,.05]),1],[f.face([-.46,y,z],'x'),0]]){
@@ -127,7 +126,6 @@ function trough(f){
   f.link('forged/dark',[X-.49,TOP,.34],[X-.45,TOP,.34],.13,.012,20)
   if(!lite){
     // The chain that drives it from the axle, under a guard.
-    const g=f.face([X-.5,0,0],'x',-1)
     for(const [z,y] of [[.36,-.2],[.36,.12],[.35,.5]])stud(f.face([X-.476,y,z],'x',-1),0,0,0,.024)
     for(let i=0;i<4;i++)f.pad('forged/dark',[X,-.66,.75+i*.42],.5,.04,.1,.03,.008)
   }
@@ -151,7 +149,7 @@ function nose(f){
 // The oil motor whose pinion turns the drum by the ring of teeth on its outer flange.
 function motor(f){
   const y=DRUM[1]-.735,lite=far(f)
-  f.hull('forged/dark','x',[[X-.66,.0,y,.44,.44,.09],[X-.46,.0,y,.5,.5,.1],[X-.4,.0,y,.4,.4,.09]].map(([x,...r])=>[x,...r]),.014)
+  f.hull('forged/dark','x',[[X-.66,.0,y,.44,.44,.09],[X-.46,.0,y,.5,.5,.1],[X-.4,.0,y,.4,.4,.09]],.014)
   f.disk('oxide',[X-.76,y,0],'x',.2,.22,.03,30);f.disk('forged/dark',[X-.89,y,0],'x',.155,.06,.02,26)
   if(lite)return
   for(let i=0;i<4;i++)f.disk('forged/dark',[X-.69-i*.05,y,0],'x',.212,.016,.004,30)
@@ -162,7 +160,7 @@ function motor(f){
 function tube(f){
   const [x,y]=TUBE,s=new Shell('z',[[.62,turned(.6,x,y)],[.74,turned(.8,x,y)],[3.08,turned(.8,x,y)],[3.16,turned(.76,x,y)]]),e=edges(s),lite=far(f)
   s.piece(f,'forged/dark',.62,1.0,{bevel:.018}).piece(f,'forged/dark',1.03,2.82,{bevel:.018}).piece(f,'oxide',2.85,3.16,{bevel:.018})
-  f.disk('bore',[x,y,3.158],'z',.345,.02,.004,34);f.hoop('steel/mid',[x,y,3.165],'z',.365,.34,.03,.008,34)
+  if(!lite)f.disk('bore',[x,y,3.158],'z',.345,.02,.004,34);f.hoop('steel/mid',[x,y,3.165],'z',.365,.34,.03,.008,34)
   for(const z of [1.0,2.45])f.hull('forged/dark','x',[[x+.2,z,y+.3,.16,.34,.04],[X-.3,z,-.44,.16,.24,.04]],.012)
   // The ram that pushes the arm out.
   cylinder(f,[...RAM,1.3],[...RAM,2.62],.095)
@@ -179,6 +177,7 @@ const face=(s,way)=>{const p=s.cut((s.lo+s.hi)/2);let best=0,far=-9;p.forEach((a
 // ---- what turns
 // Cable on the drum: one ridge for each turn, laid side by side.
 function turns(f,r,n){
+  if(far(f)){f.disk('wire/steel',DRUM,'x',r-.02,WIDE,.01,56);return}
   const w=WIDE/n,rows=[[r-.09,-WIDE/2]]
   for(let i=0;i<n;i++){const x=-WIDE/2+i*w;rows.push([r-w*.42,x+w*.02],[r-w*.12,x+w*.2],[r,x+w*.5],[r-w*.12,x+w*.8],[r-w*.42,x+w*.98])}
   rows.push([r-.09,WIDE/2]);f.turn('wire/steel',DRUM,'x',rows,56)
@@ -239,7 +238,7 @@ function barrel(f){
   if(lite)return
   eye(f,[X,.34,1.12],.62)
   for(const z of [2.1,2.24])f.disk('steel/mid',[X,0,z],'z',.275,.05,.01,36)
-  ringOf(q.at([0,0,1.565]),O,.0,0);bolts(f.face([X,0,.72],'z',-1),[[-.2,.2],[.2,.2],[-.2,-.2],[.2,-.2]],0,.024)
+  bolts(f.face([X,0,.72],'z',-1),[[-.2,.2],[.2,.2],[-.2,-.2],[.2,-.2]],0,.024)
 }
 
 // ---- the arm that brings the second harpoon
@@ -250,6 +249,6 @@ function arm(f){
   q.disk('forged/dark',O,'z',.13,.16,.02,26);q.disk('edge/steel',[0,0,.09],'z',.06,.03,.008,6)
   q.hull('haze','x',[[.06,0,0,.15,.12,.03],[d-.24,0,0,.12,.1,.025]],.01)
   // A claw of three quarters of a ring, open to the side that it swings away from.
-  const n=9,open=.9,from=PI+0-(PI-open),step=2*(PI-open)/n
+  const n=far(f)?5:9,open=.9,step=2*(PI-open)/n
   for(let i=0;i<n;i++){const u=PI-(PI-open)+step*(i+.5),w=2*.215*Math.sin(step/2);q.at([d+.2*Math.cos(u),.2*Math.sin(u),0],[0,0,u]).pad(i%2?'steel/mid':'forged/dark',O,.055,w+.02,.12,.01,.004)}
 }

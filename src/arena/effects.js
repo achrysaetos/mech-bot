@@ -240,7 +240,8 @@ export function effects({software,pipeline,weather}){
     fire(e,c,spec){
       if(spec.kind==='mine')return
       // The siege tube blows nearly all of its fire out behind, see armoury.js.
-      const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
+      // The fire leaves the barrel behind a round that sticks out of it by `nose` metres.
+      const [a,b,d]=e.dir,[x,y,z]=e.at.map((v,i)=>v-e.dir[i]*(spec.nose??0)),s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
       const since=e.time-(c.fired[e.weapon]??-9),again=since<.045
       c.fired[e.weapon]=e.time
@@ -271,7 +272,7 @@ export function effects({software,pipeline,weather}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,2+2*s,1.4*s,5*s,.6+.4*s,{opacity:.34,life:1,delay:.05})
-      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
+      if(s<1.5&&!spec.nose&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       const [a,b,d]=e.to,[i,j,k]=e.from,s=heft(spec.damage)

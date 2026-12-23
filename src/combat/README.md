@@ -171,6 +171,30 @@ Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It can
 
 Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
 
+## Cables
+
+`cable.js` ties two mechs together. An item gets one with `rules:cable('harpoon',{lead,seat})`: where the cable leaves the gun, and where the tip of the harpoon sits, both in the frame of the gun. Cables that are out stand in `battle.cables`.
+
+- The trigger fires, and hauls for as long as it is held. The harpoon also comes home when it missed, when the two hulls are about 3 m apart, or when the part it holds in comes off. There is one shot at a time.
+- The pull is one force on both mechs. Whoever has more weight, better feet, thrusters or a stance stays where they are. A light mech pulls itself to a heavy one.
+- A cable that goes taut while the two move apart takes that speed off both at once, and makes them stumble or fall. A hook in a leg is worse, and a hook in an arm shakes its guns.
+- Hauling makes heat, and a winch that overheats lets go.
+- Shots, beams and blasts on the cable cut it. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
+- A part that has a third of its health left or less, and can come off, comes off after half a second of pull.
+- Reactive bricks throw the harpoon off.
+
+| Field of a cable | What |
+| --- | --- |
+| `who`, `weapon`, `target` | Whose it is, and the fighter that it holds, or `null` |
+| `phase` | `out`, `haul` or `home` |
+| `from`, `at`, `way` | Both ends in the world, and the way from the gun to the harpoon |
+| `zone`, `joint`, `leg` | Where the harpoon sits |
+| `taut` | 0 slack, 1 all that the winch can pull, up to 1.5 on the brake |
+| `length` | Metres |
+| `hp`, `full`, `sawn`, `edge` | What is left of it, how far an edge is through, 0 to 1, and where that edge is |
+
+The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the second harpoon is seated.
+
 ## Events
 
 `step` returns what happened, in order. Every event has `type` and `time` in seconds. Positions are world coordinates in metres. `who` is the fighter it happened to or who did it, and `by` is the attacker. An event that a shot caused also has `shot`, its id, and one that a mine or a pool caused has `field`.
@@ -199,6 +223,13 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `stutter` | `who, at`: a failing reactor cut the thrusters |
 | `buckle` | `who, leg, power, at`: a bad knee gave way under a landing. A `stagger` or a `fall` follows |
 | `down` | `who, by, at` |
+| `hook` | `who, weapon, target, at, zone, dir`: a harpoon holds in a mech. All events of a cable have the first four |
+| `taut` | `speed`: all slack is gone while the two move apart at `speed` m/s |
+| `fray` | `left`, and `by` for a shot: something cuts into the cable |
+| `snap` | `by, taut`: the cable is cut, at the place `at` |
+| `rip` | `zone`: the harpoon tears this part off. A `zone` event with `torn` follows |
+| `free` | `why`: the harpoon lets go. `missed`, `slipped`, `let go`, `close`, `dead` or `torn` |
+| `home` | The harpoon is back in the gun |
 | `overheat`, `cooled` | `who` |
 | `vent` | `who, open`: the heat vents open or shut |
 | `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
