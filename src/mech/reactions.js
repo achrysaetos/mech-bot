@@ -231,8 +231,6 @@ export class Reactions{
     if(Math.abs(sum)>.001){
       rig.move('base',0,-.62*size*sum*w,0);rig.turn('base',.1*sum*w,0,-.13*lean*w)
       rig.turn('chest',.09*sum*w,.05*lean*w,.05*lean*w);rig.turn('neck',-.12*sum*w,0,.07*lean*w)
-      // What the arms carry stays off the floor.
-      for(const s of SIDES){rig.turn('shoulder.'+s,-.34*sum*w,0,(s==='L'?1:-1)*.1*sum*w);rig.turn('elbow.'+s,-.3*sum*w,0,0)}
       rig.floor()
     }
     const tilt=(this.gone.has('armL')?-1:0)+(this.gone.has('armR')?1:0)
