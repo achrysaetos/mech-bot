@@ -31,7 +31,7 @@ if(!only){
     b.onResolve({filter:/^arena$/},()=>existsSync('src/arena/arena.js')?{path:process.cwd()+'/src/arena/arena.js'}:{path:'none',namespace:'arena'})
     b.onLoad({filter:/.*/,namespace:'arena'},()=>({contents:'export const createArena=null'}))
   }}
-  const bundle=await build({entryPoints:['src/viewer.js'],write:false,minify:true,bundle:true,format:'iife',target:'es2022',loader:{'.woff2':'dataurl'},plugins:[mechsPlugin,arena]})
+  const bundle=await build({entryPoints:['src/viewer.js'],write:false,minify:true,bundle:true,format:'iife',target:'es2022',loader:{'.woff2':'dataurl','.avif':'binary'},plugins:[mechsPlugin,arena]})
   const html=readFileSync('src/page.html','utf8').replace('/* HUD */',()=>readFileSync('src/hud.css','utf8')).replace('</head>',()=> '<!-- Three.js\n'+readFileSync('node_modules/three/LICENSE','utf8')+'\n\nBarlow Condensed\n'+readFileSync('src/ui/barlow-condensed-LICENSE.txt','utf8').replaceAll('--','==')+'\n-->\n</head>')
     .replace('<!--CODE-->',()=>bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
   writeFileSync('index.html',html)
