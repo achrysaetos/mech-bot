@@ -98,7 +98,7 @@ function screens(instanced){
   return (dt,match)=>{
     // From your seat the screen over the other gate stands right behind your own display, and says the same.
     const {classList}=document.body,behind=match?.player>=0&&match.phase!=='break'&&(!classList.contains('scene')||classList.contains('scene-victory'))
-    lit+=((behind?.1:1)-lit)*(1-Math.exp(-dt*5));m.color.copy(LIT).multiplyScalar(lit)
+    lit+=((behind?.03:1)-lit)*(1-Math.exp(-dt*5));m.color.copy(LIT).multiplyScalar(lit)
     if(!match||(wait-=dt)>0)return
     wait=.25
     const {phase,battle:{fighters}}=match,endless=match.clock===Infinity,left=endless?0:Math.max(0,Math.ceil(match.clock)),state=[phase,match.round,endless,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
