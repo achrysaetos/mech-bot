@@ -77,6 +77,20 @@ const tests={
     duel('kestrel','longreach',{seconds:100,ground:{...open,solids:[tower]},before:m=>{m.battle.racks.push(m.battle.rack({at:[0,0],gun:'siege'}))},each:({pilots:[p]})=>wants.push(p.rack()?.at)})
     assert.ok(wants.some(Boolean)&&wants.every(at=>!at||at.length()>5),'it wants a gun that nobody can reach')
   },
+  'it shoots away the concrete that hides its target, and leaves steel alone'(){
+    for(const [kind,opens] of [['bulwark',true],['container',false]]){
+      let hidden=false,breaks=true
+      const wall={id:'w',kind,at:[0,30],size:[22,14,4]}
+      const {events}=duel('thunderhead','kestrel',{ground:{...open,solids:[wall],pieces:[wall]},seconds:13,before:({battle})=>{breaks=!!battle.barrier},each:({battle,phase})=>{
+        const [a,b]=battle.fighters
+        if(phase!=='fight')place(a,0,-10)
+        if(battle.time<5)place(b,40,45,Math.PI);else if(!hidden){hidden=true;place(b,0,45,Math.PI)}
+      }})
+      if(!breaks)return
+      const said=events.some(e=>e.type==='plan'&&e.who===0&&e.plan==='wall'),broken=events.filter(e=>e.type==='crumble').length
+      assert.equal(said,opens,kind+(said?' is not worth the shells':' would open in seconds, and it does not try'));assert.ok(!opens||broken,'no block of the wall broke')
+    }
+  },
   'a gun that would throw it on its back waits for the stance'(){
     const thunder=mechs.thunderhead
     if(!thunder?.brace)return

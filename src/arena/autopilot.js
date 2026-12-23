@@ -6,7 +6,7 @@ import {TIMESTEP, wrap} from '../mech/drive.js'
 import {cast} from '../combat/shapes.js'
 import {clearance, pathsIn} from './paths.js'
 import {bearing, dodge, flat, steer} from './feet.js'
-import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, volley, yields} from './gunnery.js'
+import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, tunnel, volley, yields} from './gunnery.js'
 import {playbook} from './pilots/index.js'
 
 const {PI,min,max,abs,hypot,exp,sqrt,sin,cos}=Math
@@ -44,6 +44,12 @@ export class Autopilot{
   sees(from,to){
     const step=to.clone().sub(from)
     return !this.battle.solids.some(s=>cast(from,step,s,.25,1)<1)
+  }
+  // Seconds of fire that would open the wall between it and where it believes the target is. 0 is a free
+  // line, Infinity is steel.
+  wall(){
+    const {f,foe,mind,battle}=this,wall=battle.barrier?.(this.eye(f.drive.pos),vector(mind.pos.x,foe.mech.height*.4,mind.pos.z))
+    return wall?wall.hp/tunnel(f):0
   }
   distance(e){return flat(e.drive.pos,this.f.drive.pos)}
   charges(id){return this.f.system?.(id)?.left||0}
@@ -221,7 +227,7 @@ export class Autopilot{
     const {pos}=drive
     // It only learns the target's speed with a delay, so a sudden turn makes it miss.
     this.drift.lerp(mind.vel,1-exp(-dt/mix(.42,.1,this.skill)))
-    const base=vector(mind.pos.x,mind.y,mind.pos.z).add(this.mark||vector(0,foe.mech.height*(mind.seen?.5:.15),0))
+    const base=vector(mind.pos.x,mind.y,mind.pos.z).add(this.mark||vector(0,foe.mech.height*(mind.seen?.5:orders.through?.4:.15),0))
     const far=flat(base,pos),{gun}=this
     const lead=gun?ahead(flight(gun.spec,far,base.y-pos.y))*(gun.spec.kind==='missile'?.4:1):0
     this.lead=lead;base.addScaledVector(this.drift,lead)
@@ -254,19 +260,19 @@ export class Autopilot{
   // Pull a trigger only for a gun that the plan allows and a shot that is worth its heat. The guns that
   // the plan is about come first: the others leave enough room for them.
   trigger(far){
-    const {f,foe,battle,mind}=this,{fire=()=>true,main=null,heat:cap=75,blind=false,reckless=false}=this.orders
+    const {f,foe,battle,mind}=this,{fire=()=>true,main=null,heat:cap=75,blind=false,reckless=false,through=false}=this.orders
     const pull=this.pull={primary:false,secondary:false,special:false}
-    if(f.overheated||this.vent||f.stun>0||!mind.seen&&!blind)return
+    if(f.overheated||this.vent||f.stun>0||!mind.seen&&!blind&&!through)return
     const {kit}=this,ready=kit.filter(w=>w.phase==='ready'&&w.clock===0)
     const thrift=w=>volley(w.spec)/max(1,w.spec.heat),best=max(0,...kit.map(thrift))
     const saved=main?max(0,...kit.map(w=>main(w,this)&&w.clock<1&&w.phase==='ready'?w.spec.heat:0)):0
-    const aim={spot:this.spot,drift:this.drift,lead:this.lead,sway:this.sway+(f.spread||0),flat:far,goal:mind.seen?foe.centre:this.spot}
+    const aim={spot:this.spot,drift:this.drift,lead:this.lead,sway:this.sway+(f.spread||0),flat:far,goal:mind.seen?foe.centre:this.spot,through}
     // A beginner also takes the shots that overheat it.
     let heat=f.heat-30*(1-this.skill)**2
     for(const w of main?ready.sort((a,b)=>main(b,this)-main(a,this)):ready){
       // One trigger fires every gun in its slot, so it costs the heat of them all.
       const {spec}=w,group=ready.filter(o=>o.spec.slot===spec.slot),more=pull[spec.slot]?0:group.reduce((sum,o)=>sum+o.spec.heat,0)
-      if(!fire(w,this)||!mind.seen&&spec.splash<3||!(reckless&&main?.(w,this))&&topples(f,group))continue
+      if(!fire(w,this)||!mind.seen&&!through&&spec.splash<3||!(reckless&&main?.(w,this))&&topples(f,group))continue
       const most=foe.health<.12?HOT:main?main(w,this)?cap:cap-saved:thrift(w)>best*.55?cap:cap-22
       if(more&&heat+more>most)continue
       if(WORTH[spec.kind](battle,f,foe,w,aim)){pull[spec.slot]=true;heat+=more}

@@ -76,6 +76,7 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 | Mech | Plan | What you see | What beats it |
 | --- | --- | --- | --- |
 | Every mech | `cover` | Runs out of sight, guns quiet | Go after it. Its vents are open |
+| | `wall` | Stops and fires at the concrete you hide behind | Leave before it opens, or hide behind steel |
 | | `fetch` | Walks straight to a rack | Shoot the arm while it stands there: it takes double damage |
 | | `spend` | Holds a gun that is not its own | Stay past 45 m from a breach cannon. Keep moving across a cutting beam |
 | | `veil` | Smoke, then silence | It comes out on the side it does not favour |

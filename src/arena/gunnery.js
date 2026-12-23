@@ -45,6 +45,8 @@ export const CHANCE={
 export const punch=s=>s.damage*(s.pellets||1)+(s.leaves?.dps?(s.leaves.chance??1)*s.leaves.dps*min(2,s.leaves.time)*.5:0)
 // Damage of one pull of the trigger.
 export const volley=s=>punch(s)*s.burst
+// Damage per second that a fighter's guns do to concrete.
+export const tunnel=f=>max(1,guns(f).reduce((sum,{spec:s})=>sum+volley(s)*(s.breach||1)*(s.splash>3?1.5:1)/cycle(s),0))
 // A gun that hurts enough to be saved for the right moment, and to be feared.
 export const big=s=>volley(s)>=60||s.damage>=35
 // Weapons that still work and that a pilot can use: guns, beams and missiles.
@@ -76,9 +78,10 @@ export function loaded(f,soon=1.3){
 }
 
 // Is the shot worth its heat: in range, in line and not into a wall? `aim` holds what the pilot
-// believes: {spot, drift, lead, sway, flat, goal}. `goal` is the middle of the target.
+// believes: {spot, drift, lead, sway, flat, goal, through}. `goal` is the middle of the target, and
+// `through` says that a wall that breaks may stand in the way.
 export const WORTH={
-  shell(battle,f,foe,w,{spot,drift,lead,sway,flat}){
+  shell(battle,f,foe,w,{spot,drift,lead,sway,flat,through}){
     const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length])
     if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,sway)<.12)return false
     // Follow the shot that would leave now, and see how close it passes to where the target will be.
@@ -95,11 +98,11 @@ export const WORTH={
     if(near>reach)return false
     if(spec.drop)return battle.trace(at,out.multiplyScalar(min(14,flat*.4)),spec.radius,f).t>1
     const hit=battle.trace(at,out.multiplyScalar(pace*when),spec.radius,f)
-    return hit.who!==null||hit.t>1||(1-hit.t)*pace*when<spec.splash*.7
+    return hit.who!==null||hit.t>1||(1-hit.t)*pace*when<spec.splash*.7||through&&battle.barrier(at,spot,spec.radius)?.hp<Infinity
   },
   beam:(...given)=>WORTH.shell(...given),
   // Fly it in thought. Tubes may point straight up, and a missile that turns late needs the room.
-  missile(battle,f,foe,w,{drift,goal}){
+  missile(battle,f,foe,w,{drift,goal,through}){
     const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length]),mark=goal.clone()
     if(mark.distanceTo(at)>spec.range*.85)return false
     const beat=.05,vel=battle.line(f,{...spec,spread:0},at,dir).multiplyScalar(spec.speed),reach=girth(foe.mech)*.7+spec.splash*.5
@@ -109,7 +112,7 @@ export const WORTH={
       const off=vel.angleTo(want),turn=min(off,spec.homing*beat)
       vel.setLength(sin(off-turn)).addScaledVector(want.normalize(),sin(turn)+1e-6).setLength(spec.speed)
       const step=vel.clone().multiplyScalar(beat),hit=battle.trace(at,step,spec.radius,f)
-      if(hit.t<=1)return hit.who===foe.id
+      if(hit.t<=1)return hit.who===foe.id||through&&hit.who===null&&battle.barrier(at,goal,spec.radius)?.hp<Infinity
       at.add(step)
     }
     return false

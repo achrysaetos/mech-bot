@@ -14,7 +14,7 @@ export const broadside={
       orders:(s,p)=>({band:[14,30],pace:s.d>52?'run':'walk',care:.05,side:.05*p.book.side,fire:w=>rotary(w)||w.id==='breach'||w.id==='cutter',heat:88})},
     // Rockets in small groups, beside you more than at you, while it closes the distance.
     pin:{hold:[2.5,5],say:'Keep your head down.',want:s=>s.seen&&s.d>40&&s.heat<60?.62:0,done:s=>s.d<32,
-      orders:(s,p)=>({band:[30,60],pace:'walk',care:.2,side:.2*p.book.side,fire:w=>pods(w)||rotary(w),heat:80})},
+      orders:(s,p)=>({band:[22,40],pace:s.d>58?'run':'walk',care:.2,side:.2*p.book.side,fire:w=>pods(w)||rotary(w),heat:80})},
     // Eighteen tubes. It plants its feet first.
     ripple:{hold:[2,3.2],say:'All tubes.',want:(s,p)=>s.seen&&s.d>14&&s.d<65&&s.heat<48&&p.kit.some(w=>ripple(w)&&!w.clock)?(s.open?1.1:.7):0,done:(s,p)=>!p.kit.some(w=>ripple(w)&&!w.clock&&w.phase==='ready'),
       begin:(s,p)=>{p.at=p.f.drive.pos.clone()},
