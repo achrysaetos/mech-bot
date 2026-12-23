@@ -133,7 +133,7 @@ const KINDS=[
     show(f,{zone}){
       const name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
       const gains=returns(f,zone)?[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]:[]
-      return [el('p',{},gone(f,zone)?'Shot off.':(condition(f,zone)||'Worn')+'.'),
+      return [el('p',{},f.zones[zone].lost?f.mech.zones[zone].sheds?'Shot off.':'Dead.':gone(f,zone)?'Not in its hand.':(condition(f,zone)||'Worn')+'.'),
         el('p',{},f.zones[zone].vital?'Gets new armour and new machinery. The frame stays as it is.':`Comes back as new${gains.length?', with '+list(gains):''}.`)]
     }},
   {kind:'rearm',name:'Re-arm',label:({load},f)=>load?'Systems and '+plain(f.mech.weapons[load].name):'Support systems',
