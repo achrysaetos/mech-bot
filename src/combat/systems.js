@@ -6,6 +6,9 @@ import {recoil} from './recoil.js'
 import {feed} from './feed.js'
 import {steadiness} from './aim.js'
 import {support} from './support.js'
+import {gadgets} from './gadgets.js'
+import {classes} from './classes.js'
+import {rounds} from './rounds.js'
 import {racks} from './racks.js'
 import {hands} from './hands.js'
 import {balance} from './balance.js'
@@ -17,6 +20,9 @@ export const systems=[
   feed,
   steadiness,
   support,
+  gadgets,
+  classes,
+  rounds,
   racks,
   hands,
   balance

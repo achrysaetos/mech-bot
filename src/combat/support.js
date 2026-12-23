@@ -3,13 +3,19 @@
 import {Vector3, MathUtils} from 'three'
 import {turned, wrap} from '../mech/drive.js'
 import {cast} from './shapes.js'
+import {CLASS} from './classes.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,TAU=Math.PI*2
 export const SYSTEMS={
   smoke:{name:'Smoke canisters',full:3,text:'Each canister hides you for nine seconds, as long as your machine runs cool.'},
   bricks:{name:'Reactive bricks',full:4,text:'Each brick blows outward and eats one big shot or one volley of rockets. Light guns knock them off.'},
-  interceptor:{name:'Interceptor',full:8,text:'Shoots down rockets, missiles and shells. One round takes those that fly close together. A big salvo empties it.'}
+  interceptor:{name:'Interceptor',full:8,text:'Shoots down rockets, missiles and shells. One round takes those that fly close together. A big salvo empties it.'},
+  flush:{name:'Coolant flush',full:2,text:'Dumps half of your heat at once. Two flushes, so save them for the moment they think you are done.'},
+  mines:{name:'Mine rack',full:3,text:'Drops a mine behind you. Whoever chases you round a corner finds it.'},
+  sounder:{name:'Sounder',full:3,text:'Hears where they are through walls and smoke for seven seconds. Your missiles hear it too.'}
 }
+// Some systems have more in them in the hands of an engineer.
+const fullOf=(f,id)=>f.mech.fit?.class==='engineer'?Math.ceil(SYSTEMS[id].full*CLASS.engineer.more):SYSTEMS[id].full
 export const CLOUD={radius:14,life:9,form:.45,fade:2,high:5}
 const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
@@ -40,7 +46,7 @@ const catchable=s=>!s.armoured&&['missile','shell'].includes(s.kind)&&!s.throws&
 // One carried system. The zones of the fighter say whether it is still there.
 class System{
   constructor(f,id,{left,on=true}={}){
-    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:SYSTEMS[id].full,clock:0,speed:{},goal:{},jolt:0,bend:0})
+    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:fullOf(f,id),clock:0,speed:{},goal:{},jolt:0,bend:0})
     Object.defineProperty(this,'f',{value:f})
     this.rounds=left??this.full
     if(id==='interceptor')this.on=on
@@ -161,7 +167,7 @@ export const support=battle=>{
   battle.veiled=(from,to)=>battle.clouds.length>0&&!battle.glows(to)&&haze(battle.clouds,from.isVector3?from:eye(from),eye(to))>=THICK
   return {
     sees:(yes,from,e)=>yes&&!battle.veiled(from,e),
-    fired(f){flash[f.id]=battle.time},
+    fired(f,w){if(!w.spec.quiet)flash[f.id]=battle.time},
     before(dt){
       for(const f of battle.fighters){
         const {input}=f,press=input.smoke&&!held[f.id]
@@ -192,7 +198,7 @@ export const support=battle=>{
         const [near]=who.volumes.filter(v=>/^brick\d+$/.test(v.zone)&&far(v)<COVER).sort((a,b)=>far(a)-far(b))
         if(!near)return amount
         Object.assign(who.zones[near.zone],{hp:0,lost:true});who.touch()
-        s.blasts.push(blast={time:battle.time,place:placeOf(who.mech,near.zone),left:MOST})
+        s.blasts.push(blast={time:battle.time,place:placeOf(who.mech,near.zone),left:MOST*(who.mech.fit?.class==='engineer'?CLASS.engineer.brick:1)})
         battle.emit('brick',{who:who.id,by:by.id,...source,zone:near.zone,at:flat(near.zone===struck?at:near.at),left:s.left})
         spent(battle,who,s)
       }

@@ -23,7 +23,7 @@ export const steadiness=battle=>{
         f.spread=Math.min(AIM.most,f.sway+f.jolt)*f.given('spread')
       }
     },
-    spread:(radians,f,spec)=>GUIDED.includes(spec.kind)?radians:radians+f.spread,
+    spread:(radians,f,spec)=>GUIDED.includes(spec.kind)?radians:radians+f.spread+(spec.wide??0),
     after(){
       for(const e of battle.events){
         const f=battle.fighters[e.who]

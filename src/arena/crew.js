@@ -7,6 +7,7 @@
 //   done    the mech is ready for the next round
 import {cycle, punch} from './gunnery.js'
 import {family} from '../combat/support.js'
+import {classOf} from '../combat/classes.js'
 
 export const BREAK={
   length:20,           // seconds
@@ -65,7 +66,7 @@ const ANSWERS={
 export function advise(f,jobs,seen){
   const total=Object.values(seen.taken).reduce((a,b)=>a+b,0)||1,guns=seen.rival.weapons
   // A tower or a slab that came down did damage as well, and no system answers those.
-  const against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(guns[w]&&ANSWERS[id](guns[w].spec)?n:0),0)/total
+  const against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(guns[w]&&ANSWERS[id]?.(guns[w].spec)?n:0),0)/total
   const rate={
     patch:({zone})=>worth(f,zone)*(returns(f,zone)?1:.45),
     // It fills nothing that was shot off.
@@ -114,7 +115,15 @@ export class Crew{
     c.news=!!job
   }
   finish(c){
-    const {battle}=this.match,f=battle.fighters[c.who],{kind,zone,drop,take,load}=c.job
+    const f=this.match.battle.fighters[c.who],gun=this.do(f,c.job)
+    // The crew of an engineer has done a second job by then: whatever the chief thinks is worth most now.
+    const also=classOf(f)==='engineer'?advise(f,jobsFor(f).filter(j=>j.kind!=='refit'),this.match.ledger.seen(c.who)):null
+    if(also){this.do(f,also);c.also=also}
+    this.enter(c,'done');this.tell(c,'done',{...gun&&{gun},...also&&{also}})
+  }
+  // One job on one mech. Returns the id of its own gun, if that came back.
+  do(f,{kind,zone,drop,take,load}){
+    const {battle}=this.match
     let gun=null
     if(kind==='patch'){
       const home=f.hand?.home,empty=f.hand&&!f.hand.gun
@@ -128,7 +137,7 @@ export class Crew{
       f.rearm()
       if(load)battle.reload(f)
     }else f.refit(drop,take)
-    this.enter(c,'done');this.tell(c,'done',gun&&{gun})
+    return gun
   }
   step(dt){
     this.time+=dt

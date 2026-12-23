@@ -21,3 +21,20 @@ export const siege={
   // Heat in the bell.
   after:{load:[[0,0],[.12,1],[.6,.97],[8,0]]}
 }
+
+// Three guns for the armory. No crane brings them: a mech wears one from the start, and it never runs out.
+// They fill what the five guns of the mechs leave open: over cover, against legs, and without a kick.
+export const drum={
+  id:'drum',name:'Drum launcher',good:'Lobs grenades over cover, at whoever hides behind it.',cost:'Slow in the air, so a runner walks out from under it.',family:'explosive',shots:null,kick:7,mass:5,hp:150,
+  weapon:{kind:'shell',damage:24,splash:5.5,burst:2,gap:.28,cooldown:1.5,speed:62,drop:30,range:95,spread:.012,heat:13,radius:.16,shove:.15,kick:.4,breach:2,round:'grenade'}
+}
+export const spike={
+  id:'spike',name:'Spike driver',good:'A spike in the leg slows them to a crawl.',cost:'Short reach, a hard kick and a long reload.',family:'big',shots:null,kick:21,mass:5.5,hp:190,
+  weapon:{kind:'shell',damage:84,cooldown:2.1,speed:125,range:58,spread:.004,heat:14,radius:.22,shove:.5,slow:{factor:.6,time:1.8},kick:.6,breach:2.5,round:'spike'},
+  after:{open:[[.2,0],[.45,1],[1.5,1],[1.8,0]],load:[[.6,0],[1.4,1],[1.8,1],[1.85,0]]}
+}
+export const pulse={
+  id:'pulse',name:'Pulse laser',good:'Hits the moment you fire, and never kicks.',cost:'Runs hot, and steel soaks it up.',family:'stream',shots:null,kick:0,mass:3,hp:110,
+  weapon:{kind:'beam',damage:5.2,burst:6,gap:.07,cooldown:.55,range:90,heat:15,spread:.002,radius:.08,kick:.1,breach:.5,round:'pulse'},
+  after:{load:[[0,.5],[.4,1],[2.2,0]]}
+}

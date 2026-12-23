@@ -6,7 +6,7 @@ const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
 // The body that every biped has. All other zones are things that it wears or holds.
 const BODY=/^(core|head|(arm|leg)[LR])$/
 export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false,
-  brace:false,vent:false,swap:false,smoke:false,guard:null})
+  brace:false,vent:false,swap:false,smoke:false,guard:null,flush:false,mine:false,sound:false})
 
 // One mech in a battle: its movement, zones, weapons and what ails it.
 export class Fighter{

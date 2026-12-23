@@ -3,6 +3,7 @@
 // that it won from a mech. Both guns come down at once, one on each pad, for whoever gets there.
 // Late in the match a single siege tube comes down, in the middle once the last round has cleared it.
 import {crane} from '../arsenal/index.js'
+import {fitted} from '../armory/fit.js'
 import {RACK} from '../combat/racks.js'
 import {around} from './grounds.js'
 import {clearance} from './paths.js'
@@ -18,8 +19,9 @@ export const RETURN={siren:2,near:18,lost:45,steps:[11,15,20],room:6}
 const PRIZE='siege',TAU=Math.PI*2
 export const wishOf=({call,loan,mech})=>loan||crane[call]?call:WISH[mech.id]??'breach'
 
-// Each mech of a match, able to carry the guns that will be there. In a duel that includes the rival's own.
-export function outfit(entries){
+// Each mech of a match in its fit, able to carry the guns that will be there. In a duel that includes the rival's own.
+export function outfit(given){
+  const entries=given.map(e=>e.fit?{...e,mech:fitted(e.mech,e.fit)}:e)
   const own=entries.length===2?entries.map(e=>e.mech.hand?.guns[e.mech.hand.home]).filter(Boolean):[]
   const guns=[...entries.map(e=>crane[wishOf(e)]??e.loan),crane[PRIZE],...own]
   return entries.map(({mech})=>mech.refit?.(guns)??mech)

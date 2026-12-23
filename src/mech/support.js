@@ -1,12 +1,16 @@
 // The boxes of the support systems, drawn once for every mech: smoke canisters, an interceptor turret,
 // reactive bricks and the flaps of a heat vent. A mech says where they sit with `support` in its
 // blueprint, and biped() adds their parts, joints, zones and hit volumes. Guide: src/mechs/README.md
+// The boxes that only the armory hands out are drawn in ../armory/boxes.js, and sit where ../armory/seats.js says.
 import {frameOf, place, direct} from './blueprint.js'
 import {O} from './forge.js'
 import {slab} from './plating.js'
+import {MACHINES, SYSTEM_BOXES, WORKS} from '../armory/boxes.js'
+import {SEATS} from '../armory/seats.js'
 
 const {PI,sin,cos}=Math
 const HP={smoke:60,interceptor:70,brick:22}
+const SYSTEMS=['smoke','bricks','interceptor','flush','mines','sounder'],CHARGES={flush:2,mines:3,sounder:3}
 const OVER=1.1                      // metres that a brick may lie inside the hit volume of the hull and still be struck first
 const TURN=.3,PITCH=.36                                  // heights of the turret's two joints
 const CELLS=[...Array(8)].map((_,i)=>[(i%2?-1:1)*.3+(i&2?.082:-.082),i&4?-.082:.082])
@@ -142,15 +146,19 @@ const flap=k=>f=>{
   for(const x of [-.29,.29])g.bolt(x,-.12,0,.022)
 }
 
-const LIMIT={smoke:'joint at turn mirror scale side',interceptor:'joint at mirror scale side',brick:'joint at turn scale',vent:'joint at turn scale'}
+const LIMIT={box:'joint at turn mirror scale side',smoke:'joint at turn mirror scale side',interceptor:'joint at mirror scale side',brick:'joint at turn scale',vent:'joint at turn scale'}
 // Turn the `support` of a blueprint into parts, joints, zones and mounts.
 export function equip(spec){
-  const {support}=spec
-  if(!support)return spec
+  if(!spec.support)return spec
+  const support={...SEATS[spec.id],...spec.support}
   const fail=message=>{throw Error('Mech '+spec.id+': support '+message)}
-  const {carry,smoke,interceptor,bricks=[],vents=[],...other}=support,parts={},joints={},zones={},mounts={},hidden={}
-  if(Object.keys(other).length)fail('has no '+Object.keys(other).join(', ')+'. It takes carry, smoke, interceptor, bricks, vents')
+  // `pack` are the systems that this mech has boxes for: the usual three, or those of its fit.
+  const seats=SYSTEMS.filter(id=>id==='bricks'?support.bricks?.length:support[id]),pack=support.pack??seats.filter(id=>!SYSTEM_BOXES[id]),packed=id=>pack.includes(id)
+  const {carry,pack:_,machine,frame:back,vents=[],...boxes}=support,parts={},joints={},zones={},mounts={},hidden={},works={}
+  for(const key of Object.keys(boxes))if(!SYSTEMS.includes(key))fail('has no '+key+'. It takes carry, vents, frame, '+SYSTEMS.join(', '))
+  const smoke=packed('smoke')&&support.smoke,interceptor=packed('interceptor')&&support.interceptor,bricks=packed('bricks')&&support.bricks||[]
   const seat=(kind,s)=>{
+    if(!s)fail('has no seat for '+kind)
     for(const key of Object.keys(s))if(!LIMIT[kind].split(' ').includes(key))fail(kind+' has no '+key+'. It takes '+LIMIT[kind])
     if(!s.joint||s.at?.length!==3)fail(kind+' needs a joint and at:[x,y,z] in model coordinates')
     const {joint,at,turn=O,mirror=false,scale:k=1}=s,row={at,turn,mirror,scale:[k,k,k]}
@@ -191,6 +199,21 @@ export function equip(spec){
     parts.studs={joint:bricks[0].joint,at:O,draw:studs(bricks)}
     if(bricks.some(b=>b.joint!==bricks[0].joint))fail('bricks all hang from one joint')
   }
+  // A box of the armory, with its charges and whatever swings on it.
+  const bolt=(id,{hp,hit,draw,charge,moves={},mount},s,full=0)=>{
+    const {joint,row,frame,up}=seat('box',s),own={...row,zone:id}
+    zones[id]={hp,sheds:true}
+    parts[id]={joint,...own,draw:f=>draw(f,s),hit}
+    for(const [name,{at,turn:by,draw,hit}] of Object.entries(moves)){
+      const [axis,gains]=Object.entries(by??{})[0]??[],to=up(...at)
+      joints[id+'.'+name]={parent:joint,at:to,...axis&&{spin:{axis:direct(frame,[+(axis==='x'),+(axis==='y'),+(axis==='z')]),by:gains}}}
+      parts[id+'.'+name]={joint:id+'.'+name,...own,at:to,draw,hit}
+    }
+    if(charge){hidden[id]=Array.from({length:full},(_,i)=>id+'#'+i);hidden[id].forEach((name,i)=>parts[name]={joint,...own,draw:charge(i)})}
+    if(mount)mounts[id]={part:id,...mount}
+  }
+  for(const [id,box] of Object.entries(SYSTEM_BOXES))if(packed(id))bolt(id,box,support[id],CHARGES[id])
+  if(machine){bolt('machine',MACHINES[machine],back);works.machine={part:'machine',at:[0,.4,0],...WORKS[machine]}}
   vents.forEach((v,n)=>{
     const {joint,row,frame}=seat('vent',v),axis=direct(frame,[1,0,0])
     parts['vent'+n]={joint,...row,draw:radiator}
@@ -201,13 +224,15 @@ export function equip(spec){
     }
   })
   for(const [what,mine] of Object.entries({parts,joints,zones,mounts}))for(const name of Object.keys(mine))if(spec[what]?.[name])fail('uses the name '+name+', which is already in '+what)
-  const fits=['smoke','bricks','interceptor'].filter(id=>id==='bricks'?bricks.length:support[id])
-  return {...spec,parts:{...spec.parts,...parts},joints:{...spec.joints,...joints},zones:{...spec.zones,...zones},mounts:{...spec.mounts,...mounts},
-    support:{carry:carry||fits.slice(0,2),fits,charges:hidden}}
+  const fits=SYSTEMS.filter(id=>packed(id)&&seats.includes(id))
+  return {...spec,...Object.keys(works).length&&{works:{...spec.works,...works}},parts:{...spec.parts,...parts},joints:{...spec.joints,...joints},zones:{...spec.zones,...zones},mounts:{...spec.mounts,...mounts},
+    support:{carry:carry||fits.slice(0,2),fits,seats,machine:machine??null,charges:hidden}}
 }
 
+// The parts of one system without its charges.
+const shellOf=(parts,id)=>id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','rack']:id==='interceptor'?['interceptor','turret','cells']:Object.keys(parts).filter(n=>n===id||n.startsWith(id+'.'))
 // Every part of one system: its box, and the charges in it.
-export const boxOf=({parts,support},id)=>[...id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke']:['interceptor','turret','cells'],...support.charges[id]||[]]
+export const boxOf=({parts,support},id)=>[...shellOf(parts,id).filter(n=>n!=='rack'),...support.charges[id]||[]]
 // Show what a mech carries and what is left of it. `systems` are the entries of fighter.support, or ids.
 export function dress(view,systems){
   const {support,parts}=view.mech
@@ -215,9 +240,8 @@ export function dress(view,systems){
   const show=(name,on)=>{if(!view.loose.has(name)&&view.dressed?.[name]!==on){(view.dressed||={})[name]=on;view.hide(name,!on)}}
   for(const id of support.fits){
     const s=systems.find(s=>(s.id||s)===id),left=s?.left??Infinity
-    const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','rack']:['interceptor','turret','cells']
     // A brick is a zone of its own. A part of a box can have the name of a zone that is something else.
-    for(const name of own)show(name,!!s&&!(id==='bricks'?s.f?.zones[name]?.lost:s.lost))
+    for(const name of shellOf(parts,id))show(name,!!s&&!(id==='bricks'?s.f?.zones[name]?.lost:s.lost))
     support.charges[id]?.forEach((name,i)=>show(name,!!s&&i<left))
   }
 }

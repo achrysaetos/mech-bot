@@ -1,4 +1,6 @@
 // One heat budget for guns, thrusters and jumps, and the vent that empties it.
+import {FRAMES} from '../armory/stock.js'
+
 export const HEAT={
   boost:7,jump:8,     // what lighting the thrusters and jumping cost. A mech on thrusters does not cool
   crack:15,           // the vents stay shut below this
@@ -28,7 +30,7 @@ export const heat=battle=>{
       for(const f of battle.fighters){
         const {boost}=f.input
         // Letting go for a moment does not put the thrusters out.
-        if(boost&&!f.lit&&f.drive.boost<LIT)battle.warm(f,HEAT.boost)
+        if(boost&&!f.lit&&f.drive.boost<LIT)battle.warm(f,HEAT.boost+(FRAMES[f.mech.fit?.frame]?.light??0))
         f.lit=boost
         if(battle.events.some(e=>e.type==='jump'&&e.who===f.id))battle.warm(f,HEAT.jump)
       }
