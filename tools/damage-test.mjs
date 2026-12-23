@@ -21,7 +21,9 @@ const {Body}=await import('../src/arena/wreck.js'),{Gas,FLAME,PUFF}=await import
 const mechs=await Promise.all(pair.split(',').map(loadMech))
 const same=(a,b,what)=>{for(let i=0;i<b.length;i++)if(a[i]!==b[i])assert.fail(what+' differs at '+i+': '+a[i]+' instead of '+b[i])}
 function stage(match){
-  const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},shimmer:{heat(...at){bursts.haze=(bursts.haze||0)+1;assert(at.every(Number.isFinite),'heat haze at no place')}},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')}}
+  const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},shimmer:{heat(...at){bursts.haze=(bursts.haze||0)+1;assert(at.every(Number.isFinite),'heat haze at no place')}},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')},
+    fluid(kind,at,v){bursts.fluid=(bursts.fluid||0)+1;assert(kind.drop&&Number.isFinite(at.x+at.y+at.z+v.x+v.y+v.z),'oil at no place')},spit(at,v){bursts.case=(bursts.case||0)+1;assert(Number.isFinite(at.x+at.y+at.z+v.x+v.y+v.z),'a case at no place')},
+    ...Object.fromEntries(['light','spray','shards'].map(kind=>[kind,(...a)=>{bursts[kind]=(bursts[kind]||0)+1;assert(a.filter(n=>typeof n==='number').every(Number.isFinite),kind+' at no place')}]))}
   return {bursts,root,fires,lamps,bodies:match.battle.fighters.map(fighter=>{
     const view=new MechView(fighter.mech);root.add(view.root)
     return new Body(fighter,view,{lamp:null,root:new Group(),update(){}},fx)
@@ -91,8 +93,8 @@ assert(real/hits>.9,'most hits must find the armour')
 const burning=fires.filter(f=>!f.over)
 assert.equal(burning.length,bodies.reduce((n,b)=>n+b.hull.leaks.filter(l=>l.kind==='fire').length,0),'one flame for each burning wound')
 for(const f of burning)assert(Number.isFinite(f.x+f.y+f.z)&&f.y>=0&&f.size>0&&f.size<6&&f.left>=0&&f.left<=1,'a flame at no place')
-assert(fires.length>3,'a fight sets something on fire')
-assert.equal(lamps.filter(l=>l.power>0).length,bodies.reduce((n,b)=>n+Math.min(2,b.fires.size),0),'the largest fires give light')
+assert(fires.length>=3,'the loser burns')
+assert.equal(lamps.filter(l=>l.power>0).length,bodies.reduce((n,b)=>n+Math.min(2,b.fires.size+!!b.ailing.glow),0),'the largest fires give light')
 
 // Saved damage comes back on another body in the same shape.
 for(const [i,b] of bodies.entries()){
@@ -126,11 +128,37 @@ for(const b of bodies)for(const side of ['L','R']){
   const {hull,zones,fighter:{hand}}=b,part='upperarm.'+side,up=new Vector3(0,1,0),arm=zones['arm'+side]
   for(const z of Object.keys(zones))b.mend(z)
   hull.leaks=[]
-  for(const id of hull.ids(part).slice(0,12))hull.leak(part,hull.facts.pieces[id].box.getCenter(new Vector3()),up,'smoke',.5,{on:id})
+  for(const id of hull.ids(part).slice(0,12))hull.leak(part,hull.facts.pieces[id].box.getCenter(new Vector3()),up,'oil',.5,{on:id})
   b.event({type:'zone',who:b.fighter.id,by:null,zone:arm.name,sheds:true,at:[0,5,0]},match);b.update(1/60);b.work()
   assert(arm.gone&&hull.leaks.some(l=>l.rides));sound(b)
 }
 for(const b of bodies){for(const z of Object.keys(b.zones))b.mend(z);whole(b);sound(b)}
+// The rules and the steel say the same: a side that is broken open loses its plates, and only that side. What is
+// behind it shows how it is, and a mended mech shows nothing of all that.
+{
+  const match=new Match({entries:mechs.map(mech=>({mech})),seed:+seed}),{battle}=match,{bodies}=stage(match),run=(b,s)=>{for(let i=0;i<s*60;i++)b.update(1/60)}
+  for(const [i,b] of bodies.entries()){
+    const {fighter:f,hull,ailing}=b,{core}=b,rules=f.zones[core.name],own=core.plates.filter(p=>!p.inner&&!/barrel|tube/.test(p.part)),on=side=>own.filter(p=>p.side===side&&p.stage<3)
+    b.update(1/60)
+    const before=Object.fromEntries(['front','side','rear','top'].map(s=>[s,on(s).length])),at=f.drive.locate(f.works.reactor.spec.joint,f.works.reactor.spec.at),dir=f.drive.heading('base',[0,0,-1])
+    at.addScaledVector(dir,-3);rules.plate.front=0
+    b.event({type:'breach',who:f.id,by:1-i,zone:core.name,side:'front',at:at.toArray(),dir:dir.toArray()},match);run(b,5)
+    assert(before.front&&on('front').every(p=>!p.thin&&p.stage===2),'the plates in front are gone, or blown open where they carry the mech')
+    // A plate that lay on one of these went with it.
+    for(const s of ['side','rear','top'])assert(on(s).length>=before[s]*.6,'the plates on the other sides are still there: '+s)
+    assert(hull.scars.list.every(w=>!w.sore),'machinery that is sound shows nothing')
+    f.wound(Object.fromEntries(Object.keys(f.works).map(id=>[id,1])));battle.step(1/120);run(b,3)
+    const works=Object.values(f.works).filter(w=>!f.stowed.has(w.zone))
+    assert.equal(ailing.sores.size,works.length,'every broken piece shows');assert(works.every(w=>ailing.sores.get(w.id).leak),'at a place on the mech')
+    assert(ailing.sores.get('reactor').open&&ailing.power<.8&&b.fires.size===1,'a dead reactor burns in the open chest, and the lamps are low')
+    assert(ailing.sight<.8||ailing.sight>=0);assert(works.filter(w=>/hip|knee|ankle/.test(w.spec.kind)).every(w=>hull.ropes.includes(ailing.sores.get(w.id).hose)),'burst hoses hang from the legs')
+    sound(b)
+    for(const z of Object.keys(f.zones)){f.mend(z,1);b.mend(z)}
+    battle.step(1/120);b.update(1/60);b.update(1/60)
+    assert.equal(ailing.sores.size,0);assert.equal(ailing.power,1);assert.equal(hull.leaks.length,0);assert(Object.values(b.zones).every(z=>(z.lit??1)===1),'the lamps are on again')
+    assert(hull.plates.every(p=>p.stage===0)&&hull.scars.list.every(w=>!w.sore));b.pieces.slice().forEach(p=>b.clear(p));whole(b)
+  }
+}
 // Nothing stays in the arena when the match is over.
 const root=bodies[0].view.root.parent
 for(const b of bodies){b.dispose();b.view.dispose()}

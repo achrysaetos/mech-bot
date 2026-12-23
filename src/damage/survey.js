@@ -3,10 +3,15 @@
 import {Vector3, Box3} from 'three'
 import {PLAIN} from '../mech/palette.js'
 
+const {hypot}=Math
 const known=new WeakMap(),a=new Vector3(),b=new Vector3(),c=new Vector3(),n=new Vector3()
 // Finishes that never form a plate of their own: seals, cables, polished rods and lights.
 const FILL=new Set(['gap','rubber','chrome','bronze','nickel','brass','bore',...PLAIN.filter(n=>n!=='ivory')])
 const PLATE=1.5,THIN=.36      // square metres of surface, and metres of mean thickness
+const DEEP=.3                 // a plate this far behind another one, in metres, is inside the body
+// The side of the body that a plate guards, by the rule that combat/battle.js has for shots, and the way out there.
+const guards=({x,y,z},l=hypot(x,z))=>y>.8?'top':y<-.8?'under':z>.5*l?'front':z<-.5*l?'rear':'side'
+export const outward=(side,flank=1)=>new Vector3(side==='side'?flank:0,side==='top'?1:side==='under'?-1:0,side==='front'?1:side==='rear'?-1:0)
 
 export function survey(mech,{geometry,pieces}){
   if(known.has(geometry))return known.get(geometry)
@@ -43,6 +48,13 @@ export function survey(mech,{geometry,pieces}){
   for(const p of all)if(p.layer==='armour'&&p.area>PLATE&&!FILL.has(p.mat)){
     p.plate=plates.length
     plates.push({id:plates.length,part:p.part,main:p.id,pieces:[p.id],box:p.box.clone(),centre:p.centre,area:p.area/2,thick:p.thick,thin:p.thick<THIN,normal:facing(p),carries:[]})
+  }
+  const zoneOf={}
+  for(const z of Object.values(mech.zones))for(const part of z.parts)zoneOf[part]=z.name
+  for(const p of plates){
+    p.side=guards(p.normal);p.flank=Math.sign(p.normal.x)||1
+    const out=outward(p.side,p.flank),[u,v]=['x','y','z'].filter(k=>!out[k])
+    p.inner=plates.some(({part,box,area,centre})=>zoneOf[part]===zoneOf[p.part]&&area>p.area*.5&&centre.dot(out)>p.centre.dot(out)+DEEP&&[u,v].every(k=>box.min[k]<p.centre[k]&&p.centre[k]<box.max[k]))
   }
   // Bolts, seals, stripes and digits go with the plate that they lie on.
   const near=new Vector3(),size=new Vector3()

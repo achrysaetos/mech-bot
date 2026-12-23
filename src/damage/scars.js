@@ -6,7 +6,7 @@
 import * as T from 'three'
 
 const {min,max,abs,floor,ceil,round}=Math
-export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5
+export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5,OPEN=6
 // The `wear` texture of a mech view. Row 0 has one texel per bone: char, flash, hot, and the part
 // that the bone belongs to. Row 1 has one per part: primer, lights out, and whether the part is new.
 // The rows below hold the wounds that can be seen.
@@ -15,7 +15,7 @@ const CELL=.3,GRID=.17,SLOTS=8
 // However long the fight, paint shows through the soot and stays between the bare patches.
 const SOOT=125,STRIP=102
 // How far each kind of mark reaches, in radii, and how much it counts when there is no room for all.
-const REACH=[1.6,1.6,1.4,1.5,1.25,1.3],WORTH=[1,1.5,1.5,6,.7,1.2]
+const REACH=[1.6,1.6,1.4,1.5,1.25,1.3,1.3],WORTH=[1,1.5,1.5,6,.7,1.2,99]
 
 const nothing=(format,type,internal,array=new Uint8Array(4))=>{
   const t=new T.Data3DTexture(array,1,1,1)
@@ -104,6 +104,12 @@ export class Scars{
     this.wear.image.data.set([...w.at,w.r,...w.normal,w.kind,...w.dir,w.stretch||1,w.part,w.seed,w.born,w.heat||0],(2*WIDE+(id-1)*4)*4)
     this.around(w,REACH[w.kind],i=>{for(let k=i;k<i+SLOTS;k++)if(!slots[k]){slots[k]=id;return}})
   }
+  // Let a mark glow as brightly as whoever placed it says, from 0 to 1, and not by its age.
+  heat(w,heat){
+    if(!w.id||w.heat===heat)return
+    w.heat=heat;this.wear.image.data[(2*WIDE+(w.id-1)*4+3)*4+3]=heat;this.wear.needsUpdate=true
+  }
+  drop(w){if(w.id)this.hide(w);this.list=this.list.filter(o=>o!==w);this.dirty=true}
   hide(w){
     const {slots}=this
     this.around(w,REACH[w.kind],i=>{
@@ -268,11 +274,19 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       lip+=way*.8*(smoothstep(.22,.34,l)*(1.-smoothstep(.4,.6,l))-(1.-smoothstep(.1,.25,l)));
       soot=max(soot,.3*exp(-raw*raw*2.));
       glow+=hotSteel(heat*cut);
-    }else{
+    }else if(kind<5.5){
       // A dent: the paint has cracked along the folds.
       float fold=smoothstep(.1,.04,abs(l-.92))+smoothstep(.08,.03,abs(l-.55));
       bare=max(bare,fold*step(.0,fine+.12));primer=max(primer,fold);
       soot=max(soot,.3*exp(-raw*raw));
+    }else{
+      // The machinery lies open: a black hole with a torn edge, a cage of bars in it, and whatever burns behind them.
+      float mouth=1.-smoothstep(.6,.67,l),cage=smoothstep(.2,.3,abs(fract(dot(flat_,side)/r*2.2)-.5))*smoothstep(.1,.18,abs(dot(flat_,up)/r-.05));
+      bare=max(bare,1.-smoothstep(.76,.84,l));fresh=max(fresh,(1.-smoothstep(.68,.8,l))*(.5+.5*fine));
+      lip+=way*.9*(1.-smoothstep(.66,.84,l))*(1.-mouth);
+      hole=max(hole,mouth*mix(.8,1.,cage));
+      soot=max(soot,.95*exp(-raw*raw*.75)*(.8+fine*.5));
+      glow+=mouth*(.12+.88*cage)*2.2*hotSteel(more.w*(1.15-.55*l+.35*fine))+hotSteel(more.w*.6*(1.-mouth)*(1.-smoothstep(.64,.8,l)));
     }
   }
   light=light*(1.-max(hole,max(bare,.9*burnt)))+glow;

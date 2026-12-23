@@ -9,8 +9,9 @@
 //   dim(level)       lights: 1 is on, 0 is out
 //   gun()            the gun in the right hand: {id,at,turn,hide()}, or null
 import * as T from 'three'
-import {facing} from './effects.js'
+import {facing, OIL} from './effects.js'
 import {FLAME} from './gas.js'
+import {Ailing} from './ailing.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
 import {LAMPS} from '../mech/search.js'
 
@@ -210,6 +211,7 @@ export class Body{
     this.hull=new Hull({mech:fighter.mech,view,zones:this.zones,drop:(...a)=>this.scatter(...a),reclaim:()=>this.clear(this.pieces.find(p=>p.plate&&p.asleep))})
     // Now, behind the loading screen, and not at the first shot.
     this.hull.ready()
+    this.ailing=new Ailing(this)
     this.hands(true)
     this.lenses=(LAMPS[fighter.mech.id]?.lamps??[]).map(({part,at})=>({part,piece:this.hull.skin.closest(this.hull.ids(part),V(...at))?.piece}))
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
@@ -251,7 +253,7 @@ export class Body{
       // The ring and the count hurt a mech without touching it, and a pool of fire only blackens it.
       if(!spec||this.zones[e.struck].gone)return
       this.pose()
-      e.surface=hull.hit(e,spec,full)
+      e.surface=hull.hit(e,spec,side=>this.worn(e.zone,side))
     }else if(e.type==='zone'){
       const zone=this.zones[e.zone]
       if(fighter.mech.zones[e.zone].vital||zone.gone)return
@@ -263,8 +265,15 @@ export class Body{
       // Full boxes come from the store, clean and whole.
       if(e.job==='rearm')for(const s of fighter.support)if(!s.lost&&this.zones[s.zone])this.mend(s.zone,0)
     }
+    else if(e.type==='breach'){this.pose();hull.breach(e)}
     else if(e.type==='thud'){this.pose();hull.thud(e)}
     else if(e.type==='down'&&!this.held)this.fall({by:e.by})
+    this.ailing.hear(e)
+  }
+  // How much of the armour on one side of a zone is gone, from 0 to 1. A zone without plate has only its own strength.
+  worn(name,side){
+    const {plate,whole,hp,max:full,lost}=this.fighter.zones[name]
+    return lost?1:!plate?1-hp/full:whole[side]?1-plate[side]/whole[side]:side in plate?1:0
   }
   // A hit lights up the plates around it.
   light(parts,e){
@@ -289,8 +298,7 @@ export class Body{
   wreck(zone){
     zone.lost=true;zone.char=.35;this.pose()
     this.view.mark({char:.35},zone.parts.map(p=>p.name))
-    this.hull.strip(zone.name,.75)
-    this.hull.dim(zone.parts.map(p=>p.name),1)
+    this.hull.strip(zone.name,.75);this.glows()
   }
   // Other zones that sit on an arm: a shield or a gun, also one that is put away.
   carried(arm){
@@ -303,8 +311,9 @@ export class Body{
   shed(zone,{by=null,power=1,dir=null}={}){
     const {view,hull}=this,off=[zone,...this.carried(zone)],parts=off.flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
     if(!parts.length)return
-    this.pose();view.mark({char:.3,flash:0},names);hull.dim(names,1)
+    this.pose();view.mark({char:.3,flash:0},names)
     for(const z of off)z.gone=true
+    this.glows()
     for(const name of names)this.glow.delete(name)
     for(const name of names)this.leaving.add(name)
     this.jobs.push(this.part(parts,{away,power}))
@@ -389,7 +398,8 @@ export class Body{
     for(const n of names){if(view.loose.has(n))view.retrieve(n);else if(zone.away)view.hide(n,false);if(zone.stowed)view.hide(n)}
     hull.mend(names,{primer})
     const {hand}=this.fighter
-    Object.assign(zone,{gone:false,lost:false,away:false,char:0,gun:hand?.gun?.id===name?hand.gun:null})
+    Object.assign(zone,{gone:false,lost:false,away:false,char:0,lit:1,gun:hand?.gun?.id===name?hand.gun:null})
+    this.ailing.stale=true
   }
   save(){this.work();return {hull:this.hull.save(),zones:Object.values(this.zones).map(({name,gone,lost,char})=>({name,gone:!!gone,lost:!!lost,char}))}}
   load({hull,zones}){
@@ -398,19 +408,22 @@ export class Body{
       const zone=this.zones[name],names=zone.parts.map(p=>p.name)
       Object.assign(zone,{gone,lost,char,away:gone})
       this.view.mark({char},names)
-      if(gone||lost)this.hull.dim(names,1)
       if(gone)for(const n of names)this.view.hide(n)
     }
-    this.hull.unseen()
+    this.hull.unseen();this.glows();this.ailing.stale=true
   }
   // ---- The end ----
   hold(){
     this.held=true
     if(this.death&&!this.death.blown){this.death=null;this.dim(1)}
   }
-  dim(level){
-    this.lights=level
-    this.hull.dim(this.view.names.filter(n=>!this.zones[this.parts[n].zone].gone),1-level)
+  dim(level){this.lights=level;this.glows()}
+  // Lamps and eyes give what the reactor behind them still has to give. In steps, for every change goes to the graphics card.
+  glows(){
+    for(const z of Object.values(this.zones)){
+      const lit=z.gone||z.lost?0:Math.round(this.lights*this.ailing.power*(z.name==='head'?this.ailing.sight:1)*24)/24
+      if(lit!==(z.lit??1)){z.lit=lit;this.hull.dim(z.parts.map(p=>p.name),1-lit)}
+    }
   }
   gun(){
     const {view,fighter:{hand,drive,mech}}=this,id=hand?.gun?.id
@@ -458,11 +471,11 @@ export class Body{
     }
   }
   // Shadows, flames and searchlights go along with the drive that poses the body. In a break that is not the fighter's own.
-  trail(drive){this.wake.update(drive,{shine:i=>this.shine(this.lenses[i])})}
+  trail(drive){this.wake.update(drive,{shine:i=>this.shine(this.lenses[i]),burn:i=>this.ailing.burn(i)})}
   // A searchlight goes out with its arm, and with the plate that it is bolted to.
   shine({part,piece}){
-    const {view,hull}=this
-    return view.loose.has(part)||this.zones[this.parts[part].zone].lost||!hull.ids(part).includes(piece)?0:this.lights
+    const {view,hull}=this,zone=this.zones[this.parts[part].zone]
+    return view.loose.has(part)||!hull.ids(part).includes(piece)?0:zone.lit??1
   }
   update(dt){
     const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0
@@ -471,7 +484,7 @@ export class Body{
     if(this.death)this.die(dt)
     // An arm that comes off goes before the smaller cuts.
     hull.update(dt,clock,fighter.drive,this.work(4)?3:0)
-    this.suffer(dt)
+    this.ailing.update(dt);this.glows();this.suffer(dt)
     for(const piece of [...this.pieces])this.move(piece,dt)
   }
   // A thrown zone flies with its shot. It spins about its thinnest side, edge first, until it is caught.
@@ -489,7 +502,7 @@ export class Body{
     at.copy(held.at).sub(root.position).applyQuaternion(home)
     for(const n of nodes){n.position.sub(middle).applyQuaternion(swing).add(at);n.quaternion.premultiply(swing)}
   }
-  // Hit flashes, and what comes out of the holes: smoke, fire and sparks.
+  // Hit flashes, and what comes out of the wounds that a blow left: oil, sparks and fire. What the machinery does is in ailing.js.
   chance(perSecond,dt){return random()<perSecond*dt}
   suffer(dt){
     const {fighter,view,fx,at,spare,glow,hull,scale}=this
@@ -500,29 +513,24 @@ export class Body{
     }
     this.blaze(dt)
     if(!dt)return
-    const share=1/sqrt(1+hull.leaks.length/5),{vel}=fighter.drive
+    const {vel}=fighter.drive
     for(const l of hull.leaks){
       if(l.kind==='spark'){
         // Shorted cables spit in fits.
         if((l.fit=(l.fit??0)-dt)<-between(.4,1.6))l.fit=between(.08,.3)
-        if(l.fit>0&&this.chance(16*share,dt))fx.burst('sparks',hull.spot(l,at),{size:.35+.5*l.level,v:hull.way(l,spare).multiplyScalar(.5)})
-      }else if(l.kind==='smoke'){
-        if(this.chance(3.4*l.level*share,dt))fx.burst(random()<.7?'trail':'smoke',hull.spot(l,at),{size:(.3+.5*l.level)*scale,v:vel})
-      }else{
+        if(l.fit>0&&this.chance(16,dt))fx.burst('sparks',hull.spot(l,at),{size:.35+.5*l.level,v:hull.way(l,spare).multiplyScalar(.5)})
+      }else if(l.kind==='oil'){
+        // The pump still runs, and pushes the oil of a lost limb out of the stump in beats.
+        const push=min(1,l.left/9)*max(0,sin(l.left*6.5))
+        fx.fluid(OIL,hull.spot(l,at),hull.way(l,spare).addScaledVector(vel,.08),130*push*dt,2+5*push,{wide:.22,width:.075*scale})
+      }else if(l.kind==='fire'){
         const lit=l.level*min(1,l.left/6)
-        if(this.chance(1.7*lit*share,dt)){hull.spot(l,at).y+=(.9+1.2*l.level)*scale;fx.burst('smoke',at,{size:(.7+1.1*l.level)*scale,v:vel})}
+        if(this.chance(1.7*lit,dt)){hull.spot(l,at).y+=(.9+1.2*l.level)*scale;fx.burst('smoke',at,{size:(.7+1.1*l.level)*scale,v:vel})}
         if(this.chance(1.4*lit,dt))fx.burst('ember',hull.spot(l,at),{size:.5*l.level*scale})
         // The air bends over a fire that stands still, not behind one that runs.
         if(vel.lengthSq()<1&&this.chance(.8*lit,dt)){const size=(1.2+1.9*l.level)*scale;hull.spot(l,at);fx.shimmer.heat(at.x,at.y+size*.9,at.z,size*.8,1.2,.8,1.6)}
       }
     }
-    // A core that is nearly through trails smoke wherever it was hit.
-    const hurt=1-fighter.health/.4,{core}=this
-    if(hurt<=0||this.death||!this.chance(2+3*hurt,dt))return
-    const list=this.shown(core)
-    this.where(list[Math.floor(random()*list.length)].name,at).y+=.8*scale
-    fx.burst(random()<.5?'smoke':'trail',at,{size:(.55+.5*hurt)*scale,v:vel})
-    if(random()<.1)fx.burst('sparks',at,{size:1,v:spare.set(between(-1,1),.6,between(-1,1))})
   }
   // A fire stays on its wound, wherever the mech carries it, and lights the metal around it.
   blaze(dt){
@@ -537,7 +545,8 @@ export class Body{
       Object.assign(fire,{x:at.x,y:max(0,at.y-.12*size),z:at.z,size,left})
       lit.push(fire)
     }
-    // Every light costs time in every pixel, so only the two largest fires get one.
+    if(this.ailing.glow)lit.push(this.ailing.glow)
+    // Every light costs time in every pixel, so only the two largest fires get one. An open reactor counts as a fire.
     lit.sort((a,b)=>b.size*b.left-a.size*a.left)
     this.lamps.forEach((lamp,i)=>{
       const f=lit[i]
