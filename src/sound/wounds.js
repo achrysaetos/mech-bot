@@ -37,9 +37,9 @@ function gut(rnd,size){
 const knee=rnd=>drive(stack([[hull(rnd,.62,.05),0,.6],[edge(rnd,.55,.06),0,.4],...(gap=>[[hull(rnd,.5,.1),gap,.8],[edge(rnd,.42,.1),gap,.6]])(between(rnd,.08,.11)),
   [tearing(rnd,.7),.05,1.4],[grind(rnd,.6),.1,.8]],.8),1.5)
 // The biggest bearing of the body: it only moans, deep and slow.
-const hip=rnd=>drive(stack([[groan(rnd,.95,.42),0,1],[tearing(rnd,.8,.42),.05,.5],[hull(rnd,.45,.12),.03,.7]],1),1.4)
-// A small one, close to the floor: it squeals under the foot.
-const ankle=rnd=>stack([[edge(rnd,.75,.05),0,.8],[hull(rnd,.85,.05),.01,.7],[piece(rnd,'metal-screech',.4,about(rnd,.42),{rise:.03,out:.25}),.03,.7],[tearing(rnd,.35,.7),.03,.6]],.5)
+const hip=rnd=>drive(stack([[groan(rnd,.95,.46),0,.8],[tearing(rnd,.85,.46),.04,1],[grind(rnd,.7,.4),.06,.5],[hull(rnd,.45,.12),.03,.6],[edge(rnd,.4,.1),.03,.5]],1),1.5)
+// A small one, close to the floor: it scrapes, higher and shorter.
+const ankle=rnd=>stack([[edge(rnd,.62,.06),0,.8],[hull(rnd,.8,.05),0,.6],[piece(rnd,'metal-screech',.4,about(rnd,.44),{rise:.03,out:.25}),.03,.5],[tearing(rnd,.4,.7),.02,1]],.5)
 // Nothing holds any more. The leg is a post with loose steel on it.
 const post=rnd=>drive(stack([[hull(rnd,.44,.16),0,1],[edge(rnd,.42,.14),0,.8],[short(blow('metal-shed',about(rnd,.45)),.1),.03,.5],[short(blow('metal-chain',about(rnd,.5)),.12),.09,.3],
   [hull(rnd,.56,.08),between(rnd,.15,.2),.7],[grind(rnd,.45,.42),.06,.6],[thud(.9,120),0,.4]],.85),1.6)
@@ -73,18 +73,18 @@ export const WOUNDS={
   // The core splits and the coolant boils off.
   radiator:{db:-5,takes:2,make:rnd=>stack([[hull(rnd,.8,.09),0,1],[short(blow('metal-smash',about(rnd,.8)),.08),.01,.4],[shape(level(weave(rnd,clip('steam-jet',{rate:.55}),1.8)),t=>min(1,t/.02)*exp(-t/.6)),.03,.8],
     [spurt(rnd,1.2,.5),.02,.8],[shape(level(band(pink(rnd,1.7),520,.6)),t=>min(1,t/.03)*exp(-t/.4)),.03,.4]],1.8)},
-  // The wheel jumps its bearing and beats itself to a stop, each blow later than the last.
-  gyro:{db:-6,takes:1,make:rnd=>drive(stack([[shape(piece(rnd,'metal-screech',1.2,.42),t=>exp(-t/.4)),0,.7],
-    ...[0,.13,.28,.46,.69,1].map((t,i)=>[stack([[edge(rnd,.55-.03*i,.1)],[pin(rnd,.55-.03*i,.09)]]),t,1-.08*i])],1.35),1.5)},
+  // A wheel of tonnes jumps its bearing. It eats into its cage and runs down, two blows and a howl.
+  gyro:{db:-4,takes:1,make:rnd=>drive(stack([[hull(rnd,.45,.16),0,1],[edge(rnd,.42,.14),0,.9],[shape(level(clip('motor-spindown',{rate:.42,from:.2,to:.9})),t=>min(1,t/.03)*exp(-t/.7)),.02,.8],
+    [tearing(rnd,1,.5),.03,1],[grind(rnd,1.1,.5),.05,.9],[hull(rnd,.4,.14),.36,.9],[edge(rnd,.4,.1),.36,.7],[thud(1.2,120),0,.4]],1.4),1.7)},
   // Glass as thick as a hand: it cracks dull, and the splinters come after.
   glass:{db:-9,takes:2,make:rnd=>{
     const shard=()=>{const f=between(rnd,2300,7600);return ring(.22,[[f,between(rnd,.06,.2),1],[f*between(rnd,1.4,1.7),.08,.6],[f*between(rnd,2.2,2.7),.05,.4]],knock(rnd,.95))}
     return stack([[hull(rnd,1.2,.04),0,.8],[short(high(white(rnd,.12),1700),.014),0,.6],[short(high(white(rnd,.12),2300),.02),.045,.4],
       [level(scatter(rnd,1.1,46,{make:shard,when:()=>.01+rnd()**2.4*.8,level:t=>between(rnd,.2,1)*exp(-t/.3)})),0,.6]],1.1)
   }},
-  // A blade comes loose in the nozzle, goes round and is spat out, and the flame goes with it.
-  nozzle:{db:0,takes:2,make:rnd=>drive(stack([[short(blow('metal-smash',about(rnd,.5)),.2),0,.8],[thud(1,140),0,.5],...[0,.08,.17,.25].map((t,i)=>[edge(rnd,.5+.08*i,.06),t,.9-.1*i]),
-    [piece(rnd,'metal-screech',.7,about(rnd,.45),{rise:.02,out:.5}),.03,.8],[shape(level(clip('jet-launch',{rate:.6,from:.2,to:1})),t=>exp(-t/.25)),0,1]],1.15),1.5)},
+  // The throat of the nozzle tears open, and what is left of the flame blows out of its side.
+  nozzle:{db:0,takes:2,make:rnd=>drive(stack([[short(blow('metal-smash',about(rnd,.5)),.2),0,.8],[thud(1.2,140),0,.5],[edge(rnd,.5,.12),0,.8],[tearing(rnd,.8,.5),.02,.9],[piece(rnd,'metal-screech',.6,about(rnd,.4),{rise:.02,out:.4}),.05,.4],
+    [shape(level(clip('jet-launch',{rate:.55,from:.2,to:1})),t=>exp(-t/.3)),0,1.2],[shape(piece(rnd,'steam-vent',1,about(rnd,.5),{rise:.02}),t=>exp(-t/.35)),.05,.7]],1.15),1.5)},
   // It misses two strokes: the hull drops, and what turns in it nearly stands before it catches again.
   reactor:{db:1,takes:2,make:rnd=>{
     const miss=(at,much)=>[[fade(fall(.6,88,34,.05),.13,.002),at,.8*much],[hull(rnd,.36,.16),at,much],[short(deaf(blow('metal-gate',.42,{from:.28}),1600),.28),at,.6*much]]
@@ -103,10 +103,10 @@ export const WOUNDS={
   dud:{db:-13,takes:4,make:rnd=>stack([[shape(piece(rnd,'heat-sizzle',.26,about(rnd,.9),{rise:.01,out:.03}),t=>exp(-t/.14)),0,1],[bolt(rnd,.8,.03),.2,.7]],.36)},
 
   // ---- Thrusters ----
-  // Two backfires and a turbine that gasps, and no flame.
+  // The flame tears off, backfires twice, and what still comes out of the nozzle is air.
   choke:{db:0,takes:2,make:rnd=>{
-    const pop=size=>low(blast(rnd,{size,crack:.3,punch:1,boom:1.2,seconds:.4}),3800),next=between(rnd,.13,.17)
-    return stack([[pop(2.2),0,1],[pop(1.7),next,.75],[shape(level(clip('jet-launch',{rate:.6})),t=>exp(-t/.12)),0,.6],[shape(level(clip('motor-spindown',{rate:.5,from:.3,to:.8})),t=>min(1,t/.05)*exp(-t/.3)),.05,.6],[shape(piece(rnd,'air-fan',.6,.5),t=>sin(PI*min(1,t/.6))),.1,.4]],.8)
+    const pop=size=>blast(rnd,{size,crack:.5,punch:1,boom:1,seconds:.4}),next=between(rnd,.14,.18),roar=()=>shape(piece(rnd,'jet-idle',.3,about(rnd,.75),{rise:.006}),t=>exp(-t/.09))
+    return stack([[pop(1.7),0,.8],[roar(),0,1.2],[pop(1.3),next,.6],[roar(),next,1.1],[roar(),next+.13,.6],[shape(piece(rnd,'steam-vent',.6,about(rnd,.45),{rise:.05,out:.4}),t=>exp(-t/.25)),.05,.5]],.75)
   }},
 
   // ---- Joints ----
@@ -121,7 +121,7 @@ export const WOUNDS={
       [hull(rnd,.36,.22),s,1.2],[edge(rnd,.38,.22),s,1],[short(blow('metal-shed',about(rnd,.4)),.14),s+.01,.5],[thud(1.7,105),s,.5]],1.4),1.6)
   }},
   // A drive that stuck lets go of the arm.
-  loose:{db:-3,takes:3,make:rnd=>stack([[tearing(rnd,.3,.45),0,.6],[groan(rnd,.3,.55),0,.8],[edge(rnd,.55,.09),.22,1],[hull(rnd,.55,.09),.225,.8]],.6)},
+  loose:{db:-3,takes:3,make:rnd=>stack([[tearing(rnd,.42,.55),0,1],[grind(rnd,.4,.45),0,.6],[groan(rnd,.35,.6),0,.5],[edge(rnd,.48,.12),.24,1],[short(blow('metal-gate',about(rnd,.6),{from:.28}),.12),.245,.6],[hull(rnd,.5,.08),.24,.4]],.65)},
   // A bearing that has run dry, going round. Each turn it catches at the same place.
   grate:{db:-4,loops:true,make:rnd=>{
     const s=2.6,turn=.65,x=stack([[level(weave(rnd,clip('metal-scrape',{rate:.46}),s,.7)),0,.5],[level(weave(rnd,clip('metal-slide',{rate:.45,from:.3}),s,.8)),0,.8],[level(weave(rnd,clip('machine-creak',{rate:.55,to:1.6}),s,.8)),0,.7]],s)
