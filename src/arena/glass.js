@@ -1,9 +1,10 @@
 // What is drawn on the glass in front of the player: the crosshair, the circle that the next shot
 // falls in, the part under it, heat and guns around it, and where danger comes from.
 import {Matrix4, Vector3, MathUtils} from 'three'
+import {RACK} from '../combat/racks.js'
 import {triggers, impact, outline, hull, zoneName, HOT, COOLED} from './readout.js'
 
-const {PI,min,max,abs,tan,atan2,hypot,cos,sin,round,exp}=Math,{clamp,smoothstep}=MathUtils
+const {PI,min,max,abs,tan,atan2,hypot,cos,sin,round,ceil,exp}=Math,{clamp,smoothstep}=MathUtils
 export const INK='#ece8dd',DIM='#ece8dd66',FAINT='#ece8dd33',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 const FONT='"Barlow Condensed",Arial Narrow,sans-serif'
 // Arcs run from the foot upwards: heat on the left, guns on the right.
@@ -53,7 +54,7 @@ export function glass(){
     c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath()
     c.globalAlpha=.07*show;c.fillStyle=FOE;c.fill();line(FOE,1.5,.85*show)
     // A leader to the name, on the side that has room.
-    const cx=sight.x,cy=sight.y,r=126*S,right=1,x=cx+right*r,y=cy-r*.62
+    const cx=sight.x,cy=sight.y,x=cx+152*S,y=cy-78*S
     c.beginPath();c.moveTo(cx+30*S,cy-22*S);c.lineTo(x-6*S,y);c.lineTo(x+4*S,y);line(INK,1,.55*show)
     const plan=e.mech.zones[zone.name],guns=plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id)
     const life=zone.hp/zone.max
@@ -99,7 +100,7 @@ export function glass(){
 
   // ---- Heat on the left, guns on the right ----
   const up=k=>PI-(LOW+(HIGH-LOW)*k),side=k=>LOW+(HIGH-LOW)*k
-  function heat(f,x,y,list,slot){
+  function heat(f,x,y,list,slot,keys){
     const r=104*S,k=min(1,f.heat/HOT),busy=f.overheated,open=f.venting,color=busy?FOE:open?INK:mixed(INK,FOE,smoothstep(k,.45,.95))
     arc(x,y,r,up(0),up(1),INK,5*S,.18)
     arc(x,y,r,up(0),up(k),color,5*S,1)
@@ -109,10 +110,10 @@ export function glass(){
     tick(1,9,1);if(busy)tick(COOLED/HOT,7,.8)
     const n=up(0),tx=x+cos(n)*r-6*S,ty=y+sin(n)*r+13*S
     text(busy?'OVERHEATED':open?'VENTING':'HEAT',tx+14*S,ty,{size:14,align:'right',color:busy?FOE:open?YOU:INK,alpha:busy||open||k>.02?1:.55})
-    const more=busy?((f.heat-COOLED)/f.mech.cooling).toFixed(1)+' s':!open&&k>.7?'R  Vent':''
+    const more=busy?((f.heat-COOLED)/f.mech.cooling).toFixed(1)+' s':!open&&k>.7?(keys?'R  ':'')+'Vent':''
     if(more)text(more,tx+14*S,ty+16*S,{size:14,align:'right',color:busy?INK:YOU})
   }
-  function guns(f,x,y,list){
+  function guns(f,x,y,list,keys){
     list.forEach((t,i)=>{
       const r=(104+i*13)*S,low=side(0),lit=t.state==='wind'?YOU:t.state==='hot'?FOE:INK
       if(t.state==='lost'||t.state==='empty'){
@@ -123,6 +124,7 @@ export function glass(){
         arc(x,y,r,low,side(t.ready),t.state==='ready'&&poor?FOE:lit,(t.state==='ready'?5:3)*S,t.state==='hot'?.35:t.state==='load'?.6:1)
         if(t.throws){const a=side(1)-.05,u=x+cos(a)*r,v=y+sin(a)*r;c.beginPath();c.moveTo(u-4*S,v+3*S);c.lineTo(u,v-3*S);c.lineTo(u+4*S,v+3*S);line(YOU,1.5)}
       }
+      if(!keys)return
       const ax=x+cos(low)*r,ay=y+sin(low)*r
       text(t.key,ax+2*S,ay+(11+i*13)*S,{size:12,align:'center',alpha:t.state==='lost'?.35:.8})
     })
@@ -166,6 +168,27 @@ export function glass(){
     }
   }
 
+  // ---- Guns that the crane brings ----
+  function drops(f,sight){
+    // Nothing is written over the player's own mech.
+    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y
+    for(const r of match.battle.racks??[]){
+      if(!r.gun||r.phase==='leaving'||r.taker!==null&&r.taker!==f.id)continue
+      const mine=!!f.weapons[r.gun.id],far=hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z)
+      if(!mine||far<9)continue
+      const p=project(at.set(r.at[0],8.5,r.at[1])),seen=p.w>1,x=clamp(seen?p.x:p.x>width/2?0:width,46*S,width-46*S),y=clamp(seen?p.y:height*.3,height*.17,height*.7)
+      if(abs(x-midX)<tall*.75&&abs(y-midY)<tall)continue
+      // Out of the way of the aim.
+      const fade=clamp((hypot(x-sight.x,y-sight.y)/S-40)/90,.25,1),n=5*S,soon=r.phase!=='ready'
+      c.beginPath();c.moveTo(x,y-n);c.lineTo(x+n,y);c.lineTo(x,y+n);c.lineTo(x-n,y);c.closePath()
+      if(!soon){c.globalAlpha=fade;c.fillStyle=YOU;c.fill();c.globalAlpha=1}
+      line(soon?INK:YOU,1.5,fade)
+      const wait=r.left+(r.phase==='called'?RACK.falling:0)
+      text(r.gun.name,x,y-18*S,{size:15,align:'center',color:soon?INK:YOU,alpha:fade})
+      text(soon?'in '+ceil(wait)+' s':round(far)+' m',x,y+15*S,{size:14,align:'center',alpha:fade*.8,weight:500})
+    }
+  }
+
   function clear(){if(dirty)c.clearRect(0,0,width,height);dirty=false}
   function update(dt,{hands,camera,hidden}){
     const {sight}=hands,f=match?.battle.fighters[match.player]
@@ -182,9 +205,10 @@ export function glass(){
     // Drawn where the sight says, because a camera that shakes does not move the aim.
     const cross=project(sight.goal);sight.x=cross.x;sight.y=cross.y
     const list=triggers(f)
-    danger(f,sight,dt)
+    drops(f,sight);danger(f,sight,dt)
     aimed(sight,dt);circle(hands,f,sight,dt)
-    heat(f,sight.x,sight.y,list,hands.gun?.spec.slot);guns(f,sight.x,sight.y,list)
+    const keys=hands.mode!=='touch'
+    heat(f,sight.x,sight.y,list,hands.gun?.spec.slot,keys);guns(f,sight.x,sight.y,list,keys)
   }
   return {canvas,update,
     reset(next){match=next;blows.clear();part=null;wide=struck=kill=blind=0;clear()},
