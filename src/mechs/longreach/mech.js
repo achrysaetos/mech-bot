@@ -60,7 +60,9 @@ export default biped({
   },
   handling,
   // A gun locks on outside each forearm, which lies along the line of fire. Its feed comes from the elbow.
-  coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
+  coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT],
+    // Its left forearm is held up, so the shoulder has to bring a gun further down.
+    left:{pitch:[-1.7,1.35]}},
   armory:{
     limit:40,stock:{right:'rail',left:'machinegun',shoulders:null,back:null,hip:'smoke',armor:null},
     slots:{
@@ -81,7 +83,7 @@ export default biped({
   chassis:{gait,walk:5.3,boost:21,mass:.85,
     trail:{R:{tilt:{rear:HEEL}}}},
   // It kneels to fire the charged shot and cannot move until it stands. Without the lock or the leg the knee holds little.
-  brace:{name:'Kneel',kind:'kneel',in:1.3,out:1,speed:0,turn:0,feet:FEET,limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
+  brace:{name:'Kneel',kind:'kneel',in:1.3,out:1,speed:0,turn:0,feet:FEET,rests:'left',limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
   zones:{lock:{hp:120,sheds:true},core:{hp:410},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.

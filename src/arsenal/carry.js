@@ -88,7 +88,7 @@ export function equip(spec){
     }
     // The arm points with the mount of the gun that it holds. Battle and drive swap it by name.
     if(home){
-      const aim={pitch:[-1.7,.5],rate:3.4,...home.aim},yaw=home.aim?.yaw
+      const aim={pitch:[-1.7,.5],rate:3.4,...home.aim,...mirror&&coupling.left},yaw=home.aim?.yaw
       out.arms[side]=[].concat(rest.arms?.[side]||[],()=>({shoulder:{aim:{...aim,mount:mounts[side==='L'?inLeft(home.id):home.id],yaw:yaw?mirror?across(yaw):yaw:YAW[side]}}}))
     }
     return {side,home:home?side==='L'?inLeft(home.id):home.id:null,guns:table,mounts,zone:'arm'+side,joint,at:[...at],turn:[...turn],...mirror&&{mirror}}

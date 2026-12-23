@@ -39,4 +39,6 @@ export function weigh(mech,loadout){
   const tonnes=round((base-cargo(tidy(mech,stock))+cargo(own))*10)/10
   return {tonnes,base,limit,over:tonnes>limit+1e-6,pace:(base/tonnes)**LAG}
 }
+// A loadout as text, for tools and the address of the page: 'left:plasma,back:none'.
+export const read=text=>Object.fromEntries((text||'').split(',').filter(Boolean).map(row=>{const [slot,item]=row.split(':');return [slot,item==='none'?null:item]}))
 export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)

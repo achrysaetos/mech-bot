@@ -131,9 +131,10 @@ export const WORTH={
   }
 }
 // Whether the trigger would fire another gun than this one now. A shot with `stance` waits until the mech is in its
-// stance, and there it goes off before the plain one on the same trigger.
+// stance, and there it goes off before the plain one on the same trigger. A stance can keep a hand busy (`rests`).
 export function skips(f,{spec}){
   const {set}=f.drive.stand
+  if(set&&f.mech.brace.rests===spec.place)return true
   return spec.stance?!set:set&&Object.values(f.weapons).some(o=>o.spec.stance&&o.spec.slot===spec.slot&&!o.disabled&&o.phase==='ready'&&!o.clock)
 }
 // Whether the guns that one trigger fires, with those that are going off already, would throw the shooter

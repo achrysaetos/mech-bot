@@ -65,7 +65,7 @@ export default biped({
   coupling:ring,handling,
   // Both hands are free, because its own guns are the howitzers on its shoulders.
   armory:{
-    limit:72,stock:{right:'autocannon',left:'grenades',shoulders:'howitzers',back:null,hip:'interceptor',armor:'bricks'},
+    limit:68,stock:{right:'autocannon',left:'grenades',shoulders:'howitzers',back:null,hip:'interceptor',armor:'bricks'},
     triggers:{shoulders:'primary',right:'secondary',left:'special'},
     slots:{
       right:{},left:{},shoulders:{fixed:true},

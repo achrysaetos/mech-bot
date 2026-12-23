@@ -15,7 +15,7 @@ const mix=(a,b,u)=>a+(b-a)*u
 const angles=new Euler(),spare=new Quaternion(),arm=vector(),local=vector(),spot=vector(),inverse=new Quaternion()
 // A signal that is a function is read only when its joint is placed. The joints above it are then in their place.
 const level=(s,name)=>{const v=s[name]??0;return typeof v==='function'?v():v}
-export const quat=(x=0,y=0,z=0,out=new Quaternion())=>out.setFromEuler(angles.set(x,y,z,'YXZ'))
+export const quat=(x=0,y=0,z=0,out=new Quaternion(),order='YXZ')=>out.setFromEuler(angles.set(x,y,z,order))
 // Turn a vector round the vertical axis.
 export const turned=(p,a)=>p.applyAxisAngle(Y,a)
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -233,7 +233,7 @@ export class Drive{
     quat(...sum,out.q)
     const limb=this.limbs[name]
     if(j.spin)out.q.multiply(spare.setFromAxisAngle(arm.fromArray(j.spin.axis),j.spin.by.reduce((a,[signal,gain])=>a+gain*(s[signal]??0),0)))
-    this.rig.finish(name,out.q,offset&&quat(offset.pitch,offset.yaw,0,spare))
+    this.rig.finish(name,out.q,offset&&quat(offset.pitch,offset.yaw,0,spare,j.aim.lobs?'XYZ':'YXZ'))
     this.steady(name,out,parent)
     if(parent)out.q.premultiply(parent.q)
     else{

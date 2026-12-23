@@ -1,10 +1,11 @@
 import { compile } from '../src/mech/build.js'
+import { read } from '../src/armory/loadout.js'
 import { loadMech, pick } from './mechs.mjs'
 import { auditGeometry, auditSupport } from '../geometry-quality-kit/geometry-audit.js'
 import { writeFileSync, mkdirSync } from 'node:fs'
 
-const {id}=pick(),named=!process.argv.includes('--merged')
-const {root}=compile(await loadMech(id),{named})
+const {id,wear}=pick(),named=!process.argv.includes('--merged')
+const {root}=compile((await loadMech(id)).wear(read(wear)),{named})
 root.updateMatrixWorld(true)
 const report=auditGeometry(root,{top:10000,overlapArea:.0001,planeDistance:.00022,clashDepth:.14})
 const file=(id==='kestrel'?'':id+'-')+(named?'named':'merged')

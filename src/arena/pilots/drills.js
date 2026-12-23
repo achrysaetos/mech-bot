@@ -66,7 +66,7 @@ export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='Th
     orders:(s,p)=>({at:p.at,pace:'still',brace:true,through:true,heat:90})},
   // Go and get a gun, or its own one back. It stands still for more than a second to take it.
   fetch:{own:true,hold:[1.5,9],say:(s,p)=>p.rack()?.own?'Getting my gun back.':fetch,
-    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.4)||r.d>far&&!p.bare?0:p.bare?1:(r.d<14?1:.7)*(s.pain>.2?.5:1)*(s.seen&&s.threat>.6?.85:1)*(s.seen&&s.d<30&&!p.bare?.6:1)},
+    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.4)||r.d>far&&!p.bare?0:p.bare?1:(r.d<14?1:.78)*(s.pain>.2?.5:1)*(s.seen&&s.threat>.6?.85:1)*(s.seen&&s.d<30&&!p.bare?.6:1)},
     begin:(s,p)=>{p.at=p.rack().at},
     done:(s,p)=>!p.f.swap&&(!!p.borrowed||!p.rack()),fail:(s,p)=>!p.f.swap&&!p.rack(),
     orders:(s,p)=>({at:p.at=p.rack()?.at??p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,show:-1,heat:55,firm:!!p.f.swap})},

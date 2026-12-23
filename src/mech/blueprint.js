@@ -216,7 +216,7 @@ export function defineMech(spec){
   for(const [part,signal] of heats){known(parts,part,'heats');need(allowed.has(signal),'heats of '+part+' uses unknown signal '+signal)}
   let brace=null
   if(spec.brace){
-    const b=spec.brace,dash=b.start==='dash',FIELDS=['name','kind','start','in','out','speed','turn','stop','limit','feet','bite','gives','carried','move','slot'],FOOT=['at','yaw','heel','knee','first'],GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
+    const b=spec.brace,dash=b.start==='dash',FIELDS=['name','kind','start','in','out','speed','turn','stop','limit','feet','bite','gives','carried','move','slot','rests'],FOOT=['at','yaw','heel','knee','first'],GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
     const words=(table,known,what)=>{for(const key of Object.keys(table||{}))need(known.includes(key),what+' has no '+key+'. It takes '+known.join(', '))}
     const numbers=(table,keys,what)=>{for(const key of keys)need(table[key]===undefined||Number.isFinite(table[key]),what+' '+key+' is not a number')}
     const only=(table,known,what)=>{words(table,known,what);numbers(table||{},known,what)}

@@ -17,6 +17,8 @@ const LEARN=9    // how fast it learns the speed of the target, 1/s
 const SINK=1.3   // how fast a drive that sticks sinks, as a share a second of the way that it sticks
 const DROOP=.42  // radians that a gun on a dead mount hangs down once it has no target
 export const bearing=v=>[atan2(v.x,v.z),-asin(clamp(v.y,-1,1))]
+// The same for a launcher that tips up first and then leans aside (`lobs`), which can go past straight up.
+const lobbed=v=>[asin(clamp(v.x,-1,1)),atan2(-v.y,v.z)]
 // Seconds to reach its top speed, how hard it follows a small error in 1/s, and how late it brakes: above 1 it
 // swims past the target and comes back.
 const FEEL={chest:[.16,13,1.1],shoulder:[.07,28,1.15],gear:[.06,30,1.1]}
@@ -27,7 +29,7 @@ export function servo(drive,target,dt){
   drive.aiming=damp(drive.aiming,target?1:0,8,dt)
   drive.sight=target?(drive.sight||new Vector3()).fromArray(target):null
   for(const a of drive.aimed){
-    const {aim,parent,name}=a.joint,mount=drive.hold[aim.mount]??aim.mount,spot=drive.point[aim.mount]??target,[rise,k,late]=feel(name)
+    const {aim,parent,name}=a.joint,mount=drive.hold[aim.mount]??aim.mount,spot=drive.point[aim.mount]??target,[rise,k,late]=feel(name),read=aim.lobs?lobbed:bearing
     let yaw=-a.yaw,pitch=-a.pitch,swing=[0,0]
     if(spot){
       const {at,dir}=drive.muzzle(mount,true)
@@ -37,10 +39,10 @@ export function servo(drive,target,dt){
       // Nearer than the muzzle there is no line to follow. The barrel then only faces that way.
       if(want.length()>at.distanceTo(pivot)+1)want.add(pivot).sub(at)
       if(arc)loft(want,arc)
-      const seen=a.goal,line=want.normalize().clone(),[wy,wp]=bearing(want.applyQuaternion(inverse))
+      const seen=a.goal,line=want.normalize().clone(),[wy,wp]=read(want.applyQuaternion(inverse))
       if(seen){
         // The old line of sight in the new frame: what is between them is the target's own doing.
-        const old=bearing(held.copy(seen).applyQuaternion(inverse)),now=[wy,wp]
+        const old=read(held.copy(seen).applyQuaternion(inverse)),now=[wy,wp]
         swing=now.map((n,i)=>{
           const body=wrap(old[i]-a.seen[i]),own=wrap(n-old[i])
           a.own[i]=damp(a.own[i],abs(own)>JUMP?0:own/dt,LEARN,dt)
@@ -49,8 +51,9 @@ export function servo(drive,target,dt){
       }else a.own=[0,0]
       a.goal=(seen||new Vector3()).copy(line);a.seen=[wy,wp]
       const have=dir.applyQuaternion(inverse)
-      yaw=Math.min(hypot(want.x,want.z),hypot(have.x,have.z))>.05?wrap(wy-atan2(have.x,have.z)):0
-      pitch=wp+asin(clamp(have.y,-1,1))
+      const [hy,hp]=read(have)
+      yaw=aim.lobs||Math.min(hypot(want.x,want.z),hypot(have.x,have.z))>.05?wrap(wy-hy):0
+      pitch=wrap(wp-hp)
       a.lost=0
     }else{
       // A mech that is dazed for a moment does not put its guns away. Arms and chest hang as the body does.

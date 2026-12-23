@@ -64,7 +64,7 @@ export default biped({
     slots:{
       right:{fixed:true},left:{},
       // The missile swarm sits in the cells that its pods have anyway.
-      shoulders:{joint:'chest',at:[1.3,9.7,-1.3],scale:.75,fits:{swarm:{mounts:['cellL','cellR']}}},
+      shoulders:{joint:'chest',at:[1.3,9.7,-1.3],turn:[-.5,0,0],scale:.75,fits:{swarm:{mounts:['cellL','cellR']}}},
       back:{joint:'chest',at:[0,8,-1.5],scale:.8},
       // On top of the hips, ahead of the jets.
       hip:{joint:'waist',at:[1.42,6.78,0],scale:.8,fits:{interceptor:{at:[-1.42,6.78,0],mirror:true}}},

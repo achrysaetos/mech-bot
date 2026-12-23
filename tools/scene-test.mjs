@@ -158,7 +158,7 @@ try{
           if(!Number.isFinite(camera.position.x+camera.quaternion.w))bad++
           // The mech goes down on its legs and hangs its head, and nothing of it goes through the floor.
           if(i%12===0){
-            const {view,body,fighter:{mech}}=c,own=view.names.filter(n=>body.parts[n]&&!view.hidden.has(n)&&!view.loose.has(n)&&!c.work?.come.includes(n)&&!c.work?.go.includes(n)),on=j=>view.node(own.find(n=>mech.parts[n]?.joint===j))
+            const {view,body,fighter:{mech}}=c,own=view.names.filter(n=>body.parts[n]&&!view.hidden.has(n)&&!view.loose.has(n)&&!c.work?.come.includes(n)),on=j=>view.node(own.find(n=>mech.parts[n]?.joint===j))
             const hips=on('waist').position.y,{x,y,z,w}=on('neck').quaternion,face=2*(y*z-w*x)
             tall??=hips;low=Math.min(low,hips);bow=Math.min(bow,face);floor=Math.min(floor,c.bounds(own).min.y)
           }

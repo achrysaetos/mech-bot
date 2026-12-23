@@ -18,7 +18,7 @@ export const gun=(row,{length=4,bore=.1,wide=.8}={})=>smith(row,{
 // A box on its seat: w wide, h high and d deep, standing on y = 0. With a weapon it has a barrel that turns to the target.
 export const box=(row,{w=.8,h=.7,d=1,bore=.12}={})=>smith(row,{
   draft:true,
-  ...row.weapon&&{muzzle:[0,h*.6,d/2+1],tip:'barrel',joints:{barrel:{at:[0,h*.6,0],aim:{pitch:[-1.1,.4],yaw:[-.4,.4],rate:2}}}},
+  ...row.weapon&&{muzzle:[0,h*.6,d/2+1],tip:'barrel',joints:{barrel:{at:[0,h*.6,0],aim:{lobs:!!row.weapon.lob,pitch:[-2.3,.4],yaw:[-.4,.4],rate:2}}}},
   parts:{
     body:{draw:f=>f.pad('graphite',[0,h/2,0],w,h,d,.08,.03),hit:[{box:[[0,h/2,0],[w,h,d]]}]},
     ...row.weapon&&{barrel:{joint:'barrel',draw:f=>f.disk('steel/mid',[0,h*.6,d/2+.5],'z',bore+.06,1,.02,20),hit:[{capsule:[[0,h*.6,d/2],[0,h*.6,d/2+1]],r:bore+.06}]}}
