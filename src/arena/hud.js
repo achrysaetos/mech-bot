@@ -39,7 +39,7 @@ const grade=health=>health>.5?'good':health>.25?'fair':'poor'
 export function hud({mechs,stills,actions}){
   let match=null,shown=false,clean=false,paused=false,held=false,watch=null,last=null,resume=false
   let full=[],brief=[],sides=[],seats=[],order=[],ranks=[],filed=false
-  let sorted=0,labelled=0,falls=-1,ended=0,staged=false,digit=0,call=null,width=0,height=0,ceiling=0,stale=true
+  let sorted=0,labelled=0,falls=-1,ended=0,staged=false,digit=0,call=null,width=0,height=0,ceiling=0,words=0,stale=true,layout=''
   const queue=[],view=new Matrix4(),spot={x:0,y:0,w:0},taken=[],panels=[]
 
   // The bar at the top right.
@@ -232,6 +232,7 @@ export function hud({mechs,stills,actions}){
     for(const s of seats){s.wide=s.tag.firstChild.offsetWidth;s.high=s.tag.firstChild.offsetHeight}
     // The lowest line that a label may stand on without touching the clock.
     ceiling=dash.node.querySelector('.dk-top').getBoundingClientRect().bottom+32
+    const line=dash.node.querySelector('.dk-lines');words=line.getBoundingClientRect().top+parseFloat(getComputedStyle(line).lineHeight)
     panels.length=0
     for(const node of [table,rack,feed,...dash.node.children]){
       const b=node.getBoundingClientRect()
@@ -290,6 +291,8 @@ export function hud({mechs,stills,actions}){
     if(stale||width!==innerWidth||height!==innerHeight)measure()
     clock(now)
     dash.update(dt,{hands,watch:id})
+    // Fingers, a break or a lost mech move things, so they are measured again.
+    if(dash.node.className!==layout){layout=dash.node.className;stale=true}
     if(match.mode!=='duel'){
       standings(now)
       // The crosshair can follow an enemy under the list.
@@ -305,5 +308,7 @@ export function hud({mechs,stills,actions}){
     shown=on;clean=false;flag(root,'clean',false);flag(root,'on',on);mood(false);stale=true
     if(!on){resume=false;setup.node.close();record.node.close()}
   }
-  return {show,reset,event,update,toggle,get clean(){return clean}}
+  return {show,reset,event,update,toggle,get clean(){return clean},
+    // Where the words of the rival and the crew end, so that nothing on the glass crosses them.
+    get words(){return words}}
 }
