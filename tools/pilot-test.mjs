@@ -10,7 +10,8 @@ import {first, solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
 import {grounds} from '../src/arena/grounds.js'
 import {dodge} from '../src/arena/feet.js'
-import {guns} from '../src/arena/gunnery.js'
+import {guns, topples} from '../src/arena/gunnery.js'
+import {opening} from '../src/arena/marks.js'
 import {jobsFor} from '../src/arena/crew.js'
 import {pathsIn} from '../src/arena/paths.js'
 import {refuge} from '../src/arena/corners.js'
@@ -362,6 +363,30 @@ const tests={
     if(!thunder?.brace)return
     const {events}=duel('thunderhead','kestrel',{seconds:50,ground:open,pilot:{skill:.65}})
     assert.deepEqual(events.filter(e=>e.type==='recoil'&&e.who===0&&e.thrown&&/howitzer/.test(e.weapon)),[])
+  },
+  'a gun that no stance holds any more is fired from the knee, and never locked for good'(){
+    for(const wear of [{gyro:.7},{'knee.L':.5}]){
+      const p=new Match({entries:[{mech:mechs.longreach,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}).pilots[0],{f,battle}=p,{overcharge}=f.weapons
+      f.wound(wear);battle.step([]);assert.ok(topples(f,[overcharge]),'it fires standing up');for(let i=0;i<400;i++)battle.step([{brace:true}]);assert.ok(f.drive.stand.set&&!topples(f,[overcharge]),'locked with '+JSON.stringify(wear))
+    }
+  },
+  'a lost leg is a lame leg'(){
+    const p=new Match({entries:[{mech:mechs.kestrel,pilot:{skill:.65}},{mech:mechs.thunderhead,pilot:{skill:.65}}],ground:open,seed:3}),{battle,pilots:[a,b]}=p
+    while(!a.foe||!b.foe)p.step()
+    battle.damage(a.f,b.f,'legL',1e4,'test',b.f.centre,new Vector3(0,0,1));battle.step([]);assert.ok(a.survey().lame>.4&&b.survey().legs<.6)
+  },
+  'it looks for holes where the chest looks, not the hips'(){
+    const p=new Match({entries:[{mech:mechs.stiletto,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open,seed:3}),{battle,pilots:[a]}=p,[f,foe]=battle.fighters
+    while(!a.foe)p.step()
+    foe.zones.core.plate.front=0;place(f,0,0);place(foe,0,40,Math.PI)
+    for(let i=0;i<240;i++){foe.drive.yaw=Math.PI+1;f.drive.pos.set(0,0,0);foe.drive.pos.set(0,0,40);battle.step([{},{aim:[0,7,0]}])}
+    a.watch(0);assert.equal(foe.facing('core',new Vector3(0,0,1)),'front');const {zone,off}=opening(a);assert.equal(zone,'core');assert.ok(off<.45,'it wants to walk round by '+off)
+  },
+  'Longreach does not kneel where the rifle would look into a low wall'(){
+    const wants=height=>{const p=new Match({entries:[{mech:mechs.longreach,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{battle,pilots:[a]}=p
+      battle.solids.push(solid({at:[0,10],size:[40,height,3],material:'steel'}));place(a.f,0,0);place(battle.fighters[1],0,70,Math.PI);a.foe=battle.fighters[1];a.watch(0);assert.ok(a.mind.seen)
+      const s={...surprise(()=>.5),seen:true,d:70,soon:70,heat:0,ready:1,open:true,lost:0};return ['nest','long'].map(id=>[a.book.plans[id].want(s,a)>0,!!a.book.plans[id].fail(s,a)])}
+    assert.deepEqual(wants(2),[[true,false],[true,false]]);assert.deepEqual(wants(7),[[false,true],[false,true]])
   },
   'its crew hangs the gun back that it needs most'(){
     for(const id of ['kestrel','thunderhead','longreach']){
