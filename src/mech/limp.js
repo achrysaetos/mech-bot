@@ -13,7 +13,7 @@ const SAG=.75          // hips down onto a knee that carries the weight
 const REST=.45         // share of that while it only stands beside the good leg
 const DROP=10,CATCH=20,LIFT=11 // metres a second squared: it falls no faster than its own weight pulls, a leg stops it, and lifts it again
 const TILT=[.23,.1]    // radians that the hips roll for each metre one side sags more than the other, and the chest a moment later
-const HEAVE=[.24,.13]  // hips up over the good leg while the bad one swings, and how far the body leans over it
+const HEAVE=[.24,.11]  // hips up over the good leg while the bad one swings, and how far the body leans over it
 const CREEP=[7,.4]     // seconds of standing in which a dead knee gives way further, and metres. Then it is pushed up again
 const CAVE=.42         // radians that a knee turns inwards under its load
 const SHAKE=[6.3,.016] // how fast a dead knee trembles, in Hz, and how far the hips go with it
@@ -161,8 +161,10 @@ export function limp(drive){
       if(sum||heave.at){
         const shake=shiver*n(21,SHAKE[0])
         rig.move('base',0,-.72*size*sum+size*HEAVE[0]*way.heave*abs(heave.at)-size*SHAKE[1]*shake,rush.at)
-        rig.turn('base',.05*sum,0,-TILT[0]*diff+HEAVE[1]*heave.at)
-        rig.turn('chest',.13*sum+.1*max(0,-rush.at/size),0,-TILT[1]*late+.8*HEAVE[1]*heave.at+.006*shake);rig.turn('neck',-.1*sum,0,.12*late)
+        rig.turn('base',.05*sum,0,-TILT[0]*diff+HEAVE[1]*way.swing*heave.at)
+        rig.turn('chest',.13*sum+.1*max(0,-rush.at/size),0,-TILT[1]*late+.8*HEAVE[1]*way.swing*heave.at+.006*shake);rig.turn('neck',-.1*sum,0,.12*late-HEAVE[1]*way.swing*heave.at)
+        // The arm on the light side goes out as a weight against the lean.
+        for(const s of SIDES)rig.turn('shoulder.'+s,0,0,SIDE[s]*free*.34*way.swing*max(0,SIDE[s]*heave.at))
       }
       if(abs(fling.at)+abs(over.at)>1e-4){
         rig.turn('waist',0,FLING*fling.at,.5*WADDLE*over.at);rig.move('base',.3*size*over.at,0,0)

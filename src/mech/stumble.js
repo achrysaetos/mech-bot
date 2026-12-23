@@ -57,7 +57,8 @@ export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,tw
   hips(1.03,-.22*low,t);motion.at(t,{lean:lean(x,z,-.05*p),chest:lean(x,z,-.09*p,-twist*.15),head:lean(x,z,.04)})
   const end=t+.4*tempo
   motion.at(end-.1*tempo,{...planted(stand,first,x*far,z*far)},'soft')
-  motion.at(end,{hips:stand.hips.at.clone().add(vector(x*far,0,z*far)),lean:[0,0,0],chest:[0,0,0],head:[0,0,0]},'soft')
+  // It does not stand up straight on a bad knee.
+  motion.at(end,{hips:stand.hips.at.clone().add(vector(x*far,lame?-.22*size:0,z*far)),lean:[0,0,.4*gives],chest:[0,0,0],head:[0,0,0]},'soft')
   motion.end={at:at.clone().setY(0).add(vector(px*far,0,pz*far)),yaw}
   motion.feet=true
   return motion
