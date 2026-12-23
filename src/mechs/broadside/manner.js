@@ -1,11 +1,10 @@
 // A brawler: a hunch, rolling shoulders and heavy feet, always about to charge.
 // The fields are explained in src/mech/carriage.js, and those of `gait` in src/mech/ANIMATION.md.
 export const manner={
-  sink:.3,crouch:.36,dig:.4,bounce:.75,over:.26,lurch:.22,
+  sink:.3,crouch:.36,dig:.4,carry:.35,bounce:.75,over:.26,lurch:.22,
   // Hips and shoulders go against each other. The fists ride on the shoulders and don't swing by themselves.
   list:.12,tilt:.14,twist:.07,counter:.09,swing:0,
-  // Under 0 it rocks forward into a stop.
-  lean:.2,push:.24,dash:.4,brace:-.28,
+  lean:.2,push:.24,dash:.4,brace:.12,
   stomp:1.1,spring:.95,damp:.9,breathe:1.5,shudder:1.3,lead:.8,
   loose:{neck:{share:.15},shoulder:{share:.13,damp:.5},elbow:{share:.12,damp:.45}},
   poses:{
@@ -21,7 +20,7 @@ export const manner={
     },
     // The left shoulder goes first, over the left leg. The right gun is drawn back.
     dash:{
-      waist:[0,-.12,0],chest:[.14,-.42,-.12],neck:[-.25,.2,.22],
+      base:{move:[0,-.7,.15]},waist:[0,-.12,0],chest:[.14,-.42,-.12],neck:[-.25,.2,.22],
       'shoulder.L':[-.1,0,.1],'elbow.L':[-.4,0,0],
       'shoulder.R':[.28,0,-.16],'elbow.R':[-.5,0,0]
     },
@@ -54,7 +53,9 @@ export const manner={
   ]
 }
 export const gait={
-  time:.66,rest:.24,settle:.3,
+  time:.66,rest:.24,settle:.3,slack:.55,
+  // In a skid the front foot goes far ahead, and soon.
+  brake:2.2,gather:16,
   // With this `reach` a short step stays low, and only a full stride lifts the foot high.
   lift:.16,arch:.7,reach:.45,stamp:3,toe:.12,
   narrow:.1,bow:.14,

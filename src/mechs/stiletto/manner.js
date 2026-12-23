@@ -1,7 +1,7 @@
 // A fencer and a cat: quick, narrow steps on its toes, side on to the enemy, never quite still.
 // The fields are explained in src/mech/carriage.js, and those of `gait` in src/mech/ANIMATION.md.
 export const manner={
-  sink:.42,crouch:.48,dig:.15,bounce:.3,over:.38,lurch:.14,
+  sink:.42,crouch:.48,dig:.15,carry:0,bounce:.3,over:.38,lurch:.14,
   list:.075,tilt:.02,twist:.06,counter:.022,swing:.015,gaze:1,
   lean:.05,dash:.66,brace:.26,stomp:.2,spring:1.35,damp:1.4,
   breathe:1.3,shudder:.4,lead:.9,

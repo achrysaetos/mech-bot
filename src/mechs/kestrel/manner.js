@@ -47,6 +47,6 @@ export const manner={
   ]
 }
 export const gait={
-  time:.68,rest:.2,settle:.46,narrow:.42,arch:.55,stamp:2.6,toe:.26,peel:1,
+  time:.68,rest:.2,settle:.46,slack:.35,narrow:.42,arch:.55,stamp:2.6,toe:.26,peel:1,
   stand:{L:{at:[-.05,.8],yaw:0},R:{at:[-.2,-.8],yaw:-.42}}
 }

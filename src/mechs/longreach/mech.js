@@ -74,7 +74,7 @@ export default biped({
   chassis:{gait,walk:5.3,boost:21,mass:.85,
     trail:{R:{tilt:{rear:HEEL}}}},
   // It kneels to fire the charged shot and cannot move until it stands. Without the lock or the leg the knee holds little.
-  brace:{name:'Kneel',kind:'kneel',in:.9,out:1,speed:0,turn:0,feet:FEET,limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
+  brace:{name:'Kneel',kind:'kneel',in:1.3,out:1,speed:0,turn:0,feet:FEET,limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
   // Smoke behind the left hip, the interceptor behind the left shoulder plate, bricks in a row across the chest.
   support:{
     carry:['smoke','bricks'],

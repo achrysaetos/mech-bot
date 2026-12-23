@@ -17,9 +17,9 @@ const ready={
   'elbow.L':[.3,0,0]
 }
 export const manner={
-  crouch:.32,carry:.3,bounce:.1,over:.3,lurch:.03,
+  crouch:.32,bounce:.35,over:.3,lurch:.03,
   list:.04,tilt:0,twist:.075,counter:.006,swing:0,
-  lean:.07,dash:.46,brace:.13,stomp:.12,
+  lean:.07,dash:.46,brace:.13,stomp:.5,
   spring:.8,damp:1.4,breathe:.5,shudder:.4,lead:1,scan:[.5,8],
   poses:{
     stand:carry,
@@ -33,8 +33,8 @@ export const manner={
     {shift:.2,look:[-.65,.03],over:3.4,hold:6.2,turn:ready},
     {shift:.55,look:[0,.03],over:1.7,hold:5.1,turn:{...ready,neck:[.06,-.4,.32]}}
   ],
-  // The spades run in a channel along the calf, so they don't swing.
-  loose:{'shoulder.R':{share:.03},'elbow.R':{share:.03},neck:{share:.08},gear:{hz:1.3,damp:.25,share:.45,most:.3},'spade.L':{share:0},'spade.R':{share:0}}
+  // The spades and the shoe of the knee run in channels, so they don't swing.
+  loose:{'shoulder.R':{share:.03},'elbow.R':{share:.03},neck:{share:.08},gear:{hz:1.3,damp:.25,share:.45,most:.3},'spade.L':{share:0},'spade.R':{share:0},lock:{share:0}}
 }
 export const gait={
   time:.95,rest:.08,start:.2,lead:.47,slack:.45,settle:.55,

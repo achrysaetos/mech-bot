@@ -162,6 +162,8 @@ export function carriage(drive){
       const at=k=>body[k].at,calm=quiet*man.breathe,n=(k,hz)=>rig.noise(k,hz)
       const load=s.load,up=s.fly,squat=drive.prelaunch>0?crouch(drive,.5*size):0
       const breath=sin(drive.time*PI*2*.27/tempo),hum=calm*n(8,7.3)
+      // On its thrusters it hangs from them: it rolls and heaves slowly, and they shake it.
+      const jet=drive.boost*(1-s.fly),shake=jet*man.shudder*n(12,9)
       // handling.js holds the arms while it aims, and the whole body in a stance.
       const own=(1-drive.stand.eased)**2
       for(const joint in held){
@@ -170,8 +172,8 @@ export function carriage(drive){
         for(const {fade,row} of rows)for(let i=0;i<6;i++)sum[i]+=free*fade.at*row[i]
         rig.turn(joint,sum[0],sum[1],sum[2]);rig.move(joint,sum[3],sum[4],sum[5])
       }
-      rig.move('base',at('x'),at('heave')+ring[0].at+squat+size*(.03*calm*breath+.0025*hum-.3*s.slide-.2*up-.2*drive.boost),at('z')+.06*size*calm*n(2,.06))
-      rig.turn('base',at('pitch')-.06*s.slide*s.forward,0,at('roll'))
+      rig.move('base',at('x'),at('heave')+ring[0].at+squat+size*(.03*calm*breath+.0025*hum+.07*jet*n(10,.9)+.008*shake-.3*s.slide-.2*up-.2*drive.boost),at('z')+.06*size*calm*n(2,.06))
+      rig.turn('base',at('pitch')-.06*s.slide*s.forward+.004*shake,0,at('roll')+.045*jet*n(11,.7))
       rig.turn('waist',0,at('yaw')+.05*at('steer')+.08*at('follow'),at('list'))
       rig.turn('chest',at('nod')+.35*ring[0].at/size+.24*load+.02*calm*breath+.08*s.slide,at('counter')+.11*at('steer')+.2*at('follow'),at('tilt')+.5*ring[1].at+.0016*hum)
       rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+at('peer')-.012*calm*breath,.24*at('steer')-man.gaze*at('counter')+at('look')-.28*at('follow'),-.83*man.gaze*at('tilt')-.4*at('roll'))

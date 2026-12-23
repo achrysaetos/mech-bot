@@ -134,8 +134,8 @@ export class Legs{
     // Feet that are locked go along with a body that is shoved by a hit, another mech or a wall.
     if(stand.locked)for(const l of this.legs)if(l.id!==this.active?.id)l.sole.add(moved)
     const {beat}=this
-    // A leg at full stretch pulls the hips down, so its foot leaves at once.
-    this.rest=this.drop<-.01*this.size&&this.walking?0:Math.max(0,this.rest-dt)
+    // A leg at full stretch pulls the hips down, so its foot leaves sooner.
+    this.rest=Math.max(0,this.rest-dt*(this.drop<-.01*this.size&&this.walking?4:1))
     if(this.active||this.rest){beat.elapsed+=dt;drive.phase=PI*(Math.min(1,beat.elapsed/beat.total)+beat.id)}
     if(this.asked.length&&this.active&&!this.active.goal)this.active.duration=Math.min(this.active.duration,this.active.elapsed+.12)
     if(!this.active&&this.asked.length){
@@ -168,7 +168,9 @@ export class Legs{
         // After each step both feet stay down while the weight comes over. A bad leg swings slowly and is stood on briefly.
         const brisk=this.hurry()*(this.quick?.72:1),hurt=(1+.3*(lame[l.id]||0))*(1-.38*(lame[other.id]||0))
         const duration=(moving?gait.time*brisk:stand.stepping||gait.settle*(1+.3*worst))*hurt,rest=moving?gait.rest*brisk*(1-.8*(lame[l.id]||0)):stand.stepping?0:.6*gait.rest
-        this.active={id,elapsed:0,duration,rest,from:l.sole.clone(),yaw:l.footYaw,roll:l.roll}
+        // Into a stance the foot goes low over the floor.
+        const lift=stand.foot(l.id)?.at?Math.min(gait.lift+gait.arch,.4*this.size):undefined
+        this.active={id,elapsed:0,duration,rest,from:l.sole.clone(),yaw:l.footYaw,roll:l.roll,lift}
         this.beat={id,elapsed:0,total:duration+rest}
         this.next=(id+1)%this.legs.length;this.quick=false
       }

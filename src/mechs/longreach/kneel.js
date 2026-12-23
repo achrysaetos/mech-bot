@@ -15,7 +15,7 @@ const leg=(drive,side)=>drive.legs.find(l=>l.id===side)
 // The toes bend back as much as the heel comes up, so they stay flat on the floor. In the air they hang.
 const toes=side=>(s,drive)=>{const l=leg(drive,side);return Math.max(0,l.spec.tilt.reduce((sum,[,name,gain])=>sum+gain*(s[name]||0),l.roll))*(1-.7*s.fly)}
 // Where the feet go: the left one forward, and then the right one back onto its toes.
-export const FEET={L:{at:[1.81,0,2.4],first:true},R:{at:[-1.66,0,-3.1]}}
+export const FEET={L:{at:[1.81,0,2.4],yaw:0,first:true},R:{at:[-1.66,0,-3.1]}}
 // How far a foot has got from under its hip to its place in the stance.
 const under=new Vector3()
 const gone=side=>(s,drive)=>{
@@ -65,7 +65,7 @@ export const kneeling={
   // the level of the stance alone.
   // The left foot steps out, the body sinks, and the right foot lands behind it on its toes.
   lead:gone('L'),rear:gone('R'),
-  sink:s=>mix(smoothstep(s.brace,.12,.96)*(.2+.8*Math.min(s.lead,s.rear)),s.brace,s.swap||0),
+  sink:s=>mix(.14*smoothstep(s.brace,0,.3)+smoothstep(s.brace,.12,.96)*(.21+.65*Math.min(s.lead,s.rear)),s.brace,s.swap||0),
   still:hips(1),stillX:hips(0),stillZ:hips(2),square:s=>-smoothstep(s.brace,.5,1),tiltX:s=>s.square*(.075*s.kickZ+.05*s.surge),tiltZ:s=>-s.square*(.075*s.kickX+.04*s.slew),
   // The rifle comes up to the shoulder on the way down, and the pocket closes behind it.
   port:s=>smoothstep(s.brace,.1,.72)*(1-(s.swap||0)),pocket:s=>smoothstep(s.brace,.7,.98)*(1-(s.swap||0)),
