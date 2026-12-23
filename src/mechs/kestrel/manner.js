@@ -7,27 +7,27 @@ export const manner={
   spring:1.2,damp:1.1,breathe:1.5,lead:1.2,
   // The hands stay where the eyes are, whatever the body does under them.
   loose:{neck:{share:.18},'shoulder.R':{share:.12},'elbow.R':{share:.12},'shoulder.L':{share:.2},'elbow.L':{share:.2}},
-  // The left wrist turns the shield upright and to the front.
+  // The bearing on the left forearm turns the shield upright and to the front.
   poses:{
     stand:{
       waist:[0,-.1,0],chest:[.1,-.1,0],neck:[-.04,.12,0],
       'shoulder.R':[.1,.14,-.06],'elbow.R':[-.5,0,0],
-      'shoulder.L':[-.4,-.3,.16],'elbow.L':[-.7,-.4,0],'wrist.L':[.88,-.1,-.27]
+      'shoulder.L':[-.4,-.3,.16],'elbow.L':[-.7,-.4,0],bearing:[.96,.44,.15]
     },
     walk:{
       chest:[0,-.05,0],neck:[0,.05,0],
       'shoulder.R':[.1,.12,-.06],'elbow.R':[-.45,0,0],
-      'shoulder.L':[-.4,-.3,.16],'elbow.L':[-.7,-.4,0],'wrist.L':[1,-.12,-.27]
+      'shoulder.L':[-.4,-.3,.16],'elbow.L':[-.7,-.4,0],bearing:[1.15,.51,.1]
     },
     dash:{
       chest:[0,-.1,0],neck:[-.18,.1,0],
       'shoulder.R':[.25,.12,-.1],'elbow.R':[-.6,0,0],
-      'shoulder.L':[-.34,-.36,.1],'elbow.L':[-.6,-.4,0],'wrist.L':[.95,-.12,-.24]
+      'shoulder.L':[-.34,-.36,.1],'elbow.L':[-.6,-.4,0],bearing:[.96,.69,.29]
     },
     air:{
       chest:[.05,-.1,0],neck:[.1,.1,0],
       'shoulder.R':[.1,.12,-.1],'elbow.R':[-.4,0,0],
-      'shoulder.L':[-.42,-.35,.1],'elbow.L':[-.75,-.4,0],'wrist.L':[.9,-.15,-.28]
+      'shoulder.L':[-.42,-.35,.1],'elbow.L':[-.75,-.4,0],bearing:[1.05,.55,.2]
     }
   },
   // At rest it stands side on, shield to the front. A target ends that, and the chest is free to aim.

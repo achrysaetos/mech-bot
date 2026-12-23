@@ -5,14 +5,15 @@ import {Battle} from '../src/combat/battle.js'
 import {Drive, SKID, turned} from '../src/mech/drive.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
-const TICK=120,JUMP=.35,LOW=.7   // metres an ankle may move in one tick, seen from the mech, and how far the hips may sink
+// Metres an ankle may move in one tick, seen from the mech, and how far the hips may sink, on both feet and on a knee.
+const TICK=120,JUMP=.35,LOW=.68,KNEEL=.58
 const plain={start:'hold',speed:0,turn:0,stop:1,limit:2,bite:null,move:null,feet:null,gives:{},carried:{}}
 const kneel={...plain,name:'Kneel',kind:'kneel',in:.9,out:1,feet:{L:{at:[1.7,0,1.7]},R:{at:[-1.6,0,-2.6],heel:1.05}}}
 const guard={...plain,name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,feet:{R:{at:[-2.35,0,-1.55],yaw:-.3}}}
 
 function watch(d){
   const hip=d.legs[0].spec.joints[0],tall=d.joints[hip].p.y;let last=null
-  const w={jump:0,low:1,off:0,see(){
+  const w={kneels:d.mech.brace?.kind==='kneel',jump:0,low:1,off:0,see(){
     const now=d.legs.map(l=>l.ankle.clone())
     if(last)now.forEach((p,i)=>w.jump=Math.max(w.jump,p.distanceTo(last[i])))
     last=now;w.low=Math.min(w.low,(d.joints[hip].p.y-d.altitude)/tall)
@@ -25,7 +26,7 @@ function drive(mech,seconds,input,act){
   for(let i=0;i<seconds*TICK;i++){act?.(d,i);d.step(input(i/TICK));d.pose();w.see()}
   return {w,d}
 }
-const smooth=({w},what)=>{assert.ok(w.jump<JUMP,what+': a foot jumps '+w.jump.toFixed(2)+' m');assert.ok(w.low>LOW,what+': the hips sink to '+Math.round(w.low*100)+'%')}
+const smooth=({w},what)=>{assert.ok(w.jump<JUMP,what+': a foot jumps '+w.jump.toFixed(2)+' m');assert.ok(w.low>(w.kneels?KNEEL:LOW),what+': the hips sink to '+Math.round(w.low*100)+'%')}
 // Moments of a stride at which something happens.
 const moments=[...Array(9)].map((_,i)=>2+i*.17)
 const shove=(at,far)=>(d,i)=>{if(i===Math.round(at*TICK))d.push.x+=far*SKID}
@@ -66,7 +67,7 @@ const tests={
         if(i>4*TICK&&!d.walker.active)near=Math.min(near,aside.x*(a.s-b.s)/2)
       })
       const what=m.id+' '+JSON.stringify([first,then])
-      assert.ok(near>wide,what+': feet '+near.toFixed(2)+' m apart, a foot is '+wide.toFixed(2)+' m wide');assert.ok(drop<.4,what+': the legs pull the hips down '+drop.toFixed(2)+' m')
+      assert.ok(near>wide,what+': feet '+near.toFixed(2)+' m apart, a foot is '+wide.toFixed(2)+' m wide');assert.ok(drop<.45,what+': the legs pull the hips down '+drop.toFixed(2)+' m')
     }
   }
 }

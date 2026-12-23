@@ -151,7 +151,8 @@ export class Legs{
         this.beat={id:this.next,elapsed:0,total:this.rest+gait.time*this.hurry()}
       }
       if(!this.rest&&(moving||worst>this.slack)){
-        const id=moving?this.next:errors.lastIndexOf(worst),l=this.legs[id],other=this.legs[(id+1)%this.legs.length]
+        const first=this.legs.findIndex((l,i)=>stand.foot(l.id)?.first&&errors[i]>this.slack)
+        const id=first>=0?first:moving?this.next:errors.lastIndexOf(worst),l=this.legs[id],other=this.legs[(id+1)%this.legs.length]
         // After each step both feet stay down while the weight comes over. A bad leg swings slowly and is stood on briefly.
         const brisk=this.hurry()*(this.quick?.72:1),hurt=(1+.3*(lame[l.id]||0))*(1-.38*(lame[other.id]||0))
         const duration=(moving?gait.time*brisk:stand.stepping||gait.settle*(1+.3*worst))*hurt,rest=moving?gait.rest*brisk*(1-.8*(lame[l.id]||0)):stand.stepping?0:.6*gait.rest

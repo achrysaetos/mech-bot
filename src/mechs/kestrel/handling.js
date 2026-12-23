@@ -5,7 +5,7 @@ import {clip} from '../../mech/clip.js'
 
 const guard={
   base:{move:[.06,-.34,-.1],turn:[.02,-.24,0]},chest:[.07,0,0],neck:[.05,0,0],
-  'shoulder.L':[-.55,-.22,0],'elbow.L':[-.78,0,0],'wrist.L':[.99,-.73,-.62],'elbow.R':[-.3,0,0]
+  'shoulder.L':[-.6,-.6,0],'elbow.L':[-.78,0,0],bearing:[1.3,.25,.25],'elbow.R':[-.3,0,0]
 }
 // Behind the shield: weight on the back foot, chin under the rim.
 const cover={base:{move:[.1,-.98,-.34],turn:[.1,-.34,0]},chest:[.16,.04,0],neck:[.06,.12,0],'elbow.R':[-.35,0,0]}

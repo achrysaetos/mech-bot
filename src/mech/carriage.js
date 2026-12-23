@@ -48,8 +48,6 @@ export const MANNER={
   ]
 }
 const STATES=Object.keys(MANNER.poses),TICS=.7
-// While it aims, handling.js says how it carries its arms.
-const ARM=/^(shoulder|elbow|wrist)/
 const spot=new Vector3(),sum=[0,0,0,0,0,0]
 // Down and up again before a jump, in shares of the wind-up. The body leaves the crouch at the speed of the jump.
 const PUSH=.62
@@ -76,11 +74,11 @@ export function carriage(drive){
   }
   // Poses that fade in and out: one for each state, then one for each habit. `at` is how much of it there is.
   const states=STATES.map(()=>new Spring({hz:1.7/tempo,damp:1})),acts=man.habits.map(h=>spring(.6*(h.pace||1),.75)),fades=[...states,...acts]
-  const held={}
+  const held={},carried=n=>/^shoulder/.test(n)||!!mech.joints[n].parent&&carried(mech.joints[n].parent)
   for(const [i,table] of [...STATES.map(k=>man.poses[k]||{}),...man.habits.map(h=>h.turn||{})].entries())
     for(const [joint,row] of Object.entries(table)){
       const {turn=[0,0,0],move=[0,0,0]}=Array.isArray(row)?{turn:row}:row
-      ;(held[joint]??=[]).push({fade:fades[i],row:[...turn,...move]})
+      ;(held[joint]??={arm:carried(joint),rows:[]}).rows.push({fade:fades[i],row:[...turn,...move]})
     }
   // The steel itself rings after a blow, much faster than the body sways.
   const ring=[new Spring({hz:4.6/tempo,damp:.13/man.shudder}),new Spring({hz:5.7/tempo,damp:.12/man.shudder})]
@@ -162,10 +160,12 @@ export function carriage(drive){
       const at=k=>body[k].at,calm=quiet*man.breathe,n=(k,hz)=>rig.noise(k,hz)
       const load=s.load,up=s.fly,squat=drive.prelaunch>0?crouch(drive,.5*size):0
       const breath=sin(drive.time*PI*2*.27/tempo),hum=calm*n(8,7.3)
+      // While it aims, handling.js says how it carries its arms. A stance leaves both a third.
+      const own=(1-drive.aiming)*(1-.65*drive.stand.eased)
       for(const joint in held){
-        const free=ARM.test(joint)?1-drive.aiming:1
+        const {arm,rows}=held[joint],free=arm?own:1
         sum.fill(0)
-        for(const {fade,row} of held[joint])for(let i=0;i<6;i++)sum[i]+=free*fade.at*row[i]
+        for(const {fade,row} of rows)for(let i=0;i<6;i++)sum[i]+=free*fade.at*row[i]
         rig.turn(joint,sum[0],sum[1],sum[2]);rig.move(joint,sum[3],sum[4],sum[5])
       }
       rig.move('base',at('x'),at('heave')+ring[0].at+squat+size*(.03*calm*breath+.0025*hum-.3*s.slide-.2*up-.2*drive.boost),at('z')+.06*size*calm*n(2,.06))

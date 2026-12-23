@@ -175,7 +175,9 @@ export class Drive{
   // Turn the aimed joints until their mounts point at a world position, or home without one.
   servo(target,dt){servo(this,target,dt)}
   signals(){
-    const {phase,move,fly,boost,forward:fw,impact,altitude,mech,stand,tread}=this
+    const {phase,move,fly,forward:fw,impact,altitude,mech,stand,tread}=this
+    // The thrusters come on and go off at once. The body needs a moment to follow.
+    const boost=smoothstep(this.boost,0,1)
     const swing=Math.cos(phase)*move,pace=swing*fw
     const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),rise:fly*this.rise,apex:fly*(1-Math.abs(this.rise)),veer:boost*this.strafe,slide:this.slide,lift:altitude+boost*mech.chassis.hover,
       forward:fw,strafe:this.strafe,steer:this.angular,bank:this.angular*fw,surge:this.surge,slew:this.slew,
@@ -224,7 +226,7 @@ export class Drive{
     if(limb)this.grasp(name,limb,out,parent)
   }
   pose(){
-    const s=this.signals(),{rig}=this
+    const s=this.levels=this.signals(),{rig}=this
     rig.write(this.layers,s)
     this.settle(s)
     if(rig.grounded){

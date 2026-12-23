@@ -260,7 +260,20 @@ def hose():
     return {'map': (t, r, *relief(from_height(h) * 9 + (np.stack(rub[2:]) - .5) * .2)), 'tint': (np.full((512, 512, 3), 47, np.uint8), np.clip(small, 0, 1)),
             'how': {'size': 1024, 'quality': 50, 'tint': 40}}
 
-LAYERS = [wear, steel, rust, concrete, cracks, tread, rubble, cast, rubber, paint, glass, wall, asphalt, grate, clad, hose]
+def marks():
+    # Painted marks from tools/scans/marks.mjs. Each channel holds the distance to the edge of the paint, .5 on the edge
+    # and 0 or 1 at 6 pixels from it, so that a letter keeps a sharp edge close up.
+    out = []
+    for i in range(4):
+        a = cv2.imread(os.path.join(CACHE, f'marks-{i}.png'), cv2.IMREAD_GRAYSCALE)
+        if a is None: raise SystemExit('Run node tools/scans/marks.mjs first')
+        a = cv2.resize(a, (N * 2, N * 2), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+        on = a > .5; d = nd.distance_transform_edt(on) - nd.distance_transform_edt(~on)
+        d = np.where(np.abs(d) <= 1, (a - .5) * 2, d) / 2
+        out.append(half((.5 + d / 12).clip(0, 1).astype(np.float32)))
+    return {'map': out, 'how': {'quality': 62}}
+
+LAYERS = [wear, steel, rust, concrete, cracks, tread, rubble, cast, rubber, paint, glass, wall, asphalt, grate, clad, hose, marks]
 
 
 def colour(paths, wide=10, albedo=None, grey=0.):
@@ -312,7 +325,8 @@ def sheets():
     with open(os.path.join(OUT, 'sheets.js'), 'w') as f:
         f.write("// Written by tools/scans/pack.py. The pictures themselves: only the page imports this file, and esbuild turns each\n"
                 "// picture into bytes (see tools/build.mjs).\nimport {loadScans} from '../scans.js'\n" + '\n'.join(lines)
-                + '\n\nexport const loaded=loadScans({\n' + ',\n'.join(items) + '\n})\n')
+                + '\n\nexport const loaded=loadScans({\n' + ',\n'.join(items)
+                + "\n})\n// Tools that take pictures wait for this.\nloaded.then(()=>document.body.dataset.scans='ready')\n")
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
