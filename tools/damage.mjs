@@ -28,7 +28,7 @@ try{
         camera.fov=fov;camera.lookAt(to);camera.updateProjectionMatrix();arena.paint()
       },
       place(who,x,z,yaw){const {drive}=arena.cast[who].body.fighter;drive.pos.set(x,0,z);drive.yaw=yaw;arena.advance(1/60)},
-      hull(who){const {body}=arena.cast[who];return body.hull??=new damageLab.Hull({fighter:body.fighter,view:body.view,zones:body.zones,drop:(items,how)=>{(lab.fallen??=[]).push(how.plate);for(const {node} of items)node.position.y-=200}})},
+      hull:who=>arena.cast[who].body.hull,
       // Shots at one zone from a direction, spread over its real size.
       shoot(who,zone,count,{damage=20,kind='shell',splash=0,yaw=30,pitch=4,spread=.7}={}){
         const {body}=arena.cast[who],hull=lab.hull(who),{root}=body.view,a=body.fighter.drive.yaw+yaw*Math.PI/180,p=pitch*Math.PI/180

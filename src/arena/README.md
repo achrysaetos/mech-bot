@@ -60,6 +60,18 @@ A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the da
 
 [autopilot.js](autopilot.js) sends a mech the same inputs that a player would. From the weapon numbers it works out the damage each mech can expect at each distance. It then moves to where it does well and its enemy does not. It aims ahead, saves heat, uses cover, and dodges shots and guns that are winding up. `pilot:{range:[near,far]}` in the blueprint tells it the distance that the mech is designed for.
 
+## The player
+
+[player.js](player.js) turns keys, mouse and touch into the input of one mech. [sight.js](sight.js) is what the player aims with. It holds the crosshair on an enemy while both of them move, and leaves it to the hand which part it rests on. It learns late of a change of course. [shoulder.js](shoulder.js) says where the eye is. None of the last two needs a browser, so `hands-sim.mjs` can play with the same sight:
+
+```sh
+node tools/hands-sim.mjs 32    # someone who holds every button, and someone careful, against the pilots and each other
+```
+
+Holding every button must lose to a veteran pilot, and careful play must beat both.
+
+Scenery that comes between the eye and the player's mech dissolves. A material that draws scenery takes part with `peep` and `peepGLSL` from [render/peep.js](../render/peep.js).
+
 ## Balancing
 
 ```sh
@@ -83,5 +95,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
 | [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
 | [director.js](director.js) | The camera |
-| [player.js](player.js) | Keyboard, mouse and touch |
+| [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
+| [sight.js](sight.js), [shoulder.js](shoulder.js) | What the player looks and aims at, and where from |
+| [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
 | [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | The display, the dialogs and their style |
