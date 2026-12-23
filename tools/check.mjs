@@ -119,7 +119,8 @@ if(mech.refit){
 }
 
 // Every weapon, one at a time, against a Kestrel that stands still.
-const dummy=await loadMech('kestrel'),TIME=20
+// The rounds of gear hang on no trigger, so its button is pressed.
+const dummy=await loadMech('kestrel'),TIME=20,button=w=>w.slot??mech.items.find(i=>i.id===w.id)?.trigger
 for(const w of Object.values(mech.weapons)){
   const touch=mech.chassis.radius+dummy.chassis.radius
   const far=['melee','slam'].includes(w.kind)?touch+.3:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
@@ -132,7 +133,7 @@ for(const w of Object.values(mech.weapons)){
     if(!charge)me.drive.pos.set(0,0,0)
     else if(i%600===0){me.drive.reset();foe.drive.reset({at:[0,far]})}
     me.heat=0
-    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,brace:!!w.stance,forward:+charge,boost:charge}])){
+    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[button(w)]:true,brace:!!w.stance,forward:+charge,boost:charge}])){
       if(e.type==='fade')faded++
       if(e.weapon!==w.id)continue
       if(e.type==='hit'){damage+=e.damage;first??=e.time}
