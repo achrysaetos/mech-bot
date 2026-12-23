@@ -31,6 +31,7 @@ export const handling={
 | `kick.chest` | hertz, damping, how much a shot above or beside the waist twists it |
 | `kick.hips` | hertz, damping, how far they are shoved, how much of that goes down |
 | `kick.head` | how much of the turn of the chest the head takes back |
+| `kick.hold` | how much of it the arms take back, so that the gun keeps its line while the body gives. High for guns that never stop firing |
 | `ready` | what the body adds while it has a target, at `t` 1 |
 | `guns.<id>.wind` | clip over the windup, 0 to 1 |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |

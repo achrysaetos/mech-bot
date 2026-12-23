@@ -30,13 +30,14 @@ const size=share=>min(2.3,1.55*share**.62)
 //   arm    [hz, damp, metres the gun runs back, radians the muzzle climbs]
 //   gear   the same for a gun on the back or the chest
 //   chest  [hz, damp, twist]    hips [hz, damp, shift, sink]
-export const KICK={arm:[2.9,.5,.62,.1],gear:[4.2,.45,.3,.03],chest:[1.65,.42,1],hips:[1.1,.45,1,.35],head:.55}
+//   head, hold    how much of the turn of the chest the head and the arms take back
+export const KICK={arm:[2.9,.5,.62,.1],gear:[4.2,.45,.3,.03],chest:[1.65,.42,1],hips:[1.1,.45,1,.35],head:.55,hold:.45}
 
 const point=new Vector3(),axis=new Vector3(),turn=new Quaternion()
 export class Kickback{
   constructor(drive){
     const {mech,tempo=1}=drive,given=mech.handling?.kick||{},row=name=>given[name]||KICK[name]
-    this.drive=drive;this.head=given.head??KICK.head
+    this.drive=drive;this.head=given.head??KICK.head;this.hold=given.hold??KICK.hold
     const slow=n=>n/tempo
     this.guns={}
     for(const {mounts:[mount],id} of Object.values(mech.weapons)){
@@ -88,7 +89,7 @@ export class Kickback{
   get lean(){return this.hips.x}
   pose(rig){
     if(this.asleep)return
-    const {joints,mech}=this.drive,{x:b}=this.bend,{x:h}=this.hips,{x:c}=this.chest
+    const {joints,mech}=this.drive,{x:b}=this.bend,{x:h}=this.hips,{x:c}=this.chest,{hold}=this
     // Into the frame of a joint's parent.
     const kick=(joint,x,y,z)=>{
       const {parent}=mech.joints[joint]
@@ -102,7 +103,7 @@ export class Kickback{
         // The elbow is driven back and the forearm keeps its line: the gun runs back level.
         const s=joints['shoulder.'+l.side].p,e=joints['elbow.'+l.side].p,a=[e.x-s.x,e.y-s.y,e.z-s.z],long=max(1e-6,hypot(...a)**2)
         const [x,y,z]=cross(a,d).map(n=>n/long)
-        kick('shoulder.'+l.side,x+climb*.35,y+swing*.35,z)
+        kick('shoulder.'+l.side,x+climb*.35-b[0]*hold,y+swing*.35-b[1]*hold,z-b[2]*hold)
         kick('elbow.'+l.side,-x+climb*.65,-y+swing*.65,-z)
       }else kick(l.joint,climb,swing,0)
     }
