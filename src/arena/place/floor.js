@@ -40,6 +40,7 @@ export function floorMaps(ground,n=1536){
     kind.beginPath();kind.arc(spot(x),spot(z),14.4*k,0,TAU);kind.fill()
     kind.fillRect(spot(Math.min(x,Math.sign(x)*122)),spot(z-4.6),(122-Math.abs(x))*k,9.2*k)
   }
+  kind.globalCompositeOperation='lighten';kind.fillStyle='#595959'
   for(const {at:[x,z]} of ground.pads){kind.beginPath();kind.arc(spot(x),spot(z),9.6*k,0,TAU);kind.fill()}
   for(const p of ground.pieces){
     kind.save();kind.translate(spot(p.at[0]),spot(p.at[1]));kind.rotate(-(p.yaw||0))
@@ -203,7 +204,9 @@ vec4 floorMarks(vec2 p,float gap){
   c=mix(c,vec3(.02)+.07*m.bars,m.drain);a=max(a,m.drain);
   return vec4(mix(c,vec3(.004),m.gap),max(a,m.gap));
 }`,
-  call:'floorMarks(p,past1.a*5.-1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
+  // The concrete of a working deck is dark, darkest where most of the fighting is.
+  // Hatches lie at .35: concrete, but painted over darker still.
+  call:'floorMarks(p,past1.a*5.-1.);ground*=mix(.6,1.05,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(lies.r>.2?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
 }
 export function lift(k){
   // The plate, flush with the floor, on four legs. Its centre is the origin.

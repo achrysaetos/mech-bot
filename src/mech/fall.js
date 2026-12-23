@@ -85,7 +85,7 @@ export class Fall{
       l.strength=k*stiff
     }
     // Grease and bent plates take up the last of it.
-    rag.thick=3.5*ramp(lie,1.2,4)
+    rag.thick=3.5*ramp(lie,1.2,4)+12*ramp(lie,3,5.2)
     rag.step(dt,world)
   }
   // Whether it has come to rest.
