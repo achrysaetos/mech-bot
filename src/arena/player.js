@@ -69,7 +69,7 @@ export function player({canvas,pause,resume}){
     if(match.phase==='bell')pull.primary=pull.secondary=pull.special=false
     const state={...sight.steer({forward,side}),aim:sight.aim.toArray(),target:sight.lock,guard,...pull}
     for(const name in KEYS)state[name]=down(KEYS[name])
-    if(ticks%4===0)buttons.draw(me,{offer:!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
+    if(ticks%4===0)buttons.draw(me,{offer:match.phase!=='bell'&&!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
     return state
   }
   let lastArrow=-99
