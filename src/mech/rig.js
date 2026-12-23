@@ -37,6 +37,8 @@ export class Rig{
       this.groups[own(up)||'hips'].push(n);this.groups.all.push(n)
       if(!own(n))this.groups.gear.push(n)
     }
+    // A joint that only the signals of guns move, such as `recoil.pike`, runs on by itself while the body stumbles.
+    for(const n of names){const by=[...mech.joints[n].turn,...mech.joints[n].move].map(([,signal])=>signal);this.slots[n].runs=by.length>0&&by.every(s=>s.includes('.'))}
     this.goals={foot:{L:goal(),R:goal()},hand:{L:goal(),R:goal()}}
     this.loose={L:0,R:0}
     this.knee={part:null,w:0}
@@ -99,7 +101,8 @@ export class Rig{
       const s=this.find(n)
       // Whoever has the whole body looks after the floor.
       if(n===this.drive.mech.root){this.cushion*=left;if(!left)this.grounded=false}
-      s.keep*=left;s.x*=left;s.y*=left;s.z*=left
+      if(!s.runs)s.keep*=left
+      s.x*=left;s.y*=left;s.z*=left
       if(s.turned)s.over.slerp(NONE,1-left)
       if(s.kicked)s.kick.slerp(NONE,1-left)
     }
