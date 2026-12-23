@@ -14,7 +14,7 @@ import {hud} from './hud.js'
 import {governor} from './governor.js'
 import {layers} from './layers.js'
 
-const clamp=T.MathUtils.clamp,FEWEST=6,ASIDE=1000
+const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas}),stills=new Map()
@@ -22,8 +22,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
 
-  // Everyone, or a few copies while the line-up is short.
-  const open=()=>({entries:Array.from({length:Math.max(FEWEST,mechs.length)},(_,i)=>({id:mechs[i%mechs.length].id}))})
+  // Everyone, or six copies while there is no real line-up.
+  const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
   // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the same light.
   const lens=new T.PerspectiveCamera(20,240/300,1,120),spot=new T.Vector3(),box=new T.Box2()
   function still({mech,root,model}){
@@ -67,7 +67,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     cast=[]
     for(const f of fight.battle.fighters){
       await announce(f.mech,'Building '+f.mech.name)
-      const view=new MechView(f.mech),wake=new Wake(f.mech)
+      const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
       if(running&&!stills.has(f.mech.id))still(view)
       cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
@@ -107,8 +107,9 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     place.update(dt,match)
     for(const l of extras)l.update?.(world,match,dt)
   }
-  function paint(){
-    const ratio=software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale
+  // `sharp` sets the pixels per CSS pixel, for pictures.
+  function paint(sharp){
+    const ratio=sharp||(software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale)
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
     const {camera}=eye
@@ -164,7 +165,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   const mode={switchOn,suspend,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
-    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},eye,
+    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
   if(new URLSearchParams(location.search).has('verify'))window.arena=mode
   return mode

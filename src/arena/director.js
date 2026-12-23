@@ -4,11 +4,12 @@
 import * as T from 'three'
 import {cast} from '../combat/shapes.js'
 import {clearance} from './paths.js'
+import {grounds} from './grounds.js'
 
 const {sin,cos,tan,asin,atan,atan2,hypot,abs,min,max,exp,sqrt,sign,round,PI}=Math
 const {clamp,lerp:mix,smoothstep}=T.MathUtils,deg=PI/180,TAU=PI*2
 const wrap=a=>atan2(sin(a),cos(a))
-const WALL=83,TOP=74,FLOOR=1.4           // where the camera may be
+const WALL=grounds[0].radius+5,TOP=66,FLOOR=1.4           // where the camera may be
 const NARROW=28,WIDE=50                  // the lenses, in degrees across the short side
 const SLOW=.25,REST=8,IDLE=6             // speed of a knockout, seconds between two, seconds until the director takes back
 const HARD=2.4                           // a view that costs more than this is no good
@@ -51,7 +52,7 @@ function build(mech){
 }
 
 export function director({canvas}){
-  const camera=new T.PerspectiveCamera(SHOTS.wide.fov,1,.5,420),focus=new T.Vector3()
+  const camera=new T.PerspectiveCamera(SHOTS.wide.fov,1,.5,4000),focus=new T.Vector3()
   camera.rotation.order='YXZ'
   const calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,tracks=[],heat=null,shot=null,seed=1,aspect=1,span=60,pace=1,watch=null
