@@ -57,7 +57,7 @@ function worth(f,zone){
 // What each system is good against, as a share of the damage that a round brought.
 const ANSWERS={
   interceptor:s=>family(s)==='explosive',
-  bricks:s=>family(s)==='big',
+  bricks:s=>family(s)!=='stream',
   smoke:s=>family(s)==='stream'
 }
 // The job that the chief of the crew would take, or null if none of them is worth it. `seen` is what Ledger.seen() returns. A pilot gets it

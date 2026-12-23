@@ -115,6 +115,11 @@ export function support({root,fx,eye,software,pipeline}){
       gas.add(PUFF,a,b,c,-i*3,-j*3,-k*3,{size:1.4,life:1,color:[.1,.095,.09],opacity:.4,drag:1.6,rise:.4,swell:.8,delay:.1})
       fx.spray(a,b,c,-i*.7,-j*.7,-k*.7,30,24,.028,{wide:1,life:.9});fx.shards(STEEL,a,b,c,-i,-j,-k,4,12,.16,1);fx.light(a,b,c,WHITE,420,.08)
       for(let m=0;m<2;m++)bits.add('plate',to,q.copy(dir).multiplyScalar(-between(6,14)).addScaledVector(n.randomDirection(),6),{life:between(1.6,2.6),spin:16,scale:between(.5,.9),hot:true})
+      // The rest of the volley goes up in the same burst.
+      for(const {at:[u,v,w]} of e.also??[]){
+        gas.add(BLAST,u,v,w,-i*6,-j*6,-k*6,{size:1.1,life:.9,color:SOOT,burn:1.4,glare:7,drag:2.5,rise:.4,turn:random()*2*PI})
+        fx.spray(u,v,w,-i*.7,-j*.7,-k*.7,10,20,.022,{wide:1,life:.7})
+      }
       screen.tear(to,4)
     },
     impact(e){if(screen.count&&e.splash)screen.tear(p.fromArray(e.at),2.5+e.splash*1.3)}
