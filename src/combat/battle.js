@@ -31,7 +31,7 @@ export class Battle{
     this.systems=systems.map(make=>make(this))
   }
   // Other scenery from now on: the cover of the next round.
-  restage(solids){this.arena.solids=solids;this.solids=solids.map(solid);this.tell('restage',solids);this.emit('restage',{solids:solids.map(s=>s.id)})}
+  restage(solids){const before=this.solids;this.arena.solids=solids;this.solids=solids.map(solid);this.tell('restage',solids,before);this.emit('restage',{solids:solids.map(s=>s.id)})}
   // Call a hook on every system that has it.
   tell(hook,...args){for(const s of this.systems)s[hook]?.(...args)}
   // Let every system that has this hook change a value, one after the other.
