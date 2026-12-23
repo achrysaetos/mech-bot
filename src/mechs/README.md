@@ -307,7 +307,7 @@ brace:{
   name:'Dig in',kind:'dig',              // the word on the display, and dig | kneel | lean | slide | trade for sound and effects
   start:'hold',                          // hold: the pilot's button | fire: while it fires and walks forward | dash: on thrusters or in the air
   in:1,out:1.2,                          // seconds
-  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet
+  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet. With start:'dash' they are 1
   limit:2.2,                             // times the kick it takes standing
   feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
                                          // A foot can also have heel, radians it is raised, knee, radians the knee turns out, and first:true to go first
