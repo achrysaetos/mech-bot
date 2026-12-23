@@ -17,7 +17,7 @@ export function outfit(given,loadout,guns=[],instead=null){
     if(!item)continue
     items.push({id:item.id,slot,trigger:triggers[slot]??null,item})
     if(item.slot==='hand'||item.built)continue
-    const {fits={},...place}=slots[slot],{side,...seat}={...place,...fits[item.id]}
+    const {fits={},...place}=slots[slot],{side,...seat}={...place,...fits[item.id],...item.seats?.[given.id]}
     // `mounts` are launchers that the body has anyway, so nothing else is drawn.
     const {mounts}=seat,worn=mounts?{...item,parts:{},joints:{},muzzle:undefined}:item
     if(item.parts||item.weapon)spec=hang(spec,{...worn,side:side??item.side},mounts?{joint:'chest',at:[0,0,0],mounts}:seat,triggers[slot])

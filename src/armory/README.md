@@ -62,6 +62,7 @@ More fields, all of them optional:
 | `answers:spec=>true` | Which shots it is an answer to. The crew and the pilots ask |
 | `outfit:(spec,{seat,loadout})=>spec` | Changes the blueprint: plates, thrust, health of a zone |
 | `handling` | How the body handles it: `cycle`, `jam`, `reload`, see `items/guns.js` and `items/rockets.js` |
+| `seats:{stiletto:{at,turn,scale}}` | Where it sits on a class, when the shared seat of that slot does not suit it. Keep these here and not in the `mech.js`, so that builders do not meet there |
 | `only:['kestrel']` | Classes that can carry it, when it is not for everybody |
 | `built:true` | The class draws it itself. For what belongs to one class |
 | `draft:true` | It wears a stand-in. Take this out with the stand-in |
