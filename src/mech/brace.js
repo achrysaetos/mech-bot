@@ -68,26 +68,29 @@ export class Brace{
     const dash=spec.start==='dash',rooted=spec.speed===0
     this.want=!drive.limp.fallen&&this.most>0&&!this.broken&&(dash?drive.boost>.3||drive.altitude>.1
       :!!input.brace&&!input.boost&&!input.jump&&drive.altitude<=0&&!drive.prelaunch)
-    if(!input.brace||dash)this.broken&&=this.phase!=='up'
+    // Once it is out, it may go in again, also if the button never came up.
+    this.broken&&=this.phase!=='up'
     const ready=dash||drive.boost<.25&&drive.altitude<=0&&(!rooted||drive.vel.length()<SLOW)
     if(this.want&&ready&&(this.phase==='up'||this.phase==='out'&&!this.bite&&!dash))this.go('in')
     else if(!this.want&&(this.phase==='in'||this.phase==='set'))this.go('out')
-    const {lost,most}=this
+    const {lost,most}=this,sink=dt/(spec.out*lost.out)
     if(this.phase==='in'){
-      this.level=Math.min(most,this.level+dt/(spec.in*lost.in))
-      const down=!drive.walker?.busy
+      this.level=this.level>most?Math.max(most,this.level-sink):Math.min(most,this.level+dt/(spec.in*lost.in))
+      // Only a stance that locks the feet has to wait for them, and only until the spades start to bite.
+      const down=!rooted||this.bite>0||!drive.walker?.busy
       if(this.level>=most&&down&&spec.bite)this.bite=Math.min(1,this.bite+dt/spec.bite[0])
       if(this.level>=most&&down&&(!spec.bite||this.bite===1))this.go('set')
     }else if(this.phase==='out'){
       if(this.bite>0)this.bite=Math.max(0,this.bite-dt/spec.bite[1])
-      else this.level=Math.max(0,this.level-dt/(spec.out*lost.out))
+      else this.level=Math.max(0,this.level-sink)
       if(!this.level&&!this.bite)this.go('up')
-    }else if(this.phase==='set')this.level=Math.min(this.level,most)
+    }else if(this.phase==='set'&&this.level>most)this.level=Math.max(most,this.level-sink)
     if(this.phase==='up'&&!(this.want&&rooted))return input
     if(dash)return this.phase==='out'?{...input,boost:false}:input
-    // It slows down as soon as it wants to lock its feet.
+    // It slows down as soon as it wants to lock its feet. Once they step into place it cannot turn either,
+    // or the place would move away from them.
     const share=name=>rooted?0:mix(1,spec[name],this.eased),pace=share('speed')
-    return {...input,boost:false,jump:false,forward:(input.forward||0)*pace,side:(input.side||0)*pace,steer:(input.steer||0)*(rooted&&!this.level?1:mix(1,spec.turn,this.eased))}
+    return {...input,boost:false,jump:false,forward:(input.forward||0)*pace,side:(input.side||0)*pace,steer:(input.steer||0)*(rooted?this.level?spec.turn:1:share('turn'))}
   }
   // A shot of `impulse` kN·s pushes the body along dir, a unit vector in its own frame.
   recoil(impulse,dir){

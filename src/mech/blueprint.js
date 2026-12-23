@@ -187,16 +187,21 @@ export function defineMech(spec){
   }
   let brace=null
   if(spec.brace){
-    const b=spec.brace,GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
-    const only=(table,known,what)=>{for(const [key,n] of Object.entries(table||{})){need(known.includes(key),what+' has no '+key+'. It takes '+known.join(', '));need(Number.isFinite(n),what+' '+key+' is not a number')}}
+    const b=spec.brace,dash=b.start==='dash',FIELDS=['name','kind','start','in','out','speed','turn','stop','limit','feet','bite','gives','carried','move'],FOOT=['at','yaw','heel','knee','first'],GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
+    const words=(table,known,what)=>{for(const key of Object.keys(table||{}))need(known.includes(key),what+' has no '+key+'. It takes '+known.join(', '))}
+    const numbers=(table,keys,what)=>{for(const key of keys)need(table[key]===undefined||Number.isFinite(table[key]),what+' '+key+' is not a number')}
+    const only=(table,known,what)=>{words(table,known,what);numbers(table||{},known,what)}
+    words(b,FIELDS,'brace');numbers(b,['speed','turn','stop','limit'],'brace')
     need(b.name,'brace.name is missing');need(KINDS.includes(b.kind),'brace.kind must be one of '+KINDS.join(', '))
     need(!b.start||START.includes(b.start),'brace.start must be one of '+START.join(', '))
     need(b.in>0&&b.out>0,'brace needs in and out, in seconds')
     need(!b.bite||b.bite.length===2&&b.bite.every(n=>n>0),'brace.bite needs [seconds down, seconds up]')
+    need(!dash||b.speed!==0,'brace.speed 0 locks the feet, which a stance on thrusters cannot do')
+    need(!b.move||typeof b.move==='function','brace.move is not a function')
     only(b.gives,GIVES,'brace.gives')
     for(const [zone,row] of Object.entries(b.carried||{})){known(zones,zone,'brace.carried');only(row,FACTORS,'brace.carried.'+zone)}
-    for(const [id,foot] of Object.entries(b.feet||{})){need(chassis.legs?.some(l=>l.id===id),'brace.feet names '+id+', which is not a leg');point(foot.at,'brace.feet.'+id)}
-    brace={start:'hold',speed:0,turn:0,stop:1,limit:1,bite:null,feet:null,move:null,...b,gives:b.gives||{},carried:b.carried||{}}
+    for(const [id,foot] of Object.entries(b.feet||{})){need(chassis.legs?.some(l=>l.id===id),'brace.feet names '+id+', which is not a leg');point(foot.at,'brace.feet.'+id);words(foot,FOOT,'brace.feet.'+id);numbers(foot,['yaw','heel','knee'],'brace.feet.'+id)}
+    brace={start:'hold',speed:+dash,turn:+dash,stop:1,limit:1,bite:null,feet:null,move:null,...b,gives:b.gives||{},carried:b.carried||{}}
   }
   const {support}=spec
   if(support){

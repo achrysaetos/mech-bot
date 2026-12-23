@@ -110,7 +110,7 @@ export class Battle{
     }
     const swings=spec.kind==='melee'||spec.kind==='slam'
     if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)&&this.ask('ready',true,f,w)){
-      this.warm(f,spec.heat)
+      this.warm(f,spec.heat*f.given('heat'))
       if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last={};this.emit('swing',{who:f.id,weapon:id})}
       else if(spec.windup){w.phase='windup';w.clock=spec.windup;this.emit('charge',{who:f.id,weapon:id,windup:spec.windup})}
       else{w.phase='firing';w.left=spec.burst}

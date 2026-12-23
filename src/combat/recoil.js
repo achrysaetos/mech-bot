@@ -7,11 +7,11 @@ const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3),{min,max}=Math
 const FIRING=1.1                // seconds that a mech counts as firing after a shot
 const SLIDE=[.8,3.5]            // metres thrown back at the limit, and for each limit more
 const DAZE=[.35,.6,1.1]         // seconds of stumbling at the limit, for each limit more, and at most
-const HEAVY=.4,FADE=3.5         // a shot of this share of the limit leaves the body rocking for up to FADE seconds, and the next one adds to it
+const HEAVY=.4,FADE=3.5         // a shot of this share of what it can take now leaves the body rocking for up to FADE seconds, and the next one adds to it
 const LOOSE=2.2                 // a mech off the ground or on its thrusters is pushed this much further
 
 export const recoil=battle=>{
-  for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null}
+  for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null,forced:null}
   const at=f=>round(f.middle)
   function report(f){
     const {stand}=f.drive
@@ -30,22 +30,26 @@ export const recoil=battle=>{
       if(!brace)return input
       const gun=r.pending&&f.weapons[r.pending]
       if(gun&&(input.boost||input.jump||gun.disabled||f.stun>0||f.overheated||!f.drive.stand.most||f.drive.stand.broken))r.pending=null
-      else if(gun)input={...input,[gun.spec.slot]:true}
+      r.forced=r.pending&&!input[gun.spec.slot]?gun.spec.slot:null
+      if(r.forced)input={...input,[r.forced]:true}
       return {...input,brace:brace.start==='fire'?r.firing>0&&input.forward>.2:!!input.brace||r.asked>0||!!r.pending}
     },
     // The trigger of a gun that needs the stance puts the mech in it first.
     ready(yes,f,w){
       const {stand}=f.drive
+      // Only the guns that wait for the stance hear a trigger that is no longer held.
+      if(f.recoil.forced===w.spec.slot&&!w.spec.brace)return false
       if(!yes||!w.spec.brace||f.mech.brace?.start!=='hold'||!stand.most||stand.set)return yes
       if(!stand.broken)f.recoil.pending=w.id
       return false
     },
+    spread:(radians,f)=>radians*f.given('spread'),
     before(dt){
       for(const f of battle.fighters){
         const r=f.recoil,{stand}=f.drive
         report(f)
         for(const key of ['asked','firing','left'])r[key]=max(0,r[key]-dt)
-        r.load=max(0,r.load-stand.standing*dt/FADE)
+        r.load=max(0,r.load-stand.limit*dt/FADE)
         // A stance that helps lets the clocks of the guns run faster.
         const faster=(w,name)=>{const k=f.given(name);if(k!==1&&w.clock)w.clock=max(1e-5,w.clock-dt*(1/k-1))}
         for(const w of Object.values(f.weapons)){
@@ -56,22 +60,24 @@ export const recoil=battle=>{
       }
     },
     fired(f,w,from,dir){
-      const {drive}=f,{stand}=drive,{impulse,brace,burst}=w.spec,r=f.recoil
+      const {drive}=f,{stand}=drive,{impulse,brace}=w.spec,r=f.recoil
       r.firing=FIRING
-      if(brace)r.asked=max(r.asked,brace)
+      if(brace){r.asked=max(r.asked,brace);if(r.pending===w.id)r.pending=null}
       if(!impulse)return
       const back=dir.clone().setY(0).normalize().negate(),share=(impulse+r.load)/stand.limit
       stand.recoil(impulse,turned(back.clone(),-drive.yaw))
-      if(impulse>HEAVY*stand.standing)r.load+=impulse
-      const grounded=drive.altitude<=0&&drive.boost<.3,thrown=grounded&&share>1?SLIDE[0]+SLIDE[1]*(share-1):0
+      if(impulse>HEAVY*stand.limit)r.load+=impulse
+      // Off the ground a shot over the limit moves the mech as far, but there is nothing to stumble over.
+      const grounded=drive.altitude<=0&&drive.boost<.3,slide=share>1?SLIDE[0]+SLIDE[1]*(share-1):0,thrown=grounded?slide:0
+      if(slide)r.load=0
       if(thrown){
-        r.load=0
+        r.asked=0;f.input.brace=false
         r.left=min(DAZE[2],DAZE[0]+DAZE[1]*(share-1))
         stand.fall()
         if(drive.stagger)drive.stagger({x:back.x,z:back.z,power:share})
         else f.stun=max(f.stun,r.left)
         drive.push.addScaledVector(back,thrown*SKID)
-      }else drive.push.addScaledVector(back,impulse/stand.tonnes*(grounded?1:LOOSE))
+      }else drive.push.addScaledVector(back,slide*SKID+impulse/stand.tonnes*(grounded?1:LOOSE))
       battle.emit('recoil',{who:f.id,weapon:w.id,impulse,share:Math.round(share*1e3)/1e3,thrown:Math.round(thrown*100)/100,at:at(f)})
     },
     after(){
