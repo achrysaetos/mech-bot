@@ -20,11 +20,15 @@ function steer(dir,want,most){
   return dir.applyAxisAngle(axis.normalize(),Math.min(most,dir.angleTo(want))).normalize()
 }
 
+// ---- support systems sketch ----
+export const family=s=>s.kind==='missile'||s.splash>0?'explosive':s.damage>=30?'big':'stream'
+const APS={reach:16,beat:.2},CLOUD={r:14,life:9,form:.4},BRICK=40,GLOW=55
 export class Battle{
   constructor({fighters,arena={},seed=1,toughness=1}){
     this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[]}
     this.solids=this.arena.solids.map(solid)
     Object.assign(this,{seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
+    this.clouds=[]
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness))
   }
   random(){
@@ -38,7 +42,9 @@ export class Battle{
   step(inputs=[]){
     const dt=TIMESTEP
     this.events=[];this.time+=dt;this.tick++
-    for(const f of this.fighters){f.obey(inputs[f.id]);this.move(f,dt)}
+    for(const f of this.fighters){f.obey(inputs[f.id]);this.support(f,dt);this.move(f,dt)}
+    for(const c of this.clouds)c.age+=dt
+    this.clouds=this.clouds.filter(c=>c.age<CLOUD.life)
     settle(this)
     for(const f of this.fighters){f.drive.pose();f.touch()}
     for(const f of this.fighters){
@@ -56,9 +62,52 @@ export class Battle{
     }
     return this.events
   }
+  // Is there smoke between two points that hides `who`? Smoke hides a cool machine only.
+  veiled(from,who){
+    if(!this.clouds.length||who.heat>GLOW||who.overheated||who.venting||this.time-(who.flash??-9)<.5)return false
+    const to=who.middle.setY(from.y),d=to.clone().sub(from).setY(0),L=d.lengthSq()||1e-6
+    return this.clouds.some(c=>{
+      if(c.age<CLOUD.form)return false
+      const u=clamp(c.at.clone().sub(from).setY(0).dot(d)/L,0,1)
+      return from.clone().addScaledVector(d,u).setY(0).distanceTo(c.at)<CLOUD.r*.85
+    })
+  }
+  support(f,dt){
+    const k=f.kit??={},i=f.input
+    f.used??={smoke:0,aps:0,plates:0,vents:0,repair:0,ventTime:0}
+    if(!f.alive){f.venting=false;return}
+    k.wait=tock(k.wait||0,dt);k.apsWait=tock(k.apsWait||0,dt)
+    if(i.smoke&&k.smoke>0&&!k.wait){k.smoke--;k.wait=1;f.used.smoke++;this.clouds.push({at:f.drive.pos.clone().setY(0),age:0,who:f.id});this.emit('smoke',{who:f.id})}
+    const busy=Object.values(f.weapons).some(w=>w.phase==='windup'||w.phase==='firing')
+    if(f.venting){
+      f.ventLeft=tock(f.ventLeft,dt);f.used.ventTime+=dt
+      f.heat=Math.max(0,f.heat-(globalThis.SKETCH?.dump||30)*dt)
+      if(f.heat<=0||f.overheated||!f.ventLeft&&!i.vent)f.venting=false
+    }else if(i.vent&&!busy&&!f.overheated&&f.heat>15){f.venting=true;f.ventLeft=.6;f.used.vents++;this.emit('vent',{who:f.id})}
+    if(f.mending>0){f.mending=tock(f.mending,dt);if(!f.mending){const z=Object.values(f.zones).find(z=>z.vital);z.hp=Math.min(z.max,z.hp+z.max*.18);f.used.repair++}}
+    else if(i.mend&&k.repair>0&&!busy){k.repair--;f.mending=1.2}
+    if(f.venting||f.mending>0)f.input={...i,boost:false,jump:false,primary:false,secondary:false,special:false}
+    // The interceptor picks the nearest explosive that is coming in.
+    if(i.guard&&k.aps>0&&!k.apsWait&&!(f.stun>0)){
+      const mid=f.centre
+      const inbound=this.shots.filter(s=>!s.spent&&this.fighters[s.who].team!==f.team&&family(s.spec)==='explosive'&&s.at.distanceTo(mid)<APS.reach&&s.vel.dot(mid.clone().sub(s.at))>0&&(i.guard===true||s.spec.damage>=i.guard)).sort((a,b)=>a.at.distanceTo(mid)-b.at.distanceTo(mid))[0]
+      if(inbound){inbound.spent=true;k.aps--;k.apsWait=APS.beat;f.used.aps++;f.used.saved=(f.used.saved||0)+inbound.spec.damage;this.emit('intercept',{who:f.id,shot:inbound.id,at:round(inbound.at)})}
+    }
+  }
   move(f,dt){
     const {drive}=f,who=f.id
     f.stun=tock(f.stun,dt)
+    const K=globalThis.SKETCH
+    if(K?.footing){f.staggered=tock(f.staggered||0,dt);f.calm=tock(f.calm||0,dt);f.rest=tock(f.rest||0,dt);if(!f.rest)f.strain=Math.max(0,(f.strain||0)-K.footing.ease*dt);drive.slump=f.staggered>.25?.62:0}
+    if(K?.boostHeat&&f.alive&&f.input.boost)f.heat+=K.boostHeat*dt
+    if(K?.boostHeat&&f.overheated&&f.input.boost)f.input={...f.input,boost:false}
+    // Sketch: boosting comes in short bursts that take time to refill.
+    if(K?.burst&&f.alive){
+      f.dash=tock(f.dash||0,dt);if(f.dash<=0)f.fuel=Math.min(1,(f.fuel??1)+dt/K.burst.refill)
+      if(f.input.boost&&!f.dash&&f.fuel>=1&&!f.overheated){f.dash=K.burst.time;f.fuel=0;f.heat+=K.burst.heat}
+      f.input={...f.input,boost:f.dash>0}
+    }
+    if(K?.stances&&f.alive){f.stances??={air:0,glide:0,step:0,planted:0,down:0};f.stances[f.staggered>0?'down':this.footing(f)]+=dt}
     drive.limit=this.arena.radius-f.mech.chassis.radius
     Object.assign(drive.limp,f.wounds,{speed:f.wounds.speed*(f.slow?.factor??1),fallen:!f.alive})
     f.slows=f.slows.filter(s=>(s.left=tock(s.left,dt))>0)
@@ -91,7 +140,7 @@ export class Battle{
     }
     const swings=spec.kind==='melee'||spec.kind==='slam'
     if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)){
-      f.heat+=spec.heat
+      f.heat+=spec.heat*(globalThis.SKETCH?.heat||1)
       if(f.heat>=HOT){f.overheated=true;this.emit('overheat',{who:f.id})}
       if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last={};this.emit('swing',{who:f.id,weapon:id})}
       else if(spec.windup){w.phase='windup';w.clock=spec.windup;this.emit('charge',{who:f.id,weapon:id,windup:spec.windup})}
@@ -155,7 +204,7 @@ export class Battle{
   fire(f,w){
     const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.muzzle(mount)
     const dir=this.line(f,spec,at,barrel),shot=['shell','missile'].includes(spec.kind)?++this.count:null
-    f.drive.cues['recoil.'+weapon]=1
+    f.drive.cues['recoil.'+weapon]=1;f.flash=this.time
     if(spec.shove>0)this.shove(f,dir,-spec.shove*.5)
     this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir)})
     if(spec.kind==='mine'){this.lay(f,spec,'mine',at,{radius:spec.trigger,left:spec.life,arm:spec.arm});return}
@@ -175,7 +224,7 @@ export class Battle{
   }
   // The enemy named in the input, or else the one closest to the line of fire.
   lock(f,at,dir){
-    const foes=this.fighters.filter(e=>e.alive&&e.team!==f.team)
+    const foes=this.fighters.filter(e=>e.alive&&e.team!==f.team&&!this.veiled(f.drive.pos,e))
     const named=foes.find(e=>e.id===f.input.target)
     if(named)return named.id
     const rank=foes.map(e=>[e.centre.sub(at).angleTo(dir),e.id]).sort((a,b)=>a[0]-b[0])
@@ -183,7 +232,8 @@ export class Battle{
   }
   fly(s,dt){
     const {spec}=s,owner=this.fighters[s.who]
-    if(s.target!==null&&this.fighters[s.target].alive){
+    if(s.spent)return
+    if(s.target!==null&&this.fighters[s.target].alive&&!this.veiled(s.at,this.fighters[s.target])){
       const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed),want=this.fighters[s.target].centre.sub(s.at).normalize()
       s.vel.copy(steer(dir,want,spec.homing*dt)).multiplyScalar(speed)
     }
@@ -305,12 +355,43 @@ export class Battle{
     }
     if(fresh)this.emit('hinder',{who:e.id,by:f.id,...source,stun,slow:slow?slow.factor:1})
   }
+  footing(e){
+    const {drive}=e,c=e.mech.chassis
+    if(drive.altitude>.1)return 'air'
+    if(drive.boost>.3||drive.walker?.gliding)return 'glide'
+    return drive.walker?.active&&drive.vel.length()>.35*c.walk?'step':'planted'
+  }
+  jar(f,e,amount,spec){
+    const K=globalThis.SKETCH?.footing
+    if(!K||f===e||e.staggered>0)return
+    if(e.calm>0)return
+    if(K.trigger){
+      // Everything wears balance down. Only a heavy hit, at the right moment, puts a worn mech on the ground.
+      const limit=K.limit*Math.sqrt(e.mech.chassis.mass),foot=this.footing(e)
+      const big=spec&&(spec.damage>=25||spec.kind==='missile'&&spec.damage>=14||spec.burst*spec.damage>=90&&spec.gap<=.02)
+      if(big&&e.strain>=limit){f.tries=(f.tries||0)+1;if(K.trigger==='any'||foot!=='planted'){e.strain=0;e.staggered=K.time;e.stun=Math.max(e.stun,K.time);e.calm=K.time+K.calm;this.emit('stagger',{who:e.id,by:f.id,footing:foot});return}}
+      e.strain=Math.min(limit*1.25,(e.strain||0)+amount);e.rest=K.rest
+      return
+    }
+    e.strain=(e.strain||0)+(amount<K.light?amount*K.lightShare:amount)*K[this.footing(e)];e.rest=K.rest
+    if(e.strain<K.limit*Math.sqrt(e.mech.chassis.mass))return
+    e.strain=0;e.staggered=K.time;e.stun=Math.max(e.stun,K.time);e.calm=K.time+K.calm
+    this.emit('stagger',{who:e.id,by:f.id,footing:this.footing(e)})
+  }
   damage(f,e,struck,amount,weapon,at,dir,source={}){
     if(!e.alive)return
+    if(source.field===undefined)this.jar(f,e,amount,f.weapons[weapon]?.spec)
+    if((e.overheated||e.venting||e.mending>0)&&globalThis.SKETCH?.vent)amount*=globalThis.SKETCH.vent
+    if(e.staggered>0&&f!==e){const K=globalThis.SKETCH.footing;amount*=e.zones[struck].vital?K.open:K.limb}
     let z=e.zones[struck]
     const {armor}=e.mech.zones[struck],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
     const side=dir.y<-.7?'top':facing>.5?'front':facing<-.5?'rear':'side'
     amount*=armor[side]
+    const wsp=f.weapons[weapon]?.spec
+    if(e.kit?.plates>0&&z.vital&&!z.lost&&side!=='rear'&&wsp){
+      if(wsp.damage>=30&&amount>=20){amount*=.2;e.kit.plates--;e.kit.wear=0;e.used.plates++;this.emit('brick',{who:e.id,by:f.id,stopped:true})}
+      else{e.kit.wear=(e.kit.wear||0)+amount;if(e.kit.wear>=BRICK){e.kit.wear=0;e.kit.plates--;this.emit('brick',{who:e.id,by:f.id,stopped:false})}}
+    }
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
     z.hp=Math.max(0,z.hp-amount)
     this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at)})

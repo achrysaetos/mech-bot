@@ -5,6 +5,7 @@ import {Vector3} from 'three'
 import {TIMESTEP, wrap, loft} from '../mech/drive.js'
 import {cast} from '../combat/shapes.js'
 import {pathsIn, clearance} from './paths.js'
+import {family} from '../combat/battle.js'
 
 const {PI,min,max,abs,hypot,exp,sqrt,sin,cos,atan2}=Math
 const clamp=(n,lo,hi)=>max(lo,min(hi,n)),mix=(a,b,u)=>a+(b-a)*u,vector=(...v)=>new Vector3(...v)
@@ -175,7 +176,7 @@ export class Autopilot{
       score+=line?.22:(f.overheated||care>1.6?.3:-.25*(2-patience))
       if(gear)score+=.2*abs(sin(way-atan2(at.x-pos.x,at.z-pos.z)))*min(1,speed/8)*(d<this.ideal*1.6?1:.3)
       if(gear)score+=.12*cos(way-this.way)*(this.gear?1:.4)
-      if(gear===2)score-=.13
+      if(gear===2)score-=.13+(globalThis.SKETCH?.boostHeat?.55*(f.heat/100)**2:0)
       if(lane&&gear)score+=urge*cos(way-along)
       if(gear&&this.flip*sin(way-atan2(at.x-pos.x,at.z-pos.z))>0)score+=.07
       const out=p.length()-edge+3
@@ -231,12 +232,20 @@ export class Autopilot{
     const {pos}=drive,target=foe.drive
     // It only learns the target's speed with a delay, so a sudden turn makes it miss.
     this.drift.lerp(target.vel,1-exp(-dt/mix(.42,.1,this.skill)))
-    const base=vector(target.pos.x,target.altitude,target.pos.z).add(this.mark||vector(0,foe.mech.height*.5,0))
+    const blind=battle.veiled(pos,foe)
+    if(!blind||!this.last)this.last={at:target.pos.clone(),vel:target.vel.clone(),t:0}
+    else this.last.t+=dt
+    this.blind=blind
+    const base=blind?this.last.at.clone().addScaledVector(this.last.vel,min(.8,this.last.t)).setY(0).add(vector(0,foe.mech.height*.5,0)):vector(target.pos.x,target.altitude,target.pos.z).add(this.mark||vector(0,foe.mech.height*.5,0))
+    if(blind)this.drift.multiplyScalar(1-dt*2)
     const flat=hypot(base.x-pos.x,base.z-pos.z),{gun}=this
     const lead=gun?ahead(flight(gun.spec,flat,base.y-pos.y))*(gun.spec.kind==='missile'?.4:1):0
     this.lead=lead;base.addScaledVector(this.drift,lead)
     if(target.altitude>.1)base.y=max(1,base.y+target.vy*lead*.7)
-    const shake=this.sway*(1+.7*drive.boost+min(1,abs(drive.angular)*.4)+(f.stun>0?2:0))
+    // Sketch: aim settles on a target that stays put, and the pilot then goes for a limb.
+    const K=globalThis.SKETCH
+    this.settled=K?.settle?Math.max(0,Math.min(1,(this.settled||0)+(target.vel.length()<1.5?dt/1.2:-dt*2))):0
+    const shake=this.sway*(1-.8*this.settled)*(1+.7*drive.boost+min(1,abs(drive.angular)*.4)+(f.stun>0?2:0))
     for(const i of [0,1])this.wobble[i]+=-this.wobble[i]*dt*2.2+shake*this.normal()*sqrt(dt*4.4)
     const across=vector(base.z-pos.z,0,pos.x-base.x).normalize()
     this.spot.copy(base).addScaledVector(across,this.wobble[0]*flat);this.spot.y=max(.4,this.spot.y+this.wobble[1]*flat*.6)
@@ -250,7 +259,30 @@ export class Autopilot{
     input.steer=clamp(wrap(want-drive.yaw)*3.4/c.turn,-1,1)
     if(this.gear){input.forward=cos(local);input.side=sin(local)}
     if(this.tick%LOOK===0)this.trigger(flat)
-    return Object.assign(input,this.pull)
+    return Object.assign(input,this.pull,this.support())
+  }
+  // Support systems. `wits` says how this pilot uses each one.
+  support(){
+    const {f,foe,battle,wits={}}=this,k=f.kit||{},out={}
+    if(this.tick%6)return this.held||{}
+    const heavyUp=Object.values(foe.weapons).some(w=>!w.disabled&&w.phase==='windup'&&w.spec.damage>=30)
+    const coming=battle.shots.filter(s=>s.who===foe.id&&!s.spent&&s.at.distanceTo(f.drive.pos)/s.spec.speed<1&&s.vel.dot(f.drive.pos.clone().sub(s.at))>0)
+    const threat=heavyUp||coming.some(s=>s.spec.damage>=12)
+    const sight=this.sees(this.eye(f.drive.pos),foe.centre)&&!battle.veiled(foe.drive.pos,f)
+    const slack=foe.overheated||foe.venting||foe.stun>0||Object.values(foe.weapons).filter(w=>!w.disabled&&w.spec.damage>=30).every(w=>w.clock>1)
+    if(wits.vent==='mash')out.vent=f.heat>(f.venting?8:60)
+    if(wits.vent==='good')out.vent=f.venting?f.heat>8&&!(threat&&f.heat<60):!threat&&(!sight&&f.heat>30||slack&&f.heat>45||f.heat>78)
+    const cloudy=battle.clouds.some(c=>c.at.distanceTo(f.drive.pos)<11&&c.age<8)
+    if(k.smoke>0&&!cloudy){
+      if(wits.smoke==='mash')out.smoke=true
+      if(wits.smoke==='dodge')out.smoke=threat
+      if(wits.smoke==='cool')out.smoke=f.heat<40&&foe.heat>58
+    }
+    if(k.aps>0)out.guard=wits.aps==='on'?true:wits.aps==='good'?(k.aps>4?12:20):false
+    if(k.repair>0){const gone=1-f.health
+      if(wits.repair==='mash')out.mend=gone>.18
+      if(wits.repair==='good')out.mend=gone>.18&&!threat&&(!sight||slack||f.health<.25)}
+    return this.held=out
   }
   // Pull a trigger only when the shot is worth its heat: in range, in line and not into a wall.
   trigger(flat){
@@ -262,6 +294,9 @@ export class Autopilot{
     let {heat}=f
     for(const w of ready){
       // One trigger fires every gun in its slot, so it costs the heat of them all.
+      if(this.wits?.strip&&foe.kit?.plates>0&&w.spec.damage>=30&&foe.health>.1&&this.kit.some(o=>o.spec.damage<30&&o.spec.range>flat)&&(this.waited=(this.waited||0)+LOOK*TIMESTEP)<6)continue
+      if(this.wits?.strip&&w.spec.damage>=30)this.waited=foe.kit?.plates>0?this.waited:0
+      if(this.blind&&this.wits?.blind==='hold'&&w.spec.damage*w.spec.burst>=30&&w.spec.splash<5)continue
       const {spec}=w,more=pull[spec.slot]?0:ready.reduce((sum,o)=>sum+(o.spec.slot===spec.slot?o.spec.heat:0),0)
       if(more&&heat+more>(foe.health<.12||thrift(w)>best*.55?HOT:HOT-22))continue
       if(this.TEST[spec.kind].call(this,w,flat)){pull[spec.slot]=true;heat+=more}

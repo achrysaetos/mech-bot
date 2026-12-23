@@ -13,6 +13,7 @@ function limb(mech,spec){
 }
 // The knee follows this fraction of the foot's turn.
 const TWIST=.34
+const moved=d=>d.vel.length()>.31
 const gain=(rows,s,axis)=>rows.reduce((sum,[i,signal,k])=>i===axis?sum+k*(s[signal]??0):sum,0)
 
 // Planted feet that step in turn.
@@ -55,13 +56,16 @@ export class Legs{
     }
     if(this.gliding)for(const l of this.legs){l.sole.copy(this.anchor(l));l.footYaw=yaw;l.pitch=0}
     this.gliding=false
-    if(!this.active){
+    // Sketch: a long stride, then a beat with both feet down.
+    const G=globalThis.SKETCH?.stride,quick=G?Math.pow(drive.mech.chassis.mass,G.mass||0):1
+    this.hold=Math.max(0,(this.hold||0)-dt)
+    if(!this.active&&!(G&&this.hold>0&&drive.vel.length()>.31)){
       const errors=this.legs.map(l=>l.sole.distanceTo(this.anchor(l))+.33*Math.abs(wrap(yaw-l.footYaw)))
       const moving=drive.vel.length()+Math.abs(drive.angular)*gait.stance>.31
       const worst=Math.max(...errors)
       if(moving||worst>gait.slack){
         const id=moving?this.next:errors.lastIndexOf(worst)
-        this.active={id,elapsed:0,duration:moving?gait.time*this.hurry():gait.settle,from:this.legs[id].sole.clone(),yaw:this.legs[id].footYaw}
+        this.active={id,elapsed:0,duration:moving?(G?G.swing*quick:gait.time)*this.hurry():gait.settle,from:this.legs[id].sole.clone(),yaw:this.legs[id].footYaw}
         this.next=(id+1)%this.legs.length
       }
     }
@@ -70,7 +74,7 @@ export class Legs{
     a.elapsed+=dt
     const t=Math.min(1,a.elapsed/a.duration)
     const easing=t*t*(3-2*t),lift=Math.sin(t*PI)**2
-    const horizon=(1-t+gait.lead)*a.duration,l=this.legs[a.id]
+    const horizon=(1-t+gait.lead)*a.duration+(G&&moved(drive)?G.pause*quick*this.hurry():0),l=this.legs[a.id]
     // Forecast the touchdown, reducing lead while decelerating.
     const goal=this.anchor(l,horizon)
     const stride=Math.min(1,a.from.distanceTo(goal)*gait.reach)
@@ -81,7 +85,7 @@ export class Legs{
     drive.phase=PI*(t+a.id)
     if(t===1){
       l.sole.y=0;l.pitch=0
-      this.active=null;drive.steps++
+      this.active=null;drive.steps++;if(G)this.hold=G.pause*quick*this.hurry()
       drive.landed=[{id:l.id,at:l.sole}]
     }
   }

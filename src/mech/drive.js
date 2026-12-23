@@ -27,6 +27,9 @@ export const SKID=9
 //   cues            recoil., strike., raise. and spun.<weapon> levels, written by the battle
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
+const cache=new WeakMap()
+// Sketch: mass sets how fast a mech gathers and loses speed.
+const heavy=c=>{const K=globalThis.SKETCH?.mass;if(!K)return c;if(!cache.has(c))cache.set(c,{...c,accel:K.walk/c.mass,boostAccel:K.boost/c.mass,grip:K.grip/c.mass});return cache.get(c)}
 export class Drive{
   constructor(mech){
     this.mech=mech;this.limit=LIMIT
@@ -57,10 +60,10 @@ export class Drive{
   // Whether it can push off from the ground.
   get footing(){return this.limp.jump&&this.altitude<=0&&!this.prelaunch}
   step(input){
-    const dt=TIMESTEP,c=this.mech.chassis,{limp}=this
+    const dt=TIMESTEP,c=heavy(this.mech.chassis),{limp}=this
     this.power=damp(this.power,limp.fallen?0:1,1.5,dt)
     this.time+=dt*this.power;this.tick++;this.landed=[]
-    this.down=damp(this.down,limp.fallen?1:0,3,dt)
+    this.down=damp(this.down,limp.fallen?1:this.slump||0,this.slump?7:3,dt)
     this.servo(input.aim||null,dt)
     const turn=input.steer||0,side=c.strafe?input.side||0:0
     const fw=input.forward||(input.boost&&!side?1:0)
