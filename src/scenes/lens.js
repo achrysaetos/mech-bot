@@ -19,7 +19,7 @@ export const flip=s=>{
   const turn=v=>Array.isArray(v)?Array.isArray(v[0])?v.map(turn):[-v[0],v[1],v[2]]:v
   return {...s,from:turn(s.from),look:turn(s.look),roll:Array.isArray(s.roll)?s.roll.map(r=>-r):-(s.roll??0)}
 }
-const pair=v=>Array.isArray(v?.[0])?v:[v,v],range=v=>Array.isArray(v)?v:[v,v]
+const pair=v=>Array.isArray(v)&&typeof v[0]!=='number'?v:[v,v],range=v=>Array.isArray(v)?v:[v,v]
 const wave=(t,k)=>.55*sin(t*(1.1+k*.37)+k*5)+.3*sin(t*(2.3+k*.53)+k*11)+.15*sin(t*(4.9+k*.71)+k*3)
 
 export function lens({ground}){
