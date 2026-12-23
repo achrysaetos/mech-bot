@@ -237,49 +237,64 @@ function choose(mech,meshes){
 
 // ---- Cutting ----
 // Cuts the triangles under the marks and returns new geometry in the same order of pieces. Every attribute runs straight
-// across a triangle, so the new corners take their values from the old ones.
+// across a triangle, so the new corners take their values from the old ones. Each piece keeps its corners together, with
+// the new ones behind the old, and most pieces are copied as they are.
 function cutting(geometry,pieces,marks){
-  const old=geometry.attributes,names=Object.keys(old),ids=geometry.index.array,out=Object.fromEntries(names.map(n=>[n,[]])),mark=[],index=[]
-  const copy=i=>{for(const n of names){const {array,itemSize:s}=old[n];for(let k=0;k<s;k++)out[n].push(array[i*s+k])}mark.push(0,0,0,0);return mark.length/4-1}
-  const blend=(corners,[a,b,c],m,uv)=>{
-    for(const n of names){
-      const {array,itemSize:s}=old[n],whole=n==='skinIndex'||n==='skinWeight',plain=array instanceof Float32Array
-      for(let k=0;k<s;k++){const [x,y,z]=corners.map(i=>array[i*s+k]);const v=whole?x:x*a+y*b+z*c;out[n].push(plain?v:round(v))}
-    }
-    mark.push(...uv);return mark.length/4-1
-  }
+  const old=geometry.attributes,names=Object.keys(old),ids=geometry.index.array,work=new Map()
   for(const piece of pieces){
-    const mine=marks.filter(m=>m.piece===piece),[from,count]=piece.indices,start=[mark.length/4,index.length],moved=new Map()
-    const keep=i=>{let j=moved.get(i);if(j===undefined)moved.set(i,j=copy(i));return j}
+    const mine=marks.filter(m=>m.piece===piece),[from,count]=piece.indices,p=old.position.array
+    if(!mine.length)continue
+    // `more` holds [three old corners, shares, mark], and `index` counts the old corners as they were and new ones from -1 down.
+    const more=[],index=[],add=(corners,q,uv)=>{more.push([corners,q,uv]);return -more.length}
     for(let i=from;i<from+count;i+=3){
-      const corners=[ids[i],ids[i+1],ids[i+2]],p=old.position.array,at=corners.map(c=>[p[c*3],p[c*3+1],p[c*3+2]])
-      // Polygons of this triangle that carry no mark yet, with corners as shares of the three old ones.
-      let bare=[[[1,0,0],[0,1,0],[0,0,1]]],touched=false
+      const corners=[ids[i],ids[i+1],ids[i+2]]
+      let at,bare
       for(const m of mine){
         if(!m.f.from.has(i))continue
+        at??=corners.map(c=>[p[c*3],p[c*3+1],p[c*3+2]])
         const X=at.map(q=>dot(q,m.f.u)-m.x),Y=at.map(q=>dot(q,m.f.v)-m.y),w=m.w/2,h=m.h/2
         if(min(...X)>w||max(...X)<-w||min(...Y)>h||max(...Y)<-h)continue
         const planes=[q=>w-dot(q,X),q=>w+dot(q,X),q=>h-dot(q,Y),q=>h+dot(q,Y)],rest=[]
-        for(let poly of bare){
-          const whole=poly
+        // Polygons of this triangle that carry no mark yet, with corners as shares of the three old ones.
+        for(const whole of bare||[[[1,0,0],[0,1,0],[0,0,1]]]){
+          let poly=whole
           for(const plane of planes)if((poly=clip(poly,plane)).length<3)break
           if(poly.length<3){rest.push(whole);continue}
-          touched=true;rest.push(...around(whole,poly,q=>[dot(q,X),dot(q,Y)]))
+          rest.push(...around(whole,poly,q=>[dot(q,X),dot(q,Y)]))
           const [channel,sx,sy,sw,sh]=sheet[m.name],tint=(TINT.indexOf(m.tint)+1)/8*65535
-          const list=poly.map(q=>blend(corners,q,m,[(sx+sw*(dot(q,X)+w)/(2*w))/1024*65535,(1-(sy+sh*(1-(dot(q,Y)+h)/(2*h)))/1024)*65535,tint,channel/3*65535].map(round)))
+          const list=poly.map(q=>add(corners,q,[(sx+sw*(dot(q,X)+w)/(2*w))/1024*65535,(1-(sy+sh*(1-(dot(q,Y)+h)/(2*h)))/1024)*65535,tint,channel/3*65535]))
           for(let k=2;k<list.length;k++)index.push(list[0],list[k-1],list[k])
         }
         bare=rest
       }
-      if(!touched){index.push(...corners.map(keep));continue}
-      for(const poly of bare){const list=poly.map(q=>q.includes(1)?keep(corners[q.indexOf(1)]):blend(corners,q,null,[0,0,0,0]));for(let k=2;k<list.length;k++)index.push(list[0],list[k-1],list[k])}
+      if(!bare){index.push(...corners);continue}
+      for(const poly of bare){const list=poly.map(q=>q.includes(1)?corners[q.indexOf(1)]:add(corners,q,null));for(let k=2;k<list.length;k++)index.push(list[0],list[k-1],list[k])}
     }
-    piece.vertices=[start[0],mark.length/4-start[0]];piece.indices=[start[1],index.length-start[1]]
+    work.set(piece,{more,index})
   }
-  const g=new BufferGeometry()
-  for(const n of names){const a=old[n];g.setAttribute(n,new BufferAttribute(a.array.constructor.from(out[n]),a.itemSize,a.normalized))}
-  g.setAttribute('mark',new BufferAttribute(Uint16Array.from(mark),4,true))
-  g.setIndex(index)
+  let vertices=old.position.count,triangles=ids.length
+  for(const [{indices:[,count]},{more,index}] of work){vertices+=more.length;triangles+=index.length-count}
+  const g=new BufferGeometry(),mark=new Uint16Array(vertices*4),index=new Uint32Array(triangles)
+  const out=names.map(n=>{const {array,itemSize:size,normalized}=old[n],a=new array.constructor(vertices*size);g.setAttribute(n,new BufferAttribute(a,size,normalized));return {n,array,size,a}})
+  let v=0,t=0
+  for(const piece of pieces){
+    const [from,count]=piece.vertices,[first,length]=piece.indices,shift=v-from,done=work.get(piece)
+    for(const {array,size,a} of out)a.set(array.subarray(from*size,(from+count)*size),v*size)
+    piece.vertices=[v,count+(done?done.more.length:0)];piece.indices=[t,done?done.index.length:length]
+    v+=count
+    if(!done){for(let i=0;i<length;i++)index[t++]=ids[first+i]+shift;continue}
+    for(const i of done.index)index[t++]=i<0?v-1-i:i+shift
+    for(const [corners,[x,y,z],uv] of done.more){
+      for(const {n,array,size,a} of out)for(let k=0;k<size;k++){
+        const [p,q,r]=corners.map(c=>array[c*size+k]),value=n.startsWith('skin')?p:p*x+q*y+r*z
+        a[v*size+k]=array instanceof Float32Array?value:round(value)
+      }
+      if(uv)mark.set(uv.map(round),v*4)
+      v++
+    }
+  }
+  g.setAttribute('mark',new BufferAttribute(mark,4,true))
+  g.setIndex(new BufferAttribute(index,1))
   if(geometry.boundingBox)g.computeBoundingBox()
   if(geometry.boundingSphere)g.computeBoundingSphere()
   return g
