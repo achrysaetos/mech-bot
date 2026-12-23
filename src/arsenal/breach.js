@@ -3,7 +3,7 @@
 // barrels turn down about the hinge, and the top cover, which is bolted to them, lifts the next two shells
 // out of the magazine with it, in line with the open chambers. A rammer then pushes them home.
 import {breach as numbers} from './numbers.js'
-import {PI, O, shape, Shell, slab, edges, smith, shoe, handle, umbilical, eye, cylinder, ringOf, bolts, rail, plaque, stud, stencil, chevrons, counter, shutter, rails, LAMP, far} from './gunsmith.js'
+import {PI, O, shape, Shell, slab, edges, smith, shoe, handle, umbilical, eye, cylinder, ringOf, bolts, rail, plaque, stud, stencil, chevrons, counter, shutter, rails, pipe, LAMP, far} from './gunsmith.js'
 
 // Middle of the gun, half the distance between the bores, and where things are along it.
 const X=-1.26,B=.385,HINGE=[X,-.5,1.98],FACE=1.02,MUZZLE=4.52,SHELL=[-.31,.82]
@@ -12,7 +12,8 @@ const RAM=FACE-.012-SHELL[0]
 
 export default smith(numbers,{
   muzzle:[[X-B,0,MUZZLE],[X+B,0,MUZZLE]],
-  chambers:[[X-B,0,FACE],[X+B,0,FACE]],casing:{part:'barrels',draw:f=>shell(f,{fired:true})},
+  chambers:[[X-B,0,FACE],[X+B,0,FACE]],
+  casing:{part:'barrels',draw:f=>shell(f,{fired:true})},
   joints:{
     action:{at:[X,0,0],move:{z:{recoil:-.36}}},
     barrels:{parent:'action',at:HINGE,turn:{x:{open:.6}}},
@@ -131,11 +132,11 @@ function latch(f){
 function barrels(f){
   const lite=far(f),rings=(list,base)=>f.lite?[]:list.flatMap(([z,l,r])=>[[base,z-l/2],[r,z-l/2+.004],[r,z+l/2-.004],[base,z+l/2]])
   sides(f,(q,s)=>{
-    // One turned piece from the chamber to the muzzle, open at both ends.
-    q.turn('steel',O,'z',[[.262,FACE+.92],[.262,FACE+.02],[.282,FACE],[.372,FACE],[.38,FACE+.02],[.38,1.72],[.352,1.78],...rings([[1.86,.07,.374],[2.02,.05,.368]],.35),[.345,2.5],[.33,3.3],...rings([[3.66,.05,.35],[3.8,.05,.348],[3.94,.05,.346]],.326),[.322,4.0],[.322,4.12],[.25,4.12],[.25,3.4]],lite?12:32)
-    q.disk('bore',[0,0,3.42],'z',.249,.03,.004,far(f)?8:24);q.disk('bore',[0,0,FACE+.9],'z',.261,.03,.004,far(f)?8:24)
+    // One turned piece, open from the chamber to the muzzle.
+    pipe(q,'steel',[[.256,FACE+.92],[.262,FACE+.02],[.282,FACE],[.372,FACE],[.38,FACE+.02],[.38,1.72],[.352,1.78],...rings([[1.86,.07,.374],[2.02,.05,.368]],.35),[.345,2.5],[.33,3.3],...rings([[3.66,.05,.35],[3.8,.05,.348],[3.94,.05,.346]],.326),[.322,4.0],[.322,4.12],[.256,4.12]],32)
+    pipe(q,'bore',[[.248,FACE+.95],[.259,FACE+.95],[.259,4.1],[.248,4.1]],28)
     // Soot, and the toothed crown that bites into armour.
-    q.turn('soot',O,'z',[[.252,4.0],[.34,4.0],[.392,4.06],[.4,4.1],[.4,4.3],[.384,4.33],[.262,4.33],[.252,4.31]],lite?12:32)
+    pipe(q,'soot',[[.252,4.0],[.34,4.0],[.392,4.06],[.4,4.1],[.4,4.3],[.384,4.33],[.262,4.33],[.252,4.31]],32)
     const n=8
     for(let i=0;i<n;i++){
       const a=i*2*PI/n+PI/n,w=.2,arc=(r,k)=>[r*Math.cos(a+k),r*Math.sin(a+k)]
