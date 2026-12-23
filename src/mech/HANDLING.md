@@ -41,6 +41,8 @@ export const handling={
 | `knee` | the part that a kneeling mech comes down on. The floor stops it dead, the chest folds over the blow, and from then until it rises the hips ride over the planted knee, whatever the kick does to the rest. It reports `motion` with the mark `knee` and the `speed` it hit with |
 | `brace.in`, `brace.out` | clips over the way down and the way up. `t` 1 is the finished stance. With `bite` in the rules, 1 to 2 is the bite |
 | `body` | for a stance that clips can't show: `drive=>({reset,step(dt,input),pose(rig,signals),share})`. It poses the whole body itself, and `share`, 0 to 1, tells how much of the body is its own. Stiletto's slide is one (`src/mechs/stiletto/skate.js`) |
+| `brace.firm` | joints that stop swinging in the stance, with all that hangs from them: a shield that stands on the floor |
+| `brace.ready` | how much of `ready` stays in the stance, .35 if you leave it out. 0 when the stance puts an arm in an exact place |
 | `vent` | the pose while it vents heat, at `t` 1 |
 | `swap` | own clips in place of the shared `drop`, `reach`, `lock` and `wake` |
 

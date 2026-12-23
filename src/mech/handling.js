@@ -106,8 +106,9 @@ export const handling=drive=>{
     },
     pose(rig,s){
       const {swap}=drive,free=1-now.vent,chest=drive.offsets.chest?.yaw||0
-      const ground=(1-.6*s.boost)*(1-.7*s.fly),aim=s.aiming*ground*(swap?.phase==='wake'?swapped(swap):swap?0:1)*(1-.65*(own?own.share:stand.eased))
+      const ground=(1-.6*s.boost)*(1-.7*s.fly),aim=s.aiming*ground*(swap?.phase==='wake'?swapped(swap):swap?0:1)*(1-(1-(plan.brace?.ready??.35))*(own?own.share:stand.eased))
       own?.pose(rig,s)
+      for(const n of plan.brace?.firm||[])rig.take(n,stand.eased)
       play(plan.ready,rig,1,aim*free)
       rig.turn('base',0,coil.at*.2,0)
       rig.turn('neck',look.pitch.at*.8,clamp(look.yaw.at-chest-coil.at*.2,-1,1)*.85,0)
@@ -117,10 +118,10 @@ export const handling=drive=>{
         if(t!==null)play(row.reload,rig,t,row.dug===undefined?1:1+(row.dug-1)*stand.eased)
       }
       const {brace}=plan
-      if(brace&&stand.phase!=='up'){
+      if(brace&&stand.phase!=='up')rig.blend(()=>{
         play(brace.in,rig,stand.level+stand.bite,1-now.out)
         play(brace.out||brace.in,rig,brace.out?1-stand.level+(stand.spec.bite?1-stand.bite:0):stand.level+stand.bite,now.out)
-      }
+      })
       // Dug in, or on its way out of the floor, the body has less left to give.
       if(swap)play(change[swap.phase],rig,swap.time?1-swap.left/swap.time:1,1-.6*stand.eased)
       rig.move('base',...now.lean)

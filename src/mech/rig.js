@@ -15,13 +15,13 @@ export const REGIONS=['hips','torso','head','armL','armR','legL','legR','gear','
 // Three angles or a Quaternion.
 export const facing=(q,out)=>q.isQuaternion?out.copy(q):turn(...q,out)
 
-const slot=()=>({keep:1,aim:1,over:new Quaternion(),turned:false,kick:new Quaternion(),kicked:false,x:0,y:0,z:0})
+const slot=()=>({keep:1,aim:1,over:new Quaternion(),turned:false,kick:new Quaternion(),kicked:false,mix:vector(),x:0,y:0,z:0})
 const goal=()=>({w:0,at:vector(),q:new Quaternion(),aims:0,bend:vector(),bends:0,fores:false})
 
 export class Rig{
   constructor(drive){
     const {mech}=drive,names=Object.keys(mech.joints)
-    this.drive=drive;this.share=1
+    this.drive=drive;this.share=1;this.blending=false;this.mixed=[]
     this.slots=Object.fromEntries(names.map(n=>[n,slot()]))
     this.all=Object.values(this.slots)
     // Which joints belong to a region. Joints that a mech added hang with the region above them.
@@ -70,7 +70,20 @@ export class Rig{
   // Radians in the frame of the parent joint, metres in the same frame.
   turn(joint,x,y=0,z=0){
     const s=this.find(joint),k=this.share
+    if(this.blending){
+      if(!this.mixed.includes(s)){this.mixed.push(s);s.mix.set(0,0,0)}
+      s.mix.x+=x*k;s.mix.y+=y*k;s.mix.z+=z*k
+      return
+    }
     s.over.premultiply(turn(x*k,y*k,z*k,one));s.turned=true
+  }
+  // Shares of two poses of the same joints, written one after the other, make a pose between them. Without
+  // this, half of a big turn and half of the same turn are not that turn.
+  blend(write){
+    this.blending=true;this.mixed.length=0
+    write()
+    this.blending=false
+    for(const s of this.mixed){s.over.premultiply(turn(s.mix.x,s.mix.y,s.mix.z,one));s.turned=true}
   }
   move(joint,x,y=0,z=0){const s=this.find(joint),k=this.share;s.x+=x*k;s.y+=y*k;s.z+=z*k}
   // A turn that the aim does not see.
