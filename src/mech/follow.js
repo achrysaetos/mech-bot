@@ -22,8 +22,8 @@ const LOOSE={
 // The same for a joint whose own drive is dead: nothing but its bearing holds it. In between it is as loose as the
 // drive is worn.
 const DEAD={
-  shoulder:{hz:.62,damp:.17,share:.62,most:.5,steady:.3},
-  elbow:{hz:1,damp:.17,share:.5,most:.42,steady:.4},
+  shoulder:{hz:.62,damp:.2,share:.5,most:.5,steady:.2},
+  elbow:{hz:1,damp:.2,share:.42,most:.42,steady:.26},
   gear:{hz:1.5,damp:.15,share:.6,most:.2,steady:.9}
 }
 const LIMBS={neck:1,shoulder:1,elbow:1}

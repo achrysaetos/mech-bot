@@ -30,7 +30,7 @@ const O=[0,0,0]
 // round like a door. In metres for the run of a gun, else in radians.
 const RUN=1.3,CLIMB=.42,TWIST=.3,soft=(x,most)=>most*Math.tanh(x/most)
 const LIGHT=4   // tonnes of a gun that swings at the pace of the arm
-const WEAK=[.9,.38] // how much further a shot throws an arm or a mount whose drive is dead, and how much slower it comes back
+const WEAK=[.7,.38] // how much further a shot throws an arm or a mount whose drive is dead, and how much slower it comes back
 // How big a shot looks for its share of what the body can take: a bullet is seen, a cannon is not absurd.
 const size=share=>min(2.3,1.55*share**.62)
 

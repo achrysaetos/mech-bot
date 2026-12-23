@@ -14,7 +14,7 @@ const SAG={down:.3,tilt:-.2} // a dead shoulder sinks in its mount: metres, and 
 const LEAN=.1             // radians that the chest hangs over to the side of the dead arm
 const HEAVE={chest:.17,roll:.15,sink:.3} // what the body does to get a dead arm up: radians back, radians to the other side, metres down
 const FULL=.24            // radians that a gun has to come up for the whole of it
-const SHAKE=[.006,.017,.05],HZ=1.7 // radians that a dead elbow shakes at rest, on top of it while it holds a gun up, and right after a shot
+const SHAKE=[.006,.017,.038],HZ=1.7 // radians that a dead elbow shakes at rest, on top of it while it holds a gun up, and right after a shot
 const NOD=.11,CANT=.15    // radians that a gun on a dead mount hangs below its line, and leans over to its side
 const JERK=1.1            // radians a second that a dead drive shakes its load with when it breaks loose
 
