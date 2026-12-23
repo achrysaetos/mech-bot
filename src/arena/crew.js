@@ -5,7 +5,7 @@
 //   picks   the pilot chooses. After a while the crew takes the best job itself
 //   works   the job is being done
 //   done    the mech is ready for the next round
-import {cycle, punch} from './autopilot.js'
+import {cycle, punch} from './gunnery.js'
 import {family} from '../combat/support.js'
 
 export const BREAK={

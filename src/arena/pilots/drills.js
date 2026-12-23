@@ -1,0 +1,50 @@
+// What every pilot knows, whatever its machine: how to get out of sight, how to take a gun from a
+// rack, what to do with it, and how to use smoke. A book takes these plans in and changes what it likes.
+import {Vector3} from 'three'
+import {big} from '../gunnery.js'
+
+const {abs,max,sin,cos,atan2,PI}=Math
+export const light=w=>!big(w.spec)
+const turn=a=>atan2(sin(a),cos(a))
+// How far round the target a place is, seen from the line between the two mechs: 0 is this side of it,
+// PI the far side. + is to the pilot's left.
+export const round=(p,at,to)=>turn(to+PI-atan2(at.x-p.mind.pos.x,at.z-p.mind.pos.z))
+// A place to the given side of the target, `d` metres from it.
+export const beside=(p,s,side,d,angle=1.9)=>p.seek(({at,d:far,walk})=>{
+  const a=round(p,at,s.to)
+  return (a*side>0?1:0)-abs(abs(a)-angle)-abs(far-d)/25-walk/90
+})
+// Behind something solid, close by and not too near the target.
+export const shelter=(p,near)=>p.seek(({d,walk,line})=>(line?0:1)-walk/38-max(0,near-d)/20)
+// A point behind the target's back, or in front of it for a negative distance.
+export const behind=(p,d)=>{const {yaw}=p.foe.drive;return new Vector3(p.mind.pos.x-sin(yaw)*d,0,p.mind.pos.z-cos(yaw)*d)}
+
+// How each of the crane's guns wants to be used.
+const USE={
+  breach:{band:[8,22],say:'Breach cannon. Coming in.',pace:'run',care:.1},
+  cutter:{band:[25,60],say:'Hold still for this.',pace:'walk',care:.4},
+  siege:{band:[45,110],say:'Siege tube up.',pace:'walk',care:.5}
+}
+export const drills=({near=30,hot=80,cover='Falling back.',fetch='That gun is mine.',veil='Smoke out.'}={})=>({
+  // Too hot or hit too hard: out of sight, open the vents, come back cold.
+  cover:{hold:[1.8,4.5],say:cover,want:s=>s.hot?1:s.pain>.2||s.heat>hot?.74:0,done:s=>s.heat<20&&s.pain<.08&&s.ready>.7,
+    begin:(s,p)=>{p.at=shelter(p,near)},
+    orders:(s,p)=>({at:p.at,pace:'run',show:-1,fire:light,heat:45,vent:true})},
+  // Go and get a gun, or its own one back. It stands still for more than a second to take it.
+  fetch:{hold:[1.5,9],say:(s,p)=>p.rack()?.own?'Getting my gun back.':fetch,
+    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.45)?0:(p.bare?1:.8)*(s.pain>.2&&!p.bare?.5:1)*(s.d<32&&s.threat>.6?.6:1)},
+    begin:(s,p)=>{p.at=p.rack().at},
+    done:(s,p)=>!p.f.swap&&(!!p.borrowed||!p.rack()),fail:(s,p)=>!p.f.swap&&!p.rack(),
+    orders:(s,p)=>({at:p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,fire:light,heat:60,firm:!!p.f.swap})},
+  // It holds a gun that is not its own, with a few shots in it. Those are for now.
+  spend:{hold:[3,14],say:(s,p)=>USE[p.borrowed.id]?.say??'Let us see what this does.',want:(s,p)=>p.borrowed?.78:0,fail:(s,p)=>!p.borrowed,
+    begin:(s,p)=>{p.side=p.random()<.7?p.book.side:-p.book.side},
+    orders:(s,p)=>{
+      const {band,pace,care}=USE[p.borrowed?.id]||{band:[near,near*2],pace:'run',care:.4}
+      return {band,pace,care,side:.2*p.side,heat:90,main:w=>w.id===p.borrowed?.id,reckless:true,blind:p.borrowed?.id==='siege'}
+    }},
+  // Smoke goes up in front of a loaded target, the guns fall silent, and it comes out on the other side.
+  veil:{hold:[2.5,5.5],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen&&s.threat>.6&&s.pain>.1?.76:0,done:s=>s.open||s.there<3,
+    begin:(s,p)=>{p.side=-p.book.side;p.at=beside(p,s,p.side,near+8,1.2)},
+    orders:(s,p)=>({at:p.at,pace:s.heat>40?'walk':'run',smoke:true,fire:w=>s.open||!p.battle.clouds?.length,heat:60})}
+})
