@@ -39,9 +39,12 @@ export function gunOn(f,slot){
 // One line for each trigger: the guns on it, how far the next shot is, and what it will cost.
 //   state  ready, load, wind (aiming or firing), hot (locked by heat), jam (every gun on it is stuck), empty, lost
 //   big    a loaded gun on it that waits for the stance
+//   glow   how hot its barrel is, and supply how much is left in its tank, for a gun that keeps count of `warm` or `pressure`
 export function triggers(f){
   return INPUTS.flatMap(({id:slot,key})=>{
-    const all=Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.held!==false),kit=answering(f,all)
+    const own=Object.values(f.weapons).filter(w=>w.spec.slot===slot),held=own.filter(w=>w.held!==false)
+    // An empty hand still shows the gun that was shot out of it.
+    const all=held.length?held:own.filter(w=>w.disabled).slice(0,1),kit=answering(f,all)
     if(!kit.length)return []
     const live=kit.filter(w=>!w.disabled),armed=live.filter(w=>w.shots!==0),free=armed.filter(w=>!w.jam),stuck=armed.length&&!free.length?armed.reduce((a,b)=>b.jam.left<a.jam.left?b:a).jam:null
     const next=(free.length?free:armed).reduce((a,b)=>a&&a.clock<=b.clock?a:b,null)
@@ -50,7 +53,7 @@ export function triggers(f){
     const state=!live.length?'lost':!armed.length?'empty':stuck?'jam':busy?'wind':f.overheated||f.venting?'hot':next.clock?'load':'ready'
     const full=stuck?stuck.time:busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=stuck?stuck.left:busy?busy.phase==='windup'?busy.clock:0:next?.clock??0
     return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),
-      throws:pull(f,armed)>1,big:all.find(w=>w.spec.stance&&!kit.includes(w)&&!w.disabled&&!w.clock&&w.shots!==0)??null}]
+      throws:pull(f,armed)>1,big:all.find(w=>w.spec.stance&&!kit.includes(w)&&!w.disabled&&!w.clock&&w.shots!==0)??null,glow:main.warm??0,supply:main.pressure??1}]
   })
 }
 // All five buttons in their order: the guns, and between them the gear that a mech wears, see gauges.js.
@@ -76,13 +79,12 @@ export function unarmed(match,f){
 // metres there. `reach` says whether the shot carries that far, and `over` how many metres are missing.
 const want=new Vector3(),off=new Vector3()
 export function impact(battle,f,sight,gun){
-  const {spec}=gun,{at,dir}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),line=battle.line(f,spec,at,dir.clone())
+  const {spec}=gun,mount=spec.mounts[gun.turn%spec.mounts.length],{at,dir}=f.drive.muzzle(mount),line=battle.line(f,spec,at,dir.clone())
   want.copy(sight.aim).sub(at)
   const far=want.length(),flat=hypot(want.x,want.z),way=flown(spec,flat,want.y)
   if(spec.drop)loft(want,spec)
   off.copy(line).sub(want.normalize())
-  const loose=spec.kind==='missile'?0:f.spread??0
-  return {point:sight.goal.clone().addScaledVector(off,far),radius:far*tan(loose+spec.spread*(homes(spec)?.3:1)),
+  return {point:sight.goal.clone().addScaledVector(off,far),radius:far*tan(battle.ask('spread',spec.spread,f,spec,mount)*(homes(spec)?.3:1)),
     reach:way<spec.range,over:flat-farthest(spec),bears:off.length()<.05}
 }
 // Convex outline of points on the screen, as [x,y].

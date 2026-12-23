@@ -63,18 +63,13 @@ export function arms(){
   function draw(r,t){
     const {c,sheet}=r
     if(!sheet)return
-    const {w,h}=sheet,share=t.state==='empty'?0:t.state==='ready'||t.state==='hot'||t.state==='wind'&&t.main?.phase!=='windup'?1:t.ready,seen=t.state+round(share*w)
+    const {w,h}=sheet,share=t.state==='empty'?0:t.state==='hot'||t.state==='wind'&&t.main?.phase!=='windup'?t.supply??1:t.ready*(t.supply??1),glow=round((t.glow??0)*24)/24,seen=t.state+round(share*w)+'/'+glow
     if(r.seen===seen)return
     r.seen=seen;c.globalCompositeOperation='source-over';c.globalAlpha=1;c.clearRect(0,0,w,h)
     if(t.state==='lost'){
       // Two halves that hang.
       for(const [x0,x1,tip,sink] of [[0,.46,-.1,.1],[.46,1,.07,.02]]){
-        c.save();c.beginPath();c.moveTo(w*x0,0)
-        if(x0)for(const [i,u] of [0,.05,-.03,.04,0].entries())c.lineTo(w*(x0+u),h*i/4)
-        c.lineTo(w*x0,h);c.lineTo(w*x1,h)
-        if(x1<1)for(const [i,u] of [0,.05,-.03,.04,0].toReversed().entries())c.lineTo(w*(x1+u-.02),h*(4-i)/4)
-        c.lineTo(w*x1,0);c.closePath()
-        c.restore();c.save();c.translate(w*(x0+x1)/2,h*(.5+sink));c.rotate(tip);c.translate(-w*(x0+x1)/2,-h*.5);c.beginPath();c.rect(w*x0,0,w*(x1-x0)-w*.02,h);c.clip();c.drawImage(sheet.ghost,0,0);c.restore()
+        c.save();c.translate(w*(x0+x1)/2,h*(.5+sink));c.rotate(tip);c.translate(-w*(x0+x1)/2,-h*.5);c.beginPath();c.rect(w*x0,0,w*(x1-x0)-w*.02,h);c.clip();c.drawImage(sheet.ghost,0,0);c.restore()
       }
       return
     }
@@ -85,6 +80,8 @@ export function arms(){
     }
     const tint=TINT[t.state]
     if(tint){c.globalCompositeOperation='source-atop';c.globalAlpha=t.state==='hot'?.5:.62;c.fillStyle=tint;c.fillRect(0,0,w,h)}
+    // A barrel glows from the muzzle on.
+    if(glow>.1){const red=c.createLinearGradient(0,0,w*.75,0);red.addColorStop(0,TINT.hot);red.addColorStop(1,TINT.hot+'00');c.globalCompositeOperation='source-atop';c.globalAlpha=glow;c.fillStyle=red;c.fillRect(0,0,w,h)}
   }
   function build(list){
     rows=list.map(row);node.replaceChildren(...rows.map(r=>r.own))
@@ -98,7 +95,7 @@ export function arms(){
       put(r.state,t.state==='jam'?'Jammed '+secs(t.wait):t.state==='load'?secs(t.wait):t.state==='wind'&&w.phase==='windup'?'Charging':t.state==='hot'&&f.venting?'Vents open':WORDS[t.state])
       put(r.cost,gone||!w.spec.heat||t.state!=='ready'?'':round(w.spec.heat*(w.spec.row?w.spec.row/w.spec.burst:1))+' heat')
       put(r.count,gone||t.shots===null?'':rounds(t.shots))
-      put(r.warn,gone||t.state==='jam'?'':t.kit.some(w=>w.jam)?'One jammed':t.throws?'Kicks you over':'')
+      put(r.warn,gone||t.state==='jam'?'':t.kit.some(w=>w.jam)?'One jammed':t.throws?'Kicks you over':t.glow>.6?'Barrel glows':t.supply<.3?'Low pressure':'')
       put(r.more,gone||!t.big?'':f.braceState.name+' for '+plainly(t.big.spec.name));flag(own,'solo',!own.lastChild.textContent)
       return
     }
