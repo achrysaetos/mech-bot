@@ -54,6 +54,9 @@ export default biped({
     warhead:[0x8f2a35,.2,.45],ember:[0x3a130a,.2,.6,0xff5a1c,1.5],glow:[0xffe6f5,.1,.2,0xff3fb4,4.2]
   },
 
+  // Dust stops at the knee. The blades take the scrapes.
+  weather:{reach:3.4,dust:.8,parts:{'fin.L':{chips:1.3},'fin.R':{chips:1.3},'vane.L':{soot:1.6},'vane.R':{soot:1.6}}},
+
   frame,
   coupling,gun:{...right,slot:'primary'},
   // Boxes on top of the hips, ahead of the jets. It is too light for reactive bricks.
