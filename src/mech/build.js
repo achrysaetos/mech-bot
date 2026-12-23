@@ -5,6 +5,7 @@ import {Forge} from './forge.js'
 import {GLOW, plain} from './palette.js'
 import {aged, climate, rims, wearer} from './worn.js'
 import {press} from './marks.js'
+import {hull} from './hull.js'
 
 export function design(mech,lite=false){
   const f=new Forge({mech,lite,parts:[]})
@@ -125,7 +126,9 @@ export function compact(mech,level='fight'){
   // The arena's buildings are drawn here too. They have no legs to get dusty.
   const worn=mech.weapons&&wearer(climate(mech),mech.finishes)
   const {guns={},home}=mech.hand??{},spare=new Set(Object.keys(guns).flatMap(id=>id===home?[]:mech.zones[id].parts))
-  const parts=design(mech,level).sort((a,b)=>spare.has(b.unit)-spare.has(a.unit)).map(p=>({p,...toTriangles(p.m)})),most=parts.reduce((n,{positions})=>n+positions.length/3,0)
+  const drawn=design(mech,level)
+  if(level==='fight'&&mech.joints)hull(mech,drawn)
+  const parts=drawn.sort((a,b)=>spare.has(b.unit)-spare.has(a.unit)).map(p=>({p,...toTriangles(p.m)})),most=parts.reduce((n,{positions})=>n+positions.length/3,0)
   // Room for the case that no two corners are alike.
   const data=Object.fromEntries(Object.entries({position:[Float32Array,3],normal:[Int8Array,3],bone:[Uint16Array,4],weight:[Uint8Array,4],tint:[Uint16Array,3],finish:[Uint8Array,4],glow:[Uint8Array,3],rim:[Uint16Array,4],worn:[Uint8Array,4]})
     .filter(([k])=>worn||k!=='rim'&&k!=='worn').map(([k,[Kind,size]])=>[k,new Kind(most*size)]))

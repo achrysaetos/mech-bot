@@ -3,6 +3,7 @@ import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {Wake} from '../mech/wake.js'
 import {TIMESTEP} from '../mech/drive.js'
+import {hull} from '../mech/hull.js'
 import {Match} from './match.js'
 import {grounds} from './grounds.js'
 import {scenery} from './scenery.js'
@@ -78,6 +79,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const f of fight.battle.fighters){
       await announce(f.mech,'Building '+f.mech.name)
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
+      hull(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
       cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
       prepare()
