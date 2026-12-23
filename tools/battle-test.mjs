@@ -208,14 +208,15 @@ const tests={
   'a mended zone works again and stops shots again'(){
     const b=new Battle({fighters:[{mech:kestrel,at:[0,-20]},{mech:kestrel,at:[0,20],yaw:Math.PI}]}),[f,e]=b.fighters
     const zones=()=>new Set(f.volumes.map(v=>v.zone)),strike=zone=>b.damage(e,f,zone,1e4,'pike',f.centre,new Vector3(0,0,-1))
-    strike('guns');strike('legL');strike('legR')
-    assert.ok(!zones().has('guns')&&f.weapons.guns.disabled&&!f.wounds.jump)
+    strike('armR');strike('legL');strike('legR');b.step([{},{}])
+    assert.ok(!zones().has('armR')&&f.weapons.pike.disabled&&!f.wounds.jump)
     const {speed}=f.wounds
     f.mend('legL',.6)
     assert.ok(f.wounds.speed>speed&&f.wounds.speed<1&&!f.wounds.jump,'the other leg is still lost')
-    f.mend('legR',.6);f.mend('guns',.6)
+    f.mend('legR',.6);f.mend('armR',.6)
     assert.deepEqual(f.wounds,{speed:1,turn:1,jump:true})
-    assert.ok(zones().has('guns')&&!f.weapons.guns.disabled);assert.equal(f.zones.guns.hp,f.zones.guns.max*.6)
+    b.rearm(f);assert.ok(zones().has('armR')&&!f.weapons.pike.disabled,'the arm gets its gun back')
+    assert.equal(f.zones.armR.hp,f.zones.armR.max*.6)
     f.mend('armL',.6);assert.equal(f.zones.armL.hp,f.zones.armL.max,'armour that is there stays')
   },
   'a gun over the limit throws its mech back, and a stance holds it'(){

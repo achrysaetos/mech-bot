@@ -12,10 +12,10 @@ import {Battle} from '../combat/battle.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {grounds, stations} from './grounds.js'
 import {Autopilot} from './autopilot.js'
+import {outfit, supply} from './supply.js'
 import {Crew, BREAK} from './crew.js'
 import {Ledger} from './ledger.js'
 import {prizeOf} from './prize.js'
-import {outfit, supply} from './supply.js'
 
 export const RULES={
   countdown:3,
@@ -47,9 +47,9 @@ export class Match{
     for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
     const places=stations(ground,order.map(i=>teams[i])),place=[]
     order.forEach((who,k)=>place[who]=places[k])
+    const mechs=outfit(entries)
     this.corners=place
     this.lengths=this.rules.rounds[mode]??[this.rules.limit[mode]]
-    const mechs=outfit(entries)
     this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids},toughness:this.rules.toughness[mode],
       fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
@@ -94,7 +94,7 @@ export class Match{
     if(battle.ended&&(live||late)){
       this.winner=this.events.find(e=>e.type==='end')?.team??null
       this.standings.forEach((id,i)=>this.tally[id].place=i+1)
-      if(this.mode==='duel'&&this.winner!==null)this.prize=prizeOf(battle,battle.fighters.find(f=>f.team!==this.winner))
+      if(this.mode==='duel'&&this.winner!==null)this.prize=prizeOf(battle.fighters.find(f=>f.team!==this.winner))
       this.hold('over')
     }else if(this.phase==='over')this.clock+=dt
     else this.tick(dt)
@@ -121,14 +121,9 @@ export class Match{
   recess(){
     this.round++
     const {battle,ground}=this,stage=ground.stages?.[this.round-1]
+    battle.fighters.forEach(battle.settle)
+    battle.racks.forEach(battle.lift)
     battle.clear();battle.clouds.length=0
-    for(const f of battle.fighters)if(f.hand){
-      const {home,gun}=f.hand
-      if(gun?.id!==home&&battle.racks.some(r=>r.gun?.id===home||r.spare?.id===home))f.hand.kept=true
-      // The horn caught it between two guns.
-      if(f.swap&&!gun)battle.rearm(f)
-    }
-    for(const rack of battle.racks)battle.lift(rack)
     if(stage)battle.restage(stage.solids)
     for(const f of battle.fighters){
       f.station(this.corners[f.id]);this.tally[f.id].unarmed=0

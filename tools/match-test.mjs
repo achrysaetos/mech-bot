@@ -22,7 +22,8 @@ const crewOf=(match,who)=>match.crew.corners[who]
 {
   // Damage stays, and one job each: the healthier mech chooses first.
   const m=until(hands(),'fight'),[a,b]=m.battle.fighters
-  hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',200);m.step()
+  hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',200)
+  m.step()
   assert.ok(a.weapons.pike.disabled&&a.wounds.speed<1&&!a.wounds.jump)
   a.drive.pos.set(10,0,0)
   const core=a.zones.core.hp
@@ -134,6 +135,26 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.ok(m.choose(0,'rearm'));until(m,'fight')
   assert.ok(a.support.every(s=>s.left===s.full))
   assert.equal(b.support.length,2)
+}
+{
+  // A swap that the horn interrupts ends with the new gun in the hand. The crane takes its racks away, and nobody
+  // mends a gun that is not there.
+  const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters
+  battle.racks.push(battle.rack({at:[a.drive.pos.x-5,a.drive.pos.z],gun:'cutter'}))
+  while(a.swap?.phase!=='reach')m.step({swap:true})
+  m.recess()
+  assert.ok(!a.swap&&a.hand.gun.id==='cutter');assert.ok(battle.racks.every(r=>r.phase==='leaving'))
+  assert.ok(!crewOf(m,0).jobs.some(j=>j.zone==='pike'||j.zone==='cutter'))
+  until(m,'fight');assert.equal(battle.racks.length,0);assert.equal(a.hand.gun.id,'cutter','the gun stays across the break')
+  a.hand.gun.shots=0;while(a.hand.gun)m.step()
+  until(m,'break');m.step();assert.ok(m.choose(0,'patch:pike')||crewOf(m,0).phase==='waits')
+}
+{
+  // Every round has its own guns from the crane, and so has a match with one round.
+  const calls=(entries,seconds)=>{const m=new Match({entries,seed:4}),seen=[];run(m,seconds,(events,m)=>events.forEach(e=>e.type==='rack'&&e.stage==='siren'&&seen.push(m.round+e.weapon)));return seen}
+  const idle={mech:kestrel,pilot:'player'}
+  assert.deepEqual(calls([idle,idle],200),['1cutter','1cutter','2cutter','2cutter','3siege'])
+  assert.deepEqual(calls([idle,idle,idle],90),['1cutter','1cutter','1cutter','1cutter','1siege'])
 }
 {
   const trail=m=>JSON.stringify([m.battle.snapshot(),m.tally,m.standings])

@@ -104,7 +104,7 @@ export class Crew{
     if(kind==='patch'){
       const home=f.hand?.home
       if(f.hand&&(zone===home||zone===f.mech.hand.zone)&&!f.hand.gun){
-        gun=home;battle.rearm(f);f.hand.kept=false
+        gun=home;battle.rearm(f)
         f.zones[home].hp*=BREAK.share
       }
       if(zone!==gun)f.mend(zone,BREAK.share)
