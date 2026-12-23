@@ -4,9 +4,10 @@ import {offset, both} from '../../mech/blueprint.js'
 import {LIFT} from './core.js'
 import {kestrel} from './armour.js'
 import {pod, boom, tubes} from './shoulderguns.js'
-import {louvre, LOUVRE, PITCH} from './dorsal.js'
+import {core, louvre, thruster, JETS, LOUVRE, PITCH, SEAT} from './dorsal.js'
+import {ankle, sleeves, rods} from './legs.js'
 import {palm, fingers, tips, thumb, KNUCKLE, MIDDLE} from './hands.js'
-import {mount, slab, leaf, skirt, PIVOT, LEAF, SKIRT, SLIDE} from './shield.js'
+import {mount, slab, leaf, skirt, stage, PIVOT, LEAF, SKIRT, SLIDE} from './shield.js'
 import pike from './pike.js'
 import {handling} from './handling.js'
 import {manner, gait} from './manner.js'
@@ -33,10 +34,21 @@ const knuckle=(side,s)=>{const a=turned([0,0,1],HAND[side]);return [a[0],a[1]*s,
 // The shield rides on a bearing on the left forearm, FACE radians round from the nose. Behind it a
 // second pair of plates and a skirt wait to slide out.
 const FACE=.96,BEARING=[3.863,6.135,.555],ACROSS=[Math.cos(FACE),0,-Math.sin(FACE)],CENTRE=offset(BEARING,ACROSS.map(n=>-PIVOT*n))
+// How much further the body and the skirt go down when it stands still.
+const DIG=.55,DEEP=.6
+const TEETH=[-.72,.72].map(x=>new Vector3(...turned([x,-4.24,.7],[0,FACE,0]))),spot=new Vector3()
 const shield={at:CENTRE,turn:[0,FACE,0],zone:'shield'}
 
 // The locking plate for guns, on the outer side of the right forearm.
 const coupling={joint:'elbow.R',at:[-3.94,5.79,.85],turn:[.785,0,0],feed:[.12,.12,-1.2],grip:[.8,0,1.1]}
+
+// Thrusters swing on their gimbals: down to hover, up for a dash ahead, and against the way it is pushed.
+// The small pair below hardly tips down, or it would burn the smoke canisters.
+const GIMBAL=[-.5,-.12].map(air=>({x:{air,thrust:.24,surge:.1},y:{slew:.28}}))
+// Middles of the ends of the two heel dampers, and half the way from one damper to the other.
+const TOP=[1.989,3.04,-.187],UP=[.345,.055,.012],HEEL={L:[2.215,.704,-.961],R:[-2.057,.704,-.92]},LOW={L:[.345,0,-.056],R:[.328,0,.124]}
+// The missile cassettes run back on their cradle as they fire.
+const POD=[-.111,.075,0]
 
 export default biped({
   id:'kestrel',
@@ -58,29 +70,44 @@ export default biped({
   frame,
   stance:{toe:{L:.161,R:.36},hand:HAND,head:[.075,.069,0]},
   armour:kestrel,
-  bones:{hand:palm},
+  bones:{hand:palm,back:core,foot:ankle},
   coupling,gun:{...pike,slot:'primary'},swap:{pace:.5,zone:'shield'},handling,
   signals:{
     // The arm is across the body before the plates slide out.
     wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
+    // Standing still behind the wall it sinks, and the skirt bites into the floor.
+    plant:s=>s.wall*(1-Math.min(1,2.5*s.move))*(1-Math.min(1,s.fly)),
+    // How far the floor holds the skirt back, from where its teeth stood a moment ago.
+    floor:(s,{joints:{slab,skirt}})=>{
+      const [a,b]=TEETH.map(p=>spot.copy(p).applyQuaternion(skirt.q).y+skirt.p.y),up=spot.set(0,1,0).applyQuaternion(skirt.q).y
+      return Math.max(0,SKIRT*s.wall+DEEP*s.plant-slab.p.distanceTo(skirt.p)-Math.min(a,b)/up+.03)
+    },
     // The jolt that goes through the body once the claws have slammed shut on a gun.
     clack:s=>s['swap.wake']>0?Math.exp(-7*s['swap.wake'])*Math.sin(16*s['swap.wake']):0
   },
   joints:{
-    base:{move:{y:{brace:-.4}}},
+    base:{move:{y:{brace:-.4,plant:-DIG}}},
     waist:{turn:{y:{brace:-.3}}},
-    'shoulder.L':{turn:{x:{brace:-.691},y:{brace:-.731},z:{brace:-.163}}},
-    'elbow.L':{turn:{x:{brace:-.186},y:{brace:.049},z:{brace:-.099}}},
-    bearing:{parent:'elbow.L',at:BEARING,turn:{x:{brace:.851},y:{brace:-.148},z:{brace:.185}}},
+    'shoulder.L':{turn:{x:{brace:-.924},y:{brace:-.883},z:{brace:.158}}},
+    'elbow.L':{turn:{x:{brace:.429},y:{brace:-.152},z:{brace:-.389}}},
+    'pauldron.L':{turn:{x:{brace:-.35}}},
+    bearing:{parent:'elbow.L',at:BEARING,turn:{x:{brace:.347},y:{brace:.096},z:{brace:.36}}},
     slab:{parent:'bearing',at:CENTRE,move:slide(ACROSS,-SLIDE,'brace')},
     'leaf.L':{parent:'slab',at:CENTRE,move:slide(ACROSS,LEAF,'wall')},
     'leaf.R':{parent:'slab',at:CENTRE,move:slide(ACROSS,-LEAF,'wall')},
-    skirt:{parent:'slab',at:CENTRE,move:{y:{wall:-SKIRT}}},
+    skirt:{parent:'slab',at:CENTRE,move:{y:{wall:-SKIRT,plant:-DEEP,floor:1}}},
+    stage:{parent:'slab',at:CENTRE,move:{y:{wall:-SKIRT/2,plant:-DEEP/2,floor:.5}}},
     ...both((side,s)=>({
       ['fingers.'+side]:{parent:'wrist.'+side,at:hand(side,s,KNUCKLE),...s<0&&{spin:{axis:knuckle(side,s),by:{'swap.open':.75}}}},
       ['tips.'+side]:{parent:'fingers.'+side,at:hand(side,s,MIDDLE),...s<0&&{spin:{axis:knuckle(side,s),by:{'swap.open':1.1}}}}
     })),
-    ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{parent:'chest',at:offset(LOUVRE,[0,-i*PITCH,0]),turn:{x:{vent:1.05}}}])),
+    ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{parent:'chest',at:offset(LOUVRE,[0,-i*PITCH,0]),turn:{x:{vent:1.3}}}])),
+    ...both((side,s)=>({
+      ...Object.fromEntries(JETS.map(([[x,y,z]],i)=>['jet.'+side+i,{parent:'chest',at:[s*x,y,z],turn:GIMBAL[i]}])),
+      ['damper.'+side]:{parent:'knee.'+side,at:[s*TOP[0],TOP[1],TOP[2]],look:'heel.'+side},
+      ['heel.'+side]:{parent:'ankle.'+side,at:HEEL[side],look:'damper.'+side}
+    })),
+    pods:{parent:'chest',at:lifted([2.011,10.484,-2.283]),move:slide(turned([0,0,1],POD),-.09,'recoil.rack')},
     chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2},turn:{z:{clack:.035}}},
     neck:{turn:{x:{'swap.reach':.12},y:{'swap.reach':-.5}}},
     'elbow.R':{turn:{x:{clack:-.07}}},
@@ -90,18 +117,24 @@ export default biped({
   parts:{
     guns:{joint:'guns',turn:GUNS,zone:'guns',draw:boom,hit:[{box:[[0,0,.1],[1.4,1.5,2.9]]},{box:[[0,0,2.9],[.6,1.2,2.9]]}]},
     tubes:{joint:'tubes',turn:GUNS,zone:'guns',draw:tubes},
-    ...Object.fromEntries(['rackA','rackB'].map((name,i)=>[name,{joint:'chest',at:lifted([1.498+1.026*i,10.484,-2.283]),turn:[-.111,.075,0],zone:'rack',draw:f=>pod(f,i),hit:[{box:[[0,0,0],[1,1.6,2.6]]}]}])),
+    ...Object.fromEntries(['rackA','rackB'].map((name,i)=>[name,{joint:'pods',at:lifted([1.498+1.026*i,10.484,-2.283]),turn:POD,zone:'rack',draw:f=>pod(f,i),hit:[{box:[[0,0,0],[1,1.6,2.6]]}]}])),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{joint:'louvre'+i,draw:f=>louvre(f,i)}])),
     ...both((side,s)=>({
       ['fingers.'+side]:{joint:'fingers.'+side,...held(side,s),draw:fingers},
       ['tips.'+side]:{joint:'tips.'+side,...held(side,s),draw:tips},
       ['thumb.'+side]:{joint:'wrist.'+side,...held(side,s),draw:thumb}
     })),
-    bearing:{joint:'bearing',...shield,draw:mount},
-    slab:{joint:'slab',...shield,draw:slab,hit:[{box:[[0,-1.1,.6],[1.9,5.2,.7]]}]},
-    'leaf.L':{joint:'leaf.L',...shield,draw:leaf,hit:[{box:[[.51,-1.05,.42],[.86,4.7,.2]]}]},
-    'leaf.R':{joint:'leaf.R',...shield,draw:f=>leaf(f.flip(-1)),hit:[{box:[[-.51,-1.05,.42],[.86,4.7,.2]]}]},
-    skirt:{joint:'skirt',...shield,draw:skirt,hit:[{box:[[0,-3.1,.55],[1.6,1.9,.2]]}]}
+    ...both((side,s)=>({
+      ...Object.fromEntries(JETS.map((_,i)=>['jet.'+side+i,{joint:'jet.'+side+i,mirror:s<0,draw:f=>thruster(f,i)}])),
+      ['damper.'+side]:{joint:'damper.'+side,draw:f=>sleeves(f,f.joint('heel.'+side),[UP[0],s*UP[1],s*UP[2]],LOW[side])},
+      ['heel.'+side]:{joint:'heel.'+side,draw:f=>rods(f,f.joint('damper.'+side),[UP[0],s*UP[1],s*UP[2]],LOW[side])}
+    })),
+    bearing:{joint:'bearing',...shield,draw:mount,hit:[{box:[[-.02,0,.05],[1.4,.9,.4]]}]},
+    slab:{joint:'slab',...shield,draw:slab,hit:[{box:[[0,-1,.66],[1.9,5.1,.8]]}]},
+    'leaf.L':{joint:'leaf.L',...shield,draw:leaf,hit:[{box:[[.51,-1.04,.41],[.86,4.7,.2]]}]},
+    'leaf.R':{joint:'leaf.R',...shield,draw:f=>leaf(f.flip(-1)),hit:[{box:[[-.51,-1.04,.41],[.86,4.7,.2]]}]},
+    stage:{joint:'stage',...shield,draw:stage},
+    skirt:{joint:'skirt',...shield,draw:skirt,hit:[{box:[[0,-2.54,.56],[1.5,2.7,.12]]},{box:[[0,-4.05,.7],[1.6,.4,.46]]}]}
   },
 
   mounts:{
@@ -118,15 +151,14 @@ export default biped({
   },
   support:{
     carry:['smoke','interceptor'],
-    smoke:{joint:'waist',at:[1.75,5.3,-.75],turn:[0,Math.PI,0],mirror:true,side:true},
-    interceptor:{joint:'waist',at:[-1.75,5.3,-.75],mirror:true,side:true},
-    bricks:[[.98,7.78,1.62,.12],[.95,7.22,1.42,.5]].flatMap(([x,y,z,tip])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,.72*k,0]})))
+    // The smoke canisters stand on the outrigger behind the left hip, the interceptor on the deck behind the head.
+    smoke:{joint:'waist',at:lifted([1.25,5.25,-1.45]),turn:[0,Math.PI,0]},
+    interceptor:{joint:'chest',at:SEAT},
+    // Two on the bare plates of the yokes, two side by side on the glacis.
+    bricks:[[1.095,8.8,.83,-1.15,.34,.96],[.31,8.13,1.99,-.93,0,.8]].flatMap(([x,y,z,tip,yaw,scale])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,yaw*k,0],scale})))
   },
   zones:{guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.
-  brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
-  jets:[-1,1].flatMap(s=>[
-    {part:'back',at:[1.046*s,7.754,-1.975],dir:[0,-Math.sin(.411),-Math.cos(.411)],radius:.391,length:5.52},
-    {part:'back',at:[.922*s,7.147,-1.634],dir:[0,-Math.sin(.561),-Math.cos(.561)],radius:.264,length:3.22}
-  ])
+  brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.6,0,-.45],yaw:.2},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
+  jets:['L','R'].flatMap(side=>JETS.map(([,tip],i)=>({part:'jet.'+side+i,at:[0,0,0],dir:[0,-Math.sin(tip),-Math.cos(tip)],radius:[.391,.264][i],length:[5.52,3.22][i]})))
 })
