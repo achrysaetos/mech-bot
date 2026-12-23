@@ -17,6 +17,13 @@ const {PI,sin,cos}=Math,RISE=.46,SLIDE=.62
 const trunnion=s=>[s*1.74,9.55,-1.3]
 const box=[5.08,5.72,.34],ball=[-.86,7.925,1.962]
 
+import autocannon from './autocannon.js'
+import {pointing} from '../../arsenal/carry.js'
+// The plate sits on the outer side of the right forearm, three quarters of the way to the hand.
+function hold(a,b){
+  const at=a.map((n,i)=>(n+(b[i]-n)*.72)*(i?1:-1)),out=[-a[0],a[1],a[2]],end=[-b[0],b[1],b[2]]
+  return {at:[at[0]-.62,at[1],at[2]],turn:pointing(out,end)}
+}
 export default biped({
   id:'thunderhead',
   name:'Thunderhead 60',
@@ -32,7 +39,7 @@ export default biped({
   frame,girth:{legs:1.15,arms:1.16,upperarm:1.02,waist:1.2,hand:1.42},stance:{toe:.2,hand:{L:[-.62,0,.04],R:[-.95,0,.04]}},
   bones:{chest:null,back:null,head:null,forearm:null,foot:null,hand:fist},
   armour:{hand,...tailor(frame,{chest,back,head,waist,pauldron,forearm,thigh,knee,shin,foot},{shoulder:[0,0,-.1]})},
-  arms:{R:aim('autocannon',{kick:.05})},
+  coupling:{joint:'elbow.R',...hold(elbow.R,wrist.R),feed:[.12,0,-1.2],grip:[.62,0,.75]},gun:{...autocannon,slot:'secondary'},
   joints:{
     // Dug in, the hips drop and the body leans into the guns, which come down level.
     base:{move:{y:{brace:-.72},z:{brace:.12}}},
@@ -56,13 +63,11 @@ export default biped({
       ...trailParts(side,s)
     })),
     magazine:{joint:'magazine',draw:magazine},
-    autocannon:{joint:'elbow.R',...bone(elbow.R,wrist.R,{down:true,s:-1}),at:offset(elbow.R,[1.2,0,0]).map((n,i)=>i?n:-n),draw:cannon,hit:[{box:[[0,-.5,.1],[.8,2.5,1.1]]},{capsule:[[0,-1.8,0],[0,-3.9,0]],r:.26}]},
     mortars:{joint:'mortars',turn:[-1.75,0,0],draw:mortars,hit:[{box:[[0,-.1,0],[1.05,2.3,1.3]]}]},
     hullgun:{joint:'hullgun',draw:hullgun,hit:[{capsule:[[0,0,0],[0,0,1]],r:.12}]}
   },
   mounts:{
     ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]}})),
-    autocannon:{part:'autocannon',at:[0,-CANNON,0],dir:[0,-1,0]},
     mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
@@ -81,7 +86,6 @@ export default biped({
   },
   weapons:{
     ...both((side,s)=>({['howitzer'+side]:{name:'Howitzer '+(s>0?'left':'right'),kind:'shell',slot:'primary',mount:'howitzer'+side,damage:79,cooldown:3.4,windup:s>0?.25:.6,speed:140,drop:14,range:190,splash:7,heat:28,spread:.006,shove:.3,kick:.9}})),
-    autocannon:{name:'Autocannon',kind:'shell',slot:'secondary',mount:'autocannon',damage:9,cooldown:.9,burst:4,gap:.11,speed:200,range:110,heat:10,spread:.008,kick:.12},
     hullgun:{name:'Hull machine gun',kind:'shell',slot:'secondary',mount:'hullgun',damage:3,cooldown:1.1,burst:8,gap:.07,speed:170,range:50,heat:3,spread:.02,radius:.1,kick:.08},
     mortars:{name:'Mortar box',kind:'shell',slot:'special',mount:'mortars',damage:22,cooldown:9,burst:6,gap:.16,lob:true,speed:80,drop:85,range:100,splash:7,heat:28,spread:.05,gimbal:.3,kick:.3}
   }
