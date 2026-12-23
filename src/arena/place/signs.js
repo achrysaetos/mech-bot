@@ -96,9 +96,9 @@ function screens(instanced){
   let shown='',wait=0,lit=1
   ctx.fillStyle='#060b11';ctx.fillRect(0,0,W,H);text('THE CRUCIBLE',W/2,H/2+44,'800 150px '+FACE,'#f5f3eb','center')
   return (dt,match)=>{
-    // From your seat the screen over the other gate stands right behind your own display, and says the same.
+    // From your seat the screen over the other gate stands right behind your own display, and says the same: it goes dark.
     const {classList}=document.body,behind=match?.player>=0&&match.phase!=='break'&&(!classList.contains('scene')||classList.contains('scene-victory'))
-    lit+=((behind?.03:1)-lit)*(1-Math.exp(-dt*5));m.color.copy(LIT).multiplyScalar(lit)
+    lit+=(+!behind-lit)*(1-Math.exp(-dt*5));m.color.copy(LIT).multiplyScalar(lit)
     if(!match||(wait-=dt)>0)return
     wait=.25
     const {phase,battle:{fighters}}=match,endless=match.clock===Infinity,left=endless?0:Math.max(0,Math.ceil(match.clock)),state=[phase,match.round,endless,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
