@@ -151,7 +151,7 @@ The health of a zone is its structure. What the pilot notices is what sits insid
 
 Legs and thrusters are apart on purpose. A mech with ruined knees still flies well, but every landing hurts. One without thrusters has to walk.
 
-`f.works[id]` is one piece: `wear`, `stage` (0 to 3), `zone` and `spec`, its row in the blueprint. `f.zones[z].plate` has the health left on each side, or null for a zone without plate, and `f.zones[z].whole` what it had at first. `f.strain` has the finished factors, and `f.strain.k[id]` how much of each piece is gone, 0 to 1. `f.drive.strain` is the same object, for the animation. `flaw(f,spec,mount)` says what is wrong with a gun. `f.wound({'knee.L':.7})` wears machinery by hand, for a test or a film. `f.condition(zone)` and `f.restore(zone,state)` save plate and machinery and put them back, as a gun does that changes hands.
+`f.works[id]` is one piece: `wear`, `stage` (0 to 3), `zone` and `spec`, its row in the blueprint. `f.zones[z].plate` has the health left on each side, or null for a zone without plate, and `f.zones[z].whole` what it had at first. `f.strain` has the finished factors, and `f.strain.k[id]` how much of each piece is gone, 0 to 1. `f.strain.bend[mount]` is how many radians the barrel on that mount points to the left and up of its line. `f.drive.strain` is the same object, for the animation. `flaw(f,spec,mount)` says what is wrong with a gun. `f.wound({'knee.L':.7})` wears machinery by hand, for a test or a film. `f.condition(zone)` and `f.restore(zone,state)` save plate and machinery and put them back, as a gun does that changes hands.
 
 ## Support systems
 
