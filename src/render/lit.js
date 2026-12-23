@@ -97,7 +97,7 @@ const light=`
     float along=-dot(way,beam.xyz),face=dot(way,faceN),far=dot(way,way);
     // Most points lie outside most beams, so that comes first.
     if(face<=0.||along<=0.||along*along<=beam.w*beam.w*far)continue;
-    lamp(floodColor[i]*smoothstep(beam.w,mix(beam.w,1.,.5),along*inversesqrt(far))/max(far,1.),way*inversesqrt(far),faceN,toEye,gloss,lampColor,lampShine);
+    lamp(floodColor[i]*smoothstep(beam.w,mix(beam.w,1.,.7),along*inversesqrt(far))/(far+abs(floodAt[i].w)),way*inversesqrt(far),faceN,toEye,gloss,lampColor,lampShine);
   }
   // One box holds the reach of all of them, and most of the picture lies outside.
   if(all(lessThan(abs(spotAt-poolMiddle),poolSize)))for(int i=0;i<${POOL};i++){

@@ -410,7 +410,7 @@ export class Body{
   }
   update(dt){
     const {fighter,view,wake,hull}=this,clock=this.fx.match?.battle.time??0
-    this.hands();view.apply(fighter.drive);wake.update(fighter.drive);this.posed=-1
+    this.hands();view.apply(fighter.drive);wake.search.level=this.lights;wake.update(fighter.drive,{gone:view.loose});this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
     hull.update(dt,clock,fighter.drive)

@@ -31,7 +31,7 @@ export class Frame{
     this.toView=new Matrix3();this.eyeTurn=new Matrix3()
     this.lens=new Lens()
     this.resolve.uniforms.wasView.value=this.prepass.was;this.resolve.uniforms.eyeTurn.value=this.eyeTurn
-    this.survey=new Survey({glow:(at,color,power,reach)=>this.lights.glow(at,color,power,reach),prepass:this.prepass})
+    this.survey=new Survey({glow:(at,color,power,reach)=>this.lights.glow(at,color,power,reach),beam:b=>this.lights.beams.push(b),prepass:this.prepass})
     const room=new RoomEnvironment(),maker=new PMREMGenerator(r)
     this.room=maker.fromScene(room,.057).texture;room.dispose();maker.dispose()
     scene.environment=this.room

@@ -32,9 +32,9 @@ void main(){
   // Floodlights. The ray is cut with each cone first, and the few steps are taken only inside it, closer
   // together where the lamp is near.
   if(shafts>0.)for(int k=0;k<${FLOODS};k++){
-    if(k>=floodCount)break;
+    if(k>=beamCount)break;
     vec4 lamp=floodAt[k],beam=floodDir[k];
-    if(lamp.w<.5)continue;
+    if(lamp.w<0.)continue;
     vec3 away=eyeAt-lamp.xyz;
     float ra=dot(ray,beam.xyz),ca=dot(away,beam.xyz),cr=dot(away,ray),cc=dot(away,away),w=beam.w*beam.w;
     float a=ra*ra-w,b=ra*ca-w*cr,disc=b*b-a*(ca*ca-w*cc);

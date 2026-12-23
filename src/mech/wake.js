@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {decal as mark} from '../render/layers.js'
 import {Jet} from './jet.js'
+import {Searchlights} from './search.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 let blot=null
@@ -13,8 +14,8 @@ function shadowTexture(){
   return blot=new T.CanvasTexture(el)
 }
 
-// What a mech leaves around itself: soft contact shadows under the body and feet, and thruster
-// flames. `root` stands at the mech's position with world axes.
+// What a mech leaves around itself: soft contact shadows under the body and feet, thruster
+// flames and the beams of its searchlights. `root` stands at the mech's position with world axes.
 export class Wake{
   constructor(mech){
     this.mech=mech;this.size=mech.scale
@@ -26,7 +27,7 @@ export class Wake{
     }
     this.ambient=decal(.001,2)
     this.feet=mech.chassis.legs.map(()=>decal(.005,3))
-    this.flames=new T.Group();this.root.add(this.flames)
+    this.flames=new T.Group();this.search=new Searchlights(mech);this.root.add(this.flames,this.search.root)
     this.nozzles=mech.jets.map(({joint,at,dir,radius,length},i)=>{
       const axis=V(...dir),jet=new Jet(radius,length,i);this.flames.add(jet.group)
       return {joint,jet,group:jet.group,at:V(...at).addScaledVector(axis,radius*.73).toArray(),rest:new T.Quaternion().setFromUnitVectors(V(0,1,0),axis)}
@@ -37,7 +38,7 @@ export class Wake{
       this.lampAt=at.addScaledVector(V(...mech.jets[0].dir),1.4*this.size).toArray();this.lampJoint=mech.jets[0].joint
     }
   }
-  update(drive,{world=true}={}){
+  update(drive,{world=true,gone}={}){
     const {size,mech}=this
     if(world)this.root.position.copy(drive.pos)
     const height=drive.altitude+drive.boost*mech.chassis.hover
@@ -51,6 +52,7 @@ export class Wake{
       p.scale.set(2.95*size+gap,5.7*size+gap,1)
       p.material.opacity=.97*Math.exp(-gap*2.47)
     })
+    this.search.update(drive,gone)
     this.flames.visible=drive.jet>.012&&!!this.nozzles.length
     // It stays in the scene when it is dark. A new number of lights makes three.js compile every material again.
     if(this.lamp)this.lamp.intensity=this.flames.visible?70*drive.jet*size*size:0
