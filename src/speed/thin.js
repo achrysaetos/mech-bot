@@ -14,7 +14,11 @@ export function thinner(){
     // Make the thinner bodies of a mech, before anything copies its geometry. A mech of a crowd is thin already.
     prepare({base,detail}){if(detail==='fight'&&!bodies.has(base.geometry))bodies.set(base.geometry,carve(base))},
     // cast: {view, skin()}. skin, if there is one, gives the Shell of a mech that is hurt, or nothing.
-    reset(cast){for(const v of views)v.dispose();views=cast.map(({view,skin})=>new Thin(view,skin))},
+    reset(cast){
+      const old=views
+      views=cast.map(({view,skin})=>Object.assign(old.find(v=>v.view===view)??new Thin(view),{skin}))
+      for(const v of old)if(!views.includes(v))v.dispose()
+    },
     // Every mech takes the body for its distance while `draw` runs. `rows` is how many lines of pixels the solids get.
     during(camera,rows,draw){
       const pixel=2/(camera.projectionMatrix.elements[5]*rows)
@@ -22,11 +26,11 @@ export function thinner(){
       try{return draw()}finally{for(const v of views)v.back()}
     },
     // Draws every body once behind the loading screen, or the card would get each in the middle of a fight.
-    warm(paint){for(only=0;only<STEPS.length;only++)paint();only=null}
+    warm(paint){for(only=-1;only<STEPS.length;only++)paint();only=null}
   }
 }
 class Thin{
-  constructor(view,skin){Object.assign(this,{view,skin,level:-1,full:null,hurt:[],worn:STEPS.map(()=>new BufferGeometry())})}
+  constructor(view){Object.assign(this,{view,skin:null,level:-1,full:null,hurt:[],worn:STEPS.map(()=>new BufferGeometry())})}
   wear(camera,pixel,only){
     const {view}=this,{model,mech}=view,levels=bodies.get(view.base.geometry)
     this.full=model.geometry

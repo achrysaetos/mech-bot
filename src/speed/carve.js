@@ -4,7 +4,7 @@ import {BufferAttribute} from 'three'
 import {MeshoptSimplifier as simplifier} from 'three/addons/libs/meshopt_simplifier.module.js'
 import {FAR} from '../mech/worn.js'
 
-const {abs,hypot,max,min,sqrt,round}=Math
+const {abs,ceil,imul,log2,max,min,sqrt,round}=Math
 // How far the surface of each body may be off, in metres and as a share of the thickness of a piece. With more, plates
 // that lie on each other change places, and thin vanes are gone.
 export const STEPS=[{error:.015,share:.5},{error:.03,share:.5},{error:.06,share:.8}]
@@ -26,17 +26,17 @@ export function carve({geometry,pieces}){
     // Corners at the same place count as one, or no edge could ever go.
     const own=position.array.subarray(v0*3,(v0+nv)*3),spot=places(own,nv),next=new Int32Array(nv).fill(-1),last=new Int32Array(nv).fill(-1),fixed=new Uint8Array(nv),keep=[]
     // Which corners belong to one face of the full body: the edges that `rim` measures to are the same for all of them.
-    const face=Int32Array.from({length:nv},(_,i)=>i),root=i=>{while(face[i]!==i)i=face[i]=face[face[i]];return i}
-    for(let i=0;i<nv;i++)if(!special(v0+i)){next[i]=last[spot[i]];last[spot[i]]=i}
+    const face=new Int32Array(nv),root=i=>{while(face[i]!==i)i=face[i]=face[face[i]];return i}
+    for(let i=0;i<nv;i++){face[i]=i;if(!special(v0+i)){next[i]=last[spot[i]];last[spot[i]]=i}}
     // Painted signs and lamps stay as they are, and so does what touches them.
-    let rest=[]
     const still=[],whole=[]
     for(let i=i0;i<i0+ni;i+=3){
-      const a=all[i]-v0,b=all[i+1]-v0,c=all[i+2]-v0,put=[spot[a],spot[b],spot[c]]
-      if(special(a+v0)&&special(b+v0)&&special(c+v0)){keep.push(a+v0,b+v0,c+v0);still.push(...put);for(const s of put)fixed[s]=1}
-      else{rest.push(...put);whole.push(a,b,c);face[root(a)]=root(b);face[root(b)]=root(c)}
+      const a=all[i]-v0,b=all[i+1]-v0,c=all[i+2]-v0
+      if(special(a+v0)&&special(b+v0)&&special(c+v0)){keep.push(a+v0,b+v0,c+v0);still.push(spot[a],spot[b],spot[c]);fixed[spot[a]]=fixed[spot[b]]=fixed[spot[c]]=1}
+      else{whole.push(a,b,c);face[root(a)]=root(b);face[root(b)]=root(c)}
     }
-    rest=Uint32Array.from(rest)
+    let rest=new Uint32Array(whole.length)
+    for(let k=0;k<whole.length;k++)rest[k]=spot[whole[k]]
     const {thick,long}=measure(own,rest),like=new Float32Array(nv).fill(FLAT),before=planes(own,rest).plane
     for(let k=0;k<whole.length;k++)if(fit(v0+whole[k],before,k-k%3)<.99)like[whole[k]]=ROUND
     STEPS.forEach(({error,share},level)=>{
@@ -121,19 +121,19 @@ function planes(at,index){
   }
   return {plane,twice}
 }
-const span=(at,a,b)=>hypot(at[a*3]-at[b*3],at[a*3+1]-at[b*3+1],at[a*3+2]-at[b*3+2])
+const span=(at,a,b)=>{const x=at[a*3]-at[b*3],y=at[a*3+1]-at[b*3+1],z=at[a*3+2]-at[b*3+2];return sqrt(x*x+y*y+z*z)}
 const joined=(a,b)=>{const out=new Uint32Array(a.length+b.length);out.set(a);out.set(b,a.length);return out}
 
 // ---- tables ----
 // Both share their room, so that a piece makes no garbage.
 let keys=new Int32Array(1024),values=new Int32Array(1024)
 function room(count){
-  const size=2**Math.ceil(Math.log2(count*2+2))
+  const size=2**ceil(log2(count*2+2))
   if(keys.length<size){keys=new Int32Array(size);values=new Int32Array(size)}
   values.fill(-1,0,size)
   return size-1
 }
-const mix=n=>{n=Math.imul(n^n>>>15,0x85EBCA77);return n^n>>>13}
+const mix=n=>{n=imul(n^n>>>15,0x85EBCA77);return n^n>>>13}
 // For each corner the first one at the same place.
 function places(at,count){
   const bits=new Uint32Array(at.buffer,at.byteOffset,count*3),out=new Uint32Array(count),mask=room(count)

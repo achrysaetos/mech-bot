@@ -368,7 +368,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     film(0);classList.add('ready');suspend(false)
   }
   const mode={scene:root,switchOn,suspend,over,resize(){if(running&&paused&&ready())paint()},
-    get running(){return running},get paused(){return paused},book,screens,me,advance,paint,
+    get running(){return running},get paused(){return paused},book,screens,me,thin,advance,paint,
     state:()=>({running,phase,since,screen:screens.screen,built,at:[...me.at],yaw:me.yaw,near:me.near,...book.state}),
     // For the tools: put the camera of a phase up at once.
     pose(name,set){Object.assign(me,set);if(name==='fit')fit(set?.mech??index());else{place.guns.home();enter(name,0);mechs.forEach((_,i)=>mood(i))}blend=1;advance(0);paint()}}
