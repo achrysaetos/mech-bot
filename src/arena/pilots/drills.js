@@ -49,8 +49,9 @@ export const drills=({near=30,hot=68,cover='Falling back.',wall='That will not s
       const {band,pace,care}=USE[p.borrowed?.id]||{band:[near,near*2],pace:'run',care:.4}
       return {band,pace,care,side:.2*p.side,heat:90,main:w=>w.id===p.borrowed?.id,reckless:true,blind:p.borrowed?.id==='siege'}
     }},
-  // Smoke goes up in front of a loaded target, the guns fall silent, and it comes out on the other side.
-  veil:{hold:[2.5,5.5],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen&&s.threat>.6&&s.pain>.1?.76:0,done:s=>s.open||s.there<3,
+  // Smoke goes up in front of a loaded target, and it comes out on the other side. It shoots for as long as
+  // it sees anything.
+  veil:{hold:[1.5,4],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen&&s.threat>.6&&s.pain>.1?.76:0,done:s=>s.open||s.there<3||s.seen&&s.ready>.7,
     begin:(s,p)=>{p.side=-p.book.side;p.at=beside(p,s,p.side,near+8,1.2)},
-    orders:(s,p)=>({at:p.at,pace:s.heat>40?'walk':'run',smoke:true,fire:w=>s.open||!p.battle.clouds?.length,heat:60})}
+    orders:(s,p)=>({at:p.at,pace:s.heat>40?'walk':'run',smoke:true,heat:75})}
 })

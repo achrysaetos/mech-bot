@@ -75,12 +75,12 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 
 | Mech | Plan | What you see | What beats it |
 | --- | --- | --- | --- |
-| Every mech | `cover` | Runs out of sight, guns quiet | Go after it. It opens its vents where you cannot see it, and needs a moment to shut them |
+| Every mech | `cover` | Runs out of sight, still shooting at you | Go after it. It opens its vents where you cannot see it, and needs a moment to shut them |
 | | `wall` | Stops and fires at the concrete you hide behind | Leave before it opens, or hide behind steel |
 | | `fetch` | Walks straight to a rack | Shoot the arm while it stands there: it takes double damage |
 | | `spend` | Holds a gun that is not its own | Stay past 50 m from a breach cannon. Keep moving across a cutting beam |
-| All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side | Aim at that side and be first, come round it, or break the concrete |
-| Every mech | `veil` | Smoke, then silence | It comes out on the side it does not favour |
+| All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side. Not if you never shoot | Aim at that side and be first, come round it, or break the concrete |
+| Every mech | `veil` | Smoke, and it is gone | It comes out on the side it does not favour |
 | Kestrel | `trade` | Walks, square to you, shield up while your guns are loaded | Run across. Walking is not enough, it turns with you |
 | | `drive` | Stops dead, then the missile rack fires | Put steel between you and it, and dodge late |
 | | `flank` | Runs wide round you, also when you use one corner twice | Turn with it and hit it on the way |
@@ -88,20 +88,20 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 | | `punish` | Comes at you when your guns are empty or your vents are open | Do both out of its sight |
 | Thunderhead | `move` | Walks to new ground | Attack now. It cannot use its howitzers well |
 | | `dig` | Spades down, both howitzers in turn | Get round its side |
-| | `shell` | Fires at the cover you went behind | Leave that cover at once |
+| | `shell` | Fires at the steel you went behind | Leave that cover at once |
 | | `shove` | Backs away from you | Stay on it |
 | Longreach | `stalk` | Runs across the open to its next firing spot | Close in |
 | | `nest` | On one knee | Break the line, come from the side |
 | | `long` | On one knee, a long charge | Get behind something solid |
 | | `fend` | Runs from you | Run it down. It cannot kneel |
-| Broadside | `advance` | Walks at you, cannons running | Stay past 46 m |
+| Broadside | `advance` | Walks at you, cannons running, with rockets while you are far away | Stay past 46 m, where only the rockets reach |
 | | `pin` | Rockets while it closes in | Run across, not back |
 | | `ripple` | Plants its feet | Get behind something solid |
 | | `hold` | Waits in the open | Take the long shots |
 | Stiletto | `circle` | Runs round you, always the same way | Turn against it |
-| | `bait` | Walks in the open | Keep your big gun loaded |
+| | `bait` | Walks in the open. Only for machines slower than it | Keep your big gun loaded |
 | | `dive` | Runs at your back when your big guns are empty | Move, and save one shot for it |
-| | `away` | Leaves, always to the same side | Aim there |
+| | `away` | Leaves, always to the same side. Not from someone as quick | Aim there |
 | Every mech | `last` | Nearly dead. Each one has its own way | Do not hurry |
 
 ### Can a person read them?
