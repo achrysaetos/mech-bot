@@ -55,6 +55,9 @@ function tube(f){
   pipe(g,'bore',[[BORE-.004,-1.28],[BORE+.01,-1.28],[BORE+.01,4.15],[BORE-.004,4.15]],n(f,32))
   // Muzzle: a cast crown with a ring of gas ports.
   pipe(g,'cast',[[BORE-.012,4.14],[.6,4.14],[.6,4.24],[.56,4.27],[.56,4.52],[.66,4.55],[.68,4.58],[.68,4.64],[.655,4.66],[.5,4.66],[BORE-.012,4.63]],n(f,48))
+  // A liner of bright steel round the mouth, and the bolts that hold its collar.
+  pipe(g,'steel',[[BORE-.02,4.4],[BORE-.02,4.655],[BORE,4.684],[.498,4.684],[.512,4.67],[.512,4.63],[BORE-.006,4.4]],n(f,48))
+  if(!full&&!far(f))for(let i=0;i<12;i++){const a=(i+.5)*PI/6;g.disk('steel',[.585*Math.cos(a),.585*Math.sin(a),4.665],'z',.05,.04,.012,8)}
   if(full)for(let i=0;i<20;i++){const a=(i+.5)*PI/10;g.disk('bore',[.575*Math.cos(a),.575*Math.sin(a),4.655],'z',.036,.02,.003,14);g.hoop('steel',[.575*Math.cos(a),.575*Math.sin(a),4.658],'z',.047,.036,.016,.003,14)}
   // Hinge of the lid and the ram that opens it.
   for(const s of [-1,1])f.at([X+s*.17,0,0]).plate('cast','x',[[4.53,.6],[4.53,.72],[4.62,.8],[4.72,.8],[4.79,.75],[4.79,.68],[4.72,.63],[4.64,.6]],-.035,.035,.01)
