@@ -51,6 +51,7 @@ export default biped({
     mid:[0x55514a,.5,.46],frame:[0x3f3d3c,.62,.42],graphite:[0x35342f,.5,.46],dark:[0x292724,.53,.44],
     brass:[0xa87f3c,.82,.33],warhead:[0x6b2614,.3,.42],amber:[0xc8842c,.2,.4],bore:[0x040405,.1,.95]
   },
+  weather:{chips:.85,dust:1.3,soot:1.2},
   frame,girth:{legs:1.15,arms:1.16,upperarm:1.02,waist:1.2,hand:1.42},stance:{toe:.2,hand:{L:[-.62,0,.04],R:[-1.134,0,0]}},
   bones:{...tailor(frame,{chest:works.chest,pauldron:works.shoulder,forearm:works.arm},{shoulder:[0,0,-.1]}),back:null,head:null,foot:null,hand:fist},
   armour:{hand,...tailor(frame,{chest,back,head,waist,pauldron,forearm:{L:forearm,R:gunarm},thigh,knee,shin,foot},{shoulder:[0,0,-.1]})},

@@ -23,9 +23,9 @@ export function cradle(f,s){
   // The end of the rails, deep enough for a shell to pass, and the hinge of the loading tray.
   f.pad('frame',[0,-.52,-3.37],1.07,.12,.16,.04,.014)
   for(const k of [-1,1])f.pad('frame',[k*.475,-.34,-3.37],.11,.42,.15,.03,.012)
-  for(const z of [-3.24,-2.5]){f.hull('frame','x',[[-.74,-.55,z,.24,.16,.05],[-.6,-.5,z,.34,.16,.05],[-.5,-.14,z,.3,.16,.05]],.014);f.face([-.74,-.55,z],'x',-1).bolt(0,0,0,.034)}
+  for(const z of [-3.24,-2.5]){f.hull('frame','x',[[-.74,z,-.55,.16,.22,.05],[-.62,z,-.52,.16,.3,.05],[-.5,z,-.2,.16,.3,.05]],.014);f.face([-.74,-.55,z],'x',-1).bolt(0,0,0,.034)}
   f.link('nickel',[HINGE[0],HINGE[1],-3.42],[HINGE[0],HINGE[1],-2.3],.055,.008,18)
-  f.link('mid',[-.6,-.34,-2.42],[-.6,-.34,-1.3],.075,.012,18);f.link('chrome',[-.6,-.34,-2.62],[-.6,-.34,-2.4],.04,.006,14)
+  f.link('mid',[-.6,-.34,-2.42],[-.6,-.34,-1.55],.075,.012,18);f.link('chrome',[-.6,-.34,-2.62],[-.6,-.34,-2.4],.04,.006,14)
   const P=box(.52,-.52,.56,.16),shell=new Shell('z',[[-1.15,fit(P,.86)],[-.98,P],[1.02,P],[1.3,fit(P,.9)]]),e=edges(shell)
   shell.piece(f,'graphite',-1.15,-.2,{bevel:.026}).piece(f,'light',-.155,1.3,{bevel:.03})
   for(const k of [e.out,e.in]){
@@ -47,7 +47,7 @@ export function cradle(f,s){
     f.link('mid',[x,y,-1.05],[x,y,2.12],r,.024,26)
     f.disk('frame',[x,y,-1.08],'z',r*1.12,.16,.018,26);f.disk('bronze',[x,y,-1.18],'z',r*.72,.08,.012,18)
     if(!f.crowd)for(const z of [-.7,.05,.8,1.55])f.disk(z===.8?'nickel':'dark',[x,y,z],'z',r*1.1,.07,.012,26)
-    f.disk('dark',[x,y,2.13],'z',r*1.14,.13,.016,26);f.disk('nickel',[x,y,2.21],'z',r*.5,.05,.01,14)
+    f.disk('dark',[x,y,2.13],'z',r*1.14,.13,.016,26);f.disk('mid',[x,y,2.21],'z',r*.5,.05,.01,6)
   }
   for(const z of [-.32,1.18]){
     f.pad('frame',[0,.66,z],.82,.2,.17,.05,.014)
