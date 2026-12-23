@@ -1474,9 +1474,18 @@ function toYUp(m) {
   return m;
 }
 function toTriangles(m, uvScale = 1) {
-  const fNormals = m.faces.map((f) => norm(faceNormal(m.verts, f)));
+  const spans = m.faces.map((f) => faceNormal(m.verts, f));
+  const fNormals = spans.map(norm);
   const smooth = m.shading.mode === "smooth";
   const cosLimit = smooth ? Math.cos(m.shading.angle * Math.PI / 180) : 2;
+  // shading.edge: facets narrower than this take the normals of the broad faces next to them, which
+  // rounds the edge and leaves the broad faces flat.
+  const edge = smooth && m.shading.edge || 0;
+  const area = edge ? spans.map(len) : null;
+  const narrow = edge ? m.faces.map((f, fi) => {
+    const long = Math.max(...f.map((a, i) => len(sub(m.verts[a], m.verts[f[(i + 1) % f.length]]))));
+    return area[fi] / 2 < edge * long;
+  }) : null;
   const vFaces = Array.from({ length: m.verts.length }, () => []);
   if (smooth) {
     m.faces.forEach((f, fi) => {
@@ -1491,10 +1500,12 @@ function toTriangles(m, uvScale = 1) {
     let nz = 0;
     for (const ofi of vFaces[vi]) {
       const on = fNormals[ofi];
-      if (dot(fn, on) >= cosLimit - 1e-9) {
-        nx += on[0];
-        ny += on[1];
-        nz += on[2];
+      const limit = edge && (narrow[fi] || narrow[ofi]) ? Math.min(cosLimit, 0.5) : cosLimit;
+      if (dot(fn, on) >= limit - 1e-9) {
+        const w = edge ? area[ofi] : 1;
+        nx += on[0] * w;
+        ny += on[1] * w;
+        nz += on[2] * w;
       }
     }
     const l = Math.hypot(nx, ny, nz);
