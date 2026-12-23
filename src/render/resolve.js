@@ -13,26 +13,42 @@ vec3 toY(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(
 vec3 toRGB(vec3 c){return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z);}
 `
 const GATHER=tones+`
-uniform sampler2D now;uniform mat4 wasView;uniform mat3 eyeTurn;
-layout(location=0) out vec4 colour;   // a: how much this pixel should trust the new picture
+uniform sampler2D now;uniform highp sampler2D solidsBefore,surfacesBefore;uniform mat4 wasView;uniform mat3 eyeTurn;
+const ivec2 CROSS[5]=ivec2[5](ivec2(0),ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));
+layout(location=0) out vec4 colour;   // a: how much this pixel should trust the new picture. 1 where it was hidden before
 layout(location=1) out vec4 moves;    // xy: across the picture, zw: the part of it that is not the camera's
+// Where a pixel was if only the camera moves, and how far away. Sky and skyline are only turned.
+vec3 before(vec2 uv,float z){
+  float solid=z<3900.?1.:0.;
+  vec4 c=wasView*vec4(eyeAt*solid+eyeTurn*vec3((uv*2.-1.)*lens,-1.)*(solid>0.?z:1.),solid);
+  return vec3(c.xy/c.w*.5+.5,c.w);
+}
 void main(){
   ivec2 mid=ivec2(gl_FragCoord.xy),most=textureSize(now,0)-1,pick=mid;
-  float near=1e9;
-  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-    ivec2 t=clamp(mid+ivec2(x,y),ivec2(0),most);
+  vec2 size=vec2(most+1),uv=(vec2(mid)+.5)/size;
+  float own=texelFetch(solids,mid,0).r,near=own;
+  for(int k=1;k<5;k++){
+    ivec2 t=clamp(mid+CROSS[k],ivec2(0),most);
     float z=texelFetch(solids,t,0).r;
     if(z<near){near=z;pick=t;}
   }
   vec4 s=texelFetch(now,mid,0);
-  vec2 move=texelFetch(surfaces,pick,0).xy,uv=(vec2(pick)+.5)/vec2(most+1);
-  float solid=near<3900.?1.:0.;
-  vec4 c=wasView*vec4(eyeAt*solid+eyeTurn*vec3((uv*2.-1.)*lens,-1.)*(solid>0.?near:1.),solid);
-  vec2 still=uv-(c.xy/c.w*.5+.5);
-  // Sky and skyline, and what moves by its own shader: that is taken to stand still, and forgets fast.
+  vec2 move=texelFetch(surfaces,pick,0).xy,at=(vec2(pick)+.5)/size,still=at-before(at,near).xy;
+  // What moves by its own shader is taken to stand still, and forgets fast.
   bool lost=abs(move.x)>9.;
   moves=lost?vec4(still,0.,0.):vec4(move,move-still);
-  colour=vec4(toY(squash(s.rgb)),s.a*.16+(lost?solid*.25:0.));
+  // What something nearer hid in the last picture starts afresh, or the colour of that would stay for a while.
+  vec2 mine=texelFetch(surfaces,mid,0).xy;vec3 was=before(uv,own);
+  if(abs(mine.x)<9.)was.xy=uv-mine;
+  ivec2 back=ivec2(floor(was.xy*size));
+  float limit=min(was.z,own)*.95-.3,hidden=step(texelFetch(solidsBefore,clamp(back,ivec2(0),most),0).r,limit);
+  if(hidden>0.){
+    // Something that slid past. Without that it may only be the edge of a thing at rest, and needs a wider look.
+    vec2 his=texelFetch(surfacesBefore,clamp(back,ivec2(0),most),0).xy;
+    if(abs(his.x)>9.||length((his-(uv-was.xy))*size)<.3)for(int k=1;k<5;k++)hidden*=step(texelFetch(solidsBefore,clamp(back+CROSS[k],ivec2(0),most),0).r,limit);
+  }
+  float slides=own>near*1.02?smoothstep(.15,.8,length((move-mine)*size)):0.;
+  colour=vec4(toY(squash(s.rgb)),hidden>0.&&own<3900.?1.:s.a*.16+(lost&&near<3900.?.25:0.)+slides*.2);
 }`
 // Lights in the air burn for one picture or move without a trace, so they have no history. They are
 // what the picture has gained since, and come back after the smoothing.
@@ -66,6 +82,7 @@ void main(){
   vec2 move=texelFetch(moves,clamp(mid,ivec2(0),most),0).xy,old=st-move;
   bool gone=fresh>.5||any(greaterThan(abs(old-.5),vec2(.5)));
   vec4 past=gone?vec4(0.):before(old);
+  if(texelFetch(tone,clamp(mid,ivec2(0),most),0).a>.9)past.a=0.;
   // How wide a drawn pixel reaches. Once a place has a history, only samples close to it may count, or the
   // result would be as soft as what is drawn. A new place takes what there is.
   float size=outSize.x/inSize.x,speed=length(move*outSize),narrow=mix(1.,size*size,smoothstep(2.,8.,past.a)*(1.-.7*smoothstep(.5,6.,speed)));
@@ -84,14 +101,15 @@ void main(){
   h=out_>1.?centre+(h-centre)/out_:h;
   // Weight of the new picture. Alpha counts the samples that a pixel has seen, so a fresh one settles at once.
   // More where air drifts past, and where things move.
-  float seen=min(past.a,24.)+best,k=max(best/max(seen,.2),.075*best)+trust+clamp(speed*.004,0.,.08)*best;
+  // A pixel that no sample came close to still takes a little, or dots of what has moved away would stay.
+  float seen=min(past.a,24.)+best,k=max(best/max(seen,.2),max(.075*best,mix(.008,.11,smoothstep(.2,4.,speed))))+trust;
   o=vec4(expand(max(toRGB(mix(h,cur,clamp(k,0.,.9))),0.)),out_>1.?mix(seen,min(seen,3.),clamp(out_-1.,0.,1.)):seen);
 }`
 const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r}
 const half=(w,h,filter,count=1)=>new WebGLRenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,depthBuffer:false,magFilter:filter,minFilter:filter,count})
 export class Resolve{
   constructor(){
-    const u=this.uniforms={...world,now:{value:null},tone:{value:null},moves:{value:null},was:{value:null},inSize:{value:new Vector2()},outSize:{value:new Vector2()},jitter:{value:new Vector2()},wasView:{value:new Matrix4()},eyeTurn:{value:new Matrix3()},fresh:{value:1}}
+    const u=this.uniforms={...world,now:{value:null},tone:{value:null},moves:{value:null},was:{value:null},solidsBefore:{value:null},surfacesBefore:{value:null},inSize:{value:new Vector2()},outSize:{value:new Vector2()},jitter:{value:new Vector2()},wasView:{value:new Matrix4()},eyeTurn:{value:new Matrix3()},fresh:{value:1}}
     this.pass=new Pass('taa',u,RESOLVE);this.gather=new Pass('taa gather',u,worldGLSL+GATHER);this.lift=new Pass('taa air',u,LIFT);this.turn=0;this.fresh=true
   }
   // Where in the pixel the next picture is taken, in pixels.
@@ -100,8 +118,9 @@ export class Resolve{
     return this.uniforms.jitter.value.set(halton(i,2)-.5,halton(i,3)-.5)
   }
   // The picture before the lights in the air are drawn.
-  remember(r,source){
+  remember(r,source,[surfacesBefore,solidsBefore]){
     const {width:w,height:h}=source,u=this.uniforms
+    u.surfacesBefore.value=surfacesBefore;u.solidsBefore.value=solidsBefore
     if(this.seen?.width!==w||this.seen.height!==h){
       this.seen?.dispose();this.air?.dispose();this.seen=half(w,h,NearestFilter,2);this.air=half(w,h,LinearFilter)
     }

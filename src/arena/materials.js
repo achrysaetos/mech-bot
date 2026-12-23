@@ -289,8 +289,9 @@ const floorGround=`
   }
   // Water gathers in the low places first: worn hollows, and along the joints.
   // The shape of a puddle comes from a blurred picture. The sharp one has steps that show along the edge.
-  float hollow=.8*texture(scanMap,vec3(p/23.,WEAR),2.5).b+.05*(1.-hue.a)+.15*texture(scanMap,vec3(p.yx/5.7+.31,WEAR),2.).b-.06*lip+.3*hit.r+WATER,pool1=0.,damp=0.;
+  float pool1=0.,damp=0.;
   if(wetness>0.){
+    float hollow=.8*texture(scanMap,vec3(p/23.,WEAR),2.5).b+.05*(1.-hue.a)+.15*texture(scanMap,vec3(p.yx/5.7+.31,WEAR),2.).b-.06*lip+.3*hit.r+WATER;
     float rise=hollow-mix(.98,.5,wetness*wetness);
     pool1=smoothstep(0.,.045,rise+(near.r-.5)*.02);damp=smoothstep(-.24,.01,rise);
     ground*=mix(1.,plate>.5?.75:mix(.5,.3,damp),wetness*.95);
