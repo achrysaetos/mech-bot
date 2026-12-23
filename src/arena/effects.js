@@ -14,8 +14,8 @@ const {clamp}=T.MathUtils,TAU=PI*2
 const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
-// Hydraulic oil is dyed red, and coolant green. The share of light that a drop sends back, a spray of it, and a puddle.
-export const OIL={drop:colour(.2,.045,.018),mist:[.3,.12,.075],pool:colour(.035,.009,.005)},COOLANT={drop:colour(.1,.3,.22),mist:[.3,.4,.36],pool:colour(.012,.05,.038)}
+// Hydraulic oil is a dark reddish brown, and coolant green. The share of light that a drop sends back, a spray of it, and a puddle.
+export const OIL={drop:colour(.07,.018,.009),mist:[.075,.032,.022],pool:colour(.04,.014,.009)},COOLANT={drop:colour(.04,.15,.11),mist:[.3,.4,.36],pool:colour(.012,.05,.038)}
 // What a cloud is made of, as the share of light it sends back.
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.37,.385,.4],PAINT=[.16,.15,.14]
 
@@ -140,7 +140,7 @@ export function effects({software,pipeline,weather}){
     }
     if(fog)smoke(x+v.x*fog*.5,y+v.y*fog*.5,z+v.z*fog*.5,v.x*speed*.6,v.y*speed*.6,v.z*speed*.6,mist,fog,.5,.4,{rise:-3,drag:3.4,swell:1.2})
   }
-  streaks.wet=(x,z,width,r)=>{const {pool}=r===Math.fround(OIL.drop.r)?OIL:COOLANT;marks.spill(x,z,width*between(3,6),pool.r,pool.g,pool.b)}
+  streaks.wet=(x,z,width,r)=>{const {pool}=r===Math.fround(OIL.drop.r)?OIL:COOLANT;marks.spill(x,z,width*between(7,13),pool.r,pool.g,pool.b)}
   // Fine gravel that jumps off the floor.
   const grit=(x,z,count,speed,wide)=>{for(let i=some(count*full);i>0;i--){const a=random()*TAU,far=wide*sqrt(random());shards(STONE,x+sin(a)*far,.04,z+cos(a)*far,sin(a)*.5,1.1,cos(a)*.5,1/full,speed,.12,0,1.3)}}
   // A case turns end over end about a level axis, so that it comes to lie on its side: `i`, 0, `k` is the
@@ -533,6 +533,7 @@ export function effects({software,pipeline,weather}){
     smoke:(x,y,z,s,v)=>smoke(x,y,z,v.x+between(-.4,.4),v.y+1.4,v.z+between(-.4,.4),[.075,.07,.065],s*.8,1.9,.42,{rise:3.2,drag:.8,swell:1.4}),
     puff:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y,v.z,POWDER,s*.85,.8,.4,{rise:.8,drag:3.2,swell:.9}),
     steam:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y+.4,v.z,STEAM,s*1.3,1.9,.26,{rise:1.4,drag:.9,swell:1.1}),
+    hiss:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y,v.z,STEAM,s,.75,.2,{rise:2,drag:3,swell:1.3}),
     trail:(x,y,z,s,v)=>smoke(x,y,z,v.x*.25,v.y*.25,v.z*.25,[.085,.08,.075],s*.7,1.2,.38,{rise:2.4,swell:1}),
     flame(x,y,z,s,v){if(v.lengthSq()<1&&random()<.1)shimmer.heat(x,y+s*1.4,z,s,1.1,.8,1.6);if(random()<.4)gas.add(FLAME,x,max(0,y-s*.35),z,v.x*.6,v.y*.6,v.z*.6,{size:s*between(1.7,2.7),life:between(.9,1.5),color:SOOT,opacity:.9,burn:1,drag:2,turn:0})},
     streamer(x,y,z,s,v){gas.add(BLAST,x,y,z,v.x*.4,v.y*.4,v.z*.4,{size:s*between(.7,1.1),life:between(.9,1.5),color:SOOT,burn:1.2,opacity:.8,drag:2,rise:1,start:.06,turn:random()*TAU})},

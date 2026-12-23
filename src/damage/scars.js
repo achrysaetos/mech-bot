@@ -8,7 +8,7 @@ import * as T from 'three'
 const {min,max,abs,floor,ceil,round}=Math
 export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5,OPEN=6
 // The `wear` texture of a mech view. Row 0 has one texel per bone: char, flash, hot, and the part
-// that the bone belongs to. Row 1 has one per part: primer, lights out, and whether the part is new.
+// that the bone belongs to, and a quarter more for metal that has come loose. Row 1 has one per part: primer, lights out, and whether the part is new.
 // The rows below hold the wounds that can be seen.
 export const WIDE=256,ROWS=6,MOST=255
 const CELL=.3,GRID=.17,SLOTS=8
@@ -58,7 +58,8 @@ export class Scars{
     u.scarCells.value.dispose();u.scarField.value.dispose()
     u.scarCells.value=this.cells;u.scarField.value=this.field;u.scarLow.value.copy(this.low);u.scarSpan.value.copy(span)
   }
-  // wound: {part (index), at, normal, dir, r, kind, stretch, seed, born, heat, soot, strip, wide}
+  // wound: {part (index), at, normal, dir, r, kind, stretch, seed, born, heat, soot, strip, wide}. An OPEN one has what
+  // lies behind it as a tenth of dir[0], see hollow().
   // `wide` is the radius of the soot. With `mark:false` it leaves only soot and stripped paint.
   add(w){
     this.volumes();this.list.push(w);this.splat(w)
@@ -184,7 +185,7 @@ export const fillGLSL=`
   vScar=vec4(scarBone.w,scarPart.x+2.*scarPart.z,scarBone.x,scarPart.y);
 `
 // Fragment shader. Call scars() after the paint and its everyday wear, before the lights. `light` is what
-// the surface gives off itself: marks put lamps out and hot metal adds to it.
+// the surface gives off itself: marks put lamps out and hot metal adds to it. `gaze` is the way that the eye looks here.
 export const scarsGLSL=`
 vec3 ember(float hot);
 varying vec4 vScar;
@@ -200,8 +201,50 @@ vec4 scarGrain(sampler2D e,vec3 p,vec3 n){
 }
 // The light of hot steel, from yellow over a dull red to nothing. ember() is in surface.js.
 vec3 hotSteel(float h){return h<.02?vec3(0.):ember(mix(.52,.86,min(1.,h)))*smoothstep(.02,.2,h);}
-void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout vec3 lip,inout vec3 light,vec3 p,vec3 n,float cavity,sampler2D enamel){
-  light*=1.-vScar.w;
+// What the eye meets behind a torn hole. q is the place on the surface, e the way that the eye looks, both in radii from
+// the middle of the hole with z out of the body. what is 0 for a reactor, 1 for a radiator, 2 for a joint or a breech.
+// Returns the light, and leaves the colour of the metal in steel.
+vec3 hollow(vec3 q,vec3 e,float what,float heat,float seed,out vec3 steel){
+  e.z=min(e.z,-.12);e=normalize(e);steel=vec3(.012);
+  vec3 fire=hotSteel(heat),glow;
+  if(what>.5&&what<1.5){
+    // Fins with the heat between them.
+    vec3 w=q+e*max(0.,(-.1-q.z)/e.z);
+    float fin=abs(fract(w.y*4.5+seed)-.5);
+    if(fin<.17){steel=vec3(.1)*(.4+3.*fin);return fire*.12*heat;}
+    w=q+e*max(0.,(-.55-q.z)/e.z);
+    return fire*heat*(.35+.65*smoothstep(.1,.25,abs(fract(w.x*2.2)-.5)))*1.4;
+  }
+  // The hollow is a drum. Its ribs show how deep it is.
+  float a=dot(e.xy,e.xy),b=dot(q.xy,e.xy),t=min((-1.15-q.z)/e.z,(sqrt(max(0.,b*b-a*(dot(q.xy,q.xy)-1.)))-b)/max(a,1e-4));
+  vec3 w=q+e*max(t,0.),c=vec3(0.,0.,-.68);
+  float rib=smoothstep(.12,.2,abs(fract(w.z*3.4)-.5))*smoothstep(.06,.12,abs(fract(atan(w.y,w.x)*1.59)-.5));
+  // In the middle stands the vessel of the reactor, or lies the shaft of the joint.
+  bool vessel=what<.5;
+  vec3 o=vessel?q-c:(q-c).yxz,f=vessel?e:e.yxz;
+  float R=vessel?.4:.3,k=dot(f.xz,f.xz),h=dot(o.xz,f.xz),root=h*h-k*(dot(o.xz,o.xz)-R*R);
+  if(root>0.&&(-h-sqrt(root))/k<t){
+    vec3 at=o+f*(-h-sqrt(root))/k;
+    float face=abs(dot(at.xz,f.xz))/(R*sqrt(k)),hoop=vessel?smoothstep(.1,.17,abs(fract(at.y*3.1+seed)-.5)):exp(-at.y*at.y*7.);
+    steel=vec3(vessel?.03:.1)*(.3+face);
+    glow=fire*heat*hoop*(.25+.75*face)*(vessel?2.6:1.5);
+  }else{
+    float near=dot(w-c,w-c);
+    steel=vec3(.03)*(.4+.6*rib)*exp(w.z);glow=fire*heat*heat*rib*.3/(.25+near*2.4);
+  }
+  // Broken pipes in front of it are dark against the light.
+  for(int i=0;i<3;i++){
+    float s=float(i)-1.,lean=sin(seed*9.+s*2.1)*.45;
+    vec3 pipe=normalize(vec3(lean,1.,.12*s)),from=vec3(s*.42+.1*sin(seed*17.+s),0.,-.2-.07*s),side=cross(e,pipe),off=q-from;
+    float gap=abs(dot(off,side))/length(side),up=dot(off+e*(-.2-.07*s-q.z)/e.z,pipe),stub=.15+.5*fract(seed*7.3+s*.37);
+    if(gap<.055&&(up>stub||up<stub-.3)){steel=vec3(.05,.045,.042)*(1.2-gap*12.);glow*=.03;}
+  }
+  return glow;
+}
+void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout vec3 lip,inout vec3 light,vec3 p,vec3 n,float cavity,vec3 gaze,sampler2D enamel){
+  // Metal that has come loose has no power and no machinery behind it.
+  bool loose=fract(vScar.x+.01)>.125;
+  light*=loose?0.:1.-vScar.w;
   vec4 both=texture(scarField,(p-scarLow)/scarSpan);
   bool renewed=vScar.y>1.5;
   vec2 field=renewed?both.ba:both.rg;
@@ -213,7 +256,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   // How far a point is into the bare steel, the primer, a hole and the soot.
   float peel=field.g*1.5-.62-big*.75-fine*.42;
   float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.085,-.035,peel),hole=0.,burnt=0.,soot=field.r*max(.2,1.05+big*1.1+fine*.7),fresh=0.;
-  vec3 glow=vec3(0.);
+  vec3 glow=vec3(0.),behind=vec3(.004);
   lip+=(small.yzw-vec3(.5,.5,0.))*.3*bare;
   for(int i=0;i<${SLOTS};i++){
     int id=int((near[i>>1]>>uint(8*(i&1)))&255u);
@@ -235,6 +278,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
     float turn=atan(dot(way,up),dot(way,side)),seed=more.y*6.2832;
     float star=sin(turn*5.+seed)*.09+sin(turn*9.-seed*3.)*.07+sin(turn*17.+seed*7.)*.05;
     float l=raw*(1.+star+big*.22+fine*.3),kind=face.w;
+    if(loose&&kind>5.5)continue;
     float age=max(0.,scarClock-more.z),heat=more.w*exp(-age*(1.9-more.w));
     if(kind<1.5){
       // A shot that bit into the plate: a dark hole, a bright lip round it, and paint blown off.
@@ -280,13 +324,14 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       bare=max(bare,fold*step(.0,fine+.12));primer=max(primer,fold);
       soot=max(soot,.3*exp(-raw*raw));
     }else{
-      // The machinery lies open: a black hole with a torn edge, a cage of bars in it, and whatever burns behind them.
-      float mouth=1.-smoothstep(.6,.67,l),cage=smoothstep(.2,.3,abs(fract(dot(flat_,side)/r*2.2)-.5))*smoothstep(.1,.18,abs(dot(flat_,up)/r-.05));
+      // The machinery lies open behind torn metal.
+      float mouth=1.-smoothstep(.6,.65,l);
+      if(mouth>0.)glow+=mouth*hollow(vec3(dot(d,side),dot(d,up),deep)/r,vec3(dot(gaze,side),dot(gaze,up),dot(gaze,face.xyz)),line.x*10.,more.w,more.y,behind);
       bare=max(bare,1.-smoothstep(.76,.84,l));fresh=max(fresh,(1.-smoothstep(.68,.8,l))*(.5+.5*fine));
       lip+=way*.9*(1.-smoothstep(.66,.84,l))*(1.-mouth);
-      hole=max(hole,mouth*mix(.8,1.,cage));
+      hole=max(hole,mouth);
       soot=max(soot,.95*exp(-raw*raw*.75)*(.8+fine*.5));
-      glow+=mouth*(.12+.88*cage)*2.2*hotSteel(more.w*(1.15-.55*l+.35*fine))+hotSteel(more.w*.6*(1.-mouth)*(1.-smoothstep(.64,.8,l)));
+      glow+=hotSteel(more.w*.45*(1.-mouth)*(1.-smoothstep(.64,.74,l)));
     }
   }
   light=light*(1.-max(hole,max(bare,.9*burnt)))+glow;
@@ -307,6 +352,6 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   soot*=1.-.45*fresh;
   // Smoke darkens what is under it, and dulls its shine. Thin soot is brown.
   albedo*=exp(-soot*vec3(2.35,2.55,2.75));roughness=mix(roughness,.9,soot);metalness*=1.-.55*soot;
-  albedo=mix(albedo,vec3(.004),hole);roughness=mix(roughness,1.,hole);metalness*=1.-hole;
+  albedo=mix(albedo,behind,hole);roughness=mix(roughness,1.,hole);metalness*=1.-hole;
 }
 `

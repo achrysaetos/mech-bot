@@ -101,7 +101,7 @@ export function surface(mat,shared,paint=true){
       worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,restN,vRim,vWorn,cavity,max(0.,(vec4(normal,0.)*viewMatrix).y),enamel);`:'')+(wear?`
       // What the fight did: marks, soot and scorching.
       totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y;
-      scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,totalEmissiveRadiance,vehicleP,restN,cavity,enamel);
+      scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,totalEmissiveRadiance,vehicleP,restN,cavity,gaze(),enamel);
       if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));`:'')+`
       normal=normalize(normal+tilted(lip,restN,normal));
     `).replace('void main() {',`
@@ -111,6 +111,11 @@ vec3 tilted(vec3 lip,vec3 rest,vec3 now){
   vec3 px=dFdx(vehicleP),py=dFdy(vehicleP),qx=dFdx(-vViewPosition),qy=dFdy(-vViewPosition);
   mat3 from=mat3(px,py,rest*length(px)),to=mat3(qx,qy,now*length(px));
   return determinant(from)==0.?vec3(0.):to*(inverse(from)*lip);
+}
+// The way that the eye looks at this point, in that same pose. The slopes of both places say how the part is turned.
+vec3 gaze(){
+  vec3 px=dFdx(vehicleP),py=dFdy(vehicleP),qx=dFdx(vViewPosition),qy=dFdy(vViewPosition),m=cross(qx,qy);
+  return (px*dot(vViewPosition,cross(qy,m))+py*dot(vViewPosition,cross(m,qx))-cross(px,py)*dot(vViewPosition,m))/max(dot(m,m),1e-30);
 }
 void main() {`)
   }

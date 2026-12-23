@@ -1,25 +1,42 @@
 # Battle damage
 
-Every hit leaves something behind, and it stays for the whole match. The rules know nothing about it: they count health per zone, and this folder shows where that health went.
+Every hit leaves something behind, and it stays for the whole match. The rules count plate per side of a zone, and wear per piece of machinery ([combat](../combat/README.md), "Armour and machinery"). This folder makes the steel say the same, so that nobody needs a bar. It changes nothing in the rules.
 
 | File | What |
 | --- | --- |
-| `survey.js` | Which pieces of a mech are armour plates, what is bolted to each plate, and which plates lie on others |
+| `survey.js` | Which pieces of a mech are armour plates, which side each one guards, what is bolted to it, and which plates lie on others |
 | `shell.js` | A copy of the fight model whose triangles can be dented, holed, cut and hung on other bones. Every change can be undone for each piece. Cables and struts are grafts: new metal that is given back when they go |
 | `scars.js` | Bullet holes, gouges, burns, bare steel, primer and soot, drawn by the material on top of the worn paint |
 | `kit.js` | Torn cables and bent struts |
 | `hull.js` | `Hull` listens to the hits and decides what they do to the plates |
 
-`src/arena/wreck.js` owns the `Hull` of a mech, moves what comes off, and lets it smoke and burn.
+`src/arena/wreck.js` owns the `Hull` of a mech, moves what comes off, and lets it bleed and burn. `src/arena/ailing.js` shows what the broken machinery behind the armour does.
 
 ## What a hit does
 
-1. `hull.hit(e,spec,full)` follows the line of the shot from `e.at` along `e.dir` to the real armour, so a mark never floats and never misses. The body puts the spot on the event as `e.surface = {at,normal,part,bare}`. `bare` is true where the machinery is open. Effects, sound and camera get the event after that.
+1. `hull.hit(e,spec,worn)` follows the line of the shot from `e.at` along `e.dir` to the real armour, so a mark never floats and never misses. The body puts the spot on the event as `e.surface = {at,normal,part,bare}`. `bare` is true where the machinery is open. Effects, sound and camera get the event after that.
 2. The mark follows the weapon: small holes for bullets, craters for shells and rockets with soot around them, slag for beams, long scratches for shots that graze.
-3. Each plate has a load. A shot of 30 or more bends it, the next one goes through. A thin plate that has had enough hangs by its last bolts and then falls off, or flies off at once. A thick hull takes dents and pits and stays on.
-4. A lost arm tears through above the elbow and leaves a stump with cables. A lost leg stays on, without most of its armour. Guns, racks and heads tear out of their mounts.
-5. When the core goes, it bursts from the chest and burns for a minute or two. The body stays one machine and is posed by `drive` as before.
-6. A `thud` event, sent when a part of a falling mech strikes something hard, dents that spot and shakes plates loose.
+3. `worn(side)` says how much of the armour of a side is gone, from 0 to 1. The plates on that side follow it: they bend from .25, tear open from .55, and one of them hangs by its last bolts from .85. They never look worse than the rules say. A side that still counts as armoured keeps its plates.
+4. A `breach` event means that a side has no plate left. `hull.breach(e)` takes the plates of that side off. What is within 1.3 m of the hit flies off at once, the rest follows, and some of it hangs on for a moment. A thick hull stays and is blown open. The rules count both flanks as one side: here only the flank that was hit loses its plates, and the other one when it is hit.
+5. Armour that is `bolted` on in one piece, wherever it sits, takes marks, dents and holes by the health that it has left. It loses no plates, and leaves as a whole.
+6. A lost arm tears through above the elbow and leaves a stump that bleeds. A lost leg stays on, without most of its armour. Guns, racks and heads tear out of their mounts.
+7. When the core goes, it bursts from the chest and burns for a minute or two. The body stays one machine and is posed by `drive` as before.
+8. A `thud` event, sent when a part of a falling mech strikes something hard, dents that spot.
+
+## What broken machinery shows
+
+`Ailing` in `src/arena/ailing.js` keeps a `sore` for every piece of machinery that has begun to wear. The sore lies on the metal in front of the piece (`hull.mouth(work,side)`), on the side with the least armour. While that armour holds, a third of everything gets out through the gaps. Once it is gone, there is a black hole with a cage of bars, and heat glows behind them. All of it follows the load, and nothing happens at random times without a cause.
+
+| Machinery | Worn | Failing | Dead |
+| --- | --- | --- | --- |
+| Joints and turret drives | Drips, and leaves a trail | The hose has burst: it whips and sprays whenever the joint works | No pressure left. Oil runs out, and the steel grinds and glows at every step |
+| Reactor | A dull glow. Lamps and eyes sag with it | They sag deeper, and go out when it stalls (`stutter`) | It burns in the open chest. This is the only smoke that a living mech makes |
+| Radiator | Steams when the mech is hot, drips coolant | More | More, and the fins glow |
+| Thruster | Shorter, redder flame | Sooty, with gaps | Coughs more than it burns |
+| Loader | Sparks when the gun fires | Smoulders after each shot. A jam sparks until the case falls out | Glows for seconds |
+| Barrel | Stays hot longer | Longer | Longest |
+| Optics | A little dimmer | One eye is shot out, the other blinks out now and then | Dark, with a rare blink |
+| Gyro | Plates that hang loose shake while it walks | More | More |
 
 Nothing hangs in the air. A plate that goes takes along what only it held, and stays on when that would be too much. An arm may go at any time, so what leans on an arm does not count as held by it. A cable or a fire sits on the metal that is left behind it, and goes with that metal. What hangs on a lost arm goes with the arm.
 
@@ -35,7 +52,9 @@ Cutting metal takes time, so it is spread over the next pictures, 3 to 4 ms in e
 | `body.hold()`, `body.fall({at,dir,power,by})` | Stop the death that has just begun, and let it happen later |
 | `body.dim(level)` | Lights, from 1 to 0 |
 | `body.gun()` | The gun in the right hand: `{id,at,turn,hide()}`, or null |
-| `body.hull.leaks` | Places that smoke, spark or burn: `{part,at,normal,kind,level,left}`. `on` is the piece that burns |
+| `body.worn(zone,side)` | How much of the armour on this side is gone, from 0 to 1 |
+| `body.ailing` | The broken machinery. `power` is what the reactor leaves for the lamps, `sight` the same for the eyes, and `burn(i)` how nozzle `i` burns |
+| `body.hull.leaks` | Places that bleed (`oil`), spark or burn (`fire`), and those of the machinery (`work`): `{part,at,normal,kind,level,left}`. `on` is the piece that they sit on |
 
 ## The `wear` texture
 
@@ -49,7 +68,7 @@ One texture per mech, `WIDE` x `ROWS`, 32-bit floats.
 
 The last 64 bones belong to no part. Loose plates, stumps and cables hang on them.
 
-Two volumes tell the material where the wounds are. One lists up to 8 wounds for each cell of .3 m. The other holds soot and stripped paint twice: once for the parts that the mech came with, and once for parts that the crew has put on since. So a new arm is clean although the chest next to it is black.
+Two volumes tell the material where the wounds are. One lists up to 8 wounds for each cell of .3 m. The hole over broken machinery is a wound too (`OPEN`), and whoever placed it sets its glow with `scars.heat()`. The other holds soot and stripped paint twice: once for the parts that the mech came with, and once for parts that the crew has put on since. So a new arm is clean although the chest next to it is black.
 
 ```sh
 npm run test:damage                                  # whole fights, repairs and saved damage, no browser

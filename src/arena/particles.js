@@ -115,13 +115,13 @@ void main(){
       fragment:`
 varying vec2 at;varying float run,pale,plain,dim;varying vec3 hue;
 void main(){
-  float t=clamp(at.x/max(run,.001),0.,1.),slim=mix(mix(.35,1.,t),1.,plain);
+  float t=clamp(at.x/max(run,.001),0.,1.),slim=plain>1.5?mix(.12,1.,t):mix(mix(.35,1.,t),1.,plain);
   float d=length(vec2(max(0.,max(-at.x,at.x-run)),at.y/slim));
   if(d>1.)discard;
   if(plain>1.5){
     // Lit from all sides, and brighter along the middle where it mirrors the sky.
     float cover=(1.-smoothstep(.45,1.,d))*dim*pale;
-    gl_FragColor=vec4(hazed(hue*(keyColor*.45+skyColor)+(keyColor*.05+skyColor*.12)*(1.-smoothstep(.1,.5,d)),where),1.)*cover*throughSmoke(where);
+    gl_FragColor=vec4(hazed(hue*(keyColor*.14+skyColor*.35)+skyColor*.04*(1.-smoothstep(.1,.5,d)),where),1.)*cover*throughSmoke(where);
     return;
   }
   float ripple=mix(1.,.62+.76*texture2D(clouds,vec2(at.x*.012-clock*2.1,at.y*.06+clock*.7)).g,plain);
@@ -171,7 +171,8 @@ void main(){
         sheet.put(d[i],d[i+1],d[i+2],d[i+8]*(1+(1-left)*d[i+14]),d[i]+d[i+3],d[i+1]+d[i+4],d[i+2]+d[i+5],d[i+13],d[i+10]*power,d[i+11]*power,d[i+12]*power,1)
         continue
       }
-      if(d[i+9]===DROP){sheet.put(d[i],d[i+1],d[i+2],d[i+8]*(1.15-.4*left),d[i]-d[i+3]*open,d[i+1]-d[i+4]*open,d[i+2]-d[i+5]*open,min(1,left*4),d[i+10],d[i+11],d[i+12],2);continue}
+      // Fluid under pressure flies in strings and not in balls.
+      if(d[i+9]===DROP){const long=open*2.5;sheet.put(d[i],d[i+1],d[i+2],d[i+8]*(1.15-.4*left),d[i]-d[i+3]*long,d[i+1]-d[i+4]*long,d[i+2]-d[i+5]*long,min(1,left*4),d[i+10],d[i+11],d[i+12],2);continue}
       const h=d[i+10]*left**.7,power=26*h*h*h*min(1,left*5)
       sheet.put(d[i],d[i+1],d[i+2],d[i+8]*(.55+.45*left),d[i]-d[i+3]*open,d[i+1]-d[i+4]*open,d[i+2]-d[i+5]*open,.5,power,power*(.1+.58*h*h),power*.42*h**4,0)
     }
@@ -257,7 +258,7 @@ void main(){
     // A film of fluid with a lobed edge. It darkens the floor and mirrors the sky.
     vec4 n=texture2D(clouds,st*.16+seed);
     float edge=r+(n.r-.5)*.75+(texture2D(clouds,ground*.3).g-.5)*.3,film=(1.-smoothstep(.5,.62,edge))*a*throughSmoke(where);
-    gl_FragColor=vec4(hue*(keyColor*.5+skyColor)+skyColor*.05*smoothstep(.55,.3,edge),1.)*film*vec4(vec3(1.),.9);
+    gl_FragColor=vec4(hue*(keyColor*.14+skyColor*.35)+skyColor*.06*smoothstep(.55,.3,edge),1.)*film*vec4(vec3(1.),.9);
     return;
   }
   if(mark.x>.5){

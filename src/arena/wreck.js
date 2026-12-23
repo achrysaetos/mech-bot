@@ -15,10 +15,11 @@ import {Ailing} from './ailing.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
 import {LAMPS} from '../mech/search.js'
 
-const {random,min,max,hypot,sqrt,sin,cos,exp}=Math
+const {random,min,max,hypot,sqrt,sin,cos,exp}=Math,{smoothstep}=T.MathUtils
 const between=(a,b)=>a+random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const GRAVITY=18,BOUNCE=.24,GRIP=.62
 const FIRE=[1,.42,.13]
+const SLACK=.32         // radians that a plate hangs askew by its last bolt
 const PLATES=30         // loose plates of one mech that lie around at the same time
 
 // The outermost points of a cloud. They stand for its hull.
@@ -58,7 +59,14 @@ function clusters(parts){
   return out
 }
 
-const arm=V(),speed=V(),push=V(),way=V(),world=V(),struck=V(),spun=new T.Quaternion(),frame=new T.Matrix4(),axes=new T.Matrix3(),inverse=new T.Matrix3(),flip=new T.Matrix3()
+// The bolt that still holds such a plate is in an upper corner. The plate turns in its own plane, so that its middle sinks.
+function slack({parts}){
+  const box=parts.reduce((b,p)=>b.union(p.box),new T.Box3()),half=box.getSize(V()).multiplyScalar(.5),[flat,wide]=half.x<half.z?['x','z']:['z','x']
+  const pivot=box.getCenter(V()),axis=V();pivot.y+=half.y*.8;pivot[wide]-=half[wide]*.7;axis[flat]=flat==='x'?1:-1
+  return {pivot,axis,angle:0,speed:0}
+}
+
+const swung=new T.Quaternion(),arm=V(),speed=V(),push=V(),way=V(),world=V(),struck=V(),spun=new T.Quaternion(),frame=new T.Matrix4(),axes=new T.Matrix3(),inverse=new T.Matrix3(),flip=new T.Matrix3()
 const contacts=Array.from({length:48},()=>({r:V(),n:V(),depth:0,back:0,load:0,give:0}))
 const rate=(c,v,w)=>speed.crossVectors(w,c.r).add(v)
 
@@ -235,7 +243,19 @@ export class Body{
   pose(){
     const tick=this.fx.match?.battle.tick??-2
     if(this.posed===tick)return
-    this.posed=tick;this.view.apply(this.fighter.drive)
+    this.posed=tick;this.view.apply(this.fighter.drive);this.hang()
+  }
+  // A plate that is bolted on in one piece hangs askew by its last bolts before it goes.
+  hang(dt=0){
+    const {view,fighter:{mech,away}}=this
+    for(const zone of Object.values(this.zones)){
+      const loose=mech.zones[zone.name].bolted&&!zone.gone&&!away.has(zone.name)?smoothstep(this.worn(zone.name),.55,.9):0
+      if(!loose){zone.slack=null;continue}
+      const s=zone.slack??=slack(zone),node=view.node(zone.parts[0].name)
+      s.speed+=dt*((SLACK*loose-s.angle)*38-s.speed*2.6);s.angle=min(.5,s.angle+dt*s.speed)
+      const at=this.at.copy(s.pivot).applyQuaternion(node.quaternion).add(node.position),turn=swung.setFromAxisAngle(way.copy(s.axis).applyQuaternion(node.quaternion),s.angle)
+      for(const {name} of zone.parts){const n=view.node(name);n.position.sub(at).applyQuaternion(turn).add(at);n.quaternion.premultiply(turn)}
+    }
   }
   event(e,match=this.fx.match){
     const {fighter,view,hull}=this
@@ -254,6 +274,7 @@ export class Body{
       if(!spec||this.zones[e.struck].gone)return
       this.pose()
       e.surface=hull.hit(e,spec,side=>this.worn(e.zone,side))
+      if(zone.slack)zone.slack.speed+=min(1.6,e.damage*.02)
     }else if(e.type==='zone'){
       const zone=this.zones[e.zone]
       if(fighter.mech.zones[e.zone].vital||zone.gone)return
@@ -268,6 +289,7 @@ export class Body{
     else if(e.type==='breach'){this.pose();hull.breach(e)}
     else if(e.type==='thud'){this.pose();hull.thud(e)}
     else if(e.type==='down'&&!this.held)this.fall({by:e.by})
+    else if(e.type==='step'||e.type==='land')for(const {slack} of Object.values(this.zones))if(slack)slack.speed+=e.type==='land'?1.6:.7
     this.ailing.hear(e)
   }
   // How much of the armour on one side of a zone is gone, from 0 to 1. A zone without plate has only its own strength.
@@ -479,7 +501,7 @@ export class Body{
   }
   update(dt){
     const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0
-    this.hands();view.apply(fighter.drive);this.trail(fighter.drive);this.posed=-1
+    this.hands();view.apply(fighter.drive);this.hang(dt);this.trail(fighter.drive);this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
     // An arm that comes off goes before the smaller cuts.

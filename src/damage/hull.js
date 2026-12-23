@@ -290,7 +290,7 @@ export class Hull{
     if(i===undefined)return -1
     const {data}=this.view.wear.image,own=this.index[part],bone=this.bones()+i,node=this.view.spares[i],from=this.view.nodes[own]
     // It has the marks, the heat and the paint of the part it comes from.
-    for(let k=0;k<4;k++)data[bone*4+k]=k===1?0:data[own*4+k]
+    for(let k=0;k<4;k++)data[bone*4+k]=k===1?0:data[own*4+k]+(k===3?.25:0)
     this.view.wear.needsUpdate=true
     this.view.root.add(node);node.position.copy(from.position);node.quaternion.copy(from.quaternion);node.scale.setScalar(1)
     return bone

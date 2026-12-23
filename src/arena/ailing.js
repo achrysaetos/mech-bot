@@ -13,15 +13,15 @@ const {random,min,max,exp,sin,cos,hypot}=Math,{clamp,smoothstep}=MathUtils
 const V=()=>new Vector3(),between=(a,b)=>a+random()*(b-a)
 const FAILING=2,DEAD=3
 const SIDES=['front','rear','side','top'],HIDDEN=2.2 // metres that whole armour counts for when a sore looks for the way out
-// The radius of the hole in front of each kind in metres, and how much oil runs through it.
+// The radius of the hole in front of each kind in metres, what is to be seen in it (scars.js), and how much oil runs through it.
 const KIND={
-  reactor:{hole:1.15},cooling:{hole:.95},feed:{hole:.42},
-  hip:{hole:.55,oil:1},knee:{hole:.55,oil:1},ankle:{hole:.42,oil:.7},shoulder:{hole:.55,oil:.9},elbow:{hole:.42,oil:.7},motor:{hole:.45,oil:.5},
+  reactor:{hole:1.15,look:0},cooling:{hole:.95,look:.1},feed:{hole:.42,look:.2},
+  hip:{hole:.55,look:.2,oil:1},knee:{hole:.55,look:.2,oil:1},ankle:{hole:.42,look:.2,oil:.7},shoulder:{hole:.55,look:.2,oil:.9},elbow:{hole:.42,look:.2,oil:.7},motor:{hole:.45,look:.2,oil:.5},
   barrel:{},optics:{},gyro:{},thruster:{}
 }
 const LEG=/^(hip|knee|ankle)$/
-const GLARE=new Color(1,.62,.3)
-const at=V(),way=V(),go=V(),turn=new Quaternion(),home=new Quaternion()
+const GLARE=new Color(1,.8,.56)
+const at=V(),way=V(),go=V(),turned=V(),turn=new Quaternion(),home=new Quaternion()
 
 export class Ailing{
   constructor(body){
@@ -74,20 +74,25 @@ export class Ailing{
   }
   // Put it on the metal that is in front of the machinery now.
   seat(s,side,open){
-    const {body:{hull,scale}}=this,{spec}=s.w,m=hull.mouth(spec,side),{hole}=KIND[s.kind],r=hole??(s.kind==='barrel'?.3:0)
+    const {body:{hull,scale}}=this,{spec}=s.w,m=hull.mouth(spec,side),{hole,look=0}=KIND[s.kind],r=hole??(s.kind==='barrel'?.3:0)
     hull.leaks=hull.leaks.filter(l=>l!==s.leak)
     if(s.mark)hull.scars.drop(s.mark)
     Object.assign(s,{side,open,leak:null,mark:null,on:m?.piece})
     if(!m)return
     const normal=m.normal.clone().multiplyScalar(.6).add(m.out).normalize()
     hull.leaks.push(s.leak={part:m.part,on:m.piece,at:m.at,normal,kind:'work',level:1,left:Infinity,stays:true})
-    if(r&&(open||!hole))s.mark=hull.scars.add({part:hull.index[m.part],at:m.at.toArray(),normal:m.normal.toArray(),dir:[0,0,0],r:r*scale,kind:hole?OPEN:TEAR,stretch:1,seed:random(),born:1e9,heat:0,wide:r*scale*2.1,soot:hole?.75:.5,strip:.3,sore:true})
+    if(r&&(open||!hole))s.mark=hull.scars.add({part:hull.index[m.part],at:m.at.toArray(),normal:m.normal.toArray(),dir:[look,0,0],r:r*scale,kind:hole?OPEN:TEAR,stretch:1,seed:random(),born:1e9,heat:0,wide:r*scale*2.1,soot:hole?.75:.5,strip:.3,sore:true})
   }
   // ---- Moments ----
   hear(e){
     const {body}=this,{fx,hull,fighter}=body
-    if(e.type==='breach'||e.type==='zone'||e.type==='crew'){this.stale=true;return}
-    if(e.type==='step')this.load(LEG,1,e.leg)
+    if(e.type==='breach'||e.type==='zone'||e.type==='crew')this.stale=true
+    if(e.type==='breach'){
+      // Bolts snap all along the edge of the plates.
+      at.fromArray(e.at);way.fromArray(e.dir).negate()
+      this.sparks(46,17,1.4);fx.shards(STEEL,...e.at,way.x,way.y+.3,way.z,9,9,.34*body.scale)
+      fx.light(at.x+way.x*2,at.y,at.z+way.z*2,GLARE,260,.14)
+    }else if(e.type==='step')this.load(LEG,1,e.leg)
     else if(e.type==='land')this.load(LEG,1.6)
     else if(e.type==='jump')this.load(LEG,1.2)
     else if(e.type==='fire')this.fired(e)
@@ -108,7 +113,7 @@ export class Ailing{
       if(s?.leak)this.place(s);else{at.fromArray(e.at);way.set(sin(fighter.drive.yaw),.3,cos(fighter.drive.yaw))}
       this.sparks([0,9,30,46][e.stage],[0,8,14,17][e.stage],1.3)
       if(e.stage<FAILING)return
-      fx.light(at.x+way.x,at.y+way.y,at.z+way.z,GLARE,160*e.stage,.16)
+      fx.light(at.x+way.x,at.y+way.y,at.z+way.z,GLARE,80*e.stage,.12)
       fx.shards(STEEL,at.x,at.y,at.z,way.x,way.y+.3,way.z,3*e.stage,6,.3*body.scale)
       if(s){s.hot=1;s.push=1.6}
     }
@@ -177,7 +182,8 @@ export class Ailing{
     const {fx,scale,fighter:f}=this.body,hot=max(smoothstep(f.heat,45,95),f.venting||f.overheated?1:0),{vel}=f.drive
     this.heat(s,smoothstep(f.heat,25,100)*(.45+.55*s.k))
     this.place(s)
-    if(hot&&this.chance(16*hot*s.k*s.gap,dt))fx.burst('steam',at,{size:(.5+.6*s.k)*scale,v:go.copy(way).multiplyScalar(between(4,8)).add(vel)})
+    // It whistles out of the torn pipes, thin and straight.
+    if(hot&&this.chance(22*hot*s.k*s.gap,dt))fx.burst('hiss',at,{size:(.35+.35*s.k)*scale,v:go.copy(way).addScaledVector(turned.randomDirection(),.12).multiplyScalar(between(9,15)).add(vel)})
     this.bleed(s,COOLANT,dt*(1.2+5*hot)*s.k)
   }
   // It weeps while it is worn. Under pressure it spurts whenever the joint has to work. Dead, it has no pressure left and only
@@ -188,13 +194,13 @@ export class Ailing{
     const {push,hose}=s,dead=stage===DEAD
     this.place(s)
     if(stage>=FAILING&&s.jolt||this.chance(push>.35?5*push*(stage-1):0,dt)){this.sparks((dead?26:9)*min(1.3,push)*gap,dead?12:8,1);if(dead)s.hot=1}
-    this.heat(s,s.hot*.7);s.hot*=exp(-dt*3)
+    this.heat(s,s.hot*.3);s.hot*=exp(-dt*2)
     // What is left in there comes out of the end of the hose.
     if(hose?.bob){hose.whip=dead?0:push;at.copy(hose.bob);way.copy(hose.bob).sub(hose.top).normalize();way.y+=.2}
     this.bleed(s,OIL,dt*oil*[0,1.2,3,7][stage]*(.4+push))
     if(push<.12)return
     const strong=[0,.25,1,.3][stage]*min(1.2,push)*oil
-    fx.fluid(OIL,at,go.copy(way).addScaledVector(drive.vel,.1),150*strong*k*gap*dt,3+8*strong,{wide:.16,width:.055*scale,fog:strong>.4&&this.chance(18*gap,dt)?.75*scale:0})
+    fx.fluid(OIL,at,go.copy(way).addScaledVector(drive.vel,.1),150*strong*k*gap*dt,3+8*strong,{wide:.16,width:.04*scale,fog:strong>.4&&this.chance(18*gap,dt)?.75*scale:0})
   }
   // How fast the joint turns against the one that carries it.
   swing(s,dt){
@@ -206,7 +212,7 @@ export class Ailing{
   // Single drops, which leave a trail.
   bleed(s,kind,much){
     const {fx,scale,fighter:{drive}}=this.body
-    for(s.drip+=much*(.4+.6*s.gap);s.drip>1;s.drip--)fx.fluid(kind,at,go.copy(drive.vel).multiplyScalar(.7).addScaledVector(way,.7),1,1,{wide:.4,width:.075*scale})
+    for(s.drip+=much*(.4+.6*s.gap);s.drip>1;s.drip--)fx.fluid(kind,at,go.copy(drive.vel).multiplyScalar(.7).addScaledVector(way,.7),1,1,{wide:.4,width:.05*scale})
   }
   barrel(s,dt){s.hot*=exp(-dt/(.3+3.4*s.k));this.heat(s,s.hot*(.45+.55*s.k))}
   feed(s,dt){
@@ -240,7 +246,7 @@ export class Ailing{
   // How nozzle i burns, for the wake.
   burn(i){
     const {flame}=this,s=this.sores.get(this.nozzles[i])
-    flame.push=s?(s.cut?.12:1-.62*s.k):1;flame.foul=s?min(1,s.k*1.25):0
+    flame.push=s?(s.cut?.1:1-.7*s.k):1;flame.foul=s?min(1,s.k*1.25):0
     return flame
   }
 }
