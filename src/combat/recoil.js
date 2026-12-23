@@ -52,7 +52,7 @@ export const recoil=battle=>{
     // The trigger of a gun that needs the stance puts the mech in it first.
     ready(yes,f,w){
       const {stand,altitude}=f.drive,{pending,forced,own,reload}=f.recoil,{boost,jump}=f.input
-      if(stand.level>.05&&f.mech.brace.rests===w.spec.place)return false
+      if(w.spec.place&&stand.level>.05&&f.mech.brace.rests===w.spec.place)return false
       // Only the guns that wait for the stance hear a trigger that is no longer held.
       if(forced===w.spec.slot&&!w.spec.brace)return false
       if(!yes||pending&&shared(f.weapons[pending],w))return false
