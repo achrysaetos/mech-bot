@@ -5,7 +5,7 @@
 //   hit(e,spec,worn)  a hit from the battle. worn(side) is how much of the armour on a side of the zone is
 //                     gone, from 0 to 1. Returns {at,normal,bare} on the real surface, in the world.
 //                     The view must be in the pose of the hit
-//   breach(e)         the rules count no armour on this side any more: its plates come off
+//   breach(e)         the rules count no armour on this side any more: its plates come off. Returns how many it has
 //   mouth(work,side)  the metal in front of a piece of machinery, seen from this side: {part,piece,at,normal}
 //   strip(zone,k)     a zone is lost: tear off a share k of its plates
 //   sever(part)       cut a limb in two, and leave a stump. A generator: go on until it is done
@@ -195,6 +195,18 @@ export class Hull{
       if(p.thin&&i&&far>CLOSE&&p.stage<LOOSE&&p.area>.8&&Math.random()<.4&&this.sag(p,blow,between(.8,3)))return
       if(!this.tear(p,blow)&&p.stage<LOOSE)yield* this.bite(p,{...blow,damage:140},true)
     }))
+    if(!all.length)this.pierce(zone,side)
+    return own.length
+  }
+  // A head or a barrel is a shell without plates to lose. It is torn open in front of what sits in it.
+  pierce(zone,side){
+    const work=Object.values(this.mech.works).find(w=>w.zone===zone&&w.kind!=='barrel'),m=work&&this.mouth(work,side)
+    if(!m)return
+    const {at,normal}=m,plate=this.plates[this.facts.pieces[m.piece].plate??-1]
+    this.later(function*(){
+      if(plate&&(yield* this.bite(plate,{at,normal,damage:140,burst:true},true)))return
+      this.scars.add({part:this.index[m.part],at:at.toArray(),normal:normal.toArray(),dir:[0,0,0],seed:Math.random(),born:this.clock,kind:TEAR,r:.42,stretch:1,heat:1,wide:1,soot:.6,strip:.45})
+    })
   }
   // The outermost metal in front of a piece of machinery, seen from one side of its zone.
   mouth({at,zone,joint},side){
