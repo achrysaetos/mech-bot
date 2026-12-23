@@ -8,7 +8,7 @@ import {Battle} from './battle.js'
 const battle=new Battle({
   seed:7,
   toughness:2,                                                  // multiplies all health. 1 by default
-  arena:{radius:79,solids:[{at:[12,0],size:[6,9,6],yaw:.3},{at:[-20,8],r:2,height:14}]},
+  arena:{radius:116,solids:[{at:[12,0],size:[6,9,6],yaw:.3},{at:[-20,8],r:2,height:14}]},
   fighters:[{mech:kestrel,team:0,at:[0,-30],yaw:0},{mech:other,team:1,at:[0,30],yaw:Math.PI}]
 })
 const events=battle.step([inputForFighter0,inputForFighter1])   // call 120 times per second

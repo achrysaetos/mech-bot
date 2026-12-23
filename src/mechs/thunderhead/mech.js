@@ -5,7 +5,8 @@ import {fist} from '../../mech/fist.js'
 import {chest, back, magazine, waist, skirt} from './torso.js'
 import {head} from './head.js'
 import {pauldron, forearm, hand} from './arms.js'
-import {thigh, knee, shin, spade, foot} from './legs.js'
+import {thigh, knee, shin, foot} from './legs.js'
+import {trailJoints, trailParts} from './trail.js'
 import {cradle, tube, MUZZLE} from './howitzer.js'
 import {cannon, CANNON, mortars, TUBES, hullgun, MOUTH} from './arsenal.js'
 
@@ -40,13 +41,15 @@ export default biped({
   armour:{hand,...tailor(frame,{chest,back,head,waist,pauldron,forearm,thigh,knee,shin,foot},{shoulder:[0,0,-.1]})},
   coupling:{joint:'elbow.R',...hold(elbow.R,wrist.R),feed:[.12,0,-1.2],grip:[.62,0,.75]},gun:{...autocannon,slot:'secondary'},
   joints:{
+    // Dug in, the hips drop and the body leans into the guns, which come down level.
+    base:{move:{y:{brace:-.72},z:{brace:.12}}},
+    chest:{turn:{x:{brace:.05}}},
     ...both((side,s)=>({
-      ['gun.'+side]:{parent:'chest',at:trunnion(s),aim:{mount:'howitzer'+side,pitch:[-.62,.6],yaw:[-.08,.08],rate:1.1}},
+      ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.62,.6],yaw:[-.08,.08],rate:1.1}},
       // The tube runs back along its own axis.
       ['tube.'+side]:{parent:'gun.'+side,at:trunnion(s),move:{y:{['recoil.howitzer'+side]:-SLIDE*sin(RISE)},z:{['recoil.howitzer'+side]:-SLIDE*cos(RISE)}}},
-      // Planted behind the heels while it stands, folded up as soon as it moves.
-      ['spade.'+side]:{parent:'knee.'+side,at:[s*2.62,1.68,-1.06],turn:{x:{move:.6,boost:.6,fly:.6}}},
-      ['skirt.'+side]:{parent:'waist',at:[s*1.12,5.6,.86],follow:{joint:'hip.'+side,by:.6}}
+      ['skirt.'+side]:{parent:'waist',at:[s*1.12,5.6,.86],follow:{joint:'hip.'+side,by:.6}},
+      ...trailJoints(side,s,frame.ankle)
     })),
     magazine:{parent:'chest',at:[0,7.86,-2.16],turn:{z:{'recoil.howitzerL':PI/4,'recoil.howitzerR':PI/4}}},
     mortars:{parent:'elbow.L',at:box,aim:{mount:'mortars',pitch:[-1.7,.5],yaw:[-.3,.3],rate:2.4}},
@@ -56,8 +59,8 @@ export default biped({
     ...both((side,s)=>({
       ['cradle.'+side]:{joint:'gun.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:cradle,hit:[{box:[[0,0,-.2],[1.1,1.7,2.8]]}]},
       ['tube.'+side]:{joint:'tube.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:tube,hit:[{capsule:[[0,0,1.2],[0,0,6.2]],r:.42}]},
-      ['spade.'+side]:{joint:'spade.'+side,turn:[.53,s*.1,0],draw:spade,hit:[{box:[[0,-.9,-.1],[1.5,1.7,.4]]}]},
-      ['skirt.'+side]:{joint:'skirt.'+side,turn:[-.5,.24,.06],mirror:s<0,draw:skirt}
+      ['skirt.'+side]:{joint:'skirt.'+side,turn:[-.5,.24,.06],mirror:s<0,draw:skirt},
+      ...trailParts(side,s)
     })),
     magazine:{joint:'magazine',draw:magazine},
     mortars:{joint:'mortars',turn:[-1.75,0,0],draw:mortars,hit:[{box:[[0,-.1,0],[1.05,2.3,1.3]]}]},
@@ -68,10 +71,11 @@ export default biped({
     mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
-  zones:{core:{hp:480,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true}}))},
+  zones:{core:{hp:480,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
   chassis:{walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
+  signals:{brace:(s,d)=>d.cues.brace??0,bite:(s,d)=>d.cues.bite??0},
   shots:{
     main:[34,10,13.9,[0,6.2,.4],12.6],
     front:[0,5,14.3,[0,6.5,0],12.4],
