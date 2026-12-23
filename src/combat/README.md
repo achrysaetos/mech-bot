@@ -119,6 +119,7 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 | `overheat`, `cooled` | `who` |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
+| `motion` | `who, mark, leg, speed, clip`: a moment of a movement, for sound, dust and the camera. `mark` names it, see [ANIMATION.md](../mech/ANIMATION.md). The rest only where it fits |
 | `recoil` | `who, weapon, impulse, share, thrown, at`: a gun kicked its mech. `share` is the kick over what the mech can take right now, and `thrown` the metres it was thrown back, or 0 |
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
 | `bite` | `who, id, at`: a spade of leg `id` went into the floor |
