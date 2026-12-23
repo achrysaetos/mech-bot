@@ -74,7 +74,7 @@ export function limp(drive){
       const more=(k['knee.'+s]??0)-(now.seen?.[s]??Infinity)
       if(more>0)sag[s].kick(5*min(.35,more)*size)
       for(const n of ['knee','hip','ankle'])l[n]=ease(l[n],k[n+'.'+s]??0,dt)
-      now.sore[s]=ease(now.sore[s],lame[s],dt);l.bad=min(1,now.sore[s]*way.spare);l.drag=min(1,way.drag*max(.75*l.knee,.8*l.ankle,.35*l.hip)+.25*l.knee*l.ankle)
+      now.sore[s]=ease(now.sore[s],lame[s],dt);l.bad=min(1,now.sore[s]*way.spare);l.drag=min(1,way.drag*max(.75*l.knee,l.ankle,.35*l.hip)+.25*l.knee*l.ankle)
     }
     now.seen={L:k['knee.L']??0,R:k['knee.R']??0}
     for(const n of ['gyro','reactor','optics'])now[n]=ease(now[n],k[n]??0,dt)
@@ -199,7 +199,7 @@ export function limp(drive){
       const {gone}=drive.stand,arm=(gone.has('armR')?1:0)-(gone.has('armL')?1:0)
       if(arm){rig.turn('chest',0,0,-.07*arm);rig.turn('neck',0,0,.05*arm)}
       // Only this deep does anything but the feet come near the floor.
-      const deep=sum+wade.at+.22*spent-.08
+      const deep=sum+wade.at+.22*spent+.5*max(0,out)+.12*re+.7*abs(now.jet)-.08
       if(deep>0)rig.floor(.12*size*min(1,2*deep))
     }
   })

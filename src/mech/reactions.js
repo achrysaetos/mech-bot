@@ -6,7 +6,7 @@ import {Drive, turned, wrap} from './drive.js'
 import {Figure, blank} from './figure.js'
 import {Reel} from './reel.js'
 import {Fall} from './fall.js'
-import {getUp} from './rise.js'
+import {getUp, measure} from './rise.js'
 import {stagger, drop} from './stumble.js'
 import {poiseOf} from './poise.js'
 import {weak} from './limp.js'
@@ -116,8 +116,12 @@ export class Reactions{
     if(down&&(!grounded||ask.flat))return this.tumble({...ask,style:ask.style??(grounded?'slam':'thrown')})
     if(!grounded)return
     drive.push.set(0,0,0);drive.vel.set(0,0,0);drive.stand.fall()
-    if(down)this.play('knee',drop(this.figure,this.pose0(),this.stand,{...common,...poise.knee,...lame&&{down:lame},...typeof ask.down==='string'&&{down:ask.down}}),{slip})
-    else this.play('stagger',stagger(this.figure,this.pose0(),this.stand,{...common,...poise.stagger,lame}),{slip,push:[x,0,z],power})
+    // Two bad knees do not straighten for a stumble: it goes from as low as the mech is and ends there.
+    measure(this.figure,this.stand)
+    const now=this.pose0(),{hips}=this.stand,stand={...this.stand,hips:{...hips,at:hips.at.clone()}}
+    stand.hips.at.y-=max(0,hips.at.y-now.hips.at.y)*min(1,1.4*drive.ails.both)
+    if(down)this.play('knee',drop(this.figure,now,stand,{...common,...poise.knee,...lame&&{down:lame},...typeof ask.down==='string'&&{down:ask.down}}),{slip})
+    else this.play('stagger',stagger(this.figure,now,stand,{...common,...poise.stagger,lame}),{slip,push:[x,0,z],power})
   }
   play(kind,motion,{next=null,slip=null,rest=false,push=null,power=1}={}){
     const {drive}=this
@@ -273,7 +277,8 @@ export class Reactions{
       rig.hold('waist',coil,w);for(const s of SIDES)rig.hang(s,w)
       if(act.kind!=='stagger'){rig.unaim(LOWER,w);rig.unaim(UPPER,upper);rig.bare(w)}
       // A stumble tears the hands away from a gun or a knee, but not in one tick.
-      else if(act.t<LET_GO)ARMS.forEach((n,i)=>rig.hold(n,act.arms[i],w*(1-smooth(act.t/LET_GO))))
+      // The pose it broke off has their swing in it already.
+      else if(act.t<LET_GO){const left=w*(1-smooth(act.t/LET_GO));rig.bare(left);ARMS.forEach((n,i)=>rig.hold(n,act.arms[i],left))}
     }
     if(act?.kind==='stagger')this.balance(rig,act,w)
     if(!(act?.kind==='fall'))reel.pose(rig,1-w)
