@@ -60,7 +60,6 @@ export const balance=battle=>{
       return amount
     },
     after(dt){
-      for(const e of battle.events)if(e.type==='zone'||e.type==='down')battle.fighters[e.who].drive.hear(e)
       for(const f of battle.fighters){
         const {drive,balance:b}=f,{reactions}=drive
         if(!reactions)continue
