@@ -124,6 +124,7 @@ export class Match{
     const {battle,ground}=this,stage=ground.stages?.[this.round-1]
     battle.fighters.forEach(battle.settle)
     battle.racks.forEach(battle.lift)
+    battle.fighters.forEach(battle.rehang)
     battle.clear();battle.clouds.length=0
     if(stage)battle.restage(stage.solids)
     for(const f of battle.fighters){

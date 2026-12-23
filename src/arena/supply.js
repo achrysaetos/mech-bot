@@ -3,12 +3,16 @@
 // Late in the match a single siege tube comes down, in the middle once the last round has cleared it.
 import {crane} from '../arsenal/index.js'
 import {around} from './grounds.js'
+import {clearance} from './paths.js'
 
 // Seconds of fighting before the siren sounds. The gun can be taken ten seconds later. With rounds the
 // clock starts again in each one, and the tube comes in the third.
 export const WAVES={guns:[5,48],prize:70,last:8}
 // What a mech's own crew would ask for: what its own guns cannot do.
 export const WISH={kestrel:'cutter',thunderhead:'breach',longreach:'breach',stiletto:'cutter',broadside:'cutter'}
+// A crane gun is soon empty. The crew then sets the mech's own gun down again within a few steps, unless it
+// already lies within `near` metres. A mech that runs off has to come back for it, up to `lost` metres.
+export const RETURN={siren:2,near:18,lost:45,steps:[11,15,20],room:6}
 const PRIZE='siege',TAU=Math.PI*2
 export const wishOf=({call,mech})=>crane[call]?call:WISH[mech.id]??'breach'
 
@@ -26,9 +30,29 @@ export function supply(match){
   const wishes=entries.map(wishOf),flip=match.seed&1
   let round=null,done=new Set(),start=0
   const once=(key,due,act)=>{if(due&&!done.has(key)){done.add(key);act()}}
+  const sent=new Map(),apart=([x,z],p)=>Math.hypot(x-p.x,z-p.z)
+  // A clear place a few steps away, as far from the enemy as it gets.
+  const beside=f=>{
+    const {pos}=f.drive,foes=battle.fighters.filter(e=>e.alive&&e.team!==f.team),others=battle.fighters.filter(e=>e!==f&&e.alive)
+    for(const r of RETURN.steps){
+      const spots=Array.from({length:16},(_,i)=>around(i*TAU/16,r)).map(([x,z])=>[pos.x+x,pos.z+z]).filter(([x,z])=>Math.hypot(x,z)<match.ring-RETURN.room-2
+        &&battle.solids.every(s=>clearance(s,x,z)>RETURN.room)&&others.every(e=>apart([x,z],e.drive.pos)>9)&&battle.racks.every(k=>Math.hypot(k.at[0]-x,k.at[1]-z)>9))
+      const far=at=>Math.min(...foes.map(e=>apart(at,e.drive.pos)))
+      if(spots.length)return spots.reduce((a,b)=>far(b)>far(a)?b:a)
+    }
+  }
+  const fetch=f=>{
+    const {home}=f.hand,old=battle.racks.find(r=>r.phase==='ready'&&r.taker===null&&!r.bare&&r.gun?.id===home)
+    if(old?apart(old.at,f.drive.pos)<(old===sent.get(f.id)?RETURN.lost:RETURN.near):!battle.store.some(g=>g.id===home))return
+    const at=beside(f)
+    if(!at)return
+    if(old)battle.lift(old)
+    sent.set(f.id,battle.drop(home,{at,yaw:f.drive.yaw,siren:RETURN.siren,own:battle.recall(home)}))
+  }
   return {
     // Once a tick while the fight runs.
     step(){
+      for(const f of battle.fighters)if(f.alive&&f.hand&&!f.swap&&!f.zones[f.mech.hand.zone].lost&&(!f.hand.gun||f.hand.gun.shots===0))fetch(f)
       const clock=match.fought??battle.time-match.rules.countdown,now=match.rounds>1?match.round:null
       if(now!==round){round=now;done=new Set();start=clock}
       const t=clock-start,last=now===3

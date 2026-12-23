@@ -55,6 +55,22 @@ const tests={
       assert.ok(off<.6,m.id+' at '+at+': '+off+' m off');assert.ok(turn<.12,m.id+' at '+at+': '+turn+' rad off')
     }
   },
+  'a mech that has dug in turns to the rack first, with the stance held down'(){
+    for(const at of [[6,0],[0,6.5],[1,-6]]){
+      const battle=new Battle({fighters:[{mech:thunderhead},{mech:kestrel,at:[0,60],yaw:Math.PI}]}),[f]=battle.fighters
+      for(let i=0;i<360;i++)battle.step([{brace:true},{}])
+      assert.ok(f.drive.stand.eased>.9,'dug in')
+      battle.racks.push(battle.rack({at,gun:'breach'}))
+      let off,turn
+      for(let i=0;i<1200&&f.swap?.phase!=='wake';i++){
+        battle.step([{brace:true,swap:true},{}])
+        if(f.swap?.phase!=='lock')continue
+        const {at:hand,dir}=plate(f),{dock}=f.swap
+        off=Math.hypot(...hand.toArray().map((n,i)=>n-dock.at[i]));turn=dir.angleTo(dir.clone().fromArray(dock.dir))
+      }
+      assert.ok(off<.6&&turn<.15,at+': '+off+' m and '+turn+' rad off');assert.equal(f.hand.gun.id,'breach')
+    }
+  },
   'feet stay planted while the arm is open, and boosters are off'(){
     let far=0,start=null
     fight(kestrel,thunderhead,{input:(b,i)=>i?{swap:true,forward:1,boost:true,jump:true}:{swap:true},each(b){
