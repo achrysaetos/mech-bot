@@ -29,7 +29,10 @@ export const rules=battle=>{
       for(const f of battle.fighters){
         const s=f.system(ID)
         if(!s)continue
-        const {cues}=f.drive
+        const {cues,tick}=f.drive
+        // A new round puts it down somewhere else, with the core shut.
+        if(tick<s.tick){if(s.on)stop(f,s);s.wild=0}
+        s.tick=tick
         if(s.pressed&&s.left&&!s.on&&!f.overheated&&!f.venting&&!f.drive.fallen){s.on=true;battle.emit('overdrive',{who:f.id,on:true})}
         if(s.on){
           battle.warm(f,WILD.heat*dt)
