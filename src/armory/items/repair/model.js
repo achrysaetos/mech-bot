@@ -129,6 +129,5 @@ export const model={
     upper:{joint:'upper',draw:upper,hit:[{capsule:[S,E],r:.22}]},fore:{joint:'fore',draw:fore},rod:{joint:'rod',draw:rod},hand:{joint:'hand',draw:head},
     ...Object.fromEntries(FINGERS.map((a,i)=>['finger'+i,{joint:'finger'+i,draw:finger(a)}]))
   },
-  muzzle:TIP,tip:'hand',
   finishes:{'boom/light':[0x8a7329,.2,.56],'bottle/light':[0x2c5f58,.2,.5],pale:[0xb9b3a2,.08,.6]}
 }
