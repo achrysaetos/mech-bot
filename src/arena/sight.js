@@ -251,7 +251,7 @@ export class Sight{
   // Movement as seen from the eye becomes movement as the legs understand it, and the body turns to the aim.
   steer({forward=0,side:across=0}){
     const {drive,mech:{chassis:c}}=this.f,{pos}=drive,rel=wrap(this.yaw-drive.yaw)
-    const near=hypot(this.aim.x-pos.x,this.aim.z-pos.z)<c.radius*2,to=near?this.yaw:atan2(this.aim.x-pos.x,this.aim.z-pos.z)
+    const near=hypot(this.aim.x-pos.x,this.aim.z-pos.z)<c.radius*2,at=near&&this.foe?this.foe.drive.pos:this.aim,to=near&&!this.foe?this.yaw:atan2(at.x-pos.x,at.z-pos.z)
     return {forward:forward*cos(rel)-across*sin(rel),side:forward*sin(rel)+across*cos(rel),steer:clamp(wrap(to-drive.yaw)*3.4/c.turn,-1,1)}
   }
 }

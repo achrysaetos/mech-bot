@@ -72,7 +72,7 @@ export default {
     light:[0x675d47,.22,.6],armor:[0x423a2e,.28,.58],ivory:[0xa89e85,.1,.62],mid:[0x55514a,.5,.46],frame:[0x3f3d3c,.62,.42],graphite:[0x35342f,.5,.46],dark:[0x292724,.53,.44],
     brass:[0xa87f3c,.82,.33],scorched:[0x2b2533,.8,.36],bore:[0x040405,.1,.95]
   },
-  weapon:{kind:'shell',damage:9,cooldown:.9,burst:4,gap:.11,speed:200,range:110,heat:10,spread:.008,kick:.12},
+  weapon:{kind:'shell',damage:7,cooldown:.9,burst:4,gap:.11,speed:200,range:110,heat:10,spread:.008,kick:.12},
   muzzle:[SPREAD,-SPREAD].map(y=>[X,y,TIP]),
   tip:'barrels',
   joints:{barrels:{at:[X,0,REAR],move:{z:{recoil:-.3}}}},

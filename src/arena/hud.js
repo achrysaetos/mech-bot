@@ -290,7 +290,12 @@ export function hud({mechs,stills,actions}){
     if(stale||width!==innerWidth||height!==innerHeight)measure()
     clock(now)
     dash.update(dt,{hands,watch:id})
-    if(match.mode!=='duel')standings(now)
+    if(match.mode!=='duel'){
+      standings(now)
+      // The crosshair can follow an enemy under the list.
+      const {sight}=hands
+      flag(table,'under',hands.mode!=='touch'&&!!sight&&!!panels[0]&&meets(panels[0],sight.x-30,sight.y-30,sight.x+30,sight.y+30))
+    }
     flag(root,'playing',!!hands.sight);put(rest.lastChild.firstChild,VIEW[hands.view]);flag(root,'touch',hands.mode==='touch')
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     label(camera,now)

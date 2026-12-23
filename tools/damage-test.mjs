@@ -1,5 +1,6 @@
 // Battle damage without a browser: whole fights with real bodies, repairs and saved damage.
-//   node tools/damage-test.mjs [seed] [a,b]
+//   node tools/damage-test.mjs [seed] [a,b] [luck]
+// `luck` stands for all that the pictures leave to chance. A run prints its own, so that it can be repeated.
 import assert from 'node:assert/strict'
 import {Group, Vector3} from 'three'
 import './assets.mjs'
@@ -8,9 +9,15 @@ import {MechView} from '../src/mech/view.js'
 import {reach} from '../src/damage/survey.js'
 import {loadMech} from './mechs.mjs'
 
+const [seed='5',pair='kestrel,thunderhead',luck=Math.floor(Math.random()*1e9)]=process.argv.slice(2),clock=performance.now.bind(performance)
+console.log('luck',luck)
+// The same dice, and a clock that moves by itself: the cutting of metal stops when its time is up.
+let dice=0,now=0
+Math.random=()=>{dice=dice+0x6d2b79f5|0;let t=Math.imul(dice^dice>>>15,1|dice);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+performance.now=()=>now+=.7
 const {Body}=await import('../src/arena/wreck.js'),{Gas,FLAME,PUFF}=await import('../src/arena/gas.js')
 
-const [seed='5',pair='kestrel,thunderhead']=process.argv.slice(2),mechs=await Promise.all(pair.split(',').map(loadMech))
+const mechs=await Promise.all(pair.split(',').map(loadMech))
 const same=(a,b,what)=>{for(let i=0;i<b.length;i++)if(a[i]!==b[i])assert.fail(what+' differs at '+i+': '+a[i]+' instead of '+b[i])}
 function stage(match){
   const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},shimmer:{heat(...at){bursts.haze=(bursts.haze||0)+1;assert(at.every(Number.isFinite),'heat haze at no place')}},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')}}
@@ -46,8 +53,9 @@ const whole=body=>{
   assert.equal(body.view.loose.size,0);assert.equal(body.pieces.length,0)
 }
 
+dice=+luck;now=0
 const match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.7}})),seed:+seed}),{bursts,fires,lamps,bodies}=stage(match)
-const cost={event:[],update:[]},time=(list,f,what)=>{const t=performance.now();f();const ms=performance.now()-t;list.push([ms,what])}
+const cost={event:[],update:[]},time=(list,f,what)=>{const t=clock();f();const ms=clock()-t;list.push([ms,what])}
 let ticks=0,hits=0,real=0,over=0
 while(over<120*8&&ticks++<120*400){
   for(const e of match.step()){

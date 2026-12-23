@@ -97,6 +97,8 @@ export class Rig{
     if(left===1)return
     for(const name of [].concat(what))for(const n of this.groups[name]||[name]){
       const s=this.find(n)
+      // Whoever has the whole body looks after the floor.
+      if(!left&&n===this.drive.mech.root)this.grounded=false
       s.keep*=left;s.x*=left;s.y*=left;s.z*=left
       if(s.turned)s.over.slerp(NONE,1-left)
       if(s.kicked)s.kick.slerp(NONE,1-left)

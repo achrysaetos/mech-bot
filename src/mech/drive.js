@@ -72,7 +72,7 @@ export class Drive{
   }
   reset({at=[0,0],yaw=0}={}){
     const {mech}=this
-    Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,tread:0,yaw,angular:0,move:0,marks:[],lame:{L:0,R:0},staggered:0,fallen:0,
+    Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,carve:0,tread:0,yaw,angular:0,move:0,marks:[],lame:{L:0,R:0},staggered:0,fallen:0,
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
       forward:0,strafe:0,slide:0,rise:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
@@ -87,7 +87,7 @@ export class Drive{
   set deck(height){this.pos.y=height}
   // Move it at a cut in the picture. Its clocks run on, and nothing swings or steps because of the jump.
   place({at,yaw=this.yaw,altitude=0,vy=0,deck=this.deck}){
-    this.pos.set(at[0],deck,at.at(-1));this.yaw=yaw;Object.assign(this,{altitude,vy,angular:0,impact:0,tread:0,surge:0,slew:0})
+    this.pos.set(at[0],deck,at.at(-1));this.yaw=yaw;Object.assign(this,{altitude,vy,angular:0,impact:0,tread:0,surge:0,slew:0,prelaunch:0,load:0})
     for(const v of [this.vel,this.push,this.want])v.set(0,0,0)
     this.walker?.reset()
     for(const l of this.layers)l.settle?.()
@@ -134,6 +134,8 @@ export class Drive{
       const most=(input.boost?boostThrust:this.vel.length()>1.15*c.walk?brake:thrust)*grip
       this.vel.add(v.sub(this.vel).multiplyScalar(1-Math.exp(-dt*(input.boost?c.boostAccel:c.accel)*grip)).clampLength(0,most*dt))
     }
+    // How far the body leans into the curve. It takes a moment, however fast the curve begins.
+    this.carve=damp(this.carve,this.steering,9,dt)
     this.pos.addScaledVector(this.vel,dt).addScaledVector(this.push,dt)
     this.push.multiplyScalar(Math.exp(-dt*this.skid))
     const out=Math.hypot(this.pos.x,this.pos.z)
@@ -182,14 +184,16 @@ export class Drive{
   // Turn the aimed joints until their mounts point at a world position, or home without one.
   servo(target,dt){servo(this,target,dt)}
   signals(){
-    const {phase,move,fly,boost,forward:fw,impact,altitude,mech,stand,tread}=this
+    const {phase,move,fly,forward:fw,impact,altitude,mech,stand,tread}=this
+    // The thrusters come on and go off at once. The body needs a moment to follow.
+    const boost=smoothstep(this.boost,0,1)
     const swing=Math.cos(phase)*move,pace=swing*fw
     const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),rise:fly*this.rise,apex:fly*(1-Math.abs(this.rise)),veer:boost*this.strafe,slide:this.slide,lift:altitude+boost*mech.chassis.hover,
       forward:fw,strafe:this.strafe,steer:this.angular,bank:this.angular*fw,surge:this.surge,slew:this.slew,
-      stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
+      stride:move*fw,thrust:boost*fw,haul:boost*this.surge,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),
       jet:this.jet,aiming:this.aiming,down:this.down,brace:stand.eased,bite:stand.bite,kickX:stand.kick.x,kickZ:stand.kick.z,
-      tread:4*tread*(1-tread),carve:this.steering,drift:clamp(turned(arm.copy(this.vel),-this.yaw).x/mech.chassis.walk,-1,1),vent:this.vent,heat:this.heat,...this.cues}
+      tread:4*tread*(1-tread),carve:this.carve,drift:clamp(turned(arm.copy(this.vel),-this.yaw).x/mech.chassis.walk,-1,1),vent:this.vent,heat:this.heat,...this.cues}
     for(const [name,read] of Object.entries(mech.signals))s[name]=read(s,this)
     return s
   }
@@ -235,8 +239,9 @@ export class Drive{
     rig.write(this.layers,s)
     this.settle(s)
     if(rig.grounded){
-      // Lift the whole body out of the floor, which bends the legs less.
-      const sunk=rig.sunk
+      // Lift the whole body out of the floor, which bends the legs less. The steel reaches up to 2 mm past the
+      // points that stand for it.
+      const sunk=rig.sunk+.002
       if(sunk>.001){this.heave(sunk);this.settle(s)}
     }
     if(rig.knee.part){

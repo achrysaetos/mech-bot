@@ -1,12 +1,13 @@
-// node tools/haze.mjs [--fight=broadside,stiletto] [--seed=4] [--round=1] [--seconds=50] [--shots=12,20] [--name=now]
+// node tools/haze.mjs [--fight=broadside,stiletto] [--seed=4] [--round=1] [--seconds=50] [--shots=12,20] [--name=now] [--drop=10]
 // How much of the picture smoke and bent air take from a player. A computer pilot fights from the first seat, and
 // the real raised camera looks on. Pictures at --shots go to checks/haze-<name>-<second>.png.
+// With --drop the enemy drops its smoke at that second, which has to hide it.
 import {mkdirSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
 
 const flag=(name,or)=>{const a=process.argv.find(a=>a.split('=')[0]==='--'+name);return a?a.split('=')[1]??true:or}
 const ids=flag('fight','broadside,stiletto').split(','),shots=String(flag('shots','')).split(',').filter(Boolean).map(Number),name=flag('name','now')
-const setup={ids,seed:+flag('seed',4),round:+flag('round',1)},seconds=+flag('seconds',50),browser=await launch()
+const setup={ids,seed:+flag('seed',4),round:+flag('round',1),drop:+flag('drop',-1)},seconds=+flag('seconds',50),browser=await launch()
 mkdirSync('checks',{recursive:true})
 try{
   const page=await browser.newPage({viewport:{width:shots.length?1600:640,height:shots.length?900:360}})
@@ -14,7 +15,7 @@ try{
   await page.goto(pageURL('?verify#arena'))
   await page.waitForFunction(()=>window.arena?.match,null,{timeout:120000})
   await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
-  await page.evaluate(async({ids,seed,round})=>{
+  await page.evaluate(async({ids,seed,round,drop})=>{
     await scansReady();arena.suspend(true)
     await arena.start({seed,entries:ids.map((id,i)=>({id,pilot:i?{skill:.9}:'player'}))});arena.suspend(true);arena.place.show(round)
     const {hands,eye,match}=arena,{battle}=match,[me,foe]=battle.fighters,{input}=hands,{camera}=eye,{fx}=arena.cast[0].body,{gas,shimmer}=fx
@@ -34,8 +35,10 @@ try{
       sight.carry?.(foe.centre)
       return me.alive?pilot.step():{}
     }
+    const other=match.pilots[1],{step}=other
+    other.step=()=>({...step.call(other),...drop>0&&{smoke:Math.abs(now-drop)<.2}})
     const W=32,H=18,to=new V(),bend=new V(),log={foe:[],me:[],smoke:[],bent:[],worst:[],hole:[],clouds:[],waves:[]},blame={}
-    const spans=[];window.log=log;window.blame=blame;window.spans=spans
+    const spans=[];let now=0;window.log=log;window.blame=blame;window.spans=spans
     const look=()=>{
       camera.updateMatrixWorld();gas.draw(camera)
       const p=camera.position,e=camera.matrixWorld.elements,tv=Math.tan(camera.fov*Math.PI/360)
@@ -68,7 +71,6 @@ try{
       }
       log.smoke.push(lost/W/H);log.hole.push(holes/W/H);log.bent.push(bent/W/H);log.worst.push(worst)
     }
-    let now=0
     window.go=s=>{for(let i=0;i<Math.round(s*30);i++){arena.advance(1/30);now+=1/30;if(match.phase==='fight'&&i%4===0)look()}}
     document.head.insertAdjacentHTML('beforeend','<style>header,footer{display:none!important}</style>')
   },setup)

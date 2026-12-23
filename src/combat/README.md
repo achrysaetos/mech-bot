@@ -8,6 +8,7 @@ import {Battle} from './battle.js'
 const battle=new Battle({
   seed:7,
   toughness:2,                                                  // multiplies all health. 1 by default
+  parts:1.5,                                                    // the same for all but the core. As `toughness` by default
   arena:{radius:116,solids:[{at:[12,0],size:[6,9,6],yaw:.3},{at:[-20,8],r:2,height:14}]},
   fighters:[{mech:kestrel,team:0,at:[0,-30],yaw:0},{mech:other,team:1,at:[0,30],yaw:Math.PI}]
 })
@@ -207,6 +208,7 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
 - `f.hand.own` is the gun that belongs to this mech, wherever it is. Two mechs of one kind each have theirs. `broken` is true once it is in pieces.
 - `battle.rearm(f)` gives a mech a new gun of its own, whole.
+- `battle.reload(f)` fills the gun in its hand, if that one has counted shots.
 - `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
 A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.

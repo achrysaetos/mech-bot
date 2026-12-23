@@ -28,7 +28,7 @@ void peepAt(vec3 at){
     float d=length(to),u=dot(p,to)/d,open=peepFoe.w*mix(.45,1.,clamp(u/d,0.,1.));
     if(u<d-2.5)gone=max(gone,1.-smoothstep(open*.8,open*1.15,length(p-to*(u/d))));
   }
-  if(peepCut>0.&&at.y>PEEP_LOW){
+  if(peepCut>0.&&at.y>PEEP_LOW&&(length(at.xz)<122.||max(at.z,abs(at.x))>.98*length(at.xz))){
     float to=length(way.xz),ahead=dot(p.xz,way.xz)/to;
     gone=max(gone,peepCut*smoothstep(PEEP_LOW,PEEP_LOW+1.5,at.y)*smoothstep(3.,6.,to-ahead));
   }

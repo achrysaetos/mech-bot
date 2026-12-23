@@ -17,7 +17,7 @@
     return out+s.slice(i)
   }
   const none=[]
-  const noKick=[['#ifdef LIT_KICK','#ifdef NEVER']],noPool=[[/if\(i>=poolCount\)break;/g,'break;']],noFloods=[[/if\(i>=floodCount\)break;/g,'break;']]
+  const noKick=[['#ifdef LIT_KICK','#ifdef NEVER']],noPool=[[/if\(i>=poolCount\)break;/g,'break;']],noFloods=[['if(floodCount>0)fourFloods(','if(false)fourFloods('],[/if\(i>=floodCount\)break;/g,'break;']]
   const noWorn=[[/\n\s*worn\(diffuseColor[^;]+;/,'']],noScars=[[/\n\s*scars\(diffuseColor[^;]+;/,'']],noTilt=[[/normal=normalize\(normal\+tilted\([^;]+;/g,'']]
   const tries={
     'flat colour':[['void main() {','void main() {\nif(floodCount>=0){gl_FragColor=vec4(.2,.2,.2,1.);return;}']],

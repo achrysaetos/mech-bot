@@ -9,19 +9,20 @@ import {HEAD, MASTS, AIM} from './cranes.js'
 const toward=(bearing,high)=>[Math.sin(bearing*D)*Math.cos(high*D),Math.sin(high*D),Math.cos(bearing*D)*Math.cos(high*D)]
 // key: the light that casts shadows. `floods` is how bright each mast burns that lights the floor.
 export const MOODS=[
-  {name:'dusk',key:{dir:toward(184,16.6),color:[1,.66,.39],power:4.2,size:.0095},
-    sky:{zenith:[.062,.11,.2],horizon:[.36,.31,.27],ground:[.05,.045,.04],power:1,clouds:.62},
-    haze:{color:[.068,.07,.077],density:.0022,floor:26,sun:.16,high:.00018},exposure:.95,adapt:.3,floods:0,tone:[1,.93,.82],
+  // From the raised camera the floor fills the picture, so all colour comes from the warm sun against a blue sky.
+  {name:'dusk',key:{dir:toward(184,16.6),color:[1,.72,.46],power:6.6,size:.0095},
+    sky:{zenith:[.042,.11,.27],horizon:[.25,.28,.33],ground:[.05,.05,.055],power:1,clouds:.62},
+    haze:{color:[.05,.063,.085],density:.0017,floor:26,sun:.13,high:.00018},exposure:.95,adapt:.3,floods:0,tone:[1,.93,.82],
     weather:{wet:.42,rain:0,wind:[2.5,4.5],gust:.35,heat:0},spill:[.02,.02,.02],phones:.03,
-    kick:{color:[.62,.78,1],power:.5},grade:{contrast:1.2,saturation:1.16,warm:[1.03,1,.95],cool:[.93,.99,1.09]}},
+    kick:{color:[.62,.78,1],power:.5},grade:{contrast:1.26,saturation:1.26,warm:[1.04,1,.94],cool:[.86,.98,1.16]}},
   {name:'storm',key:{dir:toward(203,52),color:[.7,.86,1],power:.55,size:.09},
     sky:{zenith:[.035,.05,.066],horizon:[.1,.135,.16],ground:[.012,.016,.019],power:1,clouds:.97},
-    haze:{color:[.03,.042,.052],density:.0042,floor:46,sun:.2,high:.0006},exposure:1.05,adapt:.22,floods:7600,tone:[.82,.93,1],
+    haze:{color:[.03,.042,.052],density:.0042,floor:46,sun:.2,high:.0006},exposure:1.05,adapt:.22,floods:7600,search:2300,tone:[.82,.93,1],
     weather:{wet:1,rain:1,wind:[7,11],gust:.6,heat:0},spill:[.01,.013,.016],phones:.08,
     kick:{color:[.6,.82,1],power:1.3},grade:{contrast:1.22,saturation:1.3,warm:[1,1.01,1],cool:[.84,1,1.15]}},
   {name:'night',key:{dir:toward(32,30),color:[.75,.87,1],power:.5,size:.02},
     sky:{zenith:[.004,.0065,.012],horizon:[.03,.024,.024],ground:[.009,.008,.008],power:1,clouds:.6},
-    haze:{color:[.007,.0068,.008],density:.004,floor:38,sun:.1,high:.0004},exposure:1.25,adapt:.18,floods:11000,tone:[.84,.93,1],
+    haze:{color:[.007,.0068,.008],density:.004,floor:38,sun:.1,high:.0004},exposure:1.25,adapt:.18,floods:11000,search:2800,tone:[.84,.93,1],
     weather:{wet:.7,rain:0,wind:[1.5,3],gust:.3,heat:1},spill:[.006,.008,.011],phones:.16,
     kick:{color:[.62,.8,1],power:1.1},grade:{contrast:1.22,saturation:1.24,warm:[1.04,1,.94],cool:[.84,.97,1.2]}}
 ]
@@ -47,6 +48,8 @@ export function sky({root,far,software}){
     lerp(light.kick.color,from.kick.color,to.kick.color,k);lerp(light.kick,from.kick,to.kick,k)
     lerp(light.grade,from.grade,to.grade,k);lerp(light.grade.warm,from.grade.warm,to.grade.warm,k);lerp(light.grade.cool,from.grade.cool,to.grade.cool,k)
     light.exposure=mix(from.exposure,to.exposure,k);light.adapt=mix(from.adapt,to.adapt,k);lerp(mood.spill,from.spill,to.spill,k);mood.phones=mix(from.phones,to.phones,k)
+    // The mechs switch theirs on once the masts burn.
+    light.search=(from.search??0)*(from===to?1:clamp(1-t*4))+(from===to?0:(to.search??0)*(t>.8?1:0))
     // Lamps of this size do not fade. They strike one after the other and flicker until they are hot.
     mood.floods=0
     // A lamp that is off costs nothing: only the lit ones are in the list.
