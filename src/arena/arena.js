@@ -63,7 +63,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     await announce(root,'Raising the arena')
     place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
     await fx.load(r);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv))
-    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline}))
+    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
     prepare()
   })()
   // setup: {entries:[{id, team?, pilot?}], seed?}. pilot is 'player' or Autopilot options.
@@ -91,7 +91,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     steady.reset(match)
     for(const l of extras)l.reset?.(match,cast)
     if(running)enter()
-    for(const c of old){c.view.dispose();c.wake.dispose()}
+    for(const c of old){c.body.dispose();c.view.dispose();c.wake.dispose()}
   }
   // Its light is a copy, so that the first real picture finds a new light and starts afresh.
   function prepare(){
@@ -115,7 +115,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
       for(const e of match.step(match.player<0?undefined:hands.input(match))){
-        for(const c of cast)c.body.event(e)
+        for(const c of cast)c.body.event(e,match)
         fx.event(e,match);eye.event(e,match);panel.event(e,match);front.event(e)
         steady.event(e)
         for(const l of extras)l.event?.(e,match)

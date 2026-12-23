@@ -1,6 +1,6 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {Drive} from '../mech/drive.js'
-import {fit, rearm, refit} from './support.js'
+import {fit, rearm} from './support.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
 export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false,
@@ -30,7 +30,7 @@ export class Fighter{
   // The system that it could carry and left behind.
   get spare(){return this.mech.support?.fits.find(id=>!this.system(id))??null}
   rearm(){rearm(this)}
-  refit(from,to){refit(this,from,to)}
+  refit(from,to){fit(this,this.support.map(s=>s.id===from?to:s))}
   // Remaining health of the weakest vital zone, from 1 to 0.
   get health(){
     return this.alive?Math.min(...Object.values(this.zones).filter(z=>z.vital).map(z=>z.hp/z.max)):0
@@ -97,7 +97,7 @@ export class Fighter{
     this.stamp=drive.tick
     const heading=new Quaternion().setFromAxisAngle(UP,drive.yaw)
     this.cache=mech.hit.filter(({zone})=>this.zones[zone]&&!this.away.has(zone)&&!this.stowed.has(zone)&&!(this.zones[zone].lost&&mech.zones[zone].sheds)).map(v=>v.shape==='box'
-      ?{shape:'box',zone:v.zone,at:drive.locate(v.joint,v.at),half:v.half,turn:heading.clone().multiply(drive.joints[v.joint].q).multiply(new Quaternion(...v.turn))}
+      ?{shape:'box',zone:v.zone,over:mech.zones[v.zone].over,at:drive.locate(v.joint,v.at),half:v.half,turn:heading.clone().multiply(drive.joints[v.joint].q).multiply(new Quaternion(...v.turn))}
       :{shape:'capsule',zone:v.zone,a:drive.locate(v.joint,v.a),b:drive.locate(v.joint,v.b),r:v.r})
     const {middle}=this
     this.reach=Math.max(1,...this.cache.map(v=>v.shape==='box'?middle.distanceTo(v.at)+Math.hypot(...v.half):Math.max(middle.distanceTo(v.a),middle.distanceTo(v.b))+v.r))

@@ -2,6 +2,7 @@
 // Their charges last until the crew re-arms them. Interface reference: src/combat/README.md
 import {Vector3, MathUtils} from 'three'
 import {turned, wrap} from '../mech/drive.js'
+import {cast} from './shapes.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,TAU=Math.PI*2
 export const SYSTEMS={
@@ -14,7 +15,8 @@ const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
 const BIG=30,LEAK=.15              // damage that sets off a brick (half is enough for one heavy round), and the share that goes on into the hull
 const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
-const SLEW=14,SERVO=30,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
+const SLEW=14,SERVO=44,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
+const LATE=.07,LAST=.03            // seconds it needs to settle on a new threat, and before a shot passes to hit it at all
 const THIN=.25                     // seconds of its life that a cloud loses for each metre of an explosion inside it
 
 const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
@@ -31,7 +33,7 @@ const catchable=s=>!s.armoured&&['missile','shell'].includes(s.kind)&&!s.throws&
 // One carried system. The zones of the fighter say whether it is still there.
 class System{
   constructor(f,id,{left,on=true}={}){
-    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:SYSTEMS[id].full,clock:0,speed:{},jolt:0,bend:0})
+    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:SYSTEMS[id].full,clock:0,speed:{},goal:{},jolt:0,bend:0})
     Object.defineProperty(this,'f',{value:f})
     this.rounds=left??this.full
     if(id==='interceptor')this.on=on
@@ -39,25 +41,18 @@ class System{
   get lost(){return !!this.zone&&this.f.zones[this.zone].lost}
   get left(){return this.zone?this.lost?0:this.rounds:bricksOf(this.f.mech).filter(n=>!this.f.zones[n].lost).length}
 }
-// Put systems on a fighter: ids, or the entries of an earlier fighter with what they had left.
+// Put systems on a fighter: ids, or the entries of an earlier fighter with what they had left. A system that
+// is on it already and is handed in again stays as it is.
 export function fit(f,list){
-  const chosen=(list||[]).map(s=>typeof s==='string'?{id:s}:{id:s.id,left:s.left,lost:s.lost,on:s.on}),{mech}=f
+  const {mech}=f,stays=(list||[]).filter(s=>s.f===f),chosen=(list||[]).filter(s=>s.f!==f).map(s=>typeof s==='string'?{id:s}:{id:s.id,left:s.left,lost:s.lost,on:s.on})
   for(const {id} of chosen)if(!mech.support?.fits.includes(id))throw Error(mech.id+' has no place for '+id)
-  for(const id of mech.support?.fits||[])for(const name of zonesOf(mech,id))delete f.zones[name]
+  for(const id of mech.support?.fits||[])if(!stays.some(s=>s.id===id))for(const name of zonesOf(mech,id))delete f.zones[name]
   for(const {id,left,lost} of chosen)zonesOf(mech,id).forEach((name,i)=>{
     f.zones[name]=f.whole(name)
     if(lost||id==='bricks'&&i>=(left??Infinity))Object.assign(f.zones[name],{hp:0,lost:true})
   })
-  f.support=chosen.map(s=>new System(f,s.id,s))
+  f.support=(list||[]).map(s=>s.f===f?s:new System(f,s.id||s,chosen.find(c=>c.id===(s.id||s))))
   f.touch()
-}
-// Take one system off and put another one on, complete. The rest of the mech stays as it is.
-export function refit(f,from,to){
-  const {mech}=f,at=f.support.findIndex(s=>s.id===from)
-  if(at<0||f.system(to)||!mech.support.fits.includes(to))throw Error(mech.id+' cannot change '+from+' for '+to)
-  for(const name of zonesOf(mech,from))delete f.zones[name]
-  for(const name of zonesOf(mech,to))f.zones[name]=f.whole(name)
-  f.support[at]=new System(f,to);f.touch()
 }
 // Full charges. A box that was shot off stays off, a brick is a charge itself.
 export function rearm(f){
@@ -100,13 +95,18 @@ function threat(s,f,from){
   const rel=s.at.clone().sub(from),v2=s.vel.lengthSq(),t=-rel.dot(s.vel)/v2
   return t>0&&rel.addScaledVector(s.vel,t).length()<WIDE+s.spec.splash*.5?t:null
 }
-// A motor that has to speed up and brake. Returns how far off it still is.
-function servo(cues,cue,s,goal,dt,fast){
-  const w=fast?SERVO:4,most=fast?SLEW:1.6,off=wrap(goal-(cues[cue]||0)),speed=s.speed[cue]||0
-  s.speed[cue]=clamp(speed+(off*w*w-speed*2*w)*dt,-most,most)
+// A motor that has to speed up and brake. While it stays on one threat it moves along with it, so it does
+// not lag behind. Returns how far off it still is.
+function servo(cues,cue,s,goal,dt,threat){
+  const w=threat?SERVO:4,most=threat?SLEW:1.6,off=wrap(goal-(cues[cue]||0)),speed=s.speed[cue]||0,last=s.goal[cue]
+  const pace=threat&&last?.id===threat.id?clamp(wrap(goal-last.at)/dt,-most,most):0
+  s.goal[cue]={id:threat?.id,at:goal}
+  s.speed[cue]=clamp(speed+(off*w*w-(speed-pace)*2*w)*dt,-most,most)
   cues[cue]=((cues[cue]||0)+s.speed[cue]*dt)%TAU
   return wrap(goal-cues[cue])
 }
+// Whether no wall stands between the turret and a shot. What a wall will stop is not worth a round.
+const open=(battle,from,at)=>{const way=at.clone().sub(from);return !battle.solids.some(s=>cast(from,way,s,0,1)<1)}
 // The launcher is knocked back by a canister and shakes itself still.
 function shake(f,s,dt){
   if(!s.jolt&&!s.bend)return
@@ -115,21 +115,25 @@ function shake(f,s,dt){
   f.drive.cues['smoke.recoil']=s.bend
 }
 function guard(battle,f,s,dt){
-  const {cues}=f.drive,mount=f.mech.mounts.interceptor,joint=f.mech.joints[mount.joint],{at:from}=f.drive.muzzle('interceptor')
+  const {cues}=f.drive,mount=f.mech.mounts.interceptor,joint=f.mech.joints[mount.joint],{at:from,dir}=f.drive.muzzle('interceptor')
   let next=null,soon=Infinity
   if(s.on&&s.left)for(const o of battle.shots){
     if(o.spent||o.back||!catchable(o.spec)||battle.fighters[o.who].team===f.team||o.at.distanceTo(from)>TRACK)continue
     const t=threat(o,f,from)
-    if(t!==null&&t<soon){soon=t;next=o}
+    // What comes in faster than the turret can turn and load is lost. It goes for the one after that.
+    if(t===null||t>=soon||t<s.clock+LAST)continue
+    const wide=dir.angleTo(o.at.clone().sub(from))
+    if((wide<ALIGNED||t>wide/SLEW+LATE)&&open(battle,from,o.at)){soon=t;next=o}
   }
   // The turret turns in the frame of whatever it stands on, and looks ahead when there is nothing to do.
   const base=f.mech.joints[joint.parent].parent,want=next?next.at.clone().sub(from).normalize():null
   if(want)turned(want,-f.drive.yaw).applyQuaternion(f.drive.joints[base].q.clone().invert())
   // It searches from side to side while it is on, and bows its head when it is off or empty.
   const live=s.on&&s.left>0,yaw=want?Math.atan2(want.x,want.z):live?.75*Math.sin(battle.time*.8+f.id*2):0,pitch=want?-Math.asin(clamp(want.y,-1,1)):live?-.12:.42
-  const off=servo(cues,'guard.yaw',s,yaw,dt,want),tip=servo(cues,'guard.pitch',s,pitch,dt,want)
+  const off=servo(cues,'guard.yaw',s,yaw,dt,next),tip=servo(cues,'guard.pitch',s,pitch,dt,next)
   cues['guard.recoil']=Math.max(0,(cues['guard.recoil']||0)-dt/.1)
-  if(!next||s.clock||Math.max(Math.abs(off),Math.abs(tip))>ALIGNED||next.at.distanceTo(from)>REACH)return
+  // Close to straight up, a wide turn is a small angle.
+  if(!next||s.clock||Math.max(Math.abs(off)*Math.cos(pitch),Math.abs(tip))>ALIGNED||next.at.distanceTo(from)>REACH)return
   next.spent=true;s.rounds--;s.clock=BEAT;cues['guard.recoil']=1
   battle.emit('intercept',{who:f.id,by:next.who,shot:next.id,from:flat(from),at:flat(next.at),left:s.left})
   battle.emit('fade',{shot:next.id,at:flat(next.at)})

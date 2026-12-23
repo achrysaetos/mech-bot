@@ -40,6 +40,15 @@ export function tower(k){
     for(const y of [22,36])g.box('lamp',[s*21.6,y,-3.4],[.5,.16,.16])
     // The hall behind, up to the roof.
     g.prism('concrete',[[s*8.2,0],[s*27.4,0],[s*27.4,52],[s*8.2,52]],'z',-36,-9.4)
+    // Buttresses, the joints of the formwork, pipes and a duct, so that the big faces read as poured concrete.
+    for(const x of [8.9,15.1,26.7])g.prism('concrete',[[-9.4,0],[-8.1,0],[-8.7,51],[-9.4,51]],'x',s*x-.55,s*x+.55)
+    for(let y=7.6;y<50;y+=7.6)g.box('dark',[s*17.8,y-.1,-9.37],[19,.16,.06],{skip:'z-'})
+    for(const x of [16.2,16.7,17.3])g.tube(x===17.3?'red':'galvan',[s*x,9,-9.1],[s*x,45,-9.1],x===17.3?.2:.13,6)
+    for(let y=12;y<46;y+=5.4)g.box('iron',[s*16.7,y,-9.2],[1.9,.22,.3],{skip:'z-'})
+    // The outer face looks at the neighbouring stand.
+    for(let i=0;i<4;i++)g.box('concrete',[s*27.7,26,-13.6-i*6.4],[.7,52,1.2],{skip:'y- '+(s>0?'x-':'x+')})
+    for(let y=7.6;y<50;y+=7.6)g.box('dark',[s*27.43,y-.1,-22.7],[.06,.16,26.4],{skip:s>0?'x-':'x+'})
+    for(let i=0;i<3;i++)for(let j=0;j<4;j++)g.box((i*3+j*5)%7===1?'warm':'glass',[s*27.45,18+i*7.6,-16.8-j*6.4],[.1,1.7,2.4],{skip:s>0?'x-':'x+'})
     for(let i=0;i<5;i++)for(let j=0;j<3;j++)g.box((i*7+j*5+(s>0?1:0))%4?'glass':'warm',[s*(17.2+j*4),14+i*7.6,-9.34],[2.6,1.7,.1],{skip:'z-'})
   }
   k.face('iron',[[-w-1.4,.01,121.8],[w+1.4,.01,121.8],[w+1.4,.01,z0+.1],[-w-1.4,.01,z0+.1]].reverse())
@@ -62,6 +71,11 @@ export function tower(k){
   for(const x of [-1,0,1])s.girder('girder',[x*15,0,-1.6],[x*15,0,-6.5],3,3,2,{chord:.3,brace:.16})
   g.box('concrete',[0,49,-9.6],[43,2,8],{bevel:.1});g.rail('galvan',[[-21,50,-5.8],[21,50,-5.8]],{every:2.4})
   g.prism('concrete',[[-27.4,46],[27.4,46],[27.4,57],[-27.4,57]],'z',-36,-12)
+  // The top: a row of vents, a parapet of steel, and lamps that wash the wall.
+  for(let i=0;i<9;i++){const x=(i-4)*5.9;g.box('iron',[x,53.6,-11.9],[4.6,3.4,.3],{skip:'z-'});for(let j=0;j<5;j++)g.box('steel',[x,52.3+j*.66,-11.72],[4.4,.12,.36],{turn:[.5,0,0],skip:'x- x+'})}
+  for(let i=0;i<10;i++)g.box('concrete',[(i-4.5)*5.9,51.5,-11.7],[.9,11,.8],{skip:'z- y-'})
+  g.box('girder',[0,57.3,-23.6],[56,.7,25.6],{bevel:.12,skip:'y-'});g.rail('galvan',[[-27.6,57.6,-11.2],[27.6,57.6,-11.2]],{every:2.6})
+  for(const x of [-22,-9,9,22]){g.box('iron',[x,50.6,-9.8],[1.2,.5,.8],{turn:[-.6,0,0]});g.box('lamp',[x,50.9,-10],[1,.08,.5],{turn:[-.6,0,0]})}
   // The tunnel: ribs, lamps along the walls, a floor with rails and a dark end.
   const long=z1-z0,mid=-(z0+z1)/2+124,t=g.at([0,0,mid])
   t.face('dark',[[-w-1,0,-long/2],[-w-1,0,long/2],[-w-1,h+.4,long/2],[-w-1,h+.4,-long/2]]);t.face('dark',[[w+1,0,long/2],[w+1,0,-long/2],[w+1,h+.4,-long/2],[w+1,h+.4,long/2]])
