@@ -3,6 +3,7 @@
 // What each mech plans is in pilots/, and what guns can do is in gunnery.js.
 import {Vector3} from 'three'
 import {TIMESTEP, wrap} from '../mech/drive.js'
+import {HEAT} from '../combat/heat.js'
 import {cast} from '../combat/shapes.js'
 import {clearance, pathsIn} from './paths.js'
 import {bearing, dodge, flat, steer} from './feet.js'
@@ -207,6 +208,8 @@ export class Autopilot{
     this.orders=this.brief(s)
     steer(this,this.orders,s)
   }
+  // How hot it thinks it is. A beginner misses part of the heat, and overheats.
+  get warmth(){return this.f.heat-30*(1-this.skill)**2}
   // What the plan asks of the feet and the hands right now.
   brief(s){return this.book.plans[this.plan.id].orders(s,this)}
 
@@ -240,7 +243,8 @@ export class Autopilot{
     this.spot.copy(base).addScaledVector(across,this.wobble[0]*far);this.spot.y=max(.4,this.spot.y+this.wobble[1]*far*.6)
 
     const {dash}=this,way=dash?dash.way:this.way,gear=dash?2:this.gear
-    const input={forward:0,side:0,steer:0,boost:gear===2,jump:this.hop,aim:this.spot.toArray(),target:mind.seen?foe.id:null}
+    const lit=f.lit||drive.boost>=.5,affords=heat=>this.warmth+heat<100
+    const input={forward:0,side:0,steer:0,boost:gear===2&&(lit||affords(HEAT.boost)),jump:this.hop&&affords(HEAT.jump),aim:this.spot.toArray(),target:mind.seen?foe.id:null}
     const turn=orders.face==='way'&&gear&&!dash?this.way:bearing(pos,this.spot)
     input.steer=clamp(wrap(turn-drive.yaw)*3.4/c.turn,-1,1)
     if(gear){const local=wrap(way-drive.yaw);input.forward=cos(local);input.side=sin(local)}
@@ -267,8 +271,7 @@ export class Autopilot{
     const thrift=w=>volley(w.spec)/max(1,w.spec.heat),best=max(0,...kit.map(thrift))
     const saved=main?max(0,...kit.map(w=>main(w,this)&&w.clock<1&&w.phase==='ready'?w.spec.heat:0)):0
     const aim={spot:this.spot,drift:this.drift,lead:this.lead,sway:this.sway+(f.spread||0),flat:far,goal:mind.seen?foe.centre:this.spot,through}
-    // A beginner also takes the shots that overheat it.
-    let heat=f.heat-30*(1-this.skill)**2
+    let heat=this.warmth
     for(const w of main?ready.sort((a,b)=>main(b,this)-main(a,this)):ready){
       // One trigger fires every gun in its slot, so it costs the heat of them all.
       const {spec}=w,group=ready.filter(o=>o.spec.slot===spec.slot),more=pull[spec.slot]?0:group.reduce((sum,o)=>sum+o.spec.heat,0)

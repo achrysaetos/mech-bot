@@ -52,6 +52,22 @@ const tests={
       assert.ok(took,id+' never took a gun');assert.ok(events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time),id+' never fired it')
     }
   },
+  'it can aim at every part of every mech'(){
+    for(const foe of Object.keys(mechs))duel('kestrel',foe,{seconds:6,ground:open,each:({battle})=>{
+      for(const v of battle.fighters[1].volumes)for(const at of v.shape==='box'?[v.at]:[v.a,v.b])assert.ok(Number.isFinite(at.x+at.y+at.z),`${foe} has no place for its ${v.zone}`)
+    }})
+  },
+  'it does not jump or light its thrusters into an overheat'(){
+    for(const way of ['jump','boost'])for(const [heat,may] of [[40,true],[95,false]]){
+      let staged=false,did=false
+      duel('kestrel','longreach',{seconds:5,ground:open,before:({pilots:[p]})=>{p.skill=1},each:({battle:{fighters:[f]},pilots:[p]})=>{
+        if(!p.foe)return
+        did||=staged&&f.input[way];staged=true
+        f.heat=heat;f.lit=false;f.drive.boost=0;p.think=()=>{};p.gear=2;p.hop=way==='jump'
+      }})
+      assert.equal(did,may,`${way} at ${heat} heat`)
+    }
+  },
   'it follows its own gun when the crane moves it'(){
     let moved=null
     const aims=[]
@@ -104,4 +120,5 @@ const tests={
     assert.ok(dashes.length>1,'it never dodges');assert.ok(Math.min(...gaps)>2.4,'it dodges everything')
   }
 }
-for(const [name,test] of Object.entries(tests)){test();console.log('ok  ',name)}
+const only=process.argv[2]
+for(const [name,test] of Object.entries(tests)){if(only&&!name.includes(only))continue;test();console.log('ok  ',name)}
