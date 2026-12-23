@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {Vector3} from 'three'
 import {defineMech} from '../src/mech/blueprint.js'
 import {Battle} from '../src/combat/battle.js'
+import {Drive} from '../src/mech/drive.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 // A 4 x 6 x 4 m block with a gun on its nose. Every rule can be tried on it alone.
-const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',height:6,build(){},
+const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',height:6,build(){},brace:o.brace,
   joints:{base:{at:[0,0,0],move:{y:{lift:1}}},...o.joints},
   parts:{hull:{joint:'base'},...o.parts},
   mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,
-  zones:{core:{hp:1000,vital:true},...o.zones},
+  support:o.support,zones:{core:{hp:1000,vital:true},...o.zones},
   hit:[{zone:'core',part:'hull',box:[[0,3,0],[4,6,4]]},...o.hit||[]],
   chassis:{radius:2,mass:1,walk:6,boost:18,full:4,strafe:1,boostStrafe:1,turn:1.4,grip:11,accel:9,boostAccel:8.4,hover:0,gravity:18,...o.chassis}})
 const shell={kind:'shell',slot:'primary',mount:'gun',damage:50,cooldown:1,speed:100,range:100}
@@ -26,6 +28,16 @@ function fight(a,b=target,{ticks=240,far=20,yaw=Math.PI,input=TRIGGER,reply={},a
   return {battle,events,of:(type,who)=>events.filter(e=>e.type===type&&(who===undefined||e.who===who))}
 }
 const wall=[{at:[0,10],size:[12,12,1]}]
+// The block with a place for each support system: smoke behind, the turret on top, four bricks across the front.
+const carrier=(carry,o={})=>block({id:'carrier',...o,
+  joints:{turret:{at:[0,6.3,0],parent:'base',turn:{y:{'guard.yaw':1}}},cells:{at:[0,6.6,0],parent:'turret',turn:{x:{'guard.pitch':1}}}},
+  parts:{smoke:{joint:'base'},turret:{joint:'turret'},cells:{joint:'cells'},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{joint:'base'}]))},
+  mounts:{interceptor:{part:'cells',at:[0,0,.4]}},
+  zones:{smoke:{hp:60,sheds:true},interceptor:{hp:70,sheds:true},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{hp:22,sheds:true}]))},
+  hit:[{zone:'smoke',part:'smoke',box:[[0,5,-2.5],[1,1,1]]},{zone:'interceptor',part:'cells',box:[[0,0,0],[1,.6,1]]},
+    ...[0,1,2,3].map(i=>({zone:'brick'+i,part:'brick'+i,box:[[i<2?-1:1,i%2?1.5:4.5,2.2],[2,3,.4]]}))],
+  support:{carry,fits:['smoke','bricks','interceptor']}})
+const guided={kind:'missile',slot:'primary',mount:'gun',damage:20,cooldown:9,burst:4,gap:.1,speed:42,range:200,homing:3,splash:2}
 const tests={
   'the same seed and inputs give the same fight'(){
     const run=seed=>{const {battle,events}=fight(kestrel,kestrel,{seed,far:40,ticks:900,input:pilot,reply:pilot});return JSON.stringify([events,battle.snapshot()])}
@@ -193,11 +205,117 @@ const tests={
     const {battle}=fight(kestrel,target,{ticks:240,input:(b,i)=>({steer:9,aim:i===50?[NaN,0,0]:[0,5,20]})})
     assert.ok(battle.fighters[0].drive.angular<=kestrel.chassis.turn+1e-9);assert.ok(Number.isFinite(battle.fighters[0].drive.muzzle('pike').at.x))
   },
+  'a mended zone works again and stops shots again'(){
+    const b=new Battle({fighters:[{mech:kestrel,at:[0,-20]},{mech:kestrel,at:[0,20],yaw:Math.PI}]}),[f,e]=b.fighters
+    const zones=()=>new Set(f.volumes.map(v=>v.zone)),strike=zone=>b.damage(e,f,zone,1e4,'pike',f.centre,new Vector3(0,0,-1))
+    strike('armR');strike('legL');strike('legR');b.step([{},{}])
+    assert.ok(!zones().has('armR')&&f.weapons.pike.disabled&&!f.wounds.jump)
+    const {speed}=f.wounds
+    f.mend('legL',.6)
+    assert.ok(f.wounds.speed>speed&&f.wounds.speed<1&&!f.wounds.jump,'the other leg is still lost')
+    f.mend('legR',.6);f.mend('armR',.6)
+    assert.deepEqual(f.wounds,{speed:1,turn:1,jump:true})
+    b.rearm(f);assert.ok(zones().has('armR')&&!f.weapons.pike.disabled,'the arm gets its gun back')
+    assert.equal(f.zones.armR.hp,f.zones.armR.max*.6)
+    f.mend('armL',.6);assert.equal(f.zones.armL.hp,f.zones.armL.max,'armour that is there stays')
+  },
+  'a gun over the limit throws its mech back, and a stance holds it'(){
+    const gun={...shell,impulse:60,cooldown:9,damage:1}
+    const loose=fight(block({weapons:{w:gun}}),target),[shot]=loose.of('recoil')
+    assert.ok(Math.abs(shot.share-60/36)<.01&&shot.thrown>2);assert.ok(Math.abs(loose.battle.fighters[0].drive.pos.z+shot.thrown)<.3,'slid '+loose.battle.fighters[0].drive.pos.z)
+    const dig={name:'Dig',kind:'dig',in:.5,out:.5,limit:2,bite:[.1,.3]}
+    const held=fight(block({weapons:{w:gun},brace:dig}),target,{input:(b,i)=>({brace:true,primary:i>100})}),[kept]=held.of('recoil')
+    assert.equal(kept.thrown,0);assert.ok(kept.share<1);assert.ok(held.battle.fighters[0].drive.pos.length()<.05)
+    assert.deepEqual(held.of('brace').map(e=>e.phase),['in','set']);assert.equal(held.battle.fighters[0].braceState.phase,'set')
+  },
+  'two heavy shots at once count together, and light ones never add up'(){
+    const twin=gap=>fight(block({weapons:{w:{...shell,impulse:22,cooldown:9,burst:2,gap,damage:1}}}),target,{ticks:900}).of('recoil').map(e=>e.thrown>0)
+    assert.deepEqual(twin(.3),[false,true]);assert.deepEqual(twin(3),[false,false])
+    const {of}=fight(block({weapons:{w:{...shell,impulse:3,cooldown:.1,damage:1}}}),target,{ticks:900})
+    assert.ok(of('recoil').length>60&&of('recoil').every(e=>e.share<.1))
+  },
+  'a gun can put its mech into the stance before it fires'(){
+    const mech=block({weapons:{w:{...shell,impulse:60,brace:.5,windup:.2,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    const {of}=fight(mech,target,{ticks:400,input:(b,i)=>({primary:i===10,forward:+(i>150)})}),[into,set,out,up]=of('brace')
+    assert.deepEqual([into,set,out,up].map(e=>e.phase),['in','set','out','up'])
+    assert.ok(of('charge')[0].tick>=set.tick);assert.equal(of('fire').length,1);assert.ok(out.tick>=of('fire')[0].tick+59&&out.tick<=of('fire')[0].tick+63)
+    assert.ok(of('recoil')[0].thrown===0)
+  },
+  'losing what carries it ends a stance'(){
+    const arm=block({parts:{spade:{joint:'base'}},zones:{spade:{hp:60,parts:['spade']}},hit:[{zone:'spade',part:'spade',box:[[0,3,2.3],[4,6,.5]]}],brace:{name:'Dig',kind:'dig',in:.3,out:.5,limit:2,carried:{spade:{off:1}}}})
+    const {battle,of}=fight(block({weapons:{w:beam}}),arm,{ticks:600,reply:{brace:true},input:(b,i)=>({primary:i>70})}),e=battle.fighters[1]
+    assert.deepEqual(of('brace',1).map(e=>[e.phase,e.broken]),[['in',false],['set',false],['out',true],['up',true]])
+    assert.ok(of('brace',1)[2].tick===of('zone')[0].tick);assert.equal(e.kick.now,e.kick.standing)
+  },
+  'boosting lets go of a stance, and the feet stay locked until it is out'(){
+    const mech=block({brace:{name:'Dig',kind:'dig',in:.3,out:.5,limit:2}}),at=[]
+    const {of}=fight(mech,target,{far:60,ticks:200,input:(b,i)=>({brace:true,boost:i>=60,forward:1}),each:b=>at.push(b.fighters[0].drive.pos.z)})
+    const [,set,out,up]=of('brace')
+    assert.equal(out.tick,60);assert.ok(up.tick-out.tick>=58);assert.ok(at[up.tick]-at[set.tick]<.05);assert.ok(at[199]-at[up.tick]>3)
+  },
+  'heavy mechs start and stop slower, and every mech takes a kick its own way'(){
+    const pace=mech=>{const d=new Drive(mech);for(let i=0;i<60;i++)d.step({forward:1});return d.vel.length()/mech.chassis.walk}
+    const by=[...roster].sort((a,b)=>a.chassis.mass-b.chassis.mass)
+    if(by.length>1)assert.ok(pace(by[0])>1.2*pace(by.at(-1)))
+    for(const m of roster)assert.ok(Object.values(m.weapons).every(w=>w.impulse>=0))
+  },
+  'smoke hides a cool mech and shows a hot one'(){
+    const hidden=carrier(['smoke','bricks'],{weapons:{w:{...beam,range:300}}}),seen=[]
+    const {battle,of}=fight(target,hidden,{far:60,ticks:1300,input:{},reply:(b,i)=>({smoke:i<200,primary:i>=300&&i<301}),each:(b,i)=>{
+      if(i===250)b.fighters[1].heat=90
+      if(i===260)b.fighters[1].heat=0
+      seen[i]=b.sees(b.fighters[0].middle.setY(5),b.fighters[1])
+    }})
+    assert.equal(of('smoke').length,1,'one canister for each press');assert.equal(of('smoke')[0].left,2)
+    assert.deepEqual([0,150,252,290,310,400].map(i=>seen[i]),[true,false,true,false,true,false]);assert.ok(seen[1200])
+    assert.equal(battle.clouds.length,0)
+  },
+  'missiles lose a target in smoke and find a hot one'(){
+    const mech=block({weapons:{w:{...guided,range:80}}}),hits=heat=>fight(mech,carrier(['smoke','bricks']),{far:60,yaw:Math.PI/2,ticks:600,reply:(b,i)=>({smoke:i===0,forward:1}),
+      input:(b,i)=>({primary:i===0,target:1}),each:b=>{b.fighters[1].heat=heat}}).of('hit').length
+    assert.equal(hits(0),0);assert.ok(hits(80)>0)
+  },
+  'explosions thin smoke'(){
+    const lob={...shell,splash:6,range:300},run=w=>fight(block({weapons:{w}}),carrier(['smoke','interceptor']),{far:40,ticks:300,reply:(b,i)=>({smoke:i===0,guard:false}),input:(b,i)=>({primary:i===100})}).battle.clouds[0].left
+    assert.ok(Math.abs(run(lob)-run(shell)+1.5)<1e-6)
+  },
+  'a brick eats one big shot, and light guns knock it off'(){
+    const wearer=carrier(['bricks','smoke']),low={mounts:{gun:{part:'hull',at:[1,1.5,2.1]}}},shoot=w=>fight(block({...low,weapons:{w:{cooldown:.5,...w}}}),wearer,{ticks:61})
+    const big=shoot({...beam,damage:80,cooldown:.5}),light=shoot({...beam,damage:12,cooldown:.1}),core=r=>r.battle.fighters[1].zones.core.hp
+    assert.equal(big.of('brick').length,1);assert.equal(big.of('hit')[0].damage,12);assert.equal(core(big),1000-12-80)
+    assert.equal(big.battle.fighters[1].system('bricks').left,3)
+    assert.equal(light.of('brick').length,0);assert.equal(light.of('zone').length,1);assert.equal(light.battle.fighters[1].system('bricks').left,3)
+    // A small rocket goes for the brick like a bullet, a heavy one sets it off.
+    assert.equal(shoot({...shell,damage:14,splash:2}).of('brick').length,0);assert.ok(shoot({...shell,damage:60,splash:2}).of('brick').length)
+  },
+  'the interceptor stops what explodes, until it is empty or off'(){
+    const wearer=carrier(['interceptor','smoke']),run=(w,reply={})=>fight(block({weapons:{w}}),wearer,{far:70,ticks:900,reply,input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]})})
+    const few=run(guided),many=run({...guided,burst:14,gap:.05}),off=run(guided,{guard:false})
+    assert.equal(few.of('intercept').length,4);assert.equal(few.of('hit').length,0);assert.equal(few.battle.fighters[1].system('interceptor').left,4)
+    assert.equal(many.of('intercept').length,8);assert.equal(many.of('empty').length,1);assert.ok(many.of('hit').length)
+    assert.equal(off.of('intercept').length,0);assert.equal(off.of('hit').length,4);assert.deepEqual(off.of('guard').map(e=>e.on),[false])
+    for(const w of [{...shell,cooldown:9},{...beam,cooldown:9},{...shell,damage:90,cooldown:9}])assert.equal(run(w).of('intercept').length,0)
+    for(const {of} of [few,many])assert.deepEqual([...of('impact'),...of('fade')].map(e=>e.shot).sort((a,b)=>a-b),of('fire').map(e=>e.shot))
+  },
+  'a box that is shot off takes its system with it'(){
+    const {battle}=fight(target,carrier(['interceptor','smoke']),{ticks:1}),[a,e]=battle.fighters,to=e.centre
+    battle.damage(a,e,'interceptor',500,'w',to,to.clone().set(0,0,-1))
+    assert.deepEqual(e.support.map(s=>[s.id,s.left,s.lost]),[['interceptor',0,true],['smoke',3,false]])
+    e.rearm();assert.equal(e.system('interceptor').left,0,'the crew cannot refill a box that is gone')
+    e.refit('interceptor','bricks');assert.deepEqual(e.support.map(s=>[s.id,s.left]),[['bricks',4],['smoke',3]]);assert.equal(e.spare,'interceptor')
+    assert.ok(e.volumes.some(v=>v.zone==='brick0')&&!e.volumes.some(v=>v.zone==='interceptor'))
+  },
+  'the next round starts with the support that was left'(){
+    const mech=carrier(['smoke','bricks']),{battle}=fight(target,mech,{ticks:300,reply:(b,i)=>({smoke:i%130<9})}),[a,e]=battle.fighters
+    battle.damage(a,e,'brick2',500,'w',e.centre,e.centre.set(0,0,-1))
+    const next=new Battle({fighters:[{mech:target},{mech,support:e.support}]}).fighters[1]
+    assert.deepEqual(next.support.map(s=>[s.id,s.left]),[['smoke',0],['bricks',3]])
+  },
   'events carry the fields that the documentation lists'(){
     const text=readFileSync('src/combat/README.md','utf8'),table=text.slice(text.indexOf('## Events'),text.indexOf('## State')),listed={}
     for(const [,names,fields] of table.matchAll(/^\| (`.*?) \| (.*?) \|$/gm))for(const [,n] of names.matchAll(/`(\w+)`/g))listed[n]=[...fields.split(':')[0].matchAll(/`([^`]+)`/g)].flatMap(m=>m[1].split(/,\s*/))
-    const mechs=roster.length>1?roster:[kestrel,kestrel],seen=new Set()
-    for(const mech of mechs)for(const e of fight(mech,kestrel,{far:20,ticks:1500,input:pilot,reply:pilot}).events){
+    const mechs=[...roster.length>1?roster:[kestrel],{...kestrel,brace:{...kestrel.brace,name:'Dig',kind:'dig',start:'hold',in:.4,out:.4,speed:0,turn:0,stop:1,limit:2,bite:[.1,.2],feet:null,move:null,gives:{},carried:{}}}],seen=new Set()
+    for(const mech of mechs)for(const e of fight(mech,kestrel,{far:20,ticks:1500,input:(b,i,n)=>({...pilot(b,i,n),...i%400>200&&{brace:true,boost:false,jump:false}}),reply:pilot}).events){
       seen.add(e.type);assert.ok(listed[e.type],'undocumented event '+e.type)
       for(const key of Object.keys(e))assert.ok(['type','time','tick','shot','field',...listed[e.type]].includes(key),e.type+' has undocumented field '+key)
     }

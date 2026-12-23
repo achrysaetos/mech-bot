@@ -198,7 +198,7 @@ export class Body{
     Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),dying:null,fallen:0,at:V(),spare:V()})
     this.parts=anatomy(view)
     this.scale=sqrt(fighter.mech.height/13.5)
-    this.zones=Object.fromEntries(Object.keys(fighter.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
+    this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
     wake.lamp?.removeFromParent()
   }
@@ -215,7 +215,8 @@ export class Body{
       if(fighter.mech.zones[e.zone].vital)return
       if(e.sheds)this.shed(zone,e)
       else{zone.lost=true;zone.char=.9;view.mark({char:.9},zone.parts.map(p=>p.name))}
-    }else if(e.type==='down')this.dying={t:0,length:.5+.02*fighter.mech.height,next:0,away:this.away(e,V())}
+    }else if(e.type==='crew'){if(e.stage==='done'&&e.zone)this.mend(e.zone)}
+    else if(e.type==='down')this.dying={t:0,length:.5+.02*fighter.mech.height,next:0,away:this.away(e,V())}
   }
   // A hit lights up the plates around it.
   light(parts,e){
@@ -239,7 +240,7 @@ export class Body{
     const {view,fighter,scale}=this,{drive}=fighter,names=zone.parts.map(p=>p.name),away=this.away(e,V())
     view.apply(drive);view.mark({char:1,flash:0},names);zone.gone=true
     for(const name of names)this.glow.delete(name)
-    for(const group of clusters(zone.parts)){
+    for(const group of clusters(this.shown(zone))){
       const piece=this.release(group),out=piece.pos.clone().sub(drive.pos).setY(0)
       if(out.lengthSq()>.01)out.normalize()
       piece.v.copy(drive.vel).multiplyScalar(.8).addScaledVector(away,between(4,6.5)*scale).addScaledVector(out,between(2,4)*scale);piece.v.y=between(4.5,7)*scale
@@ -247,6 +248,8 @@ export class Body{
       piece.smoke=between(9,14);piece.brief=true
     }
   }
+  // The parts of a zone that are really there. Support systems that are left behind or used up are not.
+  shown(zone){return zone.parts.filter(p=>!this.view.hidden.has(p.name))}
   release(group){
     const piece=new Piece(this.view,group)
     // Loose parts leave the sphere that the camera culls the whole mech by.
@@ -254,17 +257,27 @@ export class Body{
     this.pieces.push(piece)
     return piece
   }
+  // The crew has put a part back on.
+  mend(name){
+    const zone=this.zones[name],names=zone.parts.map(p=>p.name)
+    if(zone.gone){
+      this.pieces=this.pieces.filter(piece=>!piece.parts.some(p=>names.includes(p.name)))
+      for(const part of names)this.view.retrieve(part)
+    }
+    Object.assign(zone,{gone:false,lost:false,char:0})
+    this.view.mark({char:0,flash:0},names);this.hull?.mend(names)
+  }
   // The machine comes apart: the core slumps, everything else is thrown clear of it.
   burst(){
     const {fighter:{mech,drive},fx,scale,zones,view,dying}=this,middle=V(),heavy=[]
     const parts=Object.values(zones).filter(z=>!z.gone)
     let mass=0
-    for(const z of parts)for(const p of z.parts){this.where(p.name,this.at);middle.addScaledVector(this.at,p.mass);mass+=p.mass}
+    for(const z of parts)for(const p of this.shown(z)){this.where(p.name,this.at);middle.addScaledVector(this.at,p.mass);mass+=p.mass}
     middle.divideScalar(mass)
     this.fallen=1e-6;this.wake.root.visible=false
     view.mark({char:1,flash:0},parts.flatMap(z=>z.parts.map(p=>p.name)))
     fx.burst('boom',middle,{size:2+mech.height*.4})
-    for(const z of parts)for(const group of clusters(z.parts)){
+    for(const z of parts)for(const group of clusters(this.shown(z))){
       const piece=this.release(group),core=mech.zones[z.name].vital,out=piece.pos.clone().sub(middle),high=out.y/mech.height
       out.setY(0)
       const side=out.length()/(mech.chassis.radius||1)
