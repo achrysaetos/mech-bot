@@ -203,7 +203,9 @@ export const MOMENTS={
     this.held=scene==='finish'&&['kneel','aim','fire'].includes(stage)
     ;({
       'entrance dark':()=>all('place.hush'),
-      'entrance arrive':()=>{say(id==='kestrel'||id==='stiletto'?id+'.ignite':'place.gate');this.crowd('cheer',.3,true)},
+      'entrance arrive':()=>{say({longreach:'aid.open',broadside:'place.lift',thunderhead:id+'.creak'}[id]||id+'.ignite',{gain:id==='thunderhead'?5:0});this.crowd('cheer',.3,true)},
+      // The doors behind it, only the first time that it is seen.
+      'entrance gate':()=>say(id==='stiletto'?'place.spring':'place.door'),
       'entrance land':()=>{say(id+'.land',{gain:4});say('hit.rubble',{gain:-2});this.mixer.duck(6,.8);this.crowd('roar',.35,true)},
       'entrance ready':()=>{say(id+'.wake');say(id+'.creak',{gain:4})},
       'break down':()=>say(id+'.dead'),
