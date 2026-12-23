@@ -87,7 +87,7 @@ void main(){
     vec3 d=flashAt[i].xyz-place.xyz;
     float far=dot(d,d);
     // Close to a large cloud the light comes from all around the near side.
-    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far+place.w*place.w*1.6+9.));
+    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far*1.5+place.w*place.w*3.+30.));
   }
   // One number carries two: how thick the cloud is, in hundredths, and what is left of it.
   left=fract(tone.a);body=vec4(tone.rgb,floor(tone.a)*.01);
@@ -155,6 +155,8 @@ const store=format=>new T.WebGLArrayRenderTarget(CELL*GRID,CELL*GRID,NAMES.lengt
 
 export class Gas{
   constructor(most){
+    // `cover` is how many times the clouds of the last picture cover the screen, `full` the same over some time.
+    this.cover=this.full=0
     this.rows=new Rows(most,WIDTH);this.most=most;this.keys=new Uint32Array(most)
     const table=new Float32Array(FRAMES*NAMES.length*4)
     NAMES.forEach((name,i)=>table.set(looks[name].rects,i*FRAMES*4))
@@ -233,7 +235,8 @@ export class Gas{
   draw(camera){
     const {rows,keys,buffer}=this,d=rows.data,{x,y,z}=camera.position,e=camera.matrixWorld.elements,to=buffer.array
     const depth=i=>-((d[i]-x)*e[8]+(d[i+1]-y)*e[9]+(d[i+2]-z)*e[10])
-    let n=0,m=0
+    const tall=1.05/Math.tan(camera.fov*Math.PI/360),thin=1-.55*smoothstep(this.full,2,6)
+    let n=0,m=0,cover=0
     // Far clouds first. The depth sits in the high bits of the key and the row in the low ones.
     for(let k=0;k<rows.count;k++){
       const i=k*WIDTH,far=depth(i)
@@ -243,31 +246,43 @@ export class Gas{
     for(let j=0;j<n;j++){
       const i=(keys[j]&4095)*WIDTH,look=d[i+20],age=d[i+6],t=age/d[i+7],size=d[i+8]*(1+d[i+21]*t),far=depth(i)
       const {early,loop}=TIMING[look],frame=loop?(age/loop*FRAMES+d[i+19]*FRAMES+FRAMES)%FRAMES:LAST*t**early
-      // Smoke right in front of the camera would hide the fight, and costs the most to draw.
-      const clear=smoothstep(far,size*.7,2+size*1.9),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55,1)
+      // Smoke right in front of the camera would hide the fight, and costs the most to draw. When the
+      // screen is full of it, all of it clears earlier.
+      const high=size*tall/max(1,far),clear=smoothstep(far,size*.7,2+size*1.9)*(1-smoothstep(high,1.1,2.2)),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55*thin,thin)
       const left=fade*clear
       if(left<.01)continue
+      // Its part of the screen, from where it stands and how much of the picture this look fills.
+      const k=tall/max(1,far),span=high*FILL[look]
+      const across=((d[i]-x)*e[0]+(d[i+1]-y)*e[1]+(d[i+2]-z)*e[2])*k,up=((d[i]-x)*e[4]+(d[i+1]-y)*e[5]+(d[i+2]-z)*e[6])*k
+      cover+=overlap(span,across,camera.aspect)*overlap(span,up,1)/(4*camera.aspect)
       const at=m++*16
       to[at]=d[i];to[at+1]=d[i+1];to[at+2]=d[i+2];to[at+3]=size
       if(look===JET){to[at+4]=d[i+17];to[at+5]=d[i+18];to[at+6]=d[i+23]}
       to[at+7]=look
       to[at+8]=d[i+11];to[at+9]=d[i+12];to[at+10]=d[i+13];to[at+11]=Math.round(d[i+14]*100)+min(.996,left)
-      to[at+12]=frame;to[at+13]=d[i+15]*(1+d[i+16]*exp(-age*26))*clear;to[at+14]=d[i+17];to[at+15]=d[i+19]
+      to[at+12]=frame;to[at+13]=d[i+15]*(1+d[i+16]*(.7*exp(-age*26)+.3*exp(-age*5)))*clear;to[at+14]=d[i+17];to[at+15]=d[i+19]
     }
     this.geometry.instanceCount=m
+    this.cover=cover;this.full+=(cover-this.full)*.1
     if(!m)return
     buffer.clearUpdateRanges();buffer.addUpdateRange(0,m*16);buffer.needsUpdate=true
   }
-  // How many clouds were drawn last, and how many times they cover the screen. Every full screen costs time.
-  cover(camera){
-    const {instanceCount}=this.geometry,to=this.buffer.array,{x,y,z}=camera.position,tall=Math.tan(camera.fov*Math.PI/360)
-    let sum=0
-    for(let i=0;i<instanceCount;i++){
-      const at=i*16,high=min(1.4,to[at+3]*1.9/(2*tall*max(1,Math.hypot(to[at]-x,to[at+1]-y,to[at+2]-z))))
-      sum+=high*high/camera.aspect
+  // How much of a point is lost in the smoke between it and the eye, from 0 to 1.
+  hides(from,to){
+    const {rows}=this,d=rows.data,x=to.x-from.x,y=to.y-from.y,z=to.z-from.z,l=x*x+y*y+z*z
+    let clear=1
+    for(let k=0;k<rows.count&&clear>.05;k++){
+      const i=k*WIDTH,r=d[i+8]*(d[i+20]===PUFF||d[i+20]===BLAST?.8:.4),t=d[i+6]/d[i+7]
+      if(r<1||t<0)continue
+      const a=d[i]-from.x,b=d[i+1]-from.y,c=d[i+2]-from.z,u=(a*x+b*y+c*z)/l
+      if(u<.08||u>1)continue
+      const off=((a-x*u)**2+(b-y*u)**2+(c-z*u)**2)/(r*r)
+      if(off<1)clear*=1-d[i+14]*(1-off)*min(1,(1-t)*2)
     }
-    return {clouds:instanceCount,screens:+sum.toFixed(2)}
+    return 1-clear
   }
-  clear(){this.rows.count=0;for(const f of this.flashes){f.left=0;f.now.setRGB(0,0,0)}}
+  clear(){this.rows.count=this.cover=this.full=0;for(const f of this.flashes){f.left=0;f.now.setRGB(0,0,0)}}
 }
+// How wide the picture of a look is on average, as a share of twice its size.
+const FILL=[.76,.34,.86,.53,.44],overlap=(size,at,edge)=>max(0,min(edge,at+size)-max(-edge,at-size))
 const TIMING=NAMES.map(name=>({early:1/(looks[name].early||1),loop:looks[name].loop||0}))

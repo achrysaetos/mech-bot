@@ -18,6 +18,9 @@ Object.assign(PLAYS,{
   // Marks on what never breaks, and on the floor.
   marks:{seconds:4,eye:[34,9,40],look:[50,6,56],fov:55,shots:[...every(.1,2,.2,(t,i)=>[t,i%3?'rail':'howitzer',[20,8,20],[46+(i%4)*2.5,3+(i*5)%9,50.6]]),...every(.2,2.2,.2,(t,i)=>[t,i%2?'howitzer':'rail',[30,20,30],[30+(i*7)%12,0,48+(i*5)%9]])]},
   edge:{seconds:4,eye:[96,7,30],look:[118,7,34],fov:55,shots:every(.1,3,.2,(t,i)=>[t,i%3===1?'howitzer':'rail',[60,8,20],[122,2+(i*7)%12,24+(i*5)%22]])},
+  // The same close up: a floor that took four howitzers and a dozen rifle shots, and a plate of the wall.
+  floor:{seconds:3,eye:[-7,6,-37],look:[4,0,-28],fov:50,shots:[...every(.1,.5,.1,(t,i)=>[t,'howitzer',[4,30,-50],[2+(i%2)*5,0,-31+i*2.4]]),...every(.5,1.7,.1,(t,i)=>[t,'rail',[4,30,-50],[(i*7)%11,0,-33+(i*5)%9]])]},
+  plate:{seconds:3,eye:[108,6,30],look:[123,5,33],fov:48,shots:[...every(.1,1.4,.1,(t,i)=>[t,'rail',[60,8,20],[122,2+(i*3)%7,28+(i*5)%11]]),[1.5,'howitzer',[60,8,20],[122,5,34]]]},
   silo:{seconds:1,eye:[30,4,34],look:[50,13,56],fov:60,shots:[]},
   // Mechs that run into cover: a light one through a barrier, a heavy one into a wall.
   ram:{seconds:4,mechs:'stiletto,thunderhead',eye:[-22,5,-58],look:[-29,4,-44],fov:52,shots:[],stand:[[0,-29,-14,Math.PI],[1,60,60,0]],drive:[[.3,4,0,{forward:1,boost:true}]]},
@@ -43,7 +46,7 @@ async function film(name){
     const {battle}=arena.match,V=battle.fighters[0].drive.pos.constructor,shots=[...play.shots].sort((a,b)=>a[0]-b[0]),start=battle.time
     arena.match.clock=99
     // Only a play that moves mechs lets the fight begin.
-    if(play.drive)arena.match.fight()
+    if(play.drive){arena.match.events=[];arena.match.fight()}
     const {pilots}=arena.match,now=()=>battle.time-start
     for(const [who,x,z,yaw] of play.stand||[]){battle.fighters[who].drive.reset({at:[x,z],yaw});pilots[who].step=()=>(play.drive||[]).find(([a,b,w])=>w===who&&now()>=a&&now()<b)?.[3]??{}}
     const stages=[...play.stages||[]]

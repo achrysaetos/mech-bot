@@ -10,7 +10,7 @@
     "test:cover": "node tools/cover-test.mjs",
     "test:sound": "node tools/sound-test.mjs",
     "test:frame": "node tools/frame-test.mjs",
-    "test:arena": "node tools/match-test.mjs && node tools/arena-test.mjs && node tools/sight-test.mjs && node tools/arena-ui.mjs && node tools/match-ui.mjs",
+    "test:arena": "node tools/match-test.mjs && node tools/arena-test.mjs && node tools/sight-test.mjs && node tools/arena-ui.mjs && node tools/match-ui.mjs && node tools/camera-test.mjs",
     "arena": "node tools/arena-sim.mjs",
     "sound": "node tools/sound.mjs",
     "check": "node tools/check.mjs",
