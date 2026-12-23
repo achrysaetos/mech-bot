@@ -1,10 +1,10 @@
 // What is drawn on the glass in front of the player: the crosshair, the circle that the next shot
 // falls in, the part under it, heat and guns around it, and where danger comes from.
 import {Matrix4, Vector3, MathUtils} from 'three'
-import {triggers, impact, outline, hull, zoneName, landing, HOT, COOLED} from './readout.js'
+import {triggers, impact, zoneName, landing, HOT, COOLED} from './readout.js'
 
 const {PI,min,max,abs,tan,atan2,hypot,cos,sin,round,ceil,exp}=Math,{clamp,smoothstep}=MathUtils
-export const INK='#ece8dd',DIM='#ece8dd66',FAINT='#ece8dd33',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
+export const INK='#ece8dd',DIM='#ece8dd66',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 const FONT='"Barlow Condensed",Arial Narrow,sans-serif'
 // Arcs run from the foot upwards: heat on the left, guns on the right.
 const LOW=.42,HIGH=-.42
@@ -41,56 +41,47 @@ export function glass(){
   }
 
   // ---- The part under the crosshair ----
-  // Its name stays below the words at the top.
+  // Its name stands beside the crosshair, below the words at the top. Nothing is drawn on the enemy: the
+  // figure at the edge shows where the part is.
   const nameAt=sight=>max(sight.y,words+6+87*S)
   function aimed(sight,dt){
     const now=sight.part&&sight.part.who+sight.part.zone
     if(now!==part){part=now;partFor=0}
     partFor+=dt
     if(!sight.part)return
-    const e=match.battle.fighters[sight.part.who],zone=e.zones[sight.part.zone],points=[]
-    for(const v of e.volumes)if(v.zone===sight.part.zone)outline(v,p=>{const {x,y,w}=project(p);if(w>1)points.push([x,y])})
-    if(points.length<3)return
-    const edge=hull(points),show=min(1,partFor/.12)
-    c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath()
-    c.globalAlpha=.07*show;c.fillStyle=FOE;c.fill();line(FOE,1.5,.85*show)
-    // A leader to the name, on the side that has room.
-    const cx=sight.x,cy=nameAt(sight),left=cx>width-270*S,x=left?cx-262*S:cx+152*S,y=cy-78*S
-    c.beginPath();c.moveTo(cx+(left?-30:30)*S,sight.y-22*S);c.lineTo(left?x+116*S:x-6*S,y);c.lineTo(left?x+106*S:x+4*S,y);line(INK,1,.55*show)
+    const e=match.battle.fighters[sight.part.who],zone=e.zones[sight.part.zone],show=min(1,partFor/.12)
+    // On the side that has room.
+    const cx=sight.x,x=cx>width-270*S?cx-262*S:cx+152*S,y=nameAt(sight)-78*S
     const plan=e.mech.zones[zone.name],guns=plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id)
-    const life=zone.hp/zone.max
-    text(zoneName(zone.name).toUpperCase(),x+10*S,y,{size:17,alpha:show})
-    const long=92*S
-    c.globalAlpha=show;c.fillStyle=EDGE+'99';c.fillRect(x+9*S,y+12*S,long+2,5*S+2);c.fillStyle=FAINT;c.fillRect(x+10*S,y+13*S,long,5*S)
-    c.fillStyle=zone.lost?DIM:FOE;c.fillRect(x+10*S,y+13*S,long*life,5*S);c.globalAlpha=1
-    if(guns.length&&!zone.lost)text(guns.join(', '),x+10*S,y+30*S,{size:14,weight:500,alpha:.8*show})
+    text(zoneName(zone.name).toUpperCase(),x+10*S,y,{size:17,alpha:(zone.lost?.5:1)*show})
+    if(guns.length&&!zone.lost)text(guns.join(', '),x+10*S,y+19*S,{size:14,weight:500,alpha:.8*show})
   }
 
   // ---- The circle ----
   function circle(hands,f,sight,dt){
     const gun=hands.gun
     if(!gun)return
-    const {spec}=gun,hit=impact(match.battle,f,sight,gun),{x,y,w}=project(hit.point),on=!!sight.part
+    const {spec}=gun,hit=impact(match.battle,f,sight,gun),{x,y,w}=project(hit.point)
     const goal=max(5*S,hit.radius/w*eyeScale)
     wide=wide?wide+(goal-wide)*(1-exp(-dt*30)):goal
     blind=clamp(blind+(hit.bears?-dt/.15:dt/.35),0,1)
-    const color=on?FOE:INK,dead=sight.blocked||!hit.reach,alpha=(dead?.4:1)*(1-.5*blind)
+    const dead=sight.blocked||!hit.reach,alpha=(dead?.4:1)*(1-.5*blind)
     if(spec.kind==='missile'){
       // Missiles find their own way. A diamond closes round the enemy when they will turn to it.
       const r=(26+22*(1-sight.solved))*S
-      c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath();line(sight.lock===null?DIM:color,1.5,alpha)
+      c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath();line(sight.lock===null?DIM:INK,1.5,alpha)
     }
-    for(let k=0;k<4;k++)arc(x,y,wide,k*PI/2+.16,(k+1)*PI/2-.16,color,1.5,alpha)
+    for(let k=0;k<4;k++)arc(x,y,wide,k*PI/2+.16,(k+1)*PI/2-.16,INK,1.5,alpha)
     // Four marks close in while the fire computer works out the lead.
     if(sight.lock!==null&&!dead&&spec.speed){
       const gap=wide+(4+14*(1-smoothstep(sight.solved,0,1)))*S,long=(sight.solved>=1?7:4)*S
       for(let k=0;k<4;k++){
         const a=k*PI/2,u=cos(a),v=sin(a)
-        c.beginPath();c.moveTo(x+u*gap,y+v*gap);c.lineTo(x+u*(gap+long),y+v*(gap+long));line(color,1.5,.35+.65*sight.solved)
+        c.beginPath();c.moveTo(x+u*gap,y+v*gap);c.lineTo(x+u*(gap+long),y+v*(gap+long));line(INK,1.5,.35+.65*sight.solved)
       }
     }
-    // The point that the guns converge on.
-    c.beginPath();c.arc(sight.x,sight.y,1.6*S,0,PI*2);c.fillStyle=EDGE;c.globalAlpha=.6;c.lineWidth=2;c.strokeStyle=EDGE;c.stroke();c.globalAlpha=1;c.fillStyle=color;c.fill()
+    // The point that the guns converge on. It alone turns red on an enemy.
+    c.beginPath();c.arc(sight.x,sight.y,(sight.part?2.4:1.6)*S,0,PI*2);c.fillStyle=EDGE;c.globalAlpha=.6;c.lineWidth=2;c.strokeStyle=EDGE;c.stroke();c.globalAlpha=1;c.fillStyle=sight.part?FOE:INK;c.fill()
     const word=sight.blocked?'Blocked':!hit.reach?'Out of range':blind>.6?'Gun can’t bear':''
     if(word)text(word,sight.x,sight.y+max(wide,18*S)+18*S,{size:14,align:'center',color:INK,alpha:.9})
     if(struck>0){

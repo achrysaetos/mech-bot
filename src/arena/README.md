@@ -124,6 +124,8 @@ It measures how long plans last, how often a watcher names the plan from what ca
 
 There are two views, and V switches between them. The game starts with the raised one, `high`. Its sight is [overview.js](overview.js): the mouse moves the crosshair over the picture, and only Q and E turn the view round the mech. Near an enemy the crosshair is carried along, so that a part can be picked while both mechs move. The gun shoots from its muzzle to what is under the crosshair, and "Blocked" means that something stands in between. The low view, `shoulder`, turns with the mouse. On a touch screen the raised view follows the enemy by itself.
 
+Nothing is drawn on the enemy to show which part is aimed at. The part is named beside the crosshair and marked on the small figure of the enemy at the edge, and the point in the middle of the crosshair turns red.
+
 None of these files needs a browser, so `hands-sim.mjs` can play with the same sight:
 
 ```sh
