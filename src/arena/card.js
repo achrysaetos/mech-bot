@@ -1,8 +1,7 @@
 // The two dialogs of the arena, New fight and the result, and the small parts they share with hud.js.
 import {Quaternion, Vector3} from 'three'
+import {hull, zoneName} from './readout.js'
 import {cycle, punch} from './autopilot.js'
-import {zoneName} from './names.js'
-export {zoneName}
 
 const ICONS={
   fight:'M4 4 17 17M13 19l6-6M18.5 18.5 21 21M20 4 7 17M5 13l6 6M5.5 18.5 3 21',
@@ -33,26 +32,12 @@ export const button=(cls,name,label,onclick,...kids)=>el('button'+cls,{type:'but
 // 'Kestrel 07' with the mark 07 is Kestrel wherever the mark stands beside it.
 export const short=(name,mech)=>name.endsWith(' '+mech.mark)?name.slice(0,-mech.mark.length-1):name
 export const clockOf=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+export {zoneName}
+
 // The colour of the armour, to tell the mechs apart at a glance.
 export const paint=mech=>'#'+mech.finishes.armor[0].toString(16).padStart(6,'0')
 
 const spot=new Vector3(),turn=new Quaternion()
-function hull(points){
-  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
-  const half=list=>{
-    const out=[]
-    for(const p of list){
-      while(out.length>1){
-        const a=out.at(-2),b=out.at(-1)
-        if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break
-        out.pop()
-      }
-      out.push(p)
-    }
-    return out.slice(0,-1)
-  }
-  return [...half(points),...half(points.toReversed())]
-}
 // The mech from the front, drawn from its hit volumes in the rest pose, one path per volume.
 export function figure(mech){
   const box=[Infinity,Infinity,-Infinity,-Infinity]

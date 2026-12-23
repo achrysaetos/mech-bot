@@ -273,6 +273,7 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `thrust`, `boostThrust`, `brake` | 7.5, 26, 19 | The most its speed can change in m/s²: on foot, on thrusters, and as it comes off them |
 | `heave`, `sway` | 7, 6 | How quickly the body settles after a landing or a step, and leans into a start or a stop |
 | `jump`, `gravity` | `{speed:8.2,windup:.26}`, 11 | `jump:null` for a mech that stays down |
+| `steady` | 0 | How much of the aim that boosting spoils the mech keeps, 0 to 1 |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
 | `gait` | scaled to the legs and the mass | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
 | `trail` | | Extra foot motion by side: `{R:{y:{'raise.kick':1.5},z:{'strike.kick':2},tilt:{...}}}` makes a kick |
