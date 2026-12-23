@@ -26,10 +26,11 @@ const USE={
   siege:{band:[45,110],say:'Siege tube up.',pace:'walk',care:.5}
 }
 export const drills=({near=30,hot=68,cover='Falling back.',wall='That will not save you.',fetch='That gun is mine.',veil='Smoke out.'}={})=>({
-  // Too hot or hit too hard: out of sight, open the vents, come back cold.
-  cover:{own:true,hold:[1.8,4.5],say:cover,want:s=>s.hot?1:s.pain>.2||s.heat>hot?.74:0,done:s=>s.heat<20&&s.pain<.08&&s.ready>.7,
+  // Too hot or hit too hard: out of sight, open the vents, come back cold. It shoots on the way. With the
+  // target this close and just as quick there is no getting away, so it stays and fights.
+  cover:{own:true,hold:[1.8,4.5],say:cover,want:(s,p)=>s.hot?1:s.pain>.2||s.heat>hot?s.seen&&s.d<32&&p.f.mech.chassis.boost<p.foe.mech.chassis.boost*1.1?.45:.74:0,done:s=>s.heat<20&&s.pain<.08&&s.ready>.7,
     begin:(s,p)=>{p.at=shelter(p,near)},
-    orders:(s,p)=>({at:p.at,pace:'run',show:-1,fire:light,heat:45})},
+    orders:(s,p)=>({at:p.at,pace:'run',show:-1,smoke:s.seen&&s.cool,fire:w=>s.seen||light(w),heat:s.seen?80:45})},
   // You hide behind something that breaks. It stands still and takes the wall away.
   wall:{hold:[1.6,5],say:wall,want:(s,p)=>{const t=s.hid&&s.lost>.35&&s.lost<7&&s.heat<60?p.wall():0;return t&&t<4.5?.92-t*.05:0},
     done:s=>s.lost===0,fail:s=>s.lost>9,
@@ -37,7 +38,7 @@ export const drills=({near=30,hot=68,cover='Falling back.',wall='That will not s
     orders:(s,p)=>({at:p.at,pace:'still',brace:true,through:true,heat:90})},
   // Go and get a gun, or its own one back. It stands still for more than a second to take it.
   fetch:{own:true,hold:[1.5,9],say:(s,p)=>p.rack()?.own?'Getting my gun back.':fetch,
-    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.4)?0:p.bare?1:(r.d<14?1:.7)*(s.pain>.2?.5:1)*(s.seen&&s.threat>.6?.85:1)},
+    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.4)?0:p.bare?1:(r.d<14?1:.7)*(s.pain>.2?.5:1)*(s.seen&&s.threat>.6?.85:1)*(s.seen&&s.d<30&&!p.bare?.6:1)},
     begin:(s,p)=>{p.at=p.rack().at},
     done:(s,p)=>!p.f.swap&&(!!p.borrowed||!p.rack()),fail:(s,p)=>!p.f.swap&&!p.rack(),
     orders:(s,p)=>({at:p.at=p.rack()?.at??p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,show:-1,heat:55,firm:!!p.f.swap})},

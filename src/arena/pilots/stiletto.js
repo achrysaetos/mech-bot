@@ -2,6 +2,8 @@
 // shows itself to draw the shot, dives in, and leaves the way it always leaves.
 import {beside, behind, drills} from './drills.js'
 
+// Teasing and running only work on a machine that cannot keep up.
+const quicker=p=>p.f.mech.chassis.boost>p.foe.mech.chassis.boost*1.1
 const smg=w=>w.spec.slot==='primary',swarm=w=>w.spec.slot==='special'
 export const stiletto={
   side:1,
@@ -11,20 +13,20 @@ export const stiletto={
     ...drills({near:35,hot:86,cover:'Cooling off.',veil:'Now you see me.'}),
     // Round and round, too close for a long gun, always the same way.
     circle:{hold:[3,5.5],say:'Round we go.',want:()=>.5,
-      orders:(s,p)=>({band:[12,24],pace:s.heat>70?'walk':'run',side:.7*p.book.side,care:.1,heat:90})},
+      orders:(s,p)=>({band:[12,24],pace:s.d>30&&s.heat<70||s.heat<35?'run':'walk',side:.7*p.book.side,care:.1,heat:90})},
     // It walks into the open and waits for you to waste the shot.
-    bait:{hold:[2.2,4],say:'Go on. Shoot.',want:(s,p)=>s.threat>.75&&s.d>34&&s.d<75&&s.seen&&s.heat<45&&!p.baits?.66:0,done:s=>s.open||s.threat<.5,
+    bait:{hold:[2.2,4],say:'Go on. Shoot.',want:(s,p)=>s.threat>.75&&s.d>34&&s.d<75&&s.seen&&s.heat<45&&!p.baits&&quicker(p)?.66:0,done:s=>s.open||s.threat<.5,
       begin:(s,p)=>{p.side=-p.side;p.baits=(p.baits||0)+1},
       orders:(s,p)=>({band:[38,55],pace:'walk',side:.5*p.side,care:0,fire:w=>!smg(w)&&!swarm(w),heat:50})},
     // Your guns are empty, or you did not take the bait. It goes for your back.
-    dive:{hold:[2,4],say:'Behind you.',want:(s,p)=>(s.seen||s.camps>1&&s.lost<3)&&s.d<70&&s.heat<55&&(s.open||s.threat<.45||s.camps>1||p.baits>0)?1:0,
+    dive:{hold:[2,4],say:'Behind you.',want:(s,p)=>(s.seen||s.camps>1&&s.lost<3)&&s.d<70&&s.heat<55&&(s.open||s.camps>1||quicker(p)&&(s.threat<.45||p.baits>0))?1:0,
       begin:(s,p)=>{p.baits=0},done:s=>s.heat>85||s.threat>.8&&s.behind<1.2&&s.d<30,
-      orders:(s,p)=>s.d>22||s.behind<1.6?{at:behind(p,13),pace:'run',heat:97}:{band:[9,18],pace:'run',side:.6*p.book.side,care:0,heat:97}},
+      orders:(s,p)=>s.d>22||s.behind<1.6?{at:behind(p,13),pace:'run',heat:97}:{band:[9,18],pace:s.heat>60?'walk':'run',side:.6*p.book.side,care:0,heat:97}},
     // In and out. It leaves to the same side every time.
-    away:{hold:[2,3.6],say:'Catch me.',want:(s,p)=>p.plan?.id==='dive'&&s.d<35&&(s.heat>80||s.pain>.2)?1.05:0,done:s=>s.d>48||s.lost>.8,
+    away:{hold:[2,3.6],say:'Catch me.',want:(s,p)=>p.plan?.id==='dive'&&s.d<35&&(s.heat>80||s.pain>.2)&&quicker(p)?1.05:0,done:s=>s.d>48||s.lost>.8,
       begin:(s,p)=>{p.at=beside(p,s,p.book.side,55,.9)},
       orders:(s,p)=>({at:p.at,pace:'run',fire:w=>!swarm(w),heat:80,face:s.d>25?'way':undefined})},
     last:{own:true,hold:[4,8],say:'One more pass.',want:s=>s.health<.25?.8:0,
-      orders:(s,p)=>({band:[10,20],pace:'run',side:.7*p.book.side,care:.1,heat:95})}
+      orders:(s,p)=>({band:[10,20],pace:s.heat>50?'walk':'run',side:.7*p.book.side,care:.1,heat:95})}
   }
 }

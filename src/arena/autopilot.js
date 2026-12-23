@@ -45,7 +45,7 @@ export class Autopilot{
     this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={};this.pain=0
     this.way=0;this.gear=0;this.since=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
     this.pull={};this.gun=null;this.lead=0;this.mark=null;this.part=null
-    this.plan=null;this.at=null;this.news=null;this.said=null;this.nook=null;this.left=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.vent=false;this.puff=0;this.press=0
+    this.plan=null;this.at=null;this.news=null;this.said=null;this.nook=null;this.left=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.heard=0;this.vent=false;this.puff=0;this.press=0
     for(let i=0;i<5;i++)this.random()
     this.side=this.random()<.5?1:-1
   }
@@ -92,7 +92,7 @@ export class Autopilot{
     }
     for(const k in this.grudge)this.grudge[k]*=.8
     if(pick===this.foe)return
-    this.foe=pick;this.part=null;this.noticed=this.spent=0;this.threat=1
+    this.foe=pick;this.part=null;this.noticed=this.spent=0;this.threat=1;this.heard=this.battle.time
     if(!this.book.plans[this.plan?.id]?.own)this.plan=this.nook=null
     if(!pick)return
     const {mind}=this,{pos}=pick.drive
@@ -148,6 +148,7 @@ export class Autopilot{
       heat:f.heat,hot:f.overheated,health:f.health,edge:f.health-foe.health,pain:this.pain,
       cool:!this.battle.glows?.(f)&&f.heat<40,                // smoke would hide it
       threat:this.threat,                                     // how much of the target's firepower is ready
+      calm:this.battle.time-this.heard,                       // seconds since the target last fired
       ready:alpha?heavy.reduce((sum,w)=>sum+(w.phase==='ready'&&!w.clock?volley(w.spec):0),0)/alpha:0
     }
   }
@@ -279,7 +280,7 @@ export class Autopilot{
     for(const e of battle.events)if(e.type==='hit'&&e.who===f.id&&e.by!==f.id){
       this.pain+=e.damage/this.core
       this.grudge[e.by]=(this.grudge[e.by]||0)+e.damage;this.wobble[0]+=this.normal()*.004*min(4,e.damage/12)
-    }
+    }else if(e.type==='fire'&&e.who===this.foe?.id)this.heard=battle.time
     if(this.foe)this.watch(dt)
     if(this.tick++%THINK===0)this.think()
     const {foe,mind,orders}=this
