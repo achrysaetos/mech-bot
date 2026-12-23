@@ -381,7 +381,7 @@ export class Battle{
   clear(){
     for(const s of this.shots)this.emit('fade',{shot:s.id,at:round(s.at)})
     for(const p of this.fields)this.emit('fade',{field:p.id,at:round(p.at)})
-    this.shots=[];this.fields=[]
+    this.shots=[];this.fields=[];this.tell('clear')
   }
   // Plain data for a scoreboard or a log.
   snapshot(){
