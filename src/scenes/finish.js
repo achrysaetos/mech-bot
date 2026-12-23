@@ -23,9 +23,9 @@ function post(s,me,foe,range){
 export function* finish(s){
   const {match,actors,text,battle}=s,won=battle.fighters.findIndex(f=>f.alive),me=actors[won],foe=actors[1-won]
   if(!me)return
-  const act=acts(me.mech.id)
+  const act=acts(me.mech.id),quiet=()=>{battle.shots=battle.shots.filter(shot=>shot.who===me.id)}
   // A shot that comes late must not hit the winner either.
-  foe.spare()
+  foe.spare();quiet()
   try{
     for(const a of actors)a.stop()
     // The hit that beat it, slowly.
@@ -43,12 +43,10 @@ export function* finish(s){
     // From behind the loser, at the one who comes for it.
     const spot=post(s,me,foe,act.range)
     if(spot)me.place(spot)
-    me.ready()
+    me.ready();me.steady();quiet()
     foe.fade()
-    s.cut(
-      {of:foe.facing(me),from:[[-4.6,2.4,-9.4],[-3.8,2.2,-8.6]],look:[[1.4,4.2,14],[1,4.6,14]],fov:[34,30],time:1.5,ease:'line',hand:.25,sees:[me]},
-      {of:foe.facing(me),from:[[4.6,2.4,-9.4],[3.8,2.2,-8.6]],look:[[-1.4,4.2,14],[-1,4.6,14]],fov:[34,30],time:1.5,hand:.25}
-    )
+    const far=Math.hypot(me.at.x-foe.at.x,me.at.z-foe.at.z),back=11+far*.2,fov=Math.min(38,Math.max(17,125*me.mech.height/(far+back)/me.size*Math.min(1.15,me.size))),mine=()=>me.heart()
+    s.cut(...[-1,1].map(side=>({of:foe.facing(me),from:[[side*8.8,4.4,-back],[side*7.8,4.1,-back+1]],look:[mine,mine],fov:[fov,fov-3],time:1.5,ease:'line',hand:.2,sees:[me]})))
     yield .95
     s.send('aim',me)
     yield* act.aim(s,me,foe)
@@ -74,7 +72,8 @@ export function* finish(s){
     if(act.silence){s.pace(.5);yield act.silence*.5;s.pace(1)}
   }finally{foe.fall(me)}
   s.send('blow',foe)
-  s.pace(.22);yield .16;s.pace(.6);yield .3;s.pace(1)
+  // A blink of nothing, then the blast, slowly.
+  s.pace(.3);yield .2;s.pace(.24);yield .24;s.pace(.55);yield .35;s.pace(1)
   me.stop();me.input={}
   yield 1.5
   s.send('end',me)

@@ -81,18 +81,20 @@ export class Actor{
   // A flash, smoke or dust at a point. Kinds: see `burst` in src/arena/effects.js.
   burst(kind,at,options){this.fx.burst(kind,at,options)}
   // Beaten, but still on its feet: shots go on hitting it, and it falls when the scene says so.
-  spare(){this.fighter.alive=true;this.drive.spared=true;this.body.hold?.()??(this.body.dying=null)}
+  spare(){this.ready();this.fighter.alive=true;this.drive.spared=true;this.body.hold?.()??(this.body.dying=null)}
   kneel(){this.drive.topple?.({x:-sin(this.drive.yaw),z:-cos(this.drive.yaw),power:1,style:'kneel'})}
   // The lights go out.
   fade(){this.body.dim?.(1)}
   fall(by){
     const {fighter,drive,body}=this,x=this.at.x-by.at.x,z=this.at.z-by.at.z,d=hypot(x,z)||1,e={who:this.id,by:by.id,at:this.heart().toArray(),dir:[x/d,0,z/d],power:1.6,time:0}
-    fighter.alive=false;drive.spared=false
+    fighter.alive=false;drive.spared=false;drive.body.dead=true
     drive.topple?.({x:x/d,z:z/d,power:1.6,style:'thrown'})
     if(body.fall)body.fall(e)
-    else body.event({...e,type:'down'})
+    else{body.event({...e,type:'down'});if(body.dying)body.dying.length=.24}
   }
+  // Nothing knocks it over, its own guns least of all.
+  steady(){const {drive}=this,was=drive.stagger;drive.stagger=()=>{};this.loose=()=>{drive.stagger=was;this.loose=null}}
   play(clip,options){this.drive.scene.play(clip,options)}
   update(){if(!this.shown)this.wake.root.visible=false}
-  leave(){this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene.clear()}
+  leave(){this.loose?.();this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene.clear()}
 }

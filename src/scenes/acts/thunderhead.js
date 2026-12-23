@@ -16,24 +16,22 @@ export const proud=clip({keys:[{t:0},
 
 export const thunderhead={
   *entrance(s,me,{short}){
-    const {home}=me,back=short?9:19,away=[home.at[0]-Math.sin(home.yaw)*back,home.at[1]-Math.cos(home.yaw)*back]
+    const {home}=me,back=short?9:15.5,away=[home.at[0]-Math.sin(home.yaw)*back,home.at[1]-Math.cos(home.yaw)*back]
     const corner=()=>({at:me.at.clone().set(home.at[0],0,home.at[1]),yaw:home.yaw,size:me.size})
     me.place({at:away,yaw:home.yaw})
     const there=me.walk(home.at,{near:1.2,pace:1})
     s.send('arrive')
     if(!short){
-      // It is under way already when we see it: wait in the dark until a foot is about to come down.
-      yield .5
-      yield ()=>me.heard('step')
-      s.cut({of:me.ground(home.yaw),from:[[4.3,.55,9.2],[4.1,.7,9.4]],look:[[2.2,1.7,1],[2,2.6,3]],fov:[33,33],time:1.6,ease:'line',hand:.2,sees:[me]},{of:me.ground(home.yaw),from:[-4.3,.55,9.2],look:[-2.2,1.7,1],fov:33,time:1.6})
-      yield .12
+      // The empty floor before the gate. Then a foot.
+      const ahead=()=>({at:me.at.clone().add({x:Math.sin(home.yaw)*2.4,y:0,z:Math.cos(home.yaw)*2.4}),yaw:home.yaw,size:me.size})
+      s.cut({of:ahead,from:[[4.3,.55,9.2],[4.1,.7,9.4]],look:[[2.2,1.7,1],[2,2.6,3]],fov:[33,33],time:2.2,ease:'line',hand:.2,sees:[me]},{of:ahead,from:[-4.3,.55,9.2],look:[-2.2,1.7,1],fov:33,time:2.2})
       s.text.black(0)
-      yield 1.15
+      yield 2
     }
     // The long lens stacks it up against its own dust.
     s.cut({of:corner,from:[[3.4,1.3,20],[2.6,1.4,19]],look:[[0,7.4,-9],[0,6.8,-4]],fov:[26,28],time:2.2,ease:'line',hand:.5,sees:[me]})
     s.text.black(0)
-    yield short?.9:1.9
+    yield short?.9:1.35
     // Down on its heels, close to the ground.
     s.cut({of:corner,from:[[8.6,.8,7.6],[8.2,.9,7.9]],look:[[1.2,3.4,-1.2],[.8,4.2,-1]],fov:[42,40],time:1.2,ease:'out',hand:.25,sees:[me]},{of:corner,from:[-7.4,.8,4.6],look:[-1.4,2.6,-1.2],fov:38,time:1.2})
     yield there
@@ -63,7 +61,7 @@ export const thunderhead={
     yield .16
     s.cut({of:me.facing(foe),from:[[4.6,12.4,-9.4],[4.3,12.2,-8.8]],look:[0,7.4,30],fov:[34,32],time:1,ease:'out',hand:.3})
     yield ()=>me.heard('fire',e=>e.weapon==='howitzerR')
-    yield .1
+    yield .7
     watch()
     yield .1
   },

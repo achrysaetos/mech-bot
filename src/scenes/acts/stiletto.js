@@ -18,7 +18,7 @@ export const cool=clip({keys:[{t:0},
 
 export const stiletto={
   *entrance(s,me,{short}){
-    const {home}=me,far=short?40:62,corner=()=>({at:me.at.clone().set(home.at[0],0,home.at[1]),yaw:home.yaw,size:me.size})
+    const {home}=me,far=s.place.gate&&!short?62:33,corner=()=>({at:me.at.clone().set(home.at[0],0,home.at[1]),yaw:home.yaw,size:me.size})
     me.place({at:[home.at[0]-Math.sin(home.yaw)*far,home.at[1]-Math.cos(home.yaw)*far],yaw:home.yaw})
     s.send('arrive')
     // The camera lies on the floor beside the place where it will stop.

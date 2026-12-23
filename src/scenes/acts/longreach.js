@@ -25,7 +25,7 @@ export const proud=clip({keys:[{t:0},
 const steam=(me,count,size)=>{
   for(let i=0;i<count;i++){
     const a=Math.random()*6.283,r=1.5+Math.random()*4
-    me.burst('smoke',{x:me.at.x+Math.sin(a)*r,y:.5+Math.random()*2.4,z:me.at.z+Math.cos(a)*r},{size:size*(.6+Math.random()*.8)})
+    me.burst('steam',{x:me.at.x+Math.sin(a)*r,y:.5+Math.random()*2.4,z:me.at.z+Math.cos(a)*r},{size:size*(.6+Math.random()*.8)})
   }
 }
 
@@ -57,10 +57,10 @@ export const longreach={
   },
   range:64,
   *aim(s,me,foe){
-    me.play(shoot);me.aim(foe)
+    me.input.brace=true;me.play(shoot);me.aim(foe)
     s.cut(
-      {of:me.facing(foe),from:[[6.2,1.5,7.4],[5.4,2.2,6.6]],look:[[-.8,4.6,.6],[-1,5.2,1.2]],fov:[42,36],time:2,ease:'out',sees:[me]},
-      {of:me.facing(foe),from:[[-8.2,1.8,7.4],[-7.4,2.4,6.8]],look:[-1,5,1],fov:40,time:2,sees:[me]}
+      {of:me.facing(foe),from:[[8.8,2,12.6],[7.6,2.6,11.4]],look:[[-.6,5.2,1],[-.8,5.6,1.4]],fov:[42,37],time:2,ease:'out',sees:[me]},
+      {of:me.facing(foe),from:[[-10.4,2,12],[-9.4,2.6,11]],look:[-1,5.4,1],fov:41,time:2,sees:[me]}
     )
     yield .9
   },
@@ -68,12 +68,12 @@ export const longreach={
   *fire(s,me,foe,{watch}){
     me.pull('special')
     yield .7
-    s.cut({of:me.facing(foe),from:[[2.4,6.8,-8.6],[1.6,6.6,-7.4]],look:[[-1.2,5.6,40],[-1.2,5.6,40]],fov:[24,16],time:.9,ease:'in',hand:.06})
+    s.cut({of:me.facing(foe),from:[[-6.6,8.8,-12],[-5.6,8.2,-10.4]],look:[()=>foe.heart(),()=>foe.heart()],fov:[26,17],time:.9,ease:'in',hand:.06})
     yield ()=>me.heard('fire')
     yield .1
     watch()
     yield .02
   },
   silence:.55,
-  *victory(s,me){me.play(proud);yield 0}
+  *victory(s,me){me.input.brace=false;me.play(proud);yield 0}
 }

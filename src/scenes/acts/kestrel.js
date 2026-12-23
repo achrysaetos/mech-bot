@@ -35,8 +35,8 @@ export const kestrel={
     me.place({...home,altitude:high})
     me.play(falling,{loop:true,fade:0})
     if(!short){
-      // From the floor, straight up: a spark in the sky that grows legs.
-      s.cut({of:floor,from:[4.6,1.1,15],look:body(),fov:[17,15],time:1.5,ease:'line',lag:.05,hand:.35,sees:[]})
+      // Beside it on the way down, with the whole arena below.
+      s.cut({of:()=>({...floor(),at:me.at.clone().setY(me.drive.altitude)}),ride:true,from:[[8.6,19,-9.6],[6.4,16.4,-11]],look:[[-2,-6,7],[-1,-4,6]],fov:[62,56],time:1.6,ease:'line',lag:.02,hand:.6,sees:[]})
       s.text.black(0);s.send('arrive')
       yield* drop(s,me,{to:30,speed:[52,66]})
     }

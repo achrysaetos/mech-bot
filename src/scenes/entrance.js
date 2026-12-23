@@ -24,12 +24,12 @@ export function* entrance(s){
     yield* act.entrance({...s,cut,name:()=>text.name(card),send:stage=>s.send(stage,me)},me,{short})
     text.name(null)
   }
-  // Face to face, over the shoulder of yours.
+  // Face to face: down from under the roof, to the place behind yours where the fight begins.
   const [far,near]=order.map(i=>actors[i])
   for(const a of actors){a.show(true);a.place(a.home)}
   near.aim(far);far.aim(near)
-  s.cut({of:near.facing(far),from:[[-5.4,11.4,-27],[-5,11.2,-25.5]],look:[()=>far.heart(),()=>far.heart()],fov:[9.5,8.5],time:1.9,ease:'out',hand:.3,sees:[]})
+  s.cut({of:near.facing(far),from:[[13,34,-27],[2.6,13.6,-18]],look:[[0,2,70],[0,8,60]],fov:[50,45],time:1.7,ease:'soft',hand:.1,sees:[]})
   text.black(0)
-  yield 1.4
+  yield 1.7
   s.send('end')
 }

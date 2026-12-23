@@ -17,6 +17,8 @@ const FLAME={life:[.4,.9],size:[.7,1.05],drag:1.6,rise:3.2,color:[.03,.027,.025]
 const PLUME={life:[3,5.2],size:[.5,2.6],drag:.75,rise:2.3,color:[.14,.135,.133],opacity:.4,heat:.5,cool:.12,spin:.3}
 const BRAND={life:[.7,1.5],size:[.5,1.1],drag:2,rise:1.2,color:[.05,.047,.046],opacity:.5,heat:1.1,cool:.2,spin:.8}
 const STEAM={life:[.5,1.3],size:[.2,1.9],drag:1.9,rise:7,color:[.42,.45,.48],opacity:.2,heat:0,cool:1,spin:.7}
+// Slow and white, from vents and hoses.
+const MIST={life:[2.2,4.2],size:[.6,2.5],drag:.9,rise:1.1,color:[.3,.32,.35],opacity:.24,heat:0,cool:1,spin:.3}
 const SHIMMER={life:[.3,.7],size:[.4,1.2],drag:1.4,rise:7,color:[.05,.02,.02],opacity:0,heat:.6,cool:.25,spin:.5}
 // What a launch blows out behind. It clears fast, because the camera often looks over this shoulder.
 const WASH={life:[.35,.85],size:[.35,1.3],drag:3,rise:1.2,color:[.24,.24,.25],opacity:.24,heat:1,cool:.09,spin:.9}
@@ -555,6 +557,7 @@ export function effects({software}){
     },
     sparks:(x,y,z,s,v)=>spray(x,y,z,v.x,v.y,v.z,5*s,7+4*s,.035+.01*s,TUNGSTEN,.8),
     smoke:(x,y,z,s,v)=>cloud(PLUME,x,y,z,v.x,v.y+.8,v.z,1,s,.5,FIRE),
+    steam:(x,y,z,s,v)=>cloud(MIST,x,y,z,v.x,v.y+.4,v.z,1,s,.6),
     trail:(x,y,z,s,v)=>cloud(SOOT,x,y,z,v.x*.25,v.y*.25,v.z*.25,1,s,.5,FIRE),
     flame:(x,y,z,s,v)=>cloud(FLAME,x,y,z,v.x,v.y+.8,v.z,1,s,.7,FIRE),
     streamer:(x,y,z,s,v)=>cloud(BRAND,x,y,z,v.x*.5,v.y*.5,v.z*.5,1,s,.8,FIRE),

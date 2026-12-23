@@ -2,7 +2,7 @@
 //   node tools/scene.mjs entrance kestrel thunderhead          the first mech is yours, the second the rival
 //   node tools/scene.mjs finish kestrel thunderhead --film     frames for a clip, not only for a strip
 // --at=3.2,4 full pictures at these seconds  --from=1 --to=6  --fps=30  --size=960x540  --every=.25 for the strip
-// --short the second time you see it  --seed=7
+// --short the second time you see it  --seed=7  --log where the mechs are, twice a second
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {launch, pageURL} from './browser.mjs'
@@ -39,9 +39,13 @@ try{
   const log=[],pictures=[]
   let clock=0,k=0,stage=null
   for(let t=0;t<=to;t+=1/fps){
-    const now=await page.evaluate(dt=>{arena.advance(dt);const s=arena.scene;return s&&{name:s.name,stage:s.stage}},1/fps)
+    const now=await page.evaluate(dt=>{
+      arena.advance(dt);const s=arena.scene
+      return s&&{name:s.name,stage:s.stage,mechs:arena.match.battle.fighters.map(f=>{const {drive:d}=f,act=d.body?.act;return [...d.pos.toArray(),d.altitude].map(v=>+v.toFixed(1)).join(' ')+(act?' '+act.kind:'')})}
+    },1/fps)
     if(!now||now.name==='victory'&&(clock+=1/fps)>4)break
     if(now.name+now.stage!==stage){stage=now.name+now.stage;log.push(t.toFixed(2)+' '+now.name+' '+now.stage)}
+    if(flags.log&&Math.round(t*fps)%(fps/2)===0&&now.name!=='dark')log.push('  '+t.toFixed(2)+' '+now.mechs.join('   |   '))
     const due=stills?stills.some(s=>Math.abs(s-t)<.5/fps):t>=from&&(flags.film||t>=from+k*every-1e-6)
     if(!due)continue
     await page.evaluate(k=>arena.paint(k),Number(flags.sharp??1))

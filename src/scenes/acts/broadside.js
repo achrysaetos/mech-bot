@@ -19,7 +19,7 @@ export const broadside={
     const smoke=(count,size,low=0)=>{
       for(let i=0;i<count;i++){
         const a=Math.random()*6.283,r=3+Math.random()*5
-        me.burst('smoke',{x:me.at.x+Math.sin(a)*r,y:low+Math.random()*3,z:me.at.z+Math.cos(a)*r},{size:size*(.7+Math.random()*.7)})
+        me.burst('steam',{x:me.at.x+Math.sin(a)*r,y:low+Math.random()*3,z:me.at.z+Math.cos(a)*r},{size:size*(.7+Math.random()*.7)})
       }
     }
     me.place({...home,deck:-DEEP});lift(DEEP);s.send('arrive')

@@ -117,6 +117,8 @@ export class Reactions{
     const left=motion.length-act.t,u=smooth(act.t/motion.length),{at}=motion.pose.hips,end=motion.end
     drive.pos.x=at.x+(end.at.x-at.x)*u;drive.pos.z=at.z+(end.at.z-at.z)*u
     drive.yaw+=wrap(end.yaw-drive.yaw)*u
+    // Beaten, and waiting on its knee for the last shot.
+    if(act.next&&left<=0&&drive.spared)return
     if(act.next&&left<=0){const {next}=act;this.act=null;next();return}
     act.w=act.next?1:smooth(left/FADE)
     const open=max(0,left-FADE)
