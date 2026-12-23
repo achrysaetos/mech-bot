@@ -68,6 +68,15 @@ const tests={
       assert.ok(low>.45,JSON.stringify(go)+' tips it to '+low)
     }
   },
+  'the guns of Stiletto stay on the target while it slides off and stops'(){
+    for(const go of [{side:1},{side:-1},{forward:1},{forward:-1},{forward:.7,side:.7},{forward:-.7,side:.7}]){
+      const {stiletto}=mechs,off=[]
+      film(stiletto,{seconds:3,at:[0,60],input:t=>t>1&&t<2?{...go,boost:true}:{},see:({t,drive,e})=>{
+        if(t>1)for(const gun of ['smgL','smgR']){const {at,dir}=drive.bore([stiletto.weapons[gun].mount].flat()[0]);off.push(dir.angleTo(e.centre.sub(at))*180/Math.PI)}
+      }})
+      const most=Math.max(...off);assert.ok(most<16,JSON.stringify(go)+' takes them '+most+' degrees off')
+    }
+  },
   'no shot and no reload tears a joint round in one tick'(){
     for(const id of ids){
       const own=mechs[id],{slot:hand}=own.weapons[own.hand.home]

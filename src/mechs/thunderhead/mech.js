@@ -24,7 +24,7 @@ const trunnion=s=>[s*1.74,9.55,-1.3]
 const box=[5.08,5.72,.34],ball=[-.86,7.925,1.962]
 // The locking plate of the gun, on the seat of the ring round the right forearm.
 const from=[-elbow.R[0],...elbow.R.slice(1)],turn=pointing(from,[-wrist.R[0],...wrist.R.slice(1)]),along=direct(frameOf({at:from,turn}),[0,0,1])
-const ring={joint:'elbow.R',at:from.map((n,i)=>n+along[i]*RING-(i?0:SEAT+.16)),turn,feed:[SEAT+.08-FEED[2],FEED[1],FEED[0]-RING],grip:[SEAT+.33,0,1.16]}
+const ring={joint:'elbow.R',at:from.map((n,i)=>n+along[i]*RING-(i?0:SEAT+.16)),turn,feed:[SEAT+.08-FEED[2],FEED[1],FEED[0]-RING],grip:[SEAT+.33,0,1.16],fist:.68}
 const deck=place(frameOf({at:frame.shoulder,turn:[0,0,-DECK.tilt]}),DECK.at)
 // What a howitzer does by itself after a shot. `t` is the share of the wait until it can fire again. The
 // tube runs back over the shoulder and is home at .34. The tray comes up with a shell, the rammer
@@ -104,7 +104,7 @@ export default biped({
     hullgun:{joint:'hullgun',draw:hullgun,hit:[{capsule:[[0,0,0],[0,0,1]],r:.12}]}
   },
   mounts:{
-    ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]},['breech.'+side]:{part:'tube.'+side,at:[0,0,-2.02],dir:[0,.2,-1]}})),
+    ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]},['case.howitzer'+side]:{part:'tube.'+side,at:[0,0,-2.02],dir:[0,.2,-1]}})),
     mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },

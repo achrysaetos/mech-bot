@@ -1,5 +1,5 @@
 // Ways round the scenery for one size of mech: the corners of every solid, and the shortest
-// walk between any two of them. All of it is worked out again when the scenery changes.
+// walk between any two places. It starts afresh when the scenery changes.
 import {Vector3} from 'three'
 import {cast} from '../combat/shapes.js'
 
@@ -33,19 +33,22 @@ class Paths{
       const c=cos(s.yaw),n=sin(s.yaw),u=s.half[0]+wide,v=s.half[2]+wide
       return [[u,v],[u,-v],[-u,v],[-u,-v]].map(([a,b])=>new Vector3(s.x+a*c+b*n,1,s.z-a*n+b*c))
     }).filter(p=>hypot(p.x,p.z)<limit-radius&&solids.every(s=>clearance(s,p.x,p.z)>radius+.3))
-    const {nodes}=this,n=nodes.length
-    // Where a pilot might take a stand: at those corners, or on the open floor between them.
-    this.places=[...nodes]
-    for(let r=12;r<limit-radius-3;r+=11)for(let i=0,all=Math.round(r*PI*2/13);i<all;i++){
-      const x=sin(i/all*PI*2)*r,z=cos(i/all*PI*2)*r
-      if(solids.every(s=>clearance(s,x,z)>radius+1))this.places.push(new Vector3(x,1,z))
+    this.limit=limit;this.lanes=[]
+  }
+  // Where a pilot might take a stand: at those corners, or on the open floor between them.
+  get places(){
+    if(this.stands)return this.stands
+    const {nodes,solids,radius,limit}=this,all=this.stands=[...nodes]
+    for(let r=12;r<limit-radius-3;r+=11)for(let i=0,n=Math.round(r*PI*2/13);i<n;i++){
+      const x=sin(i/n*PI*2)*r,z=cos(i/n*PI*2)*r
+      if(solids.every(s=>clearance(s,x,z)>radius+1))all.push(new Vector3(x,1,z))
     }
-    const far=this.far=nodes.map(()=>new Float64Array(n))
-    for(let i=0;i<n;i++)for(let j=0;j<i;j++)far[i][j]=far[j][i]=this.open(nodes[i],nodes[j])?nodes[i].distanceTo(nodes[j]):Infinity
-    for(let k=0;k<n;k++)for(let i=0;i<n;i++){
-      const via=far[i][k],from=far[i],to=far[k]
-      if(via<Infinity)for(let j=0;j<n;j++)if(via+to[j]<from[j])from[j]=via+to[j]
-    }
+    return all
+  }
+  // Metres from one corner straight to each of the others.
+  lane(i){
+    const {nodes,lanes}=this,from=nodes[i]
+    return lanes[i]??=Float64Array.from(nodes,(p,j)=>lanes[j]?lanes[j][i]:this.open(from,p)?from.distanceTo(p):Infinity)
   }
   // Can this mech walk straight from a to b? An end that touches a wall does not count as blocked, and
   // a place inside a solid, such as a gun rack, counts as reached at its side.
@@ -61,18 +64,19 @@ class Paths{
     }
     return true
   }
-  // The next corner on the shortest way from a to b, and the length of that way.
+  // The next corner on the shortest way from a to b, and the length of that way. The search goes from b
+  // to a, and corners that lead away from a are never looked at. That keeps a new map cheap in a fight.
   next(a,b){
-    const straight=hypot(b.x-a.x,b.z-a.z)
-    if(this.open(a,b))return {at:b,length:straight}
-    const {nodes,far}=this,out=[],home=[]
-    nodes.forEach((p,i)=>{
-      if(this.open(a,p))out.push([i,hypot(p.x-a.x,p.z-a.z)])
-      if(this.open(b,p))home.push([i,hypot(p.x-b.x,p.z-b.z)])
-    })
-    let best={at:b,length:Infinity}
-    for(const [i,d] of out)for(const [j,e] of home)if(d+far[i][j]+e<best.length)best={at:nodes[i],length:d+far[i][j]+e}
-    return best
+    if(this.open(a,b))return {at:b,length:hypot(b.x-a.x,b.z-a.z)}
+    const {nodes}=this,done=new Set(),rest=nodes.map(p=>hypot(p.x-a.x,p.z-a.z)),long=nodes.map(p=>this.open(b,p)?hypot(p.x-b.x,p.z-b.z):Infinity)
+    for(;;){
+      let i=-1,length=Infinity
+      nodes.forEach((_,j)=>{if(!done.has(j)&&long[j]+rest[j]<length){length=long[j]+rest[j];i=j}})
+      if(i<0)return {at:b,length}
+      if(this.open(a,nodes[i]))return {at:nodes[i],length}
+      done.add(i)
+      this.lane(i).forEach((d,j)=>{if(long[i]+d<long[j])long[j]=long[i]+d})
+    }
   }
 }
 

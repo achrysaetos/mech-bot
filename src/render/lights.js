@@ -45,10 +45,11 @@ export class Lights{
     u.wetness.value=weather?.wet||0;u.raining.value=weather?.rain||0
     // Searchlights of the mechs come last: first those that light the ground, then those that only show in the air.
     const search=place.search??0,beams=search>0?this.beams.filter(b=>b.level>0).sort((a,b)=>a.air-b.air):[],n=min(FLOODS,floods.length+beams.length)
+    const eye=camera.getWorldPosition(new Vector3())
     let solid=0
     // The fourth number is above zero if the lamp shows in the air. Its size, in square metres, takes the glare off what stands close.
     for(let i=0;i<n;i++){
-      const f=floods[i]??beams[i-floods.length],power=f.isBeam?f.level*search*(f.air?AIRY:1):f.power
+      const f=floods[i]??beams[i-floods.length],power=f.isBeam?f.level*search*(f.air?AIRY*this.glare(f,eye):1):f.power
       point(f.at,at)
       if(f.isBeam)d.copy(f.way);else point(f.to,d).sub(at).normalize()
       tint(f.color,spare);if(!f.air)solid=i+1
@@ -58,6 +59,11 @@ export class Lights{
     }
     u.floodCount.value=solid;u.beamCount.value=n;u.searching.value=search>0?1:0;this.beams.length=0
     this.pour(camera,dt)
+  }
+  // Air throws light forward, so a beam that points at the camera would hide the mech behind it.
+  glare({at,way},eye){
+    const into=d.copy(eye).sub(at).normalize().dot(way),k=max(0,min(1,(into-.86)/.12))
+    return 1-.9*k*k*(3-2*k)
   }
   // The strongest lights near the camera get the places of the pool.
   pour(camera,dt){

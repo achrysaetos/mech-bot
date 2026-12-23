@@ -53,6 +53,8 @@ export function fleet({steel,root}){
       const down=rack?.phase==='leaving'&&!rack.from?rack.left/RACK.leaving-.75:0
       if(down>0)c.lift.x=SLING+(c.from-SLING)*ease(down*4,0,1)
       else if(rack?.phase==='falling'||rack?.phase==='leaving'){const y=height(rack)+SLING;c.lift.v=(y-c.lift.x)/dt;c.lift.x=y}
+      // The floor takes the weight, and the winch stops: the hook does not follow the rack down into it.
+      else if(c.holds&&rack?.phase==='ready')c.lift.v=0
       else drive(c.lift,!rack?HOOK:rack.phase==='called'?CARRY+SLING:SLING+WAIT,15,13,dt)
       // The hook hangs from a point that speeds up and slows down.
       const p=point(),v=c.was?[(p[0]-c.was[0])/dt,(p[1]-c.was[1])/dt]:[0,0],long=spec.deck-c.lift.x+5

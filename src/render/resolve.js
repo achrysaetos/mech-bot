@@ -21,7 +21,7 @@ layout(location=1) out vec4 moves;    // xy: across the picture, zw: the part of
 // Where a pixel was if only the camera moves, and how far away. Sky and skyline are only turned.
 vec3 before(vec2 uv,float z){
   float solid=z<3900.?1.:0.;
-  vec4 c=wasView*vec4(eyeAt*solid+eyeTurn*vec3((uv*2.-1.)*lens,-1.)*(solid>0.?z:1.),solid);
+  vec4 c=wasView*vec4(eyeAt*solid+eyeTurn*vec3((uv*2.-1.+aside)*lens,-1.)*(solid>0.?z:1.),solid);
   return vec3(c.xy/c.w*.5+.5,c.w);
 }
 void main(){
@@ -52,14 +52,19 @@ void main(){
   colour=vec4(toY(squash(s.rgb)),hidden>0.&&own<3900.?1.:s.a*.16+(lost&&near<3900.?.25:0.)+slides*.2);
 }`
 // Lights in the air burn for one picture or move without a trace, so they have no history. They are
-// what the picture has gained since, and come back after the smoothing.
+// what the picture has gained since, and come back after the smoothing. Smoke among them takes light away, and
+// that is a share of what stands behind it: as an amount, what a lamp loses would turn the wall beside it black.
 const LIFT=tones+`
 uniform sampler2D now,tone;
-out vec4 o;
+out vec4 o;                           // rgb: what the picture gained, a: the share of it that comes through
 void main(){
   ivec2 t=ivec2(gl_FragCoord.xy);
-  vec3 c=clamp(texelFetch(now,t,0).rgb,0.,400.),d=c-expand(max(toRGB(texelFetch(tone,t,0).rgb),0.));
-  o=vec4(dot(abs(d),vec3(1.))>dot(c,vec3(.01))+3e-4?d:vec3(0.),1.);
+  vec3 c=clamp(texelFetch(now,t,0).rgb,0.,400.),was=expand(max(toRGB(texelFetch(tone,t,0).rgb),0.));
+  o=vec4(0.,0.,0.,1.);
+  if(dot(abs(c-was),vec3(1.))>dot(c,vec3(.01))+3e-4){
+    vec3 k=(c+luma(was)*.05+1e-3)/(was+luma(was)*.05+1e-3);
+    o.a=min(1.,min(k.r,min(k.g,k.b)));o.rgb=max(c-was*o.a,0.);
+  }
 }`
 const RESOLVE=tones+`
 uniform sampler2D tone,moves,was;uniform vec2 inSize,outSize,jitter;uniform float fresh;

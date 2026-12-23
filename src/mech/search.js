@@ -24,7 +24,7 @@ void main(){
   vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
   // Nearly dark from the side, and hard to look into from the front.
   float into=max(dot(way,normalize(cameraPosition-w.xyz)),0.);
-  bright=level*searching*(2.+14.*into*into+90.*pow(into,60.));
+  bright=level*searching*(2.+14.*into*into+36.*pow(into,60.));
   gl_Position=projectionMatrix*viewMatrix*w;
 }`
 const disc=new T.CircleGeometry(1,20),Z=new T.Vector3(0,0,1),d=new T.Vector3(),q=new T.Quaternion(),size=new T.Vector3(),m=new T.Matrix4()
@@ -32,7 +32,7 @@ const disc=new T.CircleGeometry(1,20),Z=new T.Vector3(0,0,1),d=new T.Vector3(),q
 export class Searchlights{
   constructor(mech){
     const {color,lamps}=LAMPS[mech.id]||{color:WARM,lamps:[]}
-    this.lamps=lamps.map(l=>({...l,on:true}));this.level=1;this.way=new T.Vector3();this.time=null
+    this.lamps=lamps;this.way=new T.Vector3();this.time=null
     // The renderer finds these on its way through the scene.
     const light=air_=>Object.assign(new T.Object3D(),{isBeam:true,at:new T.Vector3(),way:this.way,color,angle:ANGLE,level:0,air:air_})
     this.ground=light(false);this.beams=lamps.map(()=>light(true));this.root=new T.Group()
@@ -44,8 +44,8 @@ export class Searchlights{
     this.lens.frustumCulled=false
     this.root.add(this.ground,...this.beams,air(this.lens))
   }
-  // `gone` holds the parts that have come off.
-  update(drive,gone){
+  // `power` goes down when the mech dies, and `gone` holds the parts that have come off.
+  update(drive,power,gone){
     const {lamps,way,ground,beams}=this
     if(!lamps.length)return
     const dt=this.time===null?9:Math.max(0,drive.time-this.time)
@@ -54,7 +54,7 @@ export class Searchlights{
     way.lerp(d,1-Math.exp(-dt*SWEEP)).normalize();q.setFromUnitVectors(Z,way)
     let lit=0;ground.at.set(0,0,0)
     lamps.forEach((l,i)=>{
-      const on=gone?.has(l.part)?0:this.level,beam=beams[i],{at}=beam
+      const on=gone?.has(l.part)?0:power,beam=beams[i],{at}=beam
       drive.locate(l.joint,l.at,at);beam.level=on/lamps.length;lit+=on;ground.at.addScaledVector(at,1/lamps.length)
       this.lens.setMatrixAt(i,m.compose(d.copy(at).sub(drive.pos),q,size.setScalar(l.r)));this.shown.array[i]=on
     })

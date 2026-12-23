@@ -14,7 +14,7 @@ float thrown(float a){
   return .022*a+.4*(.2734375*b-cos(b)*s*(.2734375+q*(.1822917+q*(.1458333+q*.125))));
 }
 void main(){
-  vec3 ray=vec3((st*2.-1.)*lens,-1.);
+  vec3 ray=vec3((st*2.-1.+aside)*lens,-1.);
   float slant=length(ray),far=solidDepth(st)*slant,end=min(far,340.),past=0.,left=1.;
   ray=eyeTurn*(ray/slant);
   vec3 sum=vec3(0.);

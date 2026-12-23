@@ -66,15 +66,20 @@ A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the da
 
 ## The player
 
-[player.js](player.js) turns keys, mouse and touch into the input of one mech. [sight.js](sight.js) is what the player aims with. It holds the crosshair on an enemy while both of them move, and leaves it to the hand which part it rests on. It learns late of a change of course. [shoulder.js](shoulder.js) says where the eye is. None of the last two needs a browser, so `hands-sim.mjs` can play with the same sight:
+[player.js](player.js) turns keys, mouse and touch into the input of one mech. [sight.js](sight.js) is what the player aims with. It holds the crosshair on an enemy while both of them move, and leaves it to the hand which part it rests on. It learns late of a change of course. [shoulder.js](shoulder.js) says where the eye is.
+
+There are two views, and V switches between them. The game starts with the raised one, `high`. Its sight is [overview.js](overview.js): the mouse moves the crosshair over the picture, and only Q and E turn the view round the mech. Near an enemy the crosshair is carried along, so that a part can be picked while both mechs move. The gun shoots from its muzzle to what is under the crosshair, and "Blocked" means that something stands in between. The low view, `shoulder`, turns with the mouse. On a touch screen the raised view follows the enemy by itself.
+
+None of these files needs a browser, so `hands-sim.mjs` can play with the same sight:
 
 ```sh
 node tools/hands-sim.mjs 32    # someone who holds every button, and someone careful, against the pilots and each other
+node tools/hands-sim.mjs 32 --view=shoulder    # the same from the low view
 ```
 
 Holding every button must lose to a veteran pilot, and careful play must beat both.
 
-Scenery that comes between the eye and the player's mech dissolves. A material that draws scenery takes part with `peep` and `peepGLSL` from [render/peep.js](../render/peep.js).
+Scenery that comes between the eye and the player's mech dissolves, and in the raised view everything in front of the mech above 5.5 m. A material that draws scenery takes part with `peep` and `peepGLSL` from [render/peep.js](../render/peep.js).
 
 ## Balancing
 
@@ -95,7 +100,8 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | --- | --- |
 | `kit.js` | Nothing itself. The drawing board that the others use: boxes, beams, tubes, girders, railings |
 | `stadium.js`, `gates.js`, `floor.js` | Wall, stands and roof, the three gates with their doors and tunnels, the floor with its paint, pits and lifts |
-| `crowd.js`, `flags.js`, `signs.js` | Who sits there, what they wave, and the big screens |
+| `crowd.js`, `people.js` | Who sits in which seat, what they wear and do, and the bodies that they are drawn from |
+| `flags.js`, `signs.js` | What they wave, and the big screens |
 | `cranes.js`, `moving.js` | The floodlight masts and both cranes, and how the cranes swing |
 | `harbour.js`, `gulls.js`, `heli.js` | The quay, the ship and the hills, the birds, and the helicopter with the searchlight |
 | `weather.js` | Sun, storm and night (`MOODS`), and the change from one to the next. Rain and lightning |
@@ -118,12 +124,12 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [place/](place/) | The arena itself. See below |
 | [materials.js](materials.js) | The steel, the concrete and the floor that the place is made of |
-| [cover.js](cover.js), [cover/](cover/README.md) | The dome of the reactor. All other cover is in [cover/](cover/README.md), and the cover that breaks |
+| [cover.js](cover.js) | The dome of the reactor. All other cover is in [cover/](cover/README.md) |
 | [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
 | [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
 | [director.js](director.js) | The camera |
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
-| [sight.js](sight.js), [shoulder.js](shoulder.js) | What the player looks and aims at, and where from |
+| [sight.js](sight.js), [overview.js](overview.js), [shoulder.js](shoulder.js) | What the player looks and aims at, from the shoulder and from above, and where the eye is |
 | [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
 | [cockpit.js](cockpit.js) | The instruments at the edges: clock, cores, both mechs as figures, guns, support, stance, swaps, and what the rival says |
 | [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | Standings and tags for those who watch, big calls, menu buttons, dialogs and their style |

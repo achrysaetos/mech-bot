@@ -91,6 +91,7 @@ npm test
 | `npm run check -- <id>` | Run everything one mech must pass: meshes, movement, hit volumes, weapons and triangle budgets |
 | `npm run test:battle` | Check the combat rules |
 | `npm run test:arena` | Check the match rules, the computer pilots and the arena page |
+| `npm run test:garage` | Check the garage: choices, saves, and the way to the arena and back |
 | `npm run arena -- duel 2` | Run every pairing twice without a browser, and print win rates, fight lengths and damage per weapon. `brawl 12` runs twelve fights of everyone |
 | `npm run crowd -- 6` | Draw six mechs moving at once and time a frame |
 | `npm run check:mesh` | Check topology, assembly contacts and overlapping faces before and after batching |

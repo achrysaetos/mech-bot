@@ -80,6 +80,7 @@ export class Motion{
   inside(v){return v.clone().sub(this.origin).applyQuaternion(this.back)}
   // The keys of a pose in the world, to begin with.
   from(pose,t=0,ease='soft'){
+    this.held??=Object.fromEntries(Object.entries(pose.arms||{}).map(([n,q])=>[n,q.clone()]))
     const way=v=>v.clone().applyQuaternion(this.back),turn=q=>log(this.back.clone().multiply(q))
     const keys={hips:this.inside(pose.hips.at),lean:turn(pose.hips.turn),chest:log(pose.chest),head:log(pose.head)}
     for(const s of SIDES)Object.assign(keys,{['foot.'+s]:this.inside(pose.foot[s].at),['sole.'+s]:turn(pose.foot[s].turn),['knee.'+s]:way(pose.foot[s].knee),

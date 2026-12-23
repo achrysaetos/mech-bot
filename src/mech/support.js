@@ -206,6 +206,8 @@ export function equip(spec){
     support:{carry:carry||fits.slice(0,2),fits,charges:hidden}}
 }
 
+// Every part of one system: its box, and the charges in it.
+export const boxOf=({parts,support},id)=>[...id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke']:['interceptor','turret','cells'],...support.charges[id]||[]]
 // Show what a mech carries and what is left of it. `systems` are the entries of fighter.support, or ids.
 export function dress(view,systems){
   const {support,parts}=view.mech
@@ -214,7 +216,8 @@ export function dress(view,systems){
   for(const id of support.fits){
     const s=systems.find(s=>(s.id||s)===id),left=s?.left??Infinity
     const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','rack']:['interceptor','turret','cells']
-    for(const name of own)show(name,!!s&&!(s.f&&s.f.zones[name]?.lost))
+    // A brick is a zone of its own. A part of a box can have the name of a zone that is something else.
+    for(const name of own)show(name,!!s&&!(id==='bricks'?s.f?.zones[name]?.lost:s.lost))
     support.charges[id]?.forEach((name,i)=>show(name,!!s&&i<left))
   }
 }

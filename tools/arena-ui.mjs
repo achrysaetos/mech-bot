@@ -87,18 +87,18 @@ try{
   await page.keyboard.press('Escape');await hold()
   // The rival falls. The sound button comes back, and the list of guns makes room for it.
   await page.evaluate(i=>{const {battle}=arena.match,f=battle.fighters[1-i];battle.damage(battle.fighters[i],f,Object.values(f.zones).find(z=>z.vital).name,1e6,'test',f.centre,f.centre.set(0,0,1))},me);await run(.2)
-  await page.evaluate(()=>arena.suspend(false));await page.waitForSelector('#arenaHud:not(.ar-halted):not(.ar-playing)');assert.ok(await shown('.dk-guns')&&await shown('#sound button'))
-  assert.ok(await page.evaluate(()=>document.querySelector('.dk-guns').getBoundingClientRect().bottom<=document.querySelector('#sound button').getBoundingClientRect().top),'the sound button covers a gun');await hold()
+  // All in one look, because the result comes up a few seconds later and hides both.
+  await page.evaluate(()=>arena.suspend(false));await page.waitForFunction(()=>{
+    const guns=document.querySelector('#arenaHud:not(.ar-halted):not(.ar-playing) .dk-guns'),sound=document.querySelector('#sound button')
+    return guns?.checkVisibility({visibilityProperty:true})&&sound.checkVisibility({visibilityProperty:true})&&guns.getBoundingClientRect().bottom<=sound.getBoundingClientRect().top
+  },null,{timeout:60000}).catch(()=>assert.fail('the sound button is gone, or covers a gun'));await hold()
   // Two of the same mech, seen from one side and the other, and a crew that puts another support system on.
   await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
   await page.evaluate(()=>{for(const f of arena.match.battle.fighters)f.refit(f.support[0].id,f.spare)});await run(.1)
   assert.match(await words('.dk-own'),/Bricks/);assert.match(await words('.dk-rival'),/Bricks/)
-  await page.evaluate(()=>window.kept=arena.match)
-  await page.click('.ar-leave');await page.waitForSelector('body.garageMode')
-  assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('header'))
-  await page.click('[data-arena]:visible');await ready()
-  assert.ok(await page.evaluate(()=>arena.match===window.kept),'the fight is still there after leaving')
+  await page.click('.ar-leave');await page.waitForSelector('body.inGarage')
+  assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('.gm-title'),'the way out of a fight does not lead to the garage')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
   console.log('Arena mode, dialogs, controls, phone screens, offline requests and console checked')
 }finally{await browser.close()}

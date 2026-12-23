@@ -17,6 +17,7 @@ export const world={
   skyColor:v(new Color(.2,.23,.28)),groundColor:v(new Color(.06,.06,.065)),
   pixel:v(new Vector2(1,1)),clock:v(0),shutter:v(1/80),
   solids:v(blank.away),surfaces:v(blank.black),lens:v(new Vector2(1,1)),    // linear depth, motion with normal, tan of half the view
+  aside:v(new Vector2()),                                                   // how far the middle of the view lies beside the middle of the picture
   eyeAt:v(new Vector3()),turnBy:v(0),
   kick:v(new Color(0,0,0)),                                                 // a light behind whatever you look at, for its edges
   hazeColor:v(new Color(0,0,0)),hazeSun:v(new Color(0,0,0)),hazeShape:v(new Vector3(0,40,0)),
@@ -35,7 +36,7 @@ export const worldGLSL=`
 #define WORLD
 uniform vec3 keyDir,keyColor,kick,skyColor,groundColor,eyeAt,hazeColor,hazeSun,hazeShape;
 uniform vec4 keyAt,nearFacts,farFacts;
-uniform vec2 pixel,lens;
+uniform vec2 pixel,lens,aside;
 uniform float keySize,clock,shutter,turnBy,wetness,raining,seeing,searching;
 uniform highp sampler2D solids,surfaces,nearShade,farShade;
 uniform mat4 nearBox,farBox;
