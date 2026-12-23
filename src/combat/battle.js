@@ -331,8 +331,9 @@ export class Battle{
       this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source,spec);if(own)this.hinder(f,e,spec,source)
     }
     if(spec.splash)for(const e of this.fighters)if(e.alive&&e.team!==f.team)for(const body of e.bodies){
-      if(e.id===hit.who&&body.some(v=>v.zone===hit.zone))continue
-      const spot=nearest(at,body),share=1-spot.near/spec.splash,own=!e.aloft.has(spot.zone)
+      const own=!e.aloft.has(body[0].zone)
+      if(e.id===hit.who&&(own?!e.aloft.has(hit.zone):body[0].zone===hit.zone))continue
+      const spot=nearest(at,body),share=1-spot.near/spec.splash
       if(share<=0)continue
       if(spec.shove&&own)this.shove(e,e.drive.pos.clone().sub(at),spec.shove*share)
       this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,(own?e.centre:spot.at.clone()).sub(at).normalize(),source,spec);if(own)this.hinder(f,e,spec,source)
