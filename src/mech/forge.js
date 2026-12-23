@@ -13,6 +13,8 @@ const orient=(m,a)=>{
 }
 const radial=(r,n)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*2*PI/n),r*Math.sin(i*2*PI/n)])
 const detail=r=>r<.035?10:r<.08?16:r<.16?24:36
+// Bolts are drawn at about half the size that is asked for, or a 13 m machine looks like a toy.
+const FASTENER=.55,FASTENERS=['seat','fastener']
 // What the lighter versions leave out. `speck` is the size in metres below which a piece is dropped,
 // `corner` the length of a cut corner that becomes a sharp one, `bevel` the narrowest edge facet that is
 // kept, and `round` the number of sides by radius. Bevels are what catches the light, so the fight
@@ -116,7 +118,7 @@ export class Forge{
     if(this.paint)mat=this.paint(mat)
     if(!finishes[mat])throw Error(this.unit+' uses unknown finish '+mat)
     if(this.hidden)return this
-    if(this.lite&&!finishes[mat][4]){
+    if(this.lite&&!finishes[mat][4]&&!FASTENERS.includes(tag)){
       const grow=this.grow
       let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
       for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
@@ -126,7 +128,7 @@ export class Forge{
     const pt=new Vector3(),world=this.world
     m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(world).toArray())
     if(world.determinant()<0)m.faces.forEach(f=>f.reverse())
-    this.parts.push({mat,m,unit:this.unit,layer:this.layer,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
+    this.parts.push({mat,m,tag,unit:this.unit,layer:this.layer,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
     return this
   }
   // Profiles in z: x/y, in y: x/z, in x: z/y. Stations can shift and change section.
@@ -225,7 +227,9 @@ export class Forge{
   bolt(x,y,z,r=.026,mat='nickel'){
     const f=this.round([x,y,z])
     if(this.lite&&r*f.grow<this.level.bolt)return
-    if(!this.lite)f.disk('gap',[x,y,z],'z',r*1.34,r*.39,r*.12,12,'seat')
+    // The seat still reaches as deep as the full size would, so it meets plates that lie a little lower.
+    const deep=r*.195;r*=FASTENER
+    if(!this.lite)f.disk('gap',[x,y,z+(r*.195-deep)/2],'z',r*1.34,r*.195+deep,r*.12,this.lite?8:12,'seat')
     f.disk(mat,[x,y,z+r*.22],'z',r,r*.47,r*.09,6,'fastener')
     if(r>.033)f.disk('dark',[x,y,z+r*.455],'z',r*.49,r*.13,r*.022,6,'socket')
   }
