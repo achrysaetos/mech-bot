@@ -195,9 +195,8 @@ function rails(r){
     q.hull('bronze','z',[[3.02,0,.135,.22,.024,.006],[9.2,0,.135,.14,.024,.006]],.004)
     steel(q,G,'z',[[3.02,0,.37,.58,.44,.1],[3.22,0,.36,.52,.4,.1]],.016)
   }
-  // The dart rides on two hot liners in the open gap. Only the far end is ever lit.
+  // The dart rides on two liners in the open gap, which glow with the heat of a shot.
   for(const k of [-1,1])r.hull('ember','z',[[2.6,0,k*.1,.17,.045,.01],[9.3,0,k*.1,.11,.04,.008]],.004)
-  r.hull('glow','z',[[9.34,0,0,.03,.04,.009],[9.96,0,0,.024,.034,.008]],.003)
   for(const k of [-1,1])r.rod(...pull(k),.1);steel(r,G,'z',[[5.5,0,-.66,.56,.2,.05],[5.72,0,-.66,.56,.2,.05]],.012)
   // Heat shields: three slotted cowls, each a step smaller, whose lower edge sweeps up towards the muzzle.
   for(let i=0;i<3;i++){
@@ -256,6 +255,8 @@ function muzzle(r){
     // The baffles lean back, away from the target.
     for(let i=0;i<3;i++){const z=9.3+i*.2,w=.238-.007*i,t=.43-.02*i;q.plate(G,'x',[[z,.21],[z+.08,.21],[z-.03,t],[z-.11,t]],-w,w,.012)}
     q.hull('nickel','z',[[9.22,0,.142,.13,.03,.006],[10.14,0,.147,.075,.024,.006]],.004)
+    // The end of the liner stays lit: the bore can always be seen from the front.
+    q.hull('glow','z',[[9.3,0,.126,.05,.012,.003],[9.98,0,.131,.036,.012,.003]],.002)
     if(!r.lite)for(const e of [UPIN,UPOUT]){const p=roof.on(q,e,9.4,.5);p.panel(A,shape(.4,.085,.03),-.03,.014,.012,.011,.005);pin(p,[[-.14,0],[.14,0]],.014,.014)}
   }
 }

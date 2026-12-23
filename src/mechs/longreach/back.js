@@ -43,7 +43,7 @@ export function vane(f,i){
     [lean-.06,-h],[-w*.62+lean*.3,-.8*h],[-w*.97,-.46*h],[-w,-.25*h],[-w*.86,-.17-.08*h]]
   const inner=insetPoly(ccw(form),.026)
   // Dark core blade, and on it the blue shell in two steps.
-  const upper=cut(form,1,low,1),lower=cut(form,1,low+.02,-1);blade(q,G,upper,0,.018,.02);blade(t,G,lower,0,.018,.02,{cx:mid})
+  const upper=cut(form,1,low,1),lower=cut(form,1,low+.02,-1);blade(q,G,upper,0,.018,.02);blade(t,G,lower,0,.018,.02,{cx:mid,k:.26})
   const main=barbed(cut(cut(inner,1,-.22*h,-1),1,low,1),.16),top=barbed(cut(inner,1,-.3*h,1),.14)
   if(!f.lite)for(const [p,z,d] of [[main,.06,.03],[top,.1,.042]])q.plate('gap','z',insetPoly(p,d),z-.05,z+.004,.004)
   blade(q,L,main,.06,.022,.06);blade(q,L,top,.1,.024,.066)

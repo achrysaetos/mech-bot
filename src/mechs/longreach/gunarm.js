@@ -43,7 +43,7 @@ export function gunarm(f,s,Ln){
 
 // Two hoops bolted round the forearm, tied by rails, carry the flat seat that every gun locks to.
 function band(f){
-  const outer=FACE,box=(y,w)=>[y,(outer-.52)/2,0,outer+.52,1.0-w,.22-w*.4]
+  const outer=FACE,box=(y,w)=>[y,(outer-.54)/2,0,outer+.5-w,1.0-w,.22-w*.4]
   for(const y of [-SEAT-.34,-SEAT+.34]){
     f.hull(F,'y',[box(y-.13,.05),box(y-.1,0),box(y+.1,0),box(y+.13,.05)],.016)
     f.hull(M,'y',[box(y-.035,-.05),box(y+.035,-.05)],.01)
@@ -54,7 +54,7 @@ function band(f){
     }
     if(!f.lite)for(const z of [-.26,.26])f.face([-.52,y,z],'x',-1).bolt(0,0,0,.026)
   }
-  for(const z of [-.44,0,.44])f.pad(z?G:D,[-.49,-SEAT,z],.09,.56,z?.12:.3,.03,.01)
+  f.pad(D,[-.49,-SEAT,0],.09,.56,.3,.03,.01);for(const z of [-.37,.37])f.pad(G,[-.36,-SEAT,z],.18,.56,.18,.05,.01)
   // The seat, a machined plate, 1 m along the arm and .8 m high.
   f.hull(D,'x',[[outer-.12,0,-SEAT,.8,.98,.1],[outer-.02,0,-SEAT,.8,.98,.1],[outer,0,-SEAT,.77,.95,.09]],.012)
   if(f.lite)return
@@ -96,5 +96,5 @@ export function pocket(f){
     f.at([k*.27,0,.16],[0,k*.3,0]).plate(L,'x',[[-.04,-.3],[.12,-.36],[.22,-.52],[.22,-1.18],[.12,-1.36],[-.04,-1.42]],-.03,.03,.014)
     if(!f.lite)pin(f.at([k*.335,0,.2],[0,k*(Math.PI/2+.3),0]),[[0,-.46],[0,-1.28]],0,.02)
   }
-  f.face([0,-.86,-.162],'z',-1).slash(-.06,.0,0,.03,.12,'amber',3)
+  f.face([-.23,-.95,-.06],'x',-1).slash(-.05,0,0,.026,.1,'amber',3)
 }

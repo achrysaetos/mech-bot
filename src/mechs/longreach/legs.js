@@ -192,7 +192,7 @@ export function foot(f){
   // Ankle drum, keel and toe hinge.
   f.disk(D,[0,.86,0],'x',.31,.72,.03,28);for(const x of [-.24,.24])f.disk(B,[x,.86,0],'x',.325,.06,.012,32)
   f.hull(F,'z',[[-.7,0,.3,.36,.3,.09],[-.2,0,.4,.5,.52,.14],[.3,0,.4,.54,.5,.14],[.86,0,.3,.5,.3,.09]],.02)
-  for(const x of [-.41,.41])f.disk(D,[x,.3,.66],'x',.19,.07,.014,24)
+  for(const x of [-.4,.4])f.disk(D,[x,.3,.66],'x',.19,.09,.014,24)
   f.disk(F,[0,.3,.66],'x',.12,.9,.02,20)
   // Instep: a pointed tongue over the ankle, with a second plate under its tip.
   const i=limb([[.2,[0,1.12],[.17,.96],[.32,.62],[.3,.4]],[1.45,[0,.55],[.12,.47],[.25,.35],[.21,.27]]],'z')
