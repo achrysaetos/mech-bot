@@ -8,6 +8,7 @@ import {LOADER, SADDLES, stand, top, TRAVEL} from '../arsenal/stand.js'
 import {berth, CRADLE, RACK} from '../combat/racks.js'
 import {Piece, anatomy} from './wreck.js'
 import {cases} from './cases.js'
+import {JET, PUFF} from './gas.js'
 
 const {min,max,hypot,atan2,acos,sin,cos,random,PI}=Math,{clamp,smoothstep}=T.MathUtils
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),UP=V(0,1,0),SIDE=V(1,0,0)
@@ -15,7 +16,7 @@ const between=(a,b)=>a+random()*(b-a)
 const SKY=62,HOOK=9.2          // metres: where a rack comes into sight, and the hook above its skid
 const PICK=1.3                 // seconds of the loading time in which the arm goes to the gun on the floor
 const LUGS=[[-1.3,.78,-2.12],[1.3,.78,-2.12],[-1.3,.78,2.12],[1.3,.78,2.12]]
-const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2)
+const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2),SMOKE=[.3,.28,.26]
 
 // How high a rack hangs over the floor. It comes in fast, slows down and drops the last metre.
 function height(rack){
@@ -196,7 +197,7 @@ export const armoury=({root,fx,place,pipeline})=>{
     // Beacons turn on the skid while it moves.
     if(rack.phase==='falling'||rack.phase==='leaving'){
       const beat=max(0,sin(match.battle.time*9))
-      pipeline.glow?.(at.set(rack.at[0],y+1.2,rack.at[1]),AMBER,90*beat,16)
+      pipeline.glow?.(at.set(rack.at[0],y+1.2,rack.at[1]),AMBER,24*beat,14)
       if(rack.phase==='falling'&&rack.left<1.4&&random()<dt*30)fx.burst('dust',at.set(rack.at[0]+between(-4,4),.2,rack.at[1]+between(-4,4)),{size:1.2})
     }
   }
@@ -294,14 +295,20 @@ export const armoury=({root,fx,place,pipeline})=>{
       const gun=f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f),out=gun.after?.case?.[0][0]??.2
       brass.spend(gun,c.view,e.weapon+':'+gun.casing.part,out,f)
     }else if(e.type==='backblast'){
-      const dir=V(...e.dir)
-      for(let i=0;i<16;i++){
-        const d=i/16*e.length*.55
-        at.set(...e.at).addScaledVector(dir,d);to.copy(dir).multiplyScalar(30*(1-i/20))
-        fx.burst(i<7?'streamer':'smoke',at,{size:.8+d*.28,v:to})
-        if(at.y<5)fx.burst('dust',at,{size:1+d*.2})
+      // The motor lights in the tube: one tongue of fire after the other tears out of the back, smoke rolls on behind it and
+      // the floor is swept.
+      const [x,y,z]=e.at,[a,b,c]=e.dir,l=e.length,out=(d,up=0)=>[x+a*d,y+b*d+up,z+c*d]
+      for(let i=0;i<7;i++){
+        const u=i/6,wide=()=>between(-.09,.09)
+        fx.gas.add(JET,x,y,z,a*4,b*4,c*4,{size:l*(.5-.24*u)*between(.9,1.1),way:[a+wide(),b+wide()*.6,c+wide()],life:between(.42,.6),burn:1.9-.6*u,glare:9-5*u,color:SMOKE,opacity:.8,drag:3,delay:i*.045})
       }
-      pipeline.flash?.(at.set(...e.at),FIRE,1600,.1)
+      for(let i=0;i<9;i++){
+        const u=i/8,v=26*(1-u*.55)
+        fx.gas.add(PUFF,...out(l*(.1+.28*u),between(-.4,.6)),a*v+between(-2,2),b*v+between(0,1.4),c*v+between(-2,2),{size:between(2,2.8)+2.4*u,life:between(2.8,4.4),color:SMOKE,opacity:.72-.2*u,drag:2.2,rise:.4,delay:.05+u*.2})
+      }
+      fx.spray(x,y,z,a*2,b*2,c*2,40,46,.03,{wide:.5,heat:1,life:1})
+      if(y<9)for(const d of [.25,.5,.8])fx.skirt(x+a*l*d,z+c*l*d,7,1,12-d*6,1.6,{opacity:.6,life:3,delay:.06+d*.16})
+      fx.light(...out(2.5),FIRE,2000,.2);fx.light(...out(l*.35),FIRE,900,.36)
     }
   }
   return {
