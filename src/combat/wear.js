@@ -10,13 +10,13 @@ const {min,max,exp,hypot}=Math,{clamp}=MathUtils,vector=(...v)=>new Vector3(...v
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 export const STAGES=['sound','worn','failing','dead'],STAGE=[.16,.5,.95]
 export const stageOf=wear=>STAGE.filter(s=>wear>=s).length
-const LEAK=[.12,.4]       // share of a shot that reaches the machinery through whole plate, and through plate that is about to go
+const LEAK=[.25,.6]       // share of a shot that reaches the machinery through whole plate, and through plate that is about to go
 const STOP=.2             // share of a shot that whole plate keeps from the structure of the zone
 const BARE=1.18           // and how much more a side without plate takes
-const REACH=.6            // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
+const REACH=.85           // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
 export const DEEP=2.2     // and along it. The radiator and the thrusters are out of reach from the front
 const STRAY=.04           // the least that any machinery of the zone gets, for what flies about inside
-const STOUT=.75,HARD=[.18,.42] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
+const STOUT=.6,HARD=[.13,.32] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
 const EARLY=.06           // wear that costs nothing
 const HALT=2.6,COUGH=1.6,OUT=.5 // a failing reactor cuts the thrusters after a burn of so many seconds, so many fewer when it is dead, and for so long
 const RELIGHT=1           // seconds after that in which they light again without the heat for it
@@ -144,7 +144,7 @@ export const wear=battle=>{
     }),total=max(1,near.reduce((a,b)=>a+b))
     rows.forEach((w,i)=>{
       const part=amount*near[i]/total/health(f,w)
-      if(w.spec.kind==='barrel'&&!w.bent)w.bent=dent(f,w,dir)
+      if(w.spec.kind==='barrel'&&!w.bent&&w.wear+part>EARLY)w.bent=dent(f,w,dir)
       w.wear=min(1,w.wear+part);say(f,w,by,f.drive.locate(w.spec.joint,w.spec.at))
     })
     f.dirty=true
