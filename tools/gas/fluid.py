@@ -1,5 +1,6 @@
 """A small gas solver for baking fire and smoke. Staggered grid, open box or a floor, burning fuel,
-soot, heat and buoyancy. Lengths are in box widths, time in seconds of the look being baked."""
+soot, heat and buoyancy. Lengths are in box heights, and a box can be longer than it is high. Time is
+in seconds of the look being baked."""
 import numpy as np, scipy.fft as sf
 from numba import njit, prange
 from scipy.ndimage import map_coordinates
@@ -49,10 +50,10 @@ def correct(a,ahead,back,out,u,v,w,dt,ox,oy,oz,keep):
 def noise(shape,cells,seed,octaves=4,gain=.5):
     """Smooth random field, about -1 to 1."""
     rng=np.random.default_rng(seed);out=np.zeros(shape,F);amp=1.;total=0.
-    grid=np.meshgrid(*[np.linspace(0,1,n,endpoint=False,dtype=F) for n in shape],indexing='ij')
+    grid=np.meshgrid(*[np.arange(n,dtype=F)/shape[1] for n in shape],indexing='ij');long=shape[0]/shape[1]
     for o in range(octaves):
         n=int(cells*2**o)
-        knots=rng.standard_normal((n+3,)*3).astype(F)
+        knots=rng.standard_normal((int(np.ceil(n*long))+3,n+3,n+3)).astype(F)
         out+=amp*map_coordinates(knots,[g*n+.5 for g in grid],order=2,mode='nearest')
         total+=amp*amp;amp*=gain
     return out/np.sqrt(total)
@@ -62,7 +63,7 @@ def noise_at(shape,cells,seed,drift):
     """One octave of smooth noise that moves on with `drift`."""
     if (cells,seed) not in _knots:
         _knots[cells,seed]=np.random.default_rng(seed).standard_normal((32,32,32)).astype(F)
-    out=np.empty(shape,F);blend(_knots[cells,seed],out,cells/shape[0],drift);return out
+    out=np.empty(shape,F);blend(_knots[cells,seed],out,cells/shape[1],drift);return out
 
 @njit(parallel=True,fastmath=True)
 def blend(k,out,step,drift):
@@ -125,7 +126,7 @@ def confine(u,v,w,k,h):
 
 class Gas:
     def __init__(self,shape,floor=False):
-        X,Y,Z=self.shape=shape;self.h=1./X;self.floor=floor
+        X,Y,Z=self.shape=shape;self.h=1./Y;self.floor=floor
         self.u=np.zeros((X+1,Y,Z),F);self.v=np.zeros((X,Y+1,Z),F);self.w=np.zeros((X,Y,Z+1),F)
         self.heat=np.zeros(shape,F);self.soot=np.zeros(shape,F);self.fuel=np.zeros(shape,F)
         self.time=0.

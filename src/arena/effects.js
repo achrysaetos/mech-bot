@@ -93,7 +93,7 @@ function models(root,most){
   ]
 }
 
-export function effects({software,pipeline}){
+export function effects({software,pipeline,wind}){
   const wisp={size:1,life:1.5,color:[.12,.11,.1],opacity:.5,drag:1.8,rise:.6,swell:.5,turn:0}
   const root=new T.Group();root.name='effects'
   const full=software?.7:1
@@ -413,7 +413,7 @@ export function effects({software,pipeline}){
   function update(dt,next){
     if(match!==next)adopt(next)
     if(!(dt>0))return
-    gas.step(dt);shimmer.step(dt);streaks.step(dt);flares.step(dt);marks.step(dt)
+    gas.step(dt,wind);shimmer.step(dt);streaks.step(dt);flares.step(dt);marks.step(dt)
     const d=chips.data
     for(let k=chips.count-1;k>=0;k--){
       const i=k*17,age=d[i+11]+=dt
