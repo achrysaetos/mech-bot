@@ -59,6 +59,18 @@ for(const mech of mechs){
   assert(!spared.types.includes('settled')&&spared.hips.at(-1).y>tall*.3,named(mech.id,'waits on its knee for the finishing blow'))
 }
 
+// A wall that it falls against does not keep it from getting up.
+for(const mech of mechs){
+  const drive=new Drive(mech),told=[]
+  drive.world={...drive.world,solids:[{shape:'box',x:0,z:7,yaw:0,half:[7,0,1],height:9,r:0}]}
+  for(let i=0;i<8/DT;i++){
+    if(i===30)drive.stagger({x:0,z:1,power:3,down:true,flat:true})
+    drive.step({});drive.pose()
+    for(const e of drive.reactions.told.splice(0))told.push({...e,t:i*DT})
+  }
+  assert(told.find(e=>e.type==='rise')?.t<5,mech.id+' hangs on a wall')
+}
+
 // The rules. Two mechs, and blows of a given weight on one of them.
 const {kestrel,thunderhead}=Object.fromEntries(mechs.map(m=>[m.id,m]))
 function fight(each,{seconds=4,seed=3,mech=kestrel}={}){

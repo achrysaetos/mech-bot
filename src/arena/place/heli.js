@@ -4,7 +4,7 @@ import * as T from 'three'
 import {build} from './kit.js'
 import {world, worldGLSL} from '../../render/world.js'
 
-const {sin,cos,min,max,abs,PI}=Math,FROM=118*PI/180,TO=242*PI/180,FAR=121
+const {sin,cos,min,max,abs,PI}=Math,FROM=118*PI/180,TO=242*PI/180,FAR=130                      // outside the reach of the camera, rotor included
 // 17 m long, nose towards +Z, the hub of the rotor over the origin.
 export function body(k){
   const side=[[5.4,-.7],[5.9,-.1],[5.2,.75],[3.7,1.75],[1.6,2.1],[-2.6,2.1],[-3.8,1.2],[-3.9,.2],[-2.4,-1.15],[3.9,-1.25]]

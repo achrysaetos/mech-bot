@@ -148,8 +148,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `beam` | `who, weapon, from, to`, and `heat` for one with `cut`: 0 to 1, how deep it has got |
 | `swap` | `who, weapon, stage, left, at, rack`: `drop`, `reach`, `lock`, `wake`, `ready`, or `cut` when it failed |
 | `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
-| `spent` | `who, weapon`: the last shot has left |
-| `discard` | `who, weapon, at`: the gun is thrown away, or falls with a lost arm |
+| `spent`, `discard` | `who, weapon, at`: the last shot has left. The gun is thrown away, at the place `at` |
 | `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one, such as `steel` |
@@ -196,14 +195,16 @@ A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun
 | `lock` | .5 | Feet planted. The claws shut at the end of it |
 | `wake` | 1 | The mech walks, the new gun cannot fire yet |
 
-Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. A stun, a shove away from the rack or a lost arm ends the swap, and the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty.
+Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. The mech brakes first, and the old gun falls once it is slower than 2 m/s. A stun by somebody else, a shove away from the rack or a lost arm ends the swap, and after the fall the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty, and never lies in a rack again. In a match the crew then sets the mech's own gun down beside it (`RETURN` in `src/arena/supply.js`), and hangs it back in an empty hand between rounds. A gun that was shot to pieces does not come back.
 
 - `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
 - `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
 - `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
 - `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
 - `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
-- `battle.rearm(f)` gives a mech its own gun back, whole.
+- `f.hand.own` is the gun that belongs to this mech, wherever it is. Two mechs of one kind each have theirs. `broken` is true once it is in pieces.
+- `battle.rearm(f)` gives a mech a new gun of its own, whole.
+- `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
 A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
 

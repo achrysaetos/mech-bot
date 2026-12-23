@@ -1,8 +1,7 @@
 // What is drawn on the glass in front of the player: the crosshair, the circle that the next shot
 // falls in, the part under it, heat and guns around it, and where danger comes from.
 import {Matrix4, Vector3, MathUtils} from 'three'
-import {RACK} from '../combat/racks.js'
-import {triggers, impact, outline, hull, zoneName, HOT, COOLED} from './readout.js'
+import {triggers, impact, outline, hull, zoneName, landing, HOT, COOLED} from './readout.js'
 
 const {PI,min,max,abs,tan,atan2,hypot,cos,sin,round,ceil,exp}=Math,{clamp,smoothstep}=MathUtils
 export const INK='#ece8dd',DIM='#ece8dd66',FAINT='#ece8dd33',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
@@ -170,22 +169,28 @@ export function glass(){
 
   // ---- Guns that the crane brings ----
   function drops(f,sight){
-    // Nothing is written over the player's own mech.
-    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y
+    // Nothing is written over the player's own mech, nor one name over the other: a marker steps aside.
+    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,high=height*.17,low=height*.7,taken=[]
+    const free=(x,y)=>!(abs(x-midX)<tall*.75&&abs(y-midY)<tall)&&taken.every(([u,v])=>abs(x-u)>92*S||abs(y-v)>50*S)
     for(const r of match.battle.racks??[]){
       if(!r.gun||r.phase==='leaving'||r.taker!==null&&r.taker!==f.id)continue
       const mine=!!f.weapons[r.gun.id],far=hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z)
       if(!mine||far<9)continue
-      const p=project(at.set(r.at[0],8.5,r.at[1])),seen=p.w>1,x=clamp(seen?p.x:p.x>width/2?0:width,46*S,width-46*S),y=clamp(seen?p.y:height*.3,height*.17,height*.7)
-      if(abs(x-midX)<tall*.75&&abs(y-midY)<tall)continue
+      const p=project(at.set(r.at[0],8.5,r.at[1])),seen=p.w>1
+      let x=clamp(seen?p.x:p.x>width/2?0:width,side,width-side),y=clamp(seen?p.y:height*.3,high,low)
+      if(!free(x,y)){
+        const spots=[]
+        for(const u of [x,midX-tall*.75-1,midX+tall*.75+1,side,width-side])for(const v of [y,midY-tall-1,...taken.flatMap(([,v])=>[v-51*S,v+51*S])])if(u>=side&&u<=width-side&&v>=high&&v<=low&&free(u,v))spots.push([u,v])
+        if(spots.length)[x,y]=spots.reduce((a,b)=>hypot(b[0]-x,b[1]-y)<hypot(a[0]-x,a[1]-y)?b:a)
+      }
+      taken.push([x,y])
       // Out of the way of the aim.
-      const fade=clamp((hypot(x-sight.x,y-sight.y)/S-40)/90,.25,1),n=5*S,soon=r.phase!=='ready'
+      const fade=clamp((hypot(x-sight.x,y-sight.y)/S-40)/90,.25,1),n=5*S,wait=landing(r)
       c.beginPath();c.moveTo(x,y-n);c.lineTo(x+n,y);c.lineTo(x,y+n);c.lineTo(x-n,y);c.closePath()
-      if(!soon){c.globalAlpha=fade;c.fillStyle=YOU;c.fill();c.globalAlpha=1}
-      line(soon?INK:YOU,1.5,fade)
-      const wait=r.left+(r.phase==='called'?RACK.falling:0)
-      text(r.gun.name,x,y-18*S,{size:15,align:'center',color:soon?INK:YOU,alpha:fade})
-      text(soon?'in '+ceil(wait)+' s':round(far)+' m',x,y+15*S,{size:14,align:'center',alpha:fade*.8,weight:500})
+      if(!wait){c.globalAlpha=fade;c.fillStyle=YOU;c.fill();c.globalAlpha=1}
+      line(wait?INK:YOU,1.5,fade)
+      text(r.gun.name,x,y-18*S,{size:15,align:'center',color:wait?INK:YOU,alpha:fade})
+      text(wait?'in '+ceil(wait)+' s':round(far)+' m',x,y+15*S,{size:14,align:'center',alpha:fade*.8,weight:500})
     }
   }
 
