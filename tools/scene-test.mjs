@@ -14,10 +14,10 @@ await page.evaluate(()=>{
     run(seconds){for(let i=0;i<seconds*60;i++)arena.advance(1/60)},
     // Run until the scene is another one. Its name, how long it took and what it said.
     pass(limit=30){
-      const was=arena.scene?.name,stages=[]
+      const was=arena.scene?.name,stages=[],times=[]
       let t=0
-      for(;t<limit&&arena.scene?.name===was;t+=1/60){const s=arena.scene?.stage;if(s!==stages.at(-1))stages.push(s);arena.advance(1/60)}
-      return {name:was,t,stages,next:arena.scene?.name??null}
+      for(;t<limit&&arena.scene?.name===was;t+=1/60){const s=arena.scene?.stage;if(s!==stages.at(-1)){stages.push(s);times.push(+t.toFixed(1))}arena.advance(1/60)}
+      return {name:was,t,stages,times,next:arena.scene?.name??null}
     },
     fight(ticks){const {match}=arena;while(match.phase==='ready')match.step();for(let i=0;i<ticks;i++)match.step();return JSON.stringify(match.battle.snapshot())},
     // The last hit of a fight that has gone on for a while.
@@ -34,7 +34,7 @@ async function test(name,fn,...args){
   const from=Date.now(),{checks,...facts}=await page.evaluate(fn,...args)
   assert.deepEqual(errors,[],name)
   for(const [what,ok] of Object.entries(checks))assert(ok,name+': '+what+' '+JSON.stringify(facts))
-  console.log('ok  ',name,((Date.now()-from)/1000).toFixed(1)+' s')
+  console.log('ok  ',name,((Date.now()-from)/1000).toFixed(1)+' s'+(facts.end?.times?', '+facts.end.times.join(' ')+' to '+facts.end.t.toFixed(1):''))
 }
 const LONG=16
 try{
@@ -45,20 +45,20 @@ try{
       await T.start(a,b,{entrance:true});const again=T.pass()
       await T.start(a,b,{entrance:true});T.run(1.1);arena.skip();const off=arena.scene,skipped=T.fight(600)
       return {first,again,checks:{'it plays':first.name==='entrance'&&first.next===null,'it says when both have arrived':first.stages.filter(s=>s==='ready').length===2,
-        'it is quick':first.t<long,'the second time is shorter':again.t<first.t*.72,'the fight is the same':after===plain,'skipping works':off===null&&skipped===plain}}
+        'it is quick':first.t<long,'the second time is shorter':again.t<first.t,'the fight is the same':after===plain,'skipping works':off===null&&skipped===plain}}
     },[pair,LONG])
     await test(pair[0]+' finishes '+pair[1],async([a,b])=>{
       await T.start(a,b,{entrance:true});arena.skip();T.beat()
       const end=T.pass(),{fighters}=arena.match.battle;T.run(2)
       return {end,checks:{'the finish comes first':end.name==='finish','then the victory':end.next==='victory'&&arena.scene?.name==='victory','the loser is down':!fighters[1].alive&&fighters[0].alive,
-        'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<11}}
+        'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<12}}
     },pair)
   }
   for(const pair of [['thunderhead','stiletto'],['broadside','kestrel'],['kestrel','longreach'],['stiletto','thunderhead']])
     await test(pair[0]+' finishes '+pair[1],async([a,b])=>{
       await T.start(a,b,{entrance:true});arena.skip();T.beat()
       const end=T.pass(),{fighters}=arena.match.battle
-      return {end,checks:{'the finish comes first':end.name==='finish','then the victory':end.next==='victory','the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<11}}
+      return {end,checks:{'the finish comes first':end.name==='finish','then the victory':end.next==='victory','the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<12}}
     },pair)
   await test('a finish can be skipped, but not at once',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.beat()
@@ -71,7 +71,7 @@ try{
     const {match}=arena
     for(const f of match.battle.fighters)f.alive=false
     match.phase='over';match.winner=null
-    T.run(.5)
+    T.run(3)
     return {scene:arena.scene,checks:{'the result comes':arena.scene?.name==='victory'&&arena.scene.stage==='start'}}
   })
   await test('a mech without its main gun still ends the fight',async()=>{

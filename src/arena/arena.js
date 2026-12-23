@@ -94,8 +94,12 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       return {fighter,view,wake,body:new Body(fighter,view,wake,fx)}
     })
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match)
+    // Whoever is beaten here goes down in the finish.
+    if(filmed()&&!scenes.calm())for(const f of match.battle.fighters)f.drive.spared=true
     for(const l of extras)l.reset?.(match,cast)
   }
+  // Whether this is a duel with an entrance and an ending.
+  const filmed=()=>match.mode==='duel'&&!!setup.entrance
   // The first picture compiles the shaders, so it is drawn while the loading screen still covers it,
   // with the thruster flames that would come later.
   function enter(){
@@ -123,10 +127,14 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     eye.update(dt,match,hands)
     place.update(dt,match)
     for(const l of extras)l.update?.(world,match,dt)
-    if(!scenes.on&&match.phase==='over'&&match.mode==='duel'&&!match.shown&&setup.entrance)close()
+    if(!scenes.on&&match.phase==='over'&&!match.shown&&filmed())close()
   }
   // The end of a duel: the finishing blow, the rival's gun, and the winner behind the result.
-  function close(){match.shown=true;scenes.play('finish',{},()=>scenes.play('victory'))}
+  function close(){
+    match.shown=true
+    const win=()=>scenes.play('victory')
+    scenes.calm()?win():scenes.play('finish',{},win)
+  }
   // `sharp` sets the pixels per CSS pixel, for pictures.
   function paint(sharp){
     const ratio=sharp||(software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale)

@@ -6,26 +6,38 @@ import {Vector3} from 'three'
 
 const PATIENCE=1.5     // seconds that a winner's pilot has for the trigger, before it goes by itself
 
+// The whole floor, when there is no winner to look at.
+const WIDE={of:()=>({at:new Vector3(),yaw:0,size:1}),from:[[0,22,-62],[24,20,-58]],look:[0,3,0],fov:44,time:60,ease:'line',hand:.1}
 // A clear place for the winner: at its distance, near the way it stands now, with a free line of fire.
 function post(s,me,foe,range){
   const {battle}=s,from=foe.bearing(me),limit=battle.arena.radius-me.mech.chassis.radius-2,muzzle=new Vector3(),to=foe.heart(),way=new Vector3()
-  for(const r of [1,.8,1.25,.65,1.5])for(let i=0;i<24;i++){
+  // On its knee it fires from low down.
+  const clear=(x,z)=>[.2,.62].every(h=>{
+    muzzle.set(x,me.mech.height*h,z);way.copy(to).sub(muzzle)
+    return !battle.solids.some(w=>cast(muzzle,way,w,me.mech.chassis.radius*(h<.5?.6:1),1)<1)
+  })
+  for(const r of [1,.8,1.25,.65,1.5,.45])for(let i=0;i<24;i++){
     const yaw=from+(i%2?1:-1)*Math.ceil(i/2)*.26,d=range*r
-    muzzle.set(foe.at.x+Math.sin(yaw)*d,me.mech.height*.6,foe.at.z+Math.cos(yaw)*d)
-    if(Math.hypot(muzzle.x,muzzle.z)>limit)continue
-    way.copy(to).sub(muzzle)
-    if(battle.solids.some(w=>cast(muzzle,way,w,me.mech.chassis.radius,1)<1))continue
-    return {at:[muzzle.x,muzzle.z],yaw:yaw+Math.PI}
+    const x=foe.at.x+Math.sin(yaw)*d,z=foe.at.z+Math.cos(yaw)*d
+    if(Math.hypot(x,z)<limit&&clear(x,z))return {at:[x,z],yaw:yaw+Math.PI}
   }
   return null
 }
 
 export function* finish(s){
   const {match,actors,text,battle}=s,won=battle.fighters.findIndex(f=>f.alive),me=actors[won],foe=actors[1-won]
-  if(!me)return
+  // Both at once: they fall together.
+  if(!me){
+    const [a,b]=actors
+    s.send('fatal')
+    s.cut({...WIDE,time:4})
+    a.fall(b);b.fall(a)
+    yield 2.5
+    return
+  }
   const act=acts(me.mech.id),quiet=()=>{battle.shots=battle.shots.filter(shot=>shot.who===me.id)}
   // A shot that comes late must not hit the winner either.
-  foe.spare();quiet()
+  foe.spare();me.ready();me.steady();quiet()
   try{
     for(const a of actors)a.stop()
     // The hit that beat it, slowly.
@@ -36,9 +48,12 @@ export function* finish(s){
       {of:foe.facing(me),from:[[-6.4,3.4,8.6],[-5.2,3,7.6]],look:foe.heart.bind(foe,undefined),fov:[38,32],time:1,ease:'out',real:true,hand:.5}
     )
     me.aim(foe)
-    foe.kneel()
+    const soon=foe.grounded
+    if(soon)foe.kneel()
     yield .26
-    s.pace(1);s.send('kneel',foe)
+    s.pace(1)
+    if(!soon){yield ()=>foe.grounded;foe.kneel()}
+    s.send('kneel',foe)
     yield .75
     // From behind the loser, at the one who comes for it.
     const spot=post(s,me,foe,act.range)
@@ -84,7 +99,7 @@ export function* victory(s){
   const {actors,battle}=s,won=battle.fighters.findIndex(f=>f.alive),me=actors[won]
   s.send('start',me)
   if(!me){
-    s.cut({of:()=>({at:new Vector3(),yaw:0,size:1}),from:[[0,22,-62],[24,20,-58]],look:[0,3,0],fov:44,time:60,ease:'line',hand:.1})
+    s.cut(WIDE)
     for(;;)yield 60
   }
   me.stop();me.aim(null)
