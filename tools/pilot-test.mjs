@@ -6,7 +6,7 @@ import {Worker, isMainThread, parentPort} from 'node:worker_threads'
 import {Vector3} from 'three'
 import {crane} from '../src/arsenal/index.js'
 import {RACK} from '../src/combat/racks.js'
-import {solid} from '../src/combat/shapes.js'
+import {first, solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
 import {grounds} from '../src/arena/grounds.js'
 import {dodge} from '../src/arena/feet.js'
@@ -17,6 +17,7 @@ import {refuge} from '../src/arena/corners.js'
 import {hide} from '../src/arena/pilots/drills.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {KINDS} from '../src/mech/works.js'
+import {BEND} from '../src/combat/wear.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),racked=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
@@ -392,7 +393,7 @@ const tests={
       const at={open:0,shut:0,all:0}
       duel(id,'thunderhead',{ground:open,seconds:17,skill:.9,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters,t=battle.time,away=t>10
-        place(a,0,0);place(b,0,32,away?0:Math.PI);b.mend('legL',1);b.wound({'knee.L':.45});b.zones.legL.plate.front=0;b.zones.core.hp=b.zones.core.max
+        place(a,0,0);place(b,0,32,away?Math.PI*1.5:Math.PI);b.mend('legL',1);b.wound({'knee.L':.3});b.zones.legL.plate.front=0;b.zones.core.hp=b.zones.core.max
         if(phase!=='fight'||!p.part||t<6||away&&t<13)return
         const {work,zone}=p.part
         if(!away){at.all++;at.open+=zone==='legL'}else at.shut+=zone==='legL'
@@ -403,9 +404,9 @@ const tests={
   },
   'it does not shoot at what a shield covers'(){
     const zones={}
-    duel('stiletto','kestrel',{ground:open,seconds:12,skill:.9,each:({battle,phase,pilots:[p]})=>{
+    duel('stiletto','kestrel',{ground:open,seconds:12,skill:.9,before:match=>{const {step}=match;match.step=()=>step.call(match,{brace:true,aim:[0,7,0]})},each:({battle,phase,pilots:[p]})=>{
       const [a,b]=battle.fighters
-      place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;b.input.brace=true;b.askBrace(1);Object.values(b.zones).forEach(z=>{z.hp=z.max});b.restore('core')
+      place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;Object.values(b.zones).forEach(z=>{z.hp=z.max});b.restore('core')
       if(phase==='fight'&&battle.time>7&&p.part)zones[p.part.zone]=(zones[p.part.zone]??0)+1
     }})
     const all=Object.values(zones).reduce((x,y)=>x+y);assert.ok(all>200&&!(zones.core>all*.3),'behind the shield it aims at '+JSON.stringify(zones))
@@ -428,13 +429,19 @@ const tests={
     assert.ok(lame.flies>sound.flies+.1,`it flies for ${lame.flies} of its time on bad legs, and ${sound.flies} on good ones`);assert.ok(weak.flies<=sound.flies+.02)
     assert.ok(sound.hop&&!lame.hop,'it jumps on a knee that will not hold')
   },
-  'it turns an open side away, and goes on shooting'(){
-    const {me,events}=duel('kestrel','longreach',{ground:open,seconds:15,skill:.9,each:({battle})=>{
-      const [a,b]=battle.fighters
-      a.drive.pos.set(0,0,0);place(b,0,50,Math.PI);b.zones.core.hp=b.zones.core.max;Object.values(a.zones).forEach(z=>{z.hp=z.max})
-      if(battle.time>4)a.zones.legR.plate.front=0
-    }}),{drive}=me.f,off=Math.atan2(Math.sin(drive.yaw),Math.cos(drive.yaw))
-    assert.ok(off<-.9,'its hips look '+off.toFixed(2)+' past the target');assert.ok(events.filter(e=>e.type==='fire'&&e.who===0&&e.weapon==='pike'&&e.time>9).length>2)
+  'it turns an open side away, or holds its shield there, and goes on shooting'(){
+    for(const [id,gun] of [['stiletto','smgR'],['kestrel','pike']]){
+      const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:14,skill:.9,each:({battle})=>{
+        const [a,b]=battle.fighters
+        a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
+        if(battle.time>4)a.zones.legR.plate.front=0
+        const {joint,at}=a.works['knee.R'].spec,from=b.centre,way=a.drive.locate(joint,at).sub(from),zone=first(from,way,a.volumes,.1)?.zone
+        if(battle.time>8)met.push(zone==='legR'&&a.facing(zone,way.normalize())==='front')
+      }})
+      assert.ok(met.filter(Boolean).length<met.length*.45,`${id} shows its hole for ${met.filter(Boolean).length} of ${met.length} ticks`)
+      assert.ok(events.filter(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>8).length>2,id+' stops shooting')
+      const {trade}=me.book.plans,s={...me.s,seen:true,threat:.2};if(trade)assert.ok(trade.orders({...s,bare:1},me).brace&&!trade.orders({...s,bare:0},me).brace,'it leaves the shield down with a hole in its front')
+    }
   },
   'it burns a sick reactor in short hops, and a beginner lets it cut out'(){
     const burn=skill=>{
@@ -448,30 +455,34 @@ const tests={
   },
   'with a dead radiator it fires less and opens the vents earlier'(){
     const run=works=>{
-      let most=0,open=Infinity
-      const steel={at:[0,20],size:[60,30,4]}
-      duel('broadside','kestrel',{ground:{...grounds[0],stages:null,solids:[steel]},seconds:16,skill:.9,each:({battle,phase,pilots:[p]})=>{
+      let most=0,vents=Infinity
+      duel('broadside','kestrel',{ground:open,seconds:16,skill:.9,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters,out=battle.time<10
-        a.wound(works);place(a,0,0);place(b,out?42:0,out?14:40,Math.PI);b.zones.core.hp=b.zones.core.max
-        if(phase==='fight'){if(out)most=Math.max(most,a.heat);else if(a.venting)open=Math.min(open,battle.time);else if(battle.time<10.1)a.heat=24}
-      }})
-      return {most,open}
-    }
-    const sound=run({}),dead=run({cooling:1});assert.ok(dead.most<sound.most-8,`it runs up to ${dead.most.toFixed(0)} heat, and ${sound.most.toFixed(0)} with a sound one`);assert.ok(dead.open<13&&dead.open<=sound.open)
-  },
-  'it learns to aim off with a bent barrel, and an ace does it better'(){
-    const miss=(skill,wear)=>{
-      const off=[]
-      duel('kestrel','thunderhead',{ground:open,seconds:24,skill,each:({battle,phase,pilots:[p]})=>{
-        const [a,b]=battle.fighters
-        a.works['barrel.pike'].bent=[1,0];a.wound({'barrel.pike':wear});place(a,0,0);place(b,0,50,Math.PI);b.mend('legL',1);b.mend('legR',1);b.restore('core');b.zones.core.hp=b.zones.core.max;a.zones.core.hp=a.zones.core.max
+        a.wound(works);a.drive.pos.set(0,0,0);place(b,0,34,Math.PI);b.zones.core.hp=b.zones.core.max
         if(phase!=='fight')return
-        p.f.spread=0;p.wobble=[0,0]
-        if(p.mark)for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon==='pike'&&e.time>12)off.push(Math.atan2(e.dir[0],e.dir[2])-Math.atan2(p.mark.x-e.at[0],50+p.mark.z-e.at[2]))
+        if(out)most=Math.max(most,a.heat);else if(a.venting)vents=Math.min(vents,battle.time)
+        // Then a wall comes down between them, and it is warm but not hot.
+        if(!out&&battle.solids.length===0){battle.solids.push(solid({at:[0,20],size:[60,30,4],material:'steel'}));a.heat=24}
+        if(!out)p.pull={}
       }})
-      return Math.abs(off.reduce((x,y)=>x+y,0)/off.length)
+      return {most,vents}
     }
-    const ace=miss(.95,1),rookie=miss(.1,1);assert.ok(ace<.02,'an ace still misses by '+ace);assert.ok(rookie>ace+.008,`a beginner misses by ${rookie}`)
+    const sound=run({}),dead=run({cooling:1})
+    assert.ok(dead.most<sound.most-8,`it runs up to ${dead.most.toFixed(0)} heat, and ${sound.most.toFixed(0)} with a sound one`);assert.ok(dead.vents<12&&sound.vents>dead.vents,`it vents at ${dead.vents}, and ${sound.vents} with a sound one`)
+  },
+  'it learns to aim off with a bent barrel, and a beginner hardly does'(){
+    const miss=skill=>{
+      const off=[],{me}=duel('kestrel','thunderhead',{ground:open,seconds:22,skill,each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters
+        a.works['barrel.pike'].bent=[1,0];a.wound({'barrel.pike':1});a.drive.pos.set(0,0,0);place(b,0,50,Math.PI)
+        for(const f of [a,b])f.zones.core.hp=f.zones.core.max
+        b.restore('core');b.mend('legL',1);b.mend('legR',1)
+        if(phase==='fight'&&p.mark&&battle.time>8)for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon==='pike')off.push(Math.atan2(e.dir[0],e.dir[2])-Math.atan2(p.mark.x-e.at[0],50+p.mark.z-e.at[2]))
+      }})
+      return {off:off.sort((x,y)=>x-y)[off.length>>1],left:BEND-me.learnt.pike[0]}
+    }
+    const ace=miss(.95),rookie=miss(.1)
+    assert.ok(ace.left>0&&ace.left<.01&&rookie.left>.025,`what they still miss by: ${ace.left} and ${rookie.left}`);assert.ok(Math.abs(ace.off)<.02,'its shots pass '+ace.off+' beside the mark')
   },
   'while a gun is stuck it uses another one'(){
     const fired=[]

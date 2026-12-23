@@ -4,7 +4,7 @@ import {Vector3} from 'three'
 import {wrap} from '../mech/drive.js'
 import {first} from '../combat/shapes.js'
 import {clearance} from './paths.js'
-import {STEP, BANDS, big, girth, guns, loaded, yields} from './gunnery.js'
+import {STEP, BANDS, big, cycle, girth, guns, volley, yields} from './gunnery.js'
 import {GIVE} from '../combat/wear.js'
 
 const {PI,min,max,abs,hypot,exp,sin,cos,atan2}=Math
@@ -146,21 +146,29 @@ export function dodge(p){
 }
 
 // ---- How it stands ----
-const CANTS=[0,.5,-.5,.8,-.8,1.1,-1.1,1.5,-1.5,1.9,-1.9] // radians that its hips may look past the target
+const CANTS=[0,.5,-.5,.8,-.8,1.15,-1.15,1.5,-1.5,1.9,-1.9] // radians that its hips may look past the target
 const TWIST=.05                          // what each of those radians costs: it walks slower sideways
-const PRIZE=[[/^leg/,.6],[/^arm/,.45],[/^head/,.3],[/./,.35]] // how much it minds a hole in a part. A hole in the core counts 1
-const EIGHT=PI/4
-const mounts=(mech,mount)=>{let lo=0,hi=0;for(let n=mech.mounts[mount]?.joint;n;n=mech.joints[n].parent){const yaw=mech.joints[n].aim?.yaw;if(yaw){lo+=yaw[0];hi+=yaw[1]}}return [lo,hi]}
-// Which plate that is bolted on hangs before each zone, seen from eight directions round it: {zone:[name or null, ...]},
-// the first from its front and then on to its left. A plate can hang anywhere, so it looks at itself before the fight.
+const MINDS=[[/^leg/,.6],[/^arm/,.45],[/^head/,.3],[/./,.35]] // how much it minds a hole in a part. A hole in the core counts 1
+const FIRE=1.2                           // and what all its guns together are worth, for those that would not reach the target
+const ROUND=16                            // directions from which it checks what its shield covers
+// How far a gun swings to both sides of the hips. Missiles find the way by themselves.
+function swing({joints,mounts},{spec}){
+  if(spec.homing>=1)return [-PI,PI]
+  let lo=-spec.gimbal,hi=spec.gimbal
+  for(let n=mounts[spec.mounts[0]].joint;n;n=joints[n].parent){const [a,b]=joints[n].aim?.yaw??[0,0];lo+=a;hi+=b}
+  return [lo,hi]
+}
+// Which plate that is bolted on hangs before a part, seen from all round it: {zone:[name or null, ...]}, the first from
+// its front and then on to its left. A plate can hang anywhere, so the pilot looks at its own mech before the fight.
 export function shields(f){
   const {volumes,drive}=f,plates=Object.values(f.mech.zones).filter(z=>z.bolted).map(z=>z.name),rows={}
-  if(plates.length)for(const w of Object.values(f.works)){
-    const at=drive.locate(w.spec.joint,w.spec.at),row=rows[w.zone]??=Array(8).fill(null)
-    for(let k=0;k<8;k++){
-      const way=drive.yaw+k*EIGHT,out=new Vector3(sin(way),0,cos(way)).multiplyScalar(7),hit=first(at.clone().add(out),out.negate(),volumes,.1,1)
-      if(hit&&plates.includes(hit.zone))row[k]=hit.zone
-    }
+  if(plates.length)for(const zone of Object.keys(f.crowd)){
+    const works=f.inside(zone).map(w=>drive.locate(w.spec.joint,w.spec.at))
+    rows[zone]=Array.from({length:ROUND},(_,k)=>{
+      const way=drive.yaw+k*2*PI/ROUND,out=new Vector3(sin(way),0,cos(way)).multiplyScalar(7)
+      const met=works.map(at=>first(at.clone().add(out),out.clone().negate(),volumes,.1,1)?.zone)
+      return plates.find(name=>met.filter(zone=>zone===name).length>works.length/2)??null
+    })
   }
   return rows
 }
@@ -174,22 +182,23 @@ export function guard(p,s){
       if(z.lost||!z.plate||f.stowed.has(z.name))continue
       // The chest follows the target as far as it can, and what hangs on it goes along.
       const off=f.upper.has(z.name)?c+clamp(-c,left,right):c,k=cos(off),side=k>.5?'front':k<-.5?'rear':'side'
-      const guarded=zones[p.shields[z.name]?.[(Math.round(-off/EIGHT)+8)%8]]
+      const guarded=zones[p.shields[z.name]?.[(Math.round(-off/2/PI*ROUND)+ROUND)%ROUND]]
       if(z.plate[side]>0||guarded&&!guarded.lost)continue
-      // The body hides the limb on its far side.
-      const limb=z.name.at(-1),far=/^(arm|leg)/.test(z.name)?max(0,(limb==='L'?1:-1)*sin(off)):0
-      sum+=(z.vital?1:PRIZE.find(([name])=>name.test(z.name))[1])*(1-.6*far)
+      // Side on, the body hides the limb behind it.
+      const far=/^(arm|leg)/.test(z.name)&&(z.name.at(-1)==='L'?1:-1)*sin(off)>.85
+      sum+=(z.vital?1:MINDS.find(([name])=>name.test(z.name))[1])*(far?.4:1)
     }
     return sum
   }
   p.bared=min(1,open(p.cant))
   if(!s.met||s.lost>2||f.overheated&&s.d>70)return 0
-  const [lo,hi]=p.gun?mounts(mech,p.gun.spec.mounts[0]):[-PI,PI]
+  const kit=p.kit.map(w=>[w,volley(w.spec)/cycle(w.spec),...swing(mech,w)]),all=kit.reduce((sum,[,n])=>sum+n,0)||1,quiet=f.overheated||p.vent
   let best=Infinity,pick=0
   for(const c of CANTS){
-    const over=max(0,-c-hi,c+lo)-.1
-    if(over>0&&loaded(f,2*over/mech.chassis.turn+.6)>.3)continue
-    const cost=open(c)*mix(.2,1,skill)+abs(c)*TWIST-(c===p.cant?.08:0)
+    let idle=0
+    // A gun that is still loading when the mech has turned there and back misses nothing.
+    if(!quiet)for(const [w,n,lo,hi] of kit){const over=max(-c-hi,c+lo);if(over>.1&&!(w.phase==='ready'&&w.clock>2*over/mech.chassis.turn+.5))idle+=n/all}
+    const cost=open(c)*mix(.2,1,skill)+idle*FIRE+abs(c)*TWIST-(c===p.cant?.12:0)
     if(cost<best){best=cost;pick=c}
   }
   return pick
