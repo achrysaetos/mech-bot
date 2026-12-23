@@ -523,7 +523,7 @@ export class Body{
       if(!fires.has(leak))fires.set(leak,Object.assign(fx.gas.hold(FLAME,{opacity:.92,turn:0}),{age:random()*9,lit:0}))
       const fire=fires.get(leak);fire.age+=dt;fire.lit+=dt
       const left=min(1,fire.lit*2.5,leak.left/3),size=(1.2+1.9*leak.level)*scale*(.5+.5*left)
-      hull.spot(leak,at,0).addScaledVector(hull.way(leak,spare),.12*size)
+      hull.spot(leak,at,0).addScaledVector(hull.way(leak,spare),.05*size)
       Object.assign(fire,{x:at.x,y:max(0,at.y-.12*size),z:at.z,size,left})
       lit.push(fire)
     }
