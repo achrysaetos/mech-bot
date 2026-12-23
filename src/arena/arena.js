@@ -152,7 +152,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   function close(){
     match.shown=true
     const win=()=>scenes.play('victory')
-    scenes.calm()?win():scenes.play('finish',{},win)
+    scenes.calm()?win():scenes.play('finish',{},skipped=>skipped||!match.prize?win():scenes.play('trophy',{},win))
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
   function paint(sharp){

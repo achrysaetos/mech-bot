@@ -1,15 +1,16 @@
 // A mech that plays a part in a scene. It is moved by the same inputs as in a fight, and by key poses
 // on top. Everything it does is seen, heard and felt through the usual events.
 import {Vector3, MathUtils} from 'three'
-import {wrap} from '../mech/drive.js'
+import {TIMESTEP, wrap} from '../mech/drive.js'
+import {levels} from '../combat/hands.js'
 
-const {clamp}=MathUtils,{hypot,atan2,sin,cos,min}=Math
+const {clamp}=MathUtils,{hypot,atan2,sin,cos,min,max}=Math
 const KESTREL=13.4887
 
 export class Actor{
   constructor({fighter,view,wake,body},match,fx,emit){
     Object.assign(this,{fighter,view,wake,body,match,fx,emit,id:fighter.id,mech:fighter.mech,drive:fighter.drive,
-      size:fighter.mech.height/KESTREL,input:{},goal:null,trigger:null,events:[],shown:true})
+      size:fighter.mech.height/KESTREL,input:{},goal:null,trigger:null,events:[],shown:true,bare:true})
     this.home={at:[this.drive.pos.x,this.drive.pos.z],yaw:this.drive.yaw}
   }
   get at(){return this.drive.pos}
@@ -44,11 +45,53 @@ export class Actor{
   }
   // Whether the guns of a slot still work.
   armed(slot){return Object.values(this.fighter.weapons).some(w=>w.spec.slot===slot&&!w.disabled)}
+  // The parts of its wreck where they lie now: a box each, and the way from the world into its frame.
+  debris(){
+    const {view,body,fighter}=this
+    if(fighter.alive||!body.fallen)return []
+    view.root.updateWorldMatrix(true,true)
+    return view.names.filter(n=>!view.hidden.has(n)).map(n=>[body.parts[n].box,view.node(n)]).filter(([box])=>box.max.distanceTo(box.min)>1.2)
+      .map(([box,node])=>(node.updateWorldMatrix(true,false),{box,into:node.matrixWorld.clone().invert()}))
+  }
   // Pull a trigger until its guns have started.
   pull(slot){this.pulled=slot;this.events.length=0}
+  // Let go of the gun on the right arm. With `fall` it drops to the floor, else it is just gone.
+  disarm(fall=false){
+    const {fighter,match:{battle}}=this,at=fighter.hand?.gun&&this.drive.locate(this.mech.hand.joint,this.mech.hand.at).toArray(),gun=battle.disarm(fighter)
+    if(gun&&fall)this.emit('discard',{who:this.id,weapon:gun.id,at})
+  }
+  // The wreck loses the gun that belongs on its right arm.
+  strip(){
+    const {view,body,mech,fighter}=this,own=body.gun?.()
+    if(own)own.hide()
+    else for(const part of mech.zones[mech.hand.home].parts)view.hide(part)
+    fighter.stowed.add(mech.hand.home)
+  }
+  // One part of a change of guns, 'reach', 'lock' or 'wake', as in a fight but on the clock of the scene.
+  // `dock` is where the gun is held out: {at,dir,up} in the world. Returns what to wait for.
+  grasp(phase,time,dock){
+    const {fighter,drive}=this,hold=fighter.staged={phase,time,left:time,dock},e={who:this.id,weapon:null,stage:phase,left:time,at:dock.at,rack:null}
+    this.emit('swap',e);drive.hear({type:'swap',...e})
+    return ()=>!hold.left
+  }
+  // The levels of the arm for this tick, which the rules would set in a fight.
+  reach(){
+    const {fighter,drive,mech:{hand}}=this,s=fighter.staged
+    if(!hand)return
+    if(s){
+      const mount=hand.mounts[hand.home],{dock}=s
+      s.left=max(0,s.left-TIMESTEP)
+      levels(drive.cues,s)
+      if(s.phase!=='wake')drive.point[mount]=dock.at.map((n,i)=>n+dock.dir[i]*80)
+      else delete drive.point[mount]
+      if(s.phase==='wake'&&!s.left)fighter.staged=null
+    }
+    if(!this.bare)drive.cues.bare=0
+  }
   // The input of this tick.
   act(){
     const {drive,goal,sight}=this,input={...this.input}
+    this.reach()
     if(goal){
       const dx=goal.to.x-drive.pos.x,dz=goal.to.z-drive.pos.z,d=hypot(dx,dz)
       if(d<goal.near)goal.done=true
@@ -99,5 +142,5 @@ export class Actor{
   steady(){this.loose?.();const {drive}=this,was=drive.stagger;drive.stagger=()=>{};this.loose=()=>{drive.stagger=was;this.loose=null}}
   play(clip,options){this.drive.scene.play(clip,options)}
   update(){if(!this.shown)this.wake.root.visible=false}
-  leave(){this.loose?.();this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene.clear()}
+  leave(){this.loose?.();if(this.fighter.staged){this.fighter.staged=null;delete this.drive.point[this.mech.hand.mounts[this.mech.hand.home]]}this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene.clear()}
 }

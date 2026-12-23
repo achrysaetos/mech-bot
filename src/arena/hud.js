@@ -181,8 +181,9 @@ export function hud({mechs,stills,actions}){
       if(n!==digit&&n>0){digit=n;hush();say(String(n),mode==='duel'?`${brief[0]} against ${brief[1]}`:`${battle.fighters.length} fighters`,.95,'count')}
     }
     if(phase!=='over')return
-    // A finishing blow comes first.
-    if(!ended||document.body.classList.contains('scene-finish'))ended=now
+    // The finishing blow and the rival's gun come first.
+    const {classList}=document.body
+    if(!ended||classList.contains('scene')&&!classList.contains('scene-victory'))ended=now
     flag(root,'over',filed&&!record.node.open)
     // The camera shows the last explosion and then the winner first. Slow motion stretches the fight
     // clock, so the wall clock sets the latest moment.

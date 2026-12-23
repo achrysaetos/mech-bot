@@ -44,6 +44,14 @@ export function plate(f){
   const {hand}=f.mech,frame=frameOf(hand)
   return {at:f.drive.locate(hand.joint,hand.at),dir:f.drive.heading(hand.joint,direct(frame,[0,0,1]))}
 }
+// The levels that the joints of a changing hand move with, from the clock of the swap alone.
+export function levels(cues,s){
+  const part=s?s.time?1-s.left/s.time:1:0,is=p=>s?.phase===p,up=smoothstep(part,0,1)
+  cues.swap=is('drop')?up:is('wake')?1-up:s?1:0
+  cues['swap.open']=is('drop')?smoothstep(part,0,.6):is('reach')?1:is('lock')?1-smoothstep(part,.6,.85):Math.max(0,(cues['swap.open']||0)-TIMESTEP/.25)
+  cues['swap.reach']=is('drop')?up:is('wake')?1-smoothstep(part,0,.6):s?1:0
+  for(const p of ['drop','lock','wake'])cues['swap.'+p]=is(p)?part:0
+}
 const total=f=>Object.values(SWAP).reduce((a,b)=>a+b)*f.swap.pace
 
 export const hands=battle=>{
@@ -69,6 +77,7 @@ export const hands=battle=>{
   }
   // Take the gun out of the hand and return it.
   const release=f=>{const {gun}=f.hand;if(gun)gun.hp=f.zones[gun.id].hp;hold(f,null);return gun}
+  battle.disarm=f=>f.hand&&release(f)
   const arm=f=>f.mech.hand.zone
   const say=(f,stage,extra)=>battle.emit('swap',{who:f.id,weapon:f.swap?.gun??null,stage,left:f.swap?.left??0,at:round(plate(f).at),rack:f.swap?.rack??null,...extra})
 
@@ -137,14 +146,10 @@ export const hands=battle=>{
     s.phase=NEXT[s.phase];s.left=s.time=SWAP[s.phase]*s.pace
     say(f,s.phase)
   }
-  // The levels that the joints move with, from the clock alone.
+  // The levels that the joints move with.
   const pose=f=>{
-    const {cues}=f.drive,s=f.swap,part=s?s.time?1-s.left/s.time:1:0,is=p=>s?.phase===p
-    const up=smoothstep(part,0,1)
-    cues.swap=is('drop')?up:is('wake')?1-up:s?1:0
-    cues['swap.open']=is('drop')?smoothstep(part,0,.6):is('reach')?1:is('lock')?1-smoothstep(part,.6,.85):Math.max(0,(cues['swap.open']||0)-TIMESTEP/.25)
-    cues['swap.reach']=is('drop')?up:is('wake')?1-smoothstep(part,0,.6):s?1:0
-    for(const p of ['drop','lock','wake'])cues['swap.'+p]=is(p)?part:0
+    const {cues}=f.drive
+    levels(cues,f.swap)
     cues.bare=f.hand.gun?0:1
     for(const [id,gun] of Object.entries(f.mech.hand.guns)){
       const w=f.weapons[id],burning=w.held&&w.phase==='firing'

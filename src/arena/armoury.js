@@ -27,7 +27,7 @@ function height(rack){
 }
 // The coupling frame of a hand in the world, in the pose of this moment.
 const bent=new T.Euler()
-function plateOf(f,at,q){
+export function plateOf(f,at,q){
   const {drive,mech:{hand}}=f
   drive.locate(hand.joint,hand.at,at)
   return q.setFromAxisAngle(UP,drive.yaw).multiply(drive.joints[hand.joint].q).multiply(Q().setFromEuler(bent.set(...hand.turn)))

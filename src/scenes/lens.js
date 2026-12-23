@@ -1,7 +1,7 @@
 // The camera of a scene. A shot is where the camera stands, what it looks at and how it moves in
 // between. Points are {x,y,z} arrays in the frame of an actor: metres for a mech of Kestrel's size,
 // +z ahead of it, +x to its left. The frame is taken when the shot begins, or followed with `ride`.
-import {Vector3, MathUtils} from 'three'
+import {MathUtils, Ray, Vector3} from 'three'
 import {cast} from '../combat/shapes.js'
 
 const {clamp,lerp,degToRad,radToDeg}=MathUtils,{sin,cos,tan,atan,hypot,min,max,exp}=Math
@@ -23,8 +23,8 @@ const pair=v=>Array.isArray(v)&&typeof v[0]!=='number'?v:[v,v],range=v=>Array.is
 const wave=(t,k)=>.55*sin(t*(1.1+k*.37)+k*5)+.3*sin(t*(2.3+k*.53)+k*11)+.15*sin(t*(4.9+k*.71)+k*3)
 
 export function lens({ground}){
-  let match=null,shot=null,clock=0,fresh=true
-  const at=new Vector3(),to=new Vector3(),want=new Vector3(),aim=new Vector3(),spare=new Vector3(),out={at:[0,0,0],to:[0,0,0],fov:40,roll:0,cut:false}
+  let match=null,players=[],shot=null,clock=0,fresh=true
+  const at=new Vector3(),to=new Vector3(),want=new Vector3(),aim=new Vector3(),spare=new Vector3(),from=new Vector3(),hit=new Vector3(),line=new Ray(),out={at:[0,0,0],to:[0,0,0],fov:40,roll:0,cut:false}
   const frameOf=a=>typeof a==='function'?a():a.frame()
   // A point of the shot in the world.
   const point=(p,frame,target)=>typeof p==='function'?target.copy(p()):target.fromArray(p).multiplyScalar(frame.size).applyAxisAngle(UP,frame.yaw).add(frame.at)
@@ -34,23 +34,37 @@ export function lens({ground}){
     return !match.battle.solids.some(s=>cast(a,spare,s,wide,1)<1)
   }
   function inside(p){return hypot(p.x,p.z)<ground.radius+4&&!match.battle.solids.some(s=>p.y<s.height+.6&&cast(p,spare.set(0,-60,0),s,.6,1)<1)}
-  // Whether a shot shows what it looks at, from its first and its last place.
-  function good(s){
+  // Parts of a wreck lie anywhere. `wrecks` are boxes with the way into the frame of each.
+  const far=(p,q,{box,into})=>{
+    from.copy(p).applyMatrix4(into);line.direction.copy(q).applyMatrix4(into).sub(from)
+    const length=line.direction.length();line.origin.copy(from);line.direction.divideScalar(length||1)
+    return box.distanceToPoint(from)<1?-1:line.intersectBox(box,hit)?hit.distanceTo(from)-length:1
+  }
+  // How many things stand between a shot and what it shows, at its first and its last place.
+  function faults(s,wrecks){
     const frame=frameOf(s.of),[p0,p1]=pair(s.from),[q0,q1]=pair(s.look),seen=[].concat(s.sees??[])
-    return [[p0,q0],[p1,q1]].every(([p,q])=>{
-      const eye=point(p,frame,new Vector3()),goal=point(q,frame,new Vector3())
-      return inside(eye)&&clear(eye,goal)&&seen.every(a=>clear(eye,a.heart(new Vector3())))
-    })
+    let count=0
+    for(const [p,q] of [[p0,q0],[p1,q1]]){
+      const eye=point(p,frame,new Vector3()),goals=[point(q,frame,new Vector3()),...seen.map(a=>a.heart(new Vector3()))]
+      if(!inside(eye))count+=20
+      for(const goal of goals){
+        if(!clear(eye,goal))count+=8
+        for(const w of wrecks){const over=far(eye,goal,w);if(over<0)count+=over===-1?12:1}
+      }
+    }
+    return count
   }
   return {
-    reset(m){match=m;shot=null},
-    clear,good,
-    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, real}
-    // The first shot with a clear view is taken. If there is none, the first one goes round the actor.
+    reset(m,actors){match=m;shot=null;players=actors},
+    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, real, round}
+    // The first shot with a clear view is taken. If there is none, the first one goes round the actor,
+    // unless `round` is false, and the clearest wins.
     // `fov` is the angle that the picture between the bars shows from top to bottom.
     cut(...shots){
-      const round=TURNS.map(a=>({...shots[0],from:pair(shots[0].from).map(p=>typeof p==='function'?p:turned(p,a))}))
-      const next=[...shots,...round].find(good)??shots[0]
+      const round=shots[0].round===false?[]:TURNS.map(a=>({...shots[0],from:pair(shots[0].from).map(p=>typeof p==='function'?p:turned(p,a))}))
+      const wrecks=players.flatMap(a=>a.debris())
+      let next=null,least=Infinity
+      for(const s of [...shots,...round]){const n=faults(s,wrecks);if(n<least){least=n;next=s}if(!n)break}
       shot={time:3,ease:'soft',hand:.12,roll:0,lag:.12,...next};shot.frame=frameOf(shot.of);clock=0;fresh=true
       return shot
     },

@@ -15,12 +15,13 @@ import {card} from './card.js'
 import {entrance} from './entrance.js'
 import {service} from './service.js'
 import {finish, victory} from './finish.js'
+import {spoils, trophy} from './trophy.js'
 
 const LONGEST=6                       // seconds after which a wait gives up, so that no scene can hang
-const SCRIPTS={entrance,finish,victory}
+const SCRIPTS={entrance,finish,trophy,victory}
 
 export function stage({root,eye,place,fx,ground,pipeline}){
-  const camera=lens({ground}),text=card({skip}),crews=service({root,fx,eye,ground,pipeline})
+  const camera=lens({ground}),text=card({skip}),crews=service({root,fx,eye,ground,pipeline}),guns=spoils({root,pipeline})
   const calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,cast=[],now=null
 
@@ -29,12 +30,12 @@ export function stage({root,eye,place,fx,ground,pipeline}){
     now.stage=stage
     emit('scene',{scene:now.name,stage,who:actor?.id??null,at:(actor?.at??new Vector3()).toArray()})
   }
-  // Begin a scene. `then` is called when it has ended or was skipped.
+  // Begin a scene. `then(skipped)` is called when it has ended.
   function play(name,options={},then=null){
     stop()
     const actors=cast.map(c=>new Actor(c,match,fx,emit))
     now={name,stage:null,then,events:[],actors,pace:1,wait:0,until:null,waited:0,clock:0,age:0}
-    now.script=SCRIPTS[name]({match,battle:match.battle,ground,place,fx,actors,camera,text,options,send,during,
+    now.script=SCRIPTS[name]({match,battle:match.battle,ground,place,fx,actors,camera,text,options,send,during,spoils:guns,
       cut:camera.cut,pace(value){now.pace=value}})
     document.body.classList.add('scene','scene-'+name)
     camera.reset(match,actors)
@@ -63,11 +64,11 @@ export function stage({root,eye,place,fx,ground,pipeline}){
       if(s.wait>1e-9)return
     }
   }
-  function end(){
+  function end(skipped=false){
     const s=now
     if(!s)return
     stop()
-    s.then?.()
+    s.then?.(skipped)
   }
   // Leave the scene without a sequel, for a new fight.
   function stop(){
@@ -79,7 +80,7 @@ export function stage({root,eye,place,fx,ground,pipeline}){
   }
   // To the end at once. A script leaves things as they must be in its `finally`. A victory has no end,
   // and a key that was still meant for the fight does not skip the finish.
-  function skip(){if(now&&now.name!=='victory'&&(now.name!=='finish'||now.age>.8))end()}
+  function skip(){if(now&&now.name!=='victory'&&(now.name!=='finish'||now.age>.8))end(true)}
   return {
     play,skip,stop,
     get on(){return !!now},
@@ -98,11 +99,11 @@ export function stage({root,eye,place,fx,ground,pipeline}){
       if(s.name==='victory')match.clock+=TIMESTEP
       return events
     },
-    crews,
-    reset(next,crew){stop();match=next;cast=crew;crews.reset(next,crew)},
+    crews,guns,
+    reset(next,crew){stop();match=next;cast=crew;crews.reset(next,crew);guns.reset(next,crew)},
     event(e){crews.event(e)},
     face(){crews.face()},
-    update(world,m,dt){crews.update(world,m,dt);if(now){now.age+=dt;for(const a of now.actors)a.update();camera.update(world,dt)}},
+    update(world,m,dt){crews.update(world,m,dt);guns.update(world);if(now){now.age+=dt;for(const a of now.actors)a.update();camera.update(world,dt)}},
     calm:()=>calm.matches
   }
 }
