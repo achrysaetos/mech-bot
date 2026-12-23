@@ -1,0 +1,62 @@
+// The arena in the real page: watching, playing, the dialogs, phones, and the way back.
+import {launch, pageURL} from './browser.mjs'
+import assert from 'node:assert/strict'
+const browser=await launch(),errors=[],requests=[]
+const PHONES=[[393,852],[852,393]]
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:720},hasTouch:true})
+  page.on('pageerror',e=>errors.push(e.message)&&console.error(e.stack))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())&&console.error(m.text())})
+  page.on('request',r=>{if(r.url().startsWith('http'))requests.push(r.url())})
+  const state=()=>page.evaluate(()=>arena.state())
+  const ready=()=>page.waitForSelector('body.ready',{state:'attached',timeout:120000})
+  // The fight stands still and moves on only by run(), so that a slow machine sees the same one.
+  const hold=()=>page.evaluate(()=>arena.suspend(true))
+  const run=seconds=>page.evaluate(s=>{for(let i=0;i<s*60;i++)arena.advance(1/60);arena.paint()},seconds)
+  const finish=()=>page.evaluate(()=>{const {match}=arena;while(match.phase!=='over'||match.clock<5)arena.advance(1/30);arena.paint()})
+  const snap=async name=>{await page.screenshot({path:'checks/arena-'+name+'.png',timeout:90000});console.log(name,'OK')}
+  const begin=async()=>{await page.click('.ar-setup .ar-foot .ar-go');await page.waitForFunction(()=>!arena.paused&&arena.match.battle.tick<400,null,{timeout:120000});await ready();await hold()}
+
+  await page.goto(pageURL('?verify#gallery'));await ready()
+  await page.click('[data-arena]:visible');await page.waitForFunction(()=>window.arena?.match,null,{timeout:120000});await ready()
+  assert.ok(await page.evaluate(()=>document.body.classList.contains('inArena')))
+  await hold();await run(6);await snap('brawl')
+  const first=await state()
+  assert.equal(first.phase,'fight');assert.ok(first.fighters.length>=6)
+  const view=()=>page.evaluate(()=>[...arena.eye.camera.position]),still=await view()
+  await page.mouse.move(640,360);await page.mouse.down();await page.mouse.move(900,380,{steps:4});await page.mouse.up()
+  await page.waitForFunction(p=>arena.eye.camera.position.distanceTo({x:p[0],y:p[1],z:p[2]})>2,still,{timeout:60000})
+  assert.equal((await state()).tick,first.tick,'looking around moves the paused fight')
+  await finish()
+  assert.notEqual((await state()).winner,undefined)
+  await page.waitForSelector('.ar-result[open]');await snap('result')
+  assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.ar-art img,.ar-winner img')].slice(-1)[0].naturalWidth>0),'the winner has a picture')
+  await page.click('.ar-result .ar-plain:has-text("New fight")');await page.waitForSelector('.ar-setup[open]');await snap('setup')
+
+  await page.click('.ar-setup label:has-text("Duel")');await page.click('.ar-setup label:has-text("Take the controls")')
+  await begin()
+  const me=await page.evaluate(()=>arena.match.player),at=async()=>(await state()).fighters[me].pos
+  assert.ok(me>=0);await run(3.2)
+  const from=await at()
+  await page.keyboard.down('w');await page.keyboard.down('j');await run(2);await page.keyboard.up('w');await page.keyboard.up('j')
+  const to=await at()
+  assert.ok(Math.hypot(to[0]-from[0],to.at(-1)-from.at(-1))>4,'W does not move the mech')
+  assert.ok(await page.evaluate(i=>arena.match.tally[i].fired,me)>0,'J does not fire')
+  await snap('play')
+  for(const [width,height] of PHONES){
+    await page.setViewportSize({width,height});await run(.2);await snap('play-'+width)
+    const off=await page.evaluate(()=>[...document.querySelectorAll('#arenaPad button,#arenaHud button')].filter(b=>b.offsetParent&&getComputedStyle(b).visibility!=='hidden').filter(b=>{const r=b.getBoundingClientRect();return r.width&&(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)}).map(b=>b.title||b.ariaLabel||b.textContent))
+    assert.deepEqual(off,[],'buttons outside a '+width+' px screen')
+  }
+  await page.setViewportSize({width:1280,height:720})
+  await page.keyboard.press('?');await page.waitForSelector('#manual[open]')
+  await page.keyboard.press('n');assert.ok(await page.evaluate(()=>!document.querySelector('.ar-setup').open),'N works behind the help')
+  await page.keyboard.press('Escape');await hold()
+  await page.evaluate(()=>window.kept=arena.match)
+  await page.click('.ar-leave');await page.waitForSelector('body.garageMode')
+  assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('header'))
+  await page.click('[data-arena]:visible');await ready()
+  assert.ok(await page.evaluate(()=>arena.match===window.kept),'the fight is still there after leaving')
+  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
+  console.log('Arena mode, dialogs, controls, phone screens, offline requests and console checked')
+}finally{await browser.close()}

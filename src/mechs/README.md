@@ -253,7 +253,7 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 
 `zones:{core:{hp:560}}` changes one, and a new name adds one. A lost zone silences the weapons that are mounted on its parts. An arm that carries gear with a zone of its own stays on when it is lost, because the gear would hang in the air.
 
-The standard hit volumes fit Kestrel's armour and grow with the girth. If you draw a much bigger pauldron, give your own: `hit:{pauldron:[{box:[[0,.2,0],[2.6,2.4,3.2]]}]}`.
+The standard hit volumes fit Kestrel's armour and grow with the girth. If you draw a much bigger pauldron, give your own: `hit:{pauldron:[{box:[[0,.2,0],[2.6,2.4,3.2]]}]}`. The volumes of `back` and `pauldron` reach above the shoulders. Gear with a zone of its own that stands up there can sit behind them, and then they take its hits. Make them smaller in that case, because the check does not see it.
 
 ## Design
 
