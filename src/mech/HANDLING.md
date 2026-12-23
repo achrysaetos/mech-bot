@@ -37,6 +37,7 @@ export const handling={
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
 | `thump` | metres that the hips drop when the stance locks |
+| `knee` | the part that a kneeling mech comes down on. The floor stops it dead, the chest folds over the blow, and from then until it rises the hips ride over the planted knee, whatever the kick does to the rest. It reports `motion` with the mark `knee` and the `speed` it hit with |
 | `brace.in`, `brace.out` | clips over the way down and the way up. `t` 1 is the finished stance. With `bite` in the rules, 1 to 2 is the bite |
 | `vent` | the pose while it vents heat, at `t` 1 |
 | `swap` | own clips in place of the shared `drop`, `reach`, `lock` and `wake` |

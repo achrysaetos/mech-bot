@@ -49,10 +49,11 @@ Angles in radians, order Y X Z as in the blueprints, lengths in metres. +x is th
 | `rig.has(joint)` | whether this mech has the joint. A wrong name in any other call is an error |
 | `rig.noise(k,hz)` | a smooth value from -1 to 1 for channel k |
 | `rig.floor()` | lift the body so that no part of the real model goes below the floor. Use it whenever something besides the feet comes near the ground |
+| `rig.kneel(part,w)` | rest the body on one part, such as the shoe of a knee: it never sinks in, and with a full share it never lifts off either |
 
 Regions: `hips`, `torso`, `head`, `armL`, `armR`, `legL`, `legR`, `gear` (all joints a mech added itself), `all`.
 
-`space` for feet and hands: `'world'`; `'body'`, model coordinates that rise with a jump; a joint name, for a point of the rest pose that rides on that joint; or `{part:'rifle'}`, for a point in the coordinates of a piece of gear. The right arm is solved before the left, so the left hand can work on a gun in the right one.
+`space` for feet and hands: `'world'`; `'body'`, model coordinates that rise with a jump; a joint name, for a point of the rest pose that rides on that joint; or `{part:'rifle'}`, for a point in the coordinates of a piece of gear. The size of the mech scales only the first two. The right arm is solved before the left, so the left hand can work on a gun in the right one.
 
 Height from jumping always stays. To leave a foot where your motion put it, call `drive.walker.plant(side,{at,yaw})` and the walk goes on from there. `drive.walker.ask(side,{at,yaw,time,lift})` asks for one step to a place in the world, for a stumble or a stance; it goes before the walk's own steps. `drive.lame={L:0..1,R:0..1}` makes the walk favour a bad leg: short time on it, a drop onto it, the foot dragged.
 
