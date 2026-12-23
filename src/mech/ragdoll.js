@@ -110,7 +110,7 @@ class Rigid{
   }
 }
 
-const a=[0,0,0],b=[0,0,0],c=[0,0,0],d=[0,0,0],e=[0,0,0]
+const a=[0,0,0],b=[0,0,0],c=[0,0,0],d=[0,0,0],e=[0,0,0],rel=[0,0,0,1]
 // How easily a point of a body moves along a direction.
 function ease(o,rx,ry,rz,nx,ny,nz){
   const cx=ry*nz-rz*ny,cy=rz*nx-rx*nz,cz=rx*ny-ry*nx
@@ -130,8 +130,18 @@ function between(p,o,out){
   const px=-p.qx,py=-p.qy,pz=-p.qz,pw=p.qw,{qx,qy,qz,qw}=o
   let x=pw*qx+px*qw+py*qz-pz*qy,y=pw*qy-px*qz+py*qw+pz*qx,z=pw*qz+px*qy-py*qx+pz*qw,w=pw*qw-px*qx-py*qy-pz*qz
   if(w<0){x=-x;y=-y;z=-z;w=-w}
+  rel[0]=x;rel[1]=y;rel[2]=z;rel[3]=w
   const s=hypot(x,y,z),k=s>1e-9?2*atan2(s,w)/s:2
   out[0]=x*k;out[1]=y*k;out[2]=z*k
+}
+// The turn that still leads from `rel` to the rotation vector (x,y,z), in the frame of the parent. A
+// plain difference of the two vectors points elsewhere once a joint is bent far.
+function towards(x,y,z,out){
+  const n=hypot(x,y,z),k=n>1e-9?sin(n/2)/n:.5,gx=x*k,gy=y*k,gz=z*k,gw=cos(n/2),[ax,ay,az,aw]=rel
+  let u=-gw*ax+gx*aw-gy*az+gz*ay,v=-gw*ay+gx*az+gy*aw-gz*ax,w=-gw*az-gx*ay+gy*ax+gz*aw,q=gw*aw+gx*ax+gy*ay+gz*az
+  if(q<0){u=-u;v=-v;w=-w;q=-q}
+  const s=hypot(u,v,w),m=s>1e-9?2*atan2(s,q)/s:2
+  out[0]=u*m;out[1]=v*m;out[2]=w*m
 }
 const spare=new Quaternion(),other=new Quaternion(),spot=new Vector3(),arm=new Vector3(),UP=new Vector3(0,1,0)
 export const vectorOf=(q,out=[0,0,0])=>{
@@ -149,7 +159,7 @@ export class Ragdoll{
       const at=mech.joints[joint].at,s=side(name)==='R'?-1:1,r=REACH[kind(name)]
       const flip=([lo,hi]=[-.03,.03])=>s<0?[-hi,-lo]:[lo,hi]
       return {name,joint,child:this.by[name],parent:this.by[parent],at,low:[r.x[0],flip(r.y)[0],flip(r.z)[0]],high:[r.x[1],flip(r.y)[1],flip(r.z)[1]],hinge:r.y?null:hinge(mech,joint),
-        goal:[0,0,0],odd:[0,0,0],strength:1,rate:4,torque:MUSCLE[kind(name)],ra:[0,0,0],rb:[0,0,0]}
+        goal:[0,0,0],odd:[0,0,0],last:[0,0,0],strength:1,rate:4,torque:MUSCLE[kind(name)],ra:[0,0,0],rb:[0,0,0]}
     })
     this.link=Object.fromEntries(this.links.map(l=>[l.name,l]))
     this.strikes=[]
@@ -216,11 +226,11 @@ export class Ragdoll{
       o.vx=o.vy=o.vz=o.wx=o.wy=o.wz=0;o.quiet=0
     }
     for(const l of this.links){
-      between(l.parent,l.child,l.goal);l.strength=1;l.rate=4
+      between(l.parent,l.child,l.goal);l.last=[...l.goal];l.strength=1;l.rate=4
       // A walking leg is solved without a true hinge. What is left over fades in half a second.
       if(l.hinge){const by=l.goal.reduce((n,v,i)=>n+v*l.hinge[i],0);l.odd=l.goal.map((v,i)=>v-by*l.hinge[i])}
     }
-    this.age=0;this.still=0;this.tick=0;this.asleep=false;this.strikes.length=0
+    this.age=0;this.still=0;this.thick=0;this.tick=0;this.asleep=false;this.strikes.length=0
     // Two bodies that overlap in the pose they start from may stay as deep as they are.
     for(const p of this.pairs)p.slack=max(0,p.A.r+p.B.r-this.span(p))
   }
@@ -276,7 +286,7 @@ export class Ragdoll{
     if(found)o.points.push(found)
   }
   substep(h,gravity){
-    const {bodies,links}=this,drag=exp(-.12*h),calm=exp(-.5*h)
+    const {bodies,links}=this,drag=exp(-(.12+this.thick)*h),calm=exp(-(.5+this.thick*1.5)*h)
     for(const l of links)this.motor(l,h,gravity)
     for(const o of bodies){
       o.vy-=gravity*h
@@ -299,9 +309,9 @@ export class Ragdoll{
   }
   // The motor of a joint pulls towards its goal, and brakes, with no more than its torque.
   motor({parent:p,child:o,goal,strength,rate,torque},h,gravity){
-    between(p,o,a)
-    let x=goal[0]-a[0],y=goal[1]-a[1],z=goal[2]-a[2]
-    p.out(x,y,z,b)
+    between(p,o,a);towards(goal[0],goal[1],goal[2],a)
+    let x,y,z
+    p.out(a[0],a[1],a[2],b)
     const lift=strength>0?rate:0
     x=b[0]*lift-(o.wx-p.wx);y=b[1]*lift-(o.wy-p.wy);z=b[2]*lift-(o.wz-p.wz)
     const n=hypot(x,y,z)
@@ -313,14 +323,25 @@ export class Ragdoll{
     const most=this.mass*gravity*this.scale*torque*(strength+.035)*h,by=min(n/give,most)
     o.wx+=d[0]*by;o.wy+=d[1]*by;o.wz+=d[2]*by;p.wx-=c[0]*by;p.wy-=c[1]*by;p.wz-=c[2]*by
   }
-  limit({parent:p,child:o,low,high,hinge:u,odd},h){
+  limit(link,h){
+    const {parent:p,child:o,low,high,hinge:u,odd,last}=link
     between(p,o,a)
     let x=0,y=0,z=0
     if(u){
-      const by=a[0]*u[0]+a[1]*u[1]+a[2]*u[2],to=min(high[0],max(low[0],by))
-      x=to*u[0]+odd[0]*this.odd-a[0];y=to*u[1]+odd[1]*this.odd-a[1];z=to*u[2]+odd[2]*this.odd-a[2]
+      // The axis of the hinge as the child has it, against where the parent wants it.
+      const [qx,qy,qz,qw]=rel,[ux,uy,uz]=u,tx=2*(qy*uz-qz*uy),ty=2*(qz*ux-qx*uz),tz=2*(qx*uy-qy*ux)
+      const vx=ux+qw*tx+qy*tz-qz*ty,vy=uy+qw*ty+qz*tx-qx*tz,vz=uz+qw*tz+qx*ty-qy*tx
+      const k=this.odd,wx=ux+k*(odd[1]*uz-odd[2]*uy),wy=uy+k*(odd[2]*ux-odd[0]*uz),wz=uz+k*(odd[0]*uy-odd[1]*ux)
+      const by=2*atan2(qx*ux+qy*uy+qz*uz,qw),off=min(high[0],max(low[0],by))-by
+      x=vy*wz-vz*wy+off*ux;y=vz*wx-vx*wz+off*uy;z=vx*wy-vy*wx+off*uz
     }else{
-      x=min(high[0],max(low[0],a[0]))-a[0];y=min(high[1],max(low[1],a[1]))-a[1];z=min(high[2],max(low[2],a[2]))-a[2]
+      // Past half a turn the vector jumps to the other side. Stay on the side it came from.
+      const n=hypot(a[0],a[1],a[2])
+      if(n>2&&a[0]*last[0]+a[1]*last[1]+a[2]*last[2]<0){const k=1-2*PI/n;a[0]*=k;a[1]*=k;a[2]*=k}
+      last[0]=a[0];last[1]=a[1];last[2]=a[2]
+      const gx=min(high[0],max(low[0],a[0])),gy=min(high[1],max(low[1],a[1])),gz=min(high[2],max(low[2],a[2]))
+      if(gx===a[0]&&gy===a[1]&&gz===a[2])return
+      towards(gx,gy,gz,b);x=b[0];y=b[1];z=b[2]
     }
     const n=hypot(x,y,z)
     if(n<1e-6)return
@@ -367,15 +388,16 @@ export class Ragdoll{
       for(const s of this.near){
         if(y>=s.height)continue
         const n=inside(s,x,y,z)
-        if(n)this.touch(o,p,n[0],n[1],n[2],min(n[3],.05),h)
+        if(n)this.touch(o,p,n[0],n[1],n[2],n[3],h)
       }
     }
   }
   touch(o,p,nx,ny,nz,deep,h){
     o.out(p[0],p[1],p[2],a)
-    const [rx,ry,rz]=a,by=deep/ease(o,rx,ry,rz,nx,ny,nz)
+    const [rx,ry,rz]=a
     // How fast it came in, for the noise it makes.
     const ux=o.vx+o.wy*rz-o.wz*ry,uy=o.vy+o.wz*rx-o.wx*rz,uz=o.vz+o.wx*ry-o.wy*rx,into=-(ux*nx+uy*ny+uz*nz)
+    const by=min(deep,(.8+max(0,into))*h)/ease(o,rx,ry,rz,nx,ny,nz)
     nudge(o,rx,ry,rz,nx*by,ny*by,nz*by)
     // Static friction: hold the point where it was, as far as the load allows.
     o.out(p[0],p[1],p[2],a)

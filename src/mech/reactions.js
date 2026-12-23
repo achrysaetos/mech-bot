@@ -10,8 +10,9 @@ import {getUp} from './rise.js'
 import {stagger, drop} from './stumble.js'
 import {mannerOf} from './manner.js'
 
-const {min,max,hypot,abs}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion()
+const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion()
 const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)}
+const DRAG=.045 // metres a tick
 const FADE=.28   // seconds in which the walk takes over again
 // Where each mech's joints are when it stands still, looking along z.
 const rest=new WeakMap()
@@ -32,17 +33,27 @@ export class Reactions{
   }
   reset(){
     Object.assign(this,{act:null,asked:null,dead:false,lost:{L:0,R:0},worn:0,wear:0,sag:0})
-    this.reel.reset();this.gone.clear();this.told.length=0
-    Object.assign(this.drive,{staggered:0,fallen:0,loose:false,body:this})
+    this.reel.reset();this.gone.clear();this.shape?.outline(this.gone);this.told.length=0
+    Object.assign(this.drive,{staggered:0,fallen:0,loose:false,reactions:this})
     this.drive.stagger=ask=>{this.ask({kind:'stagger',...ask})};this.drive.topple=ask=>{this.ask({kind:'topple',...ask})}
   }
-  get figure(){return this.body??=new Figure(this.drive.mech)}
+  get figure(){return this.shape??=new Figure(this.drive.mech)}
   get fall(){return this.doll??=new Fall(this.drive.mech)}
   get stand(){return standing(this.drive.mech,this.figure)}
   get tempo(){return this.drive.tempo*this.manner.tempo}
   // What the battle says, oldest first. The page or the rules read `told` and empty it.
   tell(type,detail={}){this.told.push({type,...detail})}
-  hear(e){if(e.type==='push')this.hit(e)}
+  // From the battle: {type:'push',joint,at,dir,power} for every blow, {type:'zone',zone,sheds} for a lost
+  // part, and {type:'down'} when the mech is beaten.
+  hear(e){
+    if(e.type==='push')this.hit(e)
+    if(e.type==='zone'){
+      const leg=/^leg([LR])$/.exec(e.zone)
+      if(leg)this.lost[leg[1]]=1
+      if(e.sheds){this.gone.add(e.zone);this.shape?.outline(this.gone)}
+    }
+    if(e.type==='down'){this.dead=true;this.drive.fallen=this.drive.spared?0:Infinity}
+  }
   hit(blow){
     const {act}=this
     if(act?.kind==='fall'){const by=blow.power*this.fall.rag.mass*.9;this.fall.push(blow.joint,blow.at,blow.dir,min(by,60));return}
@@ -56,6 +67,16 @@ export class Reactions{
     if(this.dead&&ask.kind!=='topple')return
     if(!this.asked||(ask.power??1)>=(this.asked.power??1))this.asked=ask
   }
+  // Beaten: down for good, in its own way, or in the way that the last blow leaves it.
+  collapse({x,z,power=1,twist=0}){
+    const {drive,manner,act}=this,{death}=manner,speed=hypot(drive.vel.x,drive.vel.z)
+    this.dead=true;drive.fallen=Infinity
+    if(act?.kind==='fall'){this.fall.final=true;this.fall.lie=0;act.quiet=false;return}
+    const style=drive.altitude>.3||power>=2.6?'thrown':act&&act.kind!=='stagger'||this.lost.L||this.lost.R?'crumple':speed>9||power>=1.7?'slam':death.style
+    // One that sinks by itself goes forward more often than not, wherever the last shot came from.
+    const ahead=turned(vector(0,0,1),drive.yaw),own=style===death.style?death.ahead:0
+    this.ask({kind:'topple',x:x+ahead.x*own,z:z+ahead.z*own,power:max(1.6,power),twist,style})
+  }
   // Where the joints are now, for a motion that starts here.
   pose0(out=blank()){
     const {drive,figure}=this,{joints,pos,yaw}=drive,turn=new Quaternion().setFromAxisAngle(UP,yaw)
@@ -65,25 +86,27 @@ export class Reactions{
     const {drive,manner,tempo}=this,{x,z}=ask,power=ask.power??1.5,size=drive.mech.height/13.5
     const lame=this.lost.L>=1?'L':this.lost.R>=1?'R':null,grounded=drive.altitude<=.05
     // A shove that is still running carries it on its feet instead of sliding it.
-    const slide=vector(drive.push.x,0,drive.push.z).divideScalar(drive.skid??9),far=min(5.5,max(slide.length(),(.6+.9*max(0,power-1))*size)+hypot(drive.vel.x,drive.vel.z)*.16)
+    const slide=vector(drive.push.x,0,drive.push.z).divideScalar(drive.skid??9),far=min(5,max(slide.length(),(.6+.9*max(0,power-1))*size)),slip=vector(drive.vel.x,0,drive.vel.z)
     const common={at:drive.pos.clone().setY(0),yaw:drive.yaw,x,z,far,power,tempo,twist:ask.twist??0}
-    const down=ask.down===true||ask.kind==='topple'||power>=2
-    if(ask.kind==='topple'&&ask.style==='kneel')return this.play('sink',drop(this.figure,this.pose0(),this.stand,{...common,...manner.sink,stay:true}),{next:()=>this.tumble({...ask,style:'kneel'})})
+    const down=!!ask.down||power>=1.9,side=typeof ask.down==='string'?ask.down:lame??manner.knee.down
+    if(ask.kind==='topple'&&ask.style==='kneel')return this.play('sink',drop(this.figure,this.pose0(),this.stand,{...common,...manner.sink,stay:true}),{slip,next:()=>this.tumble({...ask,style:'kneel'})})
     if(ask.kind==='topple')return this.tumble(ask)
-    if(down&&(power>=3||!grounded||lame&&power>=2.5||ask.flat))return this.tumble({...ask,style:ask.style??(grounded?'slam':'thrown')})
+    if(this.act?.kind==='fall')return
+    if(down&&(!grounded||ask.flat))return this.tumble({...ask,style:ask.style??(grounded?'slam':'thrown')})
     if(!grounded)return
-    drive.push.set(0,0,0);drive.vel.set(0,0,0)
-    if(down)this.play('knee',drop(this.figure,this.pose0(),this.stand,{...common,...manner.knee,down:lame??manner.knee.down}))
-    else this.play('stagger',stagger(this.figure,this.pose0(),this.stand,{...common,...manner.stagger,lame}))
+    drive.push.set(0,0,0);drive.vel.set(0,0,0);drive.stand.fall()
+    if(down)this.play('knee',drop(this.figure,this.pose0(),this.stand,{...common,...manner.knee,down:side}),{slip})
+    else this.play('stagger',stagger(this.figure,this.pose0(),this.stand,{...common,...manner.stagger,lame}),{slip})
   }
-  play(kind,motion,{next=null}={}){
+  play(kind,motion,{next=null,slip=null}={}){
     const {drive}=this
-    this.act={kind,motion,t:0,next,marks:0};this.spot.copy(drive.pos);drive.loose=false
+    this.act={kind,motion,t:0,next,slip,marks:0};this.spot.copy(drive.pos);drive.loose=false
     this.tell(kind==='stagger'?'stagger':kind==='rise'?'rise':'fall',{way:motion.way,kind})
     motion.sample(0)
   }
   tumble(ask){
     const {drive}=this,{x,z}=ask
+    drive.stand.fall()
     drive.vel.x+=drive.push.x*.5;drive.vel.z+=drive.push.z*.5
     this.fall.start(drive,{x,z,power:ask.power,style:ask.style??'slam',gone:this.gone,final:this.dead,weak:this.lost.L?'L':this.lost.R?'R':ask.weak,stiff:this.manner.fall.stiff})
     drive.vel.set(0,0,0);drive.push.set(0,0,0);drive.altitude=drive.vy=0
@@ -98,10 +121,18 @@ export class Reactions{
     if(!act)return
     act.t+=dt
     // Whatever moved the mech since the last tick, such as a wall or another mech, moves this too.
-    const dx=drive.pos.x-this.spot.x,dz=drive.pos.z-this.spot.z
+    // No faster than a body can be dragged. What is left over comes with the next ticks.
+    let dx=drive.pos.x-this.spot.x,dz=drive.pos.z-this.spot.z;const {slip}=act,far=hypot(dx,dz),most=DRAG+(slip?slip.length()*dt:0),k=far>most?most/far:1;dx*=k;dz*=k
+    if(slip){
+      // Its speed carries it on over the floor, until friction or a wall takes it away.
+      const into=far>1e-6?-(slip.x*dx+slip.z*dz)/(far*k):0
+      if(into>0){slip.x+=dx/(far*k)*into;slip.z+=dz/(far*k)*into}
+      if(act.kind!=='fall'&&act.t<act.motion.length-FADE){dx+=slip.x*dt;dz+=slip.z*dt}
+      slip.multiplyScalar(exp(-dt*(act.kind==='stagger'?3.6:2.8)))
+    }
     drive.vel.set(0,0,0);drive.angular=0;drive.landed.length=0
-    if(act.kind==='fall')this.falling(act,dt,dx,dz)
-    else if(act.motion)this.playing(act,dt,dx,dz)
+    if(act.kind==='fall')this.falling(act,dt)
+    else this.playing(act,dt,dx,dz)
     this.spot.copy(drive.pos)
   }
   playing(act,dt,dx,dz){
@@ -128,11 +159,10 @@ export class Reactions{
     }
     if(left<=0){this.act=null;drive.staggered=0;if(!this.dead)drive.fallen=0}
   }
-  falling(act,dt,dx,dz){
+  falling(act,dt){
     const {drive,fall}=this,{rag}=fall
     if(act.quiet)return
-    if(dx||dz)rag.shift(dx,dz)
-    fall.step(dt,{solids:drive.world?.solids??[],limit:drive.limit})
+    fall.step(dt,{solids:drive.world?.solids??[],limit:drive.world?.arena.radius})
     for(const {body,at,speed,normal} of rag.strikes){
       const load=min(1,rag.by[body].mass/rag.mass*speed/2)
       if(load>.03)this.tell('crash',{part:body,at,speed,load,normal})

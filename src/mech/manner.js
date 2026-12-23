@@ -7,6 +7,7 @@ const COMMON={
   knee:{down:null,hand:'down',hold:.35,long:1.25},
   sink:{hand:null,hold:.6},
   fall:{stiff:1},
+  death:{style:'kneel',ahead:1.6},
   rise:{wait:1.1,seconds:3.9,hold:.25}
 }
 const MANNERS={}
