@@ -41,7 +41,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 
 | File | Purpose |
 | --- | --- |
-| [arena.js](arena.js), [governor.js](governor.js) | The page mode: loading, the loop, switching it on and off, and the picture size on slow graphics cards |
+| [arena.js](arena.js) | The page mode: loading, the loop, switching it on and off. [../speed/](../speed/README.md) picks the quality and the picture size |
 | [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |

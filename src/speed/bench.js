@@ -38,6 +38,7 @@ export function bench({mode,r,pipeline,canvas}){
   }
   async function begin(entries,seed){
     const t=performance.now()
+    mode.steady.hold()
     await mode.start({entries:entries.map(id=>({id,pilot:{skill:.9}})),seed})
     mode.suspend(true)
     return performance.now()-t

@@ -11,7 +11,7 @@ import {Body} from './wreck.js'
 import {director} from './director.js'
 import {player} from './player.js'
 import {hud} from './hud.js'
-import {governor} from './governor.js'
+import {watch} from '../speed/watch.js'
 import {bench} from '../speed/bench.js'
 import {layers} from './layers.js'
 
@@ -20,7 +20,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas}),stills=new Map()
   const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
-  const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
+  const steady=watch({r,pipeline,canvas,software}),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
@@ -74,9 +74,9 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
     }
     await announce(eye,'Opening the gates')
-    match=fight;spare=0;loading=false
+    steady.close(match);match=fight;spare=0;loading=false
     for(const c of old)root.remove(c.view.root,c.wake.root)
-    fx.reset();eye.reset(match);hands.reset(match);panel.reset(match)
+    fx.reset();eye.reset(match);hands.reset(match);panel.reset(match);steady.reset(match)
     for(const l of extras)l.reset?.(match,cast)
     if(running)enter()
     for(const c of old){c.view.dispose();c.wake.dispose()}
@@ -88,7 +88,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     eye.enable(true);hands.enable(true);panel.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
     for(const {wake} of cast)wake.flames.visible=true
-    paint();classList.add('ready');performance.mark('load ready')
+    paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
   }
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){
@@ -98,7 +98,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       spare-=TIMESTEP
       for(const e of match.step(match.player<0?undefined:hands.input(match))){
         for(const c of cast)c.body.event(e)
-        fx.event(e,match);eye.event(e,match);panel.event(e,match)
+        fx.event(e,match);eye.event(e,match);panel.event(e,match);steady.event(e)
         for(const l of extras)l.event?.(e,match)
       }
     }
@@ -110,15 +110,14 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
   function paint(sharp){
-    const ratio=sharp||(software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale)
+    const ratio=sharp||steady.ratio(innerWidth,innerHeight)
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
     const {camera}=eye
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera.updateMatrixWorld()
     fx.face(camera)
     for(const l of extras)l.face?.(camera)
-    pipeline.shadow(eye.focus,eye.span,190)
-    pipeline.draw(camera,fx.root)
+    steady.draw(()=>{pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root)})
     panel.update(match,{camera,watch:eye.watch,target:hands.target,paused})
   }
   function frame(now){
@@ -126,12 +125,10 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(!running||loading)return
     const gone=last?clamp((now-last)/1000,0,.1):0
     if(paused)eye.update(gone,match,hands)
-    else{
-      if(last)load.frame(now-last)
-      advance(gone)
-    }
+    else{steady.start(last&&now-last,match);advance(gone)}
     last=now
     paint()
+    if(!paused)steady.end(match)
     if(!paused||now<awake)request=requestAnimationFrame(frame)
   }
   // While the fight is paused the camera still follows the hand, and rests when the hand does.
@@ -166,7 +163,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   const mode={switchOn,suspend,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
-    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,
+    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,steady,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
   if(new URLSearchParams(location.search).has('verify')){window.arena=mode;window.speed=bench({mode,r,pipeline,canvas})}
   return mode
