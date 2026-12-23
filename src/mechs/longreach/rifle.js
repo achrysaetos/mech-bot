@@ -32,7 +32,7 @@ const read=(rows,z)=>{
 
 const BORE=[-.72,.42,0]
 export default {
-  id:'rail',name:'Rail rifle',family:'big',shots:null,kick:40,mass:5,hp:260,tip:'barrel',
+  id:'rail',name:'Rail rifle',good:'One shot can take an arm off.',cost:'It has to charge first, and everyone sees that.',family:'big',shots:null,kick:40,mass:5,hp:260,tip:'barrel',
   finishes:PAINT,
   weapon:{kind:'shell',damage:145,cooldown:2.6,windup:.6,speed:320,range:200,heat:26,spread:.001,shove:.6,radius:.3,slow:{factor:.6,time:1.4},kick:.55},
   muzzle:[BORE[0],BORE[1],10.2],

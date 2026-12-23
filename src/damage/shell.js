@@ -79,6 +79,7 @@ export class Shell{
     this.vertices=new Room(count,moreV);this.triangles=new Room(size,moreI)
     // Dents leave this much for what cannot wait: cut limbs, cables and stumps.
     this.keep=[moreV*.15,moreI*.15];this.waste=0;this.stuck=false
+    // The view leaves out the hidden guns at the start of the index.
     own.setDrawRange(view.model.geometry.drawRange.start,0);this.extend(size)
     // Which stretches of the buffers each piece owns now: its own first, then what was added to it.
     this.owned=facts.pieces.map(p=>({indices:[p.indices.slice()],vertices:[p.vertices.slice()],changed:false,gone:false}))

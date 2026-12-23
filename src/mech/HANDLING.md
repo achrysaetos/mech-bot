@@ -57,6 +57,7 @@ The guns from the crane have their own rows in `carried.js`, one for all mechs. 
 - Look for the biggest turn of a joint in one tick. A shot may do 10 degrees, a body that moves itself 5. More is a key that is too close to the next one, or a clip that begins in a pose instead of from nothing.
 - A trunk of 50 tonnes that turns faster than 100 degrees a second looks like a toy, unless something hit it. `ease:'out'` starts at full speed: keep it for blows.
 - Use `kick:[x,y,z]` in a clip for a swing that must take the gun off its target. `turn` on an arm that aims is taken back by the aim.
+- The motors of an arm turn at 2 to 4 radians a second. A body that whips round faster drags the gun off its target, so the pose has to turn the shoulders the other way by as much. `skate.js` does it with `bearing()`: the line to the target before and after the turn of the body.
 - Heavy mechs get lower hertz and more reach. Never raise the damping above .6: the swing back is what sells the weight.
 - The gun in the hand never goes through the floor. The forearm lifts it `CLEAR` metres above it, whatever a clip or a kick asks for.
 - `swap.dock` moves with the mech. `meet()` solves the forearm onto it on every tick and leans the hips when the arm is too short.

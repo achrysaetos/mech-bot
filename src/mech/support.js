@@ -206,6 +206,8 @@ export function equip(spec){
     support:{carry:carry||fits.slice(0,2),fits,charges:hidden}}
 }
 
+// Every part of one system: its box, and the charges in it.
+export const boxOf=({parts,support},id)=>[...id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke']:['interceptor','turret','cells'],...support.charges[id]||[]]
 // Show what a mech carries and what is left of it. `systems` are the entries of fighter.support, or ids.
 export function dress(view,systems){
   const {support,parts}=view.mech

@@ -93,7 +93,7 @@ float glyph(vec2 p,float n,float f){
 // ---- floor ----
 // A place hands over its own marks: vec4 marks(vec2 p,...) gives a colour, and how much of the ground it hides.
 // Steps along the mirrored ray until it passes behind a solid, then takes the colour from the last picture.
-const mirror=`
+export const mirror=`
 uniform sampler2D mirrored;uniform mat4 wasView;
 vec2 seenAt(vec3 v){return .5+.5*v.xy/(-v.z*lens);}
 vec4 mirrorAt(vec3 at,vec3 d,float blur){
@@ -170,7 +170,7 @@ const floorGround=`
   // What this fight has done to it: holes with broken concrete in them, dents in steel, scrapes, dust and soot.
   float pit=0.;
   vec4 hit=scar(p);
-  if(max(max(hit.r,hit.g),max(hit.b,hit.a))>.004){
+  if(hit.r>.012){
     // What lies deeper is seen further along the line of sight, so a hole has a near wall that hides its floor.
     vec2 past3=p-eyeAt.xz,e1=p;past3*=min(1./max(eyeAt.y,.5),2.6/max(length(past3),.01))*.5*(1.-plate);
     for(int i=0;i<4;i++){e1=p+past3*smoothstep(.1,.75,hit.r);hit=scar(e1);}
@@ -186,14 +186,17 @@ const floorGround=`
     ground=mix(ground,lump.rgb*vec3(.62,.59,.55)*mix(.22,1.2,smoothstep(.15,.7,lump.a))*(1.-.7*smoothstep(.3,.85,hit.r)),pit);
     ground*=1.-.8*dark*pit;
     ground=mix(ground,vec3(.17,.165,.16)*near.r*2.,plate*smoothstep(.2,.5,hit.r)*.7);
+    vec2 fall=scarBump(e1).xz;
+    slope=mix(slope,(.5-raw.ba)*5.+fall*1.5,pit)+fall*(plate>.5?1.4:lip1*1.2)*(1.-pit);
+  }
+  // Dust and soot lie nearly everywhere after a while, so they have to be cheap.
+  if(max(hit.g,max(hit.b,hit.a))>.004){
     ground+=vec3(.09,.088,.085)*hit.a*(.4+near.r);
     float lies=clamp(hit.b*(.35+1.1*fine.b)*(1.-.75*wetness),0.,.85);
-    ground=mix(ground,vec3(.215,.205,.19)*(.7+.6*raw.r),lies);
+    ground=mix(ground,vec3(.215,.205,.19)*(.7+.6*fine.r),lies);
     float burnt1=clamp(hit.g*(.55+.5*fine.b+.35*near.r),0.,.93);
     ground=mix(ground,ground*.12+.003,burnt1);
     roughs=mix(roughs,.94,max(max(pit,lies),burnt1));metals*=1.-max(max(pit,lies),burnt1);
-    vec2 fall=scarBump(e1).xz;
-    slope=mix(slope,(.5-raw.ba)*5.+fall*1.5,pit)+fall*(plate>.5?1.4:lip1*1.2)*(1.-pit);
   }
   // Water gathers in the low places first: worn hollows, and along the joints.
   // The shape of a puddle comes from a blurred picture. The sharp one has steps that show along the edge.

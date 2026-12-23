@@ -1,9 +1,9 @@
 // Turns the light of a place, and the flashes of a fight, into the numbers in `world`.
-import {Color, Vector3} from 'three'
+import {Box3, Color, Vector3} from 'three'
 import {world, POOL, FLOODS} from './world.js'
 
 const {min,max,sin,cos,sqrt,exp,PI}=Math
-const spare=new Color(),d=new Vector3(),at=new Vector3()
+const spare=new Color(),d=new Vector3(),at=new Vector3(),room=new Box3()
 // A colour is a hex number as on a screen, a three.js Color, or three linear numbers.
 export const tint=(c,to=new Color())=>c?.isColor?to.copy(c):typeof c==='number'?to.set(c):to.setRGB(c[0],c[1],c[2])
 const point=(p,to)=>Array.isArray(p)?to.fromArray(p):to.copy(p)
@@ -66,11 +66,13 @@ export class Lights{
       for(const l of all)l.rank=l.now/(400+l.at.distanceToSquared(eye))
       all.sort((a,b)=>b.rank-a.rank);all.length=POOL
     }
-    const {poolAt,poolColor,poolCount}=world
+    const {poolAt,poolColor,poolCount,poolMiddle,poolSize}=world;room.makeEmpty()
     all.forEach((l,i)=>{
       const {at,color:c,now,reach}=l
+      room.expandByPoint(d.copy(at).addScalar(reach)).expandByPoint(d.copy(at).addScalar(-reach))
       poolAt.value.set([at.x,at.y,at.z,reach],i*4);poolColor.value.set([c.r*now,c.g*now,c.b*now],i*3)
     })
+    room.getCenter(poolMiddle.value);room.getSize(poolSize.value).multiplyScalar(.5)
     poolCount.value=all.length;glows.length=0
   }
 }
