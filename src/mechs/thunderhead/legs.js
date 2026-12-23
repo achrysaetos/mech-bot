@@ -1,7 +1,8 @@
-// Thighs, knees, greaves and boots, and the recoil spades.
+// Thighs, knees, greaves and boots.
 import {O, PI, shape} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
 import {box, pins, spaced} from './kit.js'
+import {heel} from './trail.js'
 
 export function thigh(f,s,length){
   const h=new Shell('y',[[.62,box(.68,-.54,.74,.22)],[.94,box(.84,-.68,.92,.26)],[length-.62,box(.88,-.7,.94,.26)],[length-.12,box(.68,-.54,.66,.22)]]),e=edges(h),cut=length-.8
@@ -33,25 +34,8 @@ export function shin(f,s,length){
   t.code(0,.0,0,.36,'ivory','60')
   h.on(f,e.in,.82,.5).grille(O,.96,.56,4,'mid',.07)
   for(const k of [e.upout,e.upin,e.downout,e.downin])h.rivets(f,k,1.2,[.5],.032).rivets(f,k,1.56,[.5],.028).on(f,k,.1,.5,.016).bolt(0,0,0,.034)
-  // Lugs that carry the hinge of the spade.
-  const [x,y,z]=f.joint('spade.'+(s<0?'R':'L'))
-  for(const k of [-1,1]){f.link('frame',[x+k*.36,y-.42,-.6],[x+k*.36,y,z],.12,.014,20);f.link('mid',[x+k*.36,y+.1,-.45],[x+k*.36,y,z],.075,.01,16)}
-  // Calf radiator above the spade.
+  // Calf radiator, behind the folded trail.
   const c=h.on(f,e.down,1.5,.5);c.pad('frame',O,1.1,.9,.16,.12,.024);c.grille([0,0,.08],.86,.66,6,'mid',.07)
-}
-// Recoil spade on the back of the calf. The hinge is the origin and the blade hangs down behind it.
-export function spade(f){
-  f.disk('frame',O,'x',.15,1.5,.02,28)
-  for(const k of [-1,1]){
-    const a=f.flip(k);a.disk('bronze',[.62,0,0],'x',.2,.1,.014,28);a.face([.76,0,0],'x').hub(O,.17,'mid',5)
-    a.hull('graphite','y',[[-1.16,.5,-.1,.18,.24,.05],[-.5,.5,-.1,.18,.32,.05],[.02,.5,0,.16,.26,.05]],.016)
-    a.ram([.24,-.02,-.02],[.3,-.98,-.12],.085)
-  }
-  const b=f.at([0,-1.3,-.16],[.12,PI,0])
-  slab(b,'light',[[-.74,.36],[-.52,.56],[.52,.56],[.74,.36],[.78,-.28],[-.78,-.28]],{t:.15,c:.055});b.slash(-.36,.18,0,.08,.24,'ivory',2);b.slash(.3,.18,0,.08,.24,'ivory',2)
-  for(const x of [-.5,0,.5])b.pad('mid',[x,.08,.03],.12,.8,.1,.03,.01)
-  b.pad('graphite',[0,-.3,-.07],1.6,.24,.12,.03,.014)
-  for(let i=0;i<5;i++)b.hull('frame','y',[[-.62,(i-2)*.34,-.07,.08,.04,.01],[-.4,(i-2)*.34,-.07,.22,.15,.03],[-.22,(i-2)*.34,-.07,.22,.17,.03]],.012)
 }
 // Wide, flat boots. Drawn on the floor under the ankle.
 export function foot(f){
@@ -73,5 +57,5 @@ export function foot(f){
     a.ram([.46,.62,-1.02],[.44,1.5,-.62],.085);a.hose('nickel',[[.38,.64,.36],[.42,1.0,.55],[.36,1.04,.8],[.3,.9,1.0]],.042)
     for(let i=0;i<4;i++)a.pad('rubber',[.87,.13,-.84+i*.52],.1,.15,.32,.04,.01)
   }
-  f.face([0,.42,-1.31],'z',-1).grille(O,.44,.26,3,'mid',.06)
+  heel(f)
 }

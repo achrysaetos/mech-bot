@@ -92,7 +92,7 @@ export function carriage(drive){
       if(drive.altitude>0)falling=drive.vy
       else if(was.altitude>0){body.heave.kick(.85*falling);body.nod.kick(-.12*falling);body.pitch.kick(-.05*falling)}
       const sliding=!input.boost&&pace>1.25*walk&&drive.altitude<=0
-      if(sliding&&!skid)drive.mark('skid',{speed:pace,prelaunch:drive.prelaunch})
+      if(sliding&&!skid)drive.mark('skid',{speed:pace})
       skid=damp(skid,sliding?1:0,sliding?9:4,dt);if(skid<.01&&!sliding)skid=0
       was={boost:input.boost?1:0,altitude:drive.altitude,speed:pace,prelaunch:drive.prelaunch}
       // Deep in its knees it comes up slowly.

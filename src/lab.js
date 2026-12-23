@@ -10,13 +10,14 @@ import {deck} from './deck.js'
 export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
   const {settings}=pipeline
   let light=null
-  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null}){
+  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null,support}){
     const [a,p,height,t,width]=shots[shot],h=Math.max(height,width/camera.aspect)
     if(fight&&!light){light=new MechView(view.mech);pipeline.adopt(light);scene.add(light.root)}
     if(light)light.root.visible=fight
     view.root.visible=!fight
     const shown=fight?light:view
     shown.restore()
+    if(support)shown.equip(support)
     if(pose){
       // {input,seconds} drives the mech first. {cues} sets attack signals, such as strike.blade.
       const drive=new Drive(view.mech)
@@ -32,7 +33,7 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
   function crowd({count=6,frames=10,ids=mechs.map(m=>m.id),ring=Math.max(16,count*2.6),distance=30+2*ring,yaw=30,pitch=20,ao=1,time=1.4}){
     const room=deck(scene),cast=Array.from({length:count},(_,i)=>{
       const mech=mechs.find(m=>m.id===ids[i%ids.length]),a=i/count*2*Math.PI,at=[Math.sin(a)*ring,Math.cos(a)*ring]
-      const it={drive:new Drive(mech),view:new MechView(mech),wake:new Wake(mech),phase:i*.7}
+      const it={drive:new Drive(mech),view:new MechView(mech,{detail:'crowd'}),wake:new Wake(mech),phase:i*.7}
       it.drive.reset({at,yaw:a+Math.PI});pipeline.adopt(it.view);scene.add(it.view.root,it.wake.root)
       return it
     })
