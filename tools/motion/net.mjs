@@ -1,9 +1,9 @@
 // A wide net for a pose that jumps. Every mech goes through a whole fight with every kind of wear: the largest turn
-// of a joint and the largest step of the hips in one tick, and how deep its arms go. The whole mech is the measure.
+// of a joint in one tick, the largest change of the step that the hips make, and how low its arms go. The whole mech
+// is the measure.
 //   node tools/motion/net.mjs [mech,mech] [set,set]
 import {Quaternion} from 'three'
 import {Battle} from '../../src/combat/battle.js'
-import {hull} from '../../src/mech/hull.js'
 import {crane} from '../../src/arsenal/index.js'
 import {loadMech, mechIds} from '../mechs.mjs'
 
@@ -19,7 +19,7 @@ const PLAY=[['walk',1,{forward:1}],['zigzag',3.5,t=>({forward:t%1.4<.7?1:-1,side
 const FAR=[4,26],arm=(mech,n)=>{for(;n;n=mech.joints[n].parent)if(/^(shoulder|elbow)\.[LR]$/.test(n))return n.at(-1);return null}
 export function net(mech,foe,wear,{until=37,see}={}){
   const battle=new Battle({seed:1,toughness:400,arena:{radius:300,solids:[]},fighters:[{mech,team:0,at:[0,-60],yaw:0},{mech:foe,team:1,at:[0,140],yaw:Math.PI}]}),[f,e]=battle.fighters,{drive}=f
-  const names=Object.keys(mech.joints).filter(n=>/^(base|waist|chest|neck|(shoulder|pauldron|elbow|wrist|hip|knee|ankle)\.[LR])$/.test(n)||mech.joints[n].aim),parts=Object.values(hull(mech)).map(p=>({p,side:arm(mech,p.joint)})).filter(o=>o.side),q=new Quaternion()
+  const names=Object.keys(mech.joints).filter(n=>/^(base|waist|chest|neck|(shoulder|pauldron|elbow|wrist|hip|knee|ankle)\.[LR])$/.test(n)||mech.joints[n].aim),q=new Quaternion()
   const turn={by:0},step={by:0},low={L:{by:9},R:{by:9}},joints={};let last=null,mark=''
   f.wound(wear)
   for(let i=0;i<until*120;i++){
@@ -29,14 +29,14 @@ export function net(mech,foe,wear,{until=37,see}={}){
     battle.step([{aim:e.centre.toArray(),...typeof row?.[2]==='function'?row[2](t):row?.[2]},{}])
     if(!f.alive)break
     f.heat=Math.min(f.heat,60)
-    const now=names.map(n=>{const {q:to}=drive.joints[n],{parent}=mech.joints[n];return parent?q.copy(drive.joints[parent].q).invert().multiply(to).clone():to.clone()}),y=drive.joints.base.p.clone();y.y-=drive.altitude
+    const now=names.map(n=>{const {q:to}=drive.joints[n],{parent}=mech.joints[n];return parent?q.copy(drive.joints[parent].q).invert().multiply(to).clone():to.clone()}),y=drive.locate('base',mech.joints.base.at),go=last&&y.clone().sub(last.y)
     if(last&&t>.2){
       now.forEach((to,k)=>{const by=to.angleTo(last.now[k])*180/Math.PI,n=names[k];if(by>(joints[n]?.by??0))joints[n]={by,t,mark};if(by>turn.by)Object.assign(turn,{by,what:n,t,mark})})
-      const by=y.distanceTo(last.y);if(by>step.by)Object.assign(step,{by,t,mark})
+      const by=last.go?go.distanceTo(last.go):0;if(by>step.by)Object.assign(step,{by,t,mark})
     }
-    last={now,y}
+    last={now,y,go}
     see?.({t,f,mark,battle})
-    if(i%6===0)for(const {p,side} of parts){const by=drive.rig.lowest(p);if(by<low[side].by)Object.assign(low[side],{by,t,mark})}
+    if(i%6===0&&!drive.fallen)for(const {part} of drive.rig.steel){const side=arm(mech,part.joint),by=side?drive.rig.lowest(part):9;if(by<low[side]?.by)Object.assign(low[side],{by,t,mark})}
   }
   return {turn,step,low,joints}
 }

@@ -129,7 +129,8 @@ export const handling=drive=>{
         if(row.load)cues['load.'+id]=t===null?0:curve(row.load,t)
         if(row.salvo){
           const w=drive.arms[id],run=now.salvo[id]??={t:1,share:0}
-          if(w?.phase==='firing')Object.assign(run,{t:burst(w),share:1});else run.share=damp(run.share,0,12,dt)
+          // The reload goes on from its last pose. Only a jam breaks it off.
+          if(w?.phase==='firing')Object.assign(run,{t:burst(w),share:1});else run.share=w?.jam?damp(run.share,0,12,dt):0
         }
         // While it works a jammed gun free, whatever else it does with it waits. A swap cuts it off half way.
         // The clip starts at the pose of the aim, so what the arms were in the middle of goes over into it.

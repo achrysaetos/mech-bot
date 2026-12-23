@@ -36,7 +36,8 @@ export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,tw
   }else hips(.12,-.05,.12*tempo)
   const swing=(s,share,long,wide)=>{
     const to=goal(s,share).add(vector(x*wide,0,z*wide)),mid=from[s].clone().lerp(to,.55).setY(m.ankle+(.35+.2*hypot(to.x-from[s].x,to.z-from[s].z)/size)*size*lift)
-    motion.at(t,{['foot.'+s]:from[s].clone(),['sole.'+s]:[0,0,0],['knee.'+s]:stand.foot[s].knee.clone()},'soft')
+    // The first foot leaves from where it stands and how it stands.
+    if(t)motion.at(t,{['foot.'+s]:from[s].clone(),['sole.'+s]:[0,0,0],['knee.'+s]:stand.foot[s].knee.clone()},'soft')
     motion.at(t+long*.5,{['foot.'+s]:mid,['sole.'+s]:[.3*(z<0?-1:1)*abs(z),0,-.12*x]})
     motion.at(t+long,{['foot.'+s]:to,['sole.'+s]:[0,0,0]},'hit').mark(t+long,'plant',{side:s})
     from[s]=to
