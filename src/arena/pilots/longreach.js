@@ -12,7 +12,7 @@ const hide=(s,p)=>{
 export const longreach={
   side:1,
   likes:{breach:.3,cutter:.2,siege:.6},
-  needs:['rifle','legL','legR'],
+  needs:['rail','legL','legR'],
   plans:{
     ...drills({near:50,cover:'Out of the glass.'}),
     // From one hide to the next, low and fast, without a shot.

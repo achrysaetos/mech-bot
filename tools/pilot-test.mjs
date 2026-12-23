@@ -1,6 +1,7 @@
 // The rival pilots without a browser: what they know, how long they keep a plan, and whether they use
 // what lies around. tools/rivals.mjs measures how well a person could read them.
 import assert from 'node:assert/strict'
+import {crane} from '../src/arsenal/index.js'
 import {RACK} from '../src/combat/racks.js'
 import {solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
@@ -9,22 +10,47 @@ import {pathsIn} from '../src/arena/paths.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
-const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),open={...grounds[0],solids:[],stages:null}
+const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),guns=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
 const duel=(a,b,{seed=1,seconds=60,ground,pilot='player',before,each}={})=>{
   const match=new Match({entries:[{mech:mechs[a],pilot:{skill:.65}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
   before?.(match)
   while(match.phase!=='over'&&match.battle.time<seconds){events.push(...match.step());each?.(match)}
   return {match,events,me:match.pilots[0]}
 }
+// Any moment that a fight could bring.
+const surprise=random=>{
+  const seen=random()<.6,yes=()=>random()<.5
+  return {d:5+random()*95,soon:5+random()*95,seen,met:true,lost:seen?0:random()*10,still:yes(),open:yes(),behind:random()*Math.PI,beside:random()*Math.PI,there:random()*40,
+    heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),ready:random()}
+}
 const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
 
 const tests={
   'every plan can be told, wanted and carried out'(){
-    for(const mech of Object.values(mechs)){
-      const {plans,side}=playbook(mech)
+    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','vent','smoke','swap','reckless'])
+    const books=[...Object.values(mechs),Object.create(mechs.kestrel,{id:{value:'stranger'}})]
+    for(const mech of books){
+      const book=playbook(mech),{plans,side,needs=[],likes={}}=book,most={}
       assert.ok(side===1||side===-1)
-      for(const [id,{hold,say,want,orders}] of Object.entries(plans))
-        assert.ok(hold[0]>=1.5&&hold[1]>hold[0]&&say&&want&&orders,`${mech.id} ${id} is too short to read or not complete`)
+      for(const zone of needs)assert.ok(mech.zones[zone],`${mech.id} has no ${zone} to repair`)
+      for(const gun of Object.keys(likes))assert.ok(guns.includes(gun),`there is no ${gun} to like`)
+      const match=new Match({entries:[{mech,pilot:{skill:.65}},{mech:mechs.longreach,pilot:'player'}],seed:3,ground:open}),p=match.pilots[0]
+      p.book=book
+      while(!p.plan)match.step()
+      const [gun]=guns,rack={id:gun,at:p.f.drive.pos.clone(),d:9,ahead:9,worth:1,score:1,own:false}
+      p.rack=()=>rack;p.wall=()=>1;p.charges=()=>1;Object.defineProperty(p,'borrowed',{value:{id:gun}})
+      for(const [id,plan] of Object.entries(plans)){
+        assert.ok(plan.hold[0]>=1.5&&plan.hold[1]>plan.hold[0],`${mech.id} ${id} is too short to read`)
+        p.adopt(id,p.survey())
+        assert.ok(p.plan.say.length>3,`${mech.id} says nothing for ${id}`)
+        for(let i=0;i<150;i++){
+          const s={...p.survey(),...surprise(()=>p.random())}
+          for(const key of Object.keys(plan.orders(s,p)))assert.ok(known.has(key),`${mech.id} ${id} gives the order ${key}`)
+          plan.done?.(s,p);plan.fail?.(s,p)
+          for(const [other,{want}] of Object.entries(plans)){const n=want(s,p);assert.ok(Number.isFinite(n),`${mech.id} wants ${other}: ${n}`);most[other]=Math.max(most[other]??0,n)}
+        }
+      }
+      assert.deepEqual(Object.keys(plans).filter(id=>!(most[id]>0)),[],mech.id+' never wants these')
     }
   },
   'a pilot says what it is up to, and keeps to it'(){
@@ -41,9 +67,10 @@ const tests={
       const [a,b]=battle.fighters,t=battle.time-5
       // In plain sight for two seconds, then it slips behind the wall and stops at its far end.
       place(a,0,0);place(b,t<0?60:Math.max(0,60-t*20),t<0?20:55,Math.PI)
-      if(phase==='fight'&&t>0)off.push(p.mind.pos.distanceTo(b.drive.pos))
+      if(phase==='fight'&&t>0)off.push([t,p.mind.pos.distanceTo(b.drive.pos)])
     }})
-    assert.ok(!me.mind.seen);assert.ok(Math.max(...off)>12,'it saw through the wall: '+Math.max(...off));assert.ok(off.at(-1)<4,'it never hears where the target went')
+    const soon=Math.min(...off.filter(([t])=>t>2.5&&t<3.5).map(([,d])=>d))
+    assert.ok(!me.mind.seen);assert.ok(soon>30,'it knew too soon where the target went: '+soon);assert.ok(off.at(-1)[1]<4,'it never hears where the target went')
   },
   'it fetches the gun from a rack and uses it'(){
     for(const id of ['kestrel','broadside']){

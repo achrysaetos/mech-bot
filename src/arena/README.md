@@ -78,11 +78,12 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 | Every mech | `cover` | Runs out of sight, guns quiet | Go after it. Its vents are open |
 | | `wall` | Stops and fires at the concrete you hide behind | Leave before it opens, or hide behind steel |
 | | `fetch` | Walks straight to a rack | Shoot the arm while it stands there: it takes double damage |
-| | `spend` | Holds a gun that is not its own | Stay past 45 m from a breach cannon. Keep moving across a cutting beam |
+| | `spend` | Holds a gun that is not its own | Stay past 50 m from a breach cannon. Keep moving across a cutting beam |
 | | `veil` | Smoke, then silence | It comes out on the side it does not favour |
 | Kestrel | `trade` | Walks, square to you | Walk round to its gun side |
 | | `drive` | Stops dead, then the missile rack fires | Put steel between you and it, and dodge late |
 | | `flank` | Runs wide round you | Turn with it and hit it on the way |
+| | `hunt` | Has lost you, and runs wide round the corner | Wait for it there |
 | | `punish` | Comes at you when your guns are empty or your vents are open | Do both out of its sight |
 | Thunderhead | `move` | Walks to new ground | Attack now. It cannot use its howitzers well |
 | | `dig` | Spades down, both howitzers in turn | Get round its side |

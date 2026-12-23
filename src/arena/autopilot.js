@@ -5,6 +5,7 @@ import {Vector3} from 'three'
 import {TIMESTEP, wrap} from '../mech/drive.js'
 import {HEAT} from '../combat/heat.js'
 import {cast} from '../combat/shapes.js'
+import {gone} from './crew.js'
 import {clearance, pathsIn} from './paths.js'
 import {bearing, dodge, flat, steer} from './feet.js'
 import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, tunnel, volley, yields} from './gunnery.js'
@@ -93,14 +94,14 @@ export class Autopilot{
   }
   // The fight in a few numbers. Every plan is judged by these.
   survey(){
-    const {f,foe,mind,match}=this,{pos,yaw}=f.drive,d=flat(mind.pos,pos),to=bearing(pos,mind.pos)
+    const {f,foe,mind}=this,{pos,yaw}=f.drive,d=flat(mind.pos,pos),to=bearing(pos,mind.pos)
     const weak=foe.overheated||foe.venting||foe.open||foe.stun>0||foe.swap||loaded(foe)<.35
     this.noticed=weak&&mind.seen?this.noticed+THINK*TIMESTEP:0
     const near=mind.pos.clone().sub(pos).setY(0),closing=d?f.drive.vel.clone().sub(mind.vel).dot(near)/d:0
     const heavy=this.kit.filter(w=>big(w.spec)),alpha=heavy.reduce((sum,w)=>sum+volley(w.spec),0)
     return this.s={
       d,to,soon:max(0,d-closing*1.2),                         // metres now, and in about a second
-      seen:mind.seen,lost:mind.lost,met:mind.met,late:match.phase==='overtime',
+      seen:mind.seen,lost:mind.lost,met:mind.met,
       still:mind.vel.length()<2.5,
       open:this.noticed>=this.react,                          // the target cannot hit back just now, and it was noticed
       behind:abs(wrap(bearing(mind.pos,pos)-foe.drive.yaw)),  // how far round the target I am: 0 in front, PI behind
@@ -216,11 +217,9 @@ export class Autopilot{
   // ---- Its hands ----
   step(){
     const {f,battle}=this,{drive,mech}=f,{chassis:c}=mech,dt=TIMESTEP
-    for(const e of battle.events)if(e.type==='hit'&&(e.who===f.id||e.by===f.id)){
-      if(e.who===f.id&&e.by!==f.id){
-        this.pain+=e.damage/this.core
-        this.grudge[e.by]=(this.grudge[e.by]||0)+e.damage;this.wobble[0]+=this.normal()*.004*min(4,e.damage/12)
-      }
+    for(const e of battle.events)if(e.type==='hit'&&e.who===f.id&&e.by!==f.id){
+      this.pain+=e.damage/this.core
+      this.grudge[e.by]=(this.grudge[e.by]||0)+e.damage;this.wobble[0]+=this.normal()*.004*min(4,e.damage/12)
     }
     if(this.foe)this.watch(dt)
     if(this.tick++%THINK===0)this.think()
@@ -252,14 +251,14 @@ export class Autopilot{
     return Object.assign(input,this.pull,this.levers(orders,dash))
   }
   // Everything that is neither a foot nor a trigger: the stance, the vents, smoke, and a gun from a rack.
-  levers({brace=false,vent=false,smoke=false,swap=false,guard},dash){
+  levers({brace=false,vent=false,smoke=false,swap=false},dash){
     const {f,battle,mind,plan}=this
     // Open vents are an invitation, so it opens them where nobody is looking, and shuts them when somebody does.
     // A beginner thinks of it late.
-    this.vent=vent&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill))&&(vent==='now'||!mind.seen)
+    this.vent=vent&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill))&&!mind.seen
     // One press for each plan.
     if(smoke&&this.puff!==plan.since&&this.charges('smoke')){this.puff=plan.since;this.press=battle.time+.1}
-    return {brace:!!brace&&!dash,vent:this.vent,smoke:battle.time<this.press,swap:!!swap&&!f.swap&&!!battle.offer?.(f),...guard===undefined?null:{guard}}
+    return {brace:!!brace&&!dash,vent:this.vent,smoke:battle.time<this.press,swap:!!swap&&!f.swap&&!!battle.offer?.(f)}
   }
   // Pull a trigger only for a gun that the plan allows and a shot that is worth its heat. The guns that
   // the plan is about come first: the others leave enough room for them.
@@ -286,7 +285,7 @@ export class Autopilot{
   // Which of these jobs its crew should do in the break. crew.js describes the jobs and `seen`.
   // Whatever its plans depend on comes first. For the rest it takes the advice of the chief.
   job(jobs,seen){
-    const {zones}=this.f,wanted=(this.book.needs||[]).find(zone=>zones[zone]?.lost&&jobs.some(j=>j.zone===zone))
+    const wanted=(this.book.needs||[]).find(zone=>jobs.some(j=>j.zone===zone)&&gone(this.f,zone))
     return wanted?jobs.find(j=>j.zone===wanted):seen.chief
   }
   // It stands in its corner again, everybody has moved, and so has the cover.

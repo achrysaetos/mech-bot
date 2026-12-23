@@ -29,7 +29,7 @@ A fight has three stages, and a new part belongs in one or two of them.
 | Surface textures | | `src/render/scans/` |
 | Controls and display in a fight | `src/arena/player.js` | `hud.js`, `cockpit.js` |
 | Title, garage, choices, results | the setup that `arena.start({entries,seed})` takes | `src/garage/`, `src/ui/`, and `card.js` until they land |
-| Computer pilots | `src/arena/autopilot.js` | |
+| Computer pilots | `src/arena/autopilot.js`, `feet.js`, `gunnery.js`, `paths.js`, `pilots/` | |
 | Sound | | `src/sound/`, a layer |
 | Mechs | `src/mechs/<id>/mech.js` | `src/mechs/<id>/` |
 | Frame rate and loading | nothing may change a result | any file, by agreement with its owner |

@@ -21,15 +21,16 @@ const WINDOW=1.2,EVERY=.4                // seconds that the watcher looks back,
 
 // What a person who has understood the plan does about it. src/arena/README.md tells the player the same.
 const chase={band:[14,30],pace:'run',care:.1,heat:95},away=(near,far)=>({band:[near,far],pace:'run',care:.6,heat:85})
-const flank={begin:(s,p)=>beside(p,s,p.side||1,32),orders:(s,p)=>({at:p.at,pace:'run',heat:90})}
-const hide={begin:(s,p)=>shelter(p,30),orders:(s,p)=>({at:p.at,pace:'run',show:-1,heat:60,vent:true})}
+const flank={begin:(s,p)=>beside(p,s,p.side||1,32),orders:(s,p)=>({at:p.read.at,pace:'run',heat:90})}
+const hide={begin:(s,p)=>shelter(p,30),orders:(s,p)=>({at:p.read.at,pace:'run',show:-1,heat:60,vent:true})}
 const run=orders=>({orders:()=>orders}),slip=(near,far)=>({orders:(s,p)=>({band:[near,far],pace:'run',side:.6*p.side,heat:75})})
-const COMMON={cover:run(chase),fetch:run({...chase,heat:97}),veil:slip(35,60),
+const rush=run(chase)
+const COMMON={cover:rush,fetch:rush,wall:flank,veil:slip(35,60),
   spend:{orders:(s,p)=>p.foe.hand?.gun?.id==='breach'?away(45,90):{band:[25,60],pace:'run',side:.7*p.side,heat:75}}}
 export const ANSWERS={
-  thunderhead:{...COMMON,dig:flank,shell:flank,move:run({...chase,band:[25,45]}),shove:run(chase),last:slip(45,75)},
-  kestrel:{...COMMON,drive:hide,punish:hide,flank:{orders:(s,p)=>({band:[25,45],pace:'run',side:-.5*p.foe.side,care:.1,heat:97})},hunt:run({band:[25,45],pace:'still',heat:90}),last:run(away(45,80))},
-  longreach:{...COMMON,stalk:run(chase),nest:flank,long:hide,fend:run(chase),last:slip(50,80)},
+  thunderhead:{...COMMON,dig:flank,shell:flank,move:run({...chase,band:[25,45]}),shove:rush,last:slip(45,75)},
+  kestrel:{...COMMON,trade:slip(20,40),drive:hide,punish:hide,flank:{orders:(s,p)=>({band:[25,45],pace:'run',side:-.5*p.foe.side,care:.1,heat:97})},hunt:run({band:[25,45],pace:'still',heat:90}),last:run(away(45,80))},
+  longreach:{...COMMON,stalk:rush,nest:flank,long:hide,fend:rush,last:slip(50,80)},
   broadside:{...COMMON,advance:run(away(50,80)),pin:slip(48,75),ripple:hide,hold:run({band:[55,95],pace:'walk',heat:80}),last:run(away(48,80))},
   stiletto:{...COMMON,circle:{orders:(s,p)=>({band:[24,45],pace:'walk',side:-.4,heat:85})},bait:{orders:()=>({band:[30,50],pace:'walk',fire:light,heat:60})},
     dive:run({band:[25,45],pace:'run',care:.1,heat:97}),away:run({...chase,band:[20,35]}),last:run({...away(30,50),heat:95})}
@@ -39,12 +40,12 @@ class Reader extends Autopilot{
     const book=ANSWERS[this.foe.mech.id],rival=this.match.pilots[this.foe.id],own=super.brief(s)
     if(!book||!rival?.plan||s.heat>80||this.battle.time-rival.plan.since<NOTICE)return own
     if(this.read?.since!==rival.plan.since){
-      const ids=Object.keys(rival.book.plans).filter(id=>id!==rival.plan.id)
-      const id=this.wrong?ids[Math.floor(this.random()*ids.length)]:rival.plan.id
-      this.read={since:rival.plan.since,answer:book[id]}
-      if(this.read.answer?.begin)this.at=this.read.answer.begin(s,this)
+      const right=book[rival.plan.id],others=Object.values(book).filter(answer=>answer!==right)
+      if(!right)throw Error(`nobody knows what beats ${rival.plan.id} of ${this.foe.mech.id}`)
+      const answer=this.wrong?others[Math.floor(this.random()*others.length)]:right
+      this.read={since:rival.plan.since,answer,at:answer.begin?.(s,this)}
     }
-    return this.read.answer?.orders(s,this)??own
+    return this.read.answer.orders(s,this)
   }
 }
 // Right, boost and every trigger, held down for the whole fight. The aim is that of a good pilot.
@@ -57,19 +58,21 @@ const PLAYERS={plain:Autopilot,reader:Reader,wrong:class extends Reader{wrong=tr
 function play({pick:[me,rival],seed,player},mechs,skill){
   const match=new Match({entries:[{mech:mechs[me],pilot:{skill}},{mech:mechs[rival],pilot:{skill}}],seed,rules:QUICK}),{battle}=match
   if(player!=='plain')match.pilots[0]=new PLAYERS[player](match,0,{skill,seed:seed*31})
-  const foe=match.pilots[1],[a,b]=battle.fighters,past=[],looks=[],plans=[],courses=[]
-  let ticks=0,way=null
+  const foe=match.pilots[1],[a,b]=battle.fighters,past=[],looks=[],plans=[],courses=[],fired={}
+  let ticks=0,way=null,view=null
   while(match.phase!=='over'&&ticks++<120*420){
     const events=match.step()
     if(match.phase!=='fight'&&match.phase!=='overtime')continue
-    for(const e of events)if(e.type==='plan'&&e.who===1)plans.push([e.plan,e.time])
+    for(const e of events)if(e.who===1){if(e.type==='plan')plans.push([e.plan,e.time]);if(e.type==='fire')fired[e.weapon]=battle.time}
     if(ticks%12)continue
     const {pos,vel,yaw}=b.drive,to=atan2(a.drive.pos.x-pos.x,a.drive.pos.z-pos.z),speed=vel.length(),go=atan2(vel.x,vel.z)
     if(speed>1.5){if(way!==null&&abs(wrap(go-way))>.7){courses.push(battle.time);way=go}way??=go}else way=null
-    past.push({t:battle.time,speed:speed/b.mech.chassis.walk,near:speed*Math.cos(go-to)/b.mech.chassis.walk,across:speed*Math.sin(go-to)/b.mech.chassis.walk,off:abs(wrap(yaw-to)),
-      d:hypot(a.drive.pos.x-pos.x,a.drive.pos.z-pos.z)/20,line:foe.sees(foe.eye(pos),a.centre)?1:0,brace:b.braceState?.level??0,
-      vent:b.venting||b.overheated?1:0,smoke:battle.clouds?.some(c=>c.who===1&&c.left>6)?1:0,gun:foe.borrowed?1:0,arm:b.swap||foe.bare?1:0,rack:min(3,...(battle.racks||[]).filter(r=>r.phase==='ready').map(r=>hypot(r.at[0]-pos.x,r.at[1]-pos.z)/20)),
-      fire:Object.fromEntries(Object.values(b.weapons).map(w=>[w.id,!w.disabled&&(w.phase!=='ready'||w.clock>w.spec.cooldown-1)?1:0]))})
+    // Behind cover it stays in mind as it was. The guns can be heard.
+    const line=foe.sees(foe.eye(pos),a.centre)
+    if(line||!view)view={speed:speed/b.mech.chassis.walk,near:speed*Math.cos(go-to)/b.mech.chassis.walk,across:speed*Math.sin(go-to)/b.mech.chassis.walk,off:abs(wrap(yaw-to)),
+      d:hypot(a.drive.pos.x-pos.x,a.drive.pos.z-pos.z)/20,brace:b.braceState?.level??0,
+      vent:b.venting||b.overheated?1:0,smoke:battle.clouds?.some(c=>c.who===1&&c.left>6)?1:0,gun:foe.borrowed?1:0,arm:b.swap||foe.bare?1:0,rack:min(3,...(battle.racks||[]).filter(r=>r.phase==='ready').map(r=>hypot(r.at[0]-pos.x,r.at[1]-pos.z)/20))}
+    past.push({...view,t:battle.time,line:line?1:0,fire:Object.fromEntries(Object.keys(b.weapons).map(id=>[id,battle.time-fired[id]<1?1:0]))})
     while(past[0].t<battle.time-WINDOW)past.shift()
     if(ticks%(EVERY*120)===0&&foe.plan&&battle.time-foe.plan.since>NOTICE&&past.length>8){
       const mean=f=>past.reduce((sum,x)=>sum+f(x),0)/past.length
@@ -97,19 +100,19 @@ if(!isMainThread){
     const met=results.filter(r=>r.pick[1]===id),plain=met.filter(r=>r.player==='plain'),wins=player=>percent(mean(met.filter(r=>r.player===player),r=>+r.won))
     const lengths=plain.flatMap(r=>r.plans),sum=lengths.reduce((all,[,t])=>all+t,0)
     // The watcher learns from the even fights and is asked about the odd ones: the seven most
-    // similar moments vote, and every plan counts the same however often it is used.
+    // similar moments vote, and a plan counts the same however often it is used.
     const known=plain.filter(r=>r.seed%2===0).flatMap(r=>r.looks),asked=plain.filter(r=>r.seed%2).flatMap(r=>r.looks).filter((_,i)=>i%3===0)
     const often={};for(const k of known)often[k.plan]=(often[k.plan]||0)+1
     const right={},asks={}
     for(const q of asked){
       const near=known.map(k=>[k.seen.reduce((all,n,i)=>all+(n-q.seen[i])**2,0),k.plan]).sort((a,b)=>a[0]-b[0]).slice(0,7),votes={}
-      for(const [,plan] of near)votes[plan]=(votes[plan]||0)+1
+      for(const [,plan] of near)votes[plan]=(votes[plan]||0)+1/often[plan]
       const said=Object.entries(votes).sort((a,b)=>b[1]-a[1])[0]?.[0]
       asks[q.plan]=(asks[q.plan]||0)+1;right[q.plan]=(right[q.plan]||0)+(said===q.plan)
     }
     const all=results.filter(r=>r.player==='plain'&&r.pick.includes(id))
     table[id]={'wins, %':percent(mean(all,r=>+(r.won===(r.pick[0]===id)))),'plan, s':+mean(lengths,([,t])=>t).toFixed(1),'turns/s':+(mean(plain,r=>r.courses)/mean(plain,r=>r.seconds)).toFixed(2),
-      'named, %':percent(Object.values(right).reduce((a,b)=>a+b,0)/asked.length),'by luck, %':percent(max(...Object.values(asks))/asked.length),
+      'named, %':percent(mean(Object.keys(asks),plan=>right[plan]/asks[plan])),'by luck, %':percent(1/Object.keys(often).length),
       'plain wins':wins('plain'),'reader wins':wins('reader'),'wrong wins':wins('wrong'),'masher wins':wins('masher')}
     plans[id]=Object.fromEntries(Object.keys(often).sort().map(plan=>[plan,{'time, %':percent(lengths.filter(([p])=>p===plan).reduce((all,[,t])=>all+t,0)/sum),'lasts, s':+mean(lengths.filter(([p])=>p===plan),([,t])=>t).toFixed(1),'named, %':percent((right[plan]||0)/(asks[plan]||1))}]))
   }

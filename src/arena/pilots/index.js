@@ -1,6 +1,6 @@
 // The rival pilots: one book of plans for each mech, and one for any mech without its own.
 // A plan is
-//   hold    [least, most] seconds. It keeps a plan at least that long, unless it is done
+//   hold    [least, most] seconds. It keeps a plan at least that long, unless it fails
 //   say     what the pilot says on the radio when it starts, a line or a function
 //   want    how much it wants this now. 0 is never, .5 is the everyday plan, 1 and more is urgent
 //   begin   chooses a place or a side, once
@@ -15,9 +15,9 @@
 //     firm    does not dodge                   brace   takes the stance of its machine
 //     blind   shells a target it cannot see    face    'way' turns its back to run
 //     through shoots at a wall that breaks, to get at the target behind it
-//     vent    opens the vents where nobody looks, or 'now' anywhere
+//     vent    opens the vents where nobody looks
 //     smoke   lets one canister go             swap    takes the gun of a rack in reach
-//     guard   false switches the interceptor off    reckless  fires a main gun even if it throws the mech on its back
+//     reckless  fires a main gun even if it throws the mech on its back
 // A book also has `side`, the side it mostly dodges to and goes round you (+1 is its own left), `likes`,
 // how much it wants each of the crane's guns, and `needs`, the parts its crew repairs first.
 // Each function gets the survey `s` of the fight and the pilot `p` (survey() and seek() in autopilot.js).
