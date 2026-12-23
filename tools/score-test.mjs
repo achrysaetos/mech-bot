@@ -154,6 +154,22 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
   spoken.forEach((v,i)=>{const next=spoken[i+1];if(next&&next.at<v.at+ALARMS[v.name.slice(4)][1]-.02)assert.ok(mixer.cuts.indexOf(v)>=cut,`${next.name} talks over ${v.name}`)})
 }
 
+// The machines on the back: each act has its sound, and the engines and the core run for as long as they burn.
+for(const [back,act,sound,loop,level] of [['leapjets',{type:'leap'},'jets.leap','jets.roar','burn'],['sidejets',{type:'kick',way:1},'jets.kick'],['overdrive',{type:'overdrive',on:true},'jets.spool','jets.whine','wild']]){
+  const [mech,foe]=await crew(['stiletto','thunderhead']),mechs=[mech.wear({back}),foe],match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.5}})),seed:7}),{battle}=match,s=battle.fighters[0].system(back)
+  const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),hear=events=>{
+    const from=mixer.played.length
+    for(const e of events)score.event({time:battle.time,who:0,at:[0,6,0],...e})
+    score.update(1/60,match,1/60)
+    return mixer.played.slice(from).map(v=>v.name)
+  }
+  while(match.phase!=='fight')match.step()
+  score.reset(match);hear([]);assert.ok(hear([act]).includes(sound),back+' is silent')
+  if(back==='leapjets')assert.ok(hear([{type:'touchdown',power:1}]).includes('jets.touchdown'),'it lands in silence')
+  if(!loop)continue
+  s[level]=1;hear([]);assert.ok(mixer.loops[loop]>-12,loop);s[level]=0;hear([]);assert.ok(mixer.loops[loop]<-34,loop+' never stops')
+}
+
 // The first visit to the garage has no fight to take sounds from.
 {
   const all=recipes(order([]))
