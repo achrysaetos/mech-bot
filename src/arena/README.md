@@ -18,7 +18,8 @@ Entries without a `team` fight everyone else. Two entries make a duel. `skill` r
 
 | Rule in `RULES` | Meaning |
 | --- | --- |
-| `toughness` | Multiplies all health, by mode. **This sets how long fights last** |
+| `toughness` | Multiplies the health of the core, by mode. **This sets how long fights last** |
+| `parts` | The same for arms, legs, guns and support boxes. In a duel it is lower, so that parts break before the mech falls and the crews have something to repair |
 | `rounds` | `{duel:[60,60,Infinity]}`: the length of each round of a duel in seconds. Teams and brawls fight one round |
 | `limit` | Length of the one round of the other modes. Then the ring starts to close |
 | `bell` | Seconds between the end of a round and the break. Triggers are dead, shots in the air still count |
@@ -44,8 +45,8 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 
 | Job | Effect |
 | --- | --- |
-| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back, whole if the crane took it along |
-| `{id:'rearm',kind:'rearm'}` | Both support systems are full again |
+| `{id:'patch:armR',kind:'patch',zone}` | A part is as good as new. Offered for every part that is lost or below half of its armour, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back |
+| `{id:'rearm',kind:'rearm',load}` | Both support systems are full again, and so is the gun from the crane that the mech holds. `load` is the id of that gun, or null |
 | `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
 
 - `match.crew.corners[id]` is `{who,turn,phase,jobs,chief,job,ready}`. `phase` is `waits`, `picks`, `works` or `done`, and `chief` is the job that its crew recommends.
@@ -88,9 +89,12 @@ npm run arena -- duel 2                       # every pairing, twice
 npm run arena -- brawl 12                     # everyone at once, twelve times
 npm run arena -- duel 4 --mechs=kestrel,other # only these
 npm run arena -- duel 4 --toughness=3         # with other health
+node tools/crew-lab.mjs patch,rearm 3         # what a job of the crew is worth in the round after it
 ```
 
 The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for even duels that mostly reach the second or the third round, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
+
+A job of the crew should win at least 10 more fights in 100 than no job, or the break is only a wait. The best job must change with the damage.
 
 ## The place
 
