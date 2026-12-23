@@ -4,6 +4,7 @@
 import {Matrix4, Quaternion, Euler, Color} from 'three'
 import {defineMech, both, blend, offset, frameOf, place, direct} from './blueprint.js'
 import {body} from '../mechs/kestrel/armour.js'
+import {equip} from '../arsenal/carry.js'
 
 const PI=Math.PI,O=[0,0,0]
 // The pose the art is drawn in: left side, metres.
@@ -142,15 +143,28 @@ function spine(f,length){
 
 // Every field there is. A misspelt one would otherwise do nothing, without a word.
 const words=text=>text.split(' ')
-const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis jets lamp shots pilot cooling signals')
+const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis jets lamp shots pilot cooling signals coupling gun guns swap')
 const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
   chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel boostAccel gravity hover jump gait trail')}
 const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin'),zones:words('hp vital sheds armor lost weapons parts')}
 
-export function biped(spec){
+export function biped(given){
+  // The mech again with more guns that its right arm may pick up. Each set of guns is built once.
+  // With `instead` it holds that one gun in place of its own, to look at or to test.
+  const made=new Map(),refit=given.coupling&&((guns,{instead}={})=>{
+    if(instead)return build({...given,gun:{...instead,slot:given.gun.slot}},refit)
+    const more=[...new Map(guns.filter(g=>g.id!==given.gun.id).map(g=>[g.id,g])).values()].sort((a,b)=>a.id<b.id?-1:1),key=more.map(g=>g.id).join()
+    if(!key)return mech
+    if(!made.has(key))made.set(key,build({...given,guns:more},refit))
+    return made.get(key)
+  }),mech=build(given,refit)
+  return mech
+}
+function build(given,refit){
+  const spec=given.coupling?equip(given):given,hand=spec.hand
   const fail=message=>{throw Error('Mech '+(spec.id||'?')+': '+message)}
   const only=(table,known,what)=>{for(const key of Object.keys(table||{}))if(!known.includes(key))fail(what+' has no '+key+'. It takes '+known.join(', '))}
-  only(spec,SPEC,'the blueprint')
+  only(given,SPEC,'the blueprint')
   for(const [key,known] of Object.entries(FIELDS))only(spec[key],known,key)
   only(spec.chassis?.trail,['L','R'],'chassis.trail')
   for(const [key,known] of Object.entries(ROWS))for(const [name,row] of Object.entries(spec[key]||{}))only(row,known,key.slice(0,-1)+' '+name)
@@ -242,7 +256,8 @@ export function biped(spec){
     }
     return 'core'
   }
-  const fixed=side=>gear.some(([,p])=>p.zone&&p.zone!=='arm'+side&&home(p.joint)==='arm'+side)
+  // A gun on a coupling does not count: it falls off when the arm goes.
+  const fixed=side=>gear.some(([,p])=>p.zone&&!hand?.guns[p.zone]&&p.zone!=='arm'+side&&home(p.joint)==='arm'+side)
   const zones={
     core:{hp:420,vital:true,armor:{front:.8,rear:1.3}},
     head:{hp:110,sheds:true,lost:{turn:.75}},
@@ -271,7 +286,7 @@ export function biped(spec){
   const root=Math.sqrt(legs),reach=Math.max(mean('shoulder',0)/S.shoulder[0],mean('ankle',0)/S.ankle[0])
   const {gait,trail,jump,walk=4.72,hover=.47,...chassis}=spec.chassis||{},glide=Math.min(1,hover/.47)
   return defineMech({
-    ...spec,joints,parts,mounts,zones,hit,finishes:{...spec.glow&&glowing(spec.glow),...spec.finishes},
+    ...spec,refit,joints,parts,mounts,zones,hit,finishes:{...spec.glow&&glowing(spec.glow),...spec.finishes},
     lamp:spec.lamp||{at:offset(frames.L.neck,[0,.284,1.1]),color:spec.glow||0xff0923,power:.065},
     build(f){for(const [id,draw] of Object.entries(art))draw(f.part(id))},
     chassis:{
