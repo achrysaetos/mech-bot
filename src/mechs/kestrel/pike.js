@@ -9,7 +9,7 @@ import {handle as grab, hinge, latch, boltline, placard, hazard, cable, stencil}
 
 // The bore lies at x = AXIS. RAM is how far the recoil cylinders sit above and below it, STROKE how far
 // the barrel slides back.
-const AXIS=-.62,BORE=.0775,RAM=.285,STROKE=.45
+const AXIS=-.62,BORE=.0775,RAM=.285,STROKE=.45,YOKE=2.83
 const box=(x0,x1,y0,y1,c)=>shape(x1-x0,y1-y0,c).map(([x,y])=>[x+(x0+x1)/2,y+(y0+y1)/2])
 // The outboard side as a drawing: x runs to the muzzle, y up, z out.
 const side=(f,x)=>f.face([-x,0,0],'x',-1)
@@ -191,6 +191,7 @@ function body(g,fit){
 }
 
 // Everything that recoils.
+// The bolt and the part of the barrel that runs in the housing.
 function barrel(g){
   const f=g.at([AXIS,0,0])
   // The bolt in the port, with its extractor and the cocking handle.
@@ -199,13 +200,17 @@ function barrel(g){
   f.disk('dark',[0,0,-.16],'z',.126,.04,.006,24)
   f.link('frame',[-.08,-.08,-.42],[-.08,-.03,-.1],.03);f.link('nickel',[-.08,-.08,-.42],[-.385,-.08,-.42],.026);f.disk('dark',[-.375,-.08,-.42],'x',.036,.05,.008,14)
   f.disk('frame',[0,0,.42],'z',.162,.44,.012,28);f.disk('nickel',[0,0,.27],'z',.168,.05,.01,28);f.disk('nickel',[0,0,.5],'z',.168,.05,.01,28)
-  // The barrel up to the brake. Its last stretch is a tube.
-  f.turn('dark',O,'z',[[.12,.3],[.155,.34],[.155,2.94],[.135,3.03],[.128,3.9],[.127,4.1]],28)
-  tube(f,'dark',[[.127,4.05],[.121,4.6],[.121,4.88]],BORE)
-  if(!f.lite)tube(f,'gap',[[BORE+.004,4.06],[BORE+.004,4.85]],BORE-.004,24)
+  f.turn('dark',O,'z',[[.12,.3],[.155,.34],[.155,2.94],[.12,2.95]],28)
   // Piston rods and the yoke that ties them to the barrel.
   for(const y of [-RAM,RAM]){f.link('chrome',[0,y,1.5],[0,y,2.81],.05,.004,20);f.disk('nickel',[0,y,2.92],'z',.06,.06,.01,6)}
   f.plate('graphite','z',[[-.11,-.37],[.11,-.37],[.2,-.14],[.2,.14],[.11,.37],[-.11,.37],[-.2,.14],[-.2,-.14]],2.77,2.89,.016)
+}
+// From the yoke to the brake. Its last stretch is a tube.
+function front(g){
+  const f=g.at([AXIS,0,0])
+  f.turn('dark',O,'z',[[.1,2.8],[.135,2.82],[.135,3.03],[.128,3.9],[.127,4.1]],28)
+  tube(f,'dark',[[.127,4.05],[.121,4.6],[.121,4.88]],BORE)
+  if(!f.lite)tube(f,'gap',[[BORE+.004,4.06],[BORE+.004,4.85]],BORE-.004,24)
   // Thermal sleeve in three lengths, held by rings. Every second facet is slotted, to let hot air out.
   const R=.168,W=2*R*Math.tan(PI/8)+.004,bay=.42
   for(let i=0;i<4;i++)f.disk('dark',[0,0,2.97+i*bay],'z',R+.024,.05,.01,8)
@@ -229,10 +234,11 @@ function barrel(g){
 export default {
   id:'pike',name:'Survey pike',good:'Hits what you point it at, at any range.',cost:'Slow between shots.',family:'big',shots:null,kick:12,hp:150,
   weapon:{kind:'shell',damage:43,cooldown:.85,speed:150,range:130,heat:9,spread:.004,shove:.13,kick:.35},
-  muzzle:[AXIS,0,5.5],tip:'barrel',
-  joints:{barrel:{at:[AXIS,0,0],move:{z:{recoil:-STROKE}}}},
+  muzzle:[AXIS,0,5.5],tip:'front',
+  joints:{barrel:{at:[AXIS,0,0],move:{z:{recoil:-STROKE}}},front:{parent:'barrel',at:[AXIS,0,YOKE]}},
   parts:{
     body:{draw:body,hit:[{box:[[AXIS,0,-.35],[.75,.95,2.3]]},{box:[[AXIS,0,1.5],[.56,.86,1.4]]}]},
-    barrel:{joint:'barrel',draw:barrel,hit:[{capsule:[[AXIS,0,2.4],[AXIS,0,5.2]],r:.2}]}
+    barrel:{joint:'barrel',draw:barrel},
+    front:{joint:'front',draw:front,hit:[{capsule:[[AXIS,0,2.4],[AXIS,0,5.2]],r:.2}]}
   }
 }

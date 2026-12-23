@@ -62,7 +62,7 @@ export function cradle(f,s){
   for(const z of [-.62])eye(f.at([0,.57,z]).face(O,'y'),.9)
   if(s>0)f.face([-.05,-.53,.5],'y',-1).grille(O,.5,.6,4,'mid',.05)
 }
-// Tube, breech and brake. This half also slides back when the gun fires.
+// Tube and breech. This half also slides back when the gun fires.
 export function tube(f){
   // Breech ring, sliding block and the spent case behind it.
   const B=box(.37,-.42,.4,.1)
@@ -79,7 +79,7 @@ export function tube(f){
   f.pad('frame',[0,-.9,-2.07],.62,.09,.15,.02,.01);f.pad('frame',[0,.39,-2.03],.74,.09,.12,.03,.01)
   // The tube tapers in steps from the sleeve to the brake.
   // Its rear third is ground steel, because that is what runs through the sleeve when the gun fires.
-  f.turn('frame',O,'z',[[.2,-1.3],[.33,-1.27],[.33,1.2],[.32,1.22],[.32,3.58],[.3,3.62],[.29,4.7],[.27,4.76],[.245,5.6],[.2,5.62]],40)
+  f.turn('frame',O,'z',[[.2,-1.3],[.33,-1.27],[.33,1.2],[.32,1.22],[.32,3.59],[.24,3.61]],40)
   f.turn('steel',O,'z',[[.3,1.0],[.329,1.02],[.329,3.5],[.3,3.52]],40)
   // Crosshead: it ties the rods of the three cylinders to the breech.
   for(const [x,y,r] of [[-.23,.71,.145],[.23,.71,.145],[0,-.69,.18]]){
@@ -87,6 +87,11 @@ export function tube(f){
     f.disk('nickel',[x,y,-1.84],'z',r*.62,.1,.014,6)
     f.hull('frame','y',(y>0?[[.38,x*.8,-1.7,.24,.2,.04],[.86,x,-1.7,.24,.2,.05]]:[[-.88,x,-1.7,.3,.2,.06],[-.38,x,-1.7,.4,.2,.05]]),.016)
   }
+}
+// The front half: extractor and brake.
+export const FRONT=3.56
+export function front(f){
+  f.turn('frame',O,'z',[[.2,3.5],[.3,3.52],[.3,3.62],[.29,4.7],[.27,4.76],[.245,5.6],[.2,5.62]],40)
   // Fume extractor: a fat painted drum with bolted ends. It stops short of the sleeve at full recoil.
   f.turn('light',O,'z',[[.31,3.7],[.4,3.78],[.43,3.87],[.43,4.4],[.4,4.49],[.29,4.57]],40)
   for(const z of [3.71,4.56]){f.disk('dark',[0,0,z],'z',.37,.1,.016,36);f.disk('bronze',[0,0,z],'z',.385,.035,.008,36)}

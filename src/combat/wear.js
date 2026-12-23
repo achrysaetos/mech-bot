@@ -137,7 +137,7 @@ export const wear=battle=>{
             w.jam.left=max(0,w.jam.left-dt);f.drive.cues['jam.'+w.id]=1-w.jam.left/w.jam.time
             if(!w.jam.left||w.disabled||!f.alive){w.jam=null;f.drive.cues['jam.'+w.id]=0;battle.emit('cleared',{who:f.id,weapon:w.id})}
           }
-          if(w.phase==='ready'&&w.clock&&w.spec.mounts.length){const {slow}=flaw(f,w.spec);if(slow>1)w.clock+=dt*(1-1/slow)}
+          if(w.phase==='ready'&&w.clock&&w.spec.mounts.length){const {slow}=flaw(f,w.spec);if(slow>1){const late=dt*(1-1/slow);w.clock+=late;if(w.at!==undefined)w.at+=late}}
         }
       }
     },

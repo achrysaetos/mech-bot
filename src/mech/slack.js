@@ -7,10 +7,11 @@ import {Spring} from './spring.js'
 import {quat} from './drive.js'
 
 const {clamp,damp,smoothstep}=MathUtils,{abs,exp,hypot}=Math,UP=new Vector3(0,1,0)
-const BENT=3.5            // how many times further a barrel is bent to the eye than for its shots
+const BENT=4              // how many times further a barrel is bent to the eye than for its shots
 const LIMP=side=>({['shoulder.'+side]:[.1,0,0],['elbow.'+side]:[.34,0,0]}) // how a dead arm hangs, in radians from the rest pose
 const TUCK=.46            // radians that the elbow is bent more, to carry the gun close to the body
-const LEAN=.075           // radians that the chest hangs over to the side of the dead arm
+const SAG={down:.3,tilt:-.2} // a dead shoulder sinks in its mount: metres, and radians that its plate tips outwards
+const LEAN=.1             // radians that the chest hangs over to the side of the dead arm
 const HEAVE={chest:.17,roll:.15,sink:.3} // what the body does to get a dead arm up: radians back, radians to the other side, metres down
 const FULL=.24            // radians that a gun has to come up for the whole of it
 const SHAKE=[.006,.017,.05],HZ=1.7 // radians that a dead elbow shakes at rest, on top of it while it holds a gun up, and right after a shot
@@ -55,12 +56,14 @@ export const slack=drive=>{
       arms.forEach(({side,s:out,joints:[shoulder,elbow],limp,aims,firm,heave,shake,shot},i)=>{
         const gone=seen[shoulder],weak=seen[elbow],hold=1-(firm?1:.8)*stand.eased
         if(gone>.001){
-          const hung=gone*free*hold*(aims?1-s.aiming:1),held=aims?gone*free*hold*s.aiming:0,h=heave.at
+          const given=gone*free*hold,hung=given*(aims?1-s.aiming:1),held=aims?given*s.aiming:0,h=heave.at
           // An arm without a gun to aim gives up what it holds with all that turns on it.
           rig.take(aims?[shoulder,elbow]:'arm'+side,hung)
           for(const [joint,[x,y,z]] of limp)rig.turn(joint,x*hung,y*hung,z*hung)
           if(aims){rig.turn(shoulder,TUCK*held);rig.turn(elbow,-TUCK*held)}
-          rig.turn('chest',-HEAVE.chest*h,0,out*(HEAVE.roll*h-LEAN*gone*free*hold));rig.turn('neck',HEAVE.chest*h*.7,0,out*LEAN*.8*gone*free*hold)
+          rig.turn('chest',-HEAVE.chest*h,0,out*(HEAVE.roll*h-LEAN*given));rig.turn('neck',HEAVE.chest*h*.7,0,out*LEAN*.8*given)
+          for(const joint of [shoulder,'pauldron.'+side])rig.move(joint,0,-SAG.down*given*size,0)
+          rig.turn('pauldron.'+side,0,0,out*SAG.tilt*given)
           rig.move('base',0,-HEAVE.sink*h*size,0)
           rig.kick(shoulder,shake.at*.5);rig.kick(elbow,shake.at)
         }

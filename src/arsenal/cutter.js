@@ -23,13 +23,14 @@ export default smith(numbers,{
     'ceramic/rubber':[0x5b3323,.02,.16],can:[0x4d534d,.35,.5],cage:[0x2b2d31,.25,.55],'tool/nickel':[0x968d80,.4,.48],'blued/frame':[0x3d4458,.8,.34],
     'copper/bronze':[0x9c6142,.85,.32],'core/ember':[0x2a2321,.75,.5],'lens/ember':[0x1d1613,.8,.1]
   },
-  muzzle:[X,0,LENS+.06],
+  muzzle:[X,0,LENS+.06],tip:'lens',
   vents:FLAPS.map(a=>around(.5,a,1.06)),
   joints:{
+    nose:{at:[X,0,PRONG.z-.15]},
     ...each(FLAPS,'flap',a=>({at:around(FLAP.r,a,FLAP.z),spin:{axis:out(a,-1),by:{flaps:.3}}})),
-    ...each(PRONGS,'prong',a=>({at:around(PRONG.r,a,PRONG.z),spin:{axis:out(a,1),by:{claws:SWING}}})),
-    rams:{at:[X,0,LEVER.z],move:{z:{claws:-PULL}}},
-    lens:{at:[X,0,LENS],move:{z:{claws:DEEP}}},
+    ...each(PRONGS,'prong',a=>({parent:'nose',at:around(PRONG.r,a,PRONG.z),spin:{axis:out(a,1),by:{claws:SWING}}})),
+    rams:{parent:'nose',at:[X,0,LEVER.z],move:{z:{claws:-PULL}}},
+    lens:{parent:'nose',at:[X,0,LENS],move:{z:{claws:DEEP}}},
     fan:{at:[X+.02,0,-1.6],spin:{axis:[0,0,1],by:{spun:26,burn:9}}},
     counter:{at:[-1.53,.545,BANK],move:{z:{used:LAMP}}}
   },

@@ -3,7 +3,7 @@ import {biped} from '../../mech/biped.js'
 import {offset, both} from '../../mech/blueprint.js'
 import {LIFT} from './core.js'
 import {kestrel} from './armour.js'
-import {pod, boom, tubes} from './shoulderguns.js'
+import {pod, boom, tubes, front, FRONT} from './shoulderguns.js'
 import {core, louvre, thruster, JETS, LOUVRE, PITCH, SEAT} from './dorsal.js'
 import {ankle, sleeves, rods} from './legs.js'
 import {palm, fingers, tips, thumb, KNUCKLE, MIDDLE} from './hands.js'
@@ -108,11 +108,13 @@ export default biped({
     pods:{parent:'chest',at:lifted([2.011,10.484,-2.283]),move:slide(turned([0,0,1],POD),-.09,'recoil.rack')},
     chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
     guns:{at:guns,parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}},
-    tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')}
+    tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')},
+    'tubes.front':{parent:'tubes',at:offset(guns,turned([0,0,FRONT],GUNS))}
   },
   parts:{
     guns:{joint:'guns',turn:GUNS,zone:'guns',draw:boom,hit:[{box:[[0,0,.1],[1.4,1.5,2.9]]},{box:[[0,0,2.9],[.6,1.2,2.9]]}]},
-    tubes:{joint:'tubes',turn:GUNS,zone:'guns',draw:tubes},
+    tubes:{joint:'tubes',at:guns,turn:GUNS,zone:'guns',draw:tubes},
+    'tubes.front':{joint:'tubes.front',at:guns,turn:GUNS,zone:'guns',draw:front},
     ...Object.fromEntries(['rackA','rackB'].map((name,i)=>[name,{joint:'pods',at:lifted([1.498+1.026*i,10.484,-2.283]),turn:POD,zone:'rack',draw:f=>pod(f,i),hit:[{box:[[0,0,0],[1,1.6,2.6]]}]}])),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{joint:'louvre'+i,draw:f=>louvre(f,i)}])),
     ...both((side,s)=>({
@@ -134,8 +136,8 @@ export default biped({
   },
 
   mounts:{
-    gunHigh:{part:'tubes',at:[0,.317,4.33]},
-    gunLow:{part:'tubes',at:[0,-.317,4.33]},
+    gunHigh:{part:'tubes.front',at:[0,.317,4.33]},
+    gunLow:{part:'tubes.front',at:[0,-.317,4.33]},
     rackA:{part:'rackA',at:[0,.1,1.25]},
     rackB:{part:'rackB',at:[0,.1,1.25]}
   },

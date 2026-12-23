@@ -5,7 +5,7 @@ import {tailor, bone} from '../../mech/tailor.js'
 import {head} from './head.js'
 import {chest, waist} from './torso.js'
 import {back, vane, FOLDS} from './back.js'
-import {plateL, plateR, upperarm, forearm, hand, wristguns} from './arms.js'
+import {plateL, plateR, upperarm, forearm, hand, wristguns, front, FRONT} from './arms.js'
 import {gunarm, fist, pocket, SEAT, FACE, FIST} from './gunarm.js'
 import {thigh, knee, shin, spade, foot, toes, lock, HINGE} from './legs.js'
 import rail from './rifle.js'
@@ -25,6 +25,7 @@ const POCKET=[-3.82,9.85,-.6],LOCK=[-1.42,frame.knee[1]-.9,frame.knee[2]+.87]
 
 // The upper arm is drawn along its bone, like the other limbs.
 const along=(side,draw)=>{const {at,turn}=bone(frame.shoulder,frame.elbow[side],{down:true});return (f,...more)=>draw(f.at(at,turn),...more)}
+const WRIST=bone(frame.elbow.L,frame.wrist.L,{down:true})
 
 export default biped({
   id:'longreach',name:'Longreach 44',mark:'44',blurb:'Tall sniper with a thirteen metre rail rifle and a cloak of radiator vanes that opens as it charges.',height:12.38,
@@ -43,6 +44,7 @@ export default biped({
     // The left forearm lies along the raised knee, and the head leans to the sight.
     'elbow.L':{turn:{x:{port:-.85}}},neck:{turn:{x:{port:.07},y:{port:-.06},z:{port:.13}}},
     pocket:{parent:'pauldron.R',at:POCKET,turn:{x:{pocket:-1.7}}},
+    'wristguns.front':{parent:'elbow.L',at:place(frameOf(WRIST),FRONT)},
     lock:{parent:'kneecap.R',at:LOCK,move:{y:{lock:-.09},z:{lock:.075}}},
     ...both((side,s)=>{
       const shin=frameOf(bone(frame.ankle,frame.knee,{s})),[x,y,z]=direct(shin,[0,-1,0]).map(n=>n*RUN)
@@ -58,14 +60,15 @@ export default biped({
     ...both((side,s)=>({['spade.'+side]:{joint:'spade.'+side,...bone(frame.ankle,frame.knee,{s}),draw:spade}})),
     ...both((side,s)=>({['toes.'+side]:{joint:'toe.'+side,at:[s*frame.ankle[0],0,frame.ankle[2]],turn:[0,TOE,0],mirror:s<0,draw:toes,hit:[{box:[[0,.3,1.4],[1,.6,1.8]]}]}})),
     ...Object.fromEntries(FOLDS.map(({turn},i)=>['vane'+i,{joint:'vane'+i,turn,draw:f=>vane(f,i)}])),
-    wristguns:{joint:'elbow.L',...bone(frame.elbow.L,frame.wrist.L,{down:true}),draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]}
+    wristguns:{joint:'elbow.L',...WRIST,draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]},
+    'wristguns.front':{joint:'wristguns.front',...WRIST,draw:front}
   },
   handling,
   arms:{L:aim('wrist',{kick:.03})},
   // A gun locks on outside the right forearm, which lies along the line of fire. Its feed comes from the elbow.
   coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
   gun:{...rail,slot:'primary',aim:{yaw:[-.15,.65],pitch:[-1.7,1]}},
-  mounts:{wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
+  mounts:{wrist:{part:'wristguns.front',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   manner,
   signals:kneeling,
   heats:{'rail:barrel':'rails',...Object.fromEntries(FOLDS.map((_,i)=>['vane'+i,'radiators']))},

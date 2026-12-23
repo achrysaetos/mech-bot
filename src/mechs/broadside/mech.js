@@ -8,7 +8,7 @@ import {head} from './head.js'
 import {chest, back, waist, skirt} from './torso.js'
 import {pauldron, forearm, hand} from './arms.js'
 import {thigh, knee, shin, foot, PINS} from './legs.js'
-import {cannon, barrels, reel, pod, cradle, tubes, PIVOT, MUZZLE, DRUM as WHEEL} from './guns.js'
+import {cannon, barrels, reel, pod, cradle, tubes, PIVOT, MUZZLE, WAIST, DRUM as WHEEL} from './guns.js'
 import {pointing} from '../../arsenal/carry.js'
 import {drum, reel as spool, belt, route, DRUM, FEED} from './belt.js'
 import {SEAT} from './arms.js'
@@ -60,7 +60,7 @@ export default biped({
   signals:{fed:s=>s['spun.rotaryR']??0},
   chains:{belt:belt(route({at:frame.shoulder,turn:[0,0,-.14]},down))},
   joints:{
-    'spindle.L':{part:'cannon.L',at:GUN,spin:{axis:[0,1,0],by:{'spun.rotaryL':30}}},
+    'spindle.L':{part:'cannon.L',at:offset(GUN,[0,-WAIST,0]),spin:{axis:[0,1,0],by:{'spun.rotaryL':30}}},
     // The drums turn as fast as the rounds leave them.
     'reel.L':{part:'cannon.L',at:offset(GUN,WHEEL),spin:{axis:[1,0,0],by:{'spun.rotaryL':FEED/.7}}},
     spool:{part:'drum',at:O,spin:{axis:[0,0,-1],by:{fed:FEED/.93}}},...both((side,s)=>({
