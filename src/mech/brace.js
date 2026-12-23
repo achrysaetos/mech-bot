@@ -80,15 +80,15 @@ export class Brace{
     }else if(this.phase==='set')this.level=Math.min(this.level,most)
     if(this.phase==='up'&&!(this.want&&rooted))return input
     if(dash)return this.phase==='out'?{...input,boost:false}:input
-    // It slows down as soon as it wants to lock its feet.
+    // It slows down as soon as it wants to lock its feet. Once they step into place it cannot turn either,
+    // or the place would move away from them.
     const share=name=>rooted?0:mix(1,spec[name],this.eased),pace=share('speed')
-    return {...input,boost:false,jump:false,forward:(input.forward||0)*pace,side:(input.side||0)*pace,steer:(input.steer||0)*(rooted&&!this.level?1:mix(1,spec.turn,this.eased))}
+    return {...input,boost:false,jump:false,forward:(input.forward||0)*pace,side:(input.side||0)*pace,steer:(input.steer||0)*(rooted?this.level?spec.turn:1:share('turn'))}
   }
-  // A shot of `impulse` kN·s pushes the body along dir, a unit vector in its own frame. Returns the share of its limit.
+  // A shot of `impulse` kN·s pushes the body along dir, a unit vector in its own frame.
   recoil(impulse,dir){
-    const share=impulse/this.limit,{kick}=this,push=1.9*this.beat*Math.min(share,1.6)
+    const {kick}=this,push=1.9*this.beat*Math.min(impulse/this.limit,1.6)
     kick.vx+=dir.x*push;kick.vz+=dir.z*push
-    return share
   }
   // The body swings back like a mast on a spring. Under steady fire it stays leaning.
   rock(dt){
@@ -105,9 +105,10 @@ export class Brace{
 //   thrust, boostThrust  the most its speed can change on foot and on thrusters, m/s²
 //   brake                the most it can shed when it comes off its thrusters, m/s²
 //   turn, grip           how fast it turns, rad/s, and how eagerly
+//   heave, sway          how quickly it settles after a landing or a step, and leans into a start or a stop
 export function heft(mass){
   const m=cube(mass)
   return {accel:4.5/mass,thrust:7.5/mass,boostAccel:4.2/mass,boostThrust:26/mass,brake:19/mass,
-    grip:5/mass,turn:1.2/m**1.5,gravity:11,jump:{speed:8.2,windup:.26*m}}
+    grip:5/mass,turn:1.2/m**1.5,gravity:11,jump:{speed:8.2,windup:.26*m},heave:7/m,sway:6/m}
 }
 export const cube=mass=>Math.cbrt(mass)

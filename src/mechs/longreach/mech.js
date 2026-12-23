@@ -8,7 +8,7 @@ import {plateL, plateR, forearm, hand, wristguns} from './arms.js'
 import {gunarm, fist, pocket, SEAT, FACE, FIST} from './gunarm.js'
 import {thigh, knee, shin, foot, toes, lock} from './legs.js'
 import rail from './rifle.js'
-import {kneeling, HEEL} from './kneel.js'
+import {kneeling, HEEL, FEET} from './kneel.js'
 import {PAINT} from './paint.js'
 
 // The joints, in metres. The armour is drawn to these, not in the standard size.
@@ -32,7 +32,7 @@ export default biped({
   joints:{
     // The arm that brings the butt of the rifle up to the shoulder, level with the line of fire.
     'shoulder.R':{turn:{x:{rise:-1.41,jolt:-.09},y:{rise:.244},z:{rise:-.006}}},'elbow.R':{turn:{x:{rise:1.297},y:{rise:-1.193},z:{rise:-1.201}}},
-    base:{move:{y:{ready:-.22,sink:-2.77}}},
+    base:{turn:{x:{tiltX:1},z:{tiltZ:1}},move:{x:{stillX:1},y:{ready:-.22,sink:-2.755,still:1},z:{stillZ:1}}},
     // The left forearm lies along the raised knee, and the head leans to the sight.
     'elbow.L':{turn:{x:{rise:-.85}}},neck:{turn:{x:{rise:.07},y:{rise:-.06},z:{rise:.13}}},chest:{turn:{x:{jolt:-.07}}},waist:{turn:{x:{jolt:-.04}}},
     pocket:{parent:'pauldron.R',at:POCKET,turn:{x:{pocket:-1.7}}},
@@ -50,15 +50,17 @@ export default biped({
   },
   arms:{L:aim('wrist',{kick:.03})},
   // A gun locks on outside the right forearm, which lies along the line of fire. Its feed comes from the elbow.
-  coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.2,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
+  coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
   gun:{...rail,slot:'primary',aim:{yaw:[-.15,.65]}},
   mounts:{wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   signals:kneeling,
   heats:{'rail:barrel':'rails',...Object.fromEntries(FOLDS.map((_,i)=>['vane'+i,'radiators']))},
+  // The knee that it kneels on, and the shin behind it, carry the ground they were pressed into.
+  weather:{grime:1.15,parts:{lock:{dust:2,chips:2},'kneecap.R':{dust:1.8},'shin.R':{dust:1.7}}},
   chassis:{walk:5.3,boost:21,mass:.85,
-    trail:{L:{x:{lead:.25},y:{leadLift:.5},z:{lead:2.6}},R:{x:{rear:-.1},y:{rear:.29,rearLift:.2},z:{rear:-2.9},tilt:{rear:HEEL}}}},
+    trail:{R:{y:{tip:1},tilt:{rear:HEEL}}}},
   // It kneels to fire the charged shot and cannot move until it stands. Without the lock or the leg the knee holds little.
-  brace:{name:'Kneel',kind:'kneel',in:.9,out:1,speed:0,turn:0,limit:1.7,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
+  brace:{name:'Kneel',kind:'kneel',in:.9,out:1,speed:0,turn:0,feet:FEET,limit:1.7,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
   // Smoke behind the left hip, the interceptor behind the left shoulder plate, bricks in a row across the chest.
   support:{
     carry:['smoke','bricks'],

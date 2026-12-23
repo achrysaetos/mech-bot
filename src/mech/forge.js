@@ -13,13 +13,15 @@ const orient=(m,a)=>{
 }
 const radial=(r,n)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*2*PI/n),r*Math.sin(i*2*PI/n)])
 const detail=r=>r<.035?10:r<.08?16:r<.16?24:36
+// Bolts are drawn at about half the size that is asked for, or a 13 m machine looks like a toy.
+const FASTENER=.55,FASTENERS=['seat','fastener']
 // What the lighter versions leave out. `speck` is the size in metres below which a piece is dropped,
 // `corner` the length of a cut corner that becomes a sharp one, `bevel` the narrowest edge facet that is
 // kept, and `round` the number of sides by radius. Bevels are what catches the light, so the fight
 // version keeps them. The crowd version, for more than four mechs, has none.
 const LEVELS={
-  fight:{speck:.09,corner:.03,bevel:.007,bolt:.024,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?12:r<.4?18:r<.7?24:28},
-  crowd:{speck:.15,corner:.075,bevel:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
+  fight:{speck:.09,corner:.03,bevel:.007,bolt:.024,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?10:r<.4?14:r<.7?20:26},
+  crowd:{speck:.2,corner:.075,bevel:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
 }
 // Edge facets up to this wide, in metres, are shaded as a rounded edge between two flat faces.
 const EDGE=.075
@@ -68,6 +70,7 @@ export class Forge{
   get parts(){return this.kit.parts}
   // True while a lighter version is built: 'fight' or 'crowd'. Skip what nobody can see from 10 m.
   get lite(){return !!this.kit.lite}
+  get crowd(){return this.kit.lite==='crowd'}
   get level(){return LEVELS[this.kit.lite===true?'fight':this.kit.lite]}
   // Open a part of the blueprint. Its frame, and so its place on the skeleton, comes from there.
   part(name){
@@ -115,7 +118,7 @@ export class Forge{
     if(this.paint)mat=this.paint(mat)
     if(!finishes[mat])throw Error(this.unit+' uses unknown finish '+mat)
     if(this.hidden)return this
-    if(this.lite&&!finishes[mat][4]){
+    if(this.lite&&!finishes[mat][4]&&!FASTENERS.includes(tag)){
       const grow=this.grow
       let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
       for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
@@ -125,7 +128,7 @@ export class Forge{
     const pt=new Vector3(),world=this.world
     m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(world).toArray())
     if(world.determinant()<0)m.faces.forEach(f=>f.reverse())
-    this.parts.push({mat,m,unit:this.unit,layer:this.layer,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
+    this.parts.push({mat,m,tag,unit:this.unit,layer:this.layer,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
     return this
   }
   // Profiles in z: x/y, in y: x/z, in x: z/y. Stations can shift and change section.
@@ -224,16 +227,18 @@ export class Forge{
   bolt(x,y,z,r=.026,mat='nickel'){
     const f=this.round([x,y,z])
     if(this.lite&&r*f.grow<this.level.bolt)return
-    f.disk('gap',[x,y,z],'z',r*1.34,r*.39,r*.12,12,'seat')
+    // The seat still reaches as deep as the full size would, so it meets plates that lie a little lower.
+    const deep=r*.195;r*=FASTENER
+    if(!this.lite)f.disk('gap',[x,y,z+(r*.195-deep)/2],'z',r*1.34,r*.195+deep,r*.12,this.lite?8:12,'seat')
     f.disk(mat,[x,y,z+r*.22],'z',r,r*.47,r*.09,6,'fastener')
     if(r>.033)f.disk('dark',[x,y,z+r*.455],'z',r*.49,r*.13,r*.022,6,'socket')
   }
   hub(p,r,mat='mid',count=6){
     const f=this.round(p).at(p,O,[r,r,r])
     if(this.lite){
-      f.disk(mat,[0,0,-.075],'z',.98,.44)
-      f.disk('bronze',[0,0,.1],'z',.66,.12)
-      f.disk('frame',[0,0,.14],'z',.52,.16)
+      f.disk(mat,[0,0,-.075],'z',.98,.44,undefined,20)
+      f.turn('bronze',[0,0,.1],'z',[[.66,-.02],[.66,.06]],16)
+      f.turn('frame',[0,0,.14],'z',[[.52,-.02],[.52,.08]],12)
       return
     }
     f.disk('dark',[0,0,-.12],'z',1,.35,.048,40)
@@ -249,7 +254,7 @@ export class Forge{
     const f=this.at(p), poly=shape(w,h,Math.min(w,h)*.145), gap=Math.min(w,h)*.085
     if(this.lite)rows=Math.min(rows,Math.max(2,Math.round(h*this.grow/.17)))
     f.plate('gap','z',insetPoly(poly,gap*.36),-depth,.002,.004,'duct')
-    f.border(mat,poly,-.024,depth*.72,gap,.006)
+    if(!this.crowd)f.border(mat,poly,-.024,depth*.72,gap,.006)
     const pitch=(h-gap*2.8)/rows
     for(let i=0;i<rows;i++)f.at([0,(i-(rows-1)/2)*pitch,depth*.29],[-.34,0,0]).pad('frame',O,w-2.45*gap,pitch*.56,depth*.62,pitch*.13,.004)
   }

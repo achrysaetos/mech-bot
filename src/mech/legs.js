@@ -73,7 +73,8 @@ export class Legs{
       const moving=drive.vel.length()+Math.abs(drive.angular)*gait.stance>.31
       const worst=Math.max(...errors)
       if(moving||worst>gait.slack){
-        const id=moving?this.next:errors.lastIndexOf(worst)
+        const first=this.legs.findIndex((l,i)=>stand.foot(l.id)?.first&&errors[i]>gait.slack)
+        const id=first>=0?first:moving?this.next:errors.lastIndexOf(worst)
         // After each step both feet stay down while the weight comes over.
         const brisk=this.hurry()
         const duration=moving?gait.time*brisk:stand.stepping||gait.settle*(1+.3*worst),rest=moving?gait.rest*brisk:0

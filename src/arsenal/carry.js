@@ -9,7 +9,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail chambers joints parts slot aim jolt'.split(' ')
+const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail tip chambers joints parts slot aim jolt'.split(' ')
 export const armOf=gun=>gun.jolt??Math.min(.24,.03+.03*Math.sqrt(gun.kick||0))
 
 // The joints and parts of one gun, named after it, in the format of a biped blueprint.
@@ -52,7 +52,7 @@ export function equip(spec){
     const {joints,parts}=mounted(g,coupling,lamps),mounts=mountsOf(g)
     Object.assign(out.joints,joints);Object.assign(out.parts,parts)
     for(const [name,row] of Object.entries({...palette,...g.finishes}))out.finishes[g.id+'/'+name]=row
-    muzzles(g).forEach((p,i)=>out.mounts[mounts[i]]={part:g.id,at:p})
+    muzzles(g).forEach((p,i)=>out.mounts[mounts[i]]={part:g.tip?g.id+':'+g.tip:g.id,at:p})
     out.weapons[g.id]={...g.weapon,name:g.name,slot,family:g.family,impulse:g.kick,mass:g.mass??4,mount:mounts}
     out.zones[g.id]={hp:g.hp,sheds:true}
   }

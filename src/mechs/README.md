@@ -53,6 +53,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `support` | Where the smoke canisters, the interceptor, the reactive bricks and the heat vents sit. See [below](#support-systems) |
 | `zones`, `hit` | Changes to health and to the volumes that shots strike |
 | `glow` | One colour for eyes, lenses and lights |
+| `weather` | How worn the paint is. Without it a mech gets the usual amount. `{chips:1,dust:1,soot:1,grime:1}` run from 0 to 3, `reach` is how high the dust climbs in metres, `primer`, `steel` and `earth` are colours, and `parts:{shield:{chips:2}}` multiplies chips, dust or soot for single parts. [worn.js](../mech/worn.js) finds the edges, muzzles and corners by itself |
 | `finishes` | Paint. `{armor:[0x7f786f,.36,.487]}` is sRGB colour, metalness, roughness, and optionally emissive colour and strength. `light`, `armor` and `mid` are the three armour tones of [palette.js](../mech/palette.js), and `ivory` and `amber` are its markings. You can add your own names |
 | `chassis` | Speed, weight, turning and jump |
 | `jets` | Thruster flames that appear while boosting or climbing |
@@ -272,6 +273,7 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `turn`, `grip` | 1.2, 5 | Turn rate in rad/s, and how fast turning responds |
 | `accel`, `boostAccel` | 4.5, 4.2 | How eagerly it goes for the speed asked for |
 | `thrust`, `boostThrust`, `brake` | 7.5, 26, 19 | The most its speed can change in m/s²: on foot, on thrusters, and as it comes off them |
+| `heave`, `sway` | 7, 6 | How quickly the body settles after a landing or a step, and leans into a start or a stop |
 | `jump`, `gravity` | `{speed:8.2,windup:.26}`, 11 | `jump:null` for a mech that stays down |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
 | `gait` | scaled to the legs and the mass | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
@@ -291,7 +293,7 @@ brace:{
   speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet
   limit:2.2,                             // times the kick it takes standing
   feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
-                                         // A foot can also have heel, radians it is raised, and knee, radians the knee turns out
+                                         // A foot can also have heel, radians it is raised, knee, radians the knee turns out, and first:true to go first
   bite:[.18,.5],                         // spades: seconds down and up, once the feet are there. Mounts `bite.L` and `bite.R` mark the tips
   gives:{cooldown:.55,spread:.6},        // factors on any gun it holds: cooldown, spread, windup, heat, swap
   carried:{spadeL:{limit:.5,off:.5}},    // what losing a zone does to in, out and limit. `off` adds up, and at 1 there is no stance
@@ -330,7 +332,7 @@ The line-up is bipedal war machines in the spirit of Pacific Rim, not vehicles o
 Run `npm run check -- <id>` before you open a pull request. It must pass. It checks:
 
 - closed, clean meshes, no coincident faces and no floating parts, the same audits Kestrel passes
-- no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting and jumping
+- no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting, jumping and the stance
 - `height`, and hit volumes that cover at least 80% of the silhouette and are at most 30% empty
 - mounts that sit on the geometry with a clear line of fire, and weapons that each hit a Kestrel that stands still
 - the triangle budgets: 450,000 at full detail and 48,000 in the fight version, whose silhouette must match the full one

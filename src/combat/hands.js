@@ -21,18 +21,21 @@ const TOSS=.7           // seconds between the last shot and throwing the gun aw
 const {clamp,smoothstep}=MathUtils,vector=(...v)=>new Vector3(...v)
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 
-// Where the coupling of a mech is while it holds its arm out level, from the point where it stands.
+// Where the coupling of a mech is while it holds its arm out level, from the point where it stands: upright, and in its own stance.
 const stances=new WeakMap()
 function stance(mech){
   if(stances.has(mech))return stances.get(mech)
-  const {hand}=mech,mount=hand.mounts[hand.home],drive=new Drive(mech),at=vector()
-  Object.assign(drive.cues,{swap:1,'swap.reach':1,'swap.open':1,bare:1})
-  for(let i=0;i<120;i++){
-    drive.locate(hand.joint,hand.at,at)
-    drive.point[mount]=[at.x,at.y,at.z+80]
-    drive.servo(null,TIMESTEP);drive.pose()
-  }
-  const found=drive.locate(hand.joint,hand.at,at).clone()
+  const {hand}=mech,mount=hand.mounts[hand.home]
+  const found=[false,mech.brace?.start==='hold'].map(brace=>{
+    const drive=new Drive(mech),at=vector()
+    Object.assign(drive.cues,{swap:1,'swap.reach':1,'swap.open':1,bare:1})
+    for(let i=0;i<240;i++){
+      drive.locate(hand.joint,hand.at,at)
+      drive.point[mount]=[at.x,at.y,at.z+80]
+      drive.step({brace});drive.pose()
+    }
+    return drive.locate(hand.joint,hand.at,at).clone()
+  })
   stances.set(mech,found)
   return found
 }
@@ -84,14 +87,13 @@ export const hands=battle=>{
     f.swap={phase:'drop',pace:pace(f),left:0,time:0,gun:rack.gun.id,rack:rack.id,yaw:rack.pose?Math.atan2(rack.pose.dir[0],rack.pose.dir[2]):yaw+turn,late:0,far:pos.distanceTo(vector(rack.at[0],pos.y,rack.at[1])),dock:null}
     f.swap.left=f.swap.time=SWAP.drop*f.swap.pace
     rack.taker=f.id;f.hand.done=true
-    f.askBrace?.((SWAP.drop+SWAP.reach+SWAP.lock)*f.swap.pace)
     aim(f);say(f,'drop',{from:f.hand.gun?.id??null})
   }
   const rackOf=f=>battle.racks.find(r=>r.id===f.swap.rack)
   // Where the new gun is held out, and with it where the arm points.
   const aim=f=>{
     const {swap,drive}=f,{pose}=rackOf(f)??{},dir=turned(vector(0,0,1),swap.yaw)
-    const at=pose?vector(...pose.at):turned(stance(f.mech).clone(),swap.yaw).add(drive.pos)
+    const at=pose?vector(...pose.at):turned(stance(f.mech)[0].clone().lerp(stance(f.mech)[1],drive.stand.eased),swap.yaw).add(drive.pos)
     swap.dock={at:at.toArray(),dir:pose?.dir??dir.toArray(),up:[0,1,0]}
     drive.point[f.mech.hand.mounts[f.mech.hand.home]]=at.addScaledVector(dir,80).toArray()
   }
@@ -108,6 +110,8 @@ export const hands=battle=>{
       const far=rack&&Math.hypot(rack.at[0]-pos.x,rack.at[1]-pos.z)
       if(!rack?.gun||rack.phase!=='ready'||f.stun>0||f.zones[arm(f)].lost||far>Math.max(s.far,REACH)+SLIP){cut(f);return}
       aim(f)
+      // A mech that has dug in cannot turn, so it faces the right way first.
+      if(Math.abs(wrap(s.yaw-yaw))<.12)f.askBrace?.(.1)
     }
     s.left=Math.max(0,s.left-dt)
     if(s.left>1e-6)return
