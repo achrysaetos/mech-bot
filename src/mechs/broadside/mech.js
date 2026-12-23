@@ -82,6 +82,12 @@ export default biped({
       ['jet.'+side]:{joint:'chest',at:[s*1.44,7.42,-1.92],turn:[Math.PI-.75,0,0],mirror:s<0,draw:thruster}
     }))
   },
+  // Its own name on the breast like a ship's, its emblem on the big gun, and what the crew has to fear.
+  marks:{emblem:null,seed:5,place:[
+    {mark:'emblem-broadside',part:'cannon.L',at:[5.72,7.09,-.4],facing:[1,0,0],size:.8},
+    {mark:'broadside',part:'chest',at:[.95,9.14,1.76],facing:[0,.5,1],size:.72},
+    {mark:'danger-ammo',part:'drum',at:[0,7.8,-3.62],facing:[0,0,-1],size:.38}
+  ]},
   handling,
   arms:{L:aim('gunL',{kick:.02})},
   mounts:{
@@ -100,8 +106,8 @@ export default biped({
   brace:{name:'Lean in',kind:'lean',start:'fire',in:1,out:1,speed:.45,turn:.45,stop:.35,limit:1.8,gives:{cooldown:.6},carried:{belt:{off:.6,limit:.5}}},
   support:{
     carry:['bricks','interceptor'],
-    smoke:{joint:'waist',at:[-1.95,5.72,-1.8],turn:[0,-Math.PI/2,0],mirror:true,side:true},
-    interceptor:{joint:'waist',at:[1.95,5.72,-1.8],side:true},
+    smoke:{joint:'waist',at:[-1.74,5.72,-1.76],turn:[0,-Math.PI/2,0],mirror:true,side:Math.PI,scale:.85},
+    interceptor:{joint:'waist',at:[1.74,5.72,-1.76],side:Math.PI/2,scale:.85},
     bricks:[-1,1].flatMap(k=>[[.98,8.6,1.96,.08],[1.98,8.72,1.57,.4]].map(([x,y,z,out])=>({joint:'chest',at:[k*x,y,z],turn:[-.16,k*out,0]}))),
     vents:[-1,1].map(k=>({joint:'chest',at:[k*1.5,8.45,-2.36],turn:[0,Math.PI,0]}))
   },

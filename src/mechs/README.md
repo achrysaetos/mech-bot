@@ -209,7 +209,7 @@ support:{
 
 You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
 
-Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip.
+Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip. A number in place of `true` turns the arms round the box by that angle: `side:Math.PI/2` reaches forward.
 
 | Field | Size (x, y, z) | Origin and axes |
 | --- | --- | --- |

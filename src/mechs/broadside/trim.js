@@ -25,8 +25,8 @@ export function thruster(f){
 // What tells the eye how big it is. Every one of these is made for a person 1.8 m tall.
 export function rungs(f,n,w=.42,step=.3){
   for(let i=0;i<n;i++){
-    const q=f.at([0,i*step,0]);q.link('nickel',[-w/2,0,.13],[w/2,0,.13],.018)
-    if(!f.lite)for(const k of [-1,1])q.link('nickel',[k*w/2,0,-.03],[k*w/2,0,.14],.018)
+    const q=f.at([0,i*step,0]);q.link('nickel',[-w/2,0,.08],[w/2,0,.08],.018)
+    if(!f.lite)for(const k of [-1,1])q.link('nickel',[k*w/2,0,-.03],[k*w/2,0,.09],.018)
   }
 }
 export function rail(f,points,h=.2){
