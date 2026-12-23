@@ -1,10 +1,12 @@
 // The garage in the real page: from the loading sign through title, walk, fitting and launch to the arena, the
 // result, the prize and back. Once with the keyboard only, once with the mouse only, once with touch only.
+// node tools/garage-ui.mjs [keyboard] [mouse] [touch] [calm]: only these, or all without a name.
 import {launch, pageURL} from './browser.mjs'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 mkdirSync('checks/garage',{recursive:true})
 const browser=await launch(),errors=[],requests=[]
+const parts=process.argv.slice(2),part=name=>!parts.length||parts.includes(name)
 const DESK={viewport:{width:1280,height:720}},HAND={viewport:{width:393,height:852},hasTouch:true,isMobile:true},PHONES=[[393,852],[852,393],[360,640]]
 
 async function visit(options){
@@ -32,7 +34,7 @@ async function visit(options){
       await page.evaluate(([won,gun])=>{
         const {match}=arena,out=match.battle.fighters[won?1-match.player:match.player]
         while(match.phase==='ready')arena.advance(1/30)
-        if(gun)Object.defineProperty(match,'prize',{value:{mech:out.mech.id,weapon:gun},configurable:true})
+        if(gun)Object.defineProperty(match,'prize',{get:()=>({mech:out.mech.id,weapon:gun}),set(){}})
         match.finish(out,'test',Infinity)
         while(match.phase!=='over'||match.clock<5)arena.advance(1/30)
         arena.paint()
@@ -71,8 +73,9 @@ const enterAt=page=>page.evaluate(()=>{
 })
 
 try{
-  // ---- keyboard ----
-  let go=await visit(DESK),{page}=go
+  let go,page
+  if(part('keyboard')){
+  go=await visit(DESK);({page}=go)
   await go.open()
   await page.waitForFunction(()=>window.garage?.state,null,{timeout:120000})
   const early=await page.evaluate(()=>{dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}));return [garage.state().built,garage.state().phase,document.querySelector('.gm-title').innerText]})
@@ -109,7 +112,8 @@ try{
   await go.still();assert.equal((await go.state()).mech,'longreach');assert.equal(await page.textContent('.gm-fit .name'),'Longreach 44')
   console.log('Keyboard: title, walk and fitting OK')
   await page.keyboard.press('Enter');await go.phase('launch');await go.run(6)
-  assert.deepEqual(await go.arena(),[{id:'longreach',support:['bricks','interceptor'],call:'cutter',player:true},{id:'broadside',rival:'kessel',support:['bricks','interceptor'],call:'breach',player:false}])
+  const [me,foe]=await go.arena();delete foe.support      // the test without a browser knows what each mech may carry
+  assert.deepEqual([me,foe],[{id:'longreach',support:['bricks','interceptor'],call:'cutter',player:true},{id:'broadside',rival:'kessel',call:'breach',player:false}])
   assert.equal((await go.text()).trim(),'')
   await go.finish(true,'autocannon')
   assert.match(await go.text(),/You won[^]*Kessel is down[^]*1 won, 0 lost[^]*You keep the[^]*Autocannon/i)
@@ -125,8 +129,7 @@ try{
   await go.run(.1);await page.evaluate(()=>garage.pose('fit'));await go.still()
   assert.ok(await page.$('.gm-fit .opt[aria-label="Autocannon"]'));assert.ok(await page.$('.gm-fit .opt[aria-label="Kessel, Broadside 12, beaten"]'))
   await go.context.close();console.log('Keyboard: arena, result, prize and reload OK')
-
-  // ---- mouse ----
+  }if(part('mouse')){
   go=await visit(DESK);({page}=go);await go.open();await go.built();await go.still()
   await page.mouse.click(640,200);await go.phase('walk')
   await page.evaluate(()=>{Object.assign(garage.me,{at:[-2.5,-2],yaw:-1.72,pitch:.42})});await go.run(3);await go.still()
@@ -140,12 +143,11 @@ try{
   await go.finish(false);assert.match(await go.text(),/You lost/i);await go.snap('lost')
   await page.evaluate(()=>window.fought=arena.match);await page.click('.gm-result .go.second')
   await page.waitForFunction(()=>arena.match!==window.fought,null,{timeout:240000});assert.equal((await go.arena())[0].call,'siege')
-  assert.ok(await page.isVisible('#arenaPad'),'the controls stay hidden after a rematch')
+  assert.ok(await page.isVisible('.dk-guns'),'the gauges stay hidden after a rematch')
   await go.finish(false);await page.click('.gm-result .go:not(.second)');await go.home();await go.phase('fit')
   assert.deepEqual((await go.state()).record,{won:0,lost:2})
   await go.context.close();console.log('Mouse OK')
-
-  // ---- touch ----
+  }if(part('touch')){
   go=await visit(HAND);({page}=go);await go.open();await go.built();await go.still()
   assert.match(await go.text(),/Tap to enter/);await go.within('title')
   await page.touchscreen.tap(200,200);await go.phase('walk')
@@ -175,13 +177,13 @@ try{
   for(const [width,height] of PHONES){await page.setViewportSize({width,height});await go.within('prize')}
   await page.tap('.plate .go');await go.phase('walk')
   await go.context.close();console.log('Touch and phone screens OK')
-
-  // ---- without movement ----
+  }if(part('calm')){
   go=await visit({...DESK,reducedMotion:'reduce'});({page}=go);await go.open();await go.built()
   await page.keyboard.press('Enter');await page.evaluate(()=>garage.pose('fit'));await page.keyboard.press('d')
   assert.equal(await page.evaluate(()=>document.querySelector('.gm').getAnimations({subtree:true}).filter(a=>a.effect.getTiming().duration>20).length),0,'things move for someone who asked for no movement')
   assert.equal(await page.$$eval('.gm-fit .name>span',all=>all.length),1)
-  await go.context.close()
+  await go.context.close();console.log('No movement OK')
+  }
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
-  console.log('Garage: loading sign, title, walk, fitting, launch, arena, result, prize, reload, phones, console and requests checked')
+  console.log('Garage: '+(parts.join(', ')||'keyboard, mouse, touch, calm')+' checked, no errors, no requests')
 }finally{await browser.close()}

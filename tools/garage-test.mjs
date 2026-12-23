@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {loadMech, mechIds} from './mechs.mjs'
 import {RIVALS} from '../src/arena/rivals.js'
-import {gunsOf} from '../src/arsenal/index.js'
+import {gunNamed, gunsOf} from '../src/arsenal/index.js'
+import {Match} from '../src/arena/match.js'
 import {SYSTEMS} from '../src/combat/support.js'
 import {callsOf, fitsOf, garageBook, parse, setupOf, sheetOf} from '../src/garage/save.js'
 import {BERTHS, BLOCKS, START, beside, clear} from '../src/garage/plan.js'
@@ -16,7 +17,7 @@ assert.deepEqual(RIVALS.map(r=>r.mech).sort(),[...ids].sort(),'one rival for eac
 for(const r of RIVALS){
   const mech=mechs.find(m=>m.id===r.mech)
   assert.ok(guns[r.call],r.id+' asks for a gun that exists')
-  for(const s of r.support)assert.ok(fitsOf(mech,known).includes(s),r.id+' carries '+s+', which '+mech.id+' cannot')
+  if(mech.support)for(const s of r.support)assert.ok(fitsOf(mech,known).includes(s),r.id+' carries '+s+', which '+mech.id+' cannot')
 }
 // Anything may be in the browser's storage. The state is always complete and possible.
 for(const text of [null,'','{','null','[]','7','{"mech":"palisade","won":"all","fits":3,"record":{"won":-2}}',
@@ -26,8 +27,8 @@ for(const text of [null,'','{','null','[]','7','{"mech":"palisade","won":"all","
   for(const g of s.won)assert.ok(guns[g].home)
   for(const m of mechs){
     const {support,call}=s.fits[m.id]
-    assert.equal(new Set(support).size,2,m.id+' carries two different systems');for(const id of support)assert.ok(fitsOf(m,known).includes(id))
-    assert.ok(callsOf(m,s.won,known).includes(call))
+    assert.equal(new Set(support).size,Math.min(2,fitsOf(m,known).length),m.id+' carries two different systems');for(const id of support)assert.ok(fitsOf(m,known).includes(id))
+    assert.ok(m.hand?callsOf(m,s.won,known).includes(call):call===null)
   }
 }
 assert.deepEqual(parse('{"won":["rail","rail","breach"]}',known).won,['rail'])
@@ -54,6 +55,15 @@ assert.ok(sheetOf(b.state,known).guns.some(g=>g.id===gun&&g.won))
 b.change({mech:'stiletto'});assert.ok(!sheetOf(b.state,known).guns.some(g=>g.id===gun))
 assert.throws(()=>garageBook({getItem(){return null},setItem(){}},{...known,mechs:[]}))
 garageBook({getItem(){throw Error('blocked')},setItem(){throw Error('full')}},known).change({mech:'kestrel'})
+
+// Every pair can fight as the garage sends it, and a gun that was won comes down on the crane.
+for(const m of mechs)for(const r of RIVALS){
+  const s=parse(JSON.stringify({mech:m.id,rival:r.id,won:home.map(g=>g.id),fits:{[m.id]:{call:home.find(g=>g.home!==m.id).id}}}),known)
+  const entries=setupOf(s,known).entries.map(e=>({...e,mech:mechs.find(q=>q.id===e.id),loan:gunNamed(e.call,mechs)})),match=new Match({entries,seed:3})
+  if(!m.hand||r!==RIVALS.find(q=>q.mech!==m.id))continue
+  while(match.battle.time<9&&!match.battle.racks.length)match.step()
+  assert.ok(match.battle.racks.some(q=>q.gun.id===s.fits[m.id].call),m.id+' does not get the '+s.fits[m.id].call+' that it asked for')
+}
 
 // The places where the walk to a mech ends can be stood on, and nobody ends up inside a block.
 for(const p of [START.at,...BERTHS.map(b=>{const [x,,z]=beside(b,-2,0,12.5);return [x,z]})])assert.deepEqual(clear(p),p)

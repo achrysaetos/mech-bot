@@ -4,6 +4,7 @@ import {MechView} from '../mech/view.js'
 import {Wake} from '../mech/wake.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {Match} from './match.js'
+import {gunNamed} from '../arsenal/index.js'
 import {grounds} from './grounds.js'
 import {scenery} from './scenery.js'
 import {effects} from './effects.js'
@@ -71,7 +72,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     if(loading)return
     loading=true;setup=next
     await raise()
-    const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
+    const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id),loan:gunNamed(e.call,mechs)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
     const old=cast
     cast=[]

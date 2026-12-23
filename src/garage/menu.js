@@ -194,7 +194,7 @@ export function menu({title,act}){
       const h=heading(),line=el('p',{'data-in':''}),arms=el('p.soft.small',{'data-in':''}),facts=el('dl.gm-facts'),numbers=new Map()
       const pick=kind=>id=>act.pick(kind,id),one=(all,...of)=>{const o=all.find(o=>o.on);return o?of.map((k,i)=>[o[k],i>0]):[]}
       const guns=options('guns','Ask the crane for',pick('guns'),all=>one(all,'good','cost'))
-      const systems=options('systems','Carry two',pick('systems'),all=>[...all.filter(o=>o.on).map(o=>[o.text]),...all.filter(o=>o.fits===false).map(o=>[`This mech has no place for ${o.name.toLowerCase()}.`,true])])
+      const systems=options('systems','Carry two',pick('systems'),all=>all.every(o=>o.fits===false)?[['This mech has no place for any.',true]]:[...all.filter(o=>o.on).map(o=>[o.text]),...all.filter(o=>o.fits===false).map(o=>[`This mech has no place for ${o.name.toLowerCase()}.`,true])])
       const foes=options('foes','Against',pick('rivals'),all=>one(all,'line'))
       const out=go('Walk out','Enter',act.launch),cap=out.firstChild;cap.className='key gm-cap'
       const turn=(name,k,n,d,...text)=>button('way.step.small',name,k,()=>step(n),drawn('12 24',d),...text)

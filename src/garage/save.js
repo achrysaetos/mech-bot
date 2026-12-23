@@ -6,9 +6,10 @@ const HOME_CALL='breach',PAIR=['smoke','interceptor']
 const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k)
 
 // known: {mechs, guns:{id:{home}}, systems:{id:{}}, rivals:[{id,mech}]}
-export const fitsOf=(mech,{systems})=>(mech.support?.fits??Object.keys(systems)).filter(id=>has(systems,id))
-// Guns that a crane can bring to this mech: the three without a home, and the ones you won.
-export const callsOf=(mech,won,{guns})=>Object.values(guns).filter(g=>g.home===null||won.includes(g.id)&&g.home!==mech.id).map(g=>g.id)
+export const fitsOf=(mech,{systems})=>(mech.support?.fits??[]).filter(id=>has(systems,id))
+// Guns that a crane can bring to this mech: the three without a home, and the ones you won. A mech whose
+// arm takes no other gun has none.
+export const callsOf=(mech,won,{guns})=>!mech.hand?[]:Object.values(guns).filter(g=>g.home===null||won.includes(g.id)&&g.home!==mech.id).map(g=>g.id)
 function outfit(raw,mech,won,known){
   const fits=fitsOf(mech,known),calls=callsOf(mech,won,known)
   const pair=[...new Set([...(Array.isArray(raw?.support)?raw.support:[]),...(mech.support?.carry??PAIR),...fits])].filter(id=>fits.includes(id)).slice(0,2)
@@ -51,14 +52,12 @@ export function garageBook(storage,known){
   return book
 }
 
-// What arena.start() takes.
-export function setupOf({mech,rival,fits},{rivals}){
-  const foe=rivals.find(r=>r.id===rival)
-  return {entrance:true,entries:[
-    {id:mech,pilot:'player',...fits[mech]},
-    {id:foe.mech,name:foe.name,pilot:{...foe},support:foe.support,call:foe.call,rival:foe.id}
-  ]}
+// What arena.start() takes. A rival leaves out what its mech has no place for.
+export function seat(rival,known){
+  const {id,name,mech,support,call}=rival,room=fitsOf(known.mechs.find(m=>m.id===mech),known)
+  return {id:mech,name,pilot:{...rival},support:support.filter(s=>room.includes(s)),call,rival:id}
 }
+export const setupOf=({mech,rival,fits},known)=>({entrance:true,entries:[{id:mech,pilot:'player',...fits[mech]},seat(known.rivals.find(r=>r.id===rival),known)]})
 
 const kmh=n=>Math.round(n*3.6)
 // Everything that the fitting screen says, ready to print.

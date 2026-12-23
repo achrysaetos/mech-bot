@@ -6,7 +6,7 @@ import {RIVALS} from '../arena/rivals.js'
 import {BERTHS, BLOCKS, EYE, START, beside, clear, lineUp} from './plan.js'
 import {gunsOf} from '../arsenal/index.js'
 import {SYSTEMS} from '../combat/support.js'
-import {garageBook, setupOf, sheetOf} from './save.js'
+import {garageBook, seat, setupOf, sheetOf} from './save.js'
 import {hangar} from './hangar.js'
 import {life} from './life.js'
 import {menu} from './menu.js'
@@ -87,7 +87,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     // Two rivals against each other, with nobody at the controls.
     watch(){
       const [a,b]=RIVALS.map(r=>[Math.random(),r]).sort(([a],[b])=>a-b).map(([,r])=>r)
-      leave(()=>select('arena',{entrance:true,entries:[a,b].map(r=>({id:r.mech,name:r.name,pilot:{...r},support:r.support,call:r.call,rival:r.id}))}))
+      leave(()=>select('arena',{entrance:true,entries:[a,b].map(r=>seat(r,known))}))
     },
     inspect(){leave(()=>select(false))},
     back(){tell('ui',{kind:'back'});stroll()},
