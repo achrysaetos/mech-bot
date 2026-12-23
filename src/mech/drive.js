@@ -28,10 +28,13 @@ export const SKID=9
 //   cues            recoil., strike., raise. and spun.<weapon> levels, written by the battle
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
 //   stand           the stance it takes and how it rocks under its own guns, see brace.js
+//   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
+//   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
+//   point           {mount: world position} where an aimed arm points instead of at the target
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   constructor(mech){
-    this.mech=mech;this.limit=LIMIT
+    this.mech=mech;this.limit=LIMIT;this.hold={};this.point={}
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
@@ -50,7 +53,7 @@ export class Drive{
   reset({at=[0,0],yaw=0}={}){
     const {mech}=this
     Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,tread:0,yaw,angular:0,move:0,
-      boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,phase:0,prelaunch:0,latched:false,
+      boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
       forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
     for(const a of this.aimed)a.yaw=a.pitch=0
@@ -126,7 +129,7 @@ export class Drive{
     // Feet leave the ground in the air, on thrusters and when shoved. They land again once the
     // stride has faded and the speed is one the gait can follow.
     const skate=c.hover>0?this.boost>.135||pace>c.gait?.glide*c.walk:pace>1.1*c.boost
-    const free=this.walker&&!stand.bite&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
+    const free=this.walker&&!stand.locked&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
     this.move=damp(this.move,free?0:clamp(rate/c.full,0,1),9,dt)
     this.walker?.step(dt,free)
     if(this.landed.length)this.tread=1
@@ -136,13 +139,13 @@ export class Drive{
   servo(target,dt){
     this.aiming=damp(this.aiming,target?1:0,8,dt)
     for(const a of this.aimed){
-      const {aim,parent}=a.joint
+      const {aim,parent}=a.joint,mount=this.hold[aim.mount]??aim.mount,spot=this.point[aim.mount]??target
       const reach=aim.rate*dt
       let yaw=-a.yaw,pitch=-a.pitch
-      if(target){
-        const {at,dir}=this.muzzle(aim.mount)
+      if(spot){
+        const {at,dir}=this.muzzle(mount)
         quat(0,this.yaw,0,inverse).multiply(parent?this.joints[parent].q:spare.identity()).invert()
-        const {arc}=this.mech.mounts[aim.mount],pivot=this.locate(a.joint.name,a.joint.at),want=vector(...target).sub(pivot)
+        const {arc}=this.mech.mounts[mount],pivot=this.locate(a.joint.name,a.joint.at),want=vector(...spot).sub(pivot)
         // Nearer than the muzzle there is no line to follow. The barrel then only faces that way.
         if(want.length()>at.distanceTo(pivot)+1)want.add(pivot).sub(at)
         if(arc)loft(want,arc)
@@ -168,7 +171,7 @@ export class Drive{
       stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),
       jet:this.jet,aiming:this.aiming,down:this.down,brace:stand.eased,bite:stand.bite,kickX:stand.kick.x,kickZ:stand.kick.z,
-      tread:4*tread*(1-tread),carve:this.steering,drift:clamp(turned(arm.copy(this.vel),-this.yaw).x/mech.chassis.walk,-1,1),...this.cues}
+      tread:4*tread*(1-tread),carve:this.steering,drift:clamp(turned(arm.copy(this.vel),-this.yaw).x/mech.chassis.walk,-1,1),vent:this.vent,heat:this.heat,...this.cues}
     for(const [name,read] of Object.entries(mech.signals))s[name]=read(s,this)
     return s
   }

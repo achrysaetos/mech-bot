@@ -10,13 +10,14 @@ import {deck} from './deck.js'
 export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
   const {settings}=pipeline
   let light=null
-  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null}){
+  function inspectModel({yaw,pitch,span,target,mode='final',light:pale=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main',fight=false,pose=null,support}){
     const [a,p,height,t,width]=shots[shot],h=Math.max(height,width/camera.aspect)
     if(fight&&!light){light=new MechView(view.mech);pipeline.adopt(light);scene.add(light.root)}
     if(light)light.root.visible=fight
     view.root.visible=!fight
     const shown=fight?light:view
     shown.restore()
+    if(support)shown.equip(support)
     if(pose){
       // {input,seconds} drives the mech first, or {steps:[[seconds,input],...]}. {cues} sets attack signals, such as strike.blade.
       const drive=new Drive(view.mech)

@@ -59,7 +59,9 @@ export const vents=battle=>{
 | `fired(f,w,at,dir)` | A shot has just left the barrel |
 | `sees(yes,from,e)` | Can `e` be made out from this point? Ask with `battle.sees(from,e)`. Missiles, computer pilots and the display do |
 | `trace(hit,from,step,r,owner)` | What a moving ball meets first: `{t,who,zone}`, with `t` as a share of `step`. Return a nearer hit, or the same one |
+| `landed(f,spec,hit,at,dir,source)` | A shot, a beam or a blow has met something. `hit.who` is null for scenery |
 | `blow(amount,{by,who,zone,spec,weapon,side,at,dir,source})` | Damage after armour, before it lands. Return what is left, or 0 to stop it. `spec` is null for the ring and the count |
+| `restage(solids)` | The cover has changed for the next round. `battle.solids` already holds the new pieces |
 | `after(dt)` | Everything has landed. `battle.events` holds what happened in this tick |
 
 - To stop a shot in flight, set `spent=true` on it in `before` and emit your event.

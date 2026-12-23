@@ -8,7 +8,7 @@ import {Battle} from './battle.js'
 const battle=new Battle({
   seed:7,
   toughness:2,                                                  // multiplies all health. 1 by default
-  arena:{radius:79,solids:[{at:[12,0],size:[6,9,6],yaw:.3},{at:[-20,8],r:2,height:14}]},
+  arena:{radius:116,solids:[{at:[12,0],size:[6,9,6],yaw:.3},{at:[-20,8],r:2,height:14}]},
   fighters:[{mech:kestrel,team:0,at:[0,-30],yaw:0},{mech:other,team:1,at:[0,30],yaw:Math.PI}]
 })
 const events=battle.step([inputForFighter0,inputForFighter1])   // call 120 times per second
@@ -28,6 +28,9 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire, up to 50 degrees off it, or fly straight |
 | `primary`, `secondary`, `special` | true while the trigger is held |
 | `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it |
+| `smoke` | true while the key is held. One canister goes for each new press |
+| `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
+| `swap` | true to change the right-arm gun at a rack. See below |
 
 The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
 
@@ -60,6 +63,9 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `windup` | 0 | Seconds between the trigger and the shot of a gun, so that an enemy can see it coming. A stun cancels it |
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
+| `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
+| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
+| `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |
@@ -98,15 +104,37 @@ A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, i
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
+## Support systems
+
+A mech carries two of three systems as boxes on its body. The rules are in [support.js](support.js). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
+
+| Id | Charges | What it does |
+| --- | --- | --- |
+| `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
+| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It takes one round of a `big` gun, or one explosion of 30 damage or more. Light fire and small rockets only take its few health points |
+| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Bullets, beams and rail shots pass |
+
+A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
+
+`fighters:[{mech,support:['smoke','bricks']}]` picks the two. Without it the mech carries its own standard pair, `mech.support.carry`. `mech.support.fits` lists everything it has a place for, and `SYSTEMS` in support.js has a name and a line of text for each. To carry over what is left into another battle, pass the old `fighter.support` as it is.
+
+Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off. `fighter.refit('smoke','bricks')` takes one system off and puts another on, complete and full. `fighter.spare` is the id of the one left behind, or null.
+
+Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
+
 ## Events
 
 `step` returns what happened, in order. Every event has `type` and `time` in seconds. Positions are world coordinates in metres. `who` is the fighter it happened to or who did it, and `by` is the attacker. An event that a shot caused also has `shot`, its id, and one that a mine or a pool caused has `field`.
 
 | Type | Fields |
 | --- | --- |
-| `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines |
+| `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines. With `pellets`, `shots` has the id of each ball |
 | `charge` | `who, weapon, windup`: a gun with a `windup` started to aim. Until the shot, its `phase` is `windup` and its `clock` counts down |
-| `beam` | `who, weapon, from, to` |
+| `beam` | `who, weapon, from, to`, and `heat` for one with `cut`: 0 to 1, how deep it has got |
+| `swap` | `who, weapon, stage, left, at, rack`: `drop`, `reach`, `lock`, `wake`, `ready`, or `cut` when it failed |
+| `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
+| `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
+| `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
@@ -117,6 +145,11 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `down` | `who, by, at` |
 | `overheat`, `cooled` | `who` |
+| `smoke` | `who, cloud, at, radius, life, left`: a cloud starts. `cloud` is its id and `left` the canisters that remain |
+| `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
+| `intercept` | `who, by, shot, from, at, left`: the interceptor of `who` hit a shot of `by`. The `fade` of that shot follows |
+| `empty` | `who, system`: the last charge is used |
+| `guard` | `who, on`: the interceptor was switched |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
 | `recoil` | `who, weapon, impulse, share, thrown, at`: a gun kicked its mech. `share` is the kick over what the mech can take right now, and `thrown` the metres it was thrown back, or 0 |
@@ -126,19 +159,45 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 
 Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
 
+## Guns that change hands
+
+A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun on its right arm. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+
+| Step | Seconds | What happens |
+| --- | --- | --- |
+| `drop` | .3 | The claws open and the old gun falls |
+| `reach` | .7, longer when the body has to turn | Feet planted. The rack's loader brings the new gun to the arm |
+| `lock` | .5 | Feet planted. The claws shut at the end of it |
+| `wake` | 1 | The mech walks, the new gun cannot fire yet |
+
+Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. A stun, a shove away from the rack or a lost arm ends the swap, and the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty.
+
+- `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
+- `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
+- `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
+- `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
+- `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
+- `battle.rearm(f)` gives a mech its own gun back, whole.
+
+A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
+
 ## State
 
 Read anything below. Change nothing but `battle.arena.radius`.
 
 | Where | What |
 | --- | --- |
-| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields` |
+| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields`, `clouds` |
 | `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes`, `kick` (`{standing,now}`, what it can take in kN·s), `braceState` (`{name,kind,phase,clock,level,bite}` or null), `open` (`{why,left}` while it cannot act or defend itself, or null), `given(name)` (what its stance does to `cooldown`, `spread`, `windup`, `heat` or `swap`), `askBrace(seconds)` |
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
+| `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
 | `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds) |
+| `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |
+
+`battle.glows(fighter)` says whether a machine is hot enough to show through smoke. `battle.veiled(from,fighter)` says whether smoke hides it, where `from` is a point or another fighter.
 
 `battle.trace(from,step,radius,fighter)` finds the first enemy of that fighter, scenery or floor on a line: `{t,who,zone}`. `t` is a fraction of `step`, and more than 1 when nothing is in the way. `who` is null for scenery and the floor. Use it to see whether a target is behind cover.
 

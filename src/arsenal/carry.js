@@ -9,7 +9,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name good cost family shots kick hp finishes weapon after muzzle tail chambers joints parts slot aim jolt'.split(' ')
+const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail chambers joints parts slot aim jolt'.split(' ')
 export const armOf=gun=>gun.jolt??Math.min(.24,.03+.03*Math.sqrt(gun.kick||0))
 
 // The joints and parts of one gun, named after it, in the format of a biped blueprint.
@@ -53,14 +53,14 @@ export function equip(spec){
     Object.assign(out.joints,joints);Object.assign(out.parts,parts)
     for(const [name,row] of Object.entries({...palette,...g.finishes}))out.finishes[g.id+'/'+name]=row
     muzzles(g).forEach((p,i)=>out.mounts[mounts[i]]={part:g.id,at:p})
-    out.weapons[g.id]={...g.weapon,name:g.name,slot,family:g.family,impulse:g.kick,mount:mounts}
+    out.weapons[g.id]={...g.weapon,name:g.name,slot,family:g.family,impulse:g.kick,mass:g.mass??4,mount:mounts}
     out.zones[g.id]={hp:g.hp,sheds:true}
   }
   // The arm points with the mount of the gun that it holds. Battle and drive swap it by name.
   const [mount]=mountsOf(home),recoil=Object.fromEntries(all.map(g=>['recoil.'+g.id,-armOf(g)]))
   out.arms.R=[].concat(rest.arms?.R||[],()=>({shoulder:{aim:{mount,pitch:[-1.7,.5],yaw:[-.25,.4],rate:3.4,...home.aim},turn:{x:recoil}}}))
   const mountOf=Object.fromEntries(all.map(g=>[g.id,mountsOf(g)[0]]))
-  return {...out,hand:{home:home.id,guns:Object.fromEntries(all.map(g=>[g.id,g])),mounts:mountOf,joint,at:[...at],turn:[...turn]}}
+  return {...out,hand:{home:home.id,guns:Object.fromEntries(all.map(g=>[g.id,g])),mounts:mountOf,zone:'armR',joint,at:[...at],turn:[...turn]}}
 }
 // The turn of a coupling whose guns point from a to b in the rest pose, right side in model coordinates.
 export function pointing(a,b){

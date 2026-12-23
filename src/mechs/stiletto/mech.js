@@ -56,6 +56,8 @@ export default biped({
 
   frame,
   coupling,gun:{...right,slot:'primary'},
+  // Boxes on top of the hips, ahead of the jets. It is too light for reactive bricks.
+  support:{carry:['smoke','interceptor'],smoke:{joint:'waist',at:[1.42,6.78,0],scale:.8},interceptor:{joint:'waist',at:[-1.42,6.78,0],mirror:true,scale:.8}},
   girth:{legs:.82,arms:.86,waist:.86,hand:1.05},
   stance:{hand,toe},
   bones:{chest:null,back:null,head:null,forearm:null,shin:null,foot:null},
@@ -81,13 +83,11 @@ export default biped({
   // Everything it does at speed is part of one slide. Its shots push it, and the blades bend its path.
   brace:{name:'Slide',kind:'slide',start:'dash',in:.12,out:.35,speed:1,turn:1,gives:{spread:.6},carried:{wings:{off:.5}},move:slide},
   // slip is how fast it slides to its left, skid how hard it brakes on its feet at the end.
-  // vents is a stand-in until the shared heat rules open them.
   signals:{
     dash:s=>Math.max(0,s.thrust),
     slip:(s,{vel,yaw})=>s.boost*(vel.x*Math.cos(yaw)-vel.z*Math.sin(yaw))/24,
     bend:s=>s.carve*s.boost,
-    skid:(s,d)=>d.stand.phase==='out'?s.brace*Math.min(1,d.vel.length()/HOLD):0,
-    vents:(s,d)=>d.vent||0
+    skid:(s,d)=>d.stand.phase==='out'?s.brace*Math.min(1,d.vel.length()/HOLD):0
   },
   joints:{
     base:{move:{y:{skid:-.9}},turn:{x:{dash:.2,skid:-.16,surge:.06},z:{bend:-.18,slip:-.14}}},
@@ -101,12 +101,12 @@ export default biped({
       // The pods tip back in a dash, and lean against the way it wants to go.
       ['pod.'+k]:{parent:'chest',at:root(s),turn:{x:{boost:.3,land:.12},z:{boost:-.08*s,fly:-.1*s,idle:-.012*s}}},
       // Raised blades spread, and turn flat into the wind to slow it down.
-      ['fin.'+k]:{parent:'pod.'+k,at:onPod(s,FIN),turn:{y:{bend:.3,surge:-.35*s,slip:.16},z:{boost:-.18*s,fly:-.2*s,vents:-.35*s}}},
+      ['fin.'+k]:{parent:'pod.'+k,at:onPod(s,FIN),turn:{y:{bend:.3,surge:-.35*s,slip:.16},z:{boost:-.18*s,fly:-.2*s,vent:-.35*s}}},
       // Lowered blades swing in beside the jet and turn in its exhaust.
-      ['vane.'+k]:{parent:'pod.'+k,at:onPod(s,VANE),turn:{x:{brace:.12},y:{bend:.6,slip:.25},z:{brace:-.3*s,vents:.3*s}}},
+      ['vane.'+k]:{parent:'pod.'+k,at:onPod(s,VANE),turn:{x:{brace:.12},y:{bend:.6,slip:.25},z:{brace:-.3*s,vent:.3*s}}},
       ['strut.'+k]:{parent:'pod.'+k,at:onPod(s,STRUT.pod),look:'rod.'+k},
       ['rod.'+k]:{parent:'vane.'+k,at:onPod(s,STRUT.vane),look:'strut.'+k},
-      ['vent.'+k]:{parent:'chest',at:onBack(s,hinge),turn:{y:{vents:-1.15*s}}},
+      ['vent.'+k]:{parent:'chest',at:onBack(s,hinge),turn:{y:{vent:-1.15*s}}},
       ['skeg.'+k]:{parent:'waist',at:side(s,SKEG),turn:{x:{dash:.45},y:{bend:.4,slip:.2},z:{brace:-.1*s}}}
     }))
   },
