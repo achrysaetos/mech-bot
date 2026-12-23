@@ -296,12 +296,13 @@ function build(given,refit){
       legs:['R','L'].map(side=>{
         const s=side==='L'?1:-1,{tilt,...slide}=trail?.[side]||{}
         return {id:side,joints:['hip','knee','ankle'].map(j=>j+'.'+side),sole:[0,-frames[side].ankle[1],.32*girth('foot',side)],
-          // On thrusters the left knee comes up and the right leg streams behind with its toes down. In the air both
-          // legs trail on the way up, fold at the top and reach for the floor on the way down. A mech that runs keeps them under it.
+          // On thrusters the left knee comes up and the right leg streams behind with its toes down, both further back the harder
+          // it pushes. Before a jump both feet stand on the floor. In the air the legs trail on the way up, fold at the top and
+          // reach for the floor on the way down. A mech that runs keeps them under it.
           trail:{...sum(each(s>0
-              ?{x:{boost:-.18*glide,fly:-.1,veer:-.6*glide},y:{fly:.35,apex:.75,thrust:.35*glide},z:{boost:.5*glide,thrust:.1*glide,fly:.3,rise:-.75,apex:.25}}
-              :{x:{boost:.18*glide,fly:.1,veer:-.6*glide},y:{fly:.15,apex:.45,thrust:.1*glide},z:{boost:-.45*glide,thrust:-1.05*glide,fly:-.35,rise:-.9,apex:-.3}},row=>each(row,n=>n*legs)),slide),
-            tilt:blend([s>0?{air:.05,rise:.38,thrust:.1*glide}:{air:.3,rise:.3,thrust:.5*glide},1/girth('foot',side)],[tilt||{},1])}}
+              ?{x:{boost:-.18*glide,fly:-.1,veer:-.6*glide},y:{apex:1.1,thrust:.35*glide,load:-1.2},z:{boost:.5*glide,thrust:.1*glide,haul:-.8*glide,fly:.3,rise:-.75,apex:.25}}
+              :{x:{boost:.18*glide,fly:.1,veer:-.6*glide},y:{apex:.6,thrust:.4*glide,load:-1.2},z:{boost:-.45*glide,thrust:-1.05*glide,haul:-.6*glide,fly:-.35,rise:-.9,apex:-.3}},row=>each(row,n=>n*legs)),slide),
+            tilt:blend([s>0?{air:.05,rise:.38,thrust:.1*glide}:{air:.3,rise:.3,thrust:.25*glide},1/girth('foot',side)],[tilt||{},1])}}
       }),
       // Step timing in seconds, and lift and slack in metres, tuned on Kestrel. time is the swing and rest the beat with
       // both feet down. toe is the pitch of the swinging foot, and stamp how hard it comes down.

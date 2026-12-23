@@ -64,7 +64,7 @@ export default biped({
   arms:{L:aim('wrist',{kick:.03})},
   // A gun locks on outside the right forearm, which lies along the line of fire. Its feed comes from the elbow.
   coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
-  gun:{...rail,slot:'primary',aim:{yaw:[-.15,.65]}},
+  gun:{...rail,slot:'primary',aim:{yaw:[-.15,.65],pitch:[-1.7,1]}},
   mounts:{wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
   manner,
   signals:kneeling,
@@ -74,7 +74,7 @@ export default biped({
   chassis:{gait,walk:5.3,boost:21,mass:.85,
     trail:{R:{tilt:{rear:HEEL}}}},
   // It kneels to fire the charged shot and cannot move until it stands. Without the lock or the leg the knee holds little.
-  brace:{name:'Kneel',kind:'kneel',in:.9,out:1,speed:0,turn:0,feet:FEET,limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
+  brace:{name:'Kneel',kind:'kneel',in:1.3,out:1,speed:0,turn:0,feet:FEET,limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
   // Smoke behind the left hip, the interceptor behind the left shoulder plate, bricks in a row across the chest.
   support:{
     carry:['smoke','bricks'],

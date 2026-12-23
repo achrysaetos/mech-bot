@@ -109,7 +109,7 @@ export const handling=drive=>{
       // metre towards it.
       const stage=swap?.dock&&mech.hand?swap.phase:null,part=swap?.time?1-swap.left/swap.time:1
       // What is cut off half way through fades out from where it was.
-      now.grip=stage==='reach'?smoothstep(part,.05,.8):stage==='lock'?1:stage==='wake'?1-smoothstep(part,0,.3):damp(now.grip,0,12,dt)
+      now.grip=stage==='reach'?smoothstep(part,.05,.8):stage==='lock'?1:stage==='wake'?1-smoothstep(part,0,.3):damp(now.grip,0,9,dt)
       if(swap)Object.assign(now,{clip:change[swap.phase],part,shown:1})
       else now.shown=damp(now.shown,0,12,dt)
       const taking=stage==='reach'||stage==='lock'
@@ -179,6 +179,8 @@ export const handling=drive=>{
       if(knees.length&&stand.phase!=='up'){
         rig.kneel(knee(),now.knee)
         rig.turn('chest',thump.at*.55*now.knee,0,0);rig.turn('waist',thump.at*.3*now.knee,0,0);rig.turn('neck',-thump.at*.35*now.knee,0,0)
+        // The gun stays where it points, or a long barrel would dive into the floor.
+        rig.turn('shoulder.R',-thump.at*.85*now.knee)
       }
       kick.pose(rig)
     }

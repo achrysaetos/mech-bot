@@ -36,7 +36,7 @@ const kneel=clip({keys:[
 const stand=clip({keys:[
   {t:0,...knelt},
   {t:.2,ease:'soft',base:{move:[.12,-.6,.5],turn:[.12,-.06,.02]},chest:[.2,-.02,.02],neck:[-.2,0,0],hand:ON_KNEE},
-  {t:.45,base:{move:[.2,-.45,.62],turn:[.14,-.03,.03]},chest:[.22,0,.03],neck:[-.22,0,0],hand:ON_KNEE},
+  {t:.45,base:{move:[.2,-.45,.62],turn:[.14,-.03,.03]},chest:[.22,0,.03],neck:[-.22,0,0],'shoulder.R':[-.1,0,0],hand:ON_KNEE},
   {t:.78,ease:'soft',base:{move:[.1,.1,.22],turn:[0,0,.01]},chest:[-.03,0,0],neck:[.02,0,0]},
   {t:1}
 ]})
