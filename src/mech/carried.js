@@ -10,11 +10,11 @@ export const CARRIED={
   breach:{
     reload:both([
       {t:0},{t:.13},
-      {t:.27,ease:'hit','elbow.R':{kick:[.2,0,.1]},'shoulder.R':{kick:[.06,0,0]},base:{move:[-.05,-.2,.04]},chest:[.07,-.07,-.05],neck:[.12,-.34,-.05],'shoulder.L':[.06,0,.1]},
-      {t:.33,'elbow.R':{kick:[.14,0,.08]},'shoulder.R':{kick:[.04,0,0]},base:{move:[-.04,-.12,.02]},chest:[.05,-.07,-.04],neck:[.12,-.38,-.05],'shoulder.L':[.06,0,.1]},
-      {t:.55,'elbow.R':{kick:[.12,0,.08]},'shoulder.R':{kick:[.03,0,0]},base:{move:[-.03,-.1,-.05]},chest:[.02,-.06,-.03],neck:[.1,-.3,-.04],'shoulder.L':[.02,0,.12]},
-      {t:.62,ease:'hit','elbow.R':{kick:[.2,0,.08]},'shoulder.R':{kick:[.08,0,0]},base:{move:[-.02,-.2,.12]},chest:[.09,-.04,-.04],neck:[.07,-.2,-.02],'shoulder.L':[.1,0,.08]},
-      {t:.67,'elbow.R':{kick:[.22,0,.06]},'shoulder.R':{kick:[.1,0,0]},base:{move:[-.02,-.24,.06]},chest:[.08,-.03,-.04],neck:[.04,-.12,0],'shoulder.L':[.12,0,.06]},
+      {t:.27,ease:'hit','elbow.R':{kick:[.11,0,.1]},'shoulder.R':{kick:[.02,0,0]},base:{move:[-.05,-.2,.04]},chest:[.06,-.07,-.05],neck:[.12,-.34,-.05],'shoulder.L':[.06,0,.1]},
+      {t:.33,'elbow.R':{kick:[.07,0,.08]},base:{move:[-.04,-.12,.02]},chest:[.04,-.07,-.04],neck:[.12,-.38,-.05],'shoulder.L':[.06,0,.1]},
+      {t:.47,'elbow.R':{kick:[.06,0,.08]},base:{move:[-.03,-.1,-.05]},chest:[.01,-.06,-.03],neck:[.1,-.3,-.04],'shoulder.L':[.02,0,.12]},
+      {t:.62,ease:'in','elbow.R':{kick:[.12,0,.08]},'shoulder.R':{kick:[.04,0,0]},base:{move:[-.02,-.22,.14]},chest:[.09,-.04,-.04],neck:[.07,-.2,-.02],'shoulder.L':[.1,0,.08]},
+      {t:.67,'elbow.R':{kick:[.14,0,.06]},'shoulder.R':{kick:[.05,0,0]},base:{move:[-.02,-.24,.06]},chest:[.07,-.03,-.04],neck:[.04,-.12,0],'shoulder.L':[.12,0,.06]},
       {t:.765,ease:'in','elbow.R':{kick:[-.26,0,-.06]},'shoulder.R':{kick:[-.12,0,0]},base:{move:[.04,.06,-.08]},chest:[-.08,.05,.05],neck:[.03,0,.02],'shoulder.L':[-.12,0,.14]},
       {t:.87,ease:'soft','elbow.R':{kick:[.05,0,0]},'shoulder.R':{kick:[.02,0,0]},base:{move:[0,-.06,0]},chest:[.02,0,0]},
       {t:1}

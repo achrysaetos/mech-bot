@@ -23,6 +23,9 @@ class Link{
 }
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const O=[0,0,0]
+// Joints stiffen towards the end of their travel. Without it a gun that is too big for a light mech swings it
+// round like a door. In metres for the run of a gun, else in radians.
+const RUN=1.3,CLIMB=.42,TWIST=.3,soft=(x,most)=>most*Math.tanh(x/most)
 // How big a shot looks for its share of what the body can take: a bullet is seen, a cannon is not absurd.
 const size=share=>min(2.3,1.55*share**.62)
 
@@ -89,7 +92,7 @@ export class Kickback{
   get lean(){return this.hips.x}
   pose(rig){
     if(this.asleep)return
-    const {joints,mech}=this.drive,{x:b}=this.bend,{x:h}=this.hips,{x:c}=this.chest,{hold}=this
+    const {joints,mech}=this.drive,{x:h}=this.hips,{x:c}=this.chest,{hold}=this,b=this.bend.x.map(n=>soft(n,TWIST))
     // Into the frame of a joint's parent.
     const kick=(joint,x,y,z)=>{
       const {parent}=mech.joints[joint]
@@ -98,7 +101,7 @@ export class Kickback{
       rig.kick(joint,axis.x,axis.y,axis.z)
     }
     for(const l of Object.values(this.links)){
-      const {x:d}=l.run,climb=l.lift.x[0]+l.rattle.x[0],swing=l.lift.x[1]+l.rattle.x[1]
+      const d=l.run.x.map(n=>soft(n,RUN)),climb=soft(l.lift.x[0],CLIMB)+l.rattle.x[0],swing=soft(l.lift.x[1],CLIMB)+l.rattle.x[1]
       if(l.side){
         // The elbow is driven back and the forearm keeps its line: the gun runs back level.
         const s=joints['shoulder.'+l.side].p,e=joints['elbow.'+l.side].p,a=[e.x-s.x,e.y-s.y,e.z-s.z],long=max(1e-6,hypot(...a)**2)
