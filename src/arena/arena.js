@@ -24,7 +24,7 @@ const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software})
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let raised=null,place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
@@ -63,7 +63,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // still for a third of a second. It then has to set its light again with pipeline.light.
   const raise=()=>raised??=(async()=>{
     await announce(root,'Raising the arena')
-    place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
+    place=scenery(grounds[0],{software});fx=effects({software,pipeline,wind:place.weather.wind});root.add(place.root,fx.root)
     await fx.load(r);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv))
     extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
     extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software,pipeline}))
