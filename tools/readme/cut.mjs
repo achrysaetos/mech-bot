@@ -38,8 +38,9 @@ if(wanted('film')&&FILM.every(({shot})=>filmed('film',shot,shot+'/sound.wav'))){
   const soft=.12,parts=FILM.map(({at=0,seconds},i)=>
     `[${i*2}]trim=${at}:${at+seconds},setpts=PTS-STARTPTS,scale=1280:720,setsar=1,format=yuv420p[v${i}];`+
     `[${i*2+1}]atrim=${at}:${at+seconds},asetpts=PTS-STARTPTS,afade=t=in:d=${soft},afade=t=out:st=${seconds-soft}:d=${soft}[a${i}];`)
+  // GitHub does not play it, only offers it as a download, so it is kept small.
   const long=FILM.reduce((n,{seconds})=>n+seconds,0),out=into+'film.mp4'
   ffmpeg(...inputs,'-filter_complex',parts.join('')+FILM.map((_,i)=>`[v${i}][a${i}]`).join('')+`concat=n=${FILM.length}:v=1:a=1[v][s];[s]loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=out:st=${long-1.2}:d=1.2[a]`,
-    '-map','[v]','-map','[a]','-c:v','libx264','-preset','slow','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-ar','44100','-movflags','+faststart',out)
+    '-map','[v]','-map','[a]','-c:v','libx264','-preset','slow','-crf','30','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-ar','44100','-movflags','+faststart',out)
   size(out)
 }

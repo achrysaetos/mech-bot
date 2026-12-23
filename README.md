@@ -2,9 +2,9 @@
 
 <p align="center">You steer one of five giant walking mechs and fight a rival that the computer steers.<br>The game is a single HTML file that runs in your browser.</p>
 
-<p align="center"><a href="render/game/film.mp4"><img src="render/game/storm.webp" width="100%" alt="Broadside 12 and Stiletto 05 trade rockets and tracer fire in the rain of the second round"></a></p>
+<p align="center"><img src="render/game/storm.webp" width="100%" alt="Broadside 12 and Stiletto 05 trade rockets and tracer fire in the rain of the second round"></p>
 
-<p align="center"><b><a href="render/game/film.mp4">Watch the film with sound</a></b> (40 seconds)</p>
+<p align="center"><b><a href="render/game/film.mp4?raw=true">Download the film with sound</a></b> (38 seconds, 9 MB)</p>
 
 The mechs stand twelve to thirteen and a half metres tall and weigh 28 to 60 tonnes. They fight with guns, beams, rockets and missiles. You aim at the part of the rival that you want to break, and you keep your own machine cool enough to shoot.
 
@@ -37,7 +37,7 @@ A duel has up to three rounds, with a break of twenty seconds after the first an
 
 ### 1. Choose in the garage
 
-![A walk through the garage: Thunderhead 60 wakes in its berth, its clamps open and it walks out](render/game/garage.webp)
+<img src="render/game/garage.webp" width="100%" alt="A walk through the garage: Thunderhead 60 wakes in its berth, its clamps open and it walks out">
 
 All five mechs stand in the hangar. Walk up to the one that you want and take it. It wakes, looks at you, and its clamps open. Then you choose three things:
 
@@ -58,19 +58,19 @@ All five mechs stand in the hangar. Walk up to the one that you want and take it
 
 ### 2. Walk in
 
-![Thunderhead 60 walks out of its gate, stops in front of the scoreboard and raises its autocannon](render/game/entrance.webp)
+<img src="render/game/entrance.webp" width="100%" alt="Thunderhead 60 walks out of its gate, stops in front of the scoreboard and raises its autocannon">
 
 Each mech has its own entrance, and its own way to finish a fight.
 
 ### 3. Fight
 
-![The player's view: Kestrel 07 fights Thunderhead 60, first seen from above, then from behind its shoulders. The keys Q, E, F and V appear as they are used](render/game/play.webp)
+<img src="render/game/play.webp" width="100%" alt="The player's view: Kestrel 07 fights Thunderhead 60, first seen from above, then from behind its shoulders. The keys Q, E, F and V appear as they are used">
 
 This is what you see. Q and E turn the view, F fires the missiles, and V switches to a lower camera. The crosshair rests on one part of the rival, and the display names that part. The arcs around the crosshair show your heat and how far your guns have reloaded. The two figures at the edges show which parts of both mechs are damaged. What the rival says on the radio tells you its plan.
 
 ### 4. Fetch a stronger gun
 
-![A crane sets down a rack, Kestrel 07 takes the siege tube into its right arm and fires it](render/game/swap.webp)
+<img src="render/game/swap.webp" width="100%" alt="A crane sets down a rack, Kestrel 07 takes the siege tube into its right arm and fires it">
 
 In each of the first two rounds, cranes set down two racks: one with the gun that you asked for, and one with the gun that your rival asked for. In the third round a single siege tube comes down. Any mech can take any of them, so you can take your rival's.
 
@@ -114,7 +114,7 @@ Your mech carries two of these three. What you use up is gone until your crew re
 
 ### 7. Give your crew one job
 
-![A crane lifts a new arm onto Kestrel 07, and one of the crew welds it from a platform](render/game/crew.webp)
+<img src="render/game/crew.webp" width="100%" alt="The crew hangs a new arm, still in green primer, onto Kestrel 07, while the storm of the second round comes in">
 
 Damage carries over from round to round. In a break your crew has time for one job. It can repair a part that is broken or badly damaged, refill the support systems, or change one of them. Nobody can repair the core. The rival's crew does one job too, and you can see which.
 
@@ -122,7 +122,7 @@ Damage carries over from round to round. In a break your crew has time for one j
 
 ### 8. Finish it, and take the gun
 
-![Kestrel 07 fires its long rifle through the kneeling Thunderhead 60](render/game/finish.webp)
+<img src="render/game/finish.webp" width="100%" alt="Kestrel 07 fires its long rifle through the kneeling Thunderhead 60">
 
 The winner of a duel takes the loser's right-arm gun, unless it was shot to pieces. From then on it hangs on your wall, and your browser remembers it.
 
@@ -189,7 +189,7 @@ The first two rounds of a duel last a minute each, unless a mech falls earlier. 
 </tr>
 </table>
 
-![Longreach 44 and Stiletto 05 fight at night in front of the ring of fire](render/game/fire.webp)
+<img src="render/game/fire.webp" width="100%" alt="Longreach 44 and Stiletto 05 fight at night in front of the ring of fire">
 
 ## Controls
 
