@@ -331,8 +331,13 @@ const tests={
     battle.damage(a,e,'interceptor',500,'w',to,to.clone().set(0,0,-1))
     assert.deepEqual(e.support.map(s=>[s.id,s.left,s.lost]),[['interceptor',0,true],['smoke',3,false]])
     e.rearm();assert.equal(e.system('interceptor').left,0,'the crew cannot refill a box that is gone')
+    // A refit leaves the other system as it is, with its dents.
+    e.zones.smoke.hp=7
     e.refit('interceptor','bricks');assert.deepEqual(e.support.map(s=>[s.id,s.left]),[['bricks',4],['smoke',3]]);assert.equal(e.spare,'interceptor')
+    assert.equal(e.zones.smoke.hp,7)
     assert.ok(e.volumes.some(v=>v.zone==='brick0')&&!e.volumes.some(v=>v.zone==='interceptor'))
+    Object.assign(e.zones.brick0,{hp:0,lost:true});e.refit('smoke','interceptor')
+    assert.deepEqual(['brick0','brick3'].map(n=>e.zones[n].lost),[true,false])
   },
   'the next round starts with the support that was left'(){
     const mech=carrier(['smoke','bricks']),{battle}=fight(target,mech,{ticks:300,reply:(b,i)=>({smoke:i%130<9})}),[a,e]=battle.fighters

@@ -51,6 +51,14 @@ export function fit(f,list){
   f.support=chosen.map(s=>new System(f,s.id,s))
   f.touch()
 }
+// Take one system off and put another one on, complete. The rest of the mech stays as it is.
+export function refit(f,from,to){
+  const {mech}=f,at=f.support.findIndex(s=>s.id===from)
+  if(at<0||f.system(to)||!mech.support.fits.includes(to))throw Error(mech.id+' cannot change '+from+' for '+to)
+  for(const name of zonesOf(mech,from))delete f.zones[name]
+  for(const name of zonesOf(mech,to))f.zones[name]=f.whole(name)
+  f.support[at]=new System(f,to);f.touch()
+}
 // Full charges. A box that was shot off stays off, a brick is a charge itself.
 export function rearm(f){
   for(const s of f.support){

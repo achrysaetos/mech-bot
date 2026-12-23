@@ -1,6 +1,6 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {Drive} from '../mech/drive.js'
-import {fit, rearm} from './support.js'
+import {fit, rearm, refit} from './support.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
 export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false,
@@ -30,7 +30,7 @@ export class Fighter{
   // The system that it could carry and left behind.
   get spare(){return this.mech.support?.fits.find(id=>!this.system(id))??null}
   rearm(){rearm(this)}
-  refit(from,to){fit(this,this.support.map(s=>s.id===from?to:s))}
+  refit(from,to){refit(this,from,to)}
   // Remaining health of the weakest vital zone, from 1 to 0.
   get health(){
     return this.alive?Math.min(...Object.values(this.zones).filter(z=>z.vital).map(z=>z.hp/z.max)):0
