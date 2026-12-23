@@ -1,6 +1,6 @@
 // The part of src/speed/ that needs no browser: how the pacer answers to different graphics cards.
 import assert from 'node:assert/strict'
-import {pacer, GOAL} from '../src/speed/pacer.js'
+import {pacer, fit, GOAL, STILL} from '../src/speed/pacer.js'
 import {LEVELS, cost} from '../src/speed/quality.js'
 import {log} from '../src/speed/log.js'
 
@@ -48,6 +48,14 @@ for(const [what,machine] of Object.entries({'a slow page':{full:8,page:24},'a 30
   for(let i=0;i<3;i++){waits.push(until(HZ60,()=>p.at<LAST));assert.ok(until(20,()=>p.at===LAST)<60,'a step up that is too much lasts less than a second')}
   assert.ok(waits[1]>waits[0]*1.5&&waits[2]>waits[1]*1.5,'each failed try doubles the wait: '+waits)
 }
+// A picture that hardly moves waits for the same number of beats every time, on every screen.
+for(const hz of [60,75,90,100,120,144,165,240]){
+  const beats=[-.4,0,.4].map(off=>{let n=1;while(n*1000/hz+off<STILL)n++;return n})
+  assert.ok(beats.every(n=>n===beats[1]),hz+' Hz: the beats change: '+beats)
+  assert.ok(hz/beats[1]>=30&&hz/beats[1]<=42,hz+' Hz: '+hz/beats[1]+' pictures a second')
+}
+assert.equal(fit(steps,0,21.7,GOAL*2),0,'the title of the garage keeps every pixel on an M1')
+assert.ok(fit(steps,0,50,GOAL*2)>0,'a slower machine draws fewer')
 for(const [id,{steps}] of Object.entries(LEVELS))assert.ok(steps.every((s,i)=>!i||cost(s)<cost(steps[i-1])*.99),id+' gets faster with every step')
 
 const names=Object.keys(LEVELS.medium).sort().join()

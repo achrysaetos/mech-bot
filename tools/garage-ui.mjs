@@ -1,6 +1,6 @@
 // The garage in the real page: from the loading sign through title, walk, fitting and launch to the arena, the
 // result, the prize and back. Once with the keyboard only, once with the mouse only, once with touch only.
-// node tools/garage-ui.mjs [keyboard] [mouse] [touch] [calm]: only these, or all without a name.
+// node tools/garage-ui.mjs [keyboard] [mouse] [touch] [calm] [beats]: only these, or all without a name.
 import {launch, pageURL} from './browser.mjs'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -185,6 +185,23 @@ try{
   assert.equal(await page.$$eval('.gm-fit .name>span',all=>all.length),1)
   await go.context.close();console.log('No movement OK')
   }
+  if(part('beats')){
+  // The screen of this test beats by hand, 60 times a second.
+  go=await visit({viewport:{width:320,height:180}});({page}=go);await go.open();await go.built()
+  await page.evaluate(()=>{
+    const {prototype}=WebGL2RenderingContext,{drawElements}=prototype
+    let next=null,now=performance.now(),calls=0
+    prototype.drawElements=function(...a){calls++;return drawElements.apply(this,a)}
+    window.requestAnimationFrame=f=>{next=f;return 1}
+    // Which of the next beats got a picture.
+    window.beats=n=>Array.from({length:n},()=>{const f=next,before=calls;next=null;f(now+=1000/60);return +(calls>before)}).join('')
+    garage.suspend(false)
+  })
+  assert.equal(await page.evaluate(()=>beats(10)),'1010101010','the title does not run evenly at 30')
+  await page.keyboard.press('x');await go.phase('walk')
+  assert.equal(await page.evaluate(()=>beats(8)),'11111111','the walk does not run at 60')
+  await go.context.close();console.log('Beats OK')
+  }
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
-  console.log('Garage: '+(parts.join(', ')||'keyboard, mouse, touch, calm')+' checked, no errors, no requests')
+  console.log('Garage: '+(parts.join(', ')||'keyboard, mouse, touch, calm, beats')+' checked, no errors, no requests')
 }finally{await browser.close()}
