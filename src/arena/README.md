@@ -111,7 +111,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 
 | File | Purpose |
 | --- | --- |
-| [arena.js](arena.js), [governor.js](governor.js) | The page mode: loading, the loop, switching it on and off, and the picture size on slow graphics cards |
+| [arena.js](arena.js) | The page mode: loading, the loop, switching it on and off. [../speed/](../speed/README.md) picks the quality and the picture size |
 | [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
 | [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
