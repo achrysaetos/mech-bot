@@ -14,7 +14,7 @@ try{
   await page.waitForFunction(()=>window.arena?.match,null,{timeout:120000})
   await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
   await page.evaluate(async({ids,seed,play,hide,round})=>{
-    arena.suspend(true)
+    await scansReady();arena.suspend(true)
     await arena.start({seed,entries:ids.map((id,i)=>({id,pilot:play&&!i?'player':{skill:.9}}))})
     arena.suspend(true)
     if(round)arena.place.show(round)

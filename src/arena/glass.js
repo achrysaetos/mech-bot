@@ -53,8 +53,8 @@ export function glass(){
     c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath()
     c.globalAlpha=.07*show;c.fillStyle=FOE;c.fill();line(FOE,1.5,.85*show)
     // A leader to the name, on the side that has room.
-    const cx=sight.x,cy=sight.y,x=cx+152*S,y=cy-78*S
-    c.beginPath();c.moveTo(cx+30*S,cy-22*S);c.lineTo(x-6*S,y);c.lineTo(x+4*S,y);line(INK,1,.55*show)
+    const cx=sight.x,cy=max(sight.y,(width<600&&height>width?362:190)*S),left=cx>width-270*S,x=left?cx-262*S:cx+152*S,y=cy-78*S
+    c.beginPath();c.moveTo(cx+(left?-30:30)*S,sight.y-22*S);c.lineTo(left?x+116*S:x-6*S,y);c.lineTo(left?x+106*S:x+4*S,y);line(INK,1,.55*show)
     const plan=e.mech.zones[zone.name],guns=plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id)
     const life=zone.hp/zone.max
     text(zoneName(zone.name).toUpperCase(),x+10*S,y,{size:17,alpha:show})
@@ -131,7 +131,7 @@ export function glass(){
 
   // ---- Danger ----
   // Which way something is, as an angle on the screen: up is ahead.
-  const bearing=(sight,p)=>{const dx=p.x-sight.eye.x,dz=p.z-sight.eye.z;return -(atan2(dx,dz)-sight.yaw)-PI/2}
+  const bearing=(sight,p)=>{const {x,z}=sight.rig.view==='high'?sight.f.drive.pos:sight.eye,dx=p.x-x,dz=p.z-z;return -(atan2(dx,dz)-sight.yaw)-PI/2}
   function danger(f,sight,dt){
     const x=width/2,y=height/2,r=min(width,height)*.36
     for(const [by,b] of blows){
@@ -168,19 +168,19 @@ export function glass(){
   }
 
   // ---- Guns that the crane brings ----
-  function drops(f,sight){
+  function drops(f,sight,keys){
     // Nothing is written over the player's own mech, nor one name over the other: a marker steps aside.
-    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,high=height*.17,low=height*.7,taken=[]
+    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=height*.17,low=height*.7,taken=[]
     const free=(x,y)=>!(abs(x-midX)<tall*.75&&abs(y-midY)<tall)&&taken.every(([u,v])=>abs(x-u)>92*S||abs(y-v)>50*S)
     for(const r of match.battle.racks??[]){
       if(!r.gun||r.phase==='leaving'||r.taker!==null&&r.taker!==f.id)continue
       const mine=!!f.weapons[r.gun.id],far=hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z)
       if(!mine||far<9)continue
       const p=project(at.set(r.at[0],8.5,r.at[1])),seen=p.w>1
-      let x=clamp(seen?p.x:p.x>width/2?0:width,side,width-side),y=clamp(seen?p.y:height*.3,high,low)
+      let x=clamp(seen?p.x:p.x>width/2?0:width,side,edge),y=clamp(seen?p.y:height*.3,high,low)
       if(!free(x,y)){
         const spots=[]
-        for(const u of [x,midX-tall*.75-1,midX+tall*.75+1,side,width-side])for(const v of [y,midY-tall-1,...taken.flatMap(([,v])=>[v-51*S,v+51*S])])if(u>=side&&u<=width-side&&v>=high&&v<=low&&free(u,v))spots.push([u,v])
+        for(const u of [x,midX-tall*.75-1,midX+tall*.75+1,side,edge])for(const v of [y,midY-tall-1,...taken.flatMap(([,v])=>[v-51*S,v+51*S])])if(u>=side&&u<=edge&&v>=high&&v<=low&&free(u,v))spots.push([u,v])
         if(spots.length)[x,y]=spots.reduce((a,b)=>hypot(b[0]-x,b[1]-y)<hypot(a[0]-x,a[1]-y)?b:a)
       }
       taken.push([x,y])
@@ -209,10 +209,9 @@ export function glass(){
     struck=max(0,struck-dt);kill=max(0,kill-dt)
     // Drawn where the sight says, because a camera that shakes does not move the aim.
     const cross=project(sight.goal);sight.x=cross.x;sight.y=cross.y
-    const list=triggers(f)
-    drops(f,sight);danger(f,sight,dt)
+    const list=triggers(f),keys=hands.mode!=='touch'
+    drops(f,sight,keys);danger(f,sight,dt)
     aimed(sight,dt);circle(hands,f,sight,dt)
-    const keys=hands.mode!=='touch'
     heat(f,sight.x,sight.y,list,hands.gun?.spec.slot,keys);guns(f,sight.x,sight.y,list,keys)
   }
   return {canvas,update,

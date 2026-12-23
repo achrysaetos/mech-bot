@@ -65,6 +65,7 @@ try{
     for(let k=0;k<3;k++){rack.left=.01;for(let i=0;i<4;i++)arena.advance(1/60)}
     battle.lift(rack);for(let i=0;i<4;i++)arena.advance(1/60)
   })
+  assert.deepEqual(await page.evaluate(()=>sound.score.place.noises.map(n=>'place.'+n.kind).filter(n=>!sound.bank.stock.has(n))),[],'machines of the arena without a sound')
   await page.click('.ar-leave');await until('it plays outside the arena',()=>sound.context.state==='suspended')
   // The garage takes over from a fight that only stands still.
   const garage=type=>page.evaluate(type=>{document.body.classList.toggle('inGarage',type==='enter');dispatchEvent(new CustomEvent('garage',{detail:{type}}))},type)
