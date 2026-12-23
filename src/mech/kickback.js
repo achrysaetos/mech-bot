@@ -60,8 +60,8 @@ export class Kickback{
   }
   reset(){for(const l of this.all)l.reset();this.asleep=true;this.shots=0}
   // A shot of `share` of what the body can take on its feet, along dir from the muzzle `at`, both in the
-  // mech's own frame.
-  shot(weapon,share,at,dir){
+  // mech's own frame. `climb` is how much of its throw the muzzle makes.
+  shot(weapon,share,at,dir,climb=1){
     const gun=this.guns[weapon]
     if(!gun||!(share>0))return
     const link=this.links[gun.carrier],s=size(share)/size(1/3),back=dir.map(n=>-n),waist=this.drive.joints.chest.p
@@ -69,8 +69,8 @@ export class Kickback{
     link.run.hit(back,link.reach*s)
     // The muzzle climbs and swings a little outwards, never twice the same.
     const drift=((this.shots++*2654435761>>>0)/4294967296-.5)*.9+(gun.side==='R'?-.25:gun.side==='L'?.25:0)
-    link.lift.hit([-1,drift,0],link.climb*s)
-    if(share<.12)link.rattle.hit([-1,drift*2.2,0],.022*sqrt(share/.02))
+    link.lift.hit([-1,drift,0],link.climb*s*climb)
+    if(share<.12)link.rattle.hit([-1,drift*2.2,0],.022*sqrt(share/.02)*climb)
     this.asleep=false
   }
   // `hold` is how firmly the stance ties the body down: 1 on its feet, more in the brace.
