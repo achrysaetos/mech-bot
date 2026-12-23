@@ -128,9 +128,9 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 
 The health of a zone is its structure. What the pilot notices is what sits inside it. Every zone with machinery has armour plate on each side, and the machinery sits at a real place behind it: the knee in the knee, the reactor in the chest, the loader at the back of the gun. [wear.js](wear.js) has the rules and all numbers, [mech/works.js](../mech/works.js) the usual set that a mech gets from its joints, jets and guns.
 
-1. A hit meets the plate of the side it came from. The plate wears by the damage of the shot. While it holds, it takes up to a third off the structure, and only an eighth of the shot gets through to the machinery, two fifths when the plate is about to go.
+1. A hit meets the plate of the side it came from. The legs look where the hips look. The chest, the arms, the head and all that hangs on them look where the chest looks, so a pilot can turn a hole away and still aim. The plate wears by the damage of the shot. While it holds, it takes up to a third off the structure, and only an eighth of the shot gets through to the machinery, two fifths when the plate is about to go.
 2. When a plate has nothing left, a `breach` event names the side. From then on every shot at that side goes all the way in and hurts a sixth more.
-3. What gets through wears the machinery close to the line of the shot, most of all the closest piece. `wear` goes from 0 to 1. The first twentieth costs nothing. From there the function falls evenly until the piece is dead at .95. A `fail` event tells each time a piece becomes `worn` (.16), `failing` (.5) or `dead` (.95).
+3. What gets through wears the machinery close to the line of the shot, most of all the closest piece. A shot goes 2.2 m deep, so from the front it never gets to the radiator and the thrusters: those take somebody behind you. `wear` goes from 0 to 1. The first twentieth costs nothing. From there the function falls evenly until the piece is dead at .95. A `fail` event tells each time a piece becomes `worn` (.16), `failing` (.5) or `dead` (.95).
 4. The machinery of a lost zone is dead.
 
 | Kind | What gets worse with its wear |
@@ -142,7 +142,7 @@ The health of a zone is its structure. What the pilot notices is what sits insid
 | `elbow` | The guns of that arm shake |
 | `motor` | The same as a shoulder, for a gun on a mount of its own |
 | `barrel` | It is bent, so shots go to one side: always the same one, up to 2.6 degrees, away from the shot that bent it. They also scatter. A beam loses up to two fifths of its damage |
-| `feed` | Reloads take up to twice as long. The hit that takes a loader to failing, and the one that kills it, jam the gun there and then (`jam`), until its mech has worked it free (`cleared`). A launcher leaves up to three of four rockets in their tubes (`misfire`) |
+| `feed` | Reloads take up to twice as long. A gun with tubes on both sides of the body has two loaders and waits for both. The hit that takes a loader to failing, and the one that kills it, jam the gun there and then (`jam`), until its mech has worked it free (`cleared`). A launcher leaves up to three of four rockets in their tubes (`misfire`) |
 | `reactor` | Guns and thrusters make more heat, the chest turns slower. From half its wear a long burn of the thrusters cuts out for half a second (`stutter`) |
 | `cooling` | The mech cools slower, also with open vents |
 | `thruster` | Speed on thrusters. With more thrust left on one side the mech turns and drifts to the other |
@@ -151,7 +151,7 @@ The health of a zone is its structure. What the pilot notices is what sits insid
 
 Legs and thrusters are apart on purpose. A mech with ruined knees still flies well, but every landing hurts. One without thrusters has to walk.
 
-`f.works[id]` is one piece: `wear`, `stage` (0 to 3), `zone` and `spec`, its row in the blueprint. `f.zones[z].plate` has the health left on each side, or null for a zone without plate, and `f.zones[z].whole` what it had at first. `f.strain` has the finished factors, and `f.strain.k[id]` how much of each piece is gone, 0 to 1. `f.drive.strain` is the same object, for the animation. `flaw(f,spec,mount)` says what is wrong with a gun. `f.wound({'knee.L':.7})` wears machinery by hand, for a test or a film. `f.condition(zone)` and `f.restore(zone,state)` save plate and machinery and put them back, as a gun does that changes hands.
+`f.works[id]` is one piece: `wear`, `stage` (0 to 3), `zone` and `spec`, its row in the blueprint. `f.zones[z].plate` has the health left on each side, or null for a zone without plate, and `f.zones[z].whole` what it had at first. `f.strain` has the finished factors, and `f.strain.k[id]` how much of each piece is gone, 0 to 1. `f.drive.strain` is the same object, for the animation. `flaw(f,spec,mount)` says what is wrong with a gun. `f.facing(zone,dir)` is the side of a zone that a shot along `dir` meets, and `health(f,work)` the damage that kills a piece, both also for the pilots. `f.wound({'knee.L':.7})` wears machinery by hand, for a test or a film. `f.condition(zone)` and `f.restore(zone,state)` save plate and machinery and put them back, as a gun does that changes hands.
 
 ## Support systems
 

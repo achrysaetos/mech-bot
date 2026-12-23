@@ -15,13 +15,15 @@ export const KINDS={
 const PLATE={
   core:{front:.24,side:.2,rear:.11,top:.13},
   head:{front:.25,side:.2,rear:.12,top:.15},
-  limb:{front:.3,side:.24,rear:.15,top:.18},
-  gear:{front:.15,side:.15,rear:.1,top:.1}
+  arm:{front:.3,side:.24,rear:.15,top:.18},
+  // Joints that carry the whole machine have less room for plate.
+  leg:{front:.24,side:.2,rear:.13,top:.15},
+  gear:{front:.22,side:.2,rear:.14,top:.14}
 }
 const LIMB=/^(arm|leg)[LR]$/
 const flatten=(z,shares)=>Object.fromEntries(SIDES.map(s=>[s,Math.round(z.hp*shares[s])]))
 export function platesOf(zone,works){
-  const {plate}=zone,rows=PLATE[zone.vital?'core':zone.name==='head'?'head':LIMB.test(zone.name)?'limb':'gear']
+  const {plate}=zone,rows=PLATE[zone.vital?'core':zone.name==='head'?'head':LIMB.exec(zone.name)?.[1]??'gear']
   if(plate===null||!plate&&!works.length)return null
   return {...Object.fromEntries(SIDES.map(s=>[s,0])),...plate??flatten(zone,rows)}
 }

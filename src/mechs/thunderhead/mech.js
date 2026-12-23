@@ -108,7 +108,7 @@ export default biped({
     mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
-  zones:{core:{hp:465,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
+  zones:{core:{hp:465,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:250},['gun'+side]:{hp:130,plate:{front:50,side:36,rear:18,top:18},sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
   manner,
   chassis:{gait,walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),

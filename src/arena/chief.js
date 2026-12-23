@@ -76,7 +76,7 @@ const FAILS={
   shoulder:['That arm follows late. Let them come into your line.','That arm follows you late. Keep moving sideways.'],
   elbow:['The guns on that arm shake. Go closer.','The guns on that arm shake. Stay further out.'],
   motor:['It follows late. Let them come into your line.','It follows you late. Keep moving sideways.'],
-  feed:['It loads slowly, and one more bad hit jams it.','It loads slowly. Come out right after a shot.'],
+  feed:['It loads slowly, so wait for a sure shot.','It loads slowly. Come out right after a shot.'],
   reactor:['Your thrusters cut out on a long burn. Burn in short hops.','Their thrusters cut out on a long burn. Push when they stop.'],
   cooling:['You cool slowly. Fire less, and vent early.','They cool slowly. Make them fire, then push.'],
   thruster:['You pull to that side when you burn. Walk more.','They cannot run from you now.'],

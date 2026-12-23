@@ -10,19 +10,19 @@ const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 export const STAGES=['sound','worn','failing','dead'],STAGE=[.16,.5,.95]
 export const stageOf=wear=>STAGE.filter(s=>wear>=s).length
 const LEAK=[.12,.4]       // share of a shot that reaches the machinery through whole plate, and through plate that is about to go
-const STOP=.35            // share of a shot that whole plate keeps from the structure of the zone
+const STOP=.2             // share of a shot that whole plate keeps from the structure of the zone
 const BARE=1.18           // and how much more a side without plate takes
-const REACH=.55           // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
+const REACH=.5            // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
 export const DEEP=2.2     // and along it. The radiator and the thrusters are out of reach from the front
-const STRAY=.07           // the least that any machinery of the zone gets, for what flies about inside
-const STOUT=1.15,HARD=[.23,.7] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
+const STRAY=.04           // the least that any machinery of the zone gets, for what flies about inside
+const STOUT=1.25,HARD=[.3,.7] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
 const EARLY=.06           // wear that costs nothing
 const HALT=2.6,COUGH=1.6,OUT=.5 // a failing reactor cuts the thrusters after a burn of so many seconds, so many fewer when it is dead, and for so long
 const JAM=[0,0,1.6,2.4]   // seconds that a gun is stuck when a hit takes its loader to each stage
-const SLOW=1.1            // how much longer a dead loader takes, as a share
+const SLOW=.8            // how much longer a dead loader takes, as a share
 const DUD=.75             // share of the rockets that it leaves in their tubes
 const LENS=.4             // share of a beam that a dead lens loses
-export const BEND=.045    // radians that a dead barrel points away from where it is aimed
+export const BEND=.038    // radians that a dead barrel points away from where it is aimed
 export const GIVE=.4      // how far a knee is gone when it starts to give way under a landing
 const UP=vector(0,1,0)
 
@@ -47,7 +47,7 @@ export function strain(f){
   const s={...SOUND,lame:{L:0,R:0},servo:{},k:{}},sum={},push={L:0,R:0,C:0}
   // What its sum says is how well a job is done that several pieces share: 1 for the usual set without a scratch.
   const share=(name,load,cost)=>{sum[name]=(sum[name]??0)+load*(1-cost)}
-  const turn=(joint,k)=>{if(f.mech.joints[joint]?.aim)s.servo[joint]={slow:min(s.servo[joint]?.slow??1,1-.72*k),stick:max(s.servo[joint]?.stick??0,.05*k)}}
+  const turn=(joint,k)=>{if(f.mech.joints[joint]?.aim)s.servo[joint]={slow:min(s.servo[joint]?.slow??1,1-.6*k),stick:max(s.servo[joint]?.stick??0,.05*k)}}
   for(const w of Object.values(f.works)){
     if(!carried(f,w)||w.stowed)continue
     const {kind,load,side}=w.spec,k=s.k[w.id]=goneness(f,w),lost=f.zones[w.zone].lost
@@ -82,7 +82,7 @@ export function flaw(f,spec,mount=spec.mounts?.[0]){
   const out={spread:0,bend:null,slow:1,feed:0,barrel:0,punch:1},{k}=f.strain,feeds=f.feeds[spec.id]??[]
   for(const w of f.guns[mount]??[]){
     const gone=k[w.id]??0
-    if(w.spec.kind==='barrel'){out.barrel=gone;out.spread+=.01*gone;out.bend=w.bent&&gone?w.bent.map(n=>n*BEND*gone):null}
+    if(w.spec.kind==='barrel'){out.barrel=gone;out.spread+=.007*gone;out.bend=w.bent&&gone?w.bent.map(n=>n*BEND*gone):null}
     else out.feed=gone
   }
   // A gun with tubes on both sides of the body has two loaders, and waits for both.
@@ -92,7 +92,7 @@ export function flaw(f,spec,mount=spec.mounts?.[0]){
   // A beam from a lens that is cracked has lost its edge.
   if(spec.kind==='beam')out.punch=1-LENS*out.barrel
   const side=f.armOf[mount]
-  if(side)out.spread+=.02*(k['elbow.'+side]??0)
+  if(side)out.spread+=.014*(k['elbow.'+side]??0)
   if(spec.kind!=='missile')out.spread+=.012*(1-min(1,f.strain.sight))
   return out
 }
