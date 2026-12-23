@@ -6,7 +6,7 @@ import {decal} from '../../render/layers.js'
 
 export function heart({grit,time}){
   const u={...world,grit,time,glow:{value:0}},root=new T.Group()
-  const lid=new T.Mesh(new T.CircleGeometry(34,64).rotateX(-Math.PI/2),new T.ShaderMaterial({name:'heart',uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+  const lid=new T.Mesh(new T.CircleGeometry(13,64).rotateX(-Math.PI/2),new T.ShaderMaterial({name:'heart',uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
     vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`uniform sampler2D grit;uniform float time,glow;varying vec2 p;
     float line(float d,float w,float f){return clamp((w-abs(d))/f+.5,0.,1.)*min(1.,2.*w/f+.15);}
@@ -19,12 +19,19 @@ export function heart({grit,time}){
       float flow=texture2D(grit,p/9.+vec2(time*.02,-time*.03)).r,beat=.78+.22*sin(time*2.1+flow*5.);
       vec3 hot=mix(vec3(5.,.75,.06),vec3(16.,5.6,1.1),flow*flow*1.6);
       vec3 c=hot*(joint+vent*.9)*beat+vec3(1.1,.16,.012)*(exp(-near*3.2)*.6+exp(-max(slot,0.)*4.)*.5)*(.4+flow);
-      c*=smoothstep(13.,11.,r);
-      // Its light on the floor around it. The lamp below the lid only reaches what stands there.
-      c+=vec3(.5,.13,.022)*smoothstep(34.,10.,r)*smoothstep(4.,13.,r)/(1.+r*r*.012)*(.6+.8*flow)*(.9+.1*beat);
-      gl_FragColor=vec4(c*glow,1.);
+      gl_FragColor=vec4(c*smoothstep(13.,11.,r)*glow,1.);
     }`}))
   lid.position.y=.02;lid.renderOrder=2;root.add(decal(lid))
+  // Its light on the floor around it, because the lamp below the lid only reaches what stands there. It brightens
+  // what is there already, so that dark steel stays dark and concrete does not end in a hard edge.
+  const shine=new T.Mesh(new T.RingGeometry(4,44,64,1).rotateX(-Math.PI/2),new T.ShaderMaterial({name:'heartlight',uniforms:u,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.DstColorFactor,blendDst:T.OneFactor,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+    vertexShader:'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform sampler2D grit;uniform float time,glow;varying vec2 p;
+    void main(){
+      float r=length(p),flow=texture2D(grit,p/9.+vec2(time*.02,-time*.03)).r;
+      gl_FragColor=vec4(vec3(5.2,1.5,.2)*smoothstep(44.,12.,r)*smoothstep(4.,12.,r)/(1.+r*r*.007)*(.65+.7*flow)*(.93+.07*sin(time*2.1))*glow,1.);
+    }`}))
+  shine.position.y=.02;shine.renderOrder=1;root.add(decal(shine))
   const tube=new T.CylinderGeometry(1,1,1,40,6,true);tube.translate(0,.5,0)
   const haze=new T.Mesh(tube,new T.ShaderMaterial({name:'plume',uniforms:u,transparent:true,depthWrite:false,side:T.BackSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     vertexShader:'varying vec2 at;varying float face,seen;varying vec3 where;void main(){at=vec2(uv.x,position.y);float r=9.6+position.y*4.5;where=vec3(position.x*r,position.y*26.,position.z*r);vec4 e=viewMatrix*vec4(where,1.);seen=-e.z;face=abs(dot(normalize(normalMatrix*normal),normalize(e.xyz)));gl_Position=projectionMatrix*e;}',
