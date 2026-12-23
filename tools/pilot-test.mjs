@@ -26,7 +26,7 @@ const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each}=
 const surprise=random=>{
   const seen=random()<.6,yes=()=>random()<.5
   return {d:5+random()*95,soon:5+random()*95,seen,met:true,lost:seen?0:random()*10,still:yes(),open:yes(),behind:random()*Math.PI,beside:random()*Math.PI,there:random()*40,
-    heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),ready:random()}
+    heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),ready:random(),hid:!seen&&yes(),camps:Math.floor(random()*4)}
 }
 const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
 

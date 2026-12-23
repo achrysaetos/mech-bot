@@ -142,8 +142,8 @@ export default biped({
   manner,chassis:{gait},
   pilot:{range:[25,60]},
   weapons:{
-    guns:{name:'Twin guns',kind:'beam',slot:'secondary',mount:['gunHigh','gunLow'],damage:17,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
-    rack:{name:'Cassette rack',kind:'missile',slot:'special',mount:['rackA','rackB'],damage:14,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26}
+    guns:{name:'Twin guns',kind:'beam',slot:'secondary',mount:['gunHigh','gunLow'],damage:19,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
+    rack:{name:'Cassette rack',kind:'missile',slot:'special',mount:['rackA','rackB'],damage:16,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26}
   },
   support:{
     carry:['smoke','interceptor'],
@@ -153,7 +153,7 @@ export default biped({
     // Two on the bare plates of the yokes, two side by side on the glacis.
     bricks:[[1.095,8.8,.83,-1.15,.34,.96],[.31,8.13,1.99,-.93,0,.8]].flatMap(([x,y,z,tip,yaw,scale])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,yaw*k,0],scale})))
   },
-  zones:{guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true}},
+  zones:{core:{hp:435},guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.
   brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.65,0,-.6],yaw:.22},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
   jets:['L','R'].flatMap(side=>JETS.map(([,tip],i)=>({part:'jet.'+side+i,at:[0,0,0],dir:[0,-Math.sin(tip),-Math.cos(tip)],radius:[.391,.264][i],length:[5.52,3.22][i]})))

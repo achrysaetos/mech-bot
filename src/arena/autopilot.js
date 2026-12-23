@@ -21,6 +21,7 @@ const RUMOUR=4                           // seconds until it hears roughly where
 const GLANCE=.4                          // seconds out of sight after which it has to find the target again
 const SURE=1                             // seconds that it holds on to a corner it has found, before it looks again
 const BESIDE=10                          // metres from a piece of cover at which it is a step away
+const BEHIND=16                          // metres from a piece of cover at which it still hides somebody
 const HAUNT=14                           // metres round the place where a target went out of sight before
 const CLOSE=8                            // metres to the closing ring at which it drops everything and walks in
 
@@ -92,7 +93,7 @@ export class Autopilot{
     for(const k in this.grudge)this.grudge[k]*=.8
     if(pick===this.foe)return
     this.foe=pick;this.part=null;this.noticed=this.spent=0;this.threat=1
-    if(!this.book.plans[this.plan?.id]?.own)this.plan=null
+    if(!this.book.plans[this.plan?.id]?.own)this.plan=this.nook=null
     if(!pick)return
     const {mind}=this,{pos}=pick.drive
     Object.assign(mind,{lost:0,view:0,met:false,dug:false,camps:0,yaw:bearing(pos,this.f.drive.pos)})
@@ -112,7 +113,7 @@ export class Autopilot{
     }
     if(!mind.lost){
       // Did the target step behind something, or was it me? Behind the same piece again means it fights from there.
-      mind.hid=battle.solids.some(s=>clearance(s,mind.pos.x,mind.pos.z)<BESIDE)&&!battle.solids.some(s=>clearance(s,f.drive.pos.x,f.drive.pos.z)<BESIDE&&!aside(s,f.drive.pos,mind.pos.clone().sub(f.drive.pos)))
+      mind.hid=battle.solids.some(s=>clearance(s,mind.pos.x,mind.pos.z)<BEHIND)&&!battle.solids.some(s=>clearance(s,f.drive.pos.x,f.drive.pos.z)<BESIDE&&!aside(s,f.drive.pos,mind.pos.clone().sub(f.drive.pos)))
       if(mind.hid){mind.camps=flat(mind.den,mind.pos)<HAUNT?mind.camps+1:1;mind.den.copy(mind.pos)}
     }
     mind.lost+=dt;mind.y=0

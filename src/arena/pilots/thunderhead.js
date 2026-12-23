@@ -28,8 +28,8 @@ export const thunderhead={
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.dugAt=p.at},
       fail:s=>s.lost>1.6||s.d<26||s.beside>1.3,done:s=>s.pain>.35,
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,main:howitzer,fire:w=>!mortar(w)||s.still,heat:96})},
-    // You went behind something. It knows where.
-    shell:{hold:[2.5,5],say:'I know where you are.',want:s=>s.hid&&s.lost>(s.camps>1?.3:.8)&&s.lost<8&&s.heat<55?.8:0,done:s=>s.lost===0,
+    // You went behind steel. It knows where. Concrete it shoots away instead.
+    shell:{hold:[2.5,5],say:'I know where you are.',want:(s,p)=>s.hid&&s.lost>(s.camps>1?.3:.8)&&s.lost<8&&s.heat<55?(p.wall()?.6:.8):0,done:s=>s.lost===0,
       begin:(s,p)=>{p.at=p.f.drive.pos.clone()},
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,blind:true,fire:w=>howitzer(w)||mortar(w),heat:88})},
     // Someone got close. Back away behind the small guns.

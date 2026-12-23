@@ -11,8 +11,8 @@ export const broadside={
   plans:{
     ...drills({near:35,cover:'Barrels are red. Wait for me.'}),
     // Straight at you, both cannons running. Without them it is the pods.
-    advance:{hold:[3.5,7],say:'Walking you down.',want:s=>s.open||s.threat<.4?.75:.5,
-      orders:(s,p)=>({band:[26,42],pace:s.d>52?'run':'walk',care:.05,side:.05*p.book.side,fire:w=>!pods(w)&&!ripple(w)||!p.kit.some(rotary),heat:88})},
+    advance:{hold:[3.5,7],say:'Walking you down.',want:s=>s.open||s.threat<.4?.85:.5,
+      orders:(s,p)=>({band:[20,36],pace:s.d>52?'run':'walk',care:.05,side:.05*p.book.side,fire:w=>!pods(w)&&!ripple(w)||!p.kit.some(rotary),heat:88})},
     // Rockets from behind something solid, until you are out of breath.
     corner:ambush({near:36,far:70,say:'Rockets from here.',main:pods,out:3,cap:74}),
     // Rockets in small groups, beside you more than at you, while it closes the distance.
