@@ -164,8 +164,8 @@ export function studio(r,scene,seed){
   const hasHDR=r.extensions.has('EXT_color_buffer_float')
   const type=hasHDR?T.HalfFloatType:T.UnsignedByteType
   const color=new T.WebGLRenderTarget(1,1,{type,samples:Math.min(r.capabilities.maxSamples,4)})
-  const glow=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
-  const uniforms={radiance:{value:color.texture},glare:{value:glow.texture},aspect:{value:1},amount:{value:0},theme:{value:0},linearPreview:{value:false},cutout:{value:false}}
+  const halo=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipMapLinearFilter})
+  const uniforms={radiance:{value:color.texture},glare:{value:halo.texture},aspect:{value:1},amount:{value:0},theme:{value:0},linearPreview:{value:false},cutout:{value:false}}
   const fullscreen=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const post=frag=>new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:frag,depthTest:false,depthWrite:false}))
   const bright=post(extraction),finish=post(composite)
@@ -194,10 +194,19 @@ export function studio(r,scene,seed){
     uniforms.amount.value=mode==='final'?bloom:0
     uniforms.linearPreview.value=!!channel||mode==='pregrade'||mode==='normal'||mode==='wire'
     if(uniforms.amount.value>0){
-      glow.setSize(Math.ceil(W/2),Math.ceil(H/2));r.setRenderTarget(glow);r.render(bright,fullscreen)
+      halo.setSize(Math.ceil(W/2),Math.ceil(H/2));r.setRenderTarget(halo);r.render(bright,fullscreen)
     }
     r.setRenderTarget(null);r.render(finish,fullscreen)
     return geometry
   }
-  return {settings,draw,pilot,adopt,stage,shadow}
+  // The names that the other parts of the game build against. The passes behind them follow.
+  const quality={scale:1,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.5,shadowSize:2048,motionBlur:true,depthOfField:false,bloomLevels:6,detail:1}
+  // A light that dies away after `life` seconds, and one that lasts for this picture only.
+  function flash(at,color,power,life){}
+  function glow(at,color,power,radius){}
+  // Take the light of a place from now on: place.light and place.weather, read again for every picture.
+  function light(place,weather){}
+  // Something that stood still has moved. Draws its shadow and its reflection again.
+  function stale(){}
+  return {settings,quality,draw,pilot,adopt,stage,shadow,flash,glow,light,stale}
 }
