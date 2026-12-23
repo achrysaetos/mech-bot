@@ -168,7 +168,7 @@ export class Autopilot{
   look(){
     const {foe,f,mind}=this
     if(!mind.seen){this.mark=null;return}
-    const from=this.gun?f.drive.muzzle(this.gun.spec.mounts[0]).at:this.eye(f.drive.pos)
+    const from=this.gun?f.drive.bore(this.gun.spec.mounts[0]).at:this.eye(f.drive.pos)
     const armed=Object.values(foe.weapons).filter(w=>!w.disabled).length
     const middle=v=>v.shape==='box'?v.at:v.a.clone().lerp(v.b,.5)
     const blunt=this.gun?.spec.splash>3?.4:1            // shells that burst are for the middle of the target
@@ -245,7 +245,8 @@ export class Autopilot{
   levers({brace=false,vent=false,smoke=false,swap=false,guard},dash){
     const {f,battle,mind,plan}=this
     // Open vents are an invitation, so it opens them where nobody is looking, and shuts them when somebody does.
-    this.vent=vent&&!f.overheated&&f.heat>(this.vent?4:35)&&(vent==='now'||!mind.seen)
+    // A beginner thinks of it late.
+    this.vent=vent&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill))&&(vent==='now'||!mind.seen)
     // One press for each plan.
     if(smoke&&this.puff!==plan.since&&this.charges('smoke')){this.puff=plan.since;this.press=battle.time+.1}
     return {brace:!!brace&&!dash,vent:this.vent,smoke:battle.time<this.press,swap:!!swap&&!f.swap&&!!battle.offer?.(f),...guard===undefined?null:{guard}}
@@ -260,7 +261,8 @@ export class Autopilot{
     const thrift=w=>volley(w.spec)/max(1,w.spec.heat),best=max(0,...kit.map(thrift))
     const saved=main?max(0,...kit.map(w=>main(w,this)&&w.clock<1&&w.phase==='ready'?w.spec.heat:0)):0
     const aim={spot:this.spot,drift:this.drift,lead:this.lead,sway:this.sway+(f.spread||0),flat:far,goal:mind.seen?foe.centre:this.spot}
-    let {heat}=f
+    // A beginner also takes the shots that overheat it.
+    let heat=f.heat-30*(1-this.skill)**2
     for(const w of main?ready.sort((a,b)=>main(b,this)-main(a,this)):ready){
       // One trigger fires every gun in its slot, so it costs the heat of them all.
       const {spec}=w,group=ready.filter(o=>o.spec.slot===spec.slot),more=pull[spec.slot]?0:group.reduce((sum,o)=>sum+o.spec.heat,0)

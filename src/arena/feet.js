@@ -107,7 +107,7 @@ function danger(p){
     if(!e.alive||e.team===f.team)continue
     for(const w of guns(e)){
       if(w.phase!=='windup'||!big(w.spec)||w.clock>.3||w.spec.windup-w.clock<react)continue
-      const {at,dir}=e.drive.muzzle(w.spec.mounts[0]),to=f.centre.sub(at),d=to.length()
+      const {at,dir}=e.drive.bore(w.spec.mounts[0]),to=f.centre.sub(at),d=to.length()
       if(d<w.spec.range&&dir.angleTo(to)*d<size*2)return atan2(to.x,to.z)
     }
   }

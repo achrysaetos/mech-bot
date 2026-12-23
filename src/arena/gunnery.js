@@ -79,7 +79,7 @@ export function loaded(f,soon=1.3){
 // believes: {spot, drift, lead, sway, flat, goal}. `goal` is the middle of the target.
 export const WORTH={
   shell(battle,f,foe,w,{spot,drift,lead,sway,flat}){
-    const {spec}=w,{at,dir}=f.drive.muzzle(spec.mounts[w.turn%spec.mounts.length])
+    const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length])
     if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,sway)<.12)return false
     // Follow the shot that would leave now, and see how close it passes to where the target will be.
     const out=battle.line(f,{...spec,spread:0},at,dir),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
@@ -100,7 +100,7 @@ export const WORTH={
   beam:(...given)=>WORTH.shell(...given),
   // Fly it in thought. Tubes may point straight up, and a missile that turns late needs the room.
   missile(battle,f,foe,w,{drift,goal}){
-    const {spec}=w,{at,dir}=f.drive.muzzle(spec.mounts[w.turn%spec.mounts.length]),mark=goal.clone()
+    const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length]),mark=goal.clone()
     if(mark.distanceTo(at)>spec.range*.85)return false
     const beat=.05,vel=battle.line(f,{...spec,spread:0},at,dir).multiplyScalar(spec.speed),reach=girth(foe.mech)*.7+spec.splash*.5
     for(let left=spec.range;left>0;left-=spec.speed*beat){
