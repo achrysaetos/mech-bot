@@ -1,6 +1,7 @@
 import {Vector3, Quaternion, Euler, MathUtils} from 'three'
 import {Legs} from './legs.js'
 import {Brace} from './brace.js'
+import {servo} from './servo.js'
 import {Rig} from './rig.js'
 import {stack} from './layers.js'
 import {reach} from './reach.js'
@@ -167,35 +168,8 @@ export class Drive{
     if(this.landed.length)this.tread=1
     for(const l of this.layers)l.step?.(dt,input)
   }
-  // Turn the aimed joints until their mount points at a world position. The error is measured
-  // on the last solved pose, so recoil, lean and joints further along the arm are included.
-  servo(target,dt){
-    this.aiming=damp(this.aiming,target?1:0,8,dt)
-    for(const a of this.aimed){
-      const {aim,parent}=a.joint,mount=this.hold[aim.mount]??aim.mount,spot=this.point[aim.mount]??target
-      const reach=aim.rate*dt
-      let yaw=-a.yaw,pitch=-a.pitch
-      if(spot){
-        const {at,dir}=this.muzzle(mount)
-        quat(0,this.yaw,0,inverse).multiply(parent?this.joints[parent].q:spare.identity()).invert()
-        const {arc}=this.mech.mounts[mount],pivot=this.locate(a.joint.name,a.joint.at),want=vector(...spot).sub(pivot)
-        // Nearer than the muzzle there is no line to follow. The barrel then only faces that way.
-        if(want.length()>at.distanceTo(pivot)+1)want.add(pivot).sub(at)
-        if(arc)loft(want,arc)
-        want.normalize().applyQuaternion(inverse)
-        const have=dir.applyQuaternion(inverse)
-        yaw=Math.min(Math.hypot(want.x,want.z),Math.hypot(have.x,have.z))>.05?wrap(Math.atan2(want.x,want.z)-Math.atan2(have.x,have.z)):0
-        pitch=Math.asin(clamp(have.y,-1,1))-Math.asin(clamp(want.y,-1,1))
-      }
-      const [lo,hi]=aim.yaw,goal=a.yaw+yaw,round=hi-lo>=2*PI-1e-6
-      // When the short way round ends outside the range, take the long way.
-      if(!round&&goal>hi&&goal-2*PI>=lo)yaw-=2*PI
-      else if(!round&&goal<lo&&goal+2*PI<=hi)yaw+=2*PI
-      a.yaw+=clamp(yaw*30*dt,-reach,reach)
-      a.yaw=round?wrap(a.yaw):clamp(a.yaw,lo,hi)
-      a.pitch=clamp(a.pitch+clamp(pitch*30*dt,-reach,reach),...aim.pitch)
-    }
-  }
+  // Turn the aimed joints until their mounts point at a world position, or home without one.
+  servo(target,dt){servo(this,target,dt)}
   signals(){
     const {phase,move,fly,boost,forward:fw,impact,altitude,mech,stand,tread}=this
     const swing=Math.cos(phase)*move,pace=swing*fw
@@ -284,7 +258,7 @@ export class Drive{
     if(name.startsWith('shoulder')){
       reach(limb,out.p,parent.q,goal.at,goal.bends?goal.bend:null,limb.upper,limb.lower)
       out.q.slerp(limb.upper,goal.w)
-    }else if(name.startsWith('elbow'))out.q.slerp(limb.lower,goal.w)
+    }else if(name.startsWith('elbow'))out.q.slerp(goal.fores?goal.fore:limb.lower,goal.w)
     else if(goal.aims)out.q.slerp(goal.q,goal.w*goal.aims)
   }
   // How fast a joint moves through the world, in m/s, from the last two poses.

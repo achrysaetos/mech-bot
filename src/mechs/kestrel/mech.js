@@ -5,6 +5,7 @@ import {kestrel} from './armour.js'
 import {pod, boom} from './dorsal.js'
 import {shield} from './equipment.js'
 import pike from './pike.js'
+import {handling} from './handling.js'
 
 const lifted=p=>offset(p,LIFT),guns=lifted([-1.602,9.944,-2.144])
 
@@ -33,7 +34,7 @@ export default biped({
   },
   stance:{toe:{L:.161,R:.36},hand:{L:[-.319,0,.135],R:[-.358,0,.135]},head:[.075,.069,0]},
   armour:kestrel,
-  coupling:{joint:'elbow.R',at:[-3.84,5.62,.62],turn:[.725,-.12,0],feed:[.12,.05,-1.25],grip:[.42,-.12,.86]},gun:{...pike,slot:'primary'},swap:{pace:.5,zone:'shield'},
+  coupling:{joint:'elbow.R',at:[-3.84,5.62,.62],turn:[.725,-.12,0],feed:[.12,.05,-1.25],grip:[.42,-.12,.86]},gun:{...pike,slot:'primary'},swap:{pace:.5,zone:'shield'},handling,
   joints:{
     chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
     guns:{at:guns,parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}}

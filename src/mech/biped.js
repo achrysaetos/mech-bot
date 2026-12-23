@@ -72,9 +72,9 @@ function extend(joint,more){
 
 // The joints of the body and what the guns do to them. How a mech moves on its feet is in carriage.js.
 const bearing=(k,point)=>({
-  base:{at:[0,0,0],turn:{x:{kickZ:.075},z:{kickX:-.075}},move:{x:{kickX:.22*k},y:{lift:1,down:-2.6*k},z:{kickZ:.3*k}}},
+  base:{at:[0,0,0],move:{y:{lift:1,down:-2.6*k}}},
   waist:{at:point.waist,parent:'base'},
-  chest:{at:point.chest,parent:'base',turn:{x:{down:.55,kickZ:.09},y:{kickX:.05}},aim:{mount:'heading',yaw:[-.7,.7],rate:2.2}},
+  chest:{at:point.chest,parent:'base',turn:{x:{down:.55}},aim:{mount:'heading',yaw:[-.7,.7],rate:2.2}},
   neck:{at:point.neck,parent:'chest'}
 })
 const limbs=(side,s,at)=>({

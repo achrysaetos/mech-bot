@@ -15,6 +15,9 @@ export class Fighter{
     this.drive=new Drive(mech);this.drive.reset({at,yaw})
     this.zones=Object.fromEntries(Object.keys(mech.zones).map(name=>[name,this.whole(name)]))
     this.weapons=Object.fromEntries(Object.values(mech.weapons).map(w=>[w.id,{id:w.id,spec:w,phase:'ready',clock:0,left:0,turn:0,disabled:false,struck:null,last:null}]))
+    // The body shows what its guns are doing.
+    this.drive.arms=this.weapons
+    Object.defineProperty(this.drive,'swap',{get:()=>this.swap})
     this.stamp=-1
     fit(this,support)
   }

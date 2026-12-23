@@ -1,5 +1,6 @@
 import {Euler, Vector3} from 'three'
 import {biped, aim} from '../../mech/biped.js'
+import {handling} from './handling.js'
 import {both, offset} from '../../mech/blueprint.js'
 import {mix} from '../../mech/forge.js'
 import {tailor, bone} from '../../mech/tailor.js'
@@ -60,6 +61,7 @@ export default biped({
       ['jet.'+side]:{joint:'chest',at:[s*.86,7.42,-1.92],turn:[Math.PI-.75,0,0],mirror:s<0,draw:thruster}
     }
   }),
+  handling,
   arms:{L:aim('gunL',{kick:.02}),R:aim('gunR',{kick:.02})},
   mounts:{
     ...both(side=>({['gun'+side]:{part:'barrels.'+side,at:offset(GUN,[0,-5.1,0]),dir:[0,-1,0]}})),

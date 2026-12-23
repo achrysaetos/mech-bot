@@ -2,6 +2,7 @@ import {biped, aim} from '../../mech/biped.js'
 import {both, offset} from '../../mech/blueprint.js'
 import {tailor, bone} from '../../mech/tailor.js'
 import {fist} from '../../mech/fist.js'
+import {handling} from './handling.js'
 import {chest, back, magazine, waist, skirt} from './torso.js'
 import {head} from './head.js'
 import {pauldron, forearm, hand} from './arms.js'
@@ -39,11 +40,8 @@ export default biped({
   frame,girth:{legs:1.15,arms:1.16,upperarm:1.02,waist:1.2,hand:1.42},stance:{toe:.2,hand:{L:[-.62,0,.04],R:[-.95,0,.04]}},
   bones:{chest:null,back:null,head:null,forearm:null,foot:null,hand:fist},
   armour:{hand,...tailor(frame,{chest,back,head,waist,pauldron,forearm,thigh,knee,shin,foot},{shoulder:[0,0,-.1]})},
-  coupling:{joint:'elbow.R',...hold(elbow.R,wrist.R),feed:[.12,0,-1.2],grip:[.62,0,.75]},gun:{...autocannon,slot:'secondary'},
+  coupling:{joint:'elbow.R',...hold(elbow.R,wrist.R),feed:[.12,0,-1.2],grip:[.62,0,.75]},gun:{...autocannon,slot:'secondary'},handling,
   joints:{
-    // Dug in, the hips drop and the body leans into the guns, which come down level.
-    base:{move:{y:{brace:-.72},z:{brace:.12}}},
-    chest:{turn:{x:{brace:.05}}},
     ...both((side,s)=>({
       ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.62,.6],yaw:[-.08,.08],rate:1.1}},
       // The tube runs back along its own axis.

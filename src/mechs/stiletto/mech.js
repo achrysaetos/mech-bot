@@ -1,5 +1,6 @@
 import {Vector3, Euler} from 'three'
 import {biped, aim} from '../../mech/biped.js'
+import {handling} from './handling.js'
 import {both, offset} from '../../mech/blueprint.js'
 import {tailor} from '../../mech/tailor.js'
 import * as armour from './armour.js'
@@ -68,6 +69,7 @@ export default biped({
   },
   jets:['L','R'].map(side=>({part:'wing.'+side,at:offset(NOZZLE.at,exhaust.map(n=>n*.4)),dir:exhaust,radius:.3,length:4.6})),
 
+  handling,
   arms:{L:aim('gunL',{kick:.05}),R:aim('gunR',{kick:.05})},
   mounts:both(side=>({
     ['gun'+side]:{part:'smg.'+side,at:MUZZLE},
