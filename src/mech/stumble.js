@@ -27,9 +27,13 @@ export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,tw
   let t=0,foot=first
   const from={L:motion.inside(pose.foot.L.at),R:motion.inside(pose.foot.R.at)},hips=(share,y,t,ease)=>motion.key('hips',t,stand.hips.at.clone().add(vector(x*far*share,y*size,z*far*share)),ease)
   // A bad knee folds first, and the whole body comes down on that side before the good foot can catch it.
-  if(lame){hips(.16,-.36*low,.24*tempo);motion.at(.24*tempo,{['knee.'+lame]:vector(lame==='L'?-.55:.55,-.1,1).normalize()})}
-  else hips(.12,-.05,.12*tempo)
-  motion.at(.14*tempo,{lean:lean(x,z,.13*p,twist*.4),chest:lean(x,z,.2*p,twist),head:lean(x,z,-.16*p,-twist*.5)})
+  // Radians that a bad knee lets the body down on its side.
+  const gives=lame?(lame==='L'?-.17:.17)*low:0,struck={lean:lean(x,z,.13*p,twist*.4),chest:lean(x,z,.2*p,twist),head:lean(x,z,-.16*p,-twist*.5)}
+  motion.at(.14*tempo,struck)
+  if(lame){
+    const over=(key,share)=>[...struck[key].slice(0,2),struck[key][2]+share*gives]
+    hips(.16,-.4*low,.26*tempo);motion.at(.26*tempo,{['knee.'+lame]:vector(lame==='L'?-.55:.55,-.1,1).normalize(),lean:over('lean',1),chest:over('chest',.3),head:over('head',-.6)})
+  }else hips(.12,-.05,.12*tempo)
   const swing=(s,share,long,wide)=>{
     const to=goal(s,share).add(vector(x*wide,0,z*wide)),mid=from[s].clone().lerp(to,.55).setY(m.ankle+(.35+.2*hypot(to.x-from[s].x,to.z-from[s].z)/size)*size*lift)
     motion.at(t,{['foot.'+s]:from[s].clone(),['sole.'+s]:[0,0,0],['knee.'+s]:stand.foot[s].knee.clone()},'soft')
@@ -43,7 +47,8 @@ export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,tw
     swing(foot,share,long,(last?.25:.7)*size)
     t+=long
     hips(share*.8-(last?0:.08),-(.42-.12*i)*low*(foot===lame?1.5:1),t);hips(share*.94,-(.62-.2*i)*low,t+.13*tempo)
-    motion.at(t,{lean:lean(x,z,(.15-.07*i)*p,twist*.3*(1-late)),chest:lean(x,z,(.06-.1*i)*p,twist*.5*(1-late)),head:lean(x,z,.1*p*(1-late))})
+    const [nod,yaw,roll]=lean(x,z,(.15-.07*i)*p,twist*.3*(1-late))
+    motion.at(t,{lean:[nod,yaw,roll+(i?0:.45*gives)],chest:lean(x,z,(.06-.1*i)*p,twist*.5*(1-late)),head:lean(x,z,.1*p*(1-late))})
     t+=.05*tempo;foot=opposite[foot]
   })
   // The other foot closes in, and the body rights itself with one last sway.

@@ -70,7 +70,7 @@ const OWN={
     rise:{style:'kip',wait:.7,seconds:1.6,hold:.1},
     death:{style:'skid',ahead:0},
     // It hops on the good leg, holds the other one up and hardly sets it down.
-    limp:{sag:.9,heave:1.7,spare:1.4,drag:-1,hurt:.8}
+    limp:{sag:.8,heave:1.4,drag:-1,hurt:.8}
   }
 }
 export const poiseOf=mech=>{

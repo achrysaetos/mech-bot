@@ -105,7 +105,7 @@ export function carriage(drive){
   // Standing, walking, on thrusters or in the air, as shares.
   const doing=()=>{const {move,boost,fly}=drive,down=1-fly;return [(1-move)*(1-boost)*down,move*(1-boost)*down,boost*down,fly]}
   function aim(input={}){
-    const {fly,boost,move,forward,surge,slew,stand,angular,rise}=drive
+    const {fly,boost,move,forward,surge,slew,stand,angular,rise,ails}=drive
     // Rooted in a stance, or holding still for a new gun, the body stays over the middle.
     const rooted=Math.max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0),ground=(1-fly)*(1-rooted)*(1-Math.min(1,boost*1.4))
     let x=0,z=0,h=0,lead=0,bear=0
@@ -118,10 +118,12 @@ export function carriage(drive){
       lead+=l.s*f.at.z;bear+=l.s*l.load
     }
     lead/=size
+    // On its good leg every mech lets the bad side hang, also one whose hips lean the other way.
+    const list=man.list+(abs(man.list)-man.list)*abs(ails.away)*(1-move)
     Object.assign(goals,{
       // Less in a side step, or the leg behind couldn't reach the floor.
       x:man.over*x*(1-.8*Math.min(1,4*move)*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
-      list:man.list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
+      list:list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
       pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace*Math.min(1,drive.vel.length()/mech.chassis.walk):man.push*(1-fly))*surge+fly*(.08-.17*rise),
       roll:-(.16*boost*drive.strafe+.05*slew+.055*angular*forward*(1+2*boost)),
       nod:man.lean*(forward*move)+.1*boost*forward+fly*(.05-.12*rise),steer:(angular+man.lead*((input.steer||0)*mech.chassis.turn-angular))*(1-rooted)

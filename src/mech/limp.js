@@ -10,8 +10,8 @@ const {damp,clamp,smoothstep}=MathUtils,{min,max,abs,sin,exp,hypot,PI,sign}=Math
 // What a dead piece does to the body of a mech of Kestrel's size, in metres and radians. The sag, the heave and
 // the timing of a leg also have a share for each mech, see `limp` in poise.js.
 const SAG=.75          // hips down onto a knee that carries the weight
-const REST=.34         // share of that while it only stands beside the good leg
-const DROP=10,CATCH=20,LIFT=6 // metres a second squared: it falls no faster than its own weight pulls, a leg stops it, and lifts it again
+const REST=.45         // share of that while it only stands beside the good leg
+const DROP=10,CATCH=20,LIFT=11 // metres a second squared: it falls no faster than its own weight pulls, a leg stops it, and lifts it again
 const TILT=[.23,.1]    // radians that the hips roll for each metre one side sags more than the other, and the chest a moment later
 const HEAVE=[.24,.13]  // hips up over the good leg while the bad one swings, and how far the body leans over it
 const CREEP=[7,.4]     // seconds of standing in which a dead knee gives way further, and metres. Then it is pushed up again
@@ -51,7 +51,7 @@ export function limp(drive){
   if(!drive.walker||!['base','waist','chest','neck','shoulder.L','elbow.L','shoulder.R','elbow.R'].every(n=>drive.rig.has(n)))return {}
   const {tempo,size,walker,mech}=drive,way=poiseOf(mech).limp,guard=Object.entries(way.guard)
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
-  const sag={L:new Spring(),R:new Spring()},stiff=2*PI*1.7/tempo
+  const sag={L:new Spring(),R:new Spring()},stiff=2*PI*2.1/tempo
   // heave   up over the good leg, to the left and to the right     tip     the chest comes after the hips
   // rush    ahead on the bad leg, back on the good one             fling   the hips throw a leg
   // over    the chest over a bad hip                                swirl   the body turns on when the feet have stopped
@@ -111,28 +111,28 @@ export function limp(drive){
     const brake=clamp(-1.3*surge*sign(forward),0,1)
     let up=0,ahead=0,throws=0,lean=0
     for(const s of SIDES){
-      const l=leg[s],good=leg[s==='L'?'R':'L'],k=felt(l.knee),{load}=walker.leg(s),swing=on!==undefined&&walker.legs[on].id===s
+      const l=leg[s],good=leg[s==='L'?'R':'L'],k=felt(l.knee),swing=on!==undefined&&walker.legs[on].id===s,t=swing?walker.active.elapsed/walker.active.duration:0
+      // Before the bad foot is down, the body already falls onto it.
+      const load=max(walker.leg(s).load,smoothstep(t,.68,1))
       // It gives way further the longer it stands, until the mech heaves itself up again.
       const dead=smoothstep(l.knee,.5,1)
       now.creep[s]=still>.5?now.creep[s]+dead*dt/(CREEP[0]*tempo):damp(now.creep[s],0,3,dt)
       if(now.creep[s]>1){now.creep[s]=0;sag[s].kick(-.9*size)}
       const at=sag[s],goal=ground*size*(way.sag*SAG*k*(max(REST*(1-move),load)+.45*brake)+CREEP[1]*dead*now.creep[s]**1.6)
-      at.v+=clamp(stiff*stiff*(goal-at.at)-2*(.6-.2*l.knee)*stiff*at.v,-(at.v>0?CATCH:LIFT),DROP)*dt;at.at+=at.v*dt
+      at.v+=clamp(stiff*stiff*(goal-at.at)-(at.v>0?1.2:2.4)*stiff*at.v,-(at.v>0?CATCH:LIFT/tempo**2),DROP)*dt;at.at+=at.v*dt
       // The knee caves in under what it carries, and trembles.
       const strain=min(1,max(0,sag[s].at)/(.6*size))
       l.cave=CAVE*strain+.09*dead*strain*drive.rig.noise(SIDE[s]+22,SHAKE[0])
       l.trail=size*boost*(1.3*max(0,now.veer*SIDE[s])-.4*max(0,-now.veer*SIDE[s]))
       const spare=max(0,l.bad-good.bad)*ground*move,h=felt(l.hip)
       ahead+=spare*(swing?-.7:1.6*load)*clamp(forward,-1,1)
-      if(swing){const {elapsed,duration}=walker.active,t=elapsed/duration;up-=SIDE[s]*spare*sin(PI*min(1,t))**2;throws+=SIDE[s]*h*(t<.14?.35:-1)*ground}
+      if(swing){up-=SIDE[s]*spare*sin(PI*min(1,t))**2;throws+=SIDE[s]*h*(t<.14?.35:-1)*ground}
       lean+=SIDE[s]*h*load*ground*(.35+.65*move)*(1-.6*abs(drive.strafe))
     }
     heave.step(up,dt);tip.step(sag.L.at-sag.R.at,dt);rush.step(.16*size*ahead,dt);fling.step(throws,dt);over.step(lean,dt)
     wade.step(WADE*way.sag*felt(both)*ground,dt)
     for(const s of SIDES)ails.low[s]=wade.at+(.72*(sag.L.at+sag.R.at)+2.6*TILT[0]*SIDE[s]*(sag.L.at-sag.R.at))/size
-    // Every foot that comes down on a bad knee drives it further in.
-    for(const {id} of drive.landed)sag[id].kick(.9*felt(leg[id].knee)*way.sag)
-    // So does a landing, the harder the fall.
+    // A landing drives a bad knee in, the harder the fall.
     if(altitude>0)now.air=drive.vy
     else if(now.air<0){for(const s of SIDES)sag[s].kick(-.42*now.air*felt(leg[s].knee));now.air=0}
     now.jet=boost*now.veer;sway(dt)

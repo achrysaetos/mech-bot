@@ -173,8 +173,8 @@ export class Legs{
         // briefly: the good one hurries past it, and then the mech takes its time. With two of them it wades.
         const ill=ails.leg[l.id],prop=ails.leg[other.id],spare=ill.bad-prop.bad,{both}=ails
         // To the side there is no time for that: the foot that stays behind would stretch the leg.
-        const slow=1+(.25*ill.bad+.3*ill.hip+.25*both)*(1-.9*Math.abs(drive.strafe)),hurt=slow*(1+.42*Math.min(0,spare)),brisk=this.hurry(slow)*(this.quick?.72:1)
-        const duration=(moving?gait.time*brisk:stand.stepping||gait.settle*(1+.3*worst))*hurt,rest=moving?brisk*(gait.rest*(1-.8*Math.max(0,spare))+gait.time*(.14*Math.max(0,-spare)+.2*both)):stand.stepping?0:.6*gait.rest
+        const calm=1-.9*Math.abs(drive.strafe),slow=1+(.25*ill.bad+.3*ill.hip+.25*both)*calm,hurt=slow*(1+.42*Math.min(0,spare)),brisk=this.hurry(slow)*(this.quick?.72:1)
+        const duration=(moving?gait.time*brisk:stand.stepping||gait.settle*(1+.3*worst))*hurt,rest=moving?brisk*(gait.rest*(1-.8*Math.max(0,spare))+gait.time*(.14*Math.max(0,-spare)+.2*both)*calm):stand.stepping?0:.6*gait.rest
         // Into a stance the foot goes low over the floor.
         const lift=stand.foot(l.id)?.at?Math.min(gait.lift+gait.arch,.4*this.size):undefined
         this.active={id,elapsed:0,duration,rest,from:l.sole.clone(),yaw:l.footYaw,roll:l.roll,lift}
