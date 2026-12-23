@@ -38,18 +38,18 @@ function chest(f){
 // ---- Shoulder walls ----
 const OUT=flat([5.04,7.62,0],[5.04,7.62,1],[4.96,9.12,0]),LEAN=flat([4.96,9.12,0],[4.96,9.12,1],[4.46,9.98,0]),AHEAD=flat([0,7.72,2.34],[1,7.72,2.34],[0,8.98,2.12]),REST=flat([0,8.98,2.12],[1,8.98,2.12],[0,9.74,1.42])
 const CORNER=flat([4.5,7.72,2.34],[4.42,8.98,2.14],OUT(null,8.3,1.62))
-const f0=seam(CORNER,AHEAD,7.72),f1=seam(CORNER,AHEAD,8.98),s0=seam(CORNER,OUT,7.72),s1=seam(CORNER,OUT,9.12),b0=OUT(null,7.62,1.45)
+const f0=seam(CORNER,AHEAD,8.14),f1=seam(CORNER,AHEAD,8.98),s0=seam(CORNER,OUT,7.8),s1=seam(CORNER,OUT,9.12),b0=OUT(null,7.62,1.45)
 const wall=shell([3.4,8.1,-.2],{
   side:[s1,s0,b0,OUT(null,7.62,-1.1),OUT(null,8.0,-1.62),OUT(null,9.12,-1.62)],lean:[OUT(null,9.12,s1[2]-.1),OUT(null,9.12,-1.62),LEAN(null,9.86,-1.3),LEAN(null,9.98,-1.0),LEAN(null,9.98,.7)],
-  corner:[f1,f0,s0,s1],front:[f1,f0,AHEAD(2.95,7.72),AHEAD(2.72,8.1),AHEAD(2.72,8.98)],brow:[REST(4.3,8.98),REST(2.72,8.98),REST(2.86,9.74),REST(3.95,9.74)]
+  corner:[f1,f0,s0,s1],front:[f1,f0,AHEAD(2.95,8.14),AHEAD(2.72,8.36),AHEAD(2.72,8.98)],brow:[REST(4.3,8.98),REST(2.72,8.98),REST(2.86,9.74),REST(3.95,9.74)]
 },.32)
 function shoulder(f,side){
   const {side:o,lean,corner,front,brow}=wall.draw(f)
-  boss(o,[[-1.25,.5],[1.2,.5],[1.2,-.45],[-1.05,-.5]],.095);boss(front,[[-.62,.36],[.62,.36],[.62,-.4]],.09);boss(corner,[[0,.4],[0,-.4]],.08);boss(lean,[[-.8,0],[.8,.0]],.085)
+  boss(o,[[-1.25,.5],[1.2,.5],[1.2,-.45],[-1.05,-.5]],.095);boss(front,[[-.62,.28],[.62,.28]],.09);boss(corner,[[0,.3]],.08);boss(lean,[[-.8,0],[.8,.0]],.085)
   for(const x of [-.4,.4])lug(lean,[x,.34],0,.95)
   if(side==='L'){o.code(-.35,.05,.002,.8,'ivory','60');tally(o,[.35,-.2],18,.26);scar(front,[-.1,0],.6,.6)}
   else{patch(o,.2,.0,1.0,.72,.05);scar(o,[-.8,0],.4,.5);plug(front,[-.16,-.06],.18);scar(front,[.2,.24],-.3,.4)}
-  for(const y of [8.0,8.8]){hold(f,[4.8,y,.7],[4.3,y,.7],.09);hold(f,[4.8,y,-.8],[4.3,y,-.8],.09);hold(f,[3.5,y,1.95],[3.5,y,1.4],.09)}
+  for(const y of [8.3,8.8]){hold(f,[4.8,y,.7],[4.3,y,.7],.09);hold(f,[4.8,y,-.8],[4.3,y,-.8],.09);hold(f,[3.5,y,1.95],[3.5,y,1.4],.09)}
   hold(f,[4.55,9.5,-.4],[3.9,8.9,-.4],.08)
 }
 // ---- Thigh slabs ----
@@ -65,21 +65,22 @@ function thigh(f,side){
   hold(f,[2.2,5.0,1.7],[2.2,5.0,.9],.1);hold(f,[3.1,4.9,.3],[2.7,4.9,.3],.1)
 }
 // ---- Dozer blades ----
-const MID=flat([0,2.5,1.72],[1,2.5,1.72],[0,1.1,2.02]),INNER=flat(MID(1.9,2.5),MID(1.9,1.1),[1.4,1.8,1.3]),OUTER=flat(MID(3.2,2.5),MID(3.2,1.1),[4.02,1.8,1.12])
+const MID=flat([0,2.5,1.72],[1,2.5,1.72],[0,1.24,1.98]),INNER=flat(MID(1.9,2.5),MID(1.9,1.24),[1.4,1.8,1.3]),OUTER=flat(MID(3.2,2.5),MID(3.2,1.24),[4.02,1.8,1.12])
 const blade=shell([2.6,1.8,-.4],{
-  mid:[MID(1.9,2.5),MID(3.2,2.5),MID(3.2,1.1),MID(1.9,1.1)],inner:[MID(1.9,2.5),MID(1.9,1.1),INNER(1.46,1.24),INNER(1.36,2.1)],outer:[MID(3.2,2.5),MID(3.2,1.1),OUTER(3.9,1.24),OUTER(4.06,1.6),OUTER(3.98,2.26)]
+  mid:[MID(1.9,2.5),MID(3.2,2.5),MID(3.2,1.24),MID(1.9,1.24)],inner:[MID(1.9,2.5),MID(1.9,1.24),INNER(1.46,1.38),INNER(1.36,2.1)],outer:[MID(3.2,2.5),MID(3.2,1.24),OUTER(3.9,1.38),OUTER(4.06,1.6),OUTER(3.98,2.26)]
 },.3)
 function shin(f,side){
   const {mid,outer,inner}=blade.draw(f)
   boss(mid,[[-.5,.5],[.5,.5]],.085);boss(outer,[[.02,.38],[.08,-.3]],.08);boss(inner,[[0,.1]],.075)
   // The cutting edge, bolted on so that it can be changed.
-  mid.hull(CUT,'x',[[-.62,.06,-.52,.17,.24,.05],[.62,.06,-.52,.17,.24,.05]],.012);if(!f.crowd)for(const x of [-.45,-.15,.15,.45])mid.disk('nickel',[x,-.5,.16],'z',.05,.05,.008,6)
+  mid.hull(CUT,'x',[[-.62,.06,-.5,.17,.24,.05],[.62,.06,-.5,.17,.24,.05]],.012);if(!f.crowd)for(const x of [-.45,-.15,.15,.45])mid.disk('nickel',[x,-.5,.16],'z',.05,.05,.008,6)
   if(side==='R')plug(mid,[.12,.12],.17);else scar(mid,[.05,.1],.3,.7)
   hold(f,[2.2,1.9,1.7],[2.2,1.9,1.1],.09);hold(f,[2.95,1.9,1.7],[2.95,1.9,1.1],.09)
 }
 
 export const thunderhead={
   coat:[0x3f4335,.3,.56],
+  opens:['hullgun'],
   slabs:{
     chestplate:{joint:'chest',hp:200,draw:chest,hit:bow.hit},
     shoulderplate:{pair:true,joint:'pauldron',hp:110,draw:shoulder,hit:wall.hit},

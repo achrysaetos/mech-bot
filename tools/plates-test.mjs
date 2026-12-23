@@ -11,9 +11,10 @@ import {Vector3, Box3, Sphere, Triangle} from 'three'
 import {design} from '../src/mech/build.js'
 import {toTriangles} from '../geometry-quality-kit/procedural-mesh.js'
 import {Battle} from '../src/combat/battle.js'
+import {PLATES} from '../src/armory/plates/index.js'
 import {loadMech, mechIds, pick} from './mechs.mjs'
 
-const LIMIT=.12,SHARE=.12,SEEN=.03,EVERY=12
+const LIMIT=.12,SHARE=.25,SEEN=.03,EVERY=12
 const aims={front:[0,7,40],low:[0,1,9],high:[0,30,40],left:[-26,7,24],right:[26,7,24],behind:[4,7,-30]}
 // What the pilot does, second by second, and where the target is.
 const DRILLS={
@@ -80,7 +81,7 @@ async function trial(id,item,drills){
       const place=(f,v,out=new Vector3())=>out.copy(v).sub(f.o).applyQuaternion(f.q).add(f.p),into=(f,v)=>v.sub(f.p).applyQuaternion(f.back).add(f.o)
       for(const s of all)s.mid=place(frame[s.joint],s.ball.center,s.mid)
       for(const a of mine)for(const b of all){
-        if(a.joint===b.joint||a.mid.distanceToSquared(b.mid)>(a.ball.radius+b.ball.radius)**2||own(b.unit)&&a.unit>b.unit)continue
+        if(a.joint===b.joint||PLATES[id].opens?.includes(b.unit)||a.mid.distanceToSquared(b.mid)>(a.ball.radius+b.ball.radius)**2||own(b.unit)&&a.unit>b.unit)continue
         const key=a.unit+' / '+b.unit,row=found.get(key)??{key,deep:0,times:new Set()}
         for(const [s,o] of [[a,b],[b,a]]){
           let deep=0

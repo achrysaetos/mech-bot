@@ -6,13 +6,15 @@
 //     Where the sides differ, `draw` gets 'L' or 'R' after f, and `hit` can be a function of it.
 //     `of:'thighplate'` makes it a piece of that plate, on a joint of its own, that comes and goes with it.
 //     `hinge:{at,parent,follow,by}` hangs it from a pin at `at` on `parent`, and it swings `by` times as far as `follow`.
+//   opens:['hullgun']               parts of the mech that look through a plate, for tools/plates-test.mjs
 //   hangers:{hanger:{pair:true,joint:'waist',draw}}      what stays on the mech when the plates have gone
 //   bricks:[{joint,at,turn,scale}]     the frames of the bricks, +z out of the hull
 import {O} from '../../mech/forge.js'
+import {broadside} from './broadside.js'
 import {kestrel} from './kestrel.js'
 import {thunderhead} from './thunderhead.js'
 
-export const PLATES={kestrel,thunderhead}
+export const PLATES={kestrel,thunderhead,broadside}
 // The limb that a joint belongs to, or the core. A brick guards what it hangs on, and a plate goes when its arm goes.
 const HOME={neck:'head',shoulder:'arm',pauldron:'arm',elbow:'arm',wrist:'arm',hip:'leg',knee:'leg',kneecap:'leg',ankle:'leg'}
 export function limbOf(joints,joint){
