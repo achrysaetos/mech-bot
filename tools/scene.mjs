@@ -3,7 +3,7 @@
 //   node tools/scene.mjs finish kestrel thunderhead --film     frames for a clip, not only for a strip
 //   node tools/scene.mjs trophy longreach kestrel            the winner takes the gun, without the finish before it
 //   node tools/scene.mjs break kestrel thunderhead --job=patch --lose=armL --pick=4    the crews after the first round.
-//     --job=patch|rearm|refit, --lose=<zone> shot away before, --pick=<second> of your choice, --ready does not wait after it, --across looks at the rival
+//     --job=patch|rearm, --lose=<zone> shot away before, --pick=<second> of your choice, --ready does not wait after it, --across looks at the rival
 // --at=3.2,4 full pictures at these seconds  --from=1 --to=6  --fps=30  --size=960x540  --every=.25 for the strip
 // --after=2 goes on for two seconds after the scene
 // --clean without the text and marks  --full with haze and beams, which a machine without a graphics card leaves out

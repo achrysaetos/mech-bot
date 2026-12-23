@@ -4,6 +4,7 @@
 import {Matrix4, Quaternion, Vector3, MathUtils} from 'three'
 import {SIDES} from '../mech/works.js'
 import {survey} from '../damage/survey.js'
+import {keep, modelOf, look, lines, soften, canvas, paint, FINE} from './engrave.js'
 
 const {min,max,abs,ceil,floor,round,hypot,sin,cos,atan2,exp,PI}=Math,{clamp,lerp}=MathUtils
 const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
@@ -11,7 +12,6 @@ export const TONES=[INK,INK,YOU,FOE]              // by stage
 // The joints that the figure bends at. Everything else moves with the one above it.
 const MAIN=/^(waist|chest|neck|(hip|knee|ankle|shoulder|elbow)\.[LR])$/
 const SKIN=.24                                    // metres that a side plate is thick in the drawing, more than it is
-const FINE=2                                      // samples for each pixel, both ways
 const SPECK=.16                                   // metres: what is smaller leaves no line
 const CALM=5.5                                    // how fast the figure follows, slow enough that a step is only a sway
 const SWING=2.4                                   // metres beside the figure for an arm that is thrown out
@@ -20,53 +20,8 @@ const TICK=1/24                                   // seconds between two drawing
 const FALL=.85                                    // seconds that a plate takes to fall away
 
 // ---- The model, seen from the front ----
-const models=new WeakMap()
-// Called while the mech is built, with the body that the arena shows. The drawing is made from its triangles.
-export const keep=(mech,base)=>models.set(mech,base)
+export {keep}
 
-// The plate or the frame of one limb as a small picture: how far each spot is, which piece it is on and which way it faces.
-function look(geometry,index,pieces,scale,[x0,y1],w,h){
-  const deep=new Float32Array(w*h).fill(-1e9),id=new Uint16Array(w*h),face=new Int8Array(w*h*2)
-  const {array:at}=geometry.attributes.position,{array:way,itemSize:step}=geometry.attributes.normal
-  pieces.forEach(({indices:[from,count]},n)=>{
-    for(let i=from;i<from+count;i+=3){
-      const a=index[i],b=index[i+1],c=index[i+2],nx=(way[a*step]+way[b*step]+way[c*step])/3,ny=(way[a*step+1]+way[b*step+1]+way[c*step+1])/3
-      const ax=(at[a*3]-x0)*scale,ay=(y1-at[a*3+1])*scale,bx=(at[b*3]-x0)*scale,by=(y1-at[b*3+1])*scale,cx=(at[c*3]-x0)*scale,cy=(y1-at[c*3+1])*scale
-      const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
-      if(area>-1e-6)continue
-      const za=at[a*3+2],zb=at[b*3+2],zc=at[c*3+2]
-      const left=max(0,ceil(min(ax,bx,cx)-.5)),right=min(w-1,floor(max(ax,bx,cx)-.5)),top=max(0,ceil(min(ay,by,cy)-.5)),foot=min(h-1,floor(max(ay,by,cy)-.5))
-      for(let y=top;y<=foot;y++)for(let x=left;x<=right;x++){
-        const px=x+.5,py=y+.5,u=((bx-px)*(cy-py)-(by-py)*(cx-px))/area,v=((cx-px)*(ay-py)-(cy-py)*(ax-px))/area
-        if(u<0||v<0||u+v>1)continue
-        const z=u*za+v*zb+(1-u-v)*zc,k=y*w+x
-        if(z<=deep[k])continue
-        deep[k]=z;id[k]=n+1;face[k*2]=nx;face[k*2+1]=ny
-      }
-    }
-  })
-  return {deep,id,face,w,h}
-}
-// Where a line goes: 1 round the outside, less where one piece ends on another or an edge is sharp.
-function lines({deep,id,face,w,h}){
-  const out=new Float32Array(w*h)
-  const test=(k,j)=>{
-    const a=id[k],b=id[j]
-    if(!a&&!b)return
-    const far=abs(deep[k]-deep[j]),turn=abs(face[k*2]-face[j*2])+abs(face[k*2+1]-face[j*2+1])
-    const e=!a||!b?1:far>.3?.9:far>.09?.62:a!==b&&turn>26?.5:turn>58?.42:0
-    if(e>out[k])out[k]=e
-    if(e>out[j])out[j]=e
-  }
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x;if(x+1<w)test(k,k+1);if(y+1<h)test(k,k+w)}
-  return out
-}
-// From FINE samples to one pixel.
-function soften(w,h,read){
-  const W=w/FINE,H=h/FINE,out=new Float32Array(W*H)
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)out[(y/FINE|0)*W+(x/FINE|0)]+=read(y*w+x)
-  return out.map(n=>n/FINE/FINE)
-}
 // Cracks run out from the middle of a plate. Each spot of one has the wear at which the crack has got there.
 function cracks(w,h,solid,seed,size){
   const out=new Float32Array(w*h).fill(2),cells=[]
@@ -91,7 +46,7 @@ function cracks(w,h,solid,seed,size){
 
 // Every limb of a mech as two pictures, what covers it and what is in it, for `scale` pixels a metre.
 function draft(mech,scale){
-  const base=models.get(mech),{geometry}=base,{pieces,plates}=survey(mech,base),index=geometry.index.array,{array:at}=geometry.attributes.position,rows={}
+  const base=modelOf(mech),{geometry}=base,{pieces,plates}=survey(mech,base),index=geometry.index.array,{array:at}=geometry.attributes.position,rows={}
   const owner={};for(const z of Object.values(mech.zones))for(const p of z.parts)owner[p]=z.name
   for(const p of pieces){
     const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
@@ -140,14 +95,7 @@ function edges(w,h,solid,thick){
 }
 
 // ---- One limb in its present state ----
-const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),[ink,edge,foe]=[INK,EDGE,FOE].map(rgb)
-function paint(w,h,colour){
-  const node=canvas(w,h),c=node.getContext('2d'),image=c.createImageData(w,h)
-  for(let k=0;k<w*h;k++)colour(k,image.data,k*4)
-  c.putImageData(image,0,0)
-  return node
-}
 const spot=(d,i,from,to,u,alpha)=>{for(let c=0;c<3;c++)d[i+c]=from[c]+(to[c]-from[c])*u;d[i+3]=alpha*255}
 // A dark edge of one pixel, so that a limb stands out from the one behind it and from the sky.
 const halo=(solid,w,h,k)=>{const x=k%w;return max(solid[k],x?solid[k-1]:0,x<w-1?solid[k+1]:0,solid[k-w]??0,solid[k+w]??0)}
