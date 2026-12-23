@@ -767,7 +767,7 @@ export function director({canvas}){
     let sway=0,tilt=0
     if(view){
       if(!visiting)shot=null
-      visit(view);jump=!visiting||!!view.cut;sway=.6;tilt=(view.roll||0)*deg;watch=null
+      visit(view);jump=!visiting||!!view.cut;sway=.6;tilt=(view.roll||0)*deg;watch=followed
     }else{
       if(visiting)shot=null
       if(shot)handle(dt,playing)
