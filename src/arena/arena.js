@@ -138,7 +138,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera.updateMatrixWorld()
     fx.face(camera)
     for(const l of extras)l.face?.(camera)
-    steady.draw(()=>{pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})})
+    pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})
     panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
     front.update(drawn,{hands,camera,hidden:panel.clean});drawn=lapse=0
   }

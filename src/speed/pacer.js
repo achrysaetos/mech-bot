@@ -1,89 +1,64 @@
-// Holds a fight at 60 pictures a second by drawing fewer pixels when the graphics card needs too
-// long, and more again when it has time. It asks the card how long a picture took. Browsers that do
-// not tell, such as Safari, get the older way: draw less when pictures come late, and go back if
-// that did not help, because then something else is the limit.
-export const GOAL=12.5,LATE=14.8,EARLY=11
-const WINDOW=30,SETTLE=8        // pictures per decision, pictures to skip after a change
-const {min,max}=Math
-const middle=list=>list.toSorted((a,b)=>a-b)[list.length>>1]
+// Holds a fight at 60 pictures a second by drawing the solids with fewer pixels, but only while pictures
+// really come late. When they come on time again it gives the pixels back, one step after the other.
+//
+// The timer of the graphics card can't guide this. An M1 slows its clock when it has little to do, so that
+// timer says 12 to 16 ms for a picture that needs 9, at any size. A pacer that believed it went on taking
+// pixels away while the game ran at 60.
+import {cost} from './quality.js'
 
-// The scale at which a picture that took `ms` at `scale` takes GOAL. `way` is one of WAYS in quality.js.
-export function fit(scale,ms,{cost,least}){
-  const want=cost(scale)*GOAL/ms
+export const GOAL=15.5,SLOW=17.2   // milliseconds between two pictures: what a cut aims for, and what is late
+const WINDOW=40,SETTLE=8            // pictures for each decision, and pictures to skip after a change
+const CALM=8,DEAF=12,LONGEST=128    // windows: before pixels come back, after a cut that did not help, at most
+const STEP=1.09                     // one step up
+const {min,max,abs}=Math
+
+// The scale at which a picture that took `ms` at `scale` takes `goal`.
+export function fit(scale,ms,goal,least){
+  const want=cost(scale)*goal/ms
   let low=least,high=1
+  if(cost(high)<=want)return high
   for(let i=0;i<12;i++){const mid=(low+high)/2;cost(mid)>want?high=mid:low=mid}
   return low
 }
 
-// `ask` is the timer of the graphics card, or null.
-export function pacer(ask,way){
-  const {least}=way
-  let scale=1,list=[],skip=SETTLE,late=0,early=0,shown=null
-  // For the older way.
-  let sum=0,count=0,slow=0,before=null,rest=0,wait=12
+export function pacer(){
+  let scale=1,least=1,sum=0,count=0,skip=SETTLE,slow=0,calm=0,wait=CALM,rest=DEAF,deaf=0,raised=false,cut=null
   function change(to){
     to=min(1,max(least,to))
-    if(Math.abs(to-scale)<.02)return
-    scale=to;list=[];skip=SETTLE;late=early=0
+    if(abs(to-scale)<.005)return false
+    scale=to;sum=count=slow=calm=0;skip=SETTLE
+    return true
   }
-  function decide(){
-    const ms=shown=middle(list)
-    list=[]
-    late=ms>LATE?late+1:0;early=ms<EARLY&&scale<1?early+1:0
-    // Down at once when it is far off, otherwise after a second look. Up only after a calm while.
-    if(late>1||ms>LATE*1.3)change(fit(scale,ms,way))
-    else if(early>5)change(min(scale*1.1,fit(scale,ms,way)))
-  }
-  function guess(interval){
-    sum+=interval
-    if(++count<45)return
-    const mean=sum/count
-    sum=count=0
-    if(before&&mean>before.mean*.93){scale=before.scale;before=null;rest=wait;wait*=4;return}
-    before=null
-    if(rest>0){rest--;return}
-    slow=mean>18.5?slow+1:0
-    if(slow>1&&scale>least){before={mean,scale};scale=max(least,scale*.82)}
+  function decide(mean){
+    if(cut){
+      // It was not the number of pixels that made the pictures late, so they come back.
+      const {from,hope}=cut
+      cut=null
+      if(mean>SLOW&&mean>hope){change(from);deaf=rest;rest=min(LONGEST,rest*2);return}
+    }
+    if(deaf>0){deaf--;return}
+    slow=mean>SLOW?slow+1:0;calm=mean>SLOW?0:calm+1
+    if(slow>1||mean>SLOW*1.4){
+      const from=scale
+      // The last step up was too much. The next one comes later.
+      if(raised)wait=min(LONGEST,wait*2)
+      raised=false
+      if(!change(fit(scale,mean,GOAL,least)))return
+      const share=cost(scale)/cost(from)
+      if(share<.93)cut={from,hope:mean*(1+share)/2}
+    }else if(calm>=wait)raised=change(scale*STEP)||raised
   }
   return {
     get scale(){return scale},
-    // Milliseconds of the card for a picture, the middle value of the last half second. Null if it does not tell.
-    get card(){return shown},
-    set(value){scale=min(1,max(least,value));list=[];skip=SETTLE;late=early=0;before=null},
-    draw(picture){ask?ask.time(picture):picture()},
-    // After every picture, with the time since the last one.
-    frame(interval){
-      if(!ask)return guess(interval)
-      for(const ms of ask.answers()){
-        if(skip>0)skip--
-        else if(list.push(ms)===WINDOW)decide()
-      }
-    }
-  }
-}
-
-// One query around a whole picture. Parts of a picture cannot be timed this way, see meter.js.
-export function timer(gl){
-  const ext=gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  if(!ext)return null
-  const waiting=[],spare=[],found=[]
-  return {
-    time(picture){
-      if(waiting.length>7)return picture()
-      const q=spare.pop()??gl.createQuery()
-      gl.beginQuery(ext.TIME_ELAPSED_EXT,q);picture();gl.endQuery(ext.TIME_ELAPSED_EXT)
-      waiting.push(q)
-    },
-    // Answers come a few pictures later. After a break in the clock of the card none of them counts.
-    answers(){
-      found.length=0
-      const broken=gl.getParameter(ext.GPU_DISJOINT_EXT)
-      while(waiting.length&&(broken||gl.getQueryParameter(waiting[0],gl.QUERY_RESULT_AVAILABLE))){
-        const q=waiting.shift()
-        if(!broken)found.push(gl.getQueryParameter(q,gl.QUERY_RESULT)/1e6)
-        spare.push(q)
-      }
-      return found
+    // Begin at `to` and never go under `floor`.
+    set(to,floor=least){least=floor;scale=min(1,max(least,to));sum=count=slow=calm=deaf=0;skip=SETTLE;cut=null;raised=false;wait=CALM;rest=DEAF},
+    // After every picture, with the milliseconds since the last one. One long stop is no sign of a slow card.
+    frame(gap){
+      if(skip>0){skip--;return}
+      sum+=min(gap,SLOW*2)
+      if(++count<WINDOW)return
+      const mean=sum/count
+      sum=count=0;decide(mean)
     }
   }
 }
