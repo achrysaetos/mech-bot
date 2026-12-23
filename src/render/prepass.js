@@ -68,14 +68,21 @@ void main(){
   }
   size(w,h){
     if(this.target?.width===w&&this.target.height===h)return
-    this.target?.dispose();this.depth?.dispose()
+    this.free()
     this.depth=new DepthTexture(w,h,UnsignedIntType)
     const near={magFilter:NearestFilter,minFilter:NearestFilter,format:RGBAFormat,type:HalfFloatType}
-    const t=this.target=new WebGLRenderTarget(w,h,{...near,count:2,depthTexture:this.depth})
-    t.textures[1].format=RedFormat;t.textures[1].type=FloatType
+    const make=()=>{
+      const t=new WebGLRenderTarget(w,h,{...near,count:2,depthTexture:this.depth})
+      t.textures[1].format=RedFormat;t.textures[1].type=FloatType
+      return t
+    }
+    this.target=make();this.older=make()
   }
+  // The surfaces and solids of the picture before this one.
+  get before(){return this.older.textures}
   run(r,scene,camera){
-    const {overrideMaterial,background}=scene,{mask}=camera.layers,{autoClear}=r,gl=r.getContext()
+    const {overrideMaterial,background}=scene,{mask}=camera.layers,{autoClear}=r,gl=r.getContext();
+    [this.target,this.older]=[this.older,this.target]
     scene.overrideMaterial=this.material;scene.background=null
     camera.layers.set(SOLID)
     r.setRenderTarget(this.target);r.clear()
@@ -84,5 +91,5 @@ void main(){
     camera.layers.mask=mask;scene.overrideMaterial=overrideMaterial;scene.background=background
     world.surfaces.value=this.target.textures[0];world.solids.value=this.target.textures[1]
   }
-  free(){this.target?.dispose();this.depth?.dispose();this.target=null}
+  free(){this.target?.dispose();this.older?.dispose();this.depth?.dispose();this.target=this.older=null}
 }

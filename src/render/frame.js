@@ -104,7 +104,7 @@ export class Frame{
         const lay=layer=>{layers.set(layer);r.autoClear=false;r.setRenderTarget(hdr);r.render(scene,camera);r.autoClear=autoClear}
         if(this.survey.mists)this.mist.run(r,scene,camera,hdr)
         if(this.survey.veils)lay(VEIL)
-        if(q.taa)resolve.remember(r,hdr)
+        if(q.taa)resolve.remember(r,hdr,prepass.before)
         lay(AIR)
       }
       P.copy(straight);back.copy(P).invert()
