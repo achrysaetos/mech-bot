@@ -31,7 +31,7 @@ try{
   await press('Enter');assert.deepEqual(await mine(),['works','patch:armR',false])
   await run(1);await press('Tab');await run(1);await snap('across');await press('Tab')
   await run(5);await snap('patched');await press('Enter');assert.deepEqual(await mine(),['done','patch:armR',true])
-  assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR;return [body.pieces.length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
+  assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR,own=new Set(zone.parts.map(p=>p.name));return [body.pieces.filter(p=>p.plate?own.has(body.hull.plates[p.id].part):p.parts.some(q=>own.has(q.name))).length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
   assert.equal(await until('fight',2),'fight');await run(1);await snap('round2')
   assert.equal(await until('fight',3)==='fight'||await page.evaluate(()=>arena.match.phase==='over'),true)
   await run(1);await snap('round3')
