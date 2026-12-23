@@ -99,11 +99,12 @@ export function surface(mat,shared,paint=true){
       lip+=grain*(kind==PAINT?.07:.22)*enamelAmount;
       worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,restN,vRim,vWorn,cavity,max(0.,(vec4(normal,0.)*viewMatrix).y),enamel);
       normal=normalize(normal+tilted(lip,restN,normal));`:'')+(wear?`
+      // What the fight did: marks, soot and scorching.
       totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y;
-      if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));
       vec3 cut=vec3(0.);
       scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,cut,totalEmissiveRadiance,vehicleP,restN,cavity,enamel);
-      normal=normalize(normal+tilted(cut,restN,normal));`:'')+`
+      normal=normalize(normal+tilted(cut,restN,normal));
+      if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));`:'')+`
     `).replace('void main() {',`
 float partMetal(float m){return step(.55,m);}
 // A tilt that was found in the pose the model was drawn in, turned with the part to where it is now.
