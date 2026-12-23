@@ -49,6 +49,11 @@ const total=f=>Object.values(SWAP).reduce((a,b)=>a+b)*f.swap.pace
 export const hands=battle=>{
   // A gun that nobody holds yet. The rack and every new fight start with one.
   battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,hp:spec.hp*battle.toughness,max:spec.hp*battle.toughness})
+  // Longreach's overcharge leaves the barrel of its rifle. Such a weapon of the mech works only with that gun in the hand.
+  const riders=f=>Object.values(f.weapons).flatMap(w=>{
+    const {hand,mounts,parts}=f.mech,zone=!hand.guns[w.id]&&w.spec.mounts?.length&&parts[mounts[w.spec.mounts[0]].part]?.zone
+    return zone&&hand.guns[zone]?[[w,zone]]:[]
+  })
   // Put a gun, or nothing, into the hand. Every other gun that this mech could carry is hidden.
   const hold=(f,gun)=>{
     const {home,guns,mounts}=f.mech.hand
@@ -59,6 +64,7 @@ export const hands=battle=>{
       else f.stowed.add(id)
       for(const cue of ['recoil.','strike.','raise.'])f.drive.cues[cue+id]=0
     }
+    for(const [w,id] of f.hand.riders)Object.assign(w,{held:gun?.id===id,disabled:gun?.id!==id,phase:'ready',left:0})
     f.hand.gun=gun;f.drive.hold[mounts[home]]=mounts[gun?.id??home];f.touch()
   }
   // Take the gun out of the hand and return it.
@@ -103,6 +109,14 @@ export const hands=battle=>{
     delete f.drive.point[f.mech.hand.mounts[f.mech.hand.home]]
     f.swap=null
   }
+  // The round is over. A gun that has left its rack goes into the hand, and the swap ends.
+  battle.settle=f=>{
+    if(!f.swap)return
+    const rack=rackOf(f),{phase}=f.swap
+    if(rack?.gun&&(phase==='reach'||phase==='lock')){hold(f,rack.gun);rack.gun=null;say(f,'ready')}
+    else if(phase==='drop')say(f,'cut')
+    end(f)
+  }
   const cut=f=>{say(f,'cut');end(f)}
   const advance=(f,dt)=>{
     const s=f.swap,rack=rackOf(f),{pos,yaw}=f.drive
@@ -145,7 +159,8 @@ export const hands=battle=>{
   for(const f of battle.fighters){
     f.stowed=new Set();f.swap=null;f.hand=null
     if(!f.mech.hand)continue
-    f.hand={home:f.mech.hand.home,gun:null}
+    f.hand={home:f.mech.hand.home,gun:null,riders:null}
+    f.hand.riders=riders(f)
     hold(f,battle.forge(f.mech.hand.guns[f.mech.hand.home]));pose(f)
   }
   const armed=battle.fighters.filter(f=>f.hand)
@@ -165,7 +180,7 @@ export const hands=battle=>{
       const far=({f,rack})=>Math.hypot(rack.at[0]-f.drive.pos.x,rack.at[1]-f.drive.pos.z)
       for(const w of wants)if(!wants.some(o=>o!==w&&o.rack===w.rack&&far(o)<=far(w)&&(far(o)<far(w)||o.f.id<w.f.id)))begin(w.f,w.rack)
     },
-    ready:(yes,f,w)=>yes&&(!w.gun||w.gun.shots!==0&&!f.swap),
+    ready:(yes,f,w)=>yes&&(!w.gun||w.gun.shots!==0&&!f.swap)&&(!f.swap||w.held===undefined),
     fired(f,w){
       const {gun,spec}=w
       if(!gun)return
