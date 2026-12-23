@@ -1,35 +1,8 @@
-// The smaller weapons: an autocannon and a mortar box on the forearms, and a machine gun in the chest.
+// The smaller weapons: a mortar box on the left forearm and a machine gun in the chest.
 import {O, PI, shape} from '../../mech/forge.js'
 import {Shell, fit, edges} from '../../mech/plating.js'
 import {box, pins} from './kit.js'
 
-// Autocannon beside the right forearm. The origin is on the elbow axis, the barrel along -y.
-export const CANNON=4.02
-export function cannon(r){
-  r.pad('dark',[-.42,-.86,0],.5,.96,.62,.08,.02)
-  for(const y of [-.56,-1.16]){r.pad('mid',[-.4,y,0],.56,.16,.78,.05,.014);r.face([-.3,y,.39],'z').bolt(0,0,0,.034)}
-  const f=r.at(O,[PI/2,0,0])
-  const P=box(.35,-.42,.42,.13),h=new Shell('z',[[-.72,fit(P,.84)],[-.56,P],[1.5,P],[1.72,fit(P,.8)]]),e=edges(h)
-  h.piece(f,'graphite',-.72,.32,{bevel:.026}).piece(f,'light',.365,1.72,{bevel:.028})
-  const o=h.on(f,e.out,.98,.5);o.panel('armor',[[-.44,-.22],[-.44,.12],[-.34,.22],[.44,.22],[.44,-.12],[.34,-.22]],-.05,.032,.02,.024,.008);o.grille([.1,0,.032],.44,.26,4,'mid',.045);o.slash(-.3,0,.032,.04,.18,'ivory',2)
-  h.on(f,e.out,-.14,.5).grille(O,.56,.44,5,'mid',.05)
-  for(const k of [e.up,e.down]){const u=h.on(f,k,.98,.5);u.grille(O,.34,.6,5,'mid',.05)}
-  for(const k of [e.out,e.up,e.down])h.rivets(f,k,.46,[.15,.85],.022).rivets(f,k,1.42,[.15,.85],.022)
-  // Twin barrels in recoil springs, tied by a clamp, with flash cones.
-  f.disk('frame',[0,0,1.76],'z',.38,.16,.022,8);f.pad('mid',[0,0,1.86],.5,.78,.12,.1,.014)
-  for(const y of [-.2,.2]){
-    const b=f.at([0,y,0]);b.turn('frame',O,'z',[[.08,1.7],[.14,1.72],[.14,2.62],[.108,2.7],[.108,3.54],[.13,3.58],[.185,3.94],[.185,4.02],[.135,4.02],[.1,3.8],[.07,3.8]],26)
-    for(let i=0;i<6;i++)b.disk(i%2?'nickel':'dark',[0,0,2.0+i*.11],'z',.168,.058,.01,24)
-    b.disk('bore',[0,0,3.81],'z',.104,.02,.004,20);b.disk('bronze',[0,0,2.8],'z',.136,.1,.012,24);b.disk('dark',[0,0,3.44],'z',.13,.1,.012,24)
-  }
-  f.pad('mid',[0,0,3.1],.3,.74,.14,.07,.014);f.bolt(0,0,3.175,.034)
-  // Drum on top and its feed chute.
-  f.disk('graphite',[.02,.66,.02],'x',.46,.5,.04,40);f.disk('light',[.02,.66,.02],'x',.475,.2,.02,40)
-  for(const k of [-1,1])f.face([.02+k*.27,.66,.02],'x',k).hub(O,.3,'mid',8)
-  for(let i=0;i<7;i++){const a=.2+i*.3;f.at([.02,.66+.47*Math.sin(a),.02-.47*Math.cos(a)],[a,0,0]).pad(i%2?'bronze':'mid',O,.28,.09,.05,.015,.006)}
-  f.hull('mid','y',[[.34,.02,.3,.3,.36,.06],[.62,.02,.36,.3,.26,.05]],.014)
-  f.hose('rubber',[[-.2,-.3,-.6],[-.42,-.34,-.86],[-.74,-.1,-.8],[-.86,.04,-.42]],.055)
-}
 // Six mortar tubes on a pivot beside the left forearm. The origin is the pivot, the tubes along -y.
 export const TUBES=1.3
 export function mortars(r){
