@@ -332,12 +332,12 @@ export function cockpit({follow}){
   }
   // How a side of the clock is doing: its core, what leaves it open, and for a rival what the gunner sees, a fresh call first.
   function tell({f,grade,state,harm}){
-    const rest=match.phase==='break',[text,bad]=rest?['']:stateOf(f),level=coreLevel(f),call=calls.get(f.id),fresh=!!call&&clock<call.until
+    const rest=match.phase==='break',[text,bad]=rest?['']:stateOf(f),level=coreLevel(f),call=calls.get(f.id),just=!!call&&clock<call.until
     const tone=(node,on)=>{flag(node,'foe',on&&f.team===you?.team);flag(node,'you',on&&f.team!==you?.team)}
     put(grade,level&&f.alive?'Core '+coreWord(f):'');if(grade.dataset.level!==String(level))grade.dataset.level=level
     put(state,text);tone(state,!!bad)
     if(rest||f===me||!f.alive)put(harm,'')
-    else{put(harm,fresh?call.text:faults(f).find(x=>x.seen&&x.id!=='core')?.seen??'');tone(harm,fresh)}
+    else{put(harm,just?call.text:faults(f).find(x=>x.seen&&x.id!=='core')?.seen??'');tone(harm,just)}
   }
   // The cockpit takes the hits as well: its panels swing on their mounts, the lamp lights up, and worn sensors send noise.
   function shake(dt){
