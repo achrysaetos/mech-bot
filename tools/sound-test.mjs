@@ -59,6 +59,12 @@ try{
   await page.keyboard.press('p');await until('it does not come back',()=>sound.context.state==='running')
   const top=await page.evaluate(()=>{let top=0;for(let i=0;i<600;i++){arena.advance(1/60);top=Math.max(top,level())}return [top,sound.mixer.voices.size]})
   assert.ok(top[0]<=1,'it clips');assert.ok(top[1]<=60,'too many voices: '+top[1])
+  // A sound without a place would stop the fight: play every step of a crane drop.
+  await page.evaluate(()=>{
+    const {battle}=arena.match,rack=battle.drop('breach',{at:[12,9]})
+    for(let k=0;k<3;k++){rack.left=.01;for(let i=0;i<4;i++)arena.advance(1/60)}
+    battle.lift(rack);for(let i=0;i<4;i++)arena.advance(1/60)
+  })
   await page.click('.ar-leave');await until('it plays outside the arena',()=>sound.context.state==='suspended')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
   console.log('First click, worker, mute, pause, level and leaving OK')
