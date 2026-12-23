@@ -15,10 +15,10 @@ const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Qu
 const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)}
 const round=n=>Math.round(n*1e3)/1e3
 const DRAG=.045 // metres a tick
-const SCRAPE=.5  // metres that a dragged foot goes from one mark on the floor to the next
 const LET_GO=.25 // seconds in which the arms leave the pose that a stumble broke off
 const FADE=.28   // seconds in which the walk takes over again
 const RAISE=.8   // seconds in which the chest and the arms go back to the target, while the legs still stand up
+const SCRAPE=.5  // metres that a dragged foot goes from one mark on the floor to the next
 const LOWER=['hips','head','legL','legR'],UPPER=['torso','armL','armR']
 // Where each mech's joints are when it stands still, looking along z.
 const rest=new WeakMap()
