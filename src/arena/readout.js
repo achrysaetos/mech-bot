@@ -4,13 +4,15 @@ import {loft} from '../mech/drive.js'
 import {pull} from '../combat/recoil.js'
 import {RACK} from '../combat/racks.js'
 import {INPUTS} from '../armory/slots.js'
-import {flown} from './sight.js'
+import {flown, homes} from './sight.js'
+import {farthest} from './reticle.js'
+import {gear} from './gauges.js'
 
 const {max,min,hypot,tan}=Math
 export const HOT=100,COOLED=40,CRACK=15
 const GUNS=['shell','beam','missile']
 
-const HANDS={L:'left ',R:'right '},PLAIN={wings:'missile wings',spade:'heel spade',brick:'brick'}
+const HANDS={L:'left ',R:'right '},PLAIN={spade:'heel spade',lock:'knee lock',belt:'ammo belt'}
 // The words for a zone: 'armL' is the left arm, 'brick2' the third brick.
 export function zoneName(key){
   const [,base,side,count]=/^(.+?)([LR]?)(\d*)$/.exec(key),name=(HANDS[side]||'')+(PLAIN[base]??base)+(count&&' '+(+count+1))
@@ -21,19 +23,45 @@ export function zoneName(key){
 const plain=w=>(w.spec.name||w.id).replace(/ (left|right)$/,'')
 const title=(kit,main)=>{const n=kit.filter(w=>plain(w)===plain(main)).length;return plain(main)+(n>1?' ×'+n:'')}
 
+// The guns of a trigger that fire when it is pulled now. One that needs the stance does so while the mech is in it and it
+// is loaded. Until then it is up to the others.
+export function answering(f,kit){
+  const big=kit.find(w=>w.spec.stance&&!w.disabled&&w.shots!==0),rest=kit.filter(w=>!w.spec.stance)
+  return big&&f.drive.stand.set&&!(big.clock&&big.phase==='ready')?[big]:rest.length?rest:kit
+}
+const strongest=kit=>kit.reduce((a,b)=>b.spec.damage*b.spec.burst>a.spec.damage*a.spec.burst?b:a)
+// The gun that the crosshair is for: the strongest one on a trigger that still has something to fire, or null.
+export function gunOn(f,slot){
+  const kit=answering(f,Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.held!==false&&!w.disabled&&w.shots!==0&&GUNS.includes(w.spec.kind)))
+  return kit.length?strongest(kit):null
+}
+
 // One line for each trigger: the guns on it, how far the next shot is, and what it will cost.
-//   state  ready, load, wind (aiming or firing), hot (locked by heat), empty, lost
+//   state  ready, load, wind (aiming or firing), hot (locked by heat), jam (every gun on it is stuck), empty, lost
+//   big    a loaded gun on it that waits for the stance
+//   glow   how hot its barrel is, and supply how much is left in its tank, for a gun that keeps count of `warm` or `pressure`
 export function triggers(f){
   return INPUTS.flatMap(({id:slot,key})=>{
-    const kit=Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.held!==false)
+    const own=Object.values(f.weapons).filter(w=>w.spec.slot===slot),held=own.filter(w=>w.held!==false)
+    // An empty hand still shows the gun that was shot out of it.
+    const all=held.length?held:own.filter(w=>w.disabled).slice(0,1),kit=answering(f,all)
     if(!kit.length)return []
-    const live=kit.filter(w=>!w.disabled),armed=live.filter(w=>w.shots!==0),next=armed.reduce((a,b)=>a&&a.clock<=b.clock?a:b,null)
-    const main=(armed.length?armed:kit).reduce((a,b)=>b.spec.damage*b.spec.burst>a.spec.damage*a.spec.burst?b:a),{spec}=main
-    const busy=armed.find(w=>w.phase!=='ready'),cost=armed.reduce((sum,w)=>sum+(w.clock||w.phase!=='ready'?0:w.spec.heat*(w.spec.row?w.spec.row/w.spec.burst:1)),0)
-    const state=!live.length?'lost':!armed.length?'empty':busy?'wind':f.overheated||f.venting?'hot':next.clock?'load':'ready'
-    const full=busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=busy?busy.phase==='windup'?busy.clock:0:next?.clock??0
+    const live=kit.filter(w=>!w.disabled),armed=live.filter(w=>w.shots!==0),free=armed.filter(w=>!w.jam),stuck=armed.length&&!free.length?armed.reduce((a,b)=>b.jam.left<a.jam.left?b:a).jam:null
+    const next=(free.length?free:armed).reduce((a,b)=>a&&a.clock<=b.clock?a:b,null)
+    const main=strongest(armed.length?armed:kit)
+    const busy=free.find(w=>w.phase!=='ready'),cost=free.reduce((sum,w)=>sum+(w.clock||w.phase!=='ready'?0:w.spec.heat*(w.spec.row?w.spec.row/w.spec.burst:1)),0)
+    const state=!live.length?'lost':!armed.length?'empty':stuck?'jam':busy?'wind':f.overheated||f.venting?'hot':next.clock?'load':'ready'
+    const full=stuck?stuck.time:busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=stuck?stuck.left:busy?busy.phase==='windup'?busy.clock:0:next?.clock??0
     return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),
-      throws:pull(f,armed)>1}]
+      throws:pull(f,armed)>1,big:all.find(w=>w.spec.stance&&!kit.includes(w)&&!w.disabled&&!w.clock&&w.shots!==0)??null,glow:main.warm??0,supply:main.pressure??1}]
+  })
+}
+// All five buttons in their order: the guns, and between them the gear that a mech wears, see gauges.js.
+export function controls(f,battle){
+  const guns=triggers(f)
+  return INPUTS.flatMap(({id,key})=>{
+    const gun=guns.find(t=>t.slot===id),s=f.support.find(s=>s.trigger===id)
+    return gun?[gun]:s?[{...gear(f,s,battle),slot:id,key}]:[]
   })
 }
 // Seconds until a rack that is on its way stands on the floor.
@@ -48,17 +76,16 @@ export function unarmed(match,f){
   return {left:max(0,match.rules.count-spent),own,rack:own??fits.filter(r=>!landing(r)).sort((a,b)=>far(a)-far(b))[0]??null}
 }
 // Where the gun in use would hit now, relative to the crosshair, and the radius of its circle in
-// metres there. `reach` says whether the shot carries that far.
+// metres there. `reach` says whether the shot carries that far, and `over` how many metres are missing.
 const want=new Vector3(),off=new Vector3()
 export function impact(battle,f,sight,gun){
-  const {spec}=gun,{at,dir}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),line=battle.line(f,spec,at,dir.clone())
+  const {spec}=gun,mount=spec.mounts[gun.turn%spec.mounts.length],{at,dir}=f.drive.muzzle(mount),line=battle.line(f,spec,at,dir.clone())
   want.copy(sight.aim).sub(at)
-  const far=want.length(),way=flown(spec,hypot(want.x,want.z),want.y)
+  const far=want.length(),flat=hypot(want.x,want.z),way=flown(spec,flat,want.y)
   if(spec.drop)loft(want,spec)
   off.copy(line).sub(want.normalize())
-  const loose=spec.kind==='missile'?0:f.spread??0
-  return {point:sight.goal.clone().addScaledVector(off,far),radius:far*tan(loose+spec.spread*(spec.kind==='missile'?.3:1)),
-    reach:way<spec.range,bears:off.length()<.05}
+  return {point:sight.goal.clone().addScaledVector(off,far),radius:far*tan(battle.ask('spread',spec.spread,f,spec,mount)*(homes(spec)?.3:1)),
+    reach:way<spec.range,over:flat-farthest(spec),bears:off.length()<.05}
 }
 // Convex outline of points on the screen, as [x,y].
 export function hull(points){

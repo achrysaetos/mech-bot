@@ -62,7 +62,7 @@ const MODES={
   teams:['Teams','Two sides. The last side standing wins.'],
   duel:['Duel','One against one. You may pick the same mech twice.']
 }
-const KEYS=[['Mouse','Aim, fire'],['F','Rockets'],['W A S D','Move'],['Q E','Turn the view'],['V','Camera'],['Shift','Boost'],['Space','Jump'],['C','Brace'],['G','Take a gun'],['R','Vent heat'],['1','Smoke'],['2','Interceptor']]
+const KEYS=[['Mouse','Aim'],['LMB RMB F','Guns'],['1 2','Hip and back gear'],['W A S D','Move'],['Q E','Turn the view'],['V','Camera'],['Shift','Boost'],['Space','Jump'],['C','Brace'],['G','Take a gun'],['R','Vent heat']]
 export const SIDES=['Side A','Side B']
 
 // The New fight dialog. It keeps the last choices until the page is closed.

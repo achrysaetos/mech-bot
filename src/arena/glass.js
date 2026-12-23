@@ -3,9 +3,10 @@
 import {Matrix4, Vector3, MathUtils} from 'three'
 import {triggers, impact, landing, HOT, COOLED} from './readout.js'
 import {partName} from './names.js'
+import {reticle} from './reticle.js'
 
-const {PI,min,max,abs,tan,atan2,hypot,cos,sin,round,ceil,exp}=Math,{clamp,smoothstep}=MathUtils
-export const INK='#ece8dd',DIM='#ece8dd66',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
+const {PI,min,max,abs,atan2,hypot,cos,sin,round,ceil,exp}=Math,{clamp,smoothstep}=MathUtils
+export const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 const FONT='"Barlow Condensed",Arial Narrow,sans-serif'
 // Arcs run from the foot upwards: heat on the left, guns on the right.
 const LOW=.42,HIGH=-.42
@@ -17,7 +18,7 @@ export function glass(){
   canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none'
   document.body.append(canvas)
   let width=0,height=0,S=1,words=0,match=null,shown=false,dirty=false,scale=1,eyeScale=1
-  let part=null,partFor=0,wide=0,struck=0,kill=0,blind=0
+  let part=null,partFor=0,struck=0,kill=0
   const blows=new Map()
 
   function project(p){
@@ -59,33 +60,16 @@ export function glass(){
     if(guns.length&&!zone.lost)text(guns.join(', '),x+10*S,y+19*S,{size:14,weight:500,alpha:.8*show})
   }
 
-  // ---- The circle ----
-  function circle(hands,f,sight,dt){
+  // ---- The crosshair ----
+  const pen={c,line,arc,text,project,get S(){return S},get eye(){return eyeScale}},cross=reticle(pen)
+  function circle(hands,f,sight,list,dt){
     const gun=hands.gun
     if(!gun)return
-    const {spec}=gun,hit=impact(match.battle,f,sight,gun),{x,y,w}=project(hit.point)
-    const goal=max(5*S,hit.radius/w*eyeScale)
-    wide=wide?wide+(goal-wide)*(1-exp(-dt*30)):goal
-    blind=clamp(blind+(hit.bears?-dt/.15:dt/.35),0,1)
-    const dead=sight.blocked||!hit.reach,alpha=(dead?.4:1)*(1-.5*blind)
-    if(spec.kind==='missile'){
-      // Missiles find their own way. A diamond closes round the enemy when they will turn to it.
-      const r=(26+22*(1-sight.solved))*S
-      c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath();line(sight.lock===null?DIM:INK,1.5,alpha)
-    }
-    for(let k=0;k<4;k++)arc(x,y,wide,k*PI/2+.16,(k+1)*PI/2-.16,INK,1.5,alpha)
-    // Four marks close in while the fire computer works out the lead.
-    if(sight.lock!==null&&!dead&&spec.speed){
-      const gap=wide+(4+14*(1-smoothstep(sight.solved,0,1)))*S,long=(sight.solved>=1?7:4)*S
-      for(let k=0;k<4;k++){
-        const a=k*PI/2,u=cos(a),v=sin(a)
-        c.beginPath();c.moveTo(x+u*gap,y+v*gap);c.lineTo(x+u*(gap+long),y+v*(gap+long));line(INK,1.5,.35+.65*sight.solved)
-      }
-    }
+    const hit=impact(match.battle,f,sight,gun),{x,y,w}=project(hit.point)
+    const {r,word}=cross.draw({battle:match.battle,f,gun,row:list.find(t=>t.kit.includes(gun)),sight,hit:{...hit,w},x,y,dt})
     // The point that the guns converge on. It alone turns red on an enemy.
     c.beginPath();c.arc(sight.x,sight.y,(sight.part?2.4:1.6)*S,0,PI*2);c.fillStyle=EDGE;c.globalAlpha=.6;c.lineWidth=2;c.strokeStyle=EDGE;c.stroke();c.globalAlpha=1;c.fillStyle=sight.part?FOE:INK;c.fill()
-    const word=sight.blocked?'Blocked':!hit.reach?'Out of range':blind>.6?'Gun can’t bear':''
-    if(word)text(word,sight.x,sight.y+max(wide,18*S)+18*S,{size:14,align:'center',color:INK,alpha:.9})
+    if(word)text(word,sight.x,sight.y+max(r,18*S)+18*S,{size:14,align:'center',color:INK,alpha:.9})
     if(struck>0){
       const s=(kill>0?13:8)*S,g=(kill>0?6:5)*S
       for(const [u,v] of [[1,1],[1,-1],[-1,1],[-1,-1]]){c.beginPath();c.moveTo(sight.x+u*g,sight.y+v*g);c.lineTo(sight.x+u*(g+s),sight.y+v*(g+s));line(kill>0?FOE:INK,kill>0?3:2,min(1,struck/.12))}
@@ -205,14 +189,14 @@ export function glass(){
     eyeScale=camera.projectionMatrix.elements[5]*height/2
     struck=max(0,struck-dt);kill=max(0,kill-dt)
     // Drawn where the sight says, because a camera that shakes does not move the aim.
-    const cross=project(sight.goal);sight.x=cross.x;sight.y=cross.y
+    const {x,y}=project(sight.goal);sight.x=x;sight.y=y
     const list=triggers(f),keys=hands.mode!=='touch'
     drops(f,sight,keys);danger(f,sight,dt)
-    aimed(sight,dt);circle(hands,f,sight,dt)
+    aimed(sight,dt);circle(hands,f,sight,list,dt)
     heat(f,sight.x,sight.y,list,hands.gun?.spec.slot,keys);guns(f,sight.x,sight.y,list,keys)
   }
   return {canvas,update,
-    reset(next){match=next;blows.clear();part=null;wide=struck=kill=blind=0;clear()},
+    reset(next){match=next;blows.clear();part=null;struck=kill=0;cross.reset();clear()},
     show(on){shown=on;if(!on)clear()},
     event(e){
       const me=match?.player

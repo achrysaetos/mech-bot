@@ -36,8 +36,6 @@ const tests={
   },
   'a loadout keeps what fits and drops the rest'(){
     assert.deepEqual(tidy(kestrel,{left:'pike',right:null,shoulders:'nothing',hip:null}),{...kestrel.armory.stock,hip:null})
-    assert.deepEqual(tidy(kestrel,{back:'gunrack',spare:'breach'}),{...kestrel.armory.stock,back:'gunrack',spare:'breach'})
-    assert.equal(tidy(kestrel,{back:'gunrack',spare:'pike'}).spare,null,'a gun in the hand is not in the rack as well')
     assert.deepEqual(read('left:plasma,back:none'),{left:'plasma',back:null})
     for(const m of all){assert.deepEqual(tidy(m,m.armory.stock),m.armory.stock);assert.equal(m.wear(),m);assert.equal(m.wear({hip:null}),m.wear({hip:null}),'the same loadout is built twice')}
   },
@@ -88,6 +86,15 @@ const tests={
         if(!w.hand&&w.id!=='flak'||w.arc||w.drop||brace&&mech.brace?.rests===w.place)continue
         const {at,dir}=f.drive.muzzle(w.mounts[0]),off=dir.angleTo(e.centre.clone().sub(at))*180/Math.PI
         assert.ok(off<3,`${w.id} of ${mech.id} points ${off.toFixed(0)} degrees past a target ${far} m away${brace?' in its stance':''}`)
+      }
+    }
+  },
+  'every gun fires in the stance too'(){
+    for(const mech of all){
+      const {f,run}=meet(mech,25);run(3,{brace:true})
+      for(const w of Object.values(mech.weapons))if(w.place!==mech.brace?.rests||!w.place){
+        if(skips(f,f.weapons[w.id]))continue
+        assert.ok(mine(run(5,{brace:true,[w.slot]:true}),'fire',w.id).length,`${w.id} of ${mech.id} is silent`);run(2,{brace:true})
       }
     }
   },
