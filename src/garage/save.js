@@ -1,19 +1,23 @@
 // What the garage remembers between visits, and what it makes of it. No browser: the storage comes in
 // as an object with getItem and setItem. Whatever is stored is checked against the mechs, guns, systems
 // and rivals that exist now, so an old or broken entry can never reach the game.
+import {gunsOf} from '../arsenal/index.js'
+
 const KEY='mech-bot.garage'
-const HOME_CALL='breach',PAIR=['smoke','interceptor']
+const HOME_CALL='breach'
 const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k)
 
+// The guns by id. In a hand of its own a gun is no longer the right one or the left one.
+export const stock=mechs=>Object.fromEntries(Object.values(gunsOf(mechs)).map(g=>[g.id,{...g,name:g.name.replace(/^right (.)/i,(_,c)=>c.toUpperCase())}]))
+
 // known: {mechs, guns:{id:{home}}, systems:{id:{}}, rivals:[{id,mech}]}
-export const fitsOf=(mech,{systems})=>(mech.support?.fits??[]).filter(id=>has(systems,id))
-// Guns that a crane can bring to this mech: the three without a home, and the ones you won. A mech whose
-// arm takes no other gun has none.
-export const callsOf=(mech,won,{guns})=>!mech.hand?[]:Object.values(guns).filter(g=>g.home===null||won.includes(g.id)&&g.home!==mech.id).map(g=>g.id)
+export const fitsOf=(mech,{systems})=>mech.support.fits.filter(id=>has(systems,id))
+// Guns that a crane can bring to this mech: the three without a home, and the ones you won.
+export const callsOf=(mech,won,{guns})=>Object.values(guns).filter(g=>g.home===null||won.includes(g.id)&&g.home!==mech.id).map(g=>g.id)
 function outfit(raw,mech,won,known){
   const fits=fitsOf(mech,known),calls=callsOf(mech,won,known)
-  const pair=[...new Set([...(Array.isArray(raw?.support)?raw.support:[]),...(mech.support?.carry??PAIR),...fits])].filter(id=>fits.includes(id)).slice(0,2)
-  return {support:pair,call:calls.includes(raw?.call)?raw.call:calls.includes(HOME_CALL)?HOME_CALL:calls[0]??null}
+  const pair=[...new Set([...(Array.isArray(raw?.support)?raw.support:[]),...mech.support.carry,...fits])].filter(id=>fits.includes(id)).slice(0,2)
+  return {support:pair,call:calls.includes(raw?.call)?raw.call:HOME_CALL}
 }
 export function parse(text,known){
   let raw={}
@@ -52,12 +56,9 @@ export function garageBook(storage,known){
   return book
 }
 
-// What arena.start() takes. A rival leaves out what its mech has no place for.
-export function seat(rival,known){
-  const {id,name,mech,support,call}=rival,room=fitsOf(known.mechs.find(m=>m.id===mech),known)
-  return {id:mech,name,pilot:{...rival},support:support.filter(s=>room.includes(s)),call,rival:id}
-}
-export const setupOf=({mech,rival,fits},known)=>({entrance:true,entries:[{id:mech,pilot:'player',...fits[mech]},seat(known.rivals.find(r=>r.id===rival),known)]})
+// What arena.start() takes.
+export const seat=rival=>({id:rival.mech,name:rival.name,pilot:{...rival},support:rival.support,call:rival.call,rival:rival.id})
+export const setupOf=({mech,rival,fits},{rivals})=>({entrance:true,entries:[{id:mech,pilot:'player',...fits[mech]},seat(rivals.find(r=>r.id===rival))]})
 
 const kmh=n=>Math.round(n*3.6)
 // Everything that the fitting screen says, ready to print.

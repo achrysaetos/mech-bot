@@ -10,7 +10,7 @@ const X=-.93,Z=-1.02
 const lay=f=>f.at([X,0,Z],[-PI/2,0,0]).flip(-1)
 
 export default {
-  id:'rotaryR',name:'Right rotary cannon',family:'stream',shots:null,kick:.5,mass:4.5,hp:170,
+  id:'rotaryR',name:'Right rotary cannon',good:'Tears armour off in short bursts.',cost:'Spreads wide and runs hot.',family:'stream',shots:null,kick:.5,mass:4.5,hp:170,
   finishes:{light:[0x5b2013,.4,.5],armor:[0x38140f,.42,.52],white:[0xa8a190,.22,.5],ivory:[0xa8a190,.16,.5],
     graphite:[0x34353b,.5,.48],mid:[0x55524f,.5,.46],frame:[0x3b3c42,.62,.42]},
   weapon:{kind:'shell',damage:4,burst:15,gap:.06,cooldown:.6,windup:.3,speed:170,range:46,spread:.026,heat:19,kick:.12},

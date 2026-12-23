@@ -4,9 +4,8 @@ import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {RIVALS} from '../arena/rivals.js'
 import {BERTHS, BLOCKS, EYE, START, beside, clear, lineUp} from './plan.js'
-import {gunsOf} from '../arsenal/index.js'
 import {SYSTEMS} from '../combat/support.js'
-import {garageBook, seat, setupOf, sheetOf} from './save.js'
+import {garageBook, seat, setupOf, sheetOf, stock} from './save.js'
 import {hangar} from './hangar.js'
 import {life} from './life.js'
 import {menu} from './menu.js'
@@ -22,7 +21,7 @@ const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 
 export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,arena}){
   const steady=watch({r,pipeline,canvas,software,key:false}),pulse={phase:'garage',battle:{time:0}}
-  const mechs=lineUp(all),known={mechs,guns:gunsOf(mechs),systems:SYSTEMS,rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
+  const mechs=lineUp(all),known={mechs,guns:stock(mechs),systems:SYSTEMS,rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
   const root=new T.Group();root.name='garage';root.visible=false;scene.add(root)
   const lens=new T.PerspectiveCamera(50,1,.12,220),{classList}=document.body
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -88,7 +87,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     // Two rivals against each other, with nobody at the controls.
     watch(){
       const [a,b]=RIVALS.map(r=>[Math.random(),r]).sort(([a],[b])=>a-b).map(([,r])=>r)
-      leave(()=>select('arena',{entrance:true,entries:[a,b].map(r=>seat(r,known))}))
+      leave(()=>select('arena',{entrance:true,entries:[a,b].map(seat)}))
     },
     inspect(){leave(()=>select(false))},
     back(){tell('ui',{kind:'back'});stroll()},

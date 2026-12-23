@@ -321,7 +321,6 @@ function words(){
   const list=[]
   for(const s of [-1,1]){
     const wall=s*(X1-.02),yaw=-s*R
-    list.push(['SERVICE HALL',[s*18.6,15.6,Z0+.3],0,1.7,CHALK],['C7',[s*18.6,12.4,Z0+.3],0,4.2,CHALK])
     for(const [i,z] of FRAMES.entries()){
       if(i%2)list.push([['NO ENTRY','EAR PROTECTION','CRANE OVERHEAD','HIGH VOLTAGE'][(i>>1)%4],[s*(X1-.2),3.7,z-BAY*.5+(s>0?1.2:-1.2)],yaw,.34,i%4===1?SIGNAL:OCHRE])
     }

@@ -10,7 +10,7 @@ import {O, PI} from './kit.js'
 import {LAYER} from '../render/scans.js'
 
 const R=PI/2,HALF=WALL.width/2,ROWS=[...new Set(Object.values(BAYS).map(b=>b.y))],TOP=ROWS.at(-1)+3.1
-const clamp=(n,a,b)=>Math.min(b,Math.max(a,n)),wide=id=>BAYS[id]??BAYS.spare
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 // Everything on the wall is drawn in its own frame: x to the right as you look at it, z out of it.
 const LAMPS=ROWS.flatMap(y=>[-.72,0,.72].map(k=>[-k*HALF,y+1.85,WALL.z-1.5,26]))
 
@@ -105,18 +105,18 @@ export function gunWall(parent,known,adopt){
   const {guns,mechs}=known,front=new Group(),steel=gear({near:LAMPS,fold:'at=w;back=mat3(1.);'}),ids=Object.keys(guns)
   front.position.z=WALL.z;front.rotation.y=PI;parent.add(front)
   put(front,cast(rack,PAINTS),[new Matrix4()],{material:steel}).name='gun rack'
-  const at=id=>[-wide(id).x,wide(id).y,1],made=new Map(),m=new Matrix4()
+  const at=id=>[-BAYS[id].x,BAYS[id].y,1],made=new Map(),m=new Matrix4()
   const arms=put(front,cast(arm),ids.flatMap(()=>[new Matrix4(),new Matrix4()]),{material:steel});arms.name='gun arms'
-  const boards=put(front,cast(board,PAINTS),ids.map(id=>new Matrix4().makeRotationX(-.12).setPosition(at(id)[0],wide(id).y-1.62,.34)),{material:steel});boards.name='gun boards'
+  const boards=put(front,cast(board,PAINTS),ids.map(id=>new Matrix4().makeRotationX(-.12).setPosition(at(id)[0],BAYS[id].y-1.62,.34)),{material:steel});boards.name='gun boards'
   const lay=(id,a,b)=>{ids.indexOf(id)<0||[a,b].forEach(([x,y],k)=>arms.setMatrixAt(ids.indexOf(id)*2+k,m.makeTranslation(at(id)[0]+x,at(id)[1]+y,1)));arms.instanceMatrix.needsUpdate=true}
-  for(const id of ids)lay(id,[-wide(id).w*.22,-.55],[wide(id).w*.22,-.55])
+  for(const id of ids)lay(id,[-BAYS[id].w*.22,-.55],[BAYS[id].w*.22,-.55])
   arms.computeBoundingSphere()
 
   // ---- names ----
   const signs=new Signs([1024,1024]),ink='#c9c6b8',holder=g=>RIVALS.find(r=>r.mech===g.home)?.name??mechs.find(q=>q.id===g.home)?.name
   const text=id=>{const g=guns[id];return {name:signs.text(g.name.toUpperCase(),{ground:null,ink,px:54,pad:.2}),here:signs.text(g.home?'WON FROM '+holder(g).toUpperCase():'CRANE STOCK',{ground:null,ink:'#d99a3c',px:30,pad:.2}),away:g.home?signs.text('HELD BY '+holder(g).toUpperCase(),{ground:null,ink:'#8f8c80',px:30,pad:.2}):null}}
   const words=new Map(ids.map(id=>[id,text(id)])),names=()=>signs.geometry(ids.flatMap(id=>{
-    const w=words.get(id),{y}=wide(id),x=at(id)[0]+.12,put=(name,up,h)=>{const [,,cw,ch]=signs.cells.get(name);return {name,w:Math.min(2.5,h*cw/ch),h,glow:.3,m:new Matrix4().makeRotationX(-.12).setPosition(x,y-1.62+up,.372+up*.12)}}
+    const w=words.get(id),{y}=BAYS[id],x=at(id)[0]+.12,put=(name,up,h)=>{const [,,cw,ch]=signs.cells.get(name);return {name,w:Math.min(2.5,h*cw/ch),h,glow:.3,m:new Matrix4().makeRotationX(-.12).setPosition(x,y-1.62+up,.372+up*.12)}}
     return [put(w.name,.09,.3),put(made.has(id)||!guns[id].home?w.here:w.away,-.17,.19)]
   }))
   const plates=signs.build(front);plates.name='gun names'
@@ -138,7 +138,7 @@ export function gunWall(parent,known,adopt){
   // Where the hook hangs for a gun: beside a berth, or over its place on the wall.
   const target=({berth,id})=>{
     const g=made.get(id)
-    if(berth===undefined)return {at:[-at(id)[0],WALL.z-1],yaw:-R,y:wide(id).y-g.rest+g.drop}
+    if(berth===undefined)return {at:[-at(id)[0],WALL.z-1],yaw:-R,y:BAYS[id].y-g.rest+g.drop}
     const b=BERTHS[berth],[x,,z]=beside(b,-5.6,0,4.2);return {at:[x,z],yaw:b.yaw+.4,y:8.3+g.drop+.2}
   }
   function tie(want){
@@ -201,9 +201,9 @@ export function gunWall(parent,known,adopt){
     at(eye,way){
       if(way.z<=.1)return null
       const t=(WALL.z-1-eye.z)/way.z,x=eye.x+way.x*t,y=eye.y+way.y*t
-      return t>0&&t<19?ids.find(id=>{const b=wide(id);return Math.abs(x-b.x)<b.w/2+.3&&Math.abs(y-b.y+.4)<2})??null:null
+      return t>0&&t<19?ids.find(id=>{const b=BAYS[id];return Math.abs(x-b.x)<b.w/2+.3&&Math.abs(y-b.y+.4)<2})??null:null
     },
-    middle:id=>[wide(id).x,wide(id).y,WALL.z-1],
+    middle:id=>[BAYS[id].x,BAYS[id].y,WALL.z-1],
     update(dt){const events=[];hoist(dt,events);return events},
     get hangs(){return h.has&&{...h.has,y:h.y,done:h.done}},
     // The lockers, the posts and the ladder.
