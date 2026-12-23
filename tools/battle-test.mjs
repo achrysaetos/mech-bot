@@ -271,7 +271,7 @@ const tests={
   'steam leaves a mech where its blueprint says, or else through the jets on its back'(){
     for(const [vents,x] of [[[{part:'hull',at:[1.5,3,0],dir:[1,0,0]}],1.5],[undefined,-1.5]]){
       const mech=block({signals:{steam:()=>1},vents,jets:[{part:'hull',at:[-1.5,4,0],dir:[0,1,0],radius:.2,length:1}]})
-      const fx=effects({pipeline:new Proxy({},{get:()=>()=>{}})}),match={battle:new Battle({fighters:[{mech},{mech:target,at:[0,40]}]})},puffs=[],{add}=fx.gas
+      const fx=effects({pipeline:new Proxy({},{get:()=>()=>{}}),weather:{wet:0,wind:[0,0]}}),match={battle:new Battle({fighters:[{mech},{mech:target,at:[0,40]}]})},puffs=[],{add}=fx.gas
       fx.gas.add=(look,...at)=>{puffs.push(at[0]);return add.call(fx.gas,look,...at)}
       for(let i=0;i<120;i++){match.battle.step([{}]);fx.update(1/120,match)}
       assert.ok(puffs.length>5);assert.ok(puffs.every(at=>Math.sign(at)===Math.sign(x)),x+': '+puffs)

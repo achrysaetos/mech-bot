@@ -15,12 +15,12 @@ const STROKE=1.15               // seconds on one leg when it goes straight on
 const SKIM=.14                  // metres between the sole and the floor
 const SETTLE=.16                // seconds in which the feet lie down flat after the stop
 const ACROSS=1.15               // the furthest that the hips turn to put the blades across its path
-const spot=new Vector3(),tip=new Quaternion(),thrown=new Quaternion()
+const spot=new Vector3(),step=new Vector3(),tip=new Quaternion(),thrown=new Quaternion()
 
 export const skate=drive=>{
   const spring=(hz,damp)=>new Spring({hz,damp})
   // The shoulders go first, then the hips, then the legs.
-  const head=spring(3.3,.58),body=spring(2.2,.5),legs=spring(2.4,.7),stop=spring(2.3,.52),trail=spring(1.6,.72),grip=spring(2.6,.95),x=spring(2.1,.75),z=spring(2.1,.75),across=spring(3,.8),tilt=spring(2.4,.7)
+  const head=spring(3.3,.58),body=spring(2.2,.5),legs=spring(1.8,.7),stop=spring(1.5,.6),trail=spring(1.6,.72),grip=spring(2.6,.95),x=spring(2.1,.75),z=spring(2.1,.75),across=spring(3,.8),tilt=spring(2.4,.7)
   const all=[head,body,legs,stop,trail,grip,x,z,across,tilt]
   let going,braking,side,stroke,turn,hold
   const feet={L:{at:[0,0,0],turn:[0,0,0]},R:{at:[0,0,0],turn:[0,0,0]}},rest={L:new Vector3(),R:new Vector3()}
@@ -58,7 +58,7 @@ export const skate=drive=>{
     // How much of the pose of the whole body is the slide's.
     get share(){return clamp(max(legs.at,stop.at),0,1)},
     step(dt,input){
-      const {vel,stand,boost,altitude,limp,walker}=drive,pace=vel.length(),on=stand.level>0&&stand.phase!=='out'&&!limp.fallen
+      const {vel,stand,boost,altitude,limp,walker}=drive,pace=vel.length(),on=stand.level>0&&stand.phase!=='out'&&!limp.fallen&&(!!input.boost||altitude>0)
       // The way it goes, in its own frame. Before it moves, the way it is asked to go.
       if(pace>4)turned(spot.copy(vel),-drive.yaw);else spot.set(input.side||0,0,input.forward||0)
       if(on||pace>4){const long=spot.length();if(long>.1){x.step(spot.x/long,dt);z.step(spot.z/long,dt)}}
@@ -67,9 +67,12 @@ export const skate=drive=>{
         // Not while it still leans back from the last stop: the lean would flip over with the way.
         if(legs.at<.1&&stop.at<.1&&abs(body.at)<.1){x.reset(spot.x/long);z.reset(spot.z/long)}
         side=abs(x.at)>.35?sign(x.at):-side;stroke=0
+        // It ducks before the jets catch.
+        body.kick(6);head.kick(6)
       }
       if(on){
-        if(abs(x.at)>.5)side=sign(x.at)
+        // The way the pilot asks for comes before the way it still goes.
+        if(input.side||abs(x.at)>.5)side=sign(input.side||x.at)
         else if((stroke+=dt)>STROKE){side=-side;stroke=0}
       }
       if(going&&!on&&pace>5&&altitude<=0&&!limp.fallen){
@@ -80,6 +83,8 @@ export const skate=drive=>{
       if(on||pace<2.2||altitude>0||limp.fallen)braking=false
       going=on
       head.step(+on,dt);body.step(+on,dt);legs.step(+on,dt);trail.step(side,dt);tilt.step(drive.steering,dt)
+      // It rises out of the stop more slowly than it falls into it.
+      stop.hz=braking?1.5:.8
       stop.step(braking?Math.min(1,.45+pace/16):0,dt)
       if(abs(stop.at)<.02)across.reset(turn);else across.step(turn,dt)
       if(braking||!hold&&grip.at>.002)place(clamp(stop.at,0,1))
@@ -90,7 +95,9 @@ export const skate=drive=>{
       if(hold)for(const k of ['L','R']){
         const spot=rest[k]
         if(braking){turned(spot.fromArray(feet[k].at).setY(0),drive.yaw).add(drive.pos).setY(0);spot.yaw=drive.yaw+feet[k].turn[1]}
-        walker.plant(k,{at:spot.toArray(),yaw:spot.yaw})
+        // Until the slide has hold of the feet, they come over from where the walk has them.
+        const {sole,footYaw}=walker.leg(k),u=1-Math.exp(-dt*(grip.at*(1-drive.fly)>.98?60:18))
+        step.copy(sole).lerp(spot,u);walker.plant(k,{at:step.toArray(),yaw:footYaw+wrap(spot.yaw-footYaw)*u})
       }
       // The knees follow the feet.
       else if(walker.gliding)for(const k of ['L','R']){const leg=walker.leg(k);leg.footYaw+=wrap(drive.yaw+feet[k].turn[1]-leg.footYaw)*clamp(grip.at,0,1)}
@@ -104,8 +111,11 @@ export const skate=drive=>{
       rig.move('base',dx*(.5*b-.75*st)+.3*q*straight*b,LOW*b*(1-clamp(st,0,1))+DEEP*st,dz*(.5*b-.75*st))
       const lean=LEAN*b*(1-clamp(st,0,1))-BACK*st,steer=.2*tilt.at*b
       thrown.identity()
+      // It sinks into every stroke, and the jets shake it.
+      const stride=-.25*straight*sin(PI*clamp(stroke/STROKE,0,1)),jet=b*(1-clamp(st,0,1))
+      rig.move('base',.12*jet*rig.noise(20,.8),jet*(stride+.1*rig.noise(21,.9)+.012*rig.noise(22,9)),0)
       const bend=(joint,...by)=>{rig.turn(joint,...by);joint==='base'?thrown.premultiply(quat(...by,tip)):thrown.multiply(quat(...by,tip))}
-      bend('base',0,turn*st,0);bend('base',dz*lean,0,-dx*lean-steer-.1*q*straight*b)
+      bend('base',0,turn*st,0);bend('base',dz*lean+.004*jet*rig.noise(22,9),0,-dx*lean-steer-.1*q*straight*b+.04*jet*rig.noise(23,.7))
       // The shoulders throw themselves that way before the hips do.
       const throwing=(h-b)*.7
       bend('waist',.3*st*dz,-.5*turn*st,.06*q*straight*b)

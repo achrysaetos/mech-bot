@@ -58,7 +58,7 @@ const total=f=>Object.values(SWAP).reduce((a,b)=>a+b)*f.swap.pace
 
 export const hands=battle=>{
   // A gun that nobody holds yet. The rack and every new fight start with one.
-  battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,hp:spec.hp*battle.toughness,max:spec.hp*battle.toughness})
+  battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,hp:spec.hp*battle.parts,max:spec.hp*battle.parts})
   // Longreach's overcharge leaves the barrel of its rifle. Such a weapon of the mech works only with that gun in the hand.
   const riders=f=>Object.values(f.weapons).flatMap(w=>{
     const {hand,mounts,zones}=f.mech,part=!hand.guns[w.id]&&w.spec.mounts?.length&&mounts[w.spec.mounts[0]].part
@@ -98,6 +98,11 @@ export const hands=battle=>{
     const {home,guns}=f.mech.hand
     if(f.swap)end(f)
     if(f.hand.gun?.id!==home||f.hand.gun.hp<f.hand.gun.max)hold(f,f.hand.own=battle.forge(guns[home]))
+  }
+  // All shots back into the gun in the hand.
+  battle.reload=f=>{
+    const {gun}=f.hand,{shots}=f.mech.hand.guns[gun.id]
+    delete gun.toss;gun.shots=f.weapons[gun.id].shots=shots
   }
   // An empty hand gets its own gun back, as it was, if the crew has it. True if it did.
   battle.rehang=f=>{

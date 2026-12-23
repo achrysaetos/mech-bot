@@ -57,7 +57,8 @@ void main(){
     float fade=smoothstep(.0,.16,up);
     sky=mix(sky,mix(horizon,zenith,.3)*1.1+sun*.1*pow(max(c,0.),3.),above*.5*fade);
     sky=mix(sky,body,thick*fade*.94);
-    sky+=sun*disc*smoothstep(.99994,.99997,c)*60.*(1.-thick);
+    // Under a closed sky no thin spot shows the disc.
+    sky+=sun*disc*smoothstep(.99994,.99997,c)*60.*(1.-thick)*(1.-smoothstep(.7,.95,clouds));
   }
   sky=mix(sky,ground,smoothstep(0.,-.06,up));
   sky=mix(sky,hazeLight(d),(1.-exp(-hazeShape.x*hazeShape.y/max(up,.012)*exp(-max(up,0.)*340./hazeShape.y)-hazeShape.z*700.))*smoothstep(-1.,0.,up)*step(0.,hazeShape.x-1e-7));

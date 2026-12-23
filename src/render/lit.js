@@ -40,11 +40,26 @@ vec3 roomward(vec3 at,vec3 d){
   return normalize(at+d*min(t,2e3)-probeAt);
 }
 // One of many lamps: a cheaper highlight than the key light gets, close to it for all but the smoothest steel.
+// With h halfway between the lamp and the eye, dot(n,h) and dot(way,h) follow from the angles between n, way and
+// toEye, so nobody has to work out h.
 void lamp(vec3 c,vec3 way,vec3 n,vec3 toEye,float a,inout vec3 color,inout vec3 shine){
-  c*=min(1.,dot(n,way));color+=c;
-  vec3 h=normalize(way+toEye);
-  float nh=clamp(dot(n,h),0.,1.),lh=clamp(dot(way,h),0.,1.),a2=a*a,d=nh*nh*(a2-1.)+1.00001;
-  shine+=c*min(a2/(d*d*max(.1,lh*lh)*(a*4.+2.)),400.);
+  float nl=dot(n,way),both=max(2.+2.*dot(way,toEye),1e-4),nh=max(nl+dot(n,toEye),0.),a2=a*a,d=min(nh*nh/both,1.)*(a2-1.)+1.00001;
+  c*=min(1.,nl);color+=c;
+  shine+=c*min(a2/(d*d*max(.1,both*.25)*(a*4.+2.)),400.);
+}
+// The first four floodlights light nearly everything, so they are worked out side by side, without a branch.
+void fourFloods(vec3 at,vec3 n,vec3 toEye,float a,inout vec3 color,inout vec3 shine){
+  #define FOUR(from,part) vec4(from[0].part,from[1].part,from[2].part,from[3].part)
+  vec4 x=FOUR(floodAt,x)-at.x,y=FOUR(floodAt,y)-at.y,z=FOUR(floodAt,z)-at.z,far=max(x*x+y*y+z*z,1e-4),near=inversesqrt(far);
+  x*=near;y*=near;z*=near;
+  vec4 edge=FOUR(floodDir,w),nl=clamp(x*n.x+y*n.y+z*n.z,0.,1.);
+  // With fewer than four, the places behind them hold what only shows in the air.
+  vec4 lit=step(vec4(.5,1.5,2.5,3.5),vec4(floodCount))*nl/(far+abs(FOUR(floodAt,w)))*smoothstep(edge,mix(edge,vec4(1.),.5),-(x*FOUR(floodDir,x)+y*FOUR(floodDir,y)+z*FOUR(floodDir,z)));
+  vec4 both=max(2.+2.*(x*toEye.x+y*toEye.y+z*toEye.z),1e-4),nh=max(nl+dot(n,toEye),0.);
+  float a2=a*a;
+  vec4 d=min(nh*nh/both,1.)*(a2-1.)+1.00001,bright=lit*min(a2/(d*d*max(vec4(.1),both*.25)*(a*4.+2.)),400.);
+  mat4x3 hue=mat4x3(floodColor[0],floodColor[1],floodColor[2],floodColor[3]);
+  color+=hue*lit;shine+=hue*bright;
 }
 vec3 manyBounces(float open,vec3 tone){
   vec3 a=2.0404*tone-.3324,b=-4.7951*tone+.6417,c=2.7552*tone+.6903;
@@ -90,14 +105,15 @@ const light=`
   #else
     float gloss=1.;
   #endif
-  for(int i=0;i<${FLOODS};i++){
+  if(floodCount>0)fourFloods(spotAt,faceN,toEye,gloss,lampColor,lampShine);
+  for(int i=4;i<${FLOODS};i++){
     if(i>=floodCount)break;
     vec4 beam=floodDir[i];
     vec3 way=floodAt[i].xyz-spotAt;
     float along=-dot(way,beam.xyz),face=dot(way,faceN),far=dot(way,way);
     // Most points lie outside most beams, so that comes first.
     if(face<=0.||along<=0.||along*along<=beam.w*beam.w*far)continue;
-    lamp(floodColor[i]*smoothstep(beam.w,mix(beam.w,1.,.5),along*inversesqrt(far))/max(far,1.),way*inversesqrt(far),faceN,toEye,gloss,lampColor,lampShine);
+    lamp(floodColor[i]*smoothstep(beam.w,mix(beam.w,1.,floodAt[i].w<-2.?.7:.5),along*inversesqrt(far))/(far+abs(floodAt[i].w)),way*inversesqrt(far),faceN,toEye,gloss,lampColor,lampShine);
   }
   // One box holds the reach of all of them, and most of the picture lies outside.
   if(all(lessThan(abs(spotAt-poolMiddle),poolSize)))for(int i=0;i<${POOL};i++){

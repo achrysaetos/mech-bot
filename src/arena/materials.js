@@ -92,6 +92,7 @@ float glyph(vec2 p,float n,float f){
 `
 // ---- floor ----
 // A place hands over its own marks: vec4 marks(vec2 p,...) gives a colour, and how much of the ground it hides.
+// Water mirrors little from above, so there only what stands in puddles is worth following.
 // Steps along the mirrored ray until it passes behind a solid, then takes the colour from the last picture.
 export const mirror=`
 uniform sampler2D mirrored;uniform mat4 wasView;
@@ -235,7 +236,7 @@ export function floorMaterial(u,{marks,call,plate,water='0.'}){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans,scars)
     s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xz;')
-    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.36)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.18,.36,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
+    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR float dull=mix(.36,.15,smoothstep(.35,.7,normalize(eyeAt-spotAt).y));vec4 seen=vec4(0.);if(material.roughness<dull)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(dull*.5,dull,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
       s.fragmentShader.replace('#include <color_fragment>',floorGround.replace('MARKS',call).replace('PLATE',plate).replace('WATER',water))
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.04,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')

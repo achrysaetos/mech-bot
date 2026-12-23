@@ -1,0 +1,129 @@
+// What guns can do, as a pilot reckons it: how likely a shot is to land, how much a mech can hurt
+// another at each distance, and whether the trigger is worth pulling now.
+import {Vector3} from 'three'
+import {loft} from '../mech/drive.js'
+import {pull} from '../combat/recoil.js'
+
+const {PI,min,max,hypot,exp,sqrt,sin}=Math
+const clamp=(n,lo,hi)=>max(lo,min(hi,n)),vector=(...v)=>new Vector3(...v)
+export const STEP=4,BANDS=32             // the range tables cover 128 m in steps of 4 m
+const DODGE=.42                          // how much of its speed a target can use to slip a missile
+const HOLD=1.4                           // seconds a mech keeps its course, measured over many fights
+const SAMPLES=28
+
+// Radius of a mech as a shooter sees it, from its hit volumes.
+const girths=new WeakMap()
+export function girth(mech){
+  if(!girths.has(mech)){
+    let face=0
+    for(const v of mech.hit)face+=v.shape==='box'?4*v.half[1]*(v.half[0]+v.half[2])/2:2*v.r*(hypot(...v.a.map((n,i)=>n-v.b[i]))+v.r*1.6)
+    girths.set(mech,sqrt(face*.62/PI))
+  }
+  return girths.get(mech)
+}
+export const cycle=s=>s.windup+s.cooldown+(s.burst-1)*s.gap
+// Seconds that a shot needs to a point d metres away and h metres up.
+export function flight(s,d,h=0){
+  if(s.kind==='beam')return 0
+  if(!s.drop)return d/s.speed
+  const line=loft(vector(0,h,max(.1,d)),s)
+  return d/(s.speed*line.z/line.length())
+}
+// How far ahead of a moving mech to aim, in seconds of its present speed, for a shot that needs t seconds.
+export const ahead=t=>HOLD*(1-exp(-t/HOLD))
+const share=(size,error)=>clamp((size/max(size,error))**2,0,1)
+// Chance that one shot lands on `foe` from d metres, for a pilot whose aim wanders by `sway`.
+export const CHANCE={
+  shell(s,d,foe,sway){
+    if(d>s.range)return 0
+    const t=flight(s,d)
+    return share(girth(foe)+s.splash*.4,d*(sway+s.spread)+foe.chassis.boost*.7*(t-ahead(t)))
+  },
+  beam:(s,d,foe,sway)=>d>s.range?0:share(girth(foe),d*(sway+s.spread)),
+  missile:(s,d,foe,sway)=>d>s.range*.92||d<6?0:share(girth(foe)+s.splash*.5,d*(sway+s.spread*.3)*.4+foe.chassis.boost*DODGE*d/s.speed/(1+s.homing))
+}
+// Damage of one shot, and of the fire that it may leave behind.
+export const punch=s=>s.damage*(s.pellets||1)+(s.leaves?.dps?(s.leaves.chance??1)*s.leaves.dps*min(2,s.leaves.time)*.5:0)
+// Damage of one pull of the trigger.
+export const volley=s=>punch(s)*s.burst
+// Damage per second that a fighter's guns do to concrete.
+export const tunnel=f=>max(1,guns(f).reduce((sum,{spec:s})=>sum+volley(s)*(s.breach||1)*(s.splash>3?1.5:1)/cycle(s),0))
+// A gun that hurts enough to be saved for the right moment, and to be feared.
+export const big=s=>volley(s)>=60||s.damage>=35
+// Weapons that still work and that a pilot can use: guns, beams and missiles.
+export const guns=f=>Object.values(f.weapons).filter(w=>!w.disabled&&w.held!==false&&w.shots!==0&&CHANCE[w.spec.kind])
+
+// Damage per second that a fighter can expect to do at each distance, as a table of BANDS.
+// `now` leaves out weapons that will not be ready again soon.
+export function yields(f,foe,sway,now){
+  const kit=guns(f)
+  const heat=kit.reduce((sum,w)=>sum+w.spec.heat/cycle(w.spec),0),rest=min(1,f.mech.cooling/max(.1,heat))
+  const table=new Float64Array(BANDS)
+  for(const w of kit){
+    const {spec}=w,rate=volley(spec)/cycle(spec)*(spec.heat?rest:1)
+    const soon=now?clamp(1.25-(w.clock-1)/3,.15,1):1
+    for(let i=0;i<BANDS;i++)table[i]+=rate*soon*CHANCE[spec.kind](spec,i*STEP,foe.mech,sway)
+  }
+  return table
+}
+// Share of its firepower that a fighter can bring to bear within `soon` seconds, 0 to 1.
+export function loaded(f,soon=1.3){
+  let all=0,ready=0
+  if(f.overheated||f.venting||f.open||f.swap&&f.swap.phase!=='wake')return 0
+  for(const w of guns(f)){
+    // A gun that charges this long threatens nobody until it does.
+    if(w.phase!=='windup'&&w.spec.windup>=soon)continue
+    const n=volley(w.spec)*(big(w.spec)?1:.5)
+    all+=n
+    if((w.phase==='ready'?w.clock+w.spec.windup:w.phase==='windup'?w.clock:w.spec.cooldown)<soon)ready+=n
+  }
+  return all?ready/all:0
+}
+
+// Is the shot worth its heat: in range, in line and not into a wall? `aim` holds what the pilot
+// believes: {spot, drift, lead, sway, flat, goal, through}. `goal` is the middle of the target, and
+// `through` says that a wall that breaks may stand in the way.
+export const WORTH={
+  shell(battle,f,foe,w,{spot,drift,lead,sway,flat,through}){
+    const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length])
+    if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,sway)<.12)return false
+    // Follow the shot that would leave now, and see how close it passes to where the target will be.
+    const out=battle.line(f,{...spec,spread:0},at,dir),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
+    const centre=spot.clone().addScaledVector(drift,-lead),last=spec.drop?flight(spec,flat,centre.y-at.y)*1.2:spec.range/pace,beat=last/SAMPLES,s=at.clone()
+    let near=Infinity,when=0,path=0
+    for(let i=1;i<=SAMPLES&&path<spec.range;i++){
+      const t=beat*i,was=s.clone()
+      s.copy(at).addScaledVector(out,pace*t);s.y-=spec.drop*t*t/2;path+=s.distanceTo(was)
+      const gap=s.clone().sub(centre).addScaledVector(drift,-ahead(t)).length()-s.distanceTo(was)*.5
+      if(gap<near){near=gap;when=t}
+      if(s.y<-1)break
+    }
+    if(near>reach)return false
+    if(spec.drop)return battle.trace(at,out.multiplyScalar(min(14,flat*.4)),spec.radius,f).t>1
+    const hit=battle.trace(at,out.multiplyScalar(pace*when),spec.radius,f)
+    return hit.who!==null||hit.t>1||(1-hit.t)*pace*when<spec.splash*.7||through&&battle.barrier(at,spot,spec.radius)?.hp<Infinity
+  },
+  beam:(...given)=>WORTH.shell(...given),
+  // Fly it in thought. Tubes may point straight up, and a missile that turns late needs the room.
+  missile(battle,f,foe,w,{drift,goal,through}){
+    const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length]),mark=goal.clone()
+    if(mark.distanceTo(at)>spec.range*.85)return false
+    const beat=.05,vel=battle.line(f,{...spec,spread:0},at,dir).multiplyScalar(spec.speed),reach=girth(foe.mech)*.7+spec.splash*.5
+    for(let left=spec.range;left>0;left-=spec.speed*beat){
+      const want=mark.addScaledVector(drift,beat).clone().sub(at)
+      if(want.length()<reach+spec.speed*beat*.5)return true
+      const off=vel.angleTo(want),turn=min(off,spec.homing*beat)
+      vel.setLength(sin(off-turn)).addScaledVector(want.normalize(),sin(turn)+1e-6).setLength(spec.speed)
+      const step=vel.clone().multiplyScalar(beat),hit=battle.trace(at,step,spec.radius,f)
+      if(hit.t<=1)return hit.who===foe.id||through&&hit.who===null&&battle.barrier(at,goal,spec.radius)?.hp<Infinity
+      at.add(step)
+    }
+    return false
+  }
+}
+// Whether the guns that one trigger fires, with those that are going off already, would throw the shooter
+// on its back. One that no stance of its body can hold is worth the fall.
+export function topples(f,group){
+  const {brace}=f.mech,full=(f.kick?.standing??Infinity)*(brace?.start==='hold'?brace.limit:1)
+  return group.every(w=>(w.spec.impulse||0)<=full)&&pull(f,[...new Set([...group,...guns(f).filter(w=>w.phase!=='ready')])])>1
+}

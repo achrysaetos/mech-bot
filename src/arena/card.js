@@ -1,7 +1,7 @@
 // The two dialogs of the arena, New fight and the result, and the small parts they share with hud.js.
 import {Quaternion, Vector3} from 'three'
 import {hull, zoneName} from './readout.js'
-import {cycle, punch} from './autopilot.js'
+import {cycle, punch} from './gunnery.js'
 
 const ICONS={
   fight:'M4 4 17 17M13 19l6-6M18.5 18.5 21 21M20 4 7 17M5 13l6 6M5.5 18.5 3 21',

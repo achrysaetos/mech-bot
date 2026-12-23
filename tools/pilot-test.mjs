@@ -1,0 +1,307 @@
+// The rival pilots without a browser: what they know, how long they keep a plan, and whether they use
+// what lies around. tools/rivals.mjs measures how well a person could read them.
+import assert from 'node:assert/strict'
+import {availableParallelism} from 'node:os'
+import {Worker, isMainThread, parentPort} from 'node:worker_threads'
+import {Vector3} from 'three'
+import {crane} from '../src/arsenal/index.js'
+import {RACK} from '../src/combat/racks.js'
+import {solid} from '../src/combat/shapes.js'
+import {Match} from '../src/arena/match.js'
+import {grounds} from '../src/arena/grounds.js'
+import {dodge} from '../src/arena/feet.js'
+import {guns} from '../src/arena/gunnery.js'
+import {pathsIn} from '../src/arena/paths.js'
+import {playbook} from '../src/arena/pilots/index.js'
+import {mechIds, loadMech} from './mechs.mjs'
+
+const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),racked=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
+const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each}={})=>{
+  const match=new Match({entries:[{mech:mechs[a],pilot:{skill}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
+  before?.(match)
+  while(match.phase!=='over'&&match.battle.time<seconds){events.push(...match.step());each?.(match)}
+  return {match,events,me:match.pilots[0]}
+}
+// Any moment that a fight could bring.
+const surprise=random=>{
+  const seen=random()<.6,yes=()=>random()<.5
+  return {d:5+random()*95,soon:5+random()*95,seen,met:true,lost:seen?0:random()*10,still:yes(),open:yes(),behind:random()*Math.PI,beside:random()*Math.PI,there:random()*40,
+    heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),calm:random()*20,ready:random(),hid:!seen&&yes(),camps:Math.floor(random()*4)}
+}
+const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
+
+const tests={
+  'every plan can be told, wanted and carried out'(){
+    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless','step','home'])
+    const books=[...Object.values(mechs),Object.create(mechs.kestrel,{id:{value:'stranger'}})]
+    for(const mech of books){
+      const book=playbook(mech),{plans,side,needs=[],likes={}}=book,most={}
+      assert.ok(side===1||side===-1)
+      for(const zone of needs)assert.ok(mech.zones[zone],`${mech.id} has no ${zone} to repair`)
+      for(const gun of Object.keys(likes))assert.ok(racked.includes(gun),`there is no ${gun} to like`)
+      const match=new Match({entries:[{mech,pilot:{skill:.65}},{mech:mechs.longreach,pilot:'player'}],seed:3,ground:open}),p=match.pilots[0]
+      p.book=book
+      while(!p.plan)match.step()
+      const [gun]=racked,rack={id:gun,at:p.f.drive.pos.clone(),d:9,ahead:9,worth:1,score:1,own:false}
+      p.rack=()=>rack;p.wall=()=>1;p.charges=()=>1;Object.defineProperty(p,'borrowed',{value:{id:gun}})
+      for(const [id,plan] of Object.entries(plans)){
+        assert.ok(plan.hold[0]>=1.5&&plan.hold[1]>plan.hold[0],`${mech.id} ${id} is too short to read`)
+        p.adopt(id,p.survey())
+        assert.ok(p.plan.say.length>3,`${mech.id} says nothing for ${id}`)
+        for(let i=0;i<150;i++){
+          const s={...p.survey(),...surprise(()=>p.random())}
+          for(const key of Object.keys(plan.orders(s,p)))assert.ok(known.has(key),`${mech.id} ${id} gives the order ${key}`)
+          plan.done?.(s,p);plan.fail?.(s,p)
+          for(const [other,{want}] of Object.entries(plans)){const n=want(s,p);assert.ok(Number.isFinite(n),`${mech.id} wants ${other}: ${n}`);most[other]=Math.max(most[other]??0,n)}
+        }
+      }
+      assert.deepEqual(Object.keys(plans).filter(id=>!(most[id]>0)),[],mech.id+' never wants these')
+    }
+  },
+  'a pilot says what it is up to, and keeps to it'(){
+    const ids=Object.keys(mechs)
+    for(let i=0;i<ids.length;i+=2){
+      const pair=[ids[i],ids[(i+1)%ids.length]],{events}=duel(...pair,{seconds:45,pilot:{skill:.65},seed:4})
+      for(const [who,id] of pair.entries()){
+        const said=events.filter(e=>e.type==='plan'&&e.who===who),lasts=said.slice(1).map((e,j)=>e.time-said[j].time)
+        assert.ok(new Set(said.map(e=>e.plan)).size>=3,id+' has only one idea');assert.ok(said.every(e=>e.say.length>3))
+        assert.ok(lasts.filter(t=>t>1.4).length>=lasts.length*.8,id+' changes its mind too fast: '+lasts.map(t=>t.toFixed(1)))
+      }
+    }
+  },
+  'it loses a target behind cover, and hears it again after a while'(){
+    const wall={at:[0,30],size:[90,30,4]},off=[]
+    const {me}=duel('kestrel','longreach',{ground:{...open,solids:[wall]},seconds:14,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters,t=battle.time-5
+      // In plain sight for two seconds, then it slips behind the wall and stops at its far end.
+      place(a,0,0);place(b,t<0?60:Math.max(0,60-t*20),t<0?20:55,Math.PI)
+      if(phase==='fight'&&t>0)off.push([t,p.mind.pos.distanceTo(b.drive.pos)])
+    }})
+    const soon=Math.min(...off.filter(([t])=>t>2.5&&t<3.5).map(([,d])=>d))
+    assert.ok(!me.mind.seen);assert.ok(soon>30,'it knew too soon where the target went: '+soon);assert.ok(off.at(-1)[1]<4,'it never hears where the target went')
+  },
+  'it fetches the gun from a rack and uses it'(){
+    for(const id of ['kestrel','broadside']){
+      if(!mechs[id].hand)continue
+      const used=[1,2,3,4].filter(seed=>{
+        const {events}=duel(id,'longreach',{seconds:32,ground:open,seed}),took=events.find(e=>e.type==='swap'&&e.who===0&&e.stage==='ready')
+        return took&&events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time)
+      })
+      assert.ok(used.length>=2,`${id} used a gun from a rack in ${used.length} of 4 fights`)
+    }
+  },
+  'what it cannot see stays hidden from it'(){
+    const steel={at:[0,20],size:[60,30,4]}
+    // It saw a loaded mech walk behind steel. There the mech turns its back, fires itself empty, and charges.
+    const {me}=duel('kestrel','longreach',{seconds:8,ground:{...open,solids:[steel]},skill:1,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      if(phase!=='fight')return
+      p.foe&&(p.adopt('trade',p.survey()),p.plan.least=99);place(a,0,0)
+      if(battle.time<5)place(b,42,22,Math.atan2(-42,-22))
+      else if(battle.time<5.1)place(b,0,40,Math.PI)
+      else{
+        place(b,0,40,0)
+        for(const w of Object.values(b.weapons))w.clock=w.spec.cooldown
+        Object.assign(b.weapons.rail,{phase:'windup',clock:.2});assert.equal(p.dash,null,'it dodges a charge behind steel')
+      }
+    }})
+    const {behind,threat}=me.survey()
+    assert.ok(behind<1,'it knows that the hidden mech has turned round');assert.ok(threat>.9,'it knows that the hidden guns are empty: '+threat)
+  },
+  'it fights from behind a corner: loads out of sight, steps out, shoots, steps back'(){
+    for(const id of ['kestrel','thunderhead','longreach','broadside']){
+      const tower={at:[6,0],size:[8,15,5],kind:'pylon',material:'steel'},turns=[],hits=[]
+      duel(id,'stiletto',{ground:{...open,solids:[tower],pads:[]},seconds:34,before:({pilots:[p]})=>{const {corner,cover}=p.book.plans;p.book={...p.book,plans:{corner,cover}}},each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters
+        if(battle.time<5){place(a,0,-12);place(b,0,58,Math.PI)}
+        b.health===0||Object.values(b.zones).forEach(z=>{z.hp=z.max})
+        p.left=null
+        if(phase!=='fight'||battle.time<5||!p.mind.met)return
+        for(const e of battle.events)if(e.type==='fire'&&e.who===0)hits.push(p.mind.seen)
+        const last=turns.at(-1)
+        if(last?.seen===p.mind.seen)last.time+=1/120;else turns.push({seen:p.mind.seen,time:0})
+      }})
+      const out=turns.filter(t=>t.seen&&t.time>.5),back=turns.filter(t=>!t.seen&&t.time>.5),sum=l=>l.reduce((n,t)=>n+t.time,0)
+      assert.ok(out.length>=3&&back.length>=3,`${id} does not come and go: ${turns.map(t=>(t.seen?'+':'-')+t.time.toFixed(1))}`)
+      assert.ok(sum(back)>sum(turns)*.3,`${id} is hidden for only ${sum(back).toFixed(0)} s of ${sum(turns).toFixed(0)}`)
+      assert.ok(hits.length>=3&&hits.filter(Boolean).length>=hits.length*.8,id+' does not shoot out there')
+    }
+  },
+  'it comes round the side of someone who keeps using one corner'(){
+    const {me}=duel('kestrel','longreach',{ground:{...open,solids:[{at:[0,50],size:[8,15,5],kind:'pylon',material:'steel'}],pads:[]},seconds:22,each:({battle,pilots:[p]})=>{
+      const [a,b]=battle.fighters,t=battle.time
+      if(t<17)place(a,0,0)
+      place(b,t%4<2?0:9,58,Math.PI)
+      p.most=Math.max(p.most??0,p.s?.camps??0)
+    }})
+    const {flank}=me.book.plans,s={...me.s,met:true,seen:false,lost:1,still:false,dug:false,behind:0,heat:0}
+    assert.ok(me.most>1,'it did not notice the habit')
+    assert.ok(flank.want({...s,camps:me.most},me)>.6&&!flank.want({...s,camps:1},me),'it does nothing about the habit')
+  },
+  'it takes a moment to shoot at someone who comes out of cover'(){
+    const steel={at:[0,20],size:[60,30,4]},first=skill=>{
+      let out=0
+      const {events}=duel('kestrel','longreach',{seconds:11,ground:{...open,solids:[steel]},skill,before:({pilots:[p]})=>{
+        // It stands still and only has to shoot.
+        const {think}=p
+        p.think=()=>{think.call(p);p.gear=0}
+      },each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters
+        if(phase!=='fight')return
+        if(battle.time<4)place(a,0,0)
+        if(p.foe){p.adopt('trade',p.survey());p.plan.least=99}
+        battle.time<8?place(b,0,40,Math.PI):place(b,42,22,Math.PI);if(!out&&battle.time>=8)out=battle.time
+      }})
+      return events.find(e=>e.type==='fire'&&e.who===0&&e.time>out)?.time-out
+    }
+    const rookie=first(0),ace=first(1)
+    assert.ok(ace>.19&&ace<.6,'an ace needs '+ace);assert.ok(rookie>.59,'a rookie needs '+rookie)
+  },
+  'whoever comes after it finds its vents open'(){
+    const steel={at:[0,20],size:[60,30,4]}
+    let open=0
+    duel('kestrel','longreach',{seconds:9,ground:{...grounds[0],stages:null,solids:[steel]},each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      if(phase!=='fight')return
+      if(p.foe){p.adopt('cover',p.survey());p.plan.least=99}
+      place(a,0,0);battle.time<6?place(b,0,40,Math.PI):place(b,42,22,Math.PI)
+      if(battle.time<6)a.heat=80;else if(a.venting)open+=1/120
+    }})
+    assert.ok(open>.5&&open<1.5,`they stay open for ${open} s`)
+  },
+  'without its arm it leaves the racks alone'(){
+    const {events,me}=duel('kestrel','longreach',{seconds:22,ground:open,each:({battle})=>{
+      const [f]=battle.fighters,{zone}=f.mech.hand
+      if(battle.time>12&&!f.zones[zone].lost)battle.damage(f,f,zone,1e4,'test',f.centre,new Vector3(0,0,1))
+    }})
+    assert.ok(me.f.zones[me.f.mech.hand.zone].lost);assert.ok(me.battle.racks.length,'there is no rack')
+    assert.deepEqual(events.filter(e=>e.type==='plan'&&e.who===0&&e.time>12.5&&e.plan==='fetch'),[])
+  },
+  'without its cannons Broadside uses the pods'(){
+    const {events}=duel('broadside','kestrel',{seconds:26,ground:open,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      if(phase!=='fight')return
+      place(a,0,0);place(b,0,25,Math.PI);b.zones.core.hp=b.zones.core.max
+      for(const w of guns(a))if(w.spec.slot==='primary')w.disabled=true
+      if(p.foe){p.adopt('advance',p.survey());p.plan.least=99}
+    }})
+    assert.ok(events.some(e=>e.type==='fire'&&e.who===0))
+  },
+  'it walks in from the ring that closes'(){
+    const match=new Match({entries:[{mech:mechs.thunderhead,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],seed:2,ground:open,rules:{rounds:{duel:[4]}}}),[a,b]=match.battle.fighters
+    let burnt=0,late=0
+    while(match.phase!=='over'&&late<14){
+      const was=match.phase
+      for(const e of match.step())if(e.type==='hit'&&e.who===0&&e.weapon==='ring')burnt+=e.damage
+      if(match.phase!=='overtime'){place(b,0,-20);place(a,0,open.radius-6,Math.PI);continue}
+      late+=1/120;b.zones.core.hp=b.zones.core.max;a.zones.core.hp=a.zones.core.max
+      if(was==='overtime'&&match.pilots[0].plan&&late<2)match.pilots[0].adopt('dig',match.pilots[0].survey())
+    }
+    assert.ok(late>=14);assert.equal(burnt,0,'the ring burnt it for '+burnt)
+  },
+  'it dodges mostly to the side in its book'(){
+    for(const id of Object.keys(mechs)){
+      const match=new Match({entries:[{mech:mechs[id],pilot:{skill:1}},{mech:mechs.longreach,pilot:'player'}],seed:5,ground:open}),p=match.pilots[0],{battle}=match,[a,b]=battle.fighters
+      while(match.phase!=='fight')match.step()
+      place(a,0,0);place(b,0,60,Math.PI)
+      const {spec}=b.weapons.rail,v=new Vector3(0,0,-spec.speed),shot={who:1,spec,at:a.centre.setZ(40),vel:v,left:1}
+      let own=0
+      for(let i=0;i<200;i++){
+        battle.shots=[shot];p.dash=null;p.nerve=0;p.orders={};a.heat=0;dodge(p)
+        if(p.dash)own+=Math.sin(p.dash.way)*p.book.side>0
+      }
+      assert.ok(own>120&&own<180,`${id} dodges ${own} of 200 times to its side`)
+    }
+  },
+  'it aims with a gun that its plan may fire'(){
+    let wrong=0
+    duel('thunderhead','kestrel',{seconds:20,ground:open,pilot:{skill:.65},each:({pilots:[p]})=>{
+      if(p.gun&&p.orders.fire&&!p.orders.fire(p.gun,p)&&p.kit.some(w=>p.orders.fire(w,p)))wrong++
+    }})
+    assert.equal(wrong,0)
+  },
+  'in a crowd it keeps its head'(){
+    const match=new Match({mode:'brawl',entries:Object.values(mechs).map(mech=>({mech,pilot:{skill:.65}})),seed:7}),said={}
+    while(match.phase!=='over'&&match.battle.time<25)for(const e of match.step())if(e.type==='plan'){assert.notEqual(said[e.who],e.plan,`${match.battle.fighters[e.who].mech.id} says ${e.plan} twice`);said[e.who]=e.plan}
+    // Another target, out of sight: it knows nothing about its speed.
+    const p=match.pilots.find(p=>p?.f.alive&&p.foe?.alive),other=match.battle.fighters.find(f=>f.alive&&f!==p.f&&f!==p.foe)
+    if(!other)return
+    p.mind.vel.set(20,0,0);p.sees=()=>false;p.foe={alive:false};match.battle.fighters=[p.f,other];p.choose()
+    assert.equal(p.foe,other);assert.equal(p.mind.vel.length(),0)
+  },
+  'it can aim at every part of every mech'(){
+    for(const foe of Object.keys(mechs))duel('kestrel',foe,{seconds:6,ground:open,each:({battle})=>{
+      for(const v of battle.fighters[1].volumes)for(const at of v.shape==='box'?[v.at]:[v.a,v.b])assert.ok(Number.isFinite(at.x+at.y+at.z),`${foe} has no place for its ${v.zone}`)
+    }})
+  },
+  'it does not jump or light its thrusters into an overheat'(){
+    for(const way of ['jump','boost'])for(const [heat,may] of [[40,true],[95,false]]){
+      let staged=false,did=false
+      duel('kestrel','longreach',{seconds:5,ground:open,skill:1,each:({battle:{fighters:[f]},pilots:[p]})=>{
+        if(!p.foe)return
+        did||=staged&&f.input[way];staged=true
+        f.heat=heat;f.lit=false;f.drive.boost=0;p.think=()=>{};p.gear=2;p.hop=way==='jump'
+      }})
+      assert.equal(did,may,`${way} at ${heat} heat`)
+    }
+  },
+  'it follows its own gun when the crane moves it'(){
+    let moved=null
+    const aims=[]
+    duel('kestrel','longreach',{seconds:20,ground:open,before:({battle})=>{
+      const [f]=battle.fighters
+      f.hand.gun=null;f.weapons[f.hand.home].held=false
+      battle.racks.push(battle.rack({at:[-20,40],gun:f.hand.home}))
+    },each:({battle,pilots:[p]})=>{
+      if(moved===null&&p.plan?.id==='fetch'&&battle.time-p.plan.since>.5){moved=battle.time;battle.racks[0]=battle.rack({at:[-20,-40],gun:'pike'})}
+      if(moved===null||battle.time<moved+.3||p.plan?.id!=='fetch'||p.f.swap)return
+      const racks=battle.racks.filter(r=>r.gun&&r.phase!=='leaving').map(({at:[x,z]})=>Math.hypot(x-p.orders.at.x,z-p.orders.at.z))
+      if(racks.length)aims.push(Math.min(...racks))
+    }})
+    assert.ok(moved!==null&&aims.length,'it never goes for its gun');assert.ok(aims.every(d=>d<1),'it runs to a place '+Math.max(...aims).toFixed(0)+' m from any gun')
+  },
+  'it walks round cover to a rack, and leaves one that landed inside cover'(){
+    const wall={at:[0,0],size:[40,20,4]},{battle}=new Match({entries:[0,1].map(()=>({mech:mechs.kestrel,pilot:'player'})),ground:{...open,solids:[wall]}})
+    const from={x:0,z:-20},rack={x:0,z:20}
+    battle.solids=[...battle.solids,{...solid({at:[0,20],size:RACK.size}),rack:1}]
+    const {length}=pathsIn(battle,3).next(from,rack)
+    assert.ok(length>45&&length<80,'the way round a wall of 40 m to a rack is '+length+' m')
+    const wants=[],tower={at:[0,0],size:[18,30,18]}
+    duel('kestrel','longreach',{seconds:100,ground:{...open,solids:[tower]},before:m=>{m.battle.racks.push(m.battle.rack({at:[0,0],gun:'siege'}))},each:({pilots:[p]})=>wants.push(p.rack()?.at)})
+    assert.ok(wants.some(Boolean)&&wants.every(at=>!at||at.length()>5),'it wants a gun that nobody can reach')
+  },
+  'it shoots away the concrete that hides its target, and leaves steel alone'(){
+    for(const [kind,opens] of [['bulwark',true],['container',false]]){
+      let hidden=false,breaks=true
+      const wall={id:'w',kind,at:[0,30],size:[22,14,4]}
+      const {events}=duel('thunderhead','kestrel',{ground:{...open,solids:[wall],pieces:[wall]},seconds:13,before:({battle})=>{breaks=!!battle.barrier},each:({battle,phase})=>{
+        const [a,b]=battle.fighters
+        if(phase!=='fight')place(a,0,-10)
+        if(battle.time<5)place(b,40,45,Math.PI);else if(!hidden){hidden=true;place(b,0,45,Math.PI)}
+      }})
+      if(!breaks)return
+      const said=events.some(e=>e.type==='plan'&&e.who===0&&e.plan==='wall'),broken=events.filter(e=>e.type==='crumble').length
+      assert.equal(said,opens,kind+(said?' is not worth the shells':' would open in seconds, and it does not try'));assert.ok(!opens||broken,'no block of the wall broke')
+    }
+  },
+  'a gun that would throw it on its back waits for the stance'(){
+    const thunder=mechs.thunderhead
+    if(!thunder?.brace)return
+    const {events}=duel('thunderhead','kestrel',{seconds:50,ground:open,pilot:{skill:.65}})
+    assert.deepEqual(events.filter(e=>e.type==='recoil'&&e.who===0&&e.thrown&&/howitzer/.test(e.weapon)),[])
+  },
+  'it dodges, and then a second shot will find it'(){
+    const dashes=[]
+    duel('kestrel','thunderhead',{ground:open,pilot:{skill:.9},each:({battle,pilots:[p]})=>{if(p.dash&&p.dash!==dashes.at(-1)?.dash)dashes.push({dash:p.dash,time:battle.time})}})
+    const gaps=dashes.slice(1).map((d,i)=>d.time-dashes[i].time)
+    assert.ok(dashes.length>1,'it never dodges');assert.ok(Math.min(...gaps)>2.4,'it dodges everything')
+  }
+}
+// Each processor takes the next test. An argument picks the tests by a part of their name, or `|` parts.
+if(isMainThread){
+  const wanted=process.argv[2]?.split('|')??[''],names=Object.keys(tests).filter(name=>wanted.some(part=>name.includes(part)))
+  await Promise.all(Array.from({length:Math.min(availableParallelism(),names.length)},()=>new Promise((done,fail)=>{
+    const worker=new Worker(new URL(import.meta.url)),next=()=>names.length?worker.postMessage(names.shift()):worker.terminate().then(done)
+    worker.on('message',name=>{console.log('ok  ',name);next()});worker.on('error',fail);next()
+  })))
+}else parentPort.on('message',name=>{tests[name]();parentPort.postMessage(name)})

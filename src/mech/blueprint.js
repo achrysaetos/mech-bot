@@ -17,7 +17,7 @@ export const WEAPONS={
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
   'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down',
-  'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','slide','vent','heat','guard.yaw','guard.pitch','guard.recoil','smoke.recoil',
+  'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','haul','slide','vent','heat','guard.yaw','guard.pitch','guard.recoil','smoke.recoil',
   'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
 // What a weapon tells the joints, each followed by a dot and its id.
 export const LEVELS=['recoil','strike','raise','spun','burn','spent','used','open','case','load','reload','lift','tray','ram']
@@ -212,7 +212,7 @@ export function defineMech(spec){
     brace={start:'hold',speed:+dash,turn:+dash,stop:1,limit:1,bite:null,feet:null,move:null,...b,gives:b.gives||{},carried:b.carried||{}}
   }
   const manner=spec.manner||{}
-  for(const table of [...Object.values(manner.poses||{}),...(manner.habits||[]).map(h=>h.turn||{})])for(const [name,at] of Object.entries(table)){known(joints,name,'manner');point(at,'manner '+name)}
+  for(const table of [...Object.values(manner.poses||{}),...(manner.habits||[]).map(h=>h.turn||{})])for(const [name,at] of Object.entries(table)){known(joints,name,'manner');for(const p of Array.isArray(at)?[at]:Object.values(at))point(p,'manner '+name)}
   for(const h of manner.habits||[])need(h.hold>0,'every habit in manner needs hold, in seconds')
   for(const part of [spec.handling?.knee||[]].flat())known(parts,part,'handling.knee')
   const {support}=spec

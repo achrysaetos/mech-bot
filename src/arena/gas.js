@@ -42,7 +42,7 @@ attribute vec4 place,way,tone,state;
 uniform sampler2D rects;
 uniform vec4 stand[${NAMES.length}];
 uniform vec4 share[6];uniform float plain[6];
-varying vec4 st;varying vec4 body;varying vec3 l0,l1,l2,l3,l4,where;varying float ahead,above;
+varying vec4 st;varying vec4 body;varying vec3 l0,l1,l2,l3,l4,where;varying float ahead,above;varying vec2 root;
 flat varying vec4 cells;flat varying vec4 spread;flat varying vec4 fire;flat varying float left,soft;
 vec3 X,Y,Z;
 // Light from one side adds to all the numbers at once, however many lights there are.
@@ -79,6 +79,9 @@ void main(){
   // From above, the near half of a cloud on the floor lies in front of it, and must not end in a line at the floor.
   // A plume stands on that line, so there its foot fades.
   above=s.w>1.5?2.:look==${PLUME}?p.y/(place.w*.35)+1.9-2.1*smoothstep(.05,.2,eye.y):(where.y+place.w*.3*down)/(place.w*(.2+.4*down)+.05);
+  // The simulated flame stood on a floor and is flat below. One that burns up in the air needs a round foot.
+  vec2 foot=(at-s.xy)*s.z;
+  root=look==${FLAME}?vec2(foot.x*10.,(.2-foot.y)*4.5*smoothstep(.05,.3,place.y/place.w)):vec2(0.);
   l0=l1=l2=l3=l4=vec3(0.);
   vec3 at3=mix(place.xyz,where,.5),d;
   // The shadow is read at a few depths on the way out to this corner, so that its edge moves over a cloud and does not jump.
@@ -113,7 +116,7 @@ precision highp sampler2DArray;
 ${worldGLSL}
 uniform sampler2DArray bulk,core;uniform sampler2D motion,clouds;
 uniform float push[${NAMES.length}];
-varying vec4 st;varying vec4 body;varying vec3 l0,l1,l2,l3,l4,where;varying float ahead,above;
+varying vec4 st;varying vec4 body;varying vec3 l0,l1,l2,l3,l4,where;varying float ahead,above;varying vec2 root;
 flat varying vec4 cells;flat varying vec4 spread;flat varying vec4 fire;flat varying float left,soft;
 const float EDGE=.5/${CELL}.;
 vec2 cell(vec2 uv,vec2 c){return (c+vec2(uv.x,1.-uv.y))/${GRID}.;}
@@ -141,6 +144,8 @@ void main(){
   float gone=1.-left;
   cover=clamp((cover-gone*.75*(.5+rough))/(1.-gone*.75),0.,1.);
   cover*=mix(1.,smoothstep(.05,.75,cover+rough*.7-.25),.55);
+  float low=max(0.,root.y),keep=1.-smoothstep(.35,1.,low*(low+root.x*root.x+(rough-.5)*.8));
+  cover*=keep;heat*=keep;
   if(cover<.004&&heat<.02)discard;
   float wa=pa.a*(1.-k)+.0001,wb=pb.a*k+.0001;
   vec4 c=(vec4(pa.rgb,qa.g)*wa+vec4(pb.rgb,qb.g)*wb)/(wa+wb)*2.-1.;

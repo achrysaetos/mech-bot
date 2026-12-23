@@ -12,6 +12,7 @@ import * as T from 'three'
 import {facing} from './effects.js'
 import {FLAME} from './gas.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
+import {LAMPS} from '../mech/search.js'
 
 const {random,min,max,hypot,sqrt,sin,cos,exp}=Math
 const between=(a,b)=>a+random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -210,6 +211,7 @@ export class Body{
     // Now, behind the loading screen, and not at the first shot.
     this.hull.ready()
     this.hands(true)
+    this.lenses=(LAMPS[fighter.mech.id]?.lamps??[]).map(({part,at})=>({part,piece:this.hull.skin.closest(this.hull.ids(part),V(...at))?.piece}))
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
     wake.lamp?.removeFromParent()
   }
@@ -455,9 +457,16 @@ export class Body{
       if(fire.length)fx.burst('pop',this.hull.spot(fire[Math.floor(random()*fire.length)],at),{size:1.3*this.scale})
     }
   }
+  // Shadows, flames and searchlights go along with the drive that poses the body. In a break that is not the fighter's own.
+  trail(drive){this.wake.update(drive,{shine:i=>this.shine(this.lenses[i])})}
+  // A searchlight goes out with its arm, and with the plate that it is bolted to.
+  shine({part,piece}){
+    const {view,hull}=this
+    return view.loose.has(part)||this.zones[this.parts[part].zone].lost||!hull.ids(part).includes(piece)?0:this.lights
+  }
   update(dt){
-    const {fighter,view,wake,hull}=this,clock=this.fx.match?.battle.time??0
-    this.hands();view.apply(fighter.drive);wake.update(fighter.drive);this.posed=-1
+    const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0
+    this.hands();view.apply(fighter.drive);this.trail(fighter.drive);this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
     // An arm that comes off goes before the smaller cuts.

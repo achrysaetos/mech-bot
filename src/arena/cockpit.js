@@ -80,7 +80,7 @@ const css=`
 .dk-gun small b{font-weight:500}.dk-gun small .warn{color:var(--you)}
 .dk-ask{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);text-align:center;white-space:nowrap;display:grid;justify-items:center;gap:6px;font-size:22px;padding:7px 16px;background:var(--shade)}
 .dk-ask p{margin:0}
-.dk-hint{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);white-space:nowrap;display:flex;gap:26px;font-size:18px;color:var(--ink2)}
+.dk-hint{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);white-space:nowrap;display:flex;gap:calc(200px*var(--u));font-size:18px;color:var(--ink2)}
 .dk-hint[hidden]{display:none}
 .dk-ask .key{border-color:var(--you);color:var(--you)}
 .dk-steps{display:flex;gap:4px}
@@ -94,6 +94,7 @@ const css=`
 .dk-touch :is(.dk-guns,.dk-own .dk-facts){display:none}
 .dk-touch .dk-ask{bottom:calc(var(--y) + 236px);font-size:19px}
 @media(max-width:860px){
+ .dk-hint{flex-direction:column;gap:6px}
  .dk-top{grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr);width:calc(100vw - 2*var(--x));left:var(--x);transform:none}
  .dk-clock .t54{font-size:36px}
  .dk-side .t20{font-size:17px}
@@ -185,7 +186,7 @@ export function cockpit({follow}){
     own=body(f);support=carried(f,keys)
     const number=el('b'),heat=el('em'),stance=el('div.dk-row',{},...keys&&f.mech.brace?.start==='hold'?[key('C')]:[],el('span',{},f.mech.brace?.name??''),el('em'))
     Object.assign(own,{number,heat,stance,glow:el('div.dk-row.lit',{},'You glow through the smoke')})
-    mine.replaceChildren(own.node,el('div.dk-facts',{},own.glow,support.node,...f.mech.brace?[stance]:[],el('div.dk-num',{},number,el('span.t13.caps.dim',{},'Core')),...keys?[]:[heat]))
+    mine.replaceChildren(own.node,el('div.dk-facts',{},own.glow,support.node,...f.mech.brace?[stance]:[],el('div.dk-num',{},number,el('span.t13.caps.dim',{},'Core')),heat))
     guns=[]
   }
   function against(f){
@@ -258,7 +259,11 @@ export function cockpit({follow}){
     now=talk.shift();until=clock+SAY
     line.dataset.of=now.of;line.replaceChildren(el('b',{},now.who),now.text);flag(line,'gone',false)
   }
-  function say(of,who,text){talk=[...talk.filter(t=>t.of!==of),{of,who,text}].slice(-2)}
+  // The rival has changed its mind, so what it said before is not true any more.
+  function say(of,who,text){
+    talk=[...talk.filter(t=>t.of!==of),{of,who,text}].slice(-2)
+    if(of==='foe'&&now?.of==='foe')now=null
+  }
 
   return {node,
     reset(next){
