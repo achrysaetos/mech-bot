@@ -16,6 +16,8 @@ export const TITLE='The Crucible'
 const {clamp,damp,lerp}=T.MathUtils,D=Math.PI/180,V=(...a)=>new T.Vector3(...a)
 const ease=t=>t*t*t*(t*(t*6-15)+10),around=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const WALK=2.6,JOG=5.6,REACH=13,LAUNCH=4.6
+// Half the height of the picture in metres, at a mech. Below the first number it gets its fine body, above the second the coarse one.
+const FINE=10.5,COARSE=11.5
 const tell=(type,detail={})=>dispatchEvent(new CustomEvent('garage',{detail:{type,...detail}}))
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 
@@ -103,7 +105,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     launch,rematch(){screens.show(null);tell('ui',{kind:'pick'});select('arena',setupOf(book.state,known))},
     garage(){select('garage')}
   }})
-  const ready=()=>crew.length===mechs.length
+  const ready=()=>crew.length===mechs.length&&crew.every(c=>c.fine)
   const foe=()=>mechs.findIndex(m=>m.id===RIVALS.find(q=>q.id===book.state.rival).mech)
   function mood(i){
     if(i<0)return
@@ -246,14 +248,31 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     crew.forEach((c,i)=>{
       c.life.watch(phase==='walk'?V(me.at[0],EYE,me.at[1]):null)
       for(const e of c.life.update(dt)){
-        if(e.type==='step'){shake=Math.min(1.6,shake+.7*e.mass);tell('stomp',{at:e.at,mass:e.mass})}
+        if(e.type==='step'){shake=Math.min(1.6,shake+.7*e.mass);tell('stomp',{mech:mechs[i].id,at:e.at,mass:e.mass})}
         else tell(e.type,{mech:mechs[i].id,...e})
       }
     })
     if(phase==='prize'&&since>.7&&prize!==shown)place.guns.win(shown=prize)
     for(const e of place.update(dt,lens,phase==='prize'?place.guns.middle(prize):null))tell(e.type,e)
-    film(dt)
+    film(dt);refine()
+    if(casting!==null&&casting!==place.gap>3)cast(!casting)
     if(phase==='launch'&&since>LAUNCH)away()
+  }
+  // Only what is close needs all its corners, and the mech that you fit out.
+  function refine(){
+    const half=Math.tan(lens.fov*D/2),mine=phase==='fit'||phase==='launch'?index():-1
+    crew.forEach(({view,life,fine},i)=>{
+      const far=Math.hypot(life.drive.pos.x-lens.position.x,life.drive.pos.z-lens.position.z)*half
+      if(fine)view.refine(i===mine||far<(view.detail==='fight'?COARSE:FINE)?'fight':'crowd')
+    })
+  }
+  // The key light comes in through the launch door. As long as that is shut, only its leaves can throw a shadow.
+  // When it opens, the light falls on the steel of the berths and on the mech that walks out.
+  let casting=null
+  function cast(on){
+    casting=on
+    const {model}=crew[index()].view
+    root.traverse(o=>{if(o.castShadow||o.userData.mute){o.castShadow=!!o.userData.door||on&&(o===model||o.name.startsWith('berth'));o.userData.mute=!o.castShadow}})
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
   function paint(sharp){
@@ -282,7 +301,8 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     if(running&&!paused)request||=requestAnimationFrame(frame)
   }
   // The hangar, then one mech after the other. Each lights up its berth as soon as it stands there. The
-  // shaders are made in the meantime, and so is the arena, behind the title.
+  // shaders are made in the meantime, and so is the arena, behind the title. The far mechs come with their coarse
+  // body first, so that the hall fills up soon.
   const step=async(text,ms=20)=>{screens.loading(text);performance.mark('load '+text);await pause(ms)}
   async function build(){
     await step('Opening the hangar',30)
@@ -290,7 +310,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     root.add(place.root,place.air)
     for(const [i,mech] of mechs.entries()){
       await step('Building '+mech.name)
-      const view=new MechView(mech),b=BERTHS[i]
+      const view=new MechView(mech,{detail:i?'crowd':'fight'}),b=BERTHS[i]
       pipeline.adopt(view);root.add(view.root)
       crew.push({view,life:life(view,b),box:new T.Box3(V(b.at[0]-5.5,0,b.at[1]-5.5),V(b.at[0]+5.5,mech.height,b.at[1]+5.5))})
       wear(i);crew[i].life.update(0);place.berth(i,'idle');tell('lamp',{at:beside(b,0,20,12)})
@@ -301,9 +321,18 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
       await step('Raising the arena')
       await arena().raise();dress(running)
     }
+    for(const [i,c] of crew.entries()){
+      await step('Finishing '+mechs[i].name)
+      // Drawn once, so that it is on the card before somebody comes near.
+      c.view.refine(i?'fight':'crowd');if(running&&!software)paint()
+      c.fine=true
+    }
     for(const id of [...Object.values(known.guns).filter(g=>!g.home).map(g=>g.id),...book.state.won]){
       await step('Hanging up the '+known.guns[id].name.toLowerCase());place.guns.add(id)
     }
+    cast(false)
+    // The shaders of the arena are still being made. The test would measure them too.
+    await launched(r)
     if(running)steady.settle(paint)
     built=true;screens.loading('');performance.mark('load ready');tell('built')
   }
@@ -333,6 +362,8 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     else if(next==='title'){enter('title',0);screens.show('title')}
     else{phase='walk';fit(index());blend=1}
     mechs.forEach((_,i)=>mood(i));for(let i=0;i<30;i++)place.update(.1,lens)
+    // A gun that you won is new on the wall.
+    if(casting!==null)cast(false)
     film(0);classList.add('ready');suspend(false)
   }
   const mode={scene:root,switchOn,suspend,over,resize(){if(running&&paused&&ready())paint()},

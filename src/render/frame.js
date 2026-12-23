@@ -49,7 +49,7 @@ export class Frame{
   // Everything that depends on where the eye is.
   face(camera,w,h){
     const {elements:p}=camera.projectionMatrix
-    world.pixel.value.set(1/w,1/h);world.lens.value.set(1/p[0],1/p[5])
+    world.pixel.value.set(1/w,1/h);world.lens.value.set(1/p[0],1/p[5]);world.aside.value.set(p[8],p[9])
     world.eyeAt.value.setFromMatrixPosition(camera.matrixWorld)
     this.eyeTurn.setFromMatrix4(camera.matrixWorld);this.toView.setFromMatrix4(camera.matrixWorldInverse)
   }
