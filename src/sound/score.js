@@ -10,9 +10,22 @@ const {min,max,abs,hypot,sqrt,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n
 const between=(a,b)=>a+(b-a)*random()
 const FLYING=6,WHOOSH=16                                // loops for shots in the air, and how near one must pass to be heard
 
+// Eight pellets that strike in the same tick are one blow.
+function merge(queue){
+  const blows=new Map(),out=[]
+  for(const q of queue){
+    const {e}=q,key=e.type==='hit'&&e.field===undefined?[e.who,e.by,e.weapon,e.time].join():null,twin=key&&blows.get(key)
+    if(twin){twin.e.damage+=e.damage;continue}
+    const own={...q,e:{...e}}
+    if(key)blows.set(key,own)
+    out.push(own)
+  }
+  return out
+}
+
 export class Score{
-  constructor(mixer,eye){this.mixer=mixer;this.eye=eye;this.actors=[];this.queue=[];this.flying=new Map();this.beds=new Map();this.quiet()}
-  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,beats:0,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map()})}
+  constructor(mixer,eye,place){this.mixer=mixer;this.eye=eye;this.place=place;this.actors=[];this.queue=[];this.flying=new Map();this.beds=new Map();this.quiet()}
+  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
     this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),venting:false,hot:false}))
@@ -40,7 +53,7 @@ export class Score{
     // The veil of walls between a sound and the ear is looked up a few times a second.
     if((this.tuned-=dt)<=0){this.tuned=.12;this.shade.clear()}
     // A sound that fails is not worth a fight that stops.
-    for(const {e,spec,last} of this.queue.splice(0))try{MOMENTS[e.type]?.call(this,e,{spec,last,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
+    for(const {e,spec,last} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
     this.from=battle.time
     for(const a of this.actors)this.body(a,world,dt)
     this.shots(battle,pace);this.arena(match,dt);this.cockpit(match,dt)
@@ -139,17 +152,20 @@ export class Score{
     this.cheered=this.clock
     this.mixer.play('place.'+name,{when:delay+between(0,.2),gain:always?0:-3,rate:between(.96,1.04)})
   }
-  bed(name,gain,rate=1,o={}){
-    let l=this.beds.get(name)
-    if(!l){if(gain<=-50||!(l=this.mixer.hold(name)))return;this.beds.set(name,l)}
+  bed(name,gain,rate=1,{key=name,...o}={}){
+    let l=this.beds.get(key)
+    if(!l){if(gain<=-50||!(l=this.mixer.hold(name)))return;this.beds.set(key,l)}
     l.set({gain,rate,time:.4,...o})
   }
   arena(match,dt){
     const {phase,clock}=match
     this.thrill*=Math.exp(-dt/7)
     if(this.thrill>.75&&this.clock-this.cheered>5){this.crowd('cheer',.3);this.thrill*=.7}
-    this.bed('place.air',0);this.bed('place.murmur',-3+9*min(1,this.thrill),1+.08*min(1,this.thrill))
-    if(phase==='ready'){
+    const mood=min(1,max(this.thrill,this.place.crowd?.mood??0))
+    this.bed('place.air',0);this.bed('place.murmur',this.held?-18:-3+9*mood,1+.08*mood)
+    this.scenery()
+    // The last three seconds before a round starts, and before its bell.
+    if(phase!=='over'&&phase!=='bell'){
       const left=Math.ceil(clock-1e-6)
       if(left<this.count&&left<=3&&left>0)this.mixer.play('place.count')
       this.count=left
@@ -159,6 +175,23 @@ export class Score{
       const {x,z}=this.mixer.ear,r=hypot(x,z)||1,k=match.ring/r
       this.bed('place.ring',0,1,{at:[x*k,2,z*k],time:.1})
     }else if(this.beds.has('place.ring')){this.beds.get('place.ring').end();this.beds.delete('place.ring')}
+  }
+
+  // Machines of the arena, and the weather over it. scenery.js moves their levels.
+  scenery(){
+    const {noises=[],weather}=this.place,wet=weather?.rain??0,wind=hypot(...[weather?.wind??.12].flat())
+    for(const {id,kind,at,level} of noises){
+      const name='place.'+kind,key=name+id,sound=this.mixer.stock.get(name)
+      if(kind==='rain'||!sound)continue
+      if(sound.loops)this.bed(name,level>.02?louder(level):-60,1,{key,at,time:.15})
+      // A horn in the harbour, a slab that starts to move: once each time that it comes on.
+      else{if(level>.3&&!(this.levels.get(key)>.3))this.say(name,at,{key});this.levels.set(key,level)}
+    }
+    this.bed('place.rain',wet>.02?louder(wet):-60);this.bed('place.wind',-6+louder(max(.02,wind))/2)
+    // Light first, then the sound: the strike is a few hundred metres away.
+    const flash=weather?.flash??0
+    if(flash>.8&&this.bolt<=.8)this.mixer.play('place.thunder',{when:between(.5,1.8),gain:between(-5,1),rate:between(.85,1.1)})
+    this.bolt=flash
   }
 
   // ---- What the pilot hears ----
