@@ -49,7 +49,8 @@ export function facing(p,s,normal){
 }
 
 // Splinters of steel, lumps of concrete and empty cases are real little models.
-const STEEL=0,STONE=1,BRASS=2
+export const STEEL=0,STONE=1
+const BRASS=2
 function models(root,most){
   const part=(geometry,hex)=>{
     const g=geometry.index?geometry.toNonIndexed():geometry,c=new T.Color(hex),n=g.attributes.position.count
@@ -431,6 +432,7 @@ export function effects({software,pipeline}){
     pop:(x,y,z,s)=>explode(x,y,z,s*.95,{smoky:.6}),
     sparks:(x,y,z,s,v)=>spray(x,y,z,v.x,v.y,v.z,9*s,9+5*s,.024+.007*s),
     smoke:(x,y,z,s,v)=>smoke(x,y,z,v.x+between(-.4,.4),v.y+1.4,v.z+between(-.4,.4),[.075,.07,.065],s*1.1,4.2,.6,{rise:1.1,drag:.8,swell:1.8}),
+    puff:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y,v.z,POWDER,s*.95,1.5,.5,{rise:.5,drag:3.2,swell:.9}),
     trail:(x,y,z,s,v)=>smoke(x,y,z,v.x*.25,v.y*.25,v.z*.25,[.085,.08,.075],s*.85,2.2,.55,{rise:.8,swell:1.1}),
     flame(x,y,z,s,v){if(random()<.4)gas.add(FLAME,x,max(0,y-s*.35),z,v.x*.6,v.y*.6,v.z*.6,{size:s*between(1.7,2.7),life:between(.9,1.5),color:SOOT,opacity:.9,burn:1,drag:2,turn:0})},
     streamer(x,y,z,s,v){gas.add(BLAST,x,y,z,v.x*.4,v.y*.4,v.z*.4,{size:s*between(.7,1.1),life:between(.9,1.5),color:SOOT,burn:1.2,opacity:.8,drag:2,rise:1,start:.06,turn:random()*TAU})},
