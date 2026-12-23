@@ -130,6 +130,7 @@ export function compact(mech,level='fight'){
   if(worn)aged(g,data.rim,data.wear)
   g.setIndex(index)
   const centres=Object.fromEntries(bones.map((n,i)=>[n,boxes[i].getCenter(new Vector3())]))
-  const {meshes:[{geometry}],marks}=press(mech,[{geometry:g,pieces}])
+  // From as far as a crowd is seen, nobody can read a mark.
+  const {meshes:[{geometry}],marks}=level==='crowd'?{meshes:[{geometry:g}],marks:[]}:press(mech,[{geometry:g,pieces}])
   return {geometry,pieces,centres,marks,stats:{triangles:geometry.index.count/3,vertices:geometry.attributes.position.count}}
 }
