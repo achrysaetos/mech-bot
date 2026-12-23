@@ -33,7 +33,7 @@ export class Legs{
   }
   leg(side){return this.legs.find(l=>l.id===side)}
   reset(){
-    this.active=null;this.next=0;this.gliding=false;this.rest=0;this.beat={id:0,elapsed:0,total:1};this.walking=false;this.asked=[];this.narrow=0
+    this.active=null;this.next=0;this.gliding=false;this.rest=0;this.beat={id:0,elapsed:0,total:1};this.walking=false;this.asked=[];this.narrow=this.drop=0
     for(const l of this.legs){l.sole.copy(this.anchor(l));l.footYaw=this.facing(l);l.roll=l.fall=0;l.load=.5}
   }
   // Short steps are quicker. So are steps faster than a walk, on the way down from the thrusters or while
@@ -73,13 +73,21 @@ export class Legs{
     if(free||this.stranded&&!this.asked.length&&!this.active?.goal){
       this.active=null;this.rest=0;this.walking=false;this.asked.length=0
       this.next=0
+      const {slide}=drive,way=turned(heading.copy(drive.vel),-yaw);way.setY(0).normalize()
       for(const l of this.legs){
-        if(!this.gliding)l.residual=turned(l.sole.clone().sub(this.anchor(l)),-yaw).clampLength(0,l.far)
-        l.residual.multiplyScalar(Math.exp(-dt*(gait.gather??9)))
+        if(!this.gliding){
+          l.residual=turned(l.sole.clone().sub(this.anchor(l)),-yaw).clampLength(0,l.far)
+          // It was standing while the body moved on, so it leaves the body behind for a moment.
+          l.drift=turned(drive.vel.clone(),-yaw).multiplyScalar(l.sole.y?0:-.6)
+        }
+        // Braking on its feet it slides with one of them far ahead.
+        const lead=(way.x*l.s*.8+way.z*l.s>0?1.15:-.7)*slide*this.size,w=gait.gather??11,{residual:r,drift}=l
+        for(const [axis,to] of [['x',way.x*lead],['y',0],['z',way.z*lead]]){drift[axis]+=(w*w*(to-r[axis])-2*w*drift[axis])*dt;r[axis]+=drift[axis]*dt}
+        if(r.y<0)r.y=drift.y=0
         spot.copy(l.residual);const up=Math.max(0,spot.y);spot.y=0
         l.sole.copy(this.anchor(l)).add(turned(spot,yaw));l.sole.y=up
         l.footYaw=yaw+wrap(l.footYaw-yaw)*Math.exp(-dt*11)
-        l.roll=damp(l.roll,0,9,dt);l.fall=0;l.load=.5
+        l.roll=damp(l.roll,way.z*(lead>0?-.17:.3)*slide,9,dt);l.fall=0;l.load=.5
       }
       this.gliding=true
       return
@@ -102,19 +110,27 @@ export class Legs{
       const errors=this.legs.map(l=>this.off(l)+.33*Math.abs(wrap(this.facing(l)-l.footYaw)))
       const worst=Math.max(...errors)
       if(moving&&!this.walking){
-        // From standing: the foot on the side it goes to leaves first, and the weight has to be off it.
-        const way=drive.strafe*2+drive.angular*(1-Math.abs(drive.forward))
-        this.next=Math.abs(way)>.12?this.legs.findIndex(l=>l.s===Math.sign(way)):errors.indexOf(worst)
-        this.walking=true;this.rest=gait.start??.3*gait.time
+        const way=drive.strafe*2+drive.angular*(1-Math.abs(drive.forward)),pace=Math.min(1,drive.vel.length()/drive.mech.chassis.walk)
+        this.walking=true
+        if(pace>.5){
+          // Already on the move, from a landing or the thrusters: the foot that is left behind goes at once.
+          const back=this.legs.map(l=>line.copy(l.sole).sub(drive.pos).setY(0).dot(drive.vel))
+          this.next=back.indexOf(Math.min(...back));this.quick=true
+        }else{
+          // From standing: the foot on the side it goes to leaves first, and the weight has to be off it.
+          this.next=Math.abs(way)>.12?this.legs.findIndex(l=>l.s===Math.sign(way)):errors.indexOf(worst)
+          this.rest=(gait.start??.3*gait.time)*(1-pace)
+        }
         this.beat={id:this.next,elapsed:0,total:this.rest+gait.time*this.hurry()}
-      }else if(moving||worst>gait.slack){
+      }
+      if(!this.rest&&(moving||worst>gait.slack)){
         const id=moving?this.next:errors.lastIndexOf(worst),l=this.legs[id],other=this.legs[(id+1)%this.legs.length]
         // After each step both feet stay down while the weight comes over. A bad leg swings slowly and is stood on briefly.
-        const brisk=this.hurry(),hurt=(1+.3*(lame[l.id]||0))*(1-.38*(lame[other.id]||0))
+        const brisk=this.hurry()*(this.quick?.72:1),hurt=(1+.3*(lame[l.id]||0))*(1-.38*(lame[other.id]||0))
         const duration=(moving?gait.time*brisk:stand.stepping||gait.settle*(1+.3*worst))*hurt,rest=moving?gait.rest*brisk*(1-.8*(lame[l.id]||0)):0
         this.active={id,elapsed:0,duration,rest,from:l.sole.clone(),yaw:l.footYaw,roll:l.roll}
         this.beat={id,elapsed:0,total:duration+rest}
-        this.next=(id+1)%this.legs.length
+        this.next=(id+1)%this.legs.length;this.quick=false
       }
       if(!moving)this.walking=false
     }
@@ -203,7 +219,8 @@ export class Legs{
       const level=(l.ankle.x-l.hip.x)**2+(l.ankle.z-l.hip.z)**2,room=l.ankle.y+Math.sqrt(Math.max(.01,(.996*(l.l1+l.l2))**2-level))-l.hip.y
       sum+=(1-loose)*Math.exp(Math.min(40,-room/soft))
     }
-    const drop=-soft*Math.log(sum)
+    // How far the legs pulled the body down, for whatever has to clear the floor.
+    const drop=this.drop=-soft*Math.log(sum)
     for(const n of early){joints[n].p.y+=drop;if(joints[n].calm)joints[n].calm.p.y+=drop}
     for(const l of this.legs){l.hip.y+=drop;bend(drive,l,hips.q)}
   }

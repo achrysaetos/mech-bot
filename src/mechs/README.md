@@ -247,6 +247,9 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `kickZ`, `kickX` | The body rocking under its own guns: 1 is a shot at its limit. `kickZ` is negative when it is thrown backwards |
 | `brace`, `bite` | 0 to 1: how far it is in its stance, and how deep its spades are in the floor |
 | `carve`, `drift` | -1 to 1: how hard it steers, and its speed across the way it faces |
+| `rise`, `apex` | `rise` is 1 on the way up in a jump and -1 on the way down, `apex` is 1 at the top |
+| `veer` | -1 to 1: thrusters to the side, positive to its left |
+| `slide` | 0 to 1: off the thrusters, still too fast to walk, with its feet dug in |
 | `idle`, `time`, `jet` | A slow breathing sine from -1 to 1, seconds, and thruster level |
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |

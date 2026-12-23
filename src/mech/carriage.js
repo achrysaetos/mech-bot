@@ -52,11 +52,11 @@ export function carriage(drive){
   // The steel itself rings after a blow, much faster than the body sways.
   const ring=[new Spring({hz:4.6/tempo,damp:.13/man.shudder}),new Spring({hz:5.7/tempo,damp:.12/man.shudder})]
   const all=Object.values(body)
-  let falling=0,was={boost:0,altitude:0,speed:0,prelaunch:0},goals={},quiet=1,skid=0
+  let falling=0,sunk=false,low=0,was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1
   const reach=walker?walker.legs.map(l=>({l,tall:l.h.y-l.a.y,out:l.a.clone().sub(l.h).setY(0),at:new Vector3()})):[]
   const level=(tall,d)=>sqrt(Math.max(.1,tall*tall-d*d))
   function aim(){
-    const {fly,boost,move,forward,surge,slew,stand,angular}=drive
+    const {fly,boost,move,forward,surge,slew,stand,angular,rise}=drive
     // Rooted in a stance, or holding still for a new gun, the body stays over the middle.
     const rooted=Math.max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0),ground=(1-fly)*(1-rooted)*(1-Math.min(1,boost*1.4))
     let x=0,z=0,h=0,lead=0,bear=0
@@ -72,13 +72,13 @@ export function carriage(drive){
     Object.assign(goals,{
       x:man.over*x*ground,z:man.lurch*z*ground,heave:(-man.crouch*size*move+man.bounce*h)*ground,
       list:man.list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
-      pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace:.13)*surge*(1-fly)+.1*fly,
+      pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace:.13)*surge*(1-fly)+fly*(.08-.17*rise),
       roll:-(.16*boost*drive.strafe+.05*slew+.055*angular*forward*(1+2*boost)),
-      nod:man.lean*(forward*move)+.1*boost*forward+.08*fly,steer:angular*(1-rooted)
+      nod:man.lean*(forward*move)+.1*boost*forward+fly*(.05-.12*rise),steer:angular*(1-rooted)
     })
   }
   return {
-    reset(){for(const s of [...all,...ring])s.reset(0);falling=skid=0;was={boost:0,altitude:0,speed:0,prelaunch:0};aim()},
+    reset(){for(const s of [...all,...ring])s.reset(0);falling=low=0;sunk=false;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
     settle(){aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0)},
     step(dt,input){
       const {tempo:slow}=drive,pace=drive.vel.length(),walk=mech.chassis.walk
@@ -92,18 +92,19 @@ export function carriage(drive){
       // From the thrusters: a dip before they catch, a shove when they do.
       if(input.boost&&was.boost===0){body.heave.kick(-2.2*size);body.nod.kick(.5)}
       // Off the ground. What is left of the crouch comes up in the air.
-      if(was.prelaunch>0&&!drive.prelaunch)body.heave.at+=crouch({prelaunch:0,mech},.5*size)
+      if(was.prelaunch>0&&!drive.prelaunch){const left=crouch({prelaunch:0,mech},.5*size);body.heave.at+=left;low-=left/size}
       // Down from a jump: the legs take the whole speed of the fall.
       if(drive.altitude>0)falling=drive.vy
-      else if(was.altitude>0){body.heave.kick(.85*falling);body.nod.kick(-.12*falling);body.pitch.kick(-.05*falling);ring[0].kick(.22*falling)}
-      const sliding=!input.boost&&pace>1.25*walk&&drive.altitude<=0
-      if(sliding&&!skid)drive.mark('skid',{speed:pace})
-      skid=damp(skid,sliding?1:0,sliding?9:4,dt);if(skid<.01&&!sliding)skid=0
-      was={boost:input.boost?1:0,altitude:drive.altitude,speed:pace,prelaunch:drive.prelaunch}
-      // Deep in its knees it comes up slowly.
-      body.heave.hz=(body.heave.at<-.35*size&&body.heave.v>-.2?.72:1.55)*man.spring/slow
+      else if(was.altitude>0){body.heave.kick(1.6*falling);sunk=true;body.nod.kick(-.17*falling);body.pitch.kick(-.05*falling);ring[0].kick(.22*falling)}
+      if(drive.slide>.3&&was.slide<=.3)drive.mark('skid',{speed:pace})
+      was={boost:input.boost?1:0,altitude:drive.altitude,speed:pace,prelaunch:drive.prelaunch,slide:drive.slide}
+      // A landing goes deep into the knees, and it comes up slowly.
+      if(sunk&&body.heave.at>-.12*size&&body.heave.v>=0)sunk=false
+      const up=sunk&&body.heave.v>=0
+      body.heave.hz=(up?.5:sunk?1.25:1.55)*man.spring/slow;body.heave.damp=up?.8:Math.min(1,.36*man.damp)
       for(const [k,s] of Object.entries(body))s.step(goals[k],dt)
       for(const s of ring)s.step(0,dt)
+      low=damp(low,-(body.heave.at+(walker?.drop||0))/size,16,dt)
       quiet=damp(quiet,drive.cues.swap||drive.move>.05||drive.boost>.05||drive.fly>.05||input.steer?0:1,1.4,dt)
     },
     pose(rig,s){
@@ -111,17 +112,18 @@ export function carriage(drive){
       const load=s.load,up=s.fly,squat=drive.prelaunch>0?crouch(drive,.5*size):0
       // Breathing, and the slow change of weight from one leg to the other.
       const breath=sin(drive.time*PI*2*.23/tempo),rest=calm*n(1,.045)
-      rig.move('base',at('x')+.2*size*rest,at('heave')+ring[0].at+squat+size*(.018*calm*breath-.12*skid-.2*up-.2*drive.boost),at('z')+.06*size*calm*n(2,.06))
-      rig.turn('base',at('pitch')-.1*skid,0,at('roll'))
+      rig.move('base',at('x')+.2*size*rest,at('heave')+ring[0].at+squat+size*(.018*calm*breath-.3*s.slide-.2*up-.2*drive.boost),at('z')+.06*size*calm*n(2,.06))
+      rig.turn('base',at('pitch')-.06*s.slide*s.forward,0,at('roll'))
       rig.turn('waist',0,at('yaw')+.02*rest,at('list')+.03*rest)
-      rig.turn('chest',at('nod')+.35*ring[0].at/size+.24*load+.014*calm*breath-.04*skid,at('counter')+.1*at('steer')+.05*look*n(3,.05),at('tilt')+.5*ring[1].at-.03*rest)
+      rig.turn('chest',at('nod')+.35*ring[0].at/size+.24*load+.014*calm*breath+.08*s.slide,at('counter')+.1*at('steer')+.05*look*n(3,.05),at('tilt')+.5*ring[1].at-.03*rest)
       rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+.05*look*n(4,.08),.2*at('steer')-.6*at('counter')+.3*look*n(5,.055),-.5*at('tilt')-.4*at('roll'))
-      const deep=Math.max(0,-(at('heave')+squat)/size-.3),raise=.16*s.move+.25*up+.3*drive.boost+.3*load+1.1*deep
+      // The lower the hips, the higher the arms, so that what they carry stays off the floor.
+      const deep=Math.max(0,low-squat/size-.35),raise=.16*s.move+.25*up+.3*drive.boost+.3*load+1.1*deep
       if(deep)rig.floor()
       for(const [side,k] of [['L',1],['R',-1]]){
         if(!rig.has('shoulder.'+side))continue
         const {shoulder=[0,0,0],elbow=[0,0,0],dash}=man.arms[side]||{},b=drive.boost,mix=(a,i)=>a[i]+((dash?.[i]??a[i])-a[i])*b
-        rig.turn('shoulder.'+side,mix(shoulder,0)-.4*raise-.6*Math.max(0,at('pitch')+at('nod'))+k*at('swing')+.02*calm*n(6+k,.09),mix(shoulder,1),mix(shoulder,2)+k*(.03*s.move+.09*b+.13*up+.12*load)+.01*calm*breath*k)
+        rig.turn('shoulder.'+side,mix(shoulder,0)-.4*raise-.6*Math.max(0,at('pitch')+at('nod'))+k*at('swing')+.02*calm*n(6+k,.09),mix(shoulder,1),mix(shoulder,2)+k*(.03*s.move+.09*b+(.16*up-.2*s.rise)+.12*load)+.01*calm*breath*k)
         rig.turn('elbow.'+side,elbow[0]-.5*raise-.3*abs(at('swing'))-.03*calm*breath,elbow[1],elbow[2])
         rig.turn('pauldron.'+side,.5*k*at('swing'),0,k*(.05*up+.03*b+.05*load))
       }
