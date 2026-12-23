@@ -214,6 +214,7 @@ export function defineMech(spec){
   const manner=spec.manner||{}
   for(const table of [...Object.values(manner.poses||{}),...(manner.habits||[]).map(h=>h.turn||{})])for(const [name,at] of Object.entries(table)){known(joints,name,'manner');point(at,'manner '+name)}
   for(const h of manner.habits||[])need(h.hold>0,'every habit in manner needs hold, in seconds')
+  for(const part of [spec.handling?.knee||[]].flat())known(parts,part,'handling.knee')
   const {support}=spec
   if(support){
     need(support.carry.length===2&&support.carry.every(id=>support.fits.includes(id)),'support.carry needs two of '+support.fits.join(', '))
@@ -226,5 +227,5 @@ export function defineMech(spec){
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
     mounts,weapons,jets,vents,zones,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
-    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{},chains:spec.chains||[]})
+    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{},chains:spec.chains||[],marks:spec.marks??{},chains:spec.chains||[]})
 }
