@@ -48,11 +48,11 @@ function cut({view},z){
 }
 const every=(lines,k)=>lines.flatMap(l=>[l[k],l[k+2]])
 // Where the grab takes a gun, on its outer side across from the plate, and how it lies in the rack: `sit`
-// moves the gun in its cradle, `forks` are the heights at which the two saddles touch its underside.
+// moves the gun in its cradle so that its barrel lies over the front saddle, `forks` are the heights at which the two saddles touch its underside.
 const shapes=new Map(),LOW=TRAVEL[0]-CRADLE[1],HIGH=TRAVEL[1]-CRADLE[1]
 function shapeOf(g){
   if(!shapes.has(g.gun)){
-    const side=cut(g,.3),known=side.length>0,near=every(cut(g,SADDLES.B.z),0),x=near.length?(min(...near)+max(...near))/2:-CRADLE[0]
+    const side=cut(g,.3),known=side.length>0,f=every(cut(g,SADDLES.F.z),0),near=f.length?f:every(cut(g,SADDLES.B.z),0),x=near.length?(min(...near)+max(...near))/2:-CRADLE[0]
     const under=Object.values(SADDLES).map(saddle=>{
       let y=Infinity
       for(const z of [-.15,0,.15])for(const [ax,ay,bx,by] of cut(g,saddle.z+z))for(let u=0;u<=1;u+=.125)y=min(y,ay+(by-ay)*u-top(saddle,ax+(bx-ax)*u-x))
@@ -85,11 +85,14 @@ export const armoury=({root,fx,place,pipeline})=>{
   const put=(g,at,q)=>{g.root.position.copy(at);g.root.quaternion.copy(q)}
 
   // ---- the rack ----
+  function build(){
+    const view=new MechView(stand);pipeline.adopt(view);group.add(view.root);view.root.visible=false
+    return view
+  }
   function raise(rack){
     const s={rack,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,lift:[0,0],joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
     if(!rack.bare){
-      s.view=pool.find(p=>p.stand)?.view??new MechView(stand);pool=pool.filter(p=>p.view!==s.view)
-      if(!s.view.root.parent){pipeline.adopt(s.view);group.add(s.view.root)}
+      s.view=pool.find(p=>p.stand)?.view??build();pool=pool.filter(p=>p.view!==s.view)
       s.view.root.visible=true;s.view.root.name='rack'
       s.hook=new T.Mesh(block,steel);s.hook.castShadow=true;group.add(s.hook)
       s.cables=[...LUGS.map(()=>1),2.2].map(w=>{const m=new T.Mesh(rope,steel);m.scale.set(w,1,w);group.add(m);return m})
@@ -212,6 +215,7 @@ export const armoury=({root,fx,place,pipeline})=>{
   function toss(id,gun,f,push){
     const g=take(id),p=V(),q=Q()
     used(g,gun);plateOf(f,p,q);put(g,p,q)
+    g.hot=g.view.mech.heats.map(([part,signal])=>[part,f.drive.levels[signal]||0])
     g.root.updateMatrixWorld(true)
     g.piece=new Piece(g.view,Object.values(anatomy(g.view)))
     g.view.model.frustumCulled=false
@@ -230,6 +234,10 @@ export const armoury=({root,fx,place,pipeline})=>{
     const p=V(),q=Q();pose(g,p,q)
     g.view.restore();g.piece=null;g.pose();put(g,p,q)
     loose=loose.filter(o=>o!==g)
+  }
+  // What was glowing when it was thrown away cools on the floor.
+  function cool(g,dt){
+    for(const h of g.hot)if(h[1]){h[1]=max(0,h[1]-dt*.1);g.view.mark({hot:h[1]},[h[0]])}
   }
   function fall(g,dt){
     const {piece}=g
@@ -327,6 +335,8 @@ export const armoury=({root,fx,place,pipeline})=>{
       const made=new Set(pool.map(p=>p.gun.id)),ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{})))
       for(const g of pool.filter(p=>!p.stand&&!ids.has(p.gun.id))){g.dispose();pool=pool.filter(p=>p!==g)}
       for(const id of ids)if(!made.has(id))give(take(id))
+      if(ids.size&&!pool.some(p=>p.stand))pool.push({stand:true,view:build(),gun:{}})
+      for(const p of pool)if(!p.stand)shapeOf(p)
       brass.reset([...ids].map(id=>cast.map(c=>c.fighter.mech.hand?.guns[id]).find(Boolean)))
       for(const c of cast)if(c.fighter.hand)hands(c)
     },
@@ -336,7 +346,7 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const c of cast)if(c.fighter.hand)hands(c)
       for(const rack of battle.racks)if(!stands.has(rack.id))raise(rack)
       for(const s of [...stands.values()])battle.racks.includes(s.rack)?serve(s,world):strike(s)
-      for(const g of loose)fall(g,world)
+      for(const g of loose){cool(g,world);fall(g,world)}
       brass.update(world)
       // The beam gun blows off its heat through its flaps, during each burn and after it.
       for(const {fighter:f} of cast)for(const w of Object.values(f.weapons)){

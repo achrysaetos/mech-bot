@@ -4,7 +4,7 @@
 // which leaves the bell glowing.
 import {siege as numbers} from './numbers.js'
 import {MathUtils} from 'three'
-import {PI, O, shape, slab, smith, shoe, handle, umbilical, eye, cylinder, ringOf, bolts, rail, plaque, stud, stencil, chevrons, counter, shutter, rails, pipe, far, fine} from './gunsmith.js'
+import {PI, O, shape, slab, smith, shoe, handle, umbilical, eye, cylinder, ringOf, bolts, plaque, stud, stencil, chevrons, counter, shutter, rails, pipe, far, fine} from './gunsmith.js'
 
 const {smoothstep}=MathUtils
 const X=-1.13,BORE=.45,WALL=.53,CLAD=.6,MUZZLE=4.66,TAIL=-2.16,LAMPS=[.3,.2]
@@ -19,10 +19,12 @@ const flat=(f,k,z,r=CLAD)=>f.at([X+r*Math.cos(k*PI/4),r*Math.sin(k*PI/4),z],[0,0
 const strip=f=>flat(f,3,-.98,.705).at(O,[0,0,PI])
 const n=(f,k=40)=>f.lite?(far(f)?12:20):k
 
+// How much metal the finishes of the bell have, from the throat to the lip.
+const HOT=[.5,.44,.4,.365,.3]
 const open=(at,from,to)=>Math.max(Math.min(1,at('used')),smoothstep(at('raise'),from,to))
 
 export default smith(numbers,{
-  finishes:{warhead:[0x93361f,.12,.5],body:[0x8b8778,.1,.55],'liner/ember':[0x1d1b1b,.7,.6],'skin/mid':[0x5c5d61,.75,.36]},
+  finishes:{warhead:[0x93361f,.12,.5],body:[0x8b8778,.1,.55],'throat/ember':[0x1f1c1b,.74,.58],...Object.fromEntries(HOT.map((m,i)=>['cone.'+(i+1)+'/ember',[0x1d1b1a,m,.62]])),'skin/mid':[0x5c5d61,.75,.36]},
   muzzle:[X,0,MUZZLE+.4],tail:[X,0,TAIL],
   joints:{
     lid:{at:LID,turn:{x:{lid:-OPEN}}},
@@ -37,7 +39,7 @@ export default smith(numbers,{
   },
   // One after the other while it charges. `used` keeps an empty tube open.
   signals:{
-    ring:at=>open(at,0,.25),lid:at=>open(at,.2,.72),doors:at=>open(at,.3,.8),sight:at=>smoothstep(at('raise'),.6,.95),heat:at=>.78*at('load')
+    ring:at=>open(at,0,.25),lid:at=>open(at,.2,.72),doors:at=>open(at,.3,.8),sight:at=>smoothstep(at('raise'),.6,.95),heat:at=>.58*at('load')
   },
   heats:{bell:'heat'},
   parts:{
@@ -146,6 +148,7 @@ function venturi(f){
   for(let i=0,m=f.lite?8:16;i<m;i++){const a=(i+.5)*2*PI/m;g.at(O,[0,0,a]).hull('steel/mid','z',[[-1.31,.565,0,.07,.05,.015],[-.73,.565,0,.07,.05,.015]],.008)}
   pipe(g,'steel/mid',[[.36,-1.6],[.47,-1.6],[.47,-1.4],[.36,-1.4]],k)
   if(full){ringOf(g.face([0,0,-1.42],'z',-1),O,.53,18,.022);for(const z of [-1.72,-1.86])g.hoop('steel/mid',[0,0,z],'z',z<-1.8?.5:.44,z<-1.8?.43:.37,.03,.006,k)}
+  skin(g,k)
   // Shroud that carries the doors, with the only stripes on the gun: they say where not to stand.
   g.border('hazard',flats(.655),-2.12,-1.92,.06,.01)
   if(!far(f))for(const j of [1,2,3,4,5,6,7])chevrons(flat(f,j,-2.02,.655).at(O,[0,0,PI/2]),O,.48,.17,4)
@@ -160,12 +163,19 @@ function venturi(f){
   eye(f,[X,.6,-.98],.85);eye(f,[X,.64,2.59],.7)
 }
 
-// The bell itself: a steel skin with a copper band at the throat, and a dark liner that the blast heats up.
+// The outside of the bell, with a copper band at the throat.
+function skin(g,k){
+  pipe(g,'skin/mid',[[.35,-1.42],[.38,-1.42],[.38,-1.66],[.44,-1.82],[.55,-2.02],[.596,-2.155],[.575,-2.16],[.53,-2.02],[.42,-1.82],[.355,-1.66]],k,24)
+  pipe(g,'copper/bronze',[[.37,-1.7],[.418,-1.69],[.405,-1.59],[.37,-1.58]],k,24)
+}
+// Its liner is all that the blast heats. The less metal a finish has, the less it glows, so the throat is
+// hottest and the lip stays dark.
 function bell(f){
   const g=at(f),k=n(f)
-  pipe(g,'skin/mid',[[.35,-1.42],[.38,-1.42],[.38,-1.66],[.44,-1.82],[.55,-2.02],[.596,-2.155],[.575,-2.16],[.53,-2.02],[.42,-1.82],[.355,-1.66]],k,24)
-  pipe(g,'liner/ember',[[.3,-1.41],[.29,-1.5],[.31,-1.62],[.395,-1.82],[.51,-2.04],[.557,-2.157],[.58,-2.168],[.535,-2.02],[.425,-1.82],[.365,-1.66],[.36,-1.41]],k,24)
-  pipe(g,'copper/bronze',[[.37,-1.7],[.418,-1.69],[.405,-1.59],[.37,-1.58]],k,24)
+  const inside=[[.3,-1.41],[.29,-1.5],[.31,-1.62],[.352,-1.72],[.388,-1.805],[.43,-1.885],[.47,-1.965],[.51,-2.045],[.557,-2.157]]
+  const outside=[[.36,-1.41],[.36,-1.5],[.36,-1.62],[.38,-1.7],[.42,-1.8],[.454,-1.88],[.494,-1.96],[.538,-2.04],[.58,-2.168]]
+  const band=(finish,from,to)=>pipe(g,finish+'/ember',[...inside.slice(from,to+1),...outside.slice(from,to+1).reverse()],k,24)
+  band('throat',0,3);for(let i=1;i<=HOT.length;i++)band('cone.'+i,2+i,3+i)
 }
 
 // ---- what opens

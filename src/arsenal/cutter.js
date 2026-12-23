@@ -4,7 +4,7 @@
 // out, three rams pull the prongs that guard the lens open like a beak, and the lens comes forward. The prongs
 // shut once the beam is gone, the flaps when the core has steamed off.
 import {cutter as numbers} from './numbers.js'
-import {PI, O, shape, Shell, slab, edges, smith, shoe, handle, umbilical, eye, cylinder, ringOf, bolts, stud, stencil, chevrons, counter, shutter, rails, pipe, far, fine, LAMP} from './gunsmith.js'
+import {PI, O, shape, Shell, slab, smith, shoe, handle, umbilical, eye, cylinder, ringOf, bolts, stud, stencil, chevrons, counter, shutter, rails, pipe, far, fine, LAMP} from './gunsmith.js'
 
 // Axis of the beam, the lens, and where the flaps and the prongs turn.
 const X=-1.06,LENS=3.27,FLAP={z:2.1,r:.415,l:1.04},PRONG={z:3.2,r:.375},CELL=.24,BANK=.04,CANS=-1.27
