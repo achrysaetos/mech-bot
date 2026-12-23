@@ -70,11 +70,11 @@ npm run sound -- wav gun.howitzer               # checks/sound/gun.howitzer.shot
 npm run page && npm run sound -- fight          # 30 s of a real fight as the page mixes it
 npm run sound -- fight --film --seconds=20      # with the picture
 npm run sound -- fight --scene=ending           # the finishing blow and the victory, or --scene=entrance
-npm run sound -- fight --player --watch=0 --stage=file.mjs --solo='^hurt'
+npm run sound -- fight --player --watch=0 --from=5 --stage=file.mjs
 npm run test:sound
 ```
 
-A stage hurts a mech at a set moment, so that the same fight can be heard before and after a change. `--solo` leaves out every sound whose name does not match.
+A stage hurts a mech at a set moment, so that the same fight can be heard before and after a change. `--from=5` skips the countdown, in which nothing can be hit. `--solo='^hurt'` leaves out every sound whose name does not match.
 
 ```js
 // file.mjs: called before each picture
