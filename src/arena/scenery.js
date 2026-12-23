@@ -18,6 +18,7 @@ import {MOODS, sky} from './place/weather.js'
 import {fire} from './place/fire.js'
 import {heart} from './place/heart.js'
 import {heli} from './place/heli.js'
+import {VENTS, vents} from './place/vents.js'
 
 const {SLOT,BAYS,WALLS,GATES}=stadium,{max,min,sin,cos,PI}=Math
 // The gates in the order of `ground.gates`: east, west, and then the one in the north.
@@ -28,8 +29,8 @@ export function scenery(ground,{software=false}={}){
   const root=new T.Group(),far=new T.Group(),{radius}=ground,maps=ground_.floorMaps(ground)
   root.name='crucible';far.name='harbour';root.add(far)
   const gale={value:new T.Vector2()}
-  const u={ring:{value:radius},heat:{value:0},alarm:{value:0},time:{value:0},edge:{value:radius},grit:{value:gritMap()},stencil:{value:ground_.stencilMap()},
-    past:{value:maps.past},lay:{value:maps.lay},span:{value:ground_.SPAN},unit:{value:1}}
+  const u={ring:{value:radius},heat:{value:0},alarm:{value:0},time:{value:0},grit:{value:gritMap()},stencil:{value:ground_.stencilMap()},
+    past:{value:maps.past},lay:{value:maps.lay},span:{value:ground_.SPAN}}
   const steel=steelMaterial(u),o=new T.Object3D()
   // What never moves casts its shadow into the map that is drawn once.
   const solid=(mesh,{still=true,shadow=true,into=root}={})=>{mesh.userData.still=still;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh);return mesh}
@@ -88,11 +89,12 @@ export function scenery(ground,{software=false}={}){
   const noises=[
     ...cranes.CRANES.map(({at:[x,z],deck},i)=>({id:'crane'+i,kind:'crane',at:[x,deck,z],level:0})),
     {id:'core',kind:'core',at:[0,4,0],level:.4},{id:'rain',kind:'rain',at:[0,20,0],level:0},{id:'flag',kind:'flag',at:[0,70,150],level:.2},
-    ...GATES.map((i,k)=>({id:'screen'+k,kind:'screen',at:[sin(i*SLOT)*130,34,cos(i*SLOT)*130],level:.3})),{id:'heli',kind:'heli',at:[0,50,-120],level:.8},{id:'pump',kind:'pump',at:[60,5,-150],level:.3}
+    ...GATES.map((i,k)=>({id:'screen'+k,kind:'screen',at:[sin(i*SLOT)*130,34,cos(i*SLOT)*130],level:.3})),{id:'heli',kind:'heli',at:[0,50,-120],level:.8},{id:'pump',kind:'pump',at:[60,5,-150],level:.3},...VENTS
   ]
   const by=Object.fromEntries(noises.map(n=>[n.id,n]))
   const place={
     root,far,light,weather,moods:MOODS,cranes:cars.list,noises,birds,crowd:{at:[[0,18,141],[0,44,172]],mood},gate,lift,
+    get sunk(){return stage===2},                                 // the reactor is gone from the middle
     // Show the cover and the weather of a round, 1 to 3, at once.
     show(n){forced=n;above.go(n);pick(n-1)},
     // The breakable cover draws every piece itself once it stands here.
@@ -175,5 +177,5 @@ function sea(time){
   const mesh=new T.Mesh(g,m);mesh.position.set(0,harbour.SEA,-196-2140)
   return mesh
 }
-// The stands feel the fight through this layer.
-export const audience=({place})=>({event(e,match){place.event(e,match)}})
+// The stands feel the fight through this layer, and the vents blow off their steam.
+export const audience=({place,fx})=>{const steam=vents({place,fx});return {event(e,match){place.event(e,match)},update(world){steam.update(world)}}}

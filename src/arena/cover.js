@@ -1,18 +1,15 @@
-// The steelwork of the arena: the cover that shots stop at, and the pieces that stand around the floor.
+// The cover that shots stop at.
 // Every piece is a small static mech with one part, drawn with the same Forge as the real ones.
-// +Z points away from the middle of the arena, X runs along the edge.
 import {Matrix4, Vector3} from 'three'
 import {O, PI, shape} from '../mech/forge.js'
 import {compact} from '../mech/build.js'
-import {annularPrism, ccw, flatShade, insetPoly, loft, prism, prismXZ, recalcNormals, smoothShade} from '../../geometry-quality-kit/procedural-mesh.js'
+import {annularPrism, ccw, flatShade, insetPoly, loft, prism, recalcNormals, smoothShade} from '../../geometry-quality-kit/procedural-mesh.js'
 
 const D=PI/180
 const finishes={
   steel:[0x4e5862,.42,.52],plate:[0x646f7a,.38,.48],deep:[0x363e48,.5,.5],iron:[0x20262d,.5,.56],gap:[0x090c10,.2,.75],
   bright:[0x949ca3,.82,.34],bronze:[0x7b5f49,.7,.46],ochre:[0xb87526,.12,.56],coal:[0x191d22,.12,.66],
-  ice:[0xcfeaff,0,.4,0x6fc8ff,3.4],lamp:[0xffd2a0,0,.4,0xff9a35,4.6],ember:[0xff9a50,0,.7,0xff5a12,6.4],flood:[0xf4f8ff,0,.3,0xcfe6ff,7.6],
-  // The stands and the hall are darker than the cover, so that nothing out there competes with a mech.
-  shade:[0x2a323c,.35,.62],dusk:[0x1c232b,.3,.7],night:[0x12171d,.25,.78]
+  ice:[0xcfeaff,0,.4,0x6fc8ff,3.4],lamp:[0xffd2a0,0,.4,0xff9a35,4.6],ember:[0xff9a50,0,.7,0xff5a12,6.4]
 }
 const rect=(w,h)=>[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]
 const mirror=poly=>poly.map(([x,y])=>[-x,y])
@@ -266,129 +263,7 @@ function barrier(f){
   }
 }
 
-// ---- around the floor ----
-export const SLOT=10*D,EDGE=86                  // the edge is cut into 36 slots of 10 degrees
-const span=r=>2*r*Math.tan(SLOT/2)
-const wedge=(f,mat,r0,r1,y0,y1,cut=0)=>f.add(mat,flatShade(prismXZ([[-span(r0)/2+cut,r0],[span(r0)/2-cut,r0],[span(r1)/2-cut,r1],[-span(r1)/2+cut,r1]],y0,y1)))
-// Barrier wall: the lamp kerb of the drive hall, with armour behind it.
-function wall(f){
-  const w=span(EDGE),g=f.face([0,0,EDGE],'z',-1)
-  g.plate('shade','x',[[-1,0],[1.05,0],[1.05,.72],[.8,1],[-1,1]],-w/2,w/2,.04)
-  g.plate('dusk','x',[[-1.6,.9],[.1,.9],[.3,1.5],[-.1,4.6],[-.5,5],[-1.6,5]],-w/2,w/2,.05)
-  g.plate('shade','x',[[-1.8,4.8],[.12,4.8],[.12,5.2],[-.18,5.5],[-1.8,5.5]],-w/2,w/2,.04)
-  for(const x of [-1,0,1]){
-    const p=g.at([x*w/3,3.05,.13],[-.128,0,0])
-    panel(p,'shade',[[-2.05,-1.25],[2.05,-1.25],[2.05,.7],[1.5,1.3],[-1.5,1.3],[-2.05,.7]],-.05,.2,.06,.1,.05)
-    p.pad('dusk',[0,-.1,.2],2.4,1.1,.1,.2,.03)
-    nuts(p,.2,.09,[-1.75,-1],[1.75,-1],[-1.3,1.05],[1.3,1.05])
-    const k=g.at([x*w/3,0,0])
-    k.pad('ochre',[0,.56,.98],1.2,.84,.22,.1,.03)
-    k.pad('dusk',[0,1.06,.55],.72,.5,.14,.1,.03,'y')
-    bar(k,'lamp',[0,1.18,.55],.42,.18,.24)
-  }
-  for(const x of [-.5,.5]){
-    g.hull('shade','y',[[.8,x*w,-.35,1.3,1.6,.3],[4.6,x*w,-.6,1.2,1.4,.28],[6.4,x*w,-.75,.9,1,.2]],.05)
-    bar(g,'ice',[x*w,3.4,.33],.16,1.5,.1,[-.1,0,0])
-  }
-}
-export const ROWS=[...Array.from({length:8},(_,i)=>[89.6+i*1.25,6.2+i*.78]),...Array.from({length:11},(_,i)=>[104.4+i*1.2,17.6+i*.98])]
-function stand(f){
-  wedge(f,'dusk',87.6,89.6,0,6.6)
-  for(const [r,y] of ROWS)wedge(f,'dusk',r,r+1.6,y-1.3,y)
-  wedge(f,'dusk',99.6,103.6,9,11.4)
-  wedge(f,'shade',103.3,104.6,10.4,18.4)
-  wedge(f,'shade',102.7,103.4,16.6,17.6)
-  const g=f.face([0,0,102.7],'z',-1),w=span(102.7)
-  bar(g,'ice',[0,17.1,.02],w*.9,.12,.08)
-  for(let i=0;i<3;i++)bar(f.face([0,0,103.3],'z',-1),'lamp',[(i-1)*w/3.4,13.6,.05],1.5,.2,.08)
-  wedge(f,'dusk',117.4,119.4,14,33)
-  wedge(f,'shade',117,119.8,33,33.8)
-  // Rails, aisle steps and the dividers between two blocks.
-  for(const [r,y] of [[89.3,7.7],[104.2,19.5]]){
-    bar(f,'shade',[0,y,r],span(r),.12,.12)
-    for(let i=-3;i<=3;i++)bar(f,'shade',[i*span(r)/7,y-.6,r],.1,1.2,.1)
-  }
-  for(const [r0,y0,r1,y1] of [[89.6,6.2,99.6,12.4],[104.4,17.6,117.6,28.4]]){
-    const len=Math.hypot(r1-r0,y1-y0),a=Math.atan2(y1-y0,r1-r0),r=(r0+r1)/2
-    bar(f,'shade',[0,(y0+y1)/2+.35,r],1.5,.5,len,[-a,0,0])
-    for(const x of [-.8,.8])bar(f,'dusk',[x,(y0+y1)/2+1,r],.12,.9,len,[-a,0,0])
-  }
-}
-// The hall that the arena is sunk into. Only its outline shows through the haze.
-function hall(f){
-  const g=f.face([0,0,132],'z',-1),w=span(132)
-  wedge(f,'night',132,135,0,84)
-  g.hull('dusk','y',[[0,w/2,2,3.4,5,.5],[52,w/2,2,3.4,5,.5],[84,w/2,14,2.4,4,.4]],.1)
-  for(const y of [38,50,62])g.pad('dusk',[0,y,.8],w,1.4,2.6,.2,.05)
-  for(let i=-2;i<=2;i++)g.pad('dusk',[i*4.1,44,.3],3.3,9.4,.6,.4,.05)
-  bar(g,'ice',[w/2,45,4.55],.3,8,.12)
-  for(let i=-1;i<=1;i++)bar(g,'lamp',[i*6,37,1.6],1.6,.16,.1)
-  bar(g,'dusk',[0,66,9],w,.7,.7);bar(g,'dusk',[0,82,24],w,.8,.8)
-  bar(g,'dusk',[w/2,74,16],1,1.6,30,[-.5,0,0])
-}
-// Floodlight tower: a lattice mast behind the stands that leans in over the top row.
-export const HEAD=[56,106]                          // height and radius of the lamps
-export const TILT=Math.atan2(HEAD[0],HEAD[1]-34)    // they look at the floor 34 m from the middle
-function tower(f){
-  const foot=[0,0,122],lean=-Math.atan2(foot[2]-HEAD[1],HEAD[0]),len=Math.hypot(foot[2]-HEAD[1],HEAD[0])
-  const m=f.at(foot,[lean,0,0]),wide=y=>1.9-y/len*.9,bays=13
-  for(const x of [-1,1])for(const z of [-1,1])m.hull('shade','y',[[0,x*wide(0),z*wide(0),.5,.5,.12],[len,x*wide(len),z*wide(len),.34,.34,.08]],0)
-  for(let i=0;i<bays;i++){
-    const y=i*len/bays,h=len/bays,k=wide(y+h/2),slope=Math.atan2(h,2*k),l=Math.hypot(h,2*k)
-    for(const s of [-1,1]){
-      const flip=i%2?1:-1
-      bar(m,'shade',[0,y,s*wide(y)],2*wide(y),.2,.2);bar(m,'shade',[s*wide(y),y,0],.2,.2,2*wide(y))
-      bar(m,'dusk',[0,y+h/2,s*k],l,.16,.16,[0,0,flip*slope]);bar(m,'dusk',[s*k,y+h/2,0],.16,.16,l,[flip*slope,0,0])
-    }
-  }
-  const g=f.at([0,HEAD[0],HEAD[1]],[0,PI,0]).at(O,[TILT,0,0])
-  g.pad('dusk',[0,0,-.9],10.6,6.4,.5,.7,.08)
-  for(const x of [-1,1])g.pad('shade',[x*5.5,0,-.5],.5,6.6,1.5,.15,.06)
-  for(const y of [-3.2,0,3.2])bar(g,'shade',[0,y,-.5],10.6,.3,1.3)
-  for(let i=0;i<4;i++)for(const y of [-1.6,1.6]){
-    const at=[(i-1.5)*2.5,y,0]
-    g.turn('shade',at,'z',[[.6,-.6],[1.12,.1],[1.12,.32],[1.02,.32],[.98,.16]],18)
-    g.turn('ice',at,'z',[[.98,.1],[.98,.17],[.8,.19]],18)
-    g.turn('flood',at,'z',[[.8,.17],[.8,.21],[.5,.25]],18)
-  }
-  g.pad('ochre',[0,-3.6,-.4],3,.5,.6,.1,.04)
-}
-// Gate with the big screen over it. It fills three slots.
-export const SCREEN={at:[0,30.6,99],size:[40,20],tilt:.12}
-function gate(f){
-  const g=f.face([0,0,90],'z',-1)
-  for(const s of [-1,1]){
-    // Piers beside the door, stepped back towards the stands.
-    g.hull('shade','y',[[0,s*14.6,-1,5.4,7,.8],[14.4,s*14.6,-1,5.4,7,.8],[17,s*14.6,-2.2,4.4,5,.7]],.12)
-    g.hull('dusk','y',[[0,s*20.6,-3.6,7.4,9,.8],[11.5,s*20.6,-3.6,7.4,9,.8],[13,s*20.6,-4.2,6.6,7.6,.7]],.12)
-    const p=g.at([s*14.6,0,2.5])
-    panel(p,'dusk',shape(3.9,6.6,.6).map(([x,y])=>[x,y+9.6]),-.05,.25,.08,.12,.06)
-    p.pad('ochre',[0,1.5,.05],4.2,2.4,.3,.3,.05)
-    for(let i=0;i<4;i++)inlay(p,'coal',slant(-1.35+i*.9,1.5,.42,1.7),.2,.03)
-    for(let i=0;i<3;i++)bar(p,'lamp',[0,3.6+i*.8,.12],2.4,.2,.12)
-    nuts(p,.25,.12,[-1.5,6.8],[1.5,6.8],[-1.5,12.4],[1.5,12.4])
-    // The columns that carry the screen, with lamp stacks.
-    g.hull('dusk','y',[[8,s*22.4,-9.5,3,4,.5],[42,s*22.4,-8.5,2.4,3,.4]],.1)
-    for(let i=0;i<4;i++)bar(g,'ice',[s*22.4,24+i*4.2,-6.9],.26,2.6,.14)
-    g.pad('shade',[s*22.4,43,-8.4],4.2,1.6,4.4,.4,.08)
-  }
-  g.pad('shade',[0,15.6,-1.4],25,4,6,.7,.12)
-  bar(g,'ice',[0,14,1.66],22,.16,.1)
-  for(let i=0;i<9;i++)g.pad('dusk',[0,.8+i*1.5,-3],24,1.42,.6,.24,.06)
-  g.pad('ochre',[0,.4,-2.6],23.6,.7,.5,.1,.04)
-  g.pad('dusk',[0,17.8,-5.6],38,.5,5,.1,.05)
-  for(let i=0;i<=12;i++)bar(g,'shade',[-18+i*3,18.6,-3.4],.12,1.3,.12)
-  bar(g,'shade',[0,19.2,-3.4],36.2,.14,.14)
-  // Frame of the screen.
-  const [w,h]=SCREEN.size,s=f.at(SCREEN.at,[0,PI,0]).at(O,[SCREEN.tilt,0,0])
-  s.pad('night',[0,0,-1],w+2.4,h+2.4,1.6,1,.1)
-  s.border('shade',shape(w+3,h+3,1.3),-.6,.45,1.32,.1)
-  for(const x of [-1,1])for(const y of [-1,1])s.pad('dusk',[x*(w/2+.4),y*(h/2+.4),.3],3.4,2.2,.7,.5,.08)
-  for(let i=-3;i<=3;i++)s.pad('dusk',[i*5.2,-h/2-1.2,.5],3,.9,.6,.2,.06)
-  for(let i=-1;i<=1;i++)bar(s,'lamp',[i*9,h/2+1.55,.1],2.4,.18,.5)
-}
-
-const pieces={dome,pylon,bulwark,barrier,wall,stand,hall,tower,gate}
+const pieces={dome,pylon,bulwark,barrier}
 // compact() builds the fight version of a mech, which has no bevels. These pieces fill the screen
 // when a camera passes them, so they keep theirs.
 export function cast(id){

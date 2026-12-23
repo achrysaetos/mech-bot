@@ -5,8 +5,6 @@ import {lit} from '../render/lit.js'
 import {peep, peepGLSL} from '../render/peep.js'
 import {scans, scansGLSL} from '../render/scans.js'
 
-const TAU=2*Math.PI,SPAN=176                   // metres that the map of old damage covers
-const HAZE=new T.Color(0x101923),NEAR=80,FAR=400,tone=HAZE.toArray().map(n=>n.toFixed(5)).join()
 const lcg=seed=>()=>{seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
 const sketch=(w,h)=>{
   const el=document.createElement('canvas');el.width=w;el.height=h
@@ -46,57 +44,6 @@ function gritMap(){
   const t=new T.DataTexture(px,size,size)
   t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter
   t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
-  return t
-}
-// Everything that happened here before: soot (r), scraped lanes (g), oil (b), and in the alpha channel
-// the distance to the nearest cover, 2.55 m at most.
-function pastMap(solids){
-  const n=1536,k=n/SPAN,ctx=sketch(n,n),rand=lcg(90125),at=(r,a)=>[n/2+Math.sin(a)*r*k,n/2+Math.cos(a)*r*k]
-  ctx.fillStyle='#000';ctx.fillRect(0,0,n,n);ctx.globalCompositeOperation='lighter';ctx.lineCap='round'
-  const blot=(x,y,r,rgb,a)=>{
-    const g=ctx.createRadialGradient(x,y,0,x,y,r)
-    for(const [s,m] of [[0,1],[.35,.72],[.7,.22],[1,0]])g.addColorStop(s,'rgba('+rgb+','+a*m+')')
-    ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)
-  }
-  for(let i=0;i<54;i++){
-    const [x,y]=at(12+64*Math.sqrt(rand()),rand()*TAU),r=(1.4+rand()**2*5.4)*k,a=.35+rand()*.4
-    blot(x,y,r,'255,0,0',a);blot(x,y,r*.45,'255,0,0',a*.7)
-    for(let j=0;j<r*.5;j++){
-      const t=rand()*TAU,l=r*(.6+rand()*.9)
-      ctx.strokeStyle='rgba(255,0,0,'+a*.13+')';ctx.lineWidth=1+rand()*4
-      ctx.beginPath();ctx.moveTo(x+Math.cos(t)*r*.25,y+Math.sin(t)*r*.25);ctx.lineTo(x+Math.cos(t)*l,y+Math.sin(t)*l);ctx.stroke()
-    }
-  }
-  // Feet, skates and tracks keep to the same rounds between the rows of cover.
-  for(let i=0;i<520;i++){
-    const lane=[19,42,43,66,67][i%5]+(rand()+rand()-1)*6.5,a=rand()*TAU,l=.08+rand()**2*1.1,x=n/2+(rand()-.5)*34,y=n/2+(rand()-.5)*34
-    ctx.strokeStyle='rgba(0,255,0,'+(.05+rand()*.17)+')';ctx.lineWidth=1+rand()**3*9
-    ctx.beginPath();ctx.arc(x,y,lane*k,a,a+l);ctx.stroke()
-  }
-  for(let i=0;i<46;i++){
-    const a=rand()*TAU,from=at(12+rand()*30,a),to=at(48+rand()*28,a+(rand()-.5)*1.4),mid=at(40,a+(rand()-.5)),gap=(1.6+rand()*1.6)*k,side=a+Math.PI/2
-    ctx.lineWidth=.7*k;ctx.strokeStyle='rgba('+(i%2?'120,150,0,':'0,255,0,')+(.09+rand()*.13)+')'
-    for(const s of [-1,1]){
-      const u=Math.sin(side)*gap*s,v=Math.cos(side)*gap*s
-      ctx.beginPath();ctx.moveTo(from[0]+u,from[1]+v);ctx.quadraticCurveTo(mid[0]+u,mid[1]+v,to[0]+u,to[1]+v);ctx.stroke()
-    }
-  }
-  for(let i=0;i<30;i++){
-    const s=solids[i%solids.length],[x,y]=i%3?at(14+62*Math.sqrt(rand()),rand()*TAU):[n/2+(s.at[0]+(rand()-.5)*16)*k,n/2+(s.at[1]+(rand()-.5)*16)*k]
-    for(let j=0;j<7;j++)blot(x+(rand()-.5)*2.6*k,y+(rand()-.5)*2.6*k,(.35+rand()**2*1.7)*k,'0,0,255',.8)
-  }
-  const px=new Uint8Array(ctx.getImageData(0,0,n,n).data.buffer)
-  for(const s of solids){
-    const [w,,d]=s.size||[0,0,0],c=Math.cos(s.yaw||0),e=Math.sin(s.yaw||0),r=s.r||0,reach=Math.ceil((Math.hypot(w,d)/2+r+2.6)*k)
-    const cx=Math.round(n/2+s.at[0]*k),cy=Math.round(n/2+s.at[1]*k)
-    for(let j=cy-reach;j<cy+reach;j++)for(let i=cx-reach;i<cx+reach;i++){
-      const x=(i+.5-n/2)/k-s.at[0],z=(j+.5-n/2)/k-s.at[1],u=Math.abs(x*c-z*e)-w/2,v=Math.abs(x*e+z*c)-d/2
-      const gap=Math.hypot(Math.max(u,0),Math.max(v,0))+Math.min(Math.max(u,v),0)-r,o=(j*n+i)*4+3
-      px[o]=Math.min(px[o],Math.max(0,gap*100))
-    }
-  }
-  const t=new T.DataTexture(px,n,n)
-  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
   return t
 }
 // Stencils, blurred on purpose: the shaders cut them at half height, which keeps the edge sharp at any size.
@@ -143,59 +90,7 @@ float glyph(vec2 p,float n,float f){
 }
 `
 // ---- floor ----
-// The marks of the first Crucible, in its own metres. A place with other marks hands its own function over:
-// vec4 marks(vec2 p,float near): colour, and how much of the ground it hides. near is a noise from 0 to 1.
-const oldMarks=marking+`
-uniform float edge;
-const vec3 CHALK=vec3(.36,.36,.33),OCHRE=vec3(.42,.17,.03),COAL=vec3(.012,.013,.015);
-vec2 fold(vec2 p,float bearing,float count,float turn,out float k,out mat2 axes){
-  float s=6.2831853/count;
-  k=floor(bearing/s-turn+.5);
-  float b=(k+turn)*s;
-  axes=mat2(cos(b),sin(b),-sin(b),cos(b));
-  return axes*p;
-}
-vec4 marks(vec2 p,float gap,float ragged){
-  vec2 dx=dFdx(p),dy=dFdy(p);
-  float r=length(p);
-  vec2 er=p/max(r,.001),et=vec2(er.y,-er.x);
-  #define FOOT(a) max(abs(dot(dx,a))+abs(dot(dy,a)),.0004)
-  float fr=FOOT(er),ft=FOOT(et);
-  // Every mark is a line in polar coordinates, or in the frame of its own sixth of the floor.
-  float bearing=atan(p.x,p.y),k,j,m;mat2 ax,bx,cx;
-  vec2 a=fold(p,bearing,6.,0.,k,ax),b=fold(p,bearing,6.,.5,j,bx),c=fold(p,bearing,12.,.5,m,cx);
-  float fu=FOOT(vec2(ax[0][0],ax[1][0])),fv=FOOT(vec2(ax[0][1],ax[1][1])),gu=FOOT(vec2(bx[0][0],bx[1][0])),gv=FOOT(vec2(bx[0][1],bx[1][1]));
-  float chalk=0.,ochre=0.,coal=0.;
-  chalk=max(chalk,line(r-20.,.2,fr));
-  chalk=max(chalk,line(r-21.,.12,fr)*dash(bearing*21.,1.3195,.5,ft));
-  ochre=max(ochre,line(r-39.4,.16,fr)*step(8.4,abs(a.x)));
-  chalk=max(chalk,line(r-40.,.06,fr)*step(8.4,abs(a.x)));
-  chalk=max(chalk,line(r-60.,.13,fr));
-  chalk=max(chalk,line(r-60.75,.4,fr)*dash(bearing*60.,2.0944,.06,ft));
-  chalk=max(chalk,line(r-61.4,1.1,fr)*dash(bearing*60.,10.472,.022,ft));
-  ochre=max(ochre,line(r-76.8,.09,fr));
-  // Lanes to the gates, start pads and the box around each piece of cover.
-  chalk=max(chalk,line(abs(a.x)-8.2,.1,fu)*line(a.y-48.5,14.5,fv)*dash(a.y,4.,.7,fv));
-  ochre=max(ochre,line(abs(a.x)-7.7,.17,fu)*line(abs(a.y-48.5)-13.4,1.1,fv));
-  ochre=max(ochre,line(abs(a.x)-6.7,1.1,fu)*line(abs(a.y-48.5)-14.4,.17,fv));
-  ochre=max(ochre,line(b.x,.16,gu)*line(b.y-33.,11.,gv)*dash(b.y,3.,.6,gv));
-  ochre=max(ochre,line(b.x,1.6,gu)*line(b.y-22.,.2,gv));
-  float pad=length(c-vec2(0.,64.)),fp=max(fr,ft);
-  chalk=max(chalk,line(pad-4.3,.07,fp));
-  chalk=max(chalk,line(pad-3.8,.2,fp)*step(abs(abs(c.x)-abs(c.y-64.)),1.6));
-  ochre=max(ochre,line(gap-1.25,.1,fp)*step(.12,gap)*step(gap,2.4));
-  // Sector numbers read upright from the stands behind them. The labels of the 20, 40 and 60 m rings lie elsewhere.
-  bool sector=abs(a.x)<8.,first=b.y<27.;
-  chalk=max(chalk,glyph(sector?(vec2(a.x,48.-a.y)+(ragged-.5)*.22)/15.+.5:vec2(c.x,57.4-c.y)/3.6+.5,sector?mod(k+6.,6.):11.,sector?max(fu,fv)/15.:fp/3.6)*(sector?1.:step(.5,mod(m+.5,2.))));
-  chalk=max(chalk,glyph(vec2(b.x+3.4,(first?17.2:37.)-b.y)/3.6+.5,first?9.:10.,max(gu,gv)/3.6));
-  // Hazard bands at the edge of the arena and around the reactor.
-  float band=line(r-edge,.95,fr),moat=line(r-9.,.7,fr);
-  float slash=dash(bearing*edge+(r-edge),6.2831853*edge/200.,.5,fr+ft),slash2=dash(bearing*9.+(r-9.),2.3562,.5,fr+ft);
-  ochre=max(ochre,band*slash+moat*slash2);coal=max(coal,band*(1.-slash)+moat*(1.-slash2));
-  chalk=max(chalk,line(abs(r-edge)-1.12,.07,fr));
-  return vec4((CHALK*chalk+OCHRE*ochre+COAL*coal)/max(chalk+ochre+coal,.001),min(chalk+ochre+coal,1.));
-}
-`
+// A place hands over its own marks: vec4 marks(vec2 p,...) gives a colour, and how much of the ground it hides.
 // Steps along the mirrored ray until it passes behind a solid, then takes the colour from the last picture.
 const mirror=`
 uniform sampler2D mirrored;uniform mat4 wasView;
@@ -295,13 +190,13 @@ const floorGlow=`
     totalEmissiveRadiance+=heat*(line1*vec3(16.,5.,.7)+(exp(-abs(past2)*.9)*vec3(5.,1.1,.12)+exp(-max(0.,-past2)/9.)*step(past2,0.)*vec3(1.1,.26,.035))*lick*diffuseColor.rgb*6.);
   }
 `
-// u: ring, heat, alarm, time, grit, past, and what the marks need. unit is how many metres one unit of the marks is.
-export function floorMaterial(u,{marks=oldMarks,call='marks(p/unit,past1.a*2.55,fine.b)',plate='step(r,23.*unit)',water='0.'}={}){
+// u: ring, heat, alarm, time, grit, past, and what the marks need.
+export function floorMaterial(u,{marks,call,plate,water='0.'}){
   const m=new T.MeshStandardMaterial({roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans)
     s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xz;')
-    s.fragmentShader=shared+'uniform sampler2D past;uniform float span,unit;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+marks+mirror+rain+
+    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+marks+mirror+rain+
       s.fragmentShader.replace('#include <color_fragment>',floorGround.replace('MARKS',call).replace('PLATE',plate).replace('WATER',water))
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.04,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
@@ -371,4 +266,4 @@ export function steelMaterial(u){
   }
   return lit(m)
 }
-export {TAU,HAZE,NEAR,FAR,tone,lcg,sketch,gritMap,pastMap,stencilMap,shared,marking,oldMarks}
+export {lcg,sketch,gritMap,stencilMap,shared,marking}
