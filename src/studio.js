@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {ambientPass,surface} from './surface.js'
-import {PLAIN} from './mech/palette.js'
+import {plain} from './mech/palette.js'
 
 // A floor matte is built from the actual model. The height bands of the silhouette
 // get progressively wider penumbrae, while the rubber tread stays in contact.
@@ -131,7 +131,7 @@ export function studio(r,scene,seed){
   let driving=false,matte=null
   // Give a mech view the shared wear, ambient occlusion and shading modes.
   function adopt(view){
-    for(const m of view.materials)surface(m,occ.uniforms,!PLAIN.includes(m.name))
+    for(const m of view.materials)surface(m,occ.uniforms,!plain(m.name))
   }
   // The inspection stage: a painted floor shadow and the light in the mech's eye.
   function stage(view){

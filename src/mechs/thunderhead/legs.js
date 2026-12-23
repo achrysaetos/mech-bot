@@ -1,7 +1,7 @@
 // Thighs, knees, greaves and boots.
 import {O, PI, shape} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
-import {box, pins, spaced} from './kit.js'
+import {box, pins, spaced, rungs, seam} from './kit.js'
 import {heel} from './trail.js'
 
 export function thigh(f,s,length){
@@ -9,6 +9,7 @@ export function thigh(f,s,length){
   h.piece(f,'light',.62,cut,{bevel:.036}).piece(f,'graphite',cut+.045,length-.12,{bevel:.03}).band(f,'ivory',.7,.79,.014,.005)
   const q=h.on(f,e.up,1.18,.5);q.panel('armor',shape(.92,.56,.13),-.05,.034,.022,.026,.009);q.grille([-.16,0,.034],.42,.36,4,'mid',.05);q.slash(.2,0,.034,.055,.24,'ivory',2);pins(q,[[-.38,.18],[.38,.18],[-.38,-.18],[.38,-.18]],.034,.022)
   h.on(f,e.down,1.2,.5).grille(O,.7,.62,5,'frame',.07)
+  for(const k of [e.up,e.out])seam(h.on(f,k,1.2,k===e.up?.9:.5),[0,-.46],[0,.4]);seam(h.on(f,e.out,1.12,.5),[-.55,0],[.55,0])
   for(const k of [e.upout,e.upin])h.rivets(f,k,1.0,[.5],.03).rivets(f,k,cut-.1,[.5],.03)
   h.on(f,e.in,1.2,.5).grille(O,.6,.5,4,'mid',.06)
 }
@@ -27,11 +28,13 @@ export function shin(f,s,length){
   h.piece(f,'ivory',.0,.2,{bevel:.026,grow:.016}).piece(f,'light',.245,1.36,{bevel:.04}).piece(f,'graphite',1.405,length-.22,{bevel:.032})
   // Greave plate over the front with a vent, stepped like added armour.
   const g=f.at([0,1.04,1.13],[-.17,0,0]);slab(g,'light',mirrorX([[.34,.84],[.6,.52],[.68,-.36],[.46,-.66]]),{t:.24,c:.1})
-  g.panel('armor',mirrorX([[.2,.56],[.38,.32],[.44,-.22],[.3,-.44]]),-.05,.034,.022,.026,.009);g.grille([0,.1,.034],.48,.4,5,'mid',.055);g.pad('gap',[0,-.27,.036],.42,.1,.03,.025,.004);g.pad('hot',[0,-.27,.05],.33,.045,.02,.012,.003);pins(g,[[-.24,.42],[.24,.42],[-.3,-.1],[.3,-.1]],.034,.022)
+  g.panel('armor',mirrorX([[.2,.56],[.38,.32],[.44,-.22],[.3,-.44]]),-.05,.034,.022,.026,.009);g.grille([0,.0,.034],.48,.52,6,'mid',.055);pins(g,[[-.24,.42],[.24,.42],[-.3,-.1],[.3,-.1]],.034,.022)
   // Side skirt that stands off the calf.
   const o=h.on(f,e.out,.86,.5,.2),t=s<0?o.flip(-1):o
   spaced(o,p=>{slab(p,'light',[[-.62,-.46],[-.7,.24],[-.46,.52],[.42,.52],[.68,.28],[.6,-.34],[.44,-.5],[-.5,-.5]],{t:.1,c:.045,under:null})},[[-.46,.32],[.46,.3],[-.44,-.34],[.44,-.32]],.13)
-  t.code(0,.0,0,.36,'ivory','60')
+  t.code(0,.0,0,.36,'ivory','60');seam(o,[-.4,-.48],[-.4,.5]);seam(o,[.36,-.48],[.36,.5]);seam(o,[-.4,-.3],[.36,-.3])
+  // Steps for the crew up the front corner of the calf, away from the trail.
+  rungs(h.on(f,e.upout,.98,.5),3,-.3,{w:.36})
   h.on(f,e.in,.82,.5).grille(O,.96,.56,4,'mid',.07)
   for(const k of [e.upout,e.upin,e.downout,e.downin])h.rivets(f,k,1.2,[.5],.032).rivets(f,k,1.56,[.5],.028).on(f,k,.1,.5,.016).bolt(0,0,0,.034)
   // Calf radiator, behind the folded trail.
