@@ -44,6 +44,8 @@ mounts:{muzzle:{part:'rifle',at:[0,0,5.5],dir:[0,0,1]}},
 weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',damage:38,cooldown:.85,speed:150,range:130}}
 ```
 
+A mount called `case.<weapon>` is where a gun throws out its empty case. The case then leaves when the signal `open.<weapon>` says that the breech is open, not with the shot.
+
 `slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
 
 | Kind | Needs | What it does |

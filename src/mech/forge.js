@@ -18,11 +18,11 @@ const detail=r=>r<.035?10:r<.08?16:r<.16?24:36
 const FASTENER=.55,FASTENERS=['seat','fastener']
 // What the lighter versions leave out. `speck` is the size in metres below which a piece is dropped,
 // `corner` the length of a cut corner that becomes a sharp one, `bevel` the narrowest edge facet that is
-// kept, and `round` the number of sides by radius. Bevels are what catches the light, so the fight
-// version keeps them. The crowd version, for more than four mechs, has none.
+// kept, `rim` the same for a disk, and `round` the number of sides by radius. Bevels are what catches the
+// light, so the fight version keeps them. The crowd version, for more than four mechs, has none.
 const LEVELS={
-  fight:{speck:.09,corner:.03,bevel:.007,bolt:.033,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?10:r<.4?14:r<.7?20:26},
-  crowd:{speck:.2,corner:.075,bevel:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
+  fight:{speck:.09,corner:.03,bevel:.007,rim:.0125,bolt:.033,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?10:r<.4?14:r<.7?20:26},
+  crowd:{speck:.2,corner:.075,bevel:Infinity,rim:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
 }
 // Edge facets up to this wide, in metres, are shaded as a rounded edge between two flat faces.
 const EDGE=.075
@@ -177,7 +177,7 @@ export class Forge{
   }
   disk(mat,p,a,r,l,b=.009,n,tag){
     const f=Math.min(r*.24,l*.35,b), t=l/2
-    if(this.lite&&r*this.grow<.6*this.level.ring)return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
+    if(this.lite&&(r*this.grow<.6*this.level.ring||f*this.grow<this.level.rim))return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
     return this.turn(mat,p,a,[[r-f,-t],[r,-t+f],[r,t-f],[r-f,t]],n,tag)
   }
   hoop(mat,p,a,r,inner,l,b=.007,n=detail(r)){

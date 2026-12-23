@@ -38,7 +38,7 @@ export function facing(p,s,normal){
 
 // Splinters of steel, lumps of concrete and empty cases are real little models.
 export const STEEL=0,STONE=1
-const BRASS=2
+const BRASS=2,AHEAD=new T.Vector3(0,0,1)
 function models(root,most){
   const part=(geometry,hex)=>{
     const g=geometry.index?geometry.toNonIndexed():geometry,c=new T.Color(hex),n=g.attributes.position.count
@@ -125,17 +125,32 @@ export function effects({software,pipeline}){
   }
   // Fine gravel that jumps off the floor.
   const grit=(x,z,count,speed,wide)=>{for(let i=some(count*full);i>0;i--){const a=random()*TAU,far=wide*sqrt(random());shards(STONE,x+sin(a)*far,.04,z+cos(a)*far,sin(a)*.5,1.1,cos(a)*.5,1/full,speed,.12,0,1.3)}}
+  // A case turns end over end about a level axis, so that it comes to lie on its side: `i`, 0, `k` is the
+  // axis and `angle` how far the mouth points up. `v` is the speed.
+  function brass(at,v,i,k,angle,rate,scale,life){
+    const row=chips.next(),g=chips.data
+    g[row]=at.x;g[row+1]=at.y;g[row+2]=at.z;g[row+3]=v.x;g[row+4]=v.y;g[row+5]=v.z
+    g[row+6]=i;g[row+7]=0;g[row+8]=k;g[row+9]=angle;g[row+10]=rate
+    g[row+11]=0;g[row+12]=life;g[row+13]=scale;g[row+14]=0;g[row+15]=BRASS;g[row+16]=0
+  }
   // The empty case leaves the breech on the outer side of the gun.
   function eject(c,mount,x,y,z,a,b,d,s){
     const {drive,mech}=c.f,{joint}=mech.mounts[mount]
     drive.locate(joint,mech.joints[joint].at,p).lerp(q.set(x,y,z),.3)
     n.set(-d,0,a).normalize()
     if((p.x-drive.pos.x)*n.x+(p.z-drive.pos.z)*n.z<0)n.negate()
-    const row=chips.next(),g=chips.data,v=between(4,7)
-    g[row]=p.x+n.x*.4;g[row+1]=p.y;g[row+2]=p.z+n.z*.4
-    g[row+3]=n.x*v-a*2+drive.vel.x;g[row+4]=between(3,6);g[row+5]=n.z*v-d*2+drive.vel.z
-    n.randomDirection();g[row+6]=n.x;g[row+7]=n.y;g[row+8]=n.z;g[row+9]=random()*TAU;g[row+10]=between(9,22)
-    g[row+11]=0;g[row+12]=between(3,5);g[row+13]=.42+.5*s;g[row+14]=0;g[row+15]=BRASS;g[row+16]=0
+    const v=between(4,7),way=random()*TAU
+    p.x+=n.x*.4;p.z+=n.z*.4
+    brass(p,u.set(n.x*v-a*2+drive.vel.x,between(3,6),n.z*v-d*2+drive.vel.z),sin(way),cos(way),random()*TAU,between(9,22),.42+.5*s,between(3,5))
+  }
+  // A gun with a mount `case.<weapon>` keeps the case until its breech opens, and throws it out there.
+  function unload(c,mount,s){
+    const {drive,mech}=c.f,{joint,at,dir}=mech.mounts[mount]
+    drive.locate(joint,at,p);drive.heading(joint,dir,n)
+    const v=between(6.5,8),level=hypot(n.x,n.z)||1
+    brass(p,u.copy(n).multiplyScalar(v).add(drive.vel),-n.z/level,n.x/level,-Math.asin(clamp(n.y,-1,1)),between(3.5,5.5),.42+.5*s,between(6,8))
+    // Powder smoke that was still in the tube follows it.
+    for(let i=0;i<3;i++)smoke(p.x,p.y,p.z,n.x*between(1,5)+drive.vel.x,n.y*3+.4,n.z*between(1,5)+drive.vel.z,POWDER,between(.4,.8)*s,1.9,.42,{rise:.9,drag:2.2,swell:1.1,delay:i*.07})
   }
   function smoke(x,y,z,a,b,c,color,scale,life,opacity,more){
     gas.add(PUFF,x,y,z,a,b,c,{size:scale*between(.85,1.2),life:life*between(.8,1.25),color,opacity,drag:1.8,rise:.3,swell:.5,turn:random()*TAU,spin:between(-.12,.12),...more})
@@ -233,7 +248,7 @@ export function effects({software,pipeline}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,3+3*s,1.4*s,5*s,.9+.6*s,{opacity:.34,life:1.8,delay:.05})
-      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing)eject(c,e.mount,x,y,z,a,b,d,s)
+      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       const [a,b,d]=e.to,[i,j,k]=e.from,s=heft(spec.damage)
@@ -374,7 +389,7 @@ export function effects({software,pipeline}){
       // Steam leaves through the jets on the back, not through the ones at the knees.
       let vents=jets.filter(j=>f.drive.locate(j.joint,j.at,p).y-f.drive.pos.y>height*.45).slice(0,4)
       if(!vents.length)vents=[{joint:root,at:[0,height*.7,-chassis.radius*.6],dir:[0,.6,-.8]}]
-      return {f,weight:clamp(Math.cbrt(chassis.mass)*sqrt(height/13.5),.5,2),fired:{},trail:0,brew:0,vents}
+      return {f,weight:clamp(Math.cbrt(chassis.mass)*sqrt(height/13.5),.5,2),fired:{},trail:0,brew:0,vents,breeches:Object.keys(f.mech.weapons).filter(id=>f.mech.mounts['case.'+id]).map(id=>({id,open:false}))}
     })
   }
   function event(e,next){
@@ -410,6 +425,11 @@ export function effects({software,pipeline}){
     const {f}=c,{drive}=f
     if(!f.alive)return
     // A mech can also say by itself how much it steams, with a signal called `steam`.
+    for(const gun of c.breeches){
+      const open=drive.levels?.['open.'+gun.id]>.6
+      if(open&&!gun.open)unload(c,'case.'+gun.id,heft(f.mech.weapons[gun.id].damage))
+      gun.open=open
+    }
     const own=drive.levels?.steam||0,brew=max(f.venting?9:f.overheated?5:0,9*own)
     if(brew){
       c.brew+=dt*brew
@@ -442,7 +462,7 @@ export function effects({software,pipeline}){
         gas.add(PUFF,d[i],d[i+1],d[i+2],d[i+3]*.12,d[i+4]*.12,d[i+5]*.12,wisp)
       }
       const rest=d[i+13]*.18
-      if(d[i+1]<=rest&&abs(d[i+4])<.8){d[i+1]=rest;d[i+4]=0;const slow=Math.exp(-dt*7);d[i+3]*=slow;d[i+5]*=slow;d[i+10]*=slow}
+      if(d[i+1]<=rest&&abs(d[i+4])<.8){d[i+1]=rest;d[i+4]=0;const slow=Math.exp(-dt*7);d[i+3]*=slow;d[i+5]*=slow;d[i+10]*=slow;if(d[i+15]===BRASS)d[i+9]+=(round(d[i+9]/PI)*PI-d[i+9])*(1-slow)}
       else d[i+4]-=14*dt
       d[i]+=d[i+3]*dt;d[i+1]+=d[i+4]*dt;d[i+2]+=d[i+5]*dt;d[i+9]+=d[i+10]*dt
       if(d[i+1]<rest&&d[i+4]<0){d[i+1]=rest;d[i+4]*=-.32;d[i+3]*=.6;d[i+5]*=.6;d[i+10]*=.55}
@@ -458,7 +478,8 @@ export function effects({software,pipeline}){
     const d=chips.data
     for(let k=0;k<chips.count;k++){
       const i=k*17,mesh=solid[d[i+15]]
-      turn.setFromAxisAngle(n.set(d[i+6],d[i+7],d[i+8]),d[i+9])
+      if(d[i+15]===BRASS)turn.setFromUnitVectors(AHEAD,n.set(-d[i+8]*cos(d[i+9]),sin(d[i+9]),d[i+6]*cos(d[i+9])))
+      else turn.setFromAxisAngle(n.set(d[i+6],d[i+7],d[i+8]),d[i+9])
       mesh.setMatrixAt(mesh.count++,place.compose(p.set(d[i],d[i+1],d[i+2]),turn,shape(d,i,size)))
     }
     for(const {count,instanceMatrix:m} of solid)if(count){m.clearUpdateRanges();m.addUpdateRange(0,count*16);m.needsUpdate=true}
