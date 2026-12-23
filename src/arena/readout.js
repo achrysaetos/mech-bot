@@ -60,17 +60,6 @@ export function impact(battle,f,sight,gun){
   return {point:sight.goal.clone().addScaledVector(off,far),radius:far*tan(loose+spec.spread*(spec.kind==='missile'?.3:1)),
     reach:way<spec.range,bears:off.length()<.05}
 }
-// The corners and rims of a volume in the world, for its outline on the screen.
-export function outline(v,put){
-  if(v.shape==='box'){
-    for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])put(off.set(x*v.half[0],y*v.half[1],z*v.half[2]).applyQuaternion(v.turn).add(v.at))
-    return
-  }
-  for(const p of [v.a,v.b])for(let i=0;i<12;i++){
-    const a=i*Math.PI/6
-    put(off.set(p.x+Math.cos(a)*v.r,p.y+Math.sin(a)*v.r,p.z));put(off.set(p.x,p.y+Math.sin(a)*v.r,p.z+Math.cos(a)*v.r))
-  }
-}
 // Convex outline of points on the screen, as [x,y].
 export function hull(points){
   points.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
