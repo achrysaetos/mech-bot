@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {Drive, TIMESTEP, sequence, DEMO} from './drive.js'
+import {Drive, TIMESTEP} from './mech/drive.js'
+import {sequence, DEMO} from './mech/demo.js'
+import {Wake} from './mech/wake.js'
 import {deck} from './deck.js'
 
 const $=id=>document.getElementById(id)
@@ -8,9 +10,10 @@ const aliases={ArrowLeft:'KeyQ',ArrowRight:'KeyE',ArrowUp:'KeyW',ArrowDown:'KeyS
 const accepted=new Set(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','Space','ShiftLeft'])
 const cycle=DEMO/TIMESTEP
 function waitCursor(){document.activeElement?.blur()}
-export function createPilot({model,scene,r,canvas,pipeline,software,select,record}){
-  const drive=new Drive(model)
-  const room=deck(scene,model)
+export function createPilot({view,scene,r,canvas,pipeline,software,select,record}){
+  const {mech}=view,drive=new Drive(mech),size=mech.scale
+  const room=deck(scene,mech.mark),wake=new Wake(mech)
+  room.root.add(wake.root)
   room.root.visible=false
   const camera=new T.PerspectiveCamera(33,1,.23,245)
   const keys=new Set(),fingers=new Map(),pointers=new Map(),edge=new Map()
@@ -71,8 +74,7 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
       suspend(false)
       if(!record)paint()
     }else{
-      model.quaternion.identity()
-      for(const assembly of model.children[0].children){assembly.quaternion.identity();assembly.position.set(0,0,0)}
+      view.restore()
     }
   }
   function manual(){
@@ -102,11 +104,11 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
     const compact=innerHeight<=540
     const a=demo?.711+.25*Math.sin(Math.PI*t/4):yaw
     const el=demo?.223+.078*Math.sin(Math.PI*(t+.3)/4):pitch
-    const span=demo?Math.max(18.68,15.5/aspect):Math.max(compact?20.21:18.94,(narrow?16.62:15.63)/aspect)
+    const span=size*(demo?Math.max(18.68,15.5/aspect):Math.max(compact?20.21:18.94,(narrow?16.62:15.63)/aspect))
     const h=span*zoom+drive.boost*1.17+drive.altitude*.262
     // Targets remain in the floating frame of the chassis. The moving floor and
     // wall segments carry world travel, leaving the shadow frustum near the origin.
-    const height=6.587+steadyY*.682+(demo?0:narrow?-h*.053:0)
+    const height=6.587*size+steadyY*.682+(demo?0:narrow?-h*.053:0)
     const target=new T.Vector3(-.26*Math.cos(a),height,.26*Math.sin(a))
     const ux=Math.sin(a),uz=Math.cos(a),cx=drive.pos.x+target.x,cz=drive.pos.z+target.z
     const ahead=ux*cx+uz*cz
@@ -122,7 +124,8 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
     const ratio=record?1:software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
-    drive.pose();room.update(drive);compose()
+    drive.pose();view.apply(drive,{world:false})
+    room.update(drive);wake.update(drive,{world:false});compose()
     pipeline.draw(camera,room.root)
     if(!record){
       const input=demo?sequence(sim%cycle*TIMESTEP):control()
@@ -197,7 +200,6 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
     e.preventDefault();zoom=clamp(zoom*Math.exp(e.deltaY*.001),.47,1.49)
     if(paused)paint()
   },{passive:false})
-  $('garage').onclick=()=>select(false)
   $('chase').onclick=()=>{follow();suspend(false);waitCursor()}
   $('restart').onclick=()=>{reset();intro(false);suspend(false);waitCursor()}
   $('demoplay').onclick=()=>{intro(!demo);suspend(false);waitCursor()}
@@ -213,5 +215,5 @@ export function createPilot({model,scene,r,canvas,pipeline,software,select,recor
       }
     }
   }
-  return {switchOn,resize,suspend,get paused(){return paused},get running(){return running},state:()=>({running,paused,demo,chase,steps:drive.steps,speed:drive.vel.length(),pos:drive.pos.toArray(),yaw:drive.yaw,altitude:drive.altitude,status:drive.status,tick:drive.tick})}
+  return {switchOn,resize,suspend,get paused(){return paused},state:()=>({running,paused,demo,chase,steps:drive.steps,speed:drive.vel.length(),pos:drive.pos.toArray(),yaw:drive.yaw,altitude:drive.altitude,status:drive.status,tick:drive.tick})}
 }

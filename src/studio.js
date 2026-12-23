@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {ambientPass,surface} from './surface.js'
+import {PLAIN} from './mech/palette.js'
 
 // A floor matte is built from the actual model. The height bands of the silhouette
 // get progressively wider penumbrae, while the rubber tread stays in contact.
@@ -58,18 +59,19 @@ function setLighting(r,scene){
       l.shadow.bias=-.000048;l.shadow.normalBias=.0075;l.shadow.radius=3.6
     }
     scene.add(l,l.target)
+    return l
   }
-  softbox(0xfff2e5,[-6.3,18.2,10],2.06,true)
+  const key=softbox(0xfff2e5,[-6.3,18.2,10],2.06,true)
   softbox(0xc5e0ff,[6.2,12.5,-8],2.63)
   softbox(0xf9e0d2,[-6,8.5,-9],.91)
   scene.add(new T.HemisphereLight(0xf2f4ff,0xe8d6cd,.48))
-  const led=new T.PointLight(0xff0923,.065,.76,2)
-  led.position.set(.1,8.876,1.314);scene.add(led)
+  const lamp=new T.PointLight(0xff0923,0,.76,2)
+  scene.add(lamp)
   r.toneMapping=T.ACESFilmicToneMapping
   r.toneMappingExposure=.962
   r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap
   r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true
-  return {led,key:scene.children.find(o=>o.isDirectionalLight&&o.castShadow)}
+  return {key,lamp}
 }
 
 const vertexShader=`
@@ -82,7 +84,10 @@ varying vec2 vUv;
 uniform sampler2D radiance;
 void main(){
   vec3 s=texture2D(radiance,vUv).rgb;
-  float m=smoothstep(.5,1.52,s.r-s.g*1.45);
+  // Lights are the bright and strongly coloured pixels: one or two channels far above the rest.
+  float one=max(s.r-1.45*s.g,max(s.g-1.45*max(s.r,s.b),s.b-1.45*max(s.r,s.g)));
+  float two=max(min(s.g,s.b)-1.45*s.r,max(min(s.r,s.b)-1.45*s.g,min(s.r,s.g)-1.45*s.b));
+  float m=smoothstep(.5,1.52,max(one,two));
   gl_FragColor=vec4(s*m,1.);
 }`
 const composite=`
@@ -115,23 +120,36 @@ void main(){
   gl_FragColor=cutout?vec4(gl_FragColor.rgb,src.a):vec4(result,1.);
 }`
 
-export function studio(r,scene,model,seed){
+export function studio(r,scene,seed){
   const occ=ambientPass(r,seed)
-  const materials=new Set()
-  model.traverse(o=>{
-    if(!o.isMesh)return
-    materials.add(o.material)
-    o.castShadow=true;o.receiveShadow=true
-  })
-  materials.forEach(mat=>surface(mat,occ.uniforms,!['hot','signal','ivory','glass'].includes(mat.name)))
   const modes={
     clay:surface(new T.MeshStandardMaterial({color:0xaeaca8,roughness:.681}),occ.uniforms,false),
     wire:new T.MeshBasicMaterial({color:0xbed5e0,wireframe:true}),
     normal:new T.MeshNormalMaterial()
   }
-  const matte=floorMatte(model);scene.add(matte)
-  const {led,key}=setLighting(r,scene)
-  let driving=false
+  const {key,lamp}=setLighting(r,scene)
+  let driving=false,matte=null
+  // Give a mech view the shared wear, ambient occlusion and shading modes.
+  function adopt(view){
+    for(const m of view.materials)surface(m,occ.uniforms,!PLAIN.includes(m.name))
+  }
+  // The inspection stage: a painted floor shadow and the light in the mech's eye.
+  function stage(view){
+    if(matte){scene.remove(matte);matte.material.map.dispose();matte.material.dispose();matte.geometry.dispose()}
+    matte=floorMatte(view.model);scene.add(matte)
+    lamp.intensity=view.mech.lamp?.power??0
+    if(view.mech.lamp){lamp.position.set(...view.mech.lamp.at);lamp.color.set(view.mech.lamp.color)}
+  }
+  // Fit the sharp shadow box around a point on the floor. Wider boxes give softer shadows.
+  const aim=new T.Vector3(),from=new T.Vector3()
+  function shadow(centre,span,reach=42){
+    Object.assign(key.shadow.camera,{left:-span,right:span,bottom:-span,top:span,near:.3,far:reach})
+    key.shadow.camera.updateProjectionMatrix()
+    aim.set(centre.x,6.5,centre.z)
+    key.position.copy(from.set(-5.4,14.5,7.5).setLength(reach*.42)).add(aim)
+    key.target.position.copy(aim)
+    r.shadowMap.needsUpdate=true
+  }
   function pilot(active){
     driving=active
     const span=active?11.5:8
@@ -139,7 +157,8 @@ export function studio(r,scene,model,seed){
     key.shadow.camera.updateProjectionMatrix()
     key.shadow.radius=active?4.5:3.6
     key.position.set(active?-5.4:-6.3,active?21:18.2,active?7.5:10)
-    led.visible=!active
+    key.target.position.set(0,6.5,0)
+    lamp.visible=!active
     r.shadowMap.needsUpdate=true
   }
   const hasHDR=r.extensions.has('EXT_color_buffer_float')
@@ -152,6 +171,7 @@ export function studio(r,scene,model,seed){
   const bright=post(extraction),finish=post(composite)
   const settings={mode:'final',light:false,bloom:.32,occlusion:1,shadow:true}
   let shadowOn=true
+  // `deck` is scenery that must not darken the ambient occlusion of the mechs.
   function draw(camera,deck=null){
     const {mode,light,bloom,occlusion,shadow}=settings
     const W=r.domElement.width,H=r.domElement.height
@@ -159,14 +179,14 @@ export function studio(r,scene,model,seed){
     if(shadowOn!==shadow){r.shadowMap.enabled=shadow;shadowOn=shadow;r.shadowMap.needsUpdate=shadow}
     occ.uniforms.channel.value=channel
     scene.overrideMaterial=modes[mode]||null
-    matte.visible=false
+    if(matte)matte.visible=false
     if(deck){deck.visible=false;r.shadowMap.needsUpdate=true}
     const ao=mode==='base'||mode==='wire'||mode==='normal'||channel>1?0:occlusion
     occ.prepare(scene,camera,W,H,ao)
     if(deck)deck.visible=true
     const raw=mode==='base'
     uniforms.cutout.value=!!settings.cutout
-    matte.visible=!driving&&!settings.cutout&&!channel&&!modes[mode]&&!raw
+    if(matte)matte.visible=!driving&&!settings.cutout&&!channel&&!modes[mode]&&!raw
     color.setSize(W,H);r.setRenderTarget(color)
     r.render(scene,camera)
     const geometry={...r.info.render}
@@ -179,5 +199,5 @@ export function studio(r,scene,model,seed){
     r.setRenderTarget(null);r.render(finish,fullscreen)
     return geometry
   }
-  return {settings,draw,pilot}
+  return {settings,draw,pilot,adopt,stage,shadow}
 }

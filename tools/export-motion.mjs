@@ -2,7 +2,10 @@ import { readFileSync,writeFileSync } from 'node:fs'
 import { AnimationClip, AnimationMixer, VectorKeyframeTrack, QuaternionKeyframeTrack, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
-import { Drive, sequence, DEMO, TIMESTEP } from '../src/drive.js'
+import { Drive, TIMESTEP } from '../src/mech/drive.js'
+import { sequence, DEMO } from '../src/mech/demo.js'
+import { MechView } from '../src/mech/view.js'
+import mech from '../src/mechs/kestrel/mech.js'
 import assert from 'node:assert/strict'
 
 globalThis.FileReader=class{
@@ -11,8 +14,10 @@ globalThis.FileReader=class{
 const load=async name=>(new GLTFLoader()).parseAsync(new Uint8Array(readFileSync(name)).buffer,'')
 const root=(await load('Kestrel-07.glb')).scene
 root.name='Kestrel_Travel'
-const controller=new Drive(root)
+const controller=new Drive(mech)
 const nodes=[root,...root.children[0].children]
+// The file's own nodes stand in for the parts of a view, so that apply() poses them.
+const names=Object.keys(mech.parts),puppet={mech,names,loose:new Set(),root,nodes:names.map(n=>root.getObjectByName(n.replace('.','_')))}
 const keys=nodes.map(node=>({node,positions:[],rotations:[]}))
 const count=DEMO/TIMESTEP,times=[],points=[]
 function advance(i){
@@ -22,7 +27,7 @@ for(let i=0;i<count;i++)advance(i)
 for(let i=0;i<=count;i++){
   if(i>0)advance(i-1)
   if(i%2!==0)continue
-  controller.pose();root.position.copy(controller.pos)
+  controller.pose();MechView.prototype.apply.call(puppet,controller)
   root.updateMatrixWorld(true)
   times.push(i*TIMESTEP)
   points.push(nodes.map(n=>n.localToWorld(new Vector3(1,3.87,.207))))

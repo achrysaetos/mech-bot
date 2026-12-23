@@ -1,12 +1,14 @@
-import { compile } from '../src/model.js'
+import { compile } from '../src/mech/build.js'
+import { loadMech, pick } from './mechs.mjs'
 import { auditGeometry, auditSupport } from '../geometry-quality-kit/geometry-audit.js'
-import { writeFileSync } from 'node:fs'
+import { writeFileSync, mkdirSync } from 'node:fs'
 
-const named=!process.argv.includes('--merged')
-const {root}=compile({named})
+const {id}=pick(),named=!process.argv.includes('--merged')
+const {root}=compile(await loadMech(id),{named})
 root.updateMatrixWorld(true)
 const report=auditGeometry(root,{top:10000,overlapArea:.0001,planeDistance:.00022,clashDepth:.14})
-const file=named?'named':'merged'
+const file=(id==='kestrel'?'':id+'-')+(named?'named':'merged')
+mkdirSync('checks',{recursive:true})
 writeFileSync('checks/'+file+'.json',JSON.stringify(report,null,2))
 const module=p=>p.split('/')[1]
 const connections=Object.create(null)
@@ -21,7 +23,7 @@ console.log(file,{triangles:report.triangles,truncated:report.truncated,coplanar
 if(report.truncated||report.zfight.length||report.defects.length||report.noMaterial.length)process.exitCode=1
 if(named&&!process.argv.includes('--fast')){
  const support=auditSupport(root,{groundHeight:()=>0,contactTol:.023,supportCellSize:.099,groundTol:.002})
- writeFileSync('checks/support.json',JSON.stringify(support,null,2))
+ writeFileSync('checks/'+file.replace('named','support')+'.json',JSON.stringify(support,null,2))
  console.log(JSON.stringify(support).slice(0,400))
  if(support.summary.unsupported)process.exitCode=1
 }

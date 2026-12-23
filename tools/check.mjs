@@ -1,0 +1,129 @@
+// npm run check -- <id> [--fast]   What a mech must pass before a pull request. --fast skips the mesh audits.
+import {spawn} from 'node:child_process'
+import {Vector3, Quaternion, Box3, Ray, Triangle} from 'three'
+import {compile, compact} from '../src/mech/build.js'
+import {Battle} from '../src/combat/battle.js'
+import {cast} from '../src/combat/shapes.js'
+import {drill, hulls} from './gait.mjs'
+import {loadMech, pick} from './mechs.mjs'
+
+const {rest,id:flagged}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
+const FULL=450000,LITE=48000
+let failed=0
+const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
+const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
+const worst=table=>Object.entries(table).sort((a,b)=>b[1]-a[1])[0]||['none',0]
+
+const audits=fast?[]:['','--merged'].map(mode=>new Promise(done=>{
+  const child=spawn(process.execPath,['--max-old-space-size=5000','tools/audit.mjs','--mech='+id,mode].filter(Boolean))
+  let text='';for(const out of [child.stdout,child.stderr])out.on('data',d=>text+=d)
+  child.on('close',code=>done({mode,code,text}))
+}))
+
+const mech=await loadMech(id),{root,stats}=compile(mech,{audit:false}),light=compact(mech)
+const [width,height,depth]=stats.size
+console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
+say(Math.abs(stats.max[1]-mech.height)<=.02*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
+say(Math.abs(stats.min[1])<.02,'stands on the floor at rest',m(stats.min[1]))
+say(stats.triangles<=FULL,'full detail within '+FULL,stats.triangles+' triangles')
+say(light.stats.triangles<=LITE,'fight version within '+LITE,light.stats.triangles+' triangles')
+
+const results=drill(mech,hulls(root)),low={},gaps={}
+for(const o of Object.values(results)){
+  for(const [k,y] of Object.entries(o.low))low[k]=Math.max(low[k]??-Infinity,-y)
+  for(const [k,d] of Object.entries(o.gaps))gaps[k]=Math.max(gaps[k]||0,d)
+}
+const most=key=>Math.max(...Object.values(results).map(o=>o[key]))
+const [deepest,sink]=worst(low),[loose,gap]=worst(gaps)
+say(sink<=.02,'nothing sinks into the floor',deepest+' '+m(Math.max(0,sink)))
+say(most('slip')<.001,'planted feet stay still',m(most('slip')))
+say(most('err')<.001,'legs reach their feet',m(most('err'))+' short')
+say(gap<.01,'joints stay together',gap<.01?m(gap):loose+' moves '+m(gap)+' from its parent. Give it `move` if it is a slide')
+
+// Silhouettes from three sides, as sets of 8 cm cells.
+const CELL=.08,views={front:[0,1],side:[2,1],top:[0,2]}
+const box=new Box3(new Vector3(...stats.min),new Vector3(...stats.max)).expandByScalar(2),origin=box.min.toArray(),span=box.getSize(new Vector3()).toArray().map(n=>Math.ceil(n/CELL))
+const blank=()=>Object.fromEntries(Object.entries(views).map(([k,[u,v]])=>[k,new Uint8Array(span[u]*span[v])]))
+function paint(g,mask){
+  const p=g.attributes.position.array,index=g.index?.array||g.index
+  for(const [k,[u,v]] of Object.entries(views)){
+    const map=mask[k],w=span[u]
+    for(let i=0;i<index.length;i+=3){
+      const [a,b,c]=[0,1,2].map(n=>[(p[index[i+n]*3+u]-origin[u])/CELL-.5,(p[index[i+n]*3+v]-origin[v])/CELL-.5])
+      const area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+      if(!area)continue
+      for(let y=Math.ceil(Math.min(a[1],b[1],c[1]));y<=Math.max(a[1],b[1],c[1]);y++)for(let x=Math.ceil(Math.min(a[0],b[0],c[0]));x<=Math.max(a[0],b[0],c[0]);x++){
+        const s=((b[0]-x)*(c[1]-y)-(b[1]-y)*(c[0]-x))/area,t=((c[0]-x)*(a[1]-y)-(c[1]-y)*(a[0]-x))/area
+        if(s>=0&&t>=0&&s+t<=1)map[y*w+x]=1
+      }
+    }
+  }
+}
+// Fire a shot through every cell.
+function shoot(hit,mask){
+  const volumes=hit.map(v=>v.shape==='box'?{...v,at:new Vector3(...v.at),turn:new Quaternion(...v.turn)}:{...v,a:new Vector3(...v.a),b:new Vector3(...v.b)})
+  for(const [k,[u,v]] of Object.entries(views)){
+    const axis=3-u-v,from=[],step=[0,0,0]
+    from[axis]=origin[axis];step[axis]=span[axis]*CELL
+    const at=new Vector3(),go=new Vector3(...step)
+    for(let y=0;y<span[v];y++)for(let x=0;x<span[u];x++){
+      from[u]=origin[u]+(x+.5)*CELL;from[v]=origin[v]+(y+.5)*CELL;at.fromArray(from)
+      if(volumes.some(o=>cast(at,go,o)<=1))mask[k][y*span[u]+x]=1
+    }
+  }
+}
+const count=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=a[i]&&b[i];return n}
+const body=blank(),lite=blank()
+for(const part of root.children)for(const {geometry} of part.children)paint(geometry,body)
+paint(light.geometry,lite)
+for(const k in views){
+  const both=count(body[k],lite[k]),all=count(body[k],body[k])+count(lite[k],lite[k])-both
+  say(both/all>=.93,'fight version has the same outline from the '+k,pct(both/all))
+}
+if(mech.hit.length){
+  const mask=blank();shoot(mech.hit,mask)
+  for(const k in views){
+    const both=count(body[k],mask[k]),covered=both/count(body[k],body[k]),empty=1-both/count(mask[k],mask[k])
+    say(covered>=.8&&empty<=.3,'hit volumes match the body from the '+k,pct(covered)+' covered, '+pct(empty)+' empty space')
+  }
+}
+
+// Mounts sit on the geometry and look outwards.
+const tri=new Triangle(),spot=new Vector3(),ray=new Ray(),away=new Vector3()
+const triangles=function*(part){for(const {geometry:g} of part.children)for(let i=0;i<g.index.count;i+=3){tri.setFromAttributeAndIndices(g.attributes.position,g.index.array[i],g.index.array[i+1],g.index.array[i+2]);yield tri}}
+for(const mount of new Set(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m=>mech.mounts[m])))){
+  const at=new Vector3(...mount.at),dir=new Vector3(...mount.dir)
+  let near=Infinity,block=''
+  ray.set(at.clone().addScaledVector(dir,.1),dir)
+  for(const part of root.children)for(const t of triangles(part)){
+    if(part.name===mount.part)near=Math.min(near,t.closestPointToPoint(at,spot).distanceTo(at))
+    if(!block&&ray.intersectTriangle(t.a,t.b,t.c,false,away)&&away.distanceTo(at)<4)block=part.name+' '+m(away.distanceTo(at))+' ahead'
+  }
+  say(near<.4&&!block,'mount '+mount.name+' is on '+mount.part+' with a clear line',block||m(near)+' away')
+}
+
+// Every weapon, one at a time, against a Kestrel that stands still.
+const dummy=await loadMech('kestrel'),TIME=20
+for(const w of Object.values(mech.weapons)){
+  const touch=mech.chassis.radius+dummy.chassis.radius
+  const far=['melee','slam'].includes(w.kind)?touch+.3:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
+  const battle=new Battle({seed:3,toughness:1e4,fighters:[{mech,at:[0,0]},{mech:dummy,at:[0,far],yaw:Math.PI}]}),[me,foe]=battle.fighters
+  let damage=0,first=null,faded=0
+  for(let i=0;i<120*TIME;i++){
+    const charge=w.kind==='ram'
+    if(w.kind==='mine')foe.drive.pos.set(0,0,i%600<240?30:0)
+    else if(!charge)foe.drive.pos.set(0,0,far)
+    if(!charge)me.drive.pos.set(0,0,0)
+    else if(i%600===0){me.drive.reset();foe.drive.reset({at:[0,far]})}
+    me.heat=0
+    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,forward:+charge,boost:charge}])){
+      if(e.type==='fade')faded++
+      if(e.weapon!==w.id)continue
+      if(e.type==='hit'){damage+=e.damage;first??=e.time}
+    }
+  }
+  say(damage>0,w.name||w.id,first===null?faded?'runs out of range on the way':'never hits':Math.round(damage/TIME)+' damage a second at '+Math.round(far)+' m, first hit after '+first.toFixed(1)+' s')
+}
+for(const {mode,code,text} of await Promise.all(audits))say(code===0,mode?'merged mesh audit':'mesh and support audit',code===0?'clean':text.trim())
+process.exitCode=failed?1:0
+console.log(failed?failed+' checks failed':'All checks passed')

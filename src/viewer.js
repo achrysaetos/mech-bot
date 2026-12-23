@@ -1,40 +1,48 @@
 import * as T from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { mechs } from 'mechs'
+import { createArena } from 'arena'
+import { MechView } from './mech/view.js'
 import { createPilot } from './pilot.js'
+import { inspector } from './lab.js'
 import { studio } from './studio.js'
 
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const params=new URLSearchParams(location.search)
 const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
-const shots={
-  main:[32.2,17.3,15.88,[-.663,6.268,.32]],
-  front:[0,5,15.81,[.343,6.523,0]],
-  back:[180,9,15.78,[.267,6.676,0]],
-  upper:[28,15,6.62,[0,8.28,.611]],
-  head:[26,15,3.45,[0,8.819,.964]],
-  legs:[32,14,7.86,[0,3.01,.462]]
+const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]
+const file=mech.name.trim().replace(/\W+/g,'-')
+// Framing for a mech without camera presets of its own: the box around its geometry for the whole mech,
+// and its joints for the close shots, because tall gear moves the middle of the box.
+function frames({min,max}){
+  const [w,h,d]=max.map((n,i)=>n-min[i]),[x,,z]=max.map((n,i)=>(n+min[i])/2),wide=Math.hypot(w,d)
+  const [,neck,front]=mech.joints.neck.at,hip=mech.joints['hip.L'].at[1],span=mech.joints['shoulder.L'].at[0]-mech.joints['shoulder.R'].at[0],stand=mech.joints['ankle.L'].at[0]-mech.joints['ankle.R'].at[0]
+  return {main:[32,16,h*1.18,[x,h*.47,z],wide*1.08],front:[0,5,h*1.17,[x,h*.48,z],w*1.1],back:[180,9,h*1.17,[x,h*.49,z],w*1.1],
+    upper:[28,15,1.55*(neck-hip)+1.8,[0,neck-.1*(neck-hip),front],1.6*span],head:[26,15,3.5,[0,neck+.25,front+.7],3.5],legs:[32,14,1.43*hip,[0,.55*hip,.4],1.8*stand]}
 }
 const v=a=>new T.Vector3().fromArray(a)
 async function boot(){
+  if(wanted&&wanted!==mech.id)throw Error('There is no mech '+wanted+'. Known: '+mechs.map(m=>m.id).join(', '))
   const r=new T.WebGLRenderer({canvas,alpha:true,premultipliedAlpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true})
   r.setClearColor(0,0)
   const gl=r.getContext(), inf=gl.getExtension('WEBGL_debug_renderer_info')
   const software=!!inf&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(inf.UNMASKED_RENDERER_WEBGL))
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(FOV,innerWidth/innerHeight,.25,240)
   const controls=new OrbitControls(camera,canvas)
-  controls.minDistance=7.25;controls.maxDistance=297
+  controls.minDistance=7.25*Math.min(1,mech.scale);controls.maxDistance=297
   controls.rotateSpeed=.76;controls.zoomSpeed=1.105;controls.zoomToCursor=true
-  const binString=atob($('mesh').textContent)
-  $('mesh').remove()
-  const packed=new Uint8Array(binString.length)
-  for(let i=0;i<packed.length;i++)packed[i]=binString.charCodeAt(i)
-  const bytes=await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-  const model=(await new GLTFLoader().parseAsync(bytes,'')).scene
-  scene.add(model)
-  const pipeline=studio(r,scene,model,Number(params.get('seed')||7007)),settings=pipeline.settings
-  let pilot, gallerySettings
+  document.title=mech.name
+  document.querySelectorAll('[data-name]').forEach(e=>e.textContent=e.dataset.name.replace('*',mech.name))
+  canvas.setAttribute('aria-label',mech.name+'. Drag to orbit, scroll to zoom. Press the question mark key for controls.')
+  // Building the geometry blocks for about a second. Let the loading screen appear first.
+  await new Promise(ok=>setTimeout(ok,30))
+  const view=new MechView(mech,{detail:'full'}),shots=mech.shots||frames(view.stats)
+  scene.add(view.root)
+  const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
+  pipeline.adopt(view);pipeline.stage(view)
+  // The pilot or the arena, while one of them has the screen. Null in the inspector.
+  let stage=null,pilot,arena,gallerySettings
   let turning=false,transition=null,dirty=false,active='main',viewLocked=false,dragging=false
   let request=0,lastTime=0,fullTimer=0
   const motionOK=!matchMedia('(prefers-reduced-motion:reduce)').matches&&!software
@@ -59,8 +67,7 @@ async function boot(){
     resize(moving);return pipeline.draw(camera)
   }
   function fit(shot){
-    let [yaw,pitch,h,target]=shots[shot]
-    const width={main:13.713,front:12.328,back:12.647,upper:8.4,head:3.48,legs:8.49}[shot]
+    const [yaw,pitch,h,target,width]=shots[shot]
     const compact=innerWidth<=720&&innerHeight>550
     const gallery=['main','front','back'].includes(shot)
     const reserve=compact?165:innerHeight<=550?81:117
@@ -87,10 +94,10 @@ async function boot(){
     $('rotate')?.setAttribute('aria-pressed',String(turning))
     if(turning){transition=null;active=null;clearShot();queue()}
   }
-  function queue(){if(pilot?.running)return;dirty=true;if(!request)request=requestAnimationFrame(frame)}
+  function queue(){if(stage)return;dirty=true;if(!request)request=requestAnimationFrame(frame)}
   function frame(now){
     request=0
-    if(pilot?.running)return
+    if(stage)return
     const dt=lastTime?Math.min(.15,(now-lastTime)*.001):.016
     lastTime=now
     if(transition){
@@ -107,51 +114,56 @@ async function boot(){
     if(dirty||turning||transition){dirty=false;render(dragging||turning||!!transition)}
     if(transition||turning)queue()
   }
-  const matrixValues=()=>({pos:camera.position.toArray(),target:controls.target.toArray(),width:canvas.width,height:canvas.height})
   if(lab){
     document.body.classList.add('clean','ready','test')
-    window.inspectModel=({yaw,pitch,span,target,mode='final',light=false,ao=1,bloom=.32,cutout=false,shadow=true,shot='main'})=>{
-      const [a,p,h,t]=shots[shot]
-      setLook(yaw??a,pitch??p,span??h,target??t)
-      Object.assign(settings,{mode,light,occlusion:ao,bloom,shadow,cutout})
-      return {...render(),...matrixValues()}
-    }
+    Object.assign(window,inspector({r,scene,pipeline,view,shots,setLook,render,camera}))
     return
   }
   const record=params.has('film')
-  function select(flight){
-    if(flight){
-      if(!pilot)pilot=createPilot({model,scene,r,canvas,pipeline,software,select,record})
-      if(pilot.running)return
-      auto(false);transition=null;clearTimeout(fullTimer)
-      controls.enabled=false;enabledGarage(false)
-      gallerySettings={...settings}
-      pilot.switchOn(true)
-    }else{
-      if(pilot?.running){
-        pilot.switchOn(false)
-        Object.assign(settings,gallerySettings)
-        document.body.classList.toggle('light',settings.light)
-      }
-      enabledGarage(true)
-      controls.enabled=true;focus('main',true);render();dirty=false
-    }
-    document.activeElement?.blur()
+  const stages={
+    pilot:()=>pilot??=createPilot({view,scene,r,canvas,pipeline,software,select,record}),
+    arena:()=>arena??=createArena({scene,r,canvas,pipeline,software,select,mechs})
   }
-  function enabledGarage(enabled){
-    document.body.classList.toggle('garageMode',enabled)
+  // 'pilot', 'arena', or false for the inspector.
+  function select(name){
+    const next=name?stages[name]():null
+    if(next&&next===stage)return
+    if(stage){
+      stage.switchOn(false)
+      Object.assign(settings,gallerySettings)
+      document.body.classList.toggle('light',settings.light)
+    }else gallerySettings={...settings}
+    stage=next
+    const fight=name==='arena'
+    view.root.visible=!fight
+    document.querySelector('h1 span').textContent=fight?'Arena':mech.name
+    document.body.classList.toggle('garageMode',!stage)
+    document.body.classList.toggle('inArena',fight)
+    controls.enabled=!stage
+    if(stage){
+      auto(false);transition=null;clearTimeout(fullTimer)
+      stage.switchOn(true)
+    }else{focus('main',true);render();dirty=false}
+    document.activeElement?.blur()
   }
   let resume=false
   function help(){
-    resume=pilot?.running&&!pilot.paused
-    if(resume)pilot.suspend(true)
+    resume=stage&&!stage.paused
+    if(resume)stage.suspend(true)
     $('manual').showModal()
   }
-  $('manual').addEventListener('close',()=>{if(resume)pilot.suspend(false);waitFocus()})
+  $('manual').addEventListener('close',()=>{if(resume)stage.suspend(false);waitFocus()})
   function waitFocus(){document.activeElement?.blur()}
   $('help').onclick=help
   $('closeHelp').onclick=()=>$('manual').close()
-  $('pilot').onclick=()=>select(true)
+  $('pilot').onclick=()=>select('pilot')
+  $('garage').onclick=()=>select(false)
+  for(const b of document.querySelectorAll('[data-arena]')){b.hidden=!createArena;b.onclick=()=>select('arena')}
+  $('hangar').hidden=mechs.length<2
+  $('mech').append(...mechs.map(m=>new Option(m.name,m.id,false,m===mech)))
+  $('mech').onchange=e=>{location.href='?mech='+e.target.value+'#gallery'}
+  // The browser can bring this page back with the menu still on the mech that was picked next.
+  addEventListener('pageshow',()=>{$('mech').value=mech.id})
   controls.addEventListener('start',()=>{dragging=true;auto(false);transition=null;active=null;clearShot()})
   controls.addEventListener('end',()=>{clearTimeout(fullTimer);fullTimer=setTimeout(()=>{dragging=false;queue()},130)})
   controls.addEventListener('change',()=>{if(!viewLocked)queue()})
@@ -170,23 +182,23 @@ async function boot(){
     auto(false);transition=null
     render()
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
-    const a=document.createElement('a');a.download='Kestrel-07.png';a.href=URL.createObjectURL(blob);a.click()
+    const a=document.createElement('a');a.download=file+'.png';a.href=URL.createObjectURL(blob);a.click()
     setTimeout(()=>URL.revokeObjectURL(a.href),10000)
   }
   addEventListener('keydown',e=>{
     if($('manual').open)return
     if(e.key==='?'&&!document.body.classList.contains('clean')){help();return}
-    if(pilot?.running)return
-    if(e.key.toLowerCase()==='g'){e.stopImmediatePropagation();select(true);return}
+    if(stage)return
+    if(e.key.toLowerCase()==='g'){e.stopImmediatePropagation();select('pilot');return}
     if(e.target.tagName==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return
     if(e.key.toLowerCase()==='h')$('hide').click()
     if(e.key.toLowerCase()==='r')focus('main')
     if(e.key==='Escape')document.body.classList.remove('clean')
     if(+e.key>=1&&+e.key<=buttons.length)buttons[+e.key-1].click()
   })
-  canvas.addEventListener('dblclick',()=>{if(!pilot?.running)focus('main')})
-  addEventListener('resize',()=>{if(pilot?.running){pilot.resize();return}if(active)focus(active,true);else queue()})
-  select(record||location.hash!=='#gallery')
+  canvas.addEventListener('dblclick',()=>{if(!stage)focus('main')})
+  addEventListener('resize',()=>{if(stage){stage.resize();return}if(active)focus(active,true);else queue()})
+  select(location.hash==='#arena'&&createArena?'arena':(record||location.hash!=='#gallery')&&'pilot')
   if(record)document.body.classList.add('test','clean')
   if(params.has('verify'))window.pilotState=()=>pilot?.state()
   document.body.classList.add('ready')
@@ -194,5 +206,6 @@ async function boot(){
 boot().catch(e=>{
   console.error(e.stack)
   const message=document.querySelector('#loading')
-  if(message)message.textContent='Unable to load the model. Open this page in a browser with WebGL 2 enabled.'
+  if(message)message.textContent='Unable to load the model. '+(/webgl/i.test(e.message)?'Open this page in a browser with WebGL 2 enabled.':e.message)
+  document.body.dataset.error=e.message
 })

@@ -1,57 +1,87 @@
-import { Drive, TIMESTEP, DEMO, sequence } from '../src/drive.js'
-import { readFileSync,writeFileSync } from 'node:fs'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-
 import assert from 'node:assert/strict'
-const {scene}=await new GLTFLoader().parseAsync(new Uint8Array(readFileSync('Kestrel-07.glb')).buffer,'')
-const drive=new Drive(scene)
-const tests={
- demo:sequence,
- walk:t=>({forward:t<1.55?1:t<3?-1:0,steer:t>4&&t<6?1:0}),
- strafe:t=>({side:t<1.5?1:t<3?-1:0,steer:t>1&&t<4?-1:0}),
- burst:t=>({boost:t<1||t>2&&t<3,forward:t<1.1?1:t<3?-1:0,jump:t>1&&t<1.3}),
- orbit:t=>({forward:1,steer:1,side:1,jump:t>4&&t<4.2}),
- sprint:t=>({forward:1,boost:true}),
-}
-const results={}
-for(const [name,sample] of Object.entries(tests)){
- drive.reset()
- const min={},max={}
- let err=0,extent=0,alt=0,last=[],slip=0
- for(let j=0;j<=120*DEMO;j++){
-   if(j){drive.step(sample((j-1)/120));drive.pose()}
-   scene.updateMatrixWorld(true)
-   extent=Math.max(extent,drive.pos.length())
-   alt=Math.max(alt,drive.altitude)
-   for(const [i,l] of drive.legs.entries()){
-     err=Math.max(err,l.error)
-     const planted=drive.boost<.0001&&drive.altitude<.001&&l.sole.y<1e-7&&drive.fly<.0001
-     let cur=l.ankle.clone().applyQuaternion(scene.quaternion).add(drive.pos).setY(0)
-     if(planted&&last[i])slip=Math.max(slip,cur.distanceTo(last[i]))
-     last[i]=planted?cur:null
-   }
-   if(j%4!==0)continue
-   for(const part of scene.children[0].children){
-     const code=part.name.slice(0,2)
-     let ymin=100
-     if(!['06','14','15','10','09','05'].includes(code)) continue
-     for(const m of part.children){
-       const p=m.geometry.attributes.position.array,e=m.matrixWorld.elements
-       for(let i=0;i<p.length;i+=3)ymin=Math.min(ymin,e[1]*p[i]+e[5]*p[i+1]+e[9]*p[i+2]+e[13])
-     }
-     if(!(code in min)||min[code]>ymin)min[code]=+ymin.toFixed(5)
-     max[code]=Math.max(max[code]??-Infinity,+ymin.toFixed(3))
-   }
- }
- results[name]={steps:drive.steps,extent:+extent.toFixed(3),alt:+alt.toFixed(3),slip:+slip.toFixed(6),err:+err.toFixed(7),min,max,delta:drive.pos.toArray().map(x=>+x.toFixed(4)),rotation:+drive.yaw.toFixed(6)}
-}
-writeFileSync('checks/kinematics.json',JSON.stringify(results,null,2))
-for(const [test,o] of Object.entries(results))console.log(test,o.steps,o.extent,o.slip,o.err,o.min['06'],o.min['14'],o.min['15'],o.delta)
+import {writeFileSync, mkdirSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+import {Vector3, Quaternion} from 'three'
+import {ConvexHull} from 'three/addons/math/ConvexHull.js'
+import {Drive} from '../src/mech/drive.js'
+import {DEMO, sequence} from '../src/mech/demo.js'
+import {compile} from '../src/mech/build.js'
+import {loadMech, pick} from './mechs.mjs'
 
-for(const [name,o] of Object.entries(results)){
-  assert.ok(o.err<.001 && o.slip<.001,name+' linkage or stance')
-  assert.ok(Object.values(o.min).every(h=>h>=-.001),name+' ground contact')
-  assert.ok(o.extent<=79.001,name+' perimeter')
+export const drills={
+  demo:sequence,
+  walk:t=>({forward:t<1.55?1:t<3?-1:0,steer:t>4&&t<6?1:0}),
+  strafe:t=>({side:t<1.5?1:t<3?-1:0,steer:t>1&&t<4?-1:0}),
+  burst:t=>({boost:t<1||t>2&&t<3,forward:t<1.1?1:t<3?-1:0,jump:t>1&&t<1.3}),
+  orbit:t=>({forward:1,steer:1,side:1,jump:t>4&&t<4.2}),
+  sprint:()=>({forward:1,boost:true})
 }
-assert.ok(results.demo.alt>2.8&&results.demo.steps>=8)
-assert.ok(Math.hypot(...results.demo.delta)<.001)
+// The outermost points of every part. The lowest of them is the lowest point of the part in any pose.
+export function hulls(root){
+  return Object.fromEntries(root.children.map(part=>{
+    const points=new Map()
+    for(const {geometry:{attributes:{position:p}}} of part.children)for(let i=0;i<p.count;i++)points.set([p.getX(i),p.getY(i),p.getZ(i)].join(),new Vector3().fromBufferAttribute(p,i))
+    const corners=new Set()
+    for(const face of new ConvexHull().setFromPoints([...points.values()]).faces){
+      let e=face.edge
+      do{corners.add(e.head().point);e=e.next}while(e!==face.edge)
+    }
+    return [part.name,[...corners]]
+  }))
+}
+// Run every drill and record how deep each part goes, how far planted feet slide, how far the
+// leg solver misses, and the largest gap that opens between a joint and its parent.
+export function drill(mech,shell){
+  const drive=new Drive(mech),q=new Quaternion(),v=new Vector3(),results={}
+  for(const [name,input] of Object.entries(drills)){
+    drive.reset()
+    const low={},gaps={},last=[]
+    let err=0,extent=0,alt=0,slip=0
+    for(let j=0;j<=120*DEMO;j++){
+      if(j){drive.step(input((j-1)/120));drive.pose()}
+      extent=Math.max(extent,drive.pos.length());alt=Math.max(alt,drive.altitude)
+      drive.legs.forEach((l,i)=>{
+        err=Math.max(err,l.error)
+        const planted=drive.boost<.0001&&drive.altitude<.001&&l.sole.y<1e-7&&drive.fly<.0001
+        const now=l.ankle.clone().applyAxisAngle(v.set(0,1,0),drive.yaw).add(drive.pos).setY(0)
+        if(planted&&last[i])slip=Math.max(slip,now.distanceTo(last[i]))
+        last[i]=planted?now:null
+      })
+      if(j%4)continue
+      for(const {name,at,parent,move} of Object.values(mech.joints)){
+        const here=drive.joints[name].p
+        assert.ok(Number.isFinite(here.x+here.y+here.z+drive.joints[name].q.w),mech.id+': joint '+name+' has no position')
+        if(!parent||move.length)continue
+        const up=drive.joints[parent]
+        v.fromArray(at).sub(new Vector3(...mech.joints[parent].at)).applyQuaternion(up.q).add(up.p)
+        gaps[name]=Math.max(gaps[name]||0,v.distanceTo(here))
+      }
+      for(const part of Object.values(mech.parts)){
+        const joint=drive.joints[part.joint],rest=mech.joints[part.joint].at
+        const down=v.set(0,1,0).applyQuaternion(q.copy(joint.q).invert())
+        let y=Infinity
+        for(const p of shell[part.name])y=Math.min(y,p.x*down.x+p.y*down.y+p.z*down.z)
+        y+=joint.p.y-(rest[0]*down.x+rest[1]*down.y+rest[2]*down.z)
+        low[part.name]=Math.min(low[part.name]??Infinity,y)
+      }
+    }
+    results[name]={steps:drive.steps,extent,alt,slip,err,low,gaps,travel:drive.pos.toArray(),yaw:drive.yaw}
+  }
+  return results
+}
+
+if(import.meta.url===pathToFileURL(process.argv[1]).href){
+  const mech=await loadMech(pick().id),results=drill(mech,hulls(compile(mech,{audit:false}).root))
+  mkdirSync('checks',{recursive:true});writeFileSync('checks/kinematics.json',JSON.stringify(results,null,2))
+  for(const [name,o] of Object.entries(results)){
+    const deepest=Object.entries(o.low).sort((a,b)=>a[1]-b[1])[0]
+    console.log(name,{steps:o.steps,extent:+o.extent.toFixed(2),slip:+o.slip.toFixed(6),reach:+o.err.toFixed(6),lowest:deepest[0]+' '+deepest[1].toFixed(4),travel:o.travel.map(n=>+n.toFixed(3))})
+    assert.ok(o.err<.001&&o.slip<.001,name+' linkage or stance')
+    assert.ok(deepest[1]>=-.001,name+' ground contact')
+    assert.ok(o.extent<=79.001,name+' perimeter')
+  }
+  if(mech.id==='kestrel'){
+    assert.ok(results.demo.alt>2.8&&results.demo.steps>=8)
+    assert.ok(Math.hypot(...results.demo.travel)<.001,'the demo ends where it starts')
+  }
+}

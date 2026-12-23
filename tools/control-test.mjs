@@ -1,9 +1,7 @@
-import { chromium } from 'playwright'
-import { existsSync,writeFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { writeFileSync } from 'node:fs'
+import {launch, pageURL} from './browser.mjs'
 import assert from 'node:assert/strict'
-const exe=process.env.LOCALAPPDATA+'/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe'
-const browser=await chromium.launch({executablePath:existsSync(exe)?exe:undefined,args:['--enable-gpu','--use-angle=d3d11','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl']})
+const browser=await launch()
 try {
  const p=await browser.newPage({viewport:{width:1320,height:876},offline:true,hasTouch:true})
  const errors=[],log={}
@@ -14,7 +12,7 @@ try {
  const since=async n=>{const target=(await state()).tick+n;await p.waitForFunction(t=>window.pilotState().tick>=t,target,{timeout:12000})}
  const check=async name=>{let s=await state();log[name]=s;console.log(name,s.status,s.pos.map(v=>+v.toFixed(2)),s.tick);return s}
  const shot=name=>p.screenshot({path:'checks/control-'+name+'.png'})
- await p.goto(pathToFileURL(process.cwd()+'/'+(process.env.PILOT||'index.html')).href+'?verify')
+ await p.goto(pageURL('?verify',process.env.PILOT))
  await p.waitForSelector('body.ready.inFlight')
  assert.ok((await check('start')).running)
  await p.keyboard.down('w');await since(95)

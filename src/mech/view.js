@@ -1,0 +1,94 @@
+import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
+import {compile, compact} from './build.js'
+
+const UP=new Vector3(0,1,0)
+const built=new Map()
+const fight=mech=>{
+  if(!built.has(mech))built.set(mech,compact(mech))
+  return built.get(mech)
+}
+
+// The visible body of one mech. detail 'full' is the inspection model, 'fight' is the light one.
+// Add `root` to a scene, pass the view to pipeline.adopt(), and call apply(drive) after drive.pose().
+export class MechView{
+  constructor(mech,{detail='fight'}={}){
+    this.mech=mech
+    this.names=Object.keys(mech.parts)
+    this.root=new Group();this.root.name=mech.id
+    this.loose=new Set()
+    if(detail==='full'){
+      const {root,stats}=compile(mech,{audit:false})
+      this.model=root;this.root.add(root);this.stats=stats
+      this.nodes=this.names.map(n=>root.getObjectByName(n))
+      this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]
+      return
+    }
+    const {geometry,stats,centres}=fight(mech)
+    this.stats=stats;this.centres=centres
+    // One texel per part: how charred it is, and how brightly it flashes from a hit.
+    this.wear=new DataTexture(new Float32Array(this.names.length*4),this.names.length,1,RGBAFormat,FloatType)
+    this.wear.magFilter=this.wear.minFilter=NearestFilter;this.wear.needsUpdate=true
+    const material=new MeshStandardMaterial({name:'fight',vertexColors:true,metalness:1,roughness:1})
+    material.userData.wear=this.wear
+    this.materials=[material]
+    this.nodes=this.names.map(name=>{const b=new Bone();b.name=name;return b})
+    const mesh=this.model=new SkinnedMesh(geometry,material)
+    mesh.bind(new Skeleton(this.nodes,this.names.map(()=>new Matrix4())),new Matrix4())
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.boundingSphere=new Sphere(new Vector3(0,mech.height*.5,0),mech.height*1.3)
+    this.root.add(mesh,...this.nodes)
+  }
+  apply(drive,{world=true}={}){
+    this.names.forEach((name,i)=>{
+      if(this.loose.has(name))return
+      const {joint}=this.mech.parts[name],{p,q}=drive.joints[joint],node=this.nodes[i]
+      node.quaternion.copy(q)
+      node.position.fromArray(this.mech.joints[joint].at).applyQuaternion(q).negate().add(p)
+    })
+    this.root.quaternion.setFromAxisAngle(UP,drive.yaw)
+    if(world)this.root.position.copy(drive.pos)
+  }
+  node(part){
+    const i=this.names.indexOf(part)
+    if(i<0)throw Error(this.mech.id+' has no part '+part)
+    return this.nodes[i]
+  }
+  hide(part,hidden=true){
+    const node=this.node(part)
+    if(this.wear)node.scale.setScalar(hidden?0:1)
+    else node.visible=!hidden
+  }
+  // Break a part off. Its node moves to the parent of `root` and is yours to animate from then on.
+  // Its geometry is centred on `centre` in the node's own coordinates, not on the node's origin.
+  release(part){
+    const node=this.node(part)
+    this.root.updateWorldMatrix(true,true)
+    this.root.parent.attach(node);this.loose.add(part)
+    return {node,centre:this.centres?.[part].clone()}
+  }
+  // char darkens a part and puts out its lights, flash makes it glow. Both run from 0 to 1.
+  mark({char,flash},parts=this.names){
+    if(!this.wear)return
+    const {data}=this.wear.image
+    for(const part of parts){
+      const i=this.names.indexOf(part)*4
+      if(char!==undefined)data[i]=char
+      if(flash!==undefined)data[i+1]=flash
+    }
+    this.wear.needsUpdate=true
+  }
+  // Undo release, hide and mark, and return to the pose the geometry was modelled in.
+  restore(){
+    for(const part of this.loose)this.root.add(this.node(part))
+    this.loose.clear()
+    for(const n of this.nodes){n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true}
+    this.root.position.set(0,0,0);this.root.quaternion.identity()
+    this.mark({char:0,flash:0})
+  }
+  dispose(){
+    this.nodes.forEach(n=>n.removeFromParent());this.root.removeFromParent()
+    this.materials.forEach(m=>m.dispose());this.wear?.dispose()
+    if(this.wear)this.model.skeleton.dispose()
+    else this.model.traverse(o=>o.geometry?.dispose())
+  }
+}

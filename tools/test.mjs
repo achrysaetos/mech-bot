@@ -1,9 +1,11 @@
-import { chromium } from 'playwright'
-import { pathToFileURL } from 'node:url'
-import { existsSync,writeFileSync } from 'node:fs'
-const installed=process.env.LOCALAPPDATA+'/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe'
-const executablePath=existsSync(installed)?installed:undefined
-const browser=await chromium.launch({executablePath,args:['--enable-gpu','--use-angle=d3d11','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-webgl']})
+import { mkdirSync,writeFileSync } from 'node:fs'
+import { launch,open } from './browser.mjs'
+import { pick } from './mechs.mjs'
+
+// npm run render -- [--mech=id] [shot:mode ...]   Pictures of a mech under checks/. Build the page first.
+// PARAM='{"fight":true}' shows the fight version. PARAM='{"pose":{"cues":{"strike.blade":-1}}}' poses it.
+const {id,rest}=pick(),kestrel=id==='kestrel'
+const browser=await launch()
 const width=+(process.env.W||1100),height=+(process.env.H||1200)
 const page=await browser.newPage({viewport:{width,height}})
 page.on('pageerror',e=>console.error(e))
@@ -18,16 +20,25 @@ for(let i=0;i<=5;i++){
   const offset=i*.3*15.88/height,theta=32.2*Math.PI/180
   presets['pan'+i]={target:[-.663+Math.cos(theta)*offset,6.268,.32-Math.sin(theta)*offset]}
 }
+// The presets are framed on Kestrel. Other mechs use the page's own six shots, and the angles that need no framing.
+const own=['main','front','back','upper','head','legs']
+const frame=shot=>{
+  if(kestrel&&presets[shot])return presets[shot]
+  if(own.includes(shot))return {shot}
+  const {target,span,...angle}=presets[shot]||{}
+  if(!presets[shot]||target||span)throw Error('No shot '+shot+' for '+id+'. Use one of '+own.join(', ')+', left, side, alt, top, bottom')
+  return angle
+}
 try{
- await page.goto(pathToFileURL(process.cwd()+'/index.html').href+'?test&seed='+(process.env.SEED||7007))
- await page.waitForFunction(()=>typeof window.inspectModel==='function',null,{timeout:60000})
+ await open(page,'?test&mech='+id+'&seed='+(process.env.SEED||7007),'inspectModel')
  console.log(await page.evaluate(()=>{let g=document.querySelector('canvas').getContext('webgl2');return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}))
- for(let item of process.argv.slice(2).length?process.argv.slice(2):['main:final']){
+ mkdirSync(process.env.DIR||'checks',{recursive:true})
+ for(let item of rest.length?rest:['main:final']){
    const [shot,mode]=item.split(':')
-   const config={...presets[shot],mode:mode||'clay',...JSON.parse(process.env.PARAM||'{}')}
+   const config={...frame(shot),mode:mode||'clay',...JSON.parse(process.env.PARAM||'{}')}
    const t=Date.now()
    let details=await page.evaluate(q=>window.inspectModel(q),config)
-   const path=(process.env.DIR||'checks')+'/'+(process.env.FILE||item.replace(':','-'))+'.png'
+   const path=(process.env.DIR||'checks')+'/'+(process.env.FILE||(kestrel?'':id+'-')+item.replace(':','-'))+'.png'
    if(config.cutout){
      const uri=await page.evaluate(()=>document.querySelector('canvas').toDataURL())
      writeFileSync(path,Buffer.from(uri.split(',')[1],'base64'))

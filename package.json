@@ -4,9 +4,13 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs",
+    "page": "node tools/build.mjs --page",
+    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/battle-test.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs",
+    "test:battle": "node tools/battle-test.mjs",
+    "check": "node tools/check.mjs",
     "check:mesh": "node --max-old-space-size=5000 tools/audit.mjs && node --max-old-space-size=5000 tools/audit.mjs --merged",
     "render": "node tools/test.mjs",
+    "crowd": "node tools/crowd.mjs",
     "motion": "node tools/export-motion.mjs",
     "film": "node tools/encode.mjs"
   },

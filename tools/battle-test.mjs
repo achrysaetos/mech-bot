@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {defineMech} from '../src/mech/blueprint.js'
+import {Battle} from '../src/combat/battle.js'
+import {loadMech, mechIds} from './mechs.mjs'
+
+// A 4 x 6 x 4 m block with a gun on its nose. Every rule can be tried on it alone.
+const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',height:6,build(){},
+  joints:{base:{at:[0,0,0],move:{y:{lift:1}}},...o.joints},
+  parts:{hull:{joint:'base'},...o.parts},
+  mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,
+  zones:{core:{hp:1000,vital:true},...o.zones},
+  hit:[{zone:'core',part:'hull',box:[[0,3,0],[4,6,4]]},...o.hit||[]],
+  chassis:{radius:2,mass:1,walk:6,boost:18,full:4,strafe:1,boostStrafe:1,turn:1.4,grip:11,accel:9,boostAccel:8.4,hover:0,gravity:18,...o.chassis}})
+const shell={kind:'shell',slot:'primary',mount:'gun',damage:50,cooldown:1,speed:100,range:100}
+const beam={kind:'beam',slot:'primary',mount:'gun',damage:50,cooldown:1,range:100}
+const melee={kind:'melee',slot:'primary',mount:'gun',damage:50,cooldown:1,windup:.3,active:.1,reach:6}
+const target=block({id:'target'}),TRIGGER={primary:true}
+function fight(a,b=target,{ticks=240,far=20,yaw=Math.PI,input=TRIGGER,reply={},arena,seed=1,toughness=1,each}={}){
+  const battle=new Battle({seed,arena,toughness,fighters:[{mech:a},{mech:b,at:[0,far],yaw}]}),events=[]
+  for(let i=0;i<ticks;i++){
+    const inputs=[input,reply].map((f,n)=>typeof f==='function'?f(battle,i,n):f)
+    for(const e of battle.step(inputs))events.push({...e,tick:i})
+    each?.(battle,i)
+  }
+  return {battle,events,of:(type,who)=>events.filter(e=>e.type===type&&(who===undefined||e.who===who))}
+}
+const wall=[{at:[0,10],size:[12,12,1]}]
+const tests={
+  'the same seed and inputs give the same fight'(){
+    const run=seed=>{const {battle,events}=fight(kestrel,kestrel,{seed,far:40,ticks:900,input:pilot,reply:pilot});return JSON.stringify([events,battle.snapshot()])}
+    assert.equal(run(5),run(5));assert.notEqual(run(5),run(6))
+  },
+  'the order of the fighters decides nothing'(){
+    for(const w of [beam,{...melee,reach:9}]){
+      const mech=block({weapons:{w}}),{battle,of}=fight(mech,mech,{far:8,ticks:5000,reply:TRIGGER})
+      assert.ok(battle.ended);assert.equal(of('end')[0].team,null)
+    }
+  },
+  'armour depends on the side that is struck'(){
+    const mech=block({zones:{core:{hp:1000,vital:true,armor:{front:.5,side:1,rear:2}}}})
+    for(const [yaw,side,damage] of [[Math.PI,'front',25],[Math.PI/2,'side',50],[0,'rear',100]]){
+      const [hit]=fight(block({weapons:{shell}}),mech,{yaw}).of('hit')
+      assert.equal(hit.side,side);assert.equal(hit.damage,damage)
+    }
+  },
+  'scenery stops shells, beams and blades'(){
+    const long={gun:{part:'hull',at:[0,3,9]}}
+    for(const [w,mounts,far] of [[shell],[beam],[shell,long],[beam,long],[melee,long,14]]){
+      const mech=block({weapons:{w},mounts})
+      assert.ok(fight(mech,target,{far}).of('hit').length);assert.equal(fight(mech,target,{far,arena:{solids:wall.map(s=>({...s,at:[0,5]}))}}).of('hit').length,0)
+    }
+  },
+  'falling shots reach the point they are aimed at'(){
+    for(const [far,lob] of [[30],[60],[90],[60,true]]){
+      const mech=block({weapons:{w:{...shell,speed:50,drop:18,range:400,lob}},joints:{gun:{at:[0,3,0],parent:'base',aim:{mount:'gun',pitch:[-1.5,.3]}}},parts:{gun:{joint:'gun'}},mounts:{gun:{part:'gun',at:[0,0,2.1]}}})
+      const {of}=fight(mech,target,{far,ticks:1200,input:b=>({primary:b.time>1.5,aim:b.fighters[1].centre.toArray()})})
+      assert.ok(of('hit').length&&!of('fade').length&&of('impact').every(e=>e.struck===1),'at '+far+' m')
+    }
+  },
+  'every shot ends once, with an impact, a fade or a catch'(){
+    const {of}=fight(kestrel,kestrel,{far:40,ticks:1800,input:pilot,reply:pilot,toughness:9})
+    const ends=[...of('impact'),...of('fade')].filter(e=>e.shot).map(e=>e.shot),shots=of('fire').filter(e=>e.shot&&e.tick<1300).map(e=>e.shot)
+    assert.ok(shots.length>20);assert.equal(new Set(ends).size,ends.length);for(const s of shots)assert.ok(ends.includes(s))
+  },
+  'timers last exactly as long as they say'(){
+    const {of}=fight(block({weapons:{w:{...shell,burst:3,gap:.1,cooldown:.5}}}),target,{ticks:130})
+    assert.deepEqual(of('fire').map(e=>e.tick),[0,12,24,84,96,108])
+  },
+  'a mine deals its damage on the ground only and spares its owner'(){
+    const mech=block({weapons:{w:{kind:'mine',slot:'primary',mount:'gun',damage:80,cooldown:9,trigger:3,life:5}}})
+    const walk=fight(mech,target,{far:3.9,ticks:300}),fly=fight(mech,target,{far:3.9,ticks:700,each:b=>{b.fighters[1].drive.altitude=9}})
+    assert.deepEqual(walk.of('hit').map(e=>[e.who,e.damage]),[[1,80]]);assert.equal(walk.of('hit')[0].field,walk.of('field')[0].field)
+    assert.equal(fly.of('hit').length,0);assert.equal(fly.of('fade').length,1)
+  },
+  'a ram hurts by closing speed, and only on impact'(){
+    const mech=block({weapons:{w:{kind:'ram',damage:10,cooldown:.5,min:4}}}),charge={forward:1,boost:true}
+    const {of}=fight(mech,target,{ticks:600,input:charge})
+    assert.equal(of('hit').length,1);assert.ok(Math.abs(of('hit')[0].damage-140)<8)
+    assert.ok(fight(mech,kestrel,{ticks:300,input:charge}).of('hit').length,'between the legs of a biped')
+  },
+  'a thrown shield is gone until it comes back'(){
+    const mech=block({parts:{disc:{joint:'base'}},mounts:{gun:{part:'disc',at:[0,3,2.4]}},zones:{disc:{hp:100,sheds:true,parts:['disc'],weapons:['w']}},hit:[{zone:'disc',part:'disc',box:[[0,3,2.3],[4,4,.4]]}],
+      weapons:{w:{...shell,speed:40,throws:'disc'}}})
+    const away=[],{of}=fight(mech,target,{ticks:300,each:b=>away.push(b.fighters[0].volumes.length)})
+    const [thrown]=of('fire'),[caught]=of('catch')
+    assert.equal(caught.shot,thrown.shot);assert.equal(away[thrown.tick+1],1);assert.equal(away[caught.tick+1],2);assert.equal(of('hit').length,of('fire').length)
+  },
+  'a two-handed weapon strikes with both hands'(){
+    const mech=block({weapons:{w:{...melee,mount:['l','r']}},mounts:{l:{part:'hull',at:[4,3,2]},r:{part:'hull',at:[-4,3,2]}}}),slim=block({id:'slim',hit:[],chassis:{radius:.5}})
+    for(const x of [4,-4]){
+      const battle=new Battle({fighters:[{mech},{mech:slim,at:[x,6],yaw:Math.PI}]}),hits=[]
+      for(let i=0;i<60;i++)hits.push(...battle.step([TRIGGER]).filter(e=>e.type==='hit'))
+      assert.equal(hits.length,1,'at x '+x)
+    }
+  },
+  'a slam lands where the mech does'(){
+    const mech=block({weapons:{w:{kind:'slam',slot:'primary',damage:60,cooldown:2,windup:.3,leap:9,splash:9}}})
+    const {of}=fight(mech,target,{far:18,ticks:200,input:{...TRIGGER,forward:1,boost:true}}),[blow]=of('impact',0)
+    assert.equal(blow.tick,of('land',0)[0].tick);assert.ok(blow.at[2]>6);assert.equal(of('hit').length,1)
+  },
+  'the best placed of several mounts can fire'(){
+    const mech=block({mounts:{gun:{part:'hull',at:[0,3,2.1]},back:{part:'hull',at:[0,3,-2.1],dir:[0,0,-1]}},weapons:{w:{...shell,mount:['back','gun'],pick:'aimed'}}})
+    const {of}=fight(mech,target,{input:{...TRIGGER,aim:[0,3,20]}})
+    assert.ok(of('fire').length&&of('fire').every(e=>e.mount==='gun'))
+  },
+  'shells can leave mines and pools'(){
+    const leaves=[{mine:true,trigger:2,life:3,damage:20},{radius:3,time:2,dps:40,slow:.5}]
+    const [mines,pools]=leaves.map(leaves=>fight(block({weapons:{w:{...shell,cooldown:9,leaves}}}),target,{ticks:400}))
+    assert.deepEqual(mines.of('hit').map(e=>e.damage),[50,20])
+    assert.equal(pools.of('hit').slice(1).reduce((sum,e)=>sum+e.damage,0),80);assert.ok(pools.of('hinder').length)
+    const some=fight(block({weapons:{w:{...shell,cooldown:.1,leaves:{...leaves[1],chance:.3}}}}),target,{ticks:1200,toughness:99})
+    assert.ok(some.of('field').length>.15*some.of('fire').length&&some.of('field').length<.45*some.of('fire').length)
+  },
+  'a gun with a wind-up shows it and then fires'(){
+    const mech=block({weapons:{w:{...beam,windup:.5,recover:.25}}}),raised=[]
+    const {of}=fight(mech,target,{ticks:110,each:b=>raised.push(b.fighters[0].drive.cues['raise.w'])})
+    const [charge]=of('charge'),[shot]=of('fire')
+    assert.equal(shot.tick-charge.tick,60);assert.ok(Math.abs(raised[charge.tick+30]-.5)<.02&&raised[shot.tick]===1&&raised[shot.tick+31]===0)
+    const stunned=fight(mech,block({weapons:{w:{...beam,stun:3,damage:1,cooldown:60}}}),{ticks:200,reply:(b,i)=>({primary:i===30})})
+    assert.equal(stunned.of('charge',0).length,1);assert.equal(stunned.of('fire',0).length,0)
+  },
+  'barrels spin up, turn round their own axis and run down'(){
+    const mech=block({weapons:{w:{...shell,damage:1,burst:20,gap:.05,windup:.3,cooldown:9}},joints:{drum:{parent:'base',at:[0,3,0],spin:{axis:[0,3,4],by:{'spun.w':30}}}},parts:{drum:{joint:'drum'}}}),spun=[]
+    fight(mech,target,{ticks:900,each:b=>{const {drive}=b.fighters[0];spun.push(drive.cues['spun.w']||0);assert.ok(drive.heading('drum',[0,.6,.8]).distanceTo({x:0,y:.6,z:.8})<1e-6)}})
+    const pace=i=>(spun[i+1]-spun[i])*120
+    assert.ok(pace(2)<.3&&pace(100)>.95&&pace(400)<.1&&pace(898)===0)
+  },
+  'barrels run down when their mech falls during the wind-up'(){
+    const spun=[],{of}=fight(block({weapons:{w:{...shell,windup:.5}}}),block({weapons:{w:{...beam,damage:9999}}}),{ticks:900,reply:(b,i)=>({primary:i===30}),each:b=>spun.push(b.fighters[0].drive.cues['spun.w']||0)})
+    assert.equal(of('down',0).length,1);assert.ok(spun[60]>0);assert.equal(spun[899],spun[800])
+  },
+  'a stun lowers a raised arm, and an interrupted attack still has to cool down'(){
+    const zap=at=>(b,i)=>({primary:i===at}),stun=block({weapons:{w:{...beam,stun:.05,damage:1,cooldown:60}}})
+    const slow=block({weapons:{w:{...melee,windup:.5,recover:.5,cooldown:3}}}),cues=[]
+    fight(slow,stun,{far:9,ticks:200,input:(b,i)=>({primary:i<5}),reply:zap(50),each:b=>cues.push(b.fighters[0].drive.cues['strike.w'])})
+    assert.ok(cues[48]<-.7&&Math.abs(cues[199])<.01)
+    const swings=fight(slow,stun,{far:9,ticks:600,reply:zap(90)}).of('swing')
+    assert.ok(swings[1].tick-swings[0].tick>=360)
+  },
+  'a stunned mech stops a burst and cannot act'(){
+    const {of}=fight(block({weapons:{w:{...beam,cooldown:60,stun:1,damage:1}}}),block({weapons:{w:{...shell,burst:50,gap:.05}}}),{reply:TRIGGER,ticks:110,input:(b,i)=>({primary:i>=30})})
+    assert.ok(of('fire',1).length&&of('fire',1).every(e=>e.tick<=30))
+  },
+  'a lost zone takes its weapon, its speed and, when it sheds, its hit volume'(){
+    const arm=sheds=>block({parts:{arm:{joint:'base'}},mounts:{gun:{part:'arm',at:[0,3,2.6]}},zones:{arm:{hp:60,sheds,parts:['arm'],weapons:['w'],lost:{speed:.5}}},hit:[{zone:'arm',part:'arm',box:[[0,3,2.3],[4,6,.5]]}],weapons:{w:shell}})
+    for(const sheds of [true,false]){
+      const {battle,of}=fight(block({weapons:{w:beam}}),arm(sheds),{ticks:600,reply:TRIGGER,input:(b,i)=>({primary:i>70})}),after=of('hit',1).slice(2)
+      assert.equal(of('zone')[0].sheds,sheds);assert.ok(of('fire',1).at(-1).tick<=of('zone')[0].tick)
+      assert.equal(battle.fighters[1].volumes.length,sheds?1:2);assert.equal(battle.fighters[1].drive.limp.speed,.5)
+      assert.ok(after.every(e=>e.zone==='core'&&e.struck===(sheds?'core':'arm')&&e.damage===(sheds?50:25)))
+    }
+  },
+  'a shove moves a mech by its metres and leaves its legs whole'(){
+    const mech=block({weapons:{w:{...beam,cooldown:60,damage:1,shove:4}}})
+    let reach=0
+    const {battle}=fight(mech,kestrel,{far:20,input:{...TRIGGER,aim:[0,7,20]},each:b=>{reach=Math.max(reach,...b.fighters[1].drive.legs.map(l=>l.error))}})
+    assert.ok(Math.abs(battle.fighters[1].drive.pos.z-24)<.3);assert.ok(reach<.001)
+  },
+  'a fast blade does not skip a thin target'(){
+    const pole=defineMech({...block({id:'pole'}),id:'pole',name:'Pole',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'}},mounts:{},weapons:{},jets:[],signals:{},zones:{core:{hp:9,vital:true}},hit:[{zone:'core',part:'hull',capsule:[[0,0,0],[0,6,0]],r:.15}],chassis:{...target.chassis,radius:.3}})
+    for(let k=0;k<20;k++){
+      const mech=block({joints:{arm:{at:[0,3,0],parent:'base',turn:{y:{'strike.w':1.5}}}},parts:{arm:{joint:'arm'}},mounts:{gun:{part:'arm',at:[0,0,2]}},weapons:{w:{...melee,reach:7}}})
+      const battle=new Battle({fighters:[{mech},{mech:pole,at:[Math.sin(k*.09-.9)*7,Math.cos(k*.09-.9)*7]}]}),events=[]
+      for(let i=0;i<60;i++)events.push(...battle.step([TRIGGER]))
+      assert.ok(events.some(e=>e.type==='hit'),'pole '+k)
+    }
+  },
+  'a mech that lands on crates slides off them'(){
+    for(const solids of [[{at:[0,9],size:[12,2,6]},{at:[0,15],size:[12,2,6]}],[{at:[0,11],size:[12,2,2]},{at:[0,13],size:[12,2,2]}],[{at:[0,12],size:[12,2,6]},{at:[0,20],size:[20,12,8]}]]){
+      const jumper=block({id:'jumper',chassis:{jump:{speed:10.5,windup:.1}}}),battle=new Battle({arena:{solids},fighters:[{mech:jumper,at:[0,-2]}]}),{drive}=battle.fighters[0]
+      let last=drive.pos.clone(),pace=0
+      for(let i=0;i<360;i++){
+        battle.step([{forward:+(i<90),boost:i<90,jump:i>20&&i<30}])
+        pace=Math.max(pace,drive.pos.distanceTo(last));last=drive.pos.clone()
+      }
+      assert.ok(pace<.6);assert.ok(solids.every(({at:[x,z],size:[w,,d]})=>Math.hypot(Math.max(0,Math.abs(drive.pos.x-x)-w/2),Math.max(0,Math.abs(drive.pos.z-z)-d/2))>1.98),drive.pos.toArray().join())
+    }
+  },
+  'nobody is pushed into a wall or out of the arena'(){
+    const heavy=block({id:'heavy',chassis:{mass:8}}),solids=[{at:[0,20],size:[30,9,2]},{at:[20,0],r:3,height:9}]
+    const battle=new Battle({arena:{radius:40,solids},fighters:[{mech:target,at:[0,14]},{mech:heavy,at:[0,8]},{mech:heavy,at:[14,0],yaw:Math.PI/2},{mech:heavy,at:[20,0]},{mech:heavy,at:[-34,0],yaw:-Math.PI/2}]})
+    for(let i=0;i<600;i++){
+      battle.step(battle.fighters.map(()=>({forward:1,boost:true})))
+      for(const {drive:{pos}} of battle.fighters){
+        assert.ok(pos.length()<38.001)
+        assert.ok(Math.abs(pos.x)>16.99||Math.abs(pos.z-20)>2.99,'inside the wall')
+        if(i>60)assert.ok(Math.hypot(pos.x-20,pos.z)>4.99,'inside the pillar')
+      }
+    }
+  },
+  'pilots cannot ask for more than the mech can do, or break it'(){
+    const {battle}=fight(kestrel,target,{ticks:240,input:(b,i)=>({steer:9,aim:i===50?[NaN,0,0]:[0,5,20]})})
+    assert.ok(battle.fighters[0].drive.angular<=kestrel.chassis.turn+1e-9);assert.ok(Number.isFinite(battle.fighters[0].drive.muzzle('pike').at.x))
+  },
+  'events carry the fields that the documentation lists'(){
+    const text=readFileSync('src/combat/README.md','utf8'),table=text.slice(text.indexOf('## Events'),text.indexOf('## State')),listed={}
+    for(const [,names,fields] of table.matchAll(/^\| (`.*?) \| (.*?) \|$/gm))for(const [,n] of names.matchAll(/`(\w+)`/g))listed[n]=[...fields.split(':')[0].matchAll(/`([^`]+)`/g)].flatMap(m=>m[1].split(/,\s*/))
+    const mechs=roster.length>1?roster:[kestrel,kestrel],seen=new Set()
+    for(const mech of mechs)for(const e of fight(mech,kestrel,{far:20,ticks:1500,input:pilot,reply:pilot}).events){
+      seen.add(e.type);assert.ok(listed[e.type],'undocumented event '+e.type)
+      for(const key of Object.keys(e))assert.ok(['type','time','tick','shot','field',...listed[e.type]].includes(key),e.type+' has undocumented field '+key)
+    }
+    assert.ok(seen.size>9)
+  }
+}
+const kestrel=await loadMech('kestrel'),roster=await Promise.all(mechIds().map(loadMech))
+function pilot(b,i,n){
+  const me=b.fighters[n],foe=b.fighters[1-n],to=foe.drive.pos.clone().sub(me.drive.pos)
+  const turn=Math.atan2(to.x,to.z)-me.drive.yaw
+  return {steer:Math.atan2(Math.sin(turn),Math.cos(turn))*3,forward:to.length()>25?1:0,side:Math.sin(i/90+n),boost:i%400<60,jump:i%500===300,aim:foe.centre.toArray(),target:foe.id,primary:true,secondary:i%240>120,special:true}
+}
+let failed=0
+for(const [name,run] of Object.entries(tests)){
+  try{run();console.log('ok   '+name)}
+  catch(e){failed++;console.log('FAIL '+name+'\n'+(e.stack||e).split('\n').slice(0,14).join('\n'))}
+}
+process.exitCode=failed?1:0

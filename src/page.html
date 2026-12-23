@@ -28,15 +28,16 @@
 <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
 <symbol id="i-dropdown" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
 <symbol id="i-turn" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 15 5M4 4v6h6"/><path d="m17 17-2 2"/></symbol>
+<symbol id="i-arena" viewBox="0 0 24 24"><path d="m3 4 6 8-6 8M21 4l-6 8 6 8M12 8v8"/></symbol>
 <symbol id="i-move" viewBox="0 0 24 24"><path d="m6 12 6-6 6 6M12 6v13"/></symbol>
 <symbol id="i-boost" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8-12 6 6-6 6"/></symbol>
 <symbol id="i-jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7M12 4v12M6 20h12"/></symbol>
 </defs></svg>
 <canvas aria-label="Kestrel 07. Drag to orbit, scroll to zoom. Press the question mark key for controls."></canvas>
-<div id="loading" role="status"><svg class="mark" viewBox="0 0 54 42" aria-hidden="true"><path d="M1 5h48L38 14H16l13 11-7 6z"/><path d="M21 17h15l-7 6z"/><path fill="var(--red)" d="M24 33 47 15l-8 16-12 6z"/></svg><div>Loading Kestrel 07</div><i></i></div>
+<div id="loading" role="status"><svg class="mark" viewBox="0 0 54 42" aria-hidden="true"><path d="M1 5h48L38 14H16l13 11-7 6z"/><path d="M21 17h15l-7 6z"/><path fill="var(--red)" d="M24 33 47 15l-8 16-12 6z"/></svg><div data-name="Loading *">Loading Kestrel 07</div><i></i></div>
 <div class="shade"></div>
 <header>
- <h1><svg class="mark" viewBox="0 0 54 42" aria-hidden="true"><path d="M1 5h48L38 14H16l13 11-7 6z"/><path d="M21 17h15l-7 6z"/><path fill="var(--red)" d="M24 33 47 15l-8 16-12 6z"/></svg><span>Kestrel 07</span></h1>
+ <h1><svg class="mark" viewBox="0 0 54 42" aria-hidden="true"><path d="M1 5h48L38 14H16l13 11-7 6z"/><path d="M21 17h15l-7 6z"/><path fill="var(--red)" d="M24 33 47 15l-8 16-12 6z"/></svg><span data-name="*">Kestrel 07</span></h1>
  <div class="rack">
   <div class="flight">
    <button id="demoplay" title="Play demo" aria-pressed="false" aria-label="Play demo"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-play"/></svg><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-stop"/></svg><span>Demo</span></button>
@@ -52,8 +53,9 @@
   </div>
   <button id="help" type="button" title="Show controls (?)" aria-label="Show controls (?)" ><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-help"/></svg></button>
   <i class="sep"></i>
-  <div class="flight"><button id="garage" type="button" title="Inspect model (G)" aria-label="Inspect model (G)" class="switch"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-cube"/></svg><span>Inspect</span></button></div>
+  <div class="flight arena"><button id="garage" type="button" title="Inspect model (G)" aria-label="Inspect model (G)" class="switch"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-cube"/></svg><span>Inspect</span></button></div>
   <div class="gui"><button id="pilot" type="button" title="Pilot mech (G)" aria-label="Pilot mech (G)" class="switch"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-pilot"/></svg><span>Pilot</span></button></div>
+  <div class="flight gui"><button data-arena hidden type="button" title="Open the arena" aria-label="Open the arena" class="switch"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arena"/></svg><span>Arena</span></button></div>
  </div>
 </header>
 <aside class="flight" id="readout" aria-label="Telemetry">
@@ -82,8 +84,9 @@
   <button id="rotate" type="button" title="Auto orbit" aria-label="Auto orbit" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-rotate"/></svg></button>
   <button id="reset" type="button" title="Reset camera (R)" aria-label="Reset camera (R)" ><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-reset"/></svg></button>
   <i class="sep"></i>
+  <label class="mode" id="hangar"><span data-name="*">Kestrel 07</span><select id="mech" aria-label="Mech"></select><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-dropdown"/></svg></label>
   <label class="mode"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-layers"/></svg><span id="finish">Paint</span><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-dropdown"/></svg>
-    <select id="mode" aria-label="Surface view"><option value="final">Paint</option><option value="clay">Clay</option><option value="wire">Wireframe</option><option value="normal">Normals</option><option value="ao">Occlusion</option></select>
+    <select id="mode" autocomplete="off" aria-label="Surface view"><option value="final">Paint</option><option value="clay">Clay</option><option value="wire">Wireframe</option><option value="normal">Normals</option><option value="ao">Occlusion</option></select>
   </label>
  </section>
  <nav aria-label="Camera presets"><button data-view="main">Full</button><button data-view="front">Front</button><button data-view="back">Rear</button><button data-view="upper">Torso</button><button data-view="head">Head</button><button data-view="legs">Legs</button></nav>
@@ -105,11 +108,11 @@
   <div><dt>Inspect</dt><dd><kbd>G</kbd></dd></div>
   </dl>
  </section>
+ <section class="arena" id="arenaHelp"></section>
  <section class="gui">
   <dl><div><dt>Orbit</dt><dd>Drag</dd></div><div><dt>Pan</dt><dd>Right drag</dd></div><div><dt>Camera presets</dt><dd><kbd>1</kbd> to <kbd>6</kbd></dd></div><div><dt>Reset</dt><dd><kbd>R</kbd></dd></div><div><dt>Pilot</dt><dd><kbd>G</kbd></dd></div></dl>
  </section>
  <p>Drag to orbit. Scroll or pinch to zoom. Press <kbd>H</kbd> to hide or show the controls.</p>
 </dialog>
-<script type="application/octet-stream" id="mesh"><!--DATA--></script>
 <script><!--CODE--></script>
 </body></html>
