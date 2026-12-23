@@ -125,11 +125,12 @@ export class Battle{
       if(!w.clock){w.phase='firing';w.left=spec.burst}
     }else if(!swings&&cues[raise])cues[raise]=Math.max(0,cues[raise]-dt/spec.recover)
     if(w.phase==='firing'&&!w.clock){
+      const sent=spec.burst-w.left,next=spec.row&&sent&&sent%spec.row===0
+      // A salvo in rows goes on if the trigger is still held when the next row is due. A short one is cheaper and is loaded sooner.
+      if(next&&!f.input[spec.slot]){w.phase='ready';w.left=0;w.clock=spec.cooldown*sent/spec.burst-spec.gap;return}
+      if(next)this.warm(f,spec.heat*this.part(spec)*f.given('heat'))
       this.fire(f,w);w.left--
-      const sent=spec.burst-w.left
-      // A salvo in rows goes on for as long as the trigger is held. A short one is cheaper and is loaded sooner.
-      if(spec.row&&w.left&&sent%spec.row===0){if(f.input[spec.slot])this.warm(f,spec.heat*this.part(spec)*f.given('heat'));else w.left=0}
-      w.clock=w.left?spec.gap:spec.cooldown*(spec.row?sent/spec.burst:1)
+      w.clock=w.left?spec.gap:spec.cooldown
       if(!w.left)w.phase=spec.returns?'away':'ready'
     }
     if(!swings)return
