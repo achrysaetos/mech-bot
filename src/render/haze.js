@@ -9,8 +9,8 @@ out vec4 o;
 float thick(float y){return hazeShape.x*exp(-max(y,0.)/hazeShape.y)+hazeShape.z;}
 void main(){
   vec3 ray=vec3((st*2.-1.)*lens,-1.);
-  float long=length(ray),far=solidDepth(st)*long,end=min(far,340.),past=0.,left=1.;
-  ray=eyeTurn*(ray/long);
+  float slant=length(ray),far=solidDepth(st)*slant,end=min(far,340.),past=0.,left=1.;
+  ray=eyeTurn*(ray/slant);
   vec3 sum=vec3(0.),d;
   float jump=dither(gl_FragCoord.xy+turnBy),face=forward(dot(ray,keyDir))*.6;
   for(int i=0;i<steps;i++){
