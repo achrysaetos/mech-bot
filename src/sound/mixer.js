@@ -1,7 +1,7 @@
 // Puts sounds in the air: where they are, how far, through which walls, in which room, and how loud all of it is together.
 // Works on a live AudioContext and on an OfflineAudioContext. It knows nothing about mechs.
 // `stock` holds the sounds that have been baked so far, see bank.js.
-import {RATE, db} from './dsp.js'
+import {db} from './dsp.js'
 
 const {min,max,exp,abs,hypot,tanh,log10}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const NEAR=24                   // metres at which a sound has the level in its recipe

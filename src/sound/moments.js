@@ -42,6 +42,7 @@ export const MOMENTS={
     if(this.own(who))this.tell('pit.overheat',{when})
   },
   cooled({who},{when}){
+    this.say(this.actors[who].id+'.cool',this.chest(this.actors[who].f),{when:when+.4})
     this.say('aid.shut',this.chest(this.actors[who].f),{when})
     if(this.own(who))this.tell('pit.cooled',{when})
   },
@@ -63,10 +64,14 @@ export const MOMENTS={
   hit({who,by,weapon,struck,zone,damage,at,field},{when,spec}){
     const e=this.actors[who],own=this.own(who),heat=field!==undefined||spec?.kind==='beam'
     const [name,middle]=/shield/.test(struck||'')&&damage>8?['shield',40]:damage<7?['ping',3.5]:damage<21?['hit',13]:damage<56?['clang',34]:['crush',90]
-    const gain=clamp(3*log2(damage/middle),-6,4),rate=between(.95,1.05)*(40/e.tons)**.15
-    if(by===who||field!==undefined)this.say('hit.sear',at,{when,gain:-8})
+    const gain=clamp(3*log2(damage/middle),-6,4),rate=between(.95,1.05)*(40/e.tons)**.15,burn=(gain,far)=>{
+      // A beam that stays on strikes twelve times a second, and all of it is one long burn.
+      if(this.clock-(e.seared??-9)<.22)return
+      e.seared=this.clock;this.say('hit.sear',at,{when,gain,near:far})
+    }
+    if(by===who||field!==undefined)burn(-8)
     else{
-      if(heat)this.say('hit.sear',at,{when,gain})
+      if(heat)burn(gain,own)
       this.say('hit.'+name,at,{when,rate,gain:heat?gain-7:gain,near:own})
       this.excite(damage/900)
     }
@@ -121,9 +126,12 @@ export const MOMENTS={
     this.say(this.actors[who].id+'.creak',at,{when:when+.05,gain:8});this.excite(.06)
   },
   // Key poses of the animation report the moment when something touches.
-  motion({who,mark,at},{when}){
-    const a=this.actors[who],where=at||this.chest(a.f),name={knee:'.land',hand:'.step',body:'.fall',foot:'.step',lock:'.creak'}[mark]
-    if(name)this.say(a.id+name,where,{when,gain:mark==='knee'?-3:0})
+  motion({who,mark,at,leg,side,speed=3},{when}){
+    const a=this.actors[who],{drive}=a.f,foot=drive.walker?.leg?.(leg??side)?.sole,where=at||(foot?.isVector3?foot.toArray():[drive.pos.x,drive.altitude,drive.pos.z])
+    const [name,gain,rate=1]={knee:['.land',-3],hand:['.step',-1,1.1],body:['.fall',0],plant:['.step',-1],slap:['.step',-13,1.5],lock:['.creak',3]}[mark]||[]
+    if(name)this.say(a.id+name,where,{when,gain,rate:rate*between(.96,1.04)})
+    if(mark==='skid')this.say('hit.dirt',where,{when,gain:clamp(speed-5,-6,3),rate:.8})
+    else if(mark==='hand'||mark==='body')this.say(a.id+'.creak',this.chest(a.f),{when:when+.05,gain:6})
   },
 
   // ---- The match ----
@@ -133,15 +141,14 @@ export const MOMENTS={
     else if(phase==='bell'){all('place.bell');this.crowd('cheer',.6,true)}
     else if(phase==='ready')this.count=99
     else if(phase==='overtime')all('place.siren')
-    else if(phase==='break'){for(const c of this.match.corners||[])this.say('place.stand',[c.at[0],1,c.at.at(-1)],{when})}
+    else if(phase==='break'){for(const {f} of this.actors)this.say('place.stand',f.drive.pos.toArray(),{when:when+.4})}
     else if(phase==='over'){all('place.finish',{when:when+(this.match.battle.fighters.some(f=>!f.alive)?1.9:0)});this.crowd('roar',2.4,true)}
   },
 
   // ---- New guns, the crews, smoke, bricks and the little turret ----
   rack({stage,at},{when}){
-    // Racks and stands have a place on the floor, so [x,z].
-    const up=[at[0],16,at.at(-1)],down=[at[0],1,at.at(-1)],name={siren:'siren',lower:'winch',down:'setdown',broken:'setdown'}[stage]
-    if(name)this.say('place.'+name,stage==='down'||stage==='broken'?down:up,{when})
+    const floor=[at[0],1,at.at(-1)],up=[at[0],16,at.at(-1)],name={siren:'siren',lower:'winch',lift:'winch',down:'setdown',broken:'setdown',loaded:'hoist'}[stage]
+    if(name)this.say('place.'+name,stage==='siren'||stage==='lower'?up:floor,{when})
     if(stage==='siren')this.say('place.lamp',up,{when:when+.2})
   },
   swap({who,stage,at,weapon},{when}){
@@ -152,22 +159,48 @@ export const MOMENTS={
     if(stage==='ready'&&own)this.tell('pit.ready',{when})
   },
   discard({at,who},{when}){this.say('aid.toss',at||this.chest(this.actors[who].f),{when})},
-  smoke({at},{when}){this.say('aid.smoke',at,{when})},
+  // The tube thumps, and the canister bursts and hisses .2 s later, see support.js.
+  smoke({at,from},{when}){this.say('aid.smoke',from||at,{when})},
   brick({at,who},{when}){this.say('aid.brick',at,{when});this.excite(.1);if(this.own(who))this.mixer.daze(.4,.9)},
   intercept({from,at},{when}){this.say('aid.intercept',from,{when});this.say('hit.flak',at,{when:when+.06,gain:-3})},
   guard({on},{when}){this.tell('aid.guard',{when,rate:on?1:.8})},
-  crew({job,stage,at},{when}){
-    if(stage==='done'){this.say('place.hoist',at,{when});return}
-    const tools=job==='patch'?['weld','grind','weld','wrench']:job==='rearm'?['hoist','wrench','wrench']:['wrench','grind','wrench']
-    tools.forEach((t,i)=>this.say('place.'+t,at,{when:when+i*between(1,1.9)+between(0,.4)}))
+  // A job takes five seconds.
+  crew({who,job,stage},{when}){
+    const at=this.chest(this.actors[who].f)
+    if(stage==='done'){this.say('aid.claws',at,{when,gain:-9,rate:1.3});return}
+    const tools={patch:['weld','grind','weld','wrench'],rearm:['hoist','wrench','wrench'],refit:['wrench','hoist','wrench']}[job]
+    tools.forEach((t,i)=>this.say('place.'+t,at,{when:when+i*5/tools.length+between(0,.35)}))
   },
 
   // ---- Cover: a slab cracks off, blocks break out, a tower goes over ----
   crack({at,size=1},{when}){this.say('hit.rubble',at,{when,rate:between(1.05,1.25),gain:-5+3*log2(max(.5,size))})},
   crumble({at,count=1},{when}){this.say('hit.crumble',at,{when,rate:between(.92,1.08),gain:clamp(2*log2(count),0,5)});this.excite(.05)},
+  // Blocks without a hold: the last one tears loose now, and `crash` comes when they land.
+  drop({at,count=1},{when}){this.say('hit.rubble',at,{when,rate:.85,gain:clamp(-5+2*log2(count),-5,2)})},
   topple({at,to,left=2.5},{when}){this.say('hit.topple',at,{when,rate:2.5/left});this.crowd('gasp',.4)},
   crash({at,count=1,tower},{when}){
     this.say(tower?'hit.crash':'hit.crumble',at,{when,rate:tower?1:.8,gain:tower?0:clamp(2*log2(count),0,5)})
     if(tower){this.mixer.duck(8,1);this.excite(.8);this.crowd('cheer',1.1,true)}
+  },
+
+  // ---- Entrances, finishing blows, the prize. Steps, shots and stances in a scene come as in a fight ----
+  scene({scene,stage,who,at},{when}){
+    const a=this.actors[who],where=at||a&&this.chest(a.f),say=(name,o)=>this.say(name,where,{when,...o}),all=(name,o)=>this.mixer.play(name,{when,...o})
+    const id=a?.id
+    ;({
+      'entrance dark':()=>all('place.hush'),
+      'entrance arrive':()=>{say(id==='kestrel'||id==='stiletto'?id+'.ignite':'place.gate');this.crowd('cheer',.3,true)},
+      'entrance land':()=>{say(id+'.land',{gain:4});say('hit.rubble',{gain:-2});this.mixer.duck(6,.8);this.crowd('roar',.35,true)},
+      'entrance ready':()=>{say(id+'.wake');say(id+'.creak',{gain:4})},
+      'break down':()=>say(id+'.dead'),
+      'break up':()=>say(id+'.wake'),
+      // It is dying: the motors run down and the stands go quiet.
+      'finish kneel':()=>{say(id+'.land',{gain:-1});say(id+'.dead',{when:when+.3,gain:4});say('hit.sear',{when:when+.6,gain:-4});this.thrill=0;this.held=true;all('place.hush',{when:when+.2})},
+      'finish blow':()=>{say('hit.reactor',{gain:3});this.held=false;this.mixer.duck(12,1.6);this.mixer.daze(.9,2.2);this.crowd('roar',1.1,true)},
+      'trophy drop':()=>say('aid.toss'),
+      'trophy grip':()=>say('aid.drop'),
+      'trophy lock':()=>{say('aid.claws',{gain:4});say('aid.prime',{when:when+.2,gain:2});this.crowd('roar',.5,true)},
+      'trophy raise':()=>{say(id+'.creak',{gain:6});all('place.go',{when:when+.4})}
+    })[scene+' '+stage]?.()
   }
 }
