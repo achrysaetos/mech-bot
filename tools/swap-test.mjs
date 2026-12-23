@@ -5,6 +5,12 @@ import {plate, SWAP} from '../src/combat/hands.js'
 import {berth, RACK} from '../src/combat/racks.js'
 import {gunMech} from '../src/arsenal/view.js'
 import {loadMech, mechIds} from './mechs.mjs'
+import {registerHooks} from 'node:module'
+import {Group} from 'three'
+
+// What the pictures of the arena need from a browser: the animated ones are left out.
+registerHooks({load:(url,context,next)=>url.endsWith('.avif')?{format:'module',shortCircuit:true,source:'export default ""'}:next(url,context)})
+const {armoury}=await import('../src/arena/armoury.js')
 
 const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>m.hand.guns[m.hand.home]
 const mechs=Object.fromEntries(all.map(m=>[m.id,m.refit([...Object.values(crane),...all.map(home)])]))
@@ -126,8 +132,12 @@ const tests={
     assert.equal(of('rack','broken').length,1);assert.equal(battle.racks[0].gun,null)
   },
   'two mechs cannot take the same gun'(){
-    const {battle}=fight(kestrel,thunderhead,{at:[-5,5.5],far:11,reply:{swap:true},input:{swap:true},seconds:1})
+    const {battle}=fight(kestrel,thunderhead,{at:[-4,5.5],far:11,reply:{swap:true},input:{swap:true},seconds:1})
     assert.equal(battle.fighters.filter(f=>f.swap).length,1)
+    for(const first of [0,1]){
+      const late=(_,i)=>({swap:i>60}),early={swap:true},{of}=fight(kestrel,thunderhead,{at:[-4,5.5],far:11,input:first?late:early,reply:first?early:late,seconds:2.4})
+      assert.deepEqual(of('swap','drop').map(e=>e.who),[first],'while the other one is at it')
+    }
   },
   'the crane calls, lowers and lands a rack, and clears a mech out from under it'(){
     const {battle,of,f}=fight(kestrel,thunderhead,{racks:[],input:(b,i)=>{if(!i)b.drop('cutter',{at:[1,1]});return {}},seconds:12})
@@ -140,14 +150,53 @@ const tests={
     const {of}=fight(cutter,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9}),heat=of('beam').map(e=>e.heat)
     assert.ok(heat.at(-1)>.9,'heat '+heat);assert.ok(of('hit').at(-1).damage>3*of('hit')[0].damage)
   },
-  'the siege tube burns who stands behind it'(){
-    const siege=kestrel.refit([],{instead:crane.siege})
-    const {of}=fight(siege,thunderhead,{racks:[],input:{primary:true,aim:[0,6,-60]},yaw:Math.PI,far:18,seconds:1.5})
-    assert.equal(of('backblast').length,1);assert.ok(of('hit').some(e=>e.who===1&&e.weapon==='siege'))
+  'the siege tube burns who stands right behind it, and nobody beside it'(){
+    for(const m of all)for(const [far,x] of [[8,0],[18,0],[4,14]]){
+      const siege=m.refit([],{instead:crane.siege}),place=b=>b.fighters[1].drive.pos.set(x,0,far)
+      const {of}=fight(siege,thunderhead,{racks:[],input:b=>(place(b),{[siege.weapons.siege.slot]:true,aim:[0,6,-60]}),yaw:Math.PI,seconds:1.5})
+      assert.equal(of('backblast').length,1);assert.equal(of('hit').some(e=>e.who===1&&e.weapon==='siege'),!x,m.id+' at '+far)
+    }
+  },
+  'an attack out of the own gun goes away and comes back with that gun'(){
+    const {longreach}=mechs,ready=f=>!f.weapons.overcharge.disabled
+    const {f,battle}=fight(longreach,kestrel,{input:once})
+    assert.deepEqual(armed(f),['breach']);assert.equal(ready(f),false,'with the gun of a crane')
+    f.hand.gun.shots=0
+    for(let i=0;i<120;i++)battle.step([{},{}])
+    assert.equal(f.hand.gun,null);assert.equal(ready(f),false,'with an empty hand')
+    battle.rearm(f);assert.equal(ready(f),true)
+  },
+  'nobody lays an empty gun into a rack'(){
+    const {battle,of}=fight(kestrel,thunderhead,{input:(b,i)=>{if(!i)b.rearm(b.fighters[0]);const [f]=b.fighters;if(i===500){b.racks.length=0;b.racks.push(b.rack({at:[-6,2],gun:'cutter'}));f.hand.gun.shots=0}return {swap:i<9||i>500&&i<520}},seconds:9})
+    assert.deepEqual(armed(battle.fighters[0]),['cutter']);assert.equal(battle.racks[0].gun,null);assert.equal(battle.racks[0].spare,null);assert.equal(of('discard').length,1)
   },
   'a gun that lies about can be taken without a rack, at its own place'(){
     const pose={at:[-5,1,2],dir:[0,0,1]},{f,battle}=fight(kestrel,thunderhead,{racks:[{at:[-6,2],gun:'autocannon',pose}],seconds:3})
     assert.equal(battle.solids.length,0);assert.deepEqual(armed(f),['autocannon'])
+  },
+  'a gun in the picture never jumps, and leaves with its rack'(){
+    // `cut` spoils the swap halfway, or takes the rack away while the loader lifts the old gun.
+    const show=(cut,seconds,phase='ready')=>{
+      const battle=new Battle({fighters:[{mech:kestrel},{mech:thunderhead,at:[0,60],yaw:Math.PI}]}),root=new Group(),match={battle}
+      const layer=armoury({root,fx:{burst(){}},place:{},pipeline:{adopt(){},glow(){},flash(){}}})
+      layer.reset(match,battle.fighters.map(({mech})=>({fighter:{mech,weapons:{}}})))
+      battle.racks.push(battle.rack({at:[-6,2],gun:'breach',phase}))
+      const seen=()=>new Map(root.children[0].children.filter(o=>o.visible&&o.name.startsWith('gun-')).map(o=>[o,o.position.clone()]))
+      let last=seen(),jump=0,done=false
+      for(let i=0;i<seconds*60;i++){
+        for(let k=0;k<2;k++)for(const e of battle.step([{swap:i<5},{}]))layer.event(e,match)
+        if(!done)done=!!cut(battle)
+        layer.update(1/60)
+        const now=seen();if(done)for(const [o,p] of now)if(last.has(o))jump=Math.max(jump,p.distanceTo(last.get(o)))
+        last=now
+      }
+      assert(done,'the swap was not cut');return {jump,left:last.size}
+    }
+    const stunned=show(({fighters:[f]})=>f.swap?.phase==='lock'&&(f.stun=.3),3)
+    assert(stunned.jump<.6,'the gun jumps '+stunned.jump.toFixed(1)+' m')
+    for(const load of [.6,2.2])assert.equal(show(b=>b.racks[0].load>load&&(b.lift(b.racks[0]),true),12).left,0,'the old gun stays behind')
+    const back=show(b=>b.racks[0].left<2&&(b.lift(b.racks[0]),true),9,'falling')
+    assert(back.jump<1,'a rack that is called back on its way down jumps '+back.jump.toFixed(1)+' m')
   },
   'the same swap gives the same fight'(){
     const run=()=>{const {events,battle}=fight(kestrel,thunderhead,{input:(b,i)=>({swap:true,primary:true,special:i%200<9}),reply:{primary:true,secondary:true},seconds:12,far:35});return JSON.stringify([events,battle.snapshot()])}

@@ -11,11 +11,13 @@ export const CARRY=55,SLING=9.8                                    // how high a
 export const WAIT=26                                                     // the hook waits this far above a rack that stands
 const ease=(x,a,b)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 // How high a rack hangs over the floor. It comes in fast, slows down and drops the last metre.
+const fallen=u=>u<.06?(u/.06)**.5*.9:.9+(CARRY-.9)*((u-.06)/.94)**1.7
 export function height(rack){
   const u=rack.left/(RACK[rack.phase]||1)
   if(rack.phase==='called')return CARRY
-  if(rack.phase==='falling')return u<.06?(u/.06)**.5*.9:.9+(CARRY-.9)*((u-.06)/.94)**1.7
-  if(rack.phase==='leaving'){const t=max(0,1-u-.25)/.75;return CARRY*t*t*(3-2*t)}
+  if(rack.phase==='falling')return fallen(u)
+  // One that is called back on its way down goes up from where it hangs.
+  if(rack.phase==='leaving')return fallen(rack.from)+(CARRY-fallen(rack.from))*ease(1-u,rack.from?0:.25,1)
   return 0
 }
 // Move x towards a goal with a motor that has a top speed and a limited push.
@@ -48,7 +50,7 @@ export function fleet({steel,root}){
       c.nodV+=(-c.reach.a*.0009-14*c.nod-1.1*c.nodV)*dt;c.nod+=c.nodV*dt
       // The winch. A rack that hangs on the hook says how high it is.
       if(rack?.phase!=='leaving')c.from=c.lift.x
-      const down=rack?.phase==='leaving'?rack.left/RACK.leaving-.75:0
+      const down=rack?.phase==='leaving'&&!rack.from?rack.left/RACK.leaving-.75:0
       if(down>0)c.lift.x=SLING+(c.from-SLING)*ease(down*4,0,1)
       else if(rack?.phase==='falling'||rack?.phase==='leaving'){const y=height(rack)+SLING;c.lift.v=(y-c.lift.x)/dt;c.lift.x=y}
       else drive(c.lift,!rack?HOOK:rack.phase==='called'?CARRY+SLING:SLING+WAIT,15,13,dt)

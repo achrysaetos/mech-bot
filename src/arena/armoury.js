@@ -9,6 +9,7 @@ import {berth, CRADLE, RACK} from '../combat/racks.js'
 import {Piece, anatomy} from './wreck.js'
 import {cases} from './cases.js'
 import {height, SLING, WAIT} from './place/moving.js'
+import {JET, PUFF} from './gas.js'
 
 const {min,max,hypot,atan2,acos,sin,cos,random,PI}=Math,{clamp,smoothstep}=T.MathUtils
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),UP=V(0,1,0),SIDE=V(1,0,0)
@@ -16,7 +17,7 @@ const between=(a,b)=>a+random()*(b-a)
 const SKY=62,HOOK=9.2          // metres: how far the slings go up, and the block above the skid
 const PICK=1.3                 // seconds of the loading time in which the arm goes to the gun on the floor
 const LUGS=[[-1.3,.78,-2.12],[1.3,.78,-2.12],[-1.3,.78,2.12],[1.3,.78,2.12]]
-const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2)
+const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2),POWDER=[.46,.45,.44]
 
 // The coupling frame of a hand in the world, in the pose of this moment.
 const bent=new T.Euler()
@@ -77,12 +78,12 @@ export const armoury=({root,fx,place,pipeline})=>{
   const put=(g,at,q)=>{g.root.position.copy(at);g.root.quaternion.copy(q)}
 
   // ---- the rack ----
+  const rackView=()=>{const view=new MechView(stand);pipeline.adopt(view);view.root.name='rack';group.add(view.root);return view}
   function raise(rack){
     const s={rack,at:rack.at,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,lift:[0,0],joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
     if(!rack.bare){
-      s.view=pool.find(p=>p.stand)?.view??new MechView(stand);pool=pool.filter(p=>p.view!==s.view)
-      if(!s.view.root.parent){pipeline.adopt(s.view);group.add(s.view.root)}
-      s.view.root.visible=true;s.view.root.name='rack'
+      s.view=pool.find(p=>p.stand)?.view??rackView();pool=pool.filter(p=>p.view!==s.view)
+      s.view.root.visible=true
       s.hook=new T.Mesh(block,steel);s.hook.castShadow=true;group.add(s.hook)
       s.cables=[...LUGS.map(()=>1),2.2].map(w=>{const m=new T.Mesh(rope,steel);m.scale.set(w,1,w);group.add(m);return m})
       s.grab.copy(rest(rack))
@@ -92,6 +93,8 @@ export const armoury=({root,fx,place,pipeline})=>{
   }
   function strike(s){
     if(s.gun)give(s.gun)
+    // The old gun that its loader was after goes with it, also if that still lies on the floor.
+    if(s.pick){const {g}=s.pick;loose=loose.filter(o=>o!==g);g.piece=null;give(g)}
     if(s.view){s.view.root.visible=false;pool.push({stand:true,view:s.view,gun:{}})}
     s.hook?.removeFromParent();for(const c of s.cables)c.removeFromParent()
     stands.delete(s.rack.id)
@@ -130,7 +133,7 @@ export const armoury=({root,fx,place,pipeline})=>{
   }
   // The slings between the rack and the hook of its crane, or a rope from the sky when no crane is free.
   function rig(s,y,dt,crane){
-    const {rack,hook,cables}=s,hangs=rack.phase==='falling'||rack.phase==='called'||rack.phase==='leaving'&&rack.left/RACK.leaving<.75
+    const {rack,hook,cables}=s,hangs=rack.phase==='falling'||rack.phase==='called'||rack.phase==='leaving'&&(rack.from>0||rack.left/RACK.leaving<.75)
     // Let go, the slings go up with the hook. Before a rack is taken away they come down to it.
     s.away=hangs?0:crane?crane.hook.position.y-SLING:rack.phase==='leaving'?max(0,(rack.left/RACK.leaving-.75)*4)*26:min(SKY,s.away+dt*(9+s.away*1.6))
     const show=crane?hangs?crane.holds:s.away<WAIT-2:rack.phase!=='called'&&(hangs||s.away<SKY-HOOK)
@@ -164,6 +167,11 @@ export const armoury=({root,fx,place,pipeline})=>{
       const swap=taker?.swap,part=swap?.phase==='lock'?1:swap?.phase==='reach'?1-swap.left/swap.time:0,home=smoothstep(part,.5,1)
       if(!rack.bare)b.at.add(spare.copy(shapeOf(s.gun).sit).multiplyScalar(1-smoothstep(part,0,.3)).applyQuaternion(turn))
       if(home){const p=V(),q=Q();plateOf(taker,p,q);b.at.lerp(p,home);turn.slerp(q,home)}
+      // A swap that is cut leaves the gun halfway, and the loader takes half a second to carry it back.
+      const {position,quaternion}=s.gun.root
+      if(home)s.out=true
+      else if(s.out&&rack.phase==='ready'&&position.distanceTo(b.at)>.03){const k=1-Math.exp(-dt*6);b.at.lerpVectors(position,b.at,k);turn.slerpQuaternions(quaternion,turn,k)}
+      else s.out=false
       put(s.gun,b.at,turn)
       s.grab.copy(clasp(s,s.gun,V()));s.grab.y-=y
     }else if(s.pick){
@@ -172,9 +180,9 @@ export const armoury=({root,fx,place,pipeline})=>{
       if(!g.piece&&t>PICK){
         const u=smoothstep(t,PICK,RACK.load),b=berth(rack)
         b.at.add(spare.copy(shapeOf(g).sit).applyAxisAngle(UP,rack.yaw))
-        g.root.position.copy(from).lerp(b.at,u).y+=sin(u*PI)*1.4
+        g.root.position.copy(from).lerp(b.at,u).y+=sin(u*PI)*1.4+y
         g.root.quaternion.copy(q).slerp(turn.setFromAxisAngle(UP,rack.yaw),smoothstep(t,PICK,PICK+1))
-        s.grab.copy(clasp(s,g,V()))
+        s.grab.copy(clasp(s,g,V()));s.grab.y-=y
       }else{
         pose(g,V(),Q());const goal=clasp(s,g,V());goal.y=max(goal.y,.9)
         s.grab.lerp(goal,1-Math.exp(-dt*4.5))
@@ -187,7 +195,7 @@ export const armoury=({root,fx,place,pipeline})=>{
     // Beacons turn on the skid while it moves.
     if(rack.phase==='falling'||rack.phase==='leaving'){
       const beat=max(0,sin(match.battle.time*9))
-      pipeline.glow?.(at.set(s.at[0],y+1.2,s.at[1]),AMBER,90*beat,16)
+      pipeline.glow?.(at.set(s.at[0],y+1.2,s.at[1]),AMBER,24*beat,14)
       if(rack.phase==='falling'&&rack.left<1.4&&random()<dt*30)fx.burst('dust',at.set(rack.at[0]+between(-4,4),.2,rack.at[1]+between(-4,4)),{size:1.2})
     }
   }
@@ -243,8 +251,12 @@ export const armoury=({root,fx,place,pipeline})=>{
         body.pieces=body.pieces.filter(p=>!p.parts.some(q=>parts.includes(q.name)))
         for(const p of parts)if(view.loose.delete(p))view.root.add(view.node(p))
         body.zones[id].gone=false
+        view.apply(f.drive)
       }
-      view.mark({char:0,flash:0},parts)
+      // As scarred as this gun is, not as the one before it.
+      const {hp,max:whole}=f.zones[id],char=gone?0:.45*(1-hp/whole)
+      body.zones[id].char=char
+      view.mark({char,flash:0},parts)
       for(const p of parts){if(!view.loose.has(p))view.hide(p,gone);view.cut(p)}
     }
   }
@@ -257,8 +269,9 @@ export const armoury=({root,fx,place,pipeline})=>{
         f.dropped=e.from
         if(e.from){fx.burst('steam',p,{size:.7,v:side.multiplyScalar(3)});fx.burst('sparks',p,{size:.8})}
       }else if(e.stage==='reach'&&f.dropped){
-        const old=stands.get(e.rack),g=toss(f.dropped,old?.rack.spare,f,side.multiplyScalar(1.8).setY(-6))
-        if(old)old.pick={g,from:null,q:null}
+        // Nothing falls if the gun was shot to pieces while the claws opened.
+        const old=stands.get(e.rack),gun=old?.rack.spare
+        if(gun?.id===f.dropped)old.pick={g:toss(gun.id,gun,f,side.multiplyScalar(1.8).setY(-6)),from:null,q:null}
         f.dropped=null
       }else if(e.stage==='lock'){fx.burst('sparks',p,{size:1,v:side})}
       else if(e.stage==='wake'){
@@ -285,14 +298,21 @@ export const armoury=({root,fx,place,pipeline})=>{
       const gun=f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f),out=gun.after?.case?.[0][0]??.2
       brass.spend(gun,c.view,e.weapon+':'+gun.casing.part,out,f)
     }else if(e.type==='backblast'){
-      const dir=V(...e.dir)
-      for(let i=0;i<16;i++){
-        const d=i/16*e.length*.55
-        at.set(...e.at).addScaledVector(dir,d);to.copy(dir).multiplyScalar(30*(1-i/20))
-        fx.burst(i<7?'streamer':'smoke',at,{size:.8+d*.28,v:to})
-        if(at.y<5)fx.burst('dust',at,{size:1+d*.2})
+      // The motor lights in the tube: one tongue of fire after the other tears out of the back, smoke rolls on behind it and
+      // the floor is swept.
+      const [x,y,z]=e.at,[a,b,c]=e.dir,l=e.length,out=(d,up=0)=>[x+a*d,y+b*d+up,z+c*d]
+      const wide=v=>[a+between(-v,v),b+between(-v,v)*.5,c+between(-v,v)]
+      for(const beat of [0,.07,.15])for(let i=0;i<8;i++){
+        const u=i/7
+        fx.gas.add(JET,...out(l*.42*u-.6),a*7,b*7,c*7,{size:(2.6+5.4*u)*between(.9,1.15),way:wide(.1),life:between(.34,.46)+.16*u,burn:2.2-1.1*u,glare:beat?4:9-4*u,color:POWDER,opacity:.75,drag:3,start:.1,delay:beat+u*.035})
       }
-      pipeline.flash?.(at.set(...e.at),FIRE,1600,.1)
+      for(let i=0;i<12;i++){
+        const u=i/11,v=between(5,9)*(1-.4*u)
+        fx.gas.add(PUFF,...out(l*(.06+.82*u),between(-.3,.5)),a*v+between(-1,1),b*v+between(0,1),c*v+between(-1,1),{size:1.5+3.3*u,life:between(3,4.6),color:POWDER,opacity:.8-.3*u,drag:1.5,rise:.45,delay:.05+u*.16})
+      }
+      fx.spray(x,y,z,a*2,b*2,c*2,40,46,.03,{wide:.5,heat:1,life:1})
+      if(y<9)for(const d of [.25,.5,.8])fx.skirt(x+a*l*d,z+c*l*d,7,1,12-d*6,1.6,{opacity:.6,life:3,delay:.06+d*.16})
+      fx.light(...out(3),FIRE,900,.2);fx.light(...out(l*.35),FIRE,800,.4)
     }
   }
   return {
@@ -301,9 +321,13 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const g of loose){g.piece=null;give(g)}
       loose=[];shown=new Map();match=next;cast=crew
       // Everything that may turn up is built behind the loading screen, not in the fight.
-      const made=new Set(pool.map(p=>p.gun.id)),ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{})))
+      const ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{}))),asked=match.supply?.wishes??[]
       for(const g of pool.filter(p=>!p.stand&&!ids.has(p.gun.id))){g.dispose();pool=pool.filter(p=>p!==g)}
-      for(const id of ids)if(!made.has(id))give(take(id))
+      for(const id of ids){
+        const ready=Array.from({length:Math.max(1,asked.filter(w=>w===id).length)},()=>take(id))
+        ready.forEach(give)
+      }
+      while(ids.size&&pool.filter(p=>p.stand).length<2){const view=rackView();view.root.visible=false;pool.push({stand:true,view,gun:{}})}
       brass.reset([...ids].map(id=>cast.map(c=>c.fighter.mech.hand?.guns[id]).find(Boolean)))
       for(const c of cast)if(c.fighter.hand)hands(c)
     },

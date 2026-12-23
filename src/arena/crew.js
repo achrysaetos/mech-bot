@@ -102,12 +102,13 @@ export class Crew{
     const {battle}=this.match,f=battle.fighters[c.who],{kind,zone,drop,take}=c.job
     let gun=null
     if(kind==='patch'){
-      const home=f.hand?.home
-      if(f.hand&&(zone===home||zone===f.mech.hand.zone)&&!f.hand.gun){
-        gun=home;battle.rearm(f)
-        f.zones[home].hp*=BREAK.share
+      const home=f.hand?.home,empty=f.hand&&!f.hand.gun
+      if(!(empty&&zone===home))f.mend(zone,BREAK.share)
+      if(empty&&(zone===home||zone===f.mech.hand.zone)){
+        gun=home
+        // Its own gun, if the crane took that along, or else one that is patched up.
+        if(!battle.rehang(f)){battle.rearm(f);f.zones[home].hp*=BREAK.share}
       }
-      if(zone!==gun)f.mend(zone,BREAK.share)
     }else kind==='rearm'?f.rearm():f.refit(drop,take)
     this.enter(c,'done');this.tell(c,'done',gun&&{gun})
   }
