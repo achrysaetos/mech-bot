@@ -30,6 +30,7 @@ import clad from './clad.avif'
 import cladTint from './clad.tint.avif'
 import hose from './hose.avif'
 import hoseTint from './hose.tint.avif'
+import marks from './marks.avif'
 
 export const loaded=loadScans({
   wear:{map:wear},
@@ -47,5 +48,6 @@ export const loaded=loadScans({
   asphalt:{map:asphalt,tint:asphaltTint},
   grate:{map:grate,tint:grateTint},
   clad:{map:clad,tint:cladTint},
-  hose:{map:hose,tint:hoseTint}
+  hose:{map:hose,tint:hoseTint},
+  marks:{map:marks}
 })

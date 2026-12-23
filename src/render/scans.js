@@ -5,7 +5,7 @@ import {ClampToEdgeWrapping, DataArrayTexture, LinearFilter, LinearMipmapLinearF
 //
 // This file holds no pictures, so tests in Node can import it. The page loads scans/sheets.js, which hands
 // the pictures to loadScans(). Until they are decoded every surface is flat and grey.
-export const LAYERS=['WEAR','STEEL','RUST','CONCRETE','CRACKS','TREAD','RUBBLE','CAST','RUBBER','PAINT','GLASS','WALL','ASPHALT','GRATE','CLAD','HOSE']
+export const LAYERS=['WEAR','STEEL','RUST','CONCRETE','CRACKS','TREAD','RUBBLE','CAST','RUBBER','PAINT','GLASS','WALL','ASPHALT','GRATE','CLAD','HOSE','MARKS']
 export const LAYER=Object.fromEntries(LAYERS.map((name,i)=>[name,i]))
 const SIZE=1024,TINT=512
 
