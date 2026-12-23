@@ -83,15 +83,15 @@ export default biped({
     bricks:[[.6,9.3,1.16,.42],[1.2,9.42,.9,.61]].flatMap(([x,y,z,out])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[.13,out*k,0]})))
   },
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
-  zones:{lock:{hp:120,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
+  zones:{lock:{hp:120,sheds:true},core:{hp:380},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
   jets:[-1,1].map(s=>({part:'back',at:[.476*s,6.692,-.974],dir:[0,-.992,-.404],radius:.22,length:3.4})),
   // The heat of the shot rises off the five middle vanes of the cloak, whose outer faces look up when it is open.
   vents:FOLDS.slice(1,-1).map(({long},i)=>({part:'vane'+(i+1),at:[0,-.5*long,.2],dir:[0,-.25,.97]})),
   pilot:{range:[45,85]},lamp:{at:[0,10.76,1.36],color:0x38d8ff,power:.11},
   weapons:{
-    wrist:{name:'Wrist guns',kind:'shell',slot:'secondary',mount:'wrist',damage:3.9,burst:6,gap:.07,cooldown:.9,speed:160,range:60,spread:.02,heat:6,kick:.12},
+    wrist:{name:'Wrist guns',kind:'shell',slot:'secondary',mount:'wrist',damage:4.7,burst:6,gap:.07,cooldown:.9,speed:160,range:60,spread:.02,heat:6,kick:.12},
     // It costs two shots of the rifle and 3.4 s without a step, so it has to hurt more than those two.
-    overcharge:{name:'Overcharge',kind:'shell',slot:'special',mount:'gun',damage:350,cooldown:14,windup:1.5,brace:1.6,impulse:52,speed:420,range:220,heat:60,shove:.8,radius:.3,kick:2.6}
+    overcharge:{name:'Overcharge',kind:'shell',slot:'special',mount:'gun',damage:420,cooldown:14,windup:1.5,brace:1.6,impulse:52,speed:420,range:220,heat:60,shove:.8,radius:.3,kick:2.6}
   }
 })

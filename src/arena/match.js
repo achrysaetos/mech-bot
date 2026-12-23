@@ -80,6 +80,7 @@ export class Match{
     })
     if(live)this.supply.step()
     this.events=battle.step(inputs)
+    for(const p of this.pilots)if(p?.news){battle.emit('plan',{who:p.id,...p.news});p.news=null}
     if(live){
       this.fought+=dt
       // The battle has looked for a winner already, before the rules strike.

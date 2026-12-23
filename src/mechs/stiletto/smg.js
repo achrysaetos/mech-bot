@@ -74,7 +74,7 @@ export function bolt(f,s){
 const AT=[-.58,-.84,.3]
 export const right={
   id:'smgR',name:'Right submachine gun',good:'Shreds anything close.',cost:'Reaches only 40 metres.',family:'stream',shots:null,kick:.6,hp:110,finishes:paint,
-  weapon:{kind:'shell',damage:2.7,burst:8,gap:.05,cooldown:.3,spread:.035,speed:170,range:42,heat:4,kick:.09},
+  weapon:{kind:'shell',damage:3.2,burst:8,gap:.05,cooldown:.3,spread:.035,speed:170,range:42,heat:4,kick:.09},
   muzzle:[AT[0],AT[1]+.86,AT[2]+2.86],
   joints:{bolt:{at:[AT[0],.0,0],move:{z:{recoil:-THROW}}}},
   parts:{bolt:{joint:'bolt',draw:f=>bolt(f.at(AT),-1)},body:{

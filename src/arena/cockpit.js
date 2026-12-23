@@ -258,7 +258,11 @@ export function cockpit({follow}){
     now=talk.shift();until=clock+SAY
     line.dataset.of=now.of;line.replaceChildren(el('b',{},now.who),now.text);flag(line,'gone',false)
   }
-  function say(of,who,text){talk=[...talk.filter(t=>t.of!==of),{of,who,text}].slice(-2)}
+  // The rival has changed its mind, so what it said before is not true any more.
+  function say(of,who,text){
+    talk=[...talk.filter(t=>t.of!==of),{of,who,text}].slice(-2)
+    if(of==='foe'&&now?.of==='foe')now=null
+  }
 
   return {node,
     reset(next){
