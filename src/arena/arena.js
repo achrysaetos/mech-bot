@@ -14,7 +14,7 @@ import {hud} from './hud.js'
 import {governor} from './governor.js'
 import {layers} from './layers.js'
 
-const clamp=T.MathUtils.clamp,FEWEST=6,ASIDE=1000
+const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas}),stills=new Map()
@@ -22,8 +22,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
 
-  // Everyone, or a few copies while the line-up is short.
-  const open=()=>({entries:Array.from({length:Math.max(FEWEST,mechs.length)},(_,i)=>({id:mechs[i%mechs.length].id}))})
+  // Everyone, or six copies while there is no real line-up.
+  const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
   // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the same light.
   const lens=new T.PerspectiveCamera(20,240/300,1,120),spot=new T.Vector3(),box=new T.Box2()
   function still({mech,root,model}){
