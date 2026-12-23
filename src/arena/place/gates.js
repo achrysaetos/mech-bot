@@ -113,4 +113,4 @@ const leaf=side=>k=>{
   k.box('yellow',[side*(w+.1),h/2,0],[.5,h-.2,1.6],{skip:'y- y+'})
 }
 export const parts={tower,leafE:leaf(1),leafW:leaf(-1)}
-export const piece=name=>build(parts[name],name)
+export const piece=(name,fine)=>build(parts[name],name,fine)
