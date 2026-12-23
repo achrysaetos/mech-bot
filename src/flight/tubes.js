@@ -2,7 +2,7 @@
 // points. For each pixel the shader works out how much of it the view ray passes through, so a trail
 // looks right from the side, from behind and from the inside, and tubes that meet leave no seam.
 //   SMOKE  hides what is behind it, takes the light of the scene, and glows while it is hot
-//   LIGHT  a tracer or a glowing wire: only adds light
+//   LIGHT  a tracer: only adds light. Its heat is how white the core is, and the tail keeps its colour
 //   FLAME  burning gas, marched through in short steps. The head is the nozzle, the tail is the tip
 //   BEAM   light that dust in the air scatters towards the eye
 //   HEAT   hot air: shifts the picture behind it. Goes in a Tubes of its own, on the WARP layer
@@ -17,11 +17,12 @@ const {min,max}=Math,WIDTH=20,NAMES=['tail','head','tone','power','span']
 // tone         colour of the smoke or the light, and the kind
 // power        at the tail and the head: how much light gets lost in the middle of the smoke, or how
 //              bright the middle of the light is, seen from the side. Then heat, and age in seconds
-// span         metres along the path at the tail and the head, a random number, and how ragged it is
+// span         metres along the path at the tail and the head, a random number, and one more: how ragged
+//              smoke is, how fast a flame flows in metres a second, how white the core of a beam is
 const shared=`
 flat varying vec3 from,axis,sideA,sideB;
-flat varying vec2 thick,level;
-flat varying vec4 hue,facts,course;
+flat varying vec2 thick,level,facts;
+flat varying vec4 hue,course;
 flat varying float run;
 varying vec3 ray,nearby;
 `
@@ -49,7 +50,7 @@ void main(){
   thick=max(vec2(tail.w,head.w),fine);
   level=power.xy*vec2(tail.w,head.w)/thick;
   nearby=tone.w==0.?lamplight(position.x>0.?head.xyz:tail.xyz):vec3(0.);
-  hue=tone;facts=vec4(power.zw,span.w,0.);course=span;
+  hue=tone;facts=power.zw;course=span;
   // The part in front of the eye, and a square around it on the screen.
   if(a.z>-.4&&b.z<-.4)a=mix(b,a,(-.4-b.z)/(a.z-b.z));
   else if(b.z>-.4&&a.z<-.4)b=mix(a,b,(-.4-a.z)/(b.z-a.z));
@@ -90,7 +91,7 @@ void main(){
   if(body<.002)discard;
   mat3 back=transpose(mat3(viewMatrix));
   vec3 place=cameraPosition+back*d*at;
-  float level_=mix(level.x,level.y,share),heat=facts.x,age=facts.y,ragged=facts.z,path=mix(course.x,course.y,share);
+  float level_=mix(level.x,level.y,share),heat=facts.x,age=facts.y,ragged=course.w,path=mix(course.x,course.y,share);
 
   if(kind==4.){
     // Rolls backwards and up, finer than the smoke. In parts of the height of the picture, so less far away.
@@ -100,7 +101,7 @@ void main(){
     return;
   }
   if(kind==1.){
-    float core=exp(-1.6*far),light=min(body,4.)*level_;
+    float core=exp(-1.6*far)*heat*smoothstep(0.,.5,share),light=min(body,4.)*level_;
     gl_FragColor=vec4(mix(hue.rgb,vec3(1.,.9,.76)*max(hue.r,hue.b),core*.8)*light*clearness(place),0.);
     return;
   }
@@ -129,9 +130,9 @@ void main(){
       if(z<0.||z>1.)continue;
       vec2 r=vec2(dot(p,sideA),dot(p,sideB))/wide;
       float down=1.-z,flow=clock*course.w;
-      vec4 n=texture(gas,vec3(r*.13,(z*run*.16+flow*.9))+course.z),m=texture(gas,vec3(r*.3+n.gb*.12,z*run*.33+flow*1.7)-course.z);
+      vec4 n=texture(gas,vec3(r*.13,(z*run+flow)*.16)+course.z),m=texture(gas,vec3(r*.3+n.gb*.12,(z*run+flow)*.33)-course.z);
       // Narrow at the nozzle, bulging behind it, torn into tongues at the tip.
-      float shape=mix(.62,1.5,smoothstep(0.,.3,down))*(1.-.45*down),q=length(r+(n.rg-.5)*1.5*down)/shape;
+      float shape=mix(1.,1.5,smoothstep(0.,.15,down))*(1.-.45*down),q=length(r+(n.rg-.5)*1.5*down)/shape;
       float gas_=smoothstep(1.,.25,q)*smoothstep(1.,.72,down)-(1.-m.b*.6-n.r*.55)*mix(.15,1.5,down);
       if(gas_<=0.)continue;
       float hot=clamp(gas_*1.35,0.,1.)*mix(1.05,.55,down);
@@ -173,7 +174,7 @@ void main(){
 }`
 
 export class Tubes{
-  constructor(most=2600){
+  constructor(most){
     const g=new T.InstancedBufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));g.setIndex([0,1,2,2,1,3])
     this.most=min(most,4096);this.count=0

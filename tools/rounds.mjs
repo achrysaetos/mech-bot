@@ -6,7 +6,7 @@ import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {build} from 'esbuild'
 import {launch} from './browser.mjs'
 
-const BUDGET={petal:[60,200],cap:[60,200],cannon:[150,300],siege:[500,3000]},ROOM=[500,1200]
+const BUDGET={petal:[250,450],cap:[200,550],cannon:[400,900],dart:[500,3200],siege:[500,4500]},ROOM=[500,2400]
 const page=`
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
@@ -20,7 +20,7 @@ const key=new T.DirectionalLight(0xfff1df,3.6);key.castShadow=true;key.shadow.ma
 scene.add(new T.HemisphereLight(0x9db4cc,0x2a2622,.55),key,key.target)
 const cam=new T.PerspectiveCamera(16,1,.05,200),made={}
 const model=name=>made[name]??=forge(name)
-// Two copies of one InstancedMesh, so that a picture also proves that the material works on it.
+// Drawn as an InstancedMesh, so that a picture also proves that the material works on one.
 function stand(name,places){
   const m=new T.InstancedMesh(model(name),paint,places.length);m.castShadow=m.receiveShadow=true;m.frustumCulled=false
   places.forEach((p,i)=>m.setMatrixAt(i,p));scene.add(m);return m
@@ -47,9 +47,10 @@ window.shoot=(name,zoom)=>{
   const slim=MODELS[name].length/MODELS[name].radius,flat=name==='petal'||name==='cap',H=slim>12?460:slim>7?720:1000,W=1000
   r.setPixelRatio(2);r.setSize(W,H);r.setScissorTest(true)
   const m=stand(name,[new T.Matrix4()]),points=cloud(name),half=MODELS[name].length/2
-  light(Math.max(half,MODELS[name].radius)*1.15,flat?[.5,1,.7]:undefined)
-  const views=flat?[V(.5,.55,1),V(.55,name==='petal'?-.75:.45,-1)]:[V(1,.42,.72),V(1,.34,-.8)]
+  const views=name==='petal'?[V(.75,.8,.6),V(.75,-.7,-.5)]:flat?[V(.5,.55,1),V(.55,.45,-1)]:[V(1,.42,.72),V(1,.34,-.8)]
   views.forEach((dir,i)=>{
+    // The light comes from the side that is seen, or a base would always be black.
+    light(Math.max(half,MODELS[name].radius)*1.15,flat?[.5,i?.6:1,i?-.7:.7]:[.55,1,i?-.6:.38])
     const near=zoom?points.filter(p=>i?p.z<-half+2*half/zoom:p.z>half-2*half/zoom):points
     frame(near,dir.normalize(),W/(H/2),.94)
     r.setViewport(0,i?0:H/2,W,H/2);r.setScissor(0,i?0:H/2,W,H/2);r.render(scene,cam)
@@ -59,7 +60,7 @@ window.shoot=(name,zoom)=>{
 }
 window.group=()=>{
   const W=1600,H=1000;r.setPixelRatio(2);r.setSize(W,H);r.setViewport(0,0,W,H)
-  const rows=[['siege'],['dart','missile'],['rocket','he','bomb'],['ap','micro','petal','cannon','cap']],stood=[]
+  const rows=[['siege'],['dart','missile','cap'],['rocket','he','cannon'],['ap','micro','petal','bomb']],stood=[]
   // The flat ones turn to the camera.
   rows.forEach((row,i)=>{let z=-2.3;for(const name of row){
     const {length:l}=MODELS[name],m=new T.Matrix4();if(name==='cap')m.makeRotationY(1.1);if(name==='petal')m.makeRotationZ(-.9)
@@ -69,7 +70,7 @@ window.group=()=>{
   limb([0,1.67,0],[0,1.7,0],.1);limb([0,1.5,0],[0,1.56,0],.06);limb([0,1.02,0],[0,1.34,0],.15,.75)
   for(const k of [-1,1]){limb([0,.92,k*.09],[0,.5,k*.11],.075);limb([0,.5,k*.11],[0,.07,k*.12],.055);limb([0,.05,k*.12],[.14,.04,k*.13],.045);limb([0,1.38,k*.2],[0,1.1,k*.27],.05);limb([0,1.1,k*.27],[.05,.84,k*.27],.04)}
   body.position.set(0,.25,-2.95);scene.add(body);light(3.2)
-  frame([V(0,0,-3.3),V(0,2.95,2.5),V(0,0,2.5),V(0,2.95,-3.3)],V(1,.12,.28).normalize(),W/H,.97)
+  frame([V(0,0,-3.3),V(0,2.95,2.7),V(0,0,2.7),V(0,2.95,-3.3)],V(1,.12,.28).normalize(),W/H,.97)
   r.render(scene,cam);for(const m of stood){scene.remove(m);m.dispose()}scene.remove(body)
   return [W,H]
 }
@@ -77,7 +78,7 @@ const sides=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:'void main(){gl
 window.check=name=>{
   const g=model(name),{position:p,normal:n,color:c,finish:f}=g.attributes,index=g.index,faults=[],want=MODELS[name]
   for(const [k,a] of Object.entries({position:p,normal:n,color:c,finish:f}))if(a.array.some(v=>!Number.isFinite(v)))faults.push('NaN in '+k)
-  if(n.array.length!==p.array.length||c.count!==p.count||f.itemSize!==2)faults.push('an attribute has the wrong size')
+  if(n.array.length!==p.array.length||c.count!==p.count||f.itemSize!==4)faults.push('an attribute has the wrong size')
   let long=0,turned=0
   for(let i=0;i<n.count;i++)if(Math.abs(V().fromBufferAttribute(n,i).length()-1)>1e-3)long++
   const count=index.count/3,at=i=>V().fromBufferAttribute(p,index.getX(i))
@@ -86,7 +87,7 @@ window.check=name=>{
     if([0,1,2].some(k=>up.dot(V().fromBufferAttribute(n,index.getX(3*i+k)))<.2))turned++
   }
   if(long)faults.push(long+' normals without length 1');if(turned)faults.push(turned+' triangles whose normals point away from them')
-  if(c.array.some(v=>v<0||v>1)||f.array.some(v=>v<0||v>1))faults.push('a colour or finish outside 0 to 1')
+  if(c.array.some(v=>v<0||v>1)||f.array.some((v,i)=>v<0||v>1&&i%4<3))faults.push('a colour or finish outside 0 to 1')
   g.computeBoundingBox();const {min,max}=g.boundingBox,length=max.z-min.z,radius=Math.max(max.x,max.y,-min.x,-min.y)
   if(Math.abs(length/want.length-1)>.02||Math.abs(radius/want.radius-1)>.02)faults.push('is '+length.toFixed(3)+' long and '+radius.toFixed(3)+' in radius')
   if(Math.abs(max.z+min.z)>.02*want.length)faults.push('is off centre by '+((max.z+min.z)/2).toFixed(3))

@@ -2,9 +2,9 @@
 //   r  soft billows   g  other billows, for drift   b  cells with sharp valleys, for lumps   a  fine grain
 import * as T from 'three'
 
-const {floor,min,max,sqrt}=Math
+const {floor,min,max,sqrt}=Math,n=48
 let cube=null
-export function gas(n=48){
+export function gas(){
   if(cube)return cube
   let seed=8128
   const rnd=()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296

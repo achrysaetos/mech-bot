@@ -6,6 +6,7 @@ import {flight} from '../src/flight/flight.js'
 import {ROUNDS, roundOf} from '../src/flight/rounds.js'
 import {SMOKE} from '../src/flight/tubes.js'
 import {MODELS} from '../src/flight/models.js'
+import * as crane from '../src/arsenal/numbers.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 const mechs=await Promise.all(mechIds().map(loadMech)),camera=new PerspectiveCamera(50,1.6,.1,900)
@@ -18,7 +19,7 @@ for(const [name,round] of Object.entries(ROUNDS))check('round '+name,()=>{
   for(const part of [round.body,round.sheds?.body])assert.ok(!part||MODELS[part],name+' needs the model '+part)
   assert.ok(round.tracer||round.motor||round.beam,name+' would be invisible')
 })
-check('every weapon has a round',()=>{for(const m of mechs)for(const s of Object.values(m.weapons))assert.ok(ROUNDS[roundOf(s).name],s.name)})
+check('every weapon that names its round names one that exists',()=>{for(const s of [...mechs.flatMap(m=>Object.values(m.weapons)),...Object.values(crane).map(g=>g.weapon)])assert.ok(!s.round||ROUNDS[s.round],'no round is called '+s.round)})
 
 const smoking=(match,e)=>{const round=roundOf(match.battle.fighters[e.who].mech.weapons[e.weapon]);return round.smoke&&!round.motor}
 const reaches=({rows,count},at)=>{
