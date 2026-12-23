@@ -19,7 +19,7 @@ function base(f,{side}){
   for(const x of [-.25,.25])for(const z of [-.31,.27])f.face([x,.09,z],'y').bolt(0,0,0,.034)
   f.hull('graphite','y',[[.09,0,-.24,.5,.26,.05],[.2,0,-.25,.4,.2,.05]],.02)
   for(const s of [-1,1])f.face([s*.2,PIVOT[1],PIVOT[2]],'x',s).disk('nickel',[0,0,0],'z',.075,.1,.012,20)
-  if(side)bracket(f,.3)
+  if(side)bracket(f,.3,side)
 }
 function rack(f){
   f.hull('graphite','y',[[.19,0,-.2,.3,.3,.04],[.36,0,-.25,.56,.28,.06],[.5,0,-.27,.46,.2,.05]],.02)
@@ -50,8 +50,9 @@ const canister=i=>f=>{
   t.hoop('amber',[0,0,.33],'z',.0835,.07,.036,.006,24)
   t.turn('dark',O,'z',[[.052,.34],[.052,.385],[.03,.41],[.008,.412]],20)
 }
-// Two arms to the body, for a box that hangs beside a hip.
-function bracket(f,y){
+// Two arms to the body, for a box that hangs beside a hip. They reach to -x, or as far round from there as `side` says.
+function bracket(box,y,side){
+  const f=side===true?box:box.at(O,[0,side,0])
   for(const z of [-.2,.2]){
     f.hull('frame','x',[[-.72,z,y+.16,.12,.24,.04],[-.5,z,y+.1,.12,.2,.04],[-.33,z,y,.14,.3,.04]],.014)
     f.disk('bronze',[-.7,y+.16,z],'z',.075,.17,.012,20)
@@ -66,7 +67,7 @@ function ring(f,{side}){
   for(let i=0;i<10;i++){const a=i*PI/5;f.face([.335*sin(a),.215,.335*cos(a)],'y').bolt(0,0,0,.022)}
   f.hull('graphite','y',[[.06,0,-.39,.34,.14,.04],[.24,0,-.38,.3,.1,.03]],.014)
   f.hose('rubber',[[.12,.14,-.44],[.24,.1,-.46],[.36,.06,-.34]],.03)
-  if(side)bracket(f,.1)
+  if(side)bracket(f,.1,side)
 }
 function yoke(f){
   f.disk('graphite',[0,.02,0],'y',.33,.08,.018,44)

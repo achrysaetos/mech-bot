@@ -3,6 +3,7 @@
 import {cover} from './cover.js'
 import {heat} from './heat.js'
 import {recoil} from './recoil.js'
+import {feed} from './feed.js'
 import {steadiness} from './aim.js'
 import {support} from './support.js'
 import {racks} from './racks.js'
@@ -12,6 +13,7 @@ export const systems=[
   cover,
   heat,
   recoil,
+  feed,
   steadiness,
   support,
   racks,
