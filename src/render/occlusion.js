@@ -5,9 +5,9 @@ import {Pass} from './screen.js'
 import {world, worldGLSL} from './world.js'
 
 const GATHER=`
-uniform mat3 toView;uniform float reach;uniform int slices,steps;
+uniform mat3 toView;uniform vec2 shift;uniform float reach;uniform int slices,steps;
 out vec4 o;
-vec3 place(vec2 uv){float z=solidDepth(uv);return vec3((uv*2.-1.)*lens*z,-z);}
+vec3 place(vec2 uv){float z=solidDepth(uv);return vec3((uv*2.-1.+shift)*lens*z,-z);}
 void main(){
   float far=solidDepth(st);
   if(far>900.){o=vec4(1.,1.,far,1.);return;}
@@ -40,7 +40,7 @@ void main(){
     vec3 at=place(st)+n*(.012+far*.0011);
     for(int k=0;k<9;k++){
       vec3 q=at+l*len*(float(k)+jump+.15)/9.;
-      vec2 uv=q.xy/(-q.z)/lens*.5+.5;
+      vec2 uv=(q.xy/(-q.z)/lens-shift)*.5+.5;
       if(any(greaterThan(abs(uv-.5),vec2(.5))))break;
       float behind=-q.z-solidDepth(uv);
       if(behind>.02+far*.0009&&behind<.5+far*.01){key=smoothstep(.55,1.,(float(k)+jump)/9.);break;}
@@ -66,7 +66,7 @@ void main(){
 }`
 export class Occlusion{
   constructor(){
-    const u={...world,toView:{value:null},reach:{value:2.4},slices:{value:2},steps:{value:4},raw:{value:null},texel:{value:null}}
+    const u={...world,toView:{value:null},shift:{value:[0,0]},reach:{value:2.4},slices:{value:2},steps:{value:4},raw:{value:null},texel:{value:null}}
     this.gather=new Pass('ao',u,worldGLSL+GATHER);this.smooth=new Pass('ao smooth',u,worldGLSL+SMOOTH);this.uniforms=u
   }
   run(r,w,h,toView,fine){

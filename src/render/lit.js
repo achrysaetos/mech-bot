@@ -1,14 +1,14 @@
 // Wrap a MeshStandardMaterial once, after its own onBeforeCompile is set. It then takes the shadows, the
 // occlusion, the reflections and the lights of the pipeline. Objects that enter the scene without this
 // are wrapped when they are first drawn.
-import {ShaderChunk, Vector2, Vector3} from 'three'
+import {Matrix4, Vector2, Vector3} from 'three'
 import {noiseGLSL} from './screen.js'
 import {shadeGLSL} from './shadows.js'
 import {world, worldGLSL, blank, FLOODS, POOL} from './world.js'
 
 export const rig={
   ...world,corners:{value:blank.white},cornerSize:{value:new Vector2(0,0)},shadeTaps:{value:10},channel:{value:0},
-  probeAt:{value:new Vector3(0,9,0)},room:{value:0},indirect:{value:1}
+  probeAt:{value:new Vector3(0,9,0)},room:{value:0},indirect:{value:1},mirrored:{value:blank.black},wasView:{value:new Matrix4()}
 }
 const head=`
 ${noiseGLSL}
