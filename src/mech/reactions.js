@@ -11,11 +11,11 @@ import {stagger, drop} from './stumble.js'
 import {poiseOf} from './poise.js'
 import {Spring} from './spring.js'
 
-const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion()
+const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion(),coil=new Quaternion(),under=new Quaternion()
 const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)}
 const round=n=>Math.round(n*1e3)/1e3
 const DRAG=.045 // metres a tick
-const LET_GO=.25 // seconds in which the arms leave the pose that a stumble broke off
+const LET_GO=.25 // seconds in which the arms and the waist leave the pose that a stumble broke off
 const FADE=.28   // seconds in which the walk takes over again
 // Where each mech's joints are when it stands still, looking along z.
 const rest=new WeakMap()
@@ -116,7 +116,8 @@ export class Reactions{
   play(kind,motion,{next=null,slip=null,rest=false,push=null,power=1}={}){
     const {drive}=this
     this.act={kind,motion,t:0,next,slip,rest,marks:0};this.spot.copy(drive.pos);drive.loose=false
-    if(kind==='stagger')this.act.arms=ARMS.map(n=>{const {q}=drive.joints[n];return drive.joints[drive.mech.joints[n].parent].q.clone().invert().multiply(q)})
+    const own=n=>drive.joints[drive.mech.joints[n].parent].q.clone().invert().multiply(drive.joints[n].q)
+    this.act.waist=own('waist');if(kind==='stagger')this.act.arms=ARMS.map(own)
     if(kind==='stagger')this.tell('stagger',{dir:push.map(round),power:round(power)})
     else if(kind==='rise')this.tell('rise',{seconds:round(motion.length)})
     else this.tell('fall',{way:motion.way,kind:'knee',final:this.dead})
@@ -243,6 +244,8 @@ export class Reactions{
   pose(rig){
     const {act,figure,reel}=this,w=act?.w??(act?1:0)
     if(act&&w>0){
+      // The figure has its hips and waist in one piece, so a waist that was turned comes back first.
+      coil.identity();if(act.waist&&act.t<LET_GO)coil.copy(act.waist).slerp(NONE,smooth(act.t/LET_GO))
       rig.take('all',w);rig.free(w)
       if(act.kind==='fall'){
         const {rag}=this.fall;this.read(rag)
@@ -250,10 +253,12 @@ export class Reactions{
         for(const l of rag.links)rig.hold(l.joint,rag.local(l.name),1)
       }else{
         const arms=act.kind!=='stagger'
-        rig.root(act.motion.pose.hips,w)
-        for(const n of ['chest','neck',...SIDES.flatMap(s=>[...(arms?['shoulder.'+s,'elbow.'+s]:[]),'hip.'+s,'knee.'+s,'ankle.'+s])])rig.hold(n,figure.local(n),w)
+        const {at,turn}=act.motion.pose.hips
+        rig.root({at,turn:under.copy(coil).invert().premultiply(turn)},w)
+        rig.hold('chest',figure.local('chest').premultiply(coil),w)
+        for(const n of ['neck',...SIDES.flatMap(s=>[...(arms?['shoulder.'+s,'elbow.'+s]:[]),'hip.'+s,'knee.'+s,'ankle.'+s])])rig.hold(n,figure.local(n),w)
       }
-      rig.hold('waist',NONE,w);for(const s of SIDES)rig.hang(s,w)
+      rig.hold('waist',coil,w);for(const s of SIDES)rig.hang(s,w)
       if(act.kind!=='stagger'){rig.unaim('all',w);rig.bare(w)}
       // A stumble tears the hands away from a gun or a knee, but not in one tick.
       else if(act.t<LET_GO)ARMS.forEach((n,i)=>rig.hold(n,act.arms[i],w*(1-smooth(act.t/LET_GO))))

@@ -84,7 +84,7 @@ export function carriage(drive){
   // The steel itself rings after a blow, much faster than the body sways.
   const ring=[new Spring({hz:4.6/tempo,damp:.13/man.shudder}),new Spring({hz:5.7/tempo,damp:.12/man.shudder})]
   const all=Object.values(body)
-  let falling=0,sunk=false,low=[0,0],was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS,seen=0,from=[0,0]
+  let falling=0,sunk=false,own=1,low=[0,0],was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS,seen=0,from=[0,0]
   const reach=walker?walker.legs.map(l=>({l,tall:l.h.y-l.a.y,out:l.a.clone().sub(l.h).setY(0),at:new Vector3()})):[]
   const level=(tall,d)=>sqrt(Math.max(.1,tall*tall-d*d))
   // Goes to the next habit when the time of this one is up. Any motion ends it.
@@ -126,8 +126,8 @@ export function carriage(drive){
     })
   }
   return {
-    reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=0;low=[0,0];sunk=false;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
-    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w))},
+    reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=0;low=[0,0];sunk=false;own=1;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
+    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2},
     step(dt,input){
       const {tempo:slow}=drive,pace=drive.vel.length(),walk=mech.chassis.walk
       aim(input)
@@ -154,6 +154,8 @@ export function carriage(drive){
       for(const [k,s] of Object.entries(body))s.step(goals[k],dt)
       for(const s of ring)s.step(0,dt)
       doing().forEach((w,i)=>states[i].step(w,dt))
+      // handling.js holds the whole body in a stance. One that it moves in comes too fast for the guns to follow.
+      own=damp(own,(1-drive.stand.eased)**2,drive.stand.spec?.speed?8:40,dt)
       // One arm answers later than the other.
       low=low.map((n,i)=>damp(n,-(body.heave.at+(walker?.drop||0))/size,[16,9][i],dt))
       quiet=damp(quiet,drive.cues.swap||drive.move>.05||drive.boost>.05||drive.fly>.05||input.steer?0:1,1.4,dt)
@@ -164,8 +166,7 @@ export function carriage(drive){
       const breath=sin(drive.time*PI*2*.27/tempo),hum=calm*n(8,7.3)
       // On its thrusters it hangs from them: it rolls and heaves slowly, and they shake it.
       const jet=drive.boost*(1-s.fly),shake=jet*man.shudder*n(12,9)
-      // handling.js holds the arms while it aims, and the whole body in a stance.
-      const own=(1-drive.stand.eased)**2
+      // handling.js holds the arms while it aims.
       for(const joint in held){
         const {arm,rows}=held[joint],free=arm?own*(1-drive.aiming):own
         sum.fill(0)
