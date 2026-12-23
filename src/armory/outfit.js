@@ -9,7 +9,7 @@ import {weigh, TONNE} from './loadout.js'
 export function outfit(given,loadout,guns=[],instead=null){
   const {armory:kit,...rest}=given,{slots}=kit,triggers={...TRIGGERS,...kit.triggers},{tonnes,pace}=weigh(given,loadout)
   const {walk=4.72,boost=17.6,mass=1,...chassis}=given.chassis??{},held=slots.left?.fixed?undefined:ITEMS[loadout.left]??null
-  let spec=equip({...rest,gun:instead??ITEMS[loadout.right],left:held,guns:loadout.spare?[...guns.filter(g=>g.id!==loadout.spare),ITEMS[loadout.spare]]:guns,triggers,
+  let spec=equip({...rest,gun:instead??ITEMS[loadout.right],left:held,guns,triggers,
     chassis:{...chassis,mass:tonnes/TONNE,walk:walk*pace,boost:boost*pace}})
   const items=[]
   for(const slot of SLOTS){

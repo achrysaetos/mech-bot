@@ -18,7 +18,7 @@ Everything that a mech can carry. One file in `items/` for each thing, and a pla
 kestrel.wear({left:'plasma',back:'drones',armor:null})   // the rest stays as the class has it
 ```
 
-A loadout is `{right,left,shoulders,back,hip,armor}`, each the id of an item or `null`. `spare` is the gun on a gun rack. The same loadout gives the same mech object, so compare mechs with `===` and keep caches by mech. `mech.id` stays the class.
+A loadout is `{right,left,shoulders,back,hip,armor}`, each the id of an item or `null`. The same loadout gives the same mech object, so compare mechs with `===` and keep caches by mech. `mech.id` stays the class.
 
 | Slot | Button | Thunderhead |
 | --- | --- | --- |

@@ -15,12 +15,7 @@ function share(s){
 // What an item says in its own way. The rest follows from the state that all gear has, see combat/support.js.
 const OWN={
   // It stays switched on until the last round has left.
-  interceptor:(f,s)=>s.left===0?{state:'empty',note:''}:s.on?{note:'Watching the sky'}:{},
-  // The gun on it, and the hand that would get it now if that is not the right one.
-  gunrack(f,s,battle){
-    const gun=f.mech.weapons[f.mech.loadout.spare],hand=battle.draws?.(f)
-    return !gun||s.left===0?{}:{note:gun.name+(hand==='L'?', left hand':'')}
-  }
+  interceptor:(f,s)=>s.left===0?{state:'empty',note:''}:s.on?{note:'Watching the sky'}:{}
 }
 export function gear(f,s,battle){
   const {id,name,left,full,on,lost}=s,ready=share(s)
