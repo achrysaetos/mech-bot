@@ -27,6 +27,8 @@ export class Reel{
     const {mech}=drive,at=n=>vector(...mech.joints[n].at),damp=.34/loose
     this.drive=drive;this.size=mech.height/13.5;this.loose=loose
     this.pivot=Object.fromEntries(['chest','neck','shoulder.L','shoulder.R','waist'].map(n=>[n,at(n)]))
+    // The chest bends from the small of the back, so a shot into the middle of it still throws it back.
+    this.pivot.chest.y-=1.15*this.size;this.pivot.waist.y-=1.6*this.size
     this.trunk=new Sway(hz,damp,.55);this.hips=new Sway(hz*.8,damp*1.15,.3);this.slide=new Sway(hz*.9,.5,1.1*this.size)
     this.neck=new Sway(hz*1.9,.3,.5)
     this.arm={L:new Sway(hz*1.15,damp,.9),R:new Sway(hz*1.15,damp,.9)}
@@ -42,13 +44,13 @@ export class Reel{
     turned(spot.fromArray(at).sub(drive.pos),-drive.yaw);turned(line.fromArray(dir),-drive.yaw).normalize()
     // Sharp hits are felt more than their push alone would say.
     const felt=.06*sqrt(p)+p,arm=(from,reach)=>twist.crossVectors(lever.copy(spot).sub(from).divideScalar(reach*size).clampLength(0,1.4),line)
-    this.trunk.kick(arm(pivot.chest,3),.5*felt)
-    this.hips.kick(arm(pivot.waist,7),.22*felt)
-    this.slide.kick(vector(line.x,-.55,line.z),.55*size*felt)
+    this.trunk.kick(arm(pivot.chest,3),.72*felt)
+    this.hips.kick(arm(pivot.waist,7),.3*felt)
+    this.slide.kick(vector(line.x,-.55,line.z),.85*size*felt)
     this.shock.kick(arm(pivot.chest,3),.03+.05*min(1,p))
     const side=joint.split('.')[1]
     if(/^(neck|head)/.test(joint))this.neck.kick(arm(pivot.neck,1.2),.8*felt)
-    else this.neck.kick(arm(pivot.chest,3),-.25*felt)
+    else this.neck.kick(arm(pivot.chest,3),-.42*felt)
     if(/^(shoulder|elbow|wrist)/.test(joint)&&side)this.arm[side].kick(arm(pivot['shoulder.'+side],2.2),.9*felt)
     if(/^(hip|knee|ankle)/.test(joint)&&side)this.knee[side].kick(vector(line.x,1,line.z),1.3*felt)
   }

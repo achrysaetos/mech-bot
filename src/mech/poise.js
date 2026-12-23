@@ -4,7 +4,8 @@
 //   stagger  catch steps: `pace` of a step, `lift` of the foot, `dip` of the hips, `sway` of the body,
 //            `arms` thrown out for balance, `wide` between the feet
 //   knee     beaten to one knee. `hand`, `guard` and `press` say what the arms do, see rise.js
-//   rise     up from the ground. `style` is the way: knee, fists or kip. `wait` is the least it lies there
+//   rise     up from the ground. `style` is the way: knee, fists or kip. `gun` is the arm with a gun
+//            too long to push up with. `wait` is the least it lies there
 //   sink     the first half of a death by `kneel`. `both` knees, and `rest` if it stays there for good
 //   death    how it goes when nothing throws it: a style of fall.js, how much further `ahead` or `aside`
 //            to its left it goes than the last shot pushed
@@ -42,7 +43,7 @@ const OWN={
     reel:{hz:1.25,loose:1.3},
     stagger:{pace:1.08,lift:.9,dip:.8,sway:1.4,arms:.45},
     knee:{down:'L',hand:'up',hold:.45,long:1.35},
-    rise:{prop:'R',down:'L',hold:.4},
+    rise:{prop:'R',gun:'R',down:'L',hold:.4},
     death:{style:'crumple',ahead:2.6}
   },
   // A brawler: wide and low, catches itself on its fists, gets up like an ape, and dies sitting up.

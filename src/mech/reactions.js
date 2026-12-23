@@ -211,7 +211,7 @@ export class Reactions{
   read(rag){this.lies=this.figure.read(n=>rag.joint(n),this.lies)}
   // The arms go out against a stumble. Where the guns point suffers for it.
   balance(rig,{t,motion},w){
-    const {arms}=this.poise.stagger,u=t/motion.length,k=min(1,arms*min(1,t/.12)*(1-u)**1.3*1.5)*w,flap=Math.sin(t*9/this.tempo)
+    const {arms}=this.poise.stagger,u=t/motion.length,k=min(1,arms*smooth(t/.24)*(1-u)**1.3*1.5)*w,flap=Math.sin(t*9/this.tempo)
     rig.unaim(['shoulder.L','elbow.L','shoulder.R','elbow.R'],.75*k)
     for(const s of SIDES){
       const out=s==='L'?1:-1
