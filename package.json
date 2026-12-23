@@ -8,7 +8,7 @@
     "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/battle-test.mjs && node tools/swap-test.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs && npm run test:arena && npm run test:sound && npm run test:speed",
     "test:battle": "node tools/battle-test.mjs && node tools/swap-test.mjs",
     "test:sound": "node tools/sound-test.mjs",
-    "test:arena": "node tools/match-test.mjs && node tools/arena-test.mjs && node tools/arena-ui.mjs && node tools/match-ui.mjs",
+    "test:arena": "node tools/match-test.mjs && node tools/arena-test.mjs && node tools/sight-test.mjs && node tools/arena-ui.mjs && node tools/match-ui.mjs",
     "speed": "npm run page && node tools/speed.mjs",
     "test:speed": "node tools/speed-test.mjs",
     "arena": "node tools/arena-sim.mjs",
