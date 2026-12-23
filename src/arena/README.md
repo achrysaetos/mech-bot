@@ -139,7 +139,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 
 | File | Purpose |
 | --- | --- |
-| [arena.js](arena.js), [governor.js](governor.js) | The page mode: loading, the loop, switching it on and off, and the picture size on slow graphics cards |
+| [arena.js](arena.js) | The page mode: loading, the loop, switching it on and off. [../speed/](../speed/README.md) picks the quality and the picture size |
 | [match.js](match.js) | The rules of a match |
 | [autopilot.js](autopilot.js), [pilots/](pilots/index.js), [feet.js](feet.js), [gunnery.js](gunnery.js), [paths.js](paths.js) | Computer pilots: what they know, their plans, their feet, their guns, and ways round the scenery |
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |

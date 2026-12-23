@@ -17,6 +17,8 @@ const css=`
 #arenaDash{--x:max(26px,env(safe-area-inset-left));--y:max(20px,env(safe-area-inset-bottom));position:absolute;inset:0;pointer-events:none;text-shadow:0 0 2px #07090acc,0 1px 5px #07090a99}
 #arenaDash>*{position:absolute}
 #arenaDash [hidden]{display:none!important}
+/* The crew's screen takes the place of the instruments in a break. */
+.dk-rest>:not(.dk-top){visibility:hidden}
 #arenaDash :is(.t13,.key){letter-spacing:.02em}
 .dk-top{left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,1fr) 148px minmax(0,1fr);width:min(860px,100vw - 48px);align-items:start}
 .dk-clock{text-align:center;display:grid;justify-items:center}
@@ -49,6 +51,7 @@ const css=`
 .dk-facts{display:grid;gap:5px;font-size:calc(17px*max(1,var(--u)));white-space:nowrap;padding-bottom:2px}
 .dk-num{display:flex;align-items:baseline;gap:7px;line-height:.9}
 .dk-num b{font-weight:600;font-size:calc(44px*max(1,var(--u)))}
+.dk-list{display:contents}
 .dk-row{display:flex;align-items:center;gap:8px;transition:color .16s}
 .dk-row .key{margin:0}
 .dk-row.off{color:var(--ink2)}.dk-row.off .ticks{opacity:.6}
@@ -59,8 +62,8 @@ const css=`
 .dk-rival{right:max(26px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 92px);display:grid;justify-items:end;gap:8px;text-align:right}
 .dk-rival .dk-facts{justify-items:end;gap:2px;font-size:calc(15px*max(1,var(--u)))}
 .dk-guns{right:max(26px,env(safe-area-inset-right));bottom:var(--y);display:grid;gap:calc(13px*var(--u));justify-items:end;text-align:right;white-space:nowrap}
-/* The sound button stands below while nobody plays. */
-#arenaDash:not(.dk-play) .dk-guns{bottom:calc(var(--y) + 34px)}
+/* The sound button stands below while nobody plays, and in a pause. */
+:is(#arenaDash:not(.dk-play),.ar-halted #arenaDash) .dk-guns{bottom:calc(var(--y) + 34px)}
 .dk-gun{display:grid;grid-template-columns:1fr auto;gap:1px 12px;align-items:center;width:max-content}
 .dk-gun .key{grid-area:1/2/3/3;margin:0;width:2.7em;height:2.1em}
 .dk-gun .t20{font-size:calc(20px*max(1,var(--u)))}
@@ -91,8 +94,12 @@ const css=`
  .dk-clock .t54{font-size:36px}
  .dk-side .t20{font-size:17px}
 }
-@media(max-width:560px){
+@media(max-width:700px){
  #arenaDash{--x:max(14px,env(safe-area-inset-left))}
+ /* The menu buttons stand between the bars and the rival. */
+ .dk-rival{right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 100px)}
+ #arenaHud #arenaDash .dk-guns{right:max(14px,env(safe-area-inset-right));bottom:calc(var(--y) + 200px)}
+ .dk-ask{bottom:calc(var(--y) + 370px)}
 }
 .dk-touch .dk-own{top:calc(max(14px,env(safe-area-inset-top)) + 84px);bottom:auto}
 .dk-touch .dk-rival{right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 84px)}
@@ -130,12 +137,19 @@ function body(f){
 // Smoke, bricks and the interceptor of a mech, one line each.
 const CODES={smoke:'1',interceptor:'2'},SHORT={smoke:'Smoke',bricks:'Bricks',interceptor:'Interceptor'}
 function carried(f,keys){
-  const rows=(f.support??[]).map(s=>{
-    const left=el('span'),note=el('em'),node=el('div.dk-row',{},...keys&&CODES[s.id]?[key(CODES[s.id])]:[],el('span',{},SHORT[s.id]??s.name),left,note)
-    return {s,node,left,note,seen:null}
-  })
-  return {rows:rows.map(r=>r.node),update(){
-    for(const {s,node,left,note,...r} of rows){
+  const box=el('div.dk-list')
+  let rows=[]
+  // The crew may put another kind on between two rounds.
+  function build(){
+    rows=f.support.map(s=>{
+      const left=el('span'),note=el('em'),node=el('div.dk-row',{},...keys&&CODES[s.id]?[key(CODES[s.id])]:[],el('span',{},SHORT[s.id]??s.name),left,note)
+      return {s,node,left,note}
+    })
+    box.replaceChildren(...rows.map(r=>r.node))
+  }
+  return {node:box,update(){
+    if(f.support.length!==rows.length||f.support.some((s,i)=>s!==rows[i].s))build()
+    for(const {s,node,left,note} of rows){
       if(left.count!==s.left){left.count=s.left;left.replaceChildren(s.full>FAST?String(s.left):ticks(s.full,s.left))}
       flag(node,'gone',s.lost||!s.left);flag(node,'off',s.on===false)
       put(note,s.lost?'shot off':s.on===false?'off':'')
@@ -160,20 +174,20 @@ export function cockpit({follow}){
 
   // The mech whose instruments these are: the player's, or the one that the camera follows.
   function seat(f){
-    you=f;keys=!!f&&f===me
+    you=f;keys=!!f&&f===me;arms.what=null
     show(mine,f);show(arms,f)
     if(!f)return
     own=body(f);support=carried(f,keys)
     const number=el('b'),heat=el('em'),stance=el('div.dk-row',{},...keys&&f.mech.brace?.start==='hold'?[key('C')]:[],el('span',{},f.mech.brace?.name??''),el('em'))
     Object.assign(own,{number,heat,stance,glow:el('div.dk-row.lit',{},'You glow through the smoke')})
-    mine.replaceChildren(own.node,el('div.dk-facts',{},own.glow,...support.rows,...f.mech.brace?[stance]:[],el('div.dk-num',{},number,el('span.t13.caps.dim',{},'Core')),...keys?[]:[heat]))
+    mine.replaceChildren(own.node,el('div.dk-facts',{},own.glow,support.node,...f.mech.brace?[stance]:[],el('div.dk-num',{},number,el('span.t13.caps.dim',{},'Core')),...keys?[]:[heat]))
     guns=[]
   }
   function against(f){
     foe=f;show(other,f)
     if(!f)return
     rival=body(f);theirs=carried(f,false);rival.open=el('div.dk-open.foe.caps')
-    other.replaceChildren(rival.node,el('div.dk-facts',{},rival.open,...theirs.rows))
+    other.replaceChildren(rival.node,el('div.dk-facts',{},rival.open,theirs.node))
   }
   function racks(list){
     // The rows are built again only when a gun changes hands.
@@ -268,7 +282,7 @@ export function cockpit({follow}){
       if(seen!==you)seat(seen)
       const duel=match.mode==='duel',lock=duel?you&&fighters[1-you.id]:playing?fighters[hands.target]??foe:null
       if((lock??null)!==foe)against(lock??null)
-      flag(node,'dk-play',playing);flag(node,'dk-touch',playing&&hands.mode==='touch')
+      flag(node,'dk-rest',match.phase==='break');flag(node,'dk-play',playing);flag(node,'dk-touch',playing&&hands.mode==='touch')
       hold();speak(dt)
       if(duel)for(const {f,core,was,state,node:n} of sides){
         level(core,f.health);level(was,f.health);flag(core,'dk-low',f.alive&&f.health<.25)
