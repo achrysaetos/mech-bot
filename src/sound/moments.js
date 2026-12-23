@@ -91,7 +91,6 @@ export const MOMENTS={
     for(let t=.05;t<last-.1;t+=between(.09,.16))this.say('hit.bang',from,{when:when+t,rate:between(.9,1.3),gain:-5})
     // The recipe breathes in for .45 s before it blows.
     this.say('hit.reactor',from,{when:when+max(0,last-.45)})
-    this.say(a.id+'.fall',at,{when:when+last+.15,gain:-3})
     this.mixer.duck(8,1.2);this.excite(1);this.crowd('roar',last+.5,true)
   },
 
@@ -107,6 +106,20 @@ export const MOMENTS={
     this.say(this.actors[who].id+'.land',at,{when,near:own})
     if(own)this.tell('pit.jolt',{when,gain:-6})
   },
+  // A part of a falling mech meets the floor: the trunk with all its weight, an arm or a knee with less.
+  thud({who,part,at,load},{when}){
+    if(load<.05)return
+    // A wreck may end on its knees, so there every hard part counts as the fall.
+    const {id,f}=this.actors[who],trunk=load>.6||load>=.4&&(!f.alive||/chest|pelvis/.test(part)),gain=6*log2(load)
+    this.say(id+(trunk?'.fall':load>.25?'.land':'.step'),at,{when,gain:load>.25?gain+2:gain+14})
+    this.say(load>.4?'hit.crush':'hit.clang',at,{when,gain:gain-3})
+    if(load<.4)return
+    if(this.own(who))this.tell('pit.jolt',{when,gain:trunk?0:-6})
+    if(trunk){this.excite(.3);this.crowd('gasp',.35)}
+  },
+  stagger({who},{when}){this.say(this.actors[who].id+'.creak',this.chest(this.actors[who].f),{when,gain:8});this.excite(.06)},
+  rise({who},{when}){const a=this.actors[who];for(const t of [0,.9,1.9])this.say(a.id+'.creak',this.chest(a.f),{when:when+t,gain:6})},
+  stood({who}){this.crowd('cheer',this.actors[who].f.health<.4?.6:.3,true)},
   swing({who},{when}){const a=this.actors[who];this.say(a.id+'.creak',this.chest(a.f),{when,gain:5})},
   catch({at},{when}){this.say('aid.claws',at,{when,gain:-6})},
   brace({who,phase,broken,at},{when}){

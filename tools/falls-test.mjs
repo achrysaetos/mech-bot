@@ -24,7 +24,7 @@ function play(mech,act,seconds,{input={}}={}){
       for(let k=0;k<points.length;k+=3)lowest=Math.min(lowest,v.set(points[k],points[k+1],points[k+2]).applyQuaternion(q).y+p.y)
     }
   }
-  return {drive,told,hips,fastest,lowest,types:told.map(e=>e.type).filter(t=>t!=='crash')}
+  return {drive,told,hips,fastest,lowest,types:told.map(e=>e.type).filter(t=>t!=='thud')}
 }
 const mechs=await Promise.all(mechIds().map(loadMech)),HIT=30
 const ways={back:{x:0,z:-1},front:{x:0,z:1},side:{x:1,z:.2}}
@@ -47,7 +47,7 @@ for(const mech of mechs){
     const flat=play(mech,once({...dir,power:3,down:true,flat:true}),13)
     ends('fall to the '+way,flat);assert.deepEqual(flat.types,['fall','rise','stood'],named(mech.id,'falls to the',way,'and gets up'))
     assert(Math.min(...flat.hips.map(h=>h.y))<tall*.62,named(mech.id,'lies on the ground'))
-    assert(flat.told.some(e=>e.type==='crash'&&e.load>.1),named(mech.id,'hits the ground with weight'))
+    assert(flat.told.some(e=>e.type==='thud'&&e.load>.1),named(mech.id,'hits the ground with weight'))
   }
   for(const [way,dir] of Object.entries(ways)){
     const dead=play(mech,(d,i)=>{if(i===HIT){d.hear({type:'down'});d.reactions.collapse({...dir,power:1.2})}},11)
