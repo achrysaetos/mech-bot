@@ -634,8 +634,8 @@ export function director({canvas}){
   const flying=()=>!!tracks[match.player]?.f.alive&&match.phase!=='break'&&match.phase!=='over'
   function run(dt){
     const player=tracks[match.player],{phase}=match,over=phase==='over'
-    // In a break the player sees the crew's work from the front, and can look across at the other corner.
-    if(phase==='break'&&player){
+    // In a break the player sees the crew's work from the front, and can look across at the other corner. So can those who only watch.
+    if(phase==='break'&&(player||followed!==null)){
       const main=tracks[followed]??player
       if(shot?.kind!=='hero'||shot.main!==main)cut('hero',main)
       return
@@ -739,6 +739,7 @@ export function director({canvas}){
     backblast:e=>strike(e,{knock:.12,rattle:.4,reach:16}),
     step:e=>strike(e,{knock:.024*mass(e),rattle:.07*mass(e),reach:tracks[e.who].h*1.3,floor:true}),
     land:e=>strike(e,{knock:.13*mass(e),rattle:.3*mass(e),rumble:.12*mass(e),reach:22,floor:true}),
+    thud:e=>strike(e,{knock:.24*e.load*mass(e),rattle:.75*e.load*mass(e),rumble:.35*e.load*mass(e),reach:12+26*e.load,floor:true}),
     bite:e=>strike(e,{knock:.05*mass(e),rattle:.18*mass(e),reach:18,floor:true}),
     crumble:e=>strike(e,{knock:.02*(e.count||1),rattle:.12*min(4,e.count||1),reach:18}),
     topple:e=>strike(e,{rumble:.35,reach:40,floor:true}),

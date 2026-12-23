@@ -3,6 +3,7 @@ import {O, PI, mix} from '../../mech/forge.js'
 import {Shell, slab, edges} from '../../mech/plating.js'
 import {recalcNormals, smoothShade} from '../../../geometry-quality-kit/procedural-mesh.js'
 import {shift} from './vector.js'
+import {eye, grab, lamp, rungs, seam} from '../thunderhead/kit.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',B='bronze',N='nickel'
 
@@ -85,6 +86,7 @@ function breast(a,s){
   lay(a,A,BROW,b.upout,[[[1.02,.14],[1.07,.84]],[[1.35,.14],[1.35,.84]],[[1.53,.16],[1.49,.84]]],{out:.014,t:.03,c:.006})
   slats(a,G,BROW,b.upout,[1.09,1.45],[.28,.7],a.lite?2:4,.02,{out:.028,t:.03,c:.008})
   BROW.on(a,b.upout,.5,.44,.044).warning(O,.8,G);BROW.rivets(a,b.upout,.86,[.2,.8],.018).rivets(a,b.upout,1.6,[.5],.02)
+  if(!a.lite)grab(BROW.on(a,b.upout,1.63,.5),[0,-.15,.09],[0,.15,.09]);seam(BREAST.on(a,e,1.08,.8,.027),[-.17,0],[.1,0],[.1,-.12])
   for(const x of [.2,.86,1.02])BROW.rivets(a,b.out,x,[.5],.014)
 }
 
@@ -121,6 +123,8 @@ function shoulder(a){
   const c=new Shell('x',[[.86,Y(-.42,.42,9.94,10.2)],[1.2,Y(-.5,.52,9.96,10.36)],[1.52,Y(-.56,.58,9.96,10.4)],[1.78,Y(-.46,.48,9.98,10.33)]])
   c.piece(a,L,.86,1.42,{bevel:.024}).piece(a,A,1.455,1.78,{bevel:.02})
   const e=edges(c);c.on(a,e.up,1.24,.5).grille(O,.2,.3,4,M,.045);c.rivets(a,e.up,1.62,[.12,.88],.022)
+  // Two of the four points that a crane lifts it by.
+  eye(c.on(a,e.up,1.6,.5),.95)
   // A blue lip on the end of the yoke reaches over the root of the arm.
   const T=(w,y0,y1)=>[[-w-.03,y0],[-w-.03,y0+.03],[-w+.07,y1],[w-.03,y1],[w+.07,y0+.03],[w+.07,y0]]
   new Shell('x',[[1.58,T(.25,10.34,10.44)],[1.84,T(.27,10.32,10.42)],[2.02,T(.23,10.3,10.36)]]).piece(a,L,1.58,2.02,{bevel:.012})
@@ -194,6 +198,8 @@ export function waist(f){
     slab(h,L,[[-.24,-.1],[-.13,.07],[.13,.07],[.25,-.08],[.24,-.8],[.06,-1.36],[-.06,-1.36],[-.22,-.8]],{t:.1,c:.05})
     h.panel(A,[[-.12,-.7],[-.14,-.3],[-.08,-.22],[.1,-.22],[.14,-.3],[.1,-.86],[-.02,-.98]],-.04,.022,.015,.02,.007);h.slash(-.05,-.5,.022,.035,.14,'ivory',3)
     boss(h,[0,-.04,0],.1)
+    // The climb up the left leg goes on over the hip plate, under a work lamp.
+    if(s>0){rungs(h,3,-.98,{w:.3,pitch:.3,out:.1});lamp(h.at([0,-.2,.0],[.5,0,0]),.045)}
     // Rams and lines beside the waist.
     a.ram([.72,7.2,.26],[.78,8.22,.2],.06);a.hose('rubber',[[.6,7.3,-.1],[.86,7.5,-.12],[.92,7.8,-.1],[.7,8.14,-.08]],.05)
     a.hose(B,[[.5,7.3,-.4],[.76,7.5,-.44],[.82,7.8,-.42],[.62,8.14,-.36]],.036)

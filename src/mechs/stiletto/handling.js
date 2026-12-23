@@ -2,6 +2,7 @@
 // shoulders loose, and it is never still.
 // How to read and write these: src/mech/HANDLING.md
 import {clip} from '../../mech/clip.js'
+import {skate} from './skate.js'
 
 const both=(name,x,y=0,z=0)=>({[name+'.L']:[x,y,z],[name+'.R']:[x,-y,-z]})
 // A dueller's stance: one hip ahead, both guns out in front of it, elbows bent.
@@ -13,7 +14,8 @@ const bow=k=>clip({keys:[
   {t:.16,ease:'soft'},{t:1}
 ]})
 export const handling={
-  kick:{arm:[4.4,.36,.75,.16],chest:[2.3,.36,2.4],hips:[1.6,.42,2.2,.35],head:.45},
+  body:skate,
+  kick:{arm:[4.4,.36,.75,.16],chest:[2.3,.36,2.4],hips:[1.6,.42,2.2,.35],head:.45,hold:.7},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{micro:{reload:bow(1)},swarm:{reload:bow(1.5)}},
   // Guns crossed in front of the chest, muzzles up, while the heat goes out of its back.

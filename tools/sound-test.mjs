@@ -66,6 +66,12 @@ try{
     battle.lift(rack);for(let i=0;i<4;i++)arena.advance(1/60)
   })
   await page.click('.ar-leave');await until('it plays outside the arena',()=>sound.context.state==='suspended')
+  // The garage takes over from a fight that only stands still.
+  const garage=type=>page.evaluate(type=>{document.body.classList.toggle('inGarage',type==='enter');dispatchEvent(new CustomEvent('garage',{detail:{type}}))},type)
+  await garage('enter');await until('the hall does not hum',()=>sound.context.state==='running'&&sound.hall.beds.length===2)
+  assert.deepEqual(await page.evaluate(()=>[sound.score.beds.size,sound.score.actors.flatMap(a=>Object.values(a.loops)).length,sound.mixer.pace]),[0,0,1],'the fight goes on in the garage')
+  assert.ok(await page.isVisible('#sound button'),'no sound button in the garage')
+  await garage('leave');await until('it plays outside the garage',()=>sound.context.state==='suspended')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
-  console.log('First click, worker, mute, pause, level and leaving OK')
+  console.log('First click, worker, mute, pause, level, leaving and the garage OK')
 }finally{await browser.close()}

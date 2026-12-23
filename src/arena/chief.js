@@ -9,19 +9,23 @@ const plural=(name,n)=>n>1&&!/s$/.test(name)?name+'s':name
 const many=name=>/s$/.test(name)
 const whys=(...names)=>({hits,taken})=>sum(hits.filter(h=>names.includes(h.why)))/taken
 
-// Habits that cost a pilot armour. Each is the share of the damage that came through it.
+// Habits that cost a pilot armour. `of` is the share of the damage that came through it, and `fix` what to do instead.
 const HABITS={
   vent:{of:whys('vent'),weight:1.5,text:'while you were venting',fix:'Vent behind cover.'},
   heat:{of:whys('heat'),weight:1.4,text:'while you were overheated',fix:'Stop firing a moment sooner.'},
-  down:{of:whys('fallen','rising'),weight:1.4,text:'while you were on the ground'},
-  reel:{of:whys('thrown','staggered'),weight:1.2,text:'while you were off balance'},
+  down:{of:whys('fallen'),weight:1.4,text:'while you were on the ground'},
+  leave:{of:whys('rising'),weight:1.3,text:'while you were getting out of your stance',fix:'Leave it behind cover.'},
+  reel:{of:whys('staggered'),weight:1.2,text:'while you were stumbling'},
+  // Only its own gun throws a mech back: a shot on the ground that is over its limit.
+  kick:{of:whys('thrown'),weight:1.2,text:'while the kick of your own gun had you off balance',
+    fix:({me:{mech:{brace}}})=>brace?.start==='hold'&&brace.limit>1?'Take your stance before you fire it.':'Fire it from your thrusters.'},
   rear:{of:({hits,taken})=>sum(hits.filter(h=>h.side==='rear'))/taken,weight:1.4,text:'in the back',fix:'Keep them in front of you.'},
-  // Only when it cost more than its share of the time.
-  still:{of:({hits,taken,round,me})=>{const cost=sum(hits.filter(h=>h.still))/taken;return cost>round.still[me.id]/round.time+.1?cost:0},weight:.9,text:'while you stood still'}
+  // News only when it cost more than its share of the time.
+  still:{of:({hits,taken})=>sum(hits.filter(h=>h.still))/taken,news:(part,{round,me})=>part>round.still[me.id]/round.time+.1,weight:.9,text:'while you stood still'}
 }
-const habits=c=>c.taken<60?[]:Object.entries(HABITS).map(([kind,{of,weight,text,fix}])=>{
-  const part=of(c)
-  return part>=.22&&{kind,part,weight:part*weight,text:`You took ${share(part)} of your damage ${text}.${fix?' '+fix:''}`}
+const habits=c=>c.taken<60?[]:Object.entries(HABITS).map(([kind,{of,news,weight,text,fix}])=>{
+  const part=of(c),hint=typeof fix==='function'?fix(c):fix
+  return part>=.22&&(!news||news(part,c))&&{kind,part,weight:part*weight,text:`You took ${share(part)} of your damage ${text}.${hint?' '+hint:''}`}
 })
 // The gun that hurt most, and what its own numbers say about it.
 function gun({hits,taken,foe}){
@@ -41,20 +45,26 @@ function gun({hits,taken,foe}){
     :spec.speed<=150?`From 100 m a shot takes ${(100/spec.speed).toFixed(1)} seconds to reach you. Change direction when you see it leave.`:''
   return {kind:'gun',weight:damage/taken*.75,text:`You took ${share(damage/taken)} of your damage from their ${name}.${hint?' '+hint:''}`}
 }
-// The gun that wasted most of its shots, and from how far.
-function aim({me,round}){
+// The gun that wasted most of its shots, and why: the rival's interceptor, or the distance.
+function aim({me,foe,round}){
   const guns={}
   for(const s of round.shots)if(s.who===me.id){
     const name=plain(me.weapons[s.weapon]?.spec.name??'')
     if(name)(guns[name]??={name,ids:new Set(),shots:[]}).shots.push(s),guns[name].ids.add(s.weapon)
   }
-  return Object.values(guns).filter(g=>g.shots.length>=6).map(({name,ids,shots})=>{
+  return Object.values(guns).filter(g=>g.shots.length>=6).map(({name,ids,shots:all})=>{
+    const shots=all.filter(s=>s.landed||!s.stopped),stopped=all.length-shots.length,lost=stopped/all.length
+    if(lost>=.3)return {kind:'stopped',weight:.2+lost*.8,text:`Their interceptor shot down ${stopped} of the ${all.length} shots from your ${plural(name,ids.size)}. ${charge(foe)}`}
     const landed=shots.filter(s=>s.landed),missed=shots.filter(s=>!s.landed).map(s=>s.far).sort((a,b)=>a-b),rate=landed.length/shots.length
     if(rate>=.3)return
     const half=Math.floor(missed[Math.floor(missed.length*.4)]/10)*10,near=landed.length?sum(landed,s=>s.far)/landed.length:0
     const far=half>=40&&half>near?` Most of the misses left from over ${half} m.`:''
     return {kind:'aim',weight:(.42-rate)*1.4,text:`Your ${plural(name,ids.size)} hit with ${landed.length} of ${shots.length} shots.${far}`}
   })
+}
+function charge(foe){
+  const s=foe.system('interceptor')
+  return !s||s.lost?'It is gone now.':s.left?`It has ${s.left} round${s.left>1?'s':''} left.`:'It is empty unless their crew loads it.'
 }
 // The part of the rival that is closest to breaking off, of those that its crew could patch.
 function weak({foe}){

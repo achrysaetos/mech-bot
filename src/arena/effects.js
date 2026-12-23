@@ -323,6 +323,19 @@ export function effects({software,pipeline,wind}){
       gas.add(PLUME,x,0,z,0,0,0,{size:2.2+1.8*w,life:2,color:FLOOR,opacity:.7,burn:0,turn:0})
       spray(x,.2,z,0,.35,0,14*w,13,.03,{wide:1.1});shards(STONE,x,.2,z,0,.9,0,5*w,7,.2);grit(x,z,26*w,5.5,2*w)
     },
+    // A part of a falling mech strikes the floor or a wall. A big one throws up a ring of dust.
+    thud(e,c){
+      const [x,y,z]=e.at,[a,b,d]=e.normal,w=c.weight*sqrt(e.load)
+      if(w<.25)return
+      if(b>.5){
+        skirt(x,z,3+12*w,.5+1.1*w,3+7*w,.6+1.2*w,{opacity:.35+.35*e.load,life:1.8+1.6*w})
+        gas.add(PLUME,x,0,z,0,0,0,{size:1.2+2.8*w,life:1.2+w,color:FLOOR,opacity:.55+.25*e.load,burn:0,turn:0})
+        grit(x,z,24*w,3+4*w,.8+1.6*w)
+      }else gas.add(JET,x,y,z,0,0,0,{size:1+2*w,life:1+.6*w,color:CONCRETE,opacity:.8,burn:0,way:[a,b+.1,d],drag:3})
+      shards(STONE,x,y+.2,z,a,b*.8,d,1+7*w*w,3+5*w,.12+.14*w)
+      // Steel that scrapes over concrete.
+      spray(x,y+.1,z,a*.7,b*.35,d*.7,5+16*w,7+8*w,.024,{wide:1.1})
+    },
     // Cover that breaks. The blocks themselves are drawn by the cover.
     crack(e){debris(e,1,.6)},
     crumble(e){debris(e,min(4,e.count||1),e.cause==='crash'?.7:1)},
@@ -374,14 +387,17 @@ export function effects({software,pipeline,wind}){
   }
 
   // --- what goes on for as long as it lasts ---
-  function steam(c,i,count,force=1){
-    const {drive}=c.f,{joint,at,dir}=c.vents[i]
+  // `own` from 0 to 1 is for a mech that steams by itself: that steam has no pressure behind it, so the mech stays inside its cloud.
+  function steam(c,i,count,force=1,own=0){
+    const {drive,zones}=c.f,{joint,at,dir,zone}=c.vents[i]
+    if(zones[zone]?.lost)return
     drive.locate(joint,at,p);drive.heading(joint,dir,u)
     if(random()<count)shimmer.heat(p.x+u.x*1.4,p.y+u.y*1.4+.4,p.z+u.z*1.4,1.5*force,.9,.9,1.6)
     for(let k=some(count);k>0;k--){
       const s=between(7,12)*force
       gas.add(JET,p.x,p.y,p.z,u.x*2,u.y*2,u.z*2,{size:between(2.2,3.4)*force,life:between(.7,1.1),color:STEAM,opacity:.3,burn:0,way:[u.x+between(-.1,.1),u.y+between(-.1,.1),u.z+between(-.1,.1)],drag:2,delay:random()*.2})
       smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*s,u.y*s+1,u.z*s,STEAM,between(.8,1.3)*force,1.6,.2,{rise:1.6,drag:2.4,delay:random()*.25})
+      if(random()<.5*own)smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*1.6,.8,u.z*1.6,STEAM,between(1.9,2.8),3.4,.34,{rise:.35,drag:.9,swell:.9})
     }
   }
   // Model coordinates of a mech to world coordinates.
@@ -393,9 +409,11 @@ export function effects({software,pipeline,wind}){
   function live(c,dt){
     const {f}=c,{drive}=f
     if(!f.alive)return
-    if(f.overheated||f.venting){
-      c.brew+=dt*(f.venting?9:5)
-      for(;c.brew>1;c.brew--)steam(c,Math.floor(random()*c.vents.length),1,f.venting?1.3:.8)
+    // A mech can also say by itself how much it steams, with a signal called `steam`.
+    const own=drive.levels?.steam||0,brew=max(f.venting?9:f.overheated?5:0,9*own)
+    if(brew){
+      c.brew+=dt*brew
+      for(;c.brew>1;c.brew--)steam(c,Math.floor(random()*c.vents.length),1,f.venting||own>.3?1.3:.8,own)
     }
     const speed=hypot(drive.vel.x,drive.vel.z)
     if(drive.boost<.25||speed<6||drive.altitude>1.2)return
