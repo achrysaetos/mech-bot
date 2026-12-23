@@ -66,15 +66,20 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
 {
   const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),quiet=[]
+  for(const f of match.battle.fighters)f.drive.spared=true
   score.reset(match)
   const stages={entrance:['dark','arrive','gate','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
   for(const scene in stages)for(const stage of stages[scene]){
     const before=mixer.played.length
     score.event({type:'scene',scene,stage,who:0,at:[0,0,0],time:0});score.update(1/60,match,1/60)
     if(score.held)quiet.push(stage)
-    if(!/end|fatal|aim|fire|grip|start/.test(stage))assert.ok(mixer.played.length>before,scene+' '+stage+' is silent')
+    if(scene==='entrance'&&stage!=='end')assert.ok(!named(mixer.played,'place.count').length,'it counts down during an entrance')
+    if(!/end|fatal|aim|fire|grip/.test(stage))assert.ok(mixer.played.length>before,scene+' '+stage+' is silent')
   }
   assert.deepEqual(quiet,['kneel','aim','fire'])
+  const before=mixer.played.length
+  score.event({type:'down',who:1,at:[0,0,0],time:0});score.update(1/60,match,1/60)
+  assert.ok(!named(mixer.played.slice(before),'hit.reactor').length,'the loser blows up before the finishing blow')
 }
 
 // The first visit to the garage has no fight to take sounds from.

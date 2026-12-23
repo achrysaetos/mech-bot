@@ -503,12 +503,13 @@ export class Body{
         const lit=l.level*min(1,l.left/6)
         if(this.chance(1.7*lit*share,dt)){hull.spot(l,at).y+=(.9+1.2*l.level)*scale;fx.burst('smoke',at,{size:(.7+1.1*l.level)*scale,v:vel})}
         if(this.chance(1.4*lit,dt))fx.burst('ember',hull.spot(l,at),{size:.5*l.level*scale})
-        if(this.chance(.8*lit,dt)){const size=(1.2+1.9*l.level)*scale;hull.spot(l,at);fx.shimmer.heat(at.x,at.y+size*.9,at.z,size*.8,1.2,.8,1.6)}
+        // The air bends over a fire that stands still, not behind one that runs.
+        if(vel.lengthSq()<1&&this.chance(.8*lit,dt)){const size=(1.2+1.9*l.level)*scale;hull.spot(l,at);fx.shimmer.heat(at.x,at.y+size*.9,at.z,size*.8,1.2,.8,1.6)}
       }
     }
     // A core that is nearly through trails smoke wherever it was hit.
     const hurt=1-fighter.health/.4,{core}=this
-    if(hurt<=0||this.death||!this.chance(2.5+5*hurt,dt))return
+    if(hurt<=0||this.death||!this.chance(2+3*hurt,dt))return
     const list=this.shown(core)
     this.where(list[Math.floor(random()*list.length)].name,at).y+=.8*scale
     fx.burst(random()<.5?'smoke':'trail',at,{size:(.55+.5*hurt)*scale,v:vel})
