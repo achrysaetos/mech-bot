@@ -29,7 +29,7 @@ export function supply(match){
   return {
     // Once a tick while the fight runs.
     step(){
-      const clock=match.fought??battle.time-match.rules.countdown,now=match.round??null
+      const clock=match.fought??battle.time-match.rules.countdown,now=match.rounds>1?match.round:null
       if(now!==round){round=now;done=new Set();start=clock}
       const t=clock-start,last=now===3
       if(!last)WAVES.guns.forEach((at,k)=>{if(now===null||!k)once(k,t>=at,()=>pads.forEach((pad,i)=>battle.drop(wishes[(i+flip+k*pads.length)%wishes.length],pad)))})

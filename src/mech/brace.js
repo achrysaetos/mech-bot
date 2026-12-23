@@ -50,6 +50,11 @@ export class Brace{
     this.lost.off+=row.off??0
     if(this.most<=0)this.fall()
   }
+  // The crew has put some of them back. `gone` are the zones that are still lost.
+  regain(gone){
+    this.lost={in:1,out:1,limit:1,off:0}
+    for(const zone of gone)this.lose(zone)
+  }
   // Knocked out of it.
   fall(){if(this.phase==='in'||this.phase==='set'){this.broken=true;this.go('out')}}
   go(phase){this.phase=phase;this.changed.push(phase)}
