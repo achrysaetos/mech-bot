@@ -63,7 +63,7 @@ export function scenery(ground,{software=false}={}){
   around(both(gates,'tower'),GATES,1)
   const mast=both(cranes,'mast');for(const a of cranes.MASTS)one(mast,[0,0,0],a)
   one(both(cranes,'portal'),[0,0,-146]);cranes.CRANES.forEach(({at:[x,z]},i)=>one(both(cranes,i?'shaftS':'shaftN'),[x,0,z]))
-  one(both(harbour,'quay'));one(harbour.piece('deck'),[0,0,0],0,{shadow:false})
+  one(both(harbour,'quay'));one(both(harbour,'works'));one(harbour.piece('deck'),[0,0,0],0,{shadow:false})
   for(const name of ['docks','hills'])one(harbour.piece(name,.6),[0,0,0],0,{shadow:false,into:far})
   far.add(sea(u.time))
 

@@ -156,7 +156,7 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | `crowd.js`, `people.js` | Who sits in which seat, what they wear and do, and the bodies that they are drawn from |
 | `flags.js`, `signs.js` | What they wave, and the big screens |
 | `cranes.js`, `moving.js` | The floodlight masts and both cranes, and how the cranes swing |
-| `harbour.js`, `gulls.js`, `heli.js` | The quay, the ship and the hills, the birds, and the helicopter with the searchlight |
+| `harbour.js`, `gulls.js`, `heli.js` | The quay with the works where the crane guns are made, the ships and the hills, the birds, and the helicopter with the searchlight |
 | `weather.js` | Sun, storm and night (`MOODS`), and the change from one to the next. Rain and lightning |
 | `heart.js`, `fire.js`, `vents.js` | What is left of the reactor in the last round, the ring of fire, and steam |
 

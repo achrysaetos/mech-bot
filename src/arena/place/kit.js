@@ -22,7 +22,7 @@ export const FINISH={
   // A wall that lamps shine on where no real light reaches.
   lit:[0x9a9c9c,0,.9,0xb4c6d8,.55],
   // The same in a room with warm lamps, near them and away from them.
-  cosy:[0x9a7a58,0,.9,0xffa860,1.25],cosyB:[0x7a5a40,0,.9,0xff9450,.42]
+  cosy:[0x9a7a58,0,.9,0xffa860,1.25],cosyB:[0x7a5a40,0,.9,0xff9450,.42],cosyC:[0x6b5848,0,.88,0xff9450,.13]
 }
 const looks={}
 const lookOf=name=>looks[name]??=(()=>{
