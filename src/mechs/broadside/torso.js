@@ -1,7 +1,7 @@
 import {O, PI, shape} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
-import {boss, text} from './trim.js'
+import {boss, rungs, hatch, eye, door, filler} from './trim.js'
 
 // Side view of the breast armour, z and y: under-slope, main face, brow and deck.
 const bust=(front,lo,hi,depth)=>[[front-depth,lo+.12],[front-.42,lo],[front,lo+.34*(hi-lo)],[front-.07,lo+.72*(hi-lo)],[front-.44,hi],[front-depth,hi]]
@@ -22,7 +22,7 @@ export function chest(f){
     a.hose('rubber',[[.72,6.84,-.62],[1.2,7,-.86],[1.62,7.4,-.8],[1.8,7.9,-.62]],.06)
   }
 }
-// The furnace: three stacked slots behind armoured slats, between a gorget and a keel.
+// The oil cooler: three stacked slots behind armoured slats, between a gorget and a keel.
 function sternum(f){
   f.hull('frame','y',[[7.5,0,1.1,.34,.7,.08],[7.86,0,1.34,.62,.9,.12],[8.3,0,1.44,.78,1,.14],[8.95,0,1.32,.8,.9,.14],[9.2,0,1.12,.66,.7,.12]],.03)
   const c=f.at([0,8.5,1.9],[-.09,0,0])
@@ -30,20 +30,18 @@ function sternum(f){
   c.pad('gap',[0,-.03,.05],.44,.72,.03,.07,.006)
   for(let i=0;i<3;i++){
     const y=.2-i*.23
-    c.pad('glow',[0,y,.062],.31,.05,.03,.016,.005)
+    c.pad('bronze',[0,y,.058],.33,.06,.03,.016,.005)
     c.at([0,y+.085,.1],[.62,0,0]).pad('mid',O,.42,.13,.045,.02,.008)
   }
-  c.at([0,-.45,.05],[0,0,0]).slash(-.07,0,0,.035,.09,'amber',3)
   pin(c,[[-.27,.33],[.27,.33],[-.27,-.27],[.27,-.27]],.05,.022)
   // Gorget: one wedge that ties both breast plates together.
   const g=f.at([0,9.12,1.66],[-.62,0,0])
   slab(g,'light',mirrorX([[.5,.3],[.56,.12],[.4,-.2],[.2,-.32]]),{t:.34,c:.07})
   g.panel('armor',mirrorX([[.3,.18],[.34,.08],[.24,-.1],[.12,-.18]]),-.05,.026,.018,.02,.007)
-  g.pad('signal',[0,.02,.03],.2,.035,.02,.012,.004)
   // Keel, pointing down over the belly.
   const k=f.at([0,7.62,1.72],[.3,0,0])
   slab(k,'light',mirrorX([[.3,.3],[.38,.14],[.15,-.42]]),{t:.5,c:.075})
-  k.slash(-.09,.1,0,.045,.13,'ivory',3);pin(k,[[0,-.2]],0,.024)
+  pin(k,[[0,-.2]],0,.024)
 }
 function breast(a,s){
   const under=new Shell('x',[[.5,bust(1.78,7.78,8.7,1.3)],[1.3,bust(1.72,7.88,8.8,1.3)],[2.1,bust(1.36,8.26,8.95,1.1)],[2.46,bust(1.08,8.5,8.95,.8)]])
@@ -58,9 +56,6 @@ function breast(a,s){
   pin(face,[[-.29,-.13],[-.21,.14],[.38,.14],[.3,-.13]],.045,.021)
   const brow=plate.on(a,e.upout,.98,.5)
   brow.panel('armor',[[-.42,-.16],[-.42,.1],[-.32,.17],[.32,.17],[.42,.08],[.42,-.16]],-.05,.026,.018,.022,.008)
-  const note=text(brow);note.warning([-.2,0,.026],1.15,'ivory');note.ticks([.16,.03,.026],.2,'ivory')
-  const mark=plate.on(a,e.out,1.98,.52)
-  if(s>0)mark.code(-.02,.02,0,.38,'ivory','12');else mark.slash(-.13,.01,0,.07,.24,'ivory',3)
   const deck=plate.on(a,e.up,1.05,.42)
   deck.grille(O,.56,.34,4,'mid',.055)
   for(const [t0,us] of [[.6,[.16,.84]],[1.5,[.16,.84]],[1.82,[.2,.8]],[2.4,[.5]]])plate.rivets(a,e.out,t0,us,.026)
@@ -69,16 +64,16 @@ function breast(a,s){
   const lip=edges(under)
   for(const x of [1,1.36,1.72]){
     const l=under.on(a,lip.downout,x,.52)
-    l.pad('frame',O,.3,.15,.05,.03,.01);l.pad('glow',[0,0,.024],.2,.045,.02,.014,.004)
+    l.pad('frame',O,.3,.15,.05,.03,.01);l.pad('glass',[0,0,.024],.2,.06,.02,.02,.004)
   }
-  under.rivets(a,lip.downout,.72,[.5],.024).rivets(a,lip.downout,2.1,[.5],.024)
+  under.rivets(a,lip.downout,.72,[.5],.023).rivets(a,lip.downout,2.1,[.5],.023)
 }
 // Each rib is shorter than the one above, down to the belly.
 function ribs(a){
   for(let i=0;i<3;i++){
     const r=a.at([.98-.12*i,7.74-.25*i,1.22-.12*i],[.24,.42,.3])
     slab(r,i?'graphite':'armor',[[-.58+.05*i,-.1],[-.52+.05*i,.11],[.64-.1*i,.11],[.76-.1*i,.01],[.62-.1*i,-.11]],{t:.42,c:.045})
-    pin(r,[[.44-.08*i,0],[-.38+.04*i,0]],0,.022);if(!i)r.slash(-.06,0,0,.035,.1,'ivory',3)
+    pin(r,[[.44-.08*i,0],[-.38+.04*i,0]],0,.022);
   }
 }
 // Armoured collar. The head sits low behind it.
@@ -86,7 +81,7 @@ function collar(a){
   const c=a.at([1.06,9.3,-.12],[0,Math.PI/2,0]).at(O,[-.16,0,0])
   slab(c,'light',[[-.86,-.12],[-.76,.2],[-.1,.52],[.62,.7],[.98,.5],[.98,-.12]],{t:.2,c:.055})
   c.panel('armor',[[-.24,.02],[-.1,.32],[.54,.48],[.8,.36],[.8,.02]],-.05,.03,.02,.024,.009)
-  c.slash(.1,.2,.03,.05,.19,'ivory',3);pin(c,[[-.62,.06],[-.42,.24],[.9,.42],[.9,0]],0,.024);pin(c,[[.7,.1],[-.13,.1]],.03,.02)
+  pin(c,[[-.62,.06],[-.42,.24],[.9,.42],[.9,0]],0,.024);pin(c,[[.7,.1],[-.13,.1]],.03,.02)
   // Inner lining, seen past the cheeks.
   c.pad('graphite',[.1,.12,-.26],1.5,.46,.1,.12,.02)
   for(let i=0;i<5;i++)c.pad('dark',[-.42+i*.26,.14,-.32],.07,.34,.05,.02,.006)
@@ -97,7 +92,7 @@ function yoke(a,s){
   const deck=new Shell('x',[[1.12,side(8.9,9.52,1)],[1.9,side(8.9,9.46,1)],[2.44,side(8.92,9.3,.84)]])
   deck.piece(a,'graphite',1.12,1.44,{bevel:.03}).piece(a,'light',1.48,2.44,{bevel:.036})
   const e=edges(deck),top=deck.on(a,e.up,1.71,.56)
-  top.panel('armor',shape(.44,.72,.1),-.05,.034,.022,.026,.009);top.grille([0,.06,.034],.3,.4,5,'mid',.055);text(top).warning([0,-.25,.034],.7,'ivory')
+  top.panel('armor',shape(.44,.72,.1),-.05,.034,.022,.026,.009);filler(top.at([0,.08,.034]),.11)
   pin(top,[[-.17,.3],[.17,.3]],.034,.02)
   if(s>0){
     // Rangefinder mast on the left, below the line of the rockets, smoke dischargers on the right.
@@ -113,22 +108,19 @@ export function back(f){
   // Armoured rear wall of the collar.
   const wall=f.at([0,9.42,-1.02],[0,Math.PI,0]).at(O,[-.14,0,0])
   slab(wall,'light',mirrorX([[.94,-.2],[1.02,.28],[.72,.6],[.24,.68]]),{t:.2,c:.06})
-  wall.panel('armor',mirrorX([[.6,-.04],[.66,.2],[.5,.38],[.16,.44]]),-.05,.03,.02,.024,.009);wall.grille([0,.16,.03],.62,.28,3,'mid',.05)
+  hatch(wall.at([0,.24,0],O,[.92,.92,.92]));wall.code(-.62,.14,0,.1,'ivory','PULL')
   pin(wall,[[-.84,.24],[.84,.24],[-.8,-.08],[.8,-.08]],0,.026)
-  // Magazine spine with its feed rail.
-  const spine=f.at([0,8.4,-1.98],[0,Math.PI,0])
-  slab(spine,'graphite',mirrorX([[.17,.86],[.25,.6],[.25,-.72],[.14,-.96]]),{t:.4,c:.05})
-  for(let i=0;i<7;i++)spine.pad(i%3?'mid':'bronze',[0,-.7+i*.22,.02],.3,.13,.08,.03,.008)
   for(const s of [-1,1]){
     const a=f.flip(s)
     // Engine cover: a shell that leans out at the top.
     const box=(w,x,z0,z1)=>[[x-w,z1],[x-w,z0+.2],[x-w+.2,z0],[x+w-.26,z0],[x+w,z0+.3],[x+w,z1]]
-    const cover=new Shell('y',[[7.62,box(.44,.8,-2.02,-1.3)],[7.9,box(.56,.86,-2.2,-1.2)],[8.9,box(.62,.94,-2.36,-1.2)],[9.24,box(.52,.92,-2.1,-1.2)]])
+    const cover=new Shell('y',[[7.62,box(.44,1.36,-2.02,-1.3)],[7.9,box(.52,1.42,-2.2,-1.2)],[8.9,box(.56,1.5,-2.36,-1.2)],[9.24,box(.48,1.48,-2.1,-1.2)]])
     cover.piece(a,'armor',7.62,7.98,{bevel:.03}).piece(a,'light',8.02,9.24,{bevel:.04})
     const e=edges(cover),r=cover.on(a,e.down,8.5,.46)
-    r.panel('mid',shape(.8,.74,.13),-.06,.045,.03,.04,.012);r.grille([0,0,.045],.62,.56,6,'frame',.08);pin(r,[[-.33,-.3],[.33,-.3],[-.33,.3],[.33,.3]],.045,.022)
-    cover.rivets(a,e.down,7.82,[.14,.86],.026).rivets(a,e.down,9.08,[.16,.84],.026).rivets(a,e.downout,8.2,[.5],.024).rivets(a,e.downout,8.9,[.5],.024)
+    cover.rivets(a,e.down,7.82,[.14,.86],.023).rivets(a,e.down,9.08,[.16,.84],.023).rivets(a,e.downout,8.2,[.5],.023).rivets(a,e.downout,8.9,[.5],.023)
     const flank=cover.on(a,e.out,8.52,.45);flank.grille(O,.5,.62,5,'mid',.06)
+    rungs(cover.on(a,e.out,8.02,.84),4,.34)
+    r.border('graphite',shape(.92,1.06,.1),-.05,.03,.06,.012);
     // Foot of the launcher.
     a.hull('dark','y',[[8.7,1.72,-1.42,.8,.8,.16],[9.3,1.82,-1.52,.74,.72,.14],[9.72,1.86,-1.6,.6,.62,.12]],.03)
     a.hull('mid','y',[[9.26,1.82,-1.52,.84,.84,.16],[9.46,1.84,-1.55,.8,.8,.16]],.02)
@@ -156,26 +148,26 @@ export function waist(f){
   pin(belt,[[-.56,.08],[.56,.08],[-.34,.02],[.34,.02]],0,.026)
   const guard=f.at([0,5.26,.86],[.16,0,0])
   slab(guard,'armor',mirrorX([[.4,.34],[.36,-.06],[.13,-.46]]),{t:.42,c:.075})
-  guard.panel('graphite',mirrorX([[.24,.2],[.2,-.04],[.07,-.24]]),-.05,.026,.018,.02,.007);guard.slash(-.09,.06,.026,.045,.14,'ivory',3);pin(guard,[[-.3,.22],[.3,.22]],0,.024)
+  guard.panel('graphite',mirrorX([[.24,.2],[.2,-.04],[.07,-.24]]),-.05,.026,.018,.02,.007);pin(guard,[[-.3,.22],[.3,.22]],0,.024)
   const stern=f.face([0,5.46,-1.2],'z',-1)
-  stern.hull('frame','y',[[-.5,0,-.2,1.1,.5,.14],[-.14,0,-.12,1.5,.6,.2],[.44,0,-.2,1.3,.5,.16]],.03);stern.grille([0,-.14,.19],.8,.3,3,'mid',.07)
+  stern.hull('frame','y',[[-.5,0,-.2,1.1,.5,.14],[-.14,0,-.12,1.5,.6,.2],[.44,0,-.2,1.3,.5,.16]],.03);stern.grille([0,-.14,.19],.8,.3,3,'mid',.07);for(const x of [-.52,.52])eye(stern.at([x,-.2,.12]))
   const tail=f.at([0,6.02,-1.34],[-.1,PI,0])
   slab(tail,'light',mirrorX([[.44,.34],[.58,.1],[.36,-.3]]),{t:.5,c:.08});tail.panel('armor',mirrorX([[.27,.2],[.36,.05],[.22,-.17]]),-.05,.03,.02,.022,.008)
-  tail.pad('signal',[0,.05,.034],.3,.045,.02,.014,.004);tail.slash(-.08,-.08,.03,.035,.1,'ivory',3);pin(tail,[[-.45,.12],[.45,.12]],0,.024)
+  pin(tail,[[-.45,.12],[.45,.12]],0,.024)
   for(const s of [-1,1]){
     const a=f.flip(s)
     // The side skirt hangs outside the thigh.
     const side=a.at([2.52,6.06,-.18],[-.16,Math.PI/2,0])
     slab(side,'armor',[[-.62,.42],[.62,.42],[.68,.08],[.42,-.62],[-.42,-.62],[-.68,.08]],{t:.2,c:.075})
-    side.hub([0,.02,0],.3,'mid',8);side.slash(-.12,-.44,0,.05,.16,'ivory',3);pin(side,[[-.5,.28],[.5,.28]],0,.028)
+    side.hub([0,.02,0],.3,'mid',8);pin(side,[[-.5,.28],[.5,.28]],0,.028)
     // Covers over the hip bearings.
     const cap=a.at([1.26,6.72,.22],[-.98,.1,-.12])
-    slab(cap,'armor',[[-.34,-.4],[-.38,.3],[-.2,.46],[.4,.46],[.56,.24],[.52,-.3],[.36,-.44]],{t:.18,c:.06});cap.grille([.06,.06,0],.44,.3,3,'mid',.05);pin(cap,[[-.2,-.28],[.36,-.28]],0,.024)
+    slab(cap,'armor',[[-.34,-.4],[-.38,.3],[-.2,.46],[.4,.46],[.56,.24],[.52,-.3],[.36,-.44]],{t:.18,c:.06});door(cap.at([.08,.03,0]),.6,.5)
     const roof=a.at([1.26,6.72,-.62],[-.95,PI,0])
-    slab(roof,'graphite',[[-.46,-.36],[-.5,.3],[.3,.34],[.36,-.36]],{t:.18,c:.06});roof.grille([-.06,.02,0],.44,.26,3,'mid',.05);pin(roof,[[-.36,-.24],[.24,-.24]],0,.024)
+    slab(roof,'graphite',[[-.46,-.36],[-.5,.3],[.3,.34],[.36,-.36]],{t:.18,c:.06});pin(roof,[[-.36,-.24],[.24,-.24]],0,.024)
     const rear=a.at([1.34,6.02,-1.1],[-.24,PI,0])
     slab(rear,'light',[[-.58,.16],[-.44,.4],[.4,.4],[.46,-.3],[.2,-.5],[-.36,-.42]],{t:.26,c:.075})
-    rear.panel('armor',[[-.38,.08],[-.28,.24],[.24,.24],[.28,-.18],[.12,-.31],[-.23,-.26]],-.04,.03,.02,.024,.008);rear.grille([-.04,.04,.03],.36,.2,3,'mid',.045);rear.slash(-.11,-.17,.03,.032,.1,'ivory',3);pin(rear,[[-.44,.12],[.34,.3],[.06,-.4]],0,.024)
+    rear.panel('armor',[[-.38,.08],[-.28,.24],[.24,.24],[.28,-.18],[.12,-.31],[-.23,-.26]],-.04,.03,.02,.024,.008);pin(rear,[[-.44,.12],[.34,.3],[.06,-.4]],0,.024)
     boss(a.face([.76,5.2,-1],'x'),O,.2,'bronze')
   }
 }
@@ -185,5 +177,5 @@ export function skirt(f){
   const front=f.at([0,-.32,.16],[-.34,.2,.06])
   slab(front,'light',[[-.44,.36],[.46,.38],[.58,.14],[.46,-.24],[.12,-.44],[-.36,-.32]],{t:.24,c:.07})
   front.panel('graphite',[[-.26,.2],[.28,.22],[.36,.08],[.28,-.14],[.08,-.26],[-.22,-.18]],-.04,.03,.02,.024,.008)
-  front.grille([.03,.06,.03],.34,.16,2,'mid',.045);front.slash(-.03,-.11,.03,.03,.09,'ivory',3);pin(front,[[-.33,.26],[.42,.24],[.11,-.33]],0,.024)
+  pin(front,[[-.33,.26],[.42,.24],[.11,-.33]],0,.024)
 }

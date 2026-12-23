@@ -2,8 +2,9 @@
 // Their paint, wear and light are worked out in world space.
 import * as T from 'three'
 import {lit} from '../render/lit.js'
-import {peep, peepGLSL} from '../render/peep.js'
 import {scans, scansGLSL} from '../render/scans.js'
+import {peep, peepGLSL} from '../render/peep.js'
+import {scars, scarGLSL} from './cover/scars.js'
 
 const lcg=seed=>()=>{seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
 const sketch=(w,h)=>{
@@ -166,13 +167,29 @@ const floorGround=`
   ground*=1.-gap*.9;roughs=mix(roughs,1.,gap);
   vec2 slope=(.5-near.ba)*2.*(plate>.5?(dice.y<.42?1.:.2):.55)*spin*(1.-.7*oil);
   slope+=(dice.yz-.5)*.012;
+  // What this fight has done to it: craters down to the fresh concrete, dents in steel, scrapes, dust and soot.
+  vec4 hit=scar(p);
+  if(max(max(hit.r,hit.g),max(hit.b,hit.a))>.004){
+    vec4 raw=textureGrad(scanMap,vec3(p/2.1,RUBBLE),dx/2.1,dy/2.1);
+    float pit=smoothstep(.1,.32,hit.r+(raw.r-.5)*.3*step(.03,hit.r))*(1.-plate);
+    ground=mix(ground,vec3(.2,.197,.19)*raw.r*2.*(1.-.5*smoothstep(.45,1.,hit.r)),pit);
+    ground=mix(ground,vec3(.17,.165,.16)*near.r*2.,plate*smoothstep(.2,.5,hit.r)*.7);
+    ground+=vec3(.09,.088,.085)*hit.a*(.4+near.r);
+    float lies=clamp(hit.b*(.35+1.1*fine.b)*(1.-.75*wetness),0.,.85);
+    ground=mix(ground,vec3(.215,.205,.19)*(.7+.6*raw.r),lies);
+    float burnt1=clamp(hit.g*(.75+.6*fine.b),0.,.95);
+    ground=mix(ground,ground*.1+.003,burnt1);
+    roughs=mix(roughs,.94,max(max(pit,lies),burnt1));metals*=1.-max(max(pit,lies),burnt1);
+    slope=mix(slope,(.5-raw.ba)*2.6,pit)+scarBump(p).xz*1.5;
+  }
   // Water gathers in the low places first: worn hollows, and along the joints.
-  float hollow=.74*stain.b+.12*(1.-hue.a)+.14*fine.b-.1*lip+WATER,pool1=0.,damp=0.;
+  // The shape of a puddle comes from a blurred picture. The sharp one has steps that show along the edge.
+  float hollow=.8*texture(scanMap,vec3(p/23.,WEAR),2.5).b+.05*(1.-hue.a)+.15*texture(scanMap,vec3(p.yx/5.7+.31,WEAR),2.).b-.06*lip+.3*hit.r+WATER,pool1=0.,damp=0.;
   if(wetness>0.){
-    float rise=hollow-mix(.98,.5,wetness);
-    pool1=smoothstep(0.,.03,rise);damp=smoothstep(-.16,0.,rise);
-    ground*=mix(1.,plate>.5?.75:mix(.5,.4,damp),wetness*.95);
-    roughs=mix(roughs,plate>.5?.2:mix(.4,.16,damp)+(near.g-.5)*.2,wetness*.9);slope*=1.-.6*damp*wetness;
+    float rise=hollow-mix(.98,.5,wetness*wetness);
+    pool1=smoothstep(0.,.045,rise+(near.r-.5)*.02);damp=smoothstep(-.24,.01,rise);
+    ground*=mix(1.,plate>.5?.75:mix(.5,.3,damp),wetness*.95);
+    roughs=mix(roughs,plate>.5?.33:mix(.4,.16,damp)+(near.g-.5)*.2,wetness*.9);slope*=1.-.6*damp*wetness;
     ground=mix(ground,ground*.55+vec3(.004,.0042,.004),pool1);
     roughs=mix(roughs,.045,pool1);metals*=1.-pool1;slope*=1.-pool1*.97;
     if(raining>0.&&broad<.25)slope+=drops(p)*(.12+.88*pool1)*.2*(1.-smoothstep(.06,.25,broad))*smoothstep(0.,.3,raining);
@@ -194,9 +211,9 @@ const floorGlow=`
 export function floorMaterial(u,{marks,call,plate,water='0.'}){
   const m=new T.MeshStandardMaterial({roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,scans)
+    Object.assign(s.uniforms,u,scans,scars)
     s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xz;')
-    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+marks+mirror+rain+
+    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
       s.fragmentShader.replace('#include <color_fragment>',floorGround.replace('MARKS',call).replace('PLATE',plate).replace('WATER',water))
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.04,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
@@ -237,7 +254,8 @@ const steelGround=`
   diffuseColor.rgb=max(base,vec3(.002));
 `
 export function steelMaterial(u){
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1});m.userData.peep=true
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1})
+  m.userData.peeps=true                    // the depth pass has to leave the same holes
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans,peep)
     s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+s.vertexShader.replace('#include <begin_vertex>',`

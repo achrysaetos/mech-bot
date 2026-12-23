@@ -1,12 +1,26 @@
 // What a film camera adds: blur while the shutter is open, light that spreads in the lens, an exposure
 // that follows the scene, the curve of the film, grain.
 import {AdditiveBlending, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, WebGLRenderTarget} from 'three'
+import {airGLSL} from './resolve.js'
 import {Pass} from './screen.js'
 import {world, worldGLSL} from './world.js'
 
-const MOVE=`
+const MOVE=airGLSL+`
+uniform sampler2D raw;uniform vec2 inSize,jitter;uniform float airy;
 uniform sampler2D now,warps;uniform vec2 outSize;uniform float blur,warped;uniform mat4 wasView;uniform mat3 eyeTurn;
 out vec4 o;
+// The lights in the air, which the smoothing leaves out.
+vec3 lights(vec2 uv){
+  if(airy<.5)return vec3(0.);
+  vec2 q=uv*inSize+jitter-.5,f=fract(q);ivec2 i=ivec2(floor(q)),most=ivec2(inSize)-1;
+  vec3 sum=vec3(0.);
+  for(int k=0;k<4;k++){
+    ivec2 c=ivec2(k&1,k>>1),t=clamp(i+c,ivec2(0),most);
+    vec3 s=min(texelFetch(raw,t,0).rgb,400.);
+    sum+=s*(1.-solidShare(t,s))*(c.x==0?1.-f.x:f.x)*(c.y==0?1.-f.y:f.y);
+  }
+  return sum;
+}
 void main(){
   vec2 uv=st;
   if(warped>0.){vec2 w=texture(warps,st).rg;uv+=clamp(w,-.03,.03)*vec2(outSize.y/outSize.x,1.);}
@@ -18,8 +32,8 @@ void main(){
   }
   v*=blur;
   float far=length(v*outSize);v*=min(1.,48./max(far,1e-3));
-  vec3 sum=texture(now,uv).rgb;
-  if(far<1.5){o=vec4(sum,1.);return;}
+  vec3 sum=texture(now,uv).rgb,air=lights(uv);
+  if(far<1.5){o=vec4(sum+air,1.);return;}
   float all=1.,z=solidDepth(uv),jump=dither(gl_FragCoord.xy+turnBy)-.5;
   for(int i=0;i<8;i++){
     vec2 q=uv+v*((float(i)+.5+jump)/8.-.5);
@@ -27,7 +41,7 @@ void main(){
     float w=solidDepth(q)>z*.93?1.:.15;
     sum+=texture(now,q).rgb*w;all+=w;
   }
-  o=vec4(sum/all,1.);
+  o=vec4(sum/all+air,1.);
 }`
 const DOWN=`
 uniform sampler2D from;uniform vec2 texel;uniform float first;
@@ -106,24 +120,24 @@ void main(){
     // Shadows a little cold, lights a little warm.
     c*=mix(cool,warm,smoothstep(.02,.5,l));
     c=screen(clamp(c,0.,1.));
-    float g=dither(gl_FragCoord.xy+turnBy*3.1)+dither(gl_FragCoord.yx*1.7+turnBy*5.3+11.)-1.;
+    float g=speck(gl_FragCoord.xy+turnBy*3.1);
     c+=g*grain*(.35+sqrt(max(l,0.))*(1.-l));
   }
-  c+=(dither(gl_FragCoord.xy)-.5)/255.;
+  c+=speck(gl_FragCoord.xy+91.)/255.;
   if(cutout>0.){o=vec4(c,src.a);return;}
   if(backdrop>0.){
     vec2 q=(st-vec2(.49,.485))*vec2(min(aspect,1.6),.966);
     float pool=exp(-3.4*dot(q,q)),wash=exp(-19.*(st.y-.28)*(st.y-.28));
     vec3 dark=vec3(.052,.063,.08)+pool*vec3(.19,.21,.232)+wash*vec3(.057,.059,.062);
     vec3 light=vec3(.743,.758,.766)+pool*vec3(.173,.16,.139)+wash*.046;
-    c=mix(mix(dark,light,theme)+(dither(gl_FragCoord.xy)-.5)*.0058+rays*bloom*.5,c,src.a);
+    c=mix(mix(dark,light,theme)+speck(gl_FragCoord.xy+91.)*.004+rays*bloom*.5,c,src.a);
   }
   o=vec4(c,1.);
 }`
 const target=(w,h,type=HalfFloatType,filter=LinearFilter)=>new WebGLRenderTarget(w,h,{type,format:RGBAFormat,depthBuffer:false,magFilter:filter,minFilter:filter})
 export class Lens{
   constructor(shared){
-    this.move=new Pass('motion blur',{...world,now:{value:null},warps:{value:null},outSize:{value:[1,1]},blur:{value:0},warped:{value:0},wasView:shared.wasView,eyeTurn:shared.eyeTurn},worldGLSL+MOVE)
+    this.move=new Pass('motion blur',{...world,now:{value:null},raw:{value:null},thin:{value:null},inSize:{value:[1,1]},jitter:{value:[0,0]},airy:{value:0},warps:{value:null},outSize:{value:[1,1]},blur:{value:0},warped:{value:0},wasView:shared.wasView,eyeTurn:shared.eyeTurn},worldGLSL+MOVE)
     this.down=new Pass('bloom down',{from:{value:null},texel:{value:[0,0]},first:{value:0}},DOWN)
     this.up=new Pass('bloom up',{from:{value:null},texel:{value:[0,0]},weight:{value:1}},UP,{transparent:true,blending:AdditiveBlending})
     this.meter=new Pass('meter',{from:{value:null},was:{value:null},quick:{value:1}},METER)
@@ -132,10 +146,13 @@ export class Lens{
     this.levels=[];this.eyes=[target(1,1,HalfFloatType,NearestFilter),target(1,1,HalfFloatType,NearestFilter)];this.fresh=true
   }
   // Blur along the way that things have moved, for the share of the picture time in which the shutter is open.
-  blur(r,source,w,h,share,warps){
+  // resolve holds the lights that it left out.
+  blur(r,source,w,h,share,warps,resolve){
     if(this.moved?.width!==w||this.moved.height!==h){this.moved?.dispose();this.moved=target(w,h)}
     const u=this.move.uniforms
     u.now.value=source.texture;u.outSize.value=[w,h];u.blur.value=share;u.warps.value=warps?.texture??null;u.warped.value=warps?1:0
+    u.airy.value=resolve?1:0
+    if(resolve){const v=resolve.uniforms;u.raw.value=v.now.value;u.thin.value=v.thin.value;u.inSize.value=v.inSize.value;u.jitter.value=v.jitter.value}
     this.move.run(r,this.moved)
     return this.moved
   }

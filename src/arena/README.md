@@ -117,8 +117,10 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [place/](place/) | The arena itself. See below |
-| [cover.js](cover.js), [materials.js](materials.js) | The cover on the floor, and the steel, concrete and floor that the place is made of |
-| [effects.js](effects.js), [particles.js](particles.js), [wreck.js](wreck.js) | Shots, explosions and smoke, and mechs that lose parts and fall |
+| [materials.js](materials.js) | The steel, the concrete and the floor that the place is made of |
+| [cover.js](cover.js) | The dome of the reactor. All other cover is in [cover/](cover/README.md) |
+| [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
+| [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
 | [director.js](director.js) | The camera |
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
 | [sight.js](sight.js), [shoulder.js](shoulder.js) | What the player looks and aims at, and where from |

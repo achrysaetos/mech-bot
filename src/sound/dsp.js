@@ -205,6 +205,38 @@ export function scatter(rnd,seconds,many,{make,when=()=>rnd()*seconds,level=()=>
   return x
 }
 
+// ---- Recordings ----
+// Real sounds from the public domain, listed in clips/credits.json. bank.js and tools/clips.mjs fill the shelf.
+export const shelf={}
+// A copy to work on. `rate` below 1 makes it bigger and slower. `from` and `to` cut it, in seconds of the original.
+export function clip(name,{rate=1,from=0,to=Infinity}={}){
+  const whole=shelf[name]
+  if(!whole)throw Error('No recording '+name)
+  const x=whole.slice(round(from*RATE),to===Infinity?whole.length:round(to*RATE))
+  return rate===1?x:tape(rate>1?low(x,RATE*.45/rate):x,rate)
+}
+// Bring a layer to a known peak, so that the levels in a stack mean something.
+export function level(x,to=1){const p=peak(x);return p?gain(x,to/p):x}
+// A steady sound as long as you like, out of a short recording: overlapping pieces from random places.
+export function weave(rnd,x,seconds,piece=.5){
+  const n=min(count(piece),x.length-1),hop=n>>1,out=new Float32Array(count(seconds)+n)
+  for(let at=0;at+n<=out.length;at+=hop){
+    const from=floor(rnd()*(x.length-n))
+    for(let i=0;i<n;i++)out[at+i]+=x[from+i]*sin(PI*i/n)
+  }
+  return out.slice(hop,hop+count(seconds))
+}
+// Harder (more than 0) or softer attack, without touching the tail.
+export function snap(x,by){
+  let quick=0,slow=0
+  for(let i=0;i<x.length;i++){
+    const v=abs(x[i])
+    quick+=(v-quick)*(v>quick?.09:.0012);slow+=(v-slow)*(v>slow?.0016:.0012)
+    x[i]*=pow((quick+1e-4)/(slow+1e-4),by)**.5
+  }
+  return x
+}
+
 // ---- The two things that make a war machine ----
 // The blast of a charge that burns at once. `size` is how long the pressure lasts, in milliseconds:
 // .4 a machine gun, 1.2 a 30 mm cannon, 3 a tank gun, 6 a howitzer, 12 a bomb.
