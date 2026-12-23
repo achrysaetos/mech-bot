@@ -9,6 +9,7 @@ import {pauldron, forearm, hand} from './arms.js'
 import {thigh, knee, shin, foot, PINS} from './legs.js'
 import {cannon, barrels, pod, cradle, tubes, PIVOT} from './guns.js'
 import {thruster} from './trim.js'
+import {manner, gait} from './manner.js'
 
 const frame={hip:[1.42,6.15,-.18],knee:[1.9,3.9,1],ankle:[2.3,.92,-.2],waist:[0,6.15,-.18],chest:[0,7.05,0],neck:[0,9.3,.35],
   shoulder:[3.12,9,-.05],elbow:[3.62,7.1,-.45],wrist:[3.7,5.55,1.5]}
@@ -71,7 +72,8 @@ export default biped({
     back:[{box:[[0,7.74,-1.74],[3.68,2.35,1.55]]},{box:[[0,9.1,-1.1],[1.6,.5,.75]]}],waist:[{box:[[0,5.47,-.12],[2.4,2.5,2.4]]}],
     pauldron:[{box:[[.31,-.27,-.02],[1.81,1.82,2.56]],turn:[-.08,.09,-.2]}]
   },
-  chassis:{walk:4.2,boost:14,mass:1.35},
+  manner,
+  chassis:{gait,walk:4.2,boost:14,mass:1.35},
   jets:['L','R'].map(side=>({part:'jet.'+side,at:[0,0,.42],dir:[0,0,1],radius:.4,length:5})),
   pilot:{range:[18,45]},
   weapons:{

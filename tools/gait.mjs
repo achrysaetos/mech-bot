@@ -7,6 +7,7 @@ import {Drive} from '../src/mech/drive.js'
 import {DEMO, sequence} from '../src/mech/demo.js'
 import {compile} from '../src/mech/build.js'
 import {loadMech, pick} from './mechs.mjs'
+import {touching, contact, world} from './motion/measure.mjs'
 
 export const drills={
   demo:sequence,
@@ -45,10 +46,11 @@ export function drill(mech,shell){
       extent=Math.max(extent,drive.pos.length());alt=Math.max(alt,drive.altitude)
       drive.legs.forEach((l,i)=>{
         err=Math.max(err,l.error)
-        const planted=drive.boost<.0001&&drive.altitude<.001&&l.sole.y<1e-7&&drive.fly<.0001&&(!drive.brace||drive.stand.set)
-        const now=l.ankle.clone().applyAxisAngle(v.set(0,1,0),drive.yaw).add(drive.pos).setY(0)
-        if(planted&&last[i])slip=Math.max(slip,now.distanceTo(last[i]))
-        last[i]=planted?now:null
+        // What the foot stood on a moment ago is still where it was, also while the foot rolls over it. On the way
+        // into a stance and out of it the feet move.
+        if(!touching(drive,l)||drive.brace&&!drive.stand.set){last[i]=null;return}
+        if(last[i])slip=Math.max(slip,world(drive,l,last[i].point).sub(last[i].at).setY(0).length())
+        const point=contact(drive,l);last[i]={point,at:world(drive,l,point)}
       })
       if(j%4)continue
       for(const {name,at,parent,move} of Object.values(mech.joints)){
