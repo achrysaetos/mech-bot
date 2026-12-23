@@ -121,17 +121,19 @@ if(mech.refit){
 const dummy=await loadMech('kestrel'),TIME=20
 for(const w of Object.values(mech.weapons)){
   const touch=mech.chassis.radius+dummy.chassis.radius
-  const far=['melee','slam'].includes(w.kind)?touch+.3:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
+  // Gear is worked by the button of the place that it sits in, and may move the mech.
+  const gear=w.kind==='gear'&&mech.items.find(i=>i.id===w.id)
+  const far=['melee','slam'].includes(w.kind)?touch+.3:gear?Math.max(touch,(w.splash||0)*.6):w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
   const battle=new Battle({seed:3,toughness:1e4,fighters:[{mech,at:[0,0]},{mech:dummy,at:[0,far],yaw:Math.PI}]}),[me,foe]=battle.fighters
   let damage=0,first=null,faded=0
   for(let i=0;i<120*TIME;i++){
     const charge=w.kind==='ram'
     if(w.kind==='mine')foe.drive.pos.set(0,0,i%600<240?30:0)
     else if(!charge)foe.drive.pos.set(0,0,far)
-    if(!charge)me.drive.pos.set(0,0,0)
+    if(!charge&&!gear)me.drive.pos.set(0,0,0)
     else if(i%600===0){me.drive.reset();foe.drive.reset({at:[0,far]})}
     me.heat=0
-    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,forward:+charge,boost:charge}])){
+    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[gear?gear.slot:w.slot]:!gear||i%600<12,forward:+charge,boost:charge}])){
       if(e.type==='fade')faded++
       if(e.weapon!==w.id)continue
       if(e.type==='hit'){damage+=e.damage;first??=e.time}
