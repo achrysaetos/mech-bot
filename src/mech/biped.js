@@ -269,7 +269,7 @@ function build(put,given,more){
   const zones={
     core:{hp:420,vital:true,armor:{front:.8,rear:1.3}},
     head:{hp:110,sheds:true,lost:{turn:.75}},
-    ...both(side=>({['arm'+side]:{hp:190,sheds:!fixed(side)},['leg'+side]:{hp:210,lost:{speed:.55,turn:.7,jump:false}}}))
+    ...both(side=>({['arm'+side]:{hp:190,sheds:!fixed(side)},['leg'+side]:{hp:210,lost:{speed:.45,turn:.7,jump:false}}}))
   }
   const standard=Object.keys(zones)
   for(const [name,z] of Object.entries(spec.zones||{})){

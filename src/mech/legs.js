@@ -21,6 +21,9 @@ function limb(mech,spec){
 }
 // The knee follows this fraction of the foot's turn.
 const TWIST=.34
+// What a dead ankle does to its foot, in radians: it stands turned out, and in the air its toes hang down. They scrape
+// over the floor and touch it first, and then the heel slaps down after them.
+const SPLAY=.55,HANG=.5
 // How eagerly a foot in the air follows a change of mind, per second.
 const HASTE=20
 const gain=(rows,s,axis)=>rows.reduce((sum,[i,signal,k])=>i===axis?sum+k*(s[signal]??0):sum,0)
@@ -68,7 +71,8 @@ export class Legs{
     at.x+=pos.x;at.z+=pos.z
     return dt?at.add(this.drive.coast(dt)):at
   }
-  facing(leg){return this.drive.yaw+(this.drive.stand.foot(leg.id)?.yaw??(this.gait.stand?.[leg.id]?.yaw||0)*this.still)}
+  facing(leg){const place=this.drive.stand.foot(leg.id);return this.drive.yaw+(place?.yaw??(this.gait.stand?.[leg.id]?.yaw||0)*this.still)+(place?0:this.splay(leg))}
+  splay(leg){return leg.s*SPLAY*this.drive.ails.leg[leg.id].ankle}
   off(l){return Math.hypot(l.sole.x-this.anchor(l).x,l.sole.z-this.anchor(l).z)}
   // How far a foot may stand from its place. A stance is exact.
   get slack(){const {stand}=this.drive;return this.legs.some(l=>stand.foot(l.id))?Math.min(this.gait.slack,.08*this.size):this.gait.slack}
@@ -120,8 +124,8 @@ export class Legs{
         if(r.y<0)r.y=drift.y=0
         spot.copy(l.residual);const up=Math.max(0,spot.y);spot.y=0
         l.sole.copy(this.anchor(l)).add(turned(spot,yaw));l.sole.y=up
-        l.footYaw=yaw+wrap(l.footYaw-yaw)*Math.exp(-dt*11)
-        l.roll=damp(l.roll,way.z*(lead>0?-.17:.3)*slide,9,dt);l.fall=0;l.load=.5
+        const out=yaw+this.splay(l);l.footYaw=out+wrap(l.footYaw-out)*Math.exp(-dt*11)
+        l.roll=damp(l.roll,way.z*(lead>0?-.17:.3)*slide+HANG*ails.leg[l.id].ankle*Math.max(drive.fly,drive.boost)*(1-slide),9,dt);l.slap=l.roll>.1;l.fall=0;l.load=.5
       }
       this.gliding=true
       return
@@ -203,8 +207,8 @@ export class Legs{
     const slip=drive.stand.locked?0:drive.ails.leg[l.id].ankle*clamp(-2.4*drive.surge*drive.forward-.1,0,1)
     l.slides=slip>.2
     if(slip)l.sole.addScaledVector(drive.vel,.65*slip*dt)
-    if(l.roll<0&&l.slap){
-      l.fall+=dt*46/Math.max(.6,drive.tempo**2);l.roll=Math.min(0,l.roll+l.fall*dt)
+    if(l.slap){
+      l.fall+=dt*46/Math.max(.6,drive.tempo**2);l.roll=l.roll<0?Math.min(0,l.roll+l.fall*dt):Math.max(0,l.roll-l.fall*dt)
       if(l.roll===0){l.slap=false;l.fall=0;drive.mark('slap',{leg:l.id})}
       return
     }
@@ -212,11 +216,12 @@ export class Legs{
     heading.set(Math.sin(l.footYaw),0,Math.cos(l.footYaw))
     const behind=spot.copy(this.anchor(l)).sub(l.sole).setY(0).dot(heading)/size,peel=this.gait.peel??1,back=clamp(-1.5*drive.vel.dot(heading)-.2,0,1)
     // A leg that rests stands on its toes.
-    const easy=this.walking?0:.2*clamp(1-3*l.load,0,1),want=held||(behind>.75&&back<1?Math.min(.62,(behind-.75)*.34)*peel*(1-back):behind<-1.1&&back?Math.max(-.3,(behind+1.1)*.2)*peel*back:easy)
+    const easy=this.walking?0:.2*clamp(1-3*l.load,0,1),push=1-.8*drive.ails.leg[l.id].ankle,want=held||push*(behind>.75&&back<1?Math.min(.62,(behind-.75)*.34)*peel*(1-back):behind<-1.1&&back?Math.max(-.3,(behind+1.1)*.2)*peel*back:easy)
     l.roll=damp(l.roll,want,held?6:!this.walking?3:back>.5&&l.roll>0?5:14,dt)
   }
   swing(a,dt){
     const {drive,gait,size}=this,{stand,ails,yaw}=drive,l=this.legs[a.id],{knee,hip,ankle,drag}=ails.leg[l.id]
+    l.slides=false
     a.elapsed+=dt*(a.goal?1:1+.9*this.taut)
     // The foot is off the floor before it goes anywhere. It rises gently and falls with its weight.
     // A worn hip is slow to bring the thigh along, and a worn knee folds late and lets the foot drop.
@@ -241,11 +246,11 @@ export class Legs{
     heading.set(Math.sin(l.footYaw),0,Math.cos(l.footYaw))
     const along=clamp(spot.copy(goal).sub(a.from).setY(0).dot(heading)/(2.4*size),-1,1)
     const strike=-(along>0?gait.toe:Math.abs(gait.toe))*along*(1-Math.max(ankle,.7*drag)),trail=.16*Math.max(0,along)*Math.sin(PI*Math.min(1,t*1.9))**2
-    l.roll=a.roll*(1-ramp(t,.08,.62))+trail+strike*ramp(t,.42,.92)+(.42*ankle+.12*knee)*Math.sin(PI*t)
+    l.roll=a.roll*(1-ramp(t,.08,.62))+trail+strike*ramp(t,.42,.92)+HANG*ankle*ramp(t,0,.3)+.12*knee*Math.sin(PI*t)
     // The heel that a stance holds up.
     l.roll+=(a.roll+(held-a.roll)*easing-l.roll)*a.held
     if(t===1){
-      l.sole.y=0;l.slap=l.roll<0;l.fall=1.5
+      l.sole.y=0;l.slap=l.roll<0||ankle>.1&&!held;l.fall=1.5
       this.active=null;this.rest=a.rest;drive.steps++
       drive.landed=[{id:l.id,at:vector(l.sole.x,drive.deck,l.sole.z)}]
     }

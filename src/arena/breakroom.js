@@ -130,7 +130,7 @@ const KINDS=[
     show(f,{zone}){
       const name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
       const gains=returns(f,zone)?[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]:[]
-      return [el('p',{},gone(f,zone)?'Shot off.':(condition(f,zone)||'Worn')+'.'),
+      return [el('p',{},f.zones[zone].lost?f.mech.zones[zone].sheds?'Shot off.':'Dead.':gone(f,zone)?'Not in its hand.':(condition(f,zone)||'Worn')+'.'),
         el('p',{},f.zones[zone].vital?'Gets new armour and new machinery. The frame stays as it is.':`Comes back as new${gains.length?', with '+list(gains):''}.`)]
     }},
   {kind:'rearm',name:'Re-arm',label:({load},f)=>load?'Gear and '+plain(f.mech.weapons[load].name):'Gear',
@@ -156,7 +156,7 @@ export function breakroom({root,eye}){
     const name=el('h2.t20.caps.'+tone),core=el('span.dim'),harm=el('p.dim'),text=el('p'),fill=el('b'),lane=el('span.bar.'+tone+'-bar',{},fill)
     return {node:el(tone==='you'?'div.own':'div',{},el('div.box',{},name,core),harm,text,lane),set(f,c){
       const whose=tone==='foe'&&match.player>=0?'Their':'The'
-      say(name,f.name+(match.player<0&&foe.name===match.battle.fighters[0].name?' '+'AB'[f.id]:''));say(core,'Core '+coreWord(f));say(harm,`Broken: ${broken(f)}.`)
+      say(name,f.name+(match.player<0&&foe.name===match.battle.fighters[0].name?' '+'AB'[f.id]:''));say(core,'Core '+coreWord(f));say(harm,`Damaged: ${broken(f)}.`)
       say(text,c.phase==='done'?c.job?word(f,c.job,'done'):`${whose} crew leaves it as it is.`
         :c.phase==='works'?`${whose} crew is ${word(f,c.job,'doing')}.`
         :c.phase==='picks'?`${whose} crew is choosing.`:`${whose} crew chooses second.`)
@@ -219,7 +219,7 @@ export function breakroom({root,eye}){
     if(at>=0)rows[at].option=rows[at].jobs.indexOf(best)
     const fact=chief(match.ledger,me.id,said)
     said.push(fact);say(words,fact.text)
-    say(score,`Broken on your mech: ${broken(me)}.`)
+    say(score,`Damaged on your mech: ${broken(me)}.`)
   }
   function stop(){
     if(turned){turn(false);eye.follow(null)}

@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {world, worldGLSL} from '../render/world.js'
 
-const {random,floor,min,max,exp,abs,PI}=Math
+const {random,floor,min,max,exp,PI}=Math
 export const between=(a,b)=>a+random()*(b-a)
 // Turns a rate per second into a whole number for this frame that is right on average.
 export const some=n=>floor(n+random())
@@ -287,11 +287,13 @@ void main(){
     const {wet}=this,d=wet.data
     for(let k=wet.count-1;k>=0;k--){
       const i=k*12
-      if(abs(d[i+8]-r)>.01||(d[i]-x)**2+(d[i+1]-z)**2>(d[i+2]*.55+.1)**2)continue
+      if(d[i+8]!==Math.fround(r)||(d[i]-x)**2+(d[i+1]-z)**2>(d[i+2]*.55+.1)**2)continue
       const share=min(1,(size/d[i+2])**2)
       d[i]+=(x-d[i])*share;d[i+1]+=(z-d[i+1])*share;d[i+2]=min(2.4,Math.hypot(d[i+2],size*.6));d[i+4]=min(d[i+4],2)
       return
     }
+    // The fuller the pool, the fewer new ones: each has to lie there until it has dried.
+    if(random()>(1-wet.count/wet.most)**2)return
     const i=wet.next()
     d[i]=x;d[i+1]=z;d[i+2]=size;d[i+3]=random()*6.283;d[i+4]=0;d[i+5]=between(50,70);d[i+6]=SPILL;d[i+7]=.92;d[i+8]=r;d[i+9]=g;d[i+10]=b;d[i+11]=random()
   }

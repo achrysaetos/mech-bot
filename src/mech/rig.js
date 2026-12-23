@@ -204,14 +204,23 @@ export class Rig{
     q.slerp(body.q,body.w)
     p.copy(spot).sub(spot.copy(middle).applyQuaternion(q))
   }
+  // The parts that are on the mech now: not what was shot off, nor the guns that its hand does not hold. Each with the
+  // foot that it stands on, if any.
+  get steel(){
+    const {drive}=this,{mech,arms,stand}=drive,off=[...stand.gone].filter(z=>mech.zones[z]?.sheds)
+    for(const id in mech.hand?.guns)if(arms?!arms[id]?.held:id!==mech.hand.home)off.push(id)
+    const key=off.join()
+    if(this.off!==key){
+      const none=new Set(off.flatMap(z=>mech.zones[z]?.parts??[])),foot=n=>/^ankle\.[LR]$/.test(n)?n.at(-1):null
+      this.off=key;this.rest=Object.entries(hull(mech)).filter(([n])=>!none.has(n)).map(([,part])=>({part,side:foot(part.joint)??foot(mech.joints[part.joint].parent??'')}))
+    }
+    return this.rest
+  }
   // How far the lowest point of the body is below the floor, in metres. Standing feet do not count.
   get sunk(){
-    const {drive,loose,goals}=this
+    const {loose,goals}=this
     let low=Infinity
-    for(const part of Object.values(hull(drive.mech))){
-      const side=part.joint==='ankle.L'?'L':part.joint==='ankle.R'?'R':null
-      if(!side||loose[side]||goals.foot[side].w)low=Math.min(low,this.lowest(part))
-    }
+    for(const {part,side} of this.steel)if(!side||loose[side]||goals.foot[side].w)low=Math.min(low,this.lowest(part))
     return -low
   }
   // The height of the lowest point of one part.
