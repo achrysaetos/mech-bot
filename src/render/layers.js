@@ -1,9 +1,9 @@
 // Which pass draws what. three.js layers, one bit each.
 //   SOLID  writes depth, casts and takes shadow, darkens corners. The default.
-//   AIR    smoke, flashes, tracers, halos: drawn after the solids and the haze, with their depth readable.
-//   VEIL   see-through things that stay: a crowd, glass, a screen of light. Drawn first of the three, and
-//          smoothed over time like a solid. AIR is not, so that a flash of one picture keeps its light.
-//   MIST   smoke, dust and gas: drawn before AIR at half size, which costs a quarter. Premultiplied colour.
+//   AIR    flashes, tracers, halos: drawn after the solids and the haze, with their depth readable.
+//   MIST   smoke, dust and gas: drawn first of the three at half size, which costs a quarter. Premultiplied colour.
+//   VEIL   see-through things that stay: a jet, glass, a screen of light. Drawn after MIST, and smoothed over
+//          time like a solid. AIR is not, so that a flash of one picture keeps its light.
 //   WARP   heat haze: red and green shift the picture, in parts of its height.
 //   DECAL  thin lit marks that lie on a solid, such as stencils.
 //   FAR    what is too far away for shadow, occlusion and motion: sky and skyline.

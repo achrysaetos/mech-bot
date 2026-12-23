@@ -5,18 +5,18 @@ import {hull} from '../../src/mech/hull.js'
 
 const vector=()=>new Vector3(),spot=vector(),up=vector(),q=new Quaternion()
 export const touching=(drive,leg)=>leg.sole.y<1e-7&&!leg.free&&!drive.rig.goals.foot[leg.id].w&&!drive.walker.gliding&&drive.altitude===0&&drive.fly<1e-4&&drive.boost*drive.mech.chassis.hover<1e-4
-// The lowest point of a foot, from its ankle in the rest pose. It is what the foot stands on.
+// The lowest point of a foot or of its hinged toes, and the joint that carries it. It is what the foot stands on.
 export function contact(drive,leg){
-  const joint=leg.spec.joints[2],{q}=drive.joints[joint];let low=Infinity,found=null
-  for(const {joint:own,points} of Object.values(hull(drive.mech)))if(own===joint)for(let i=0;i<points.length;i+=3){
-    spot.fromArray(points,i).applyQuaternion(q)
-    if(spot.y<low){low=spot.y;found=points.slice(i,i+3)}
+  const {mech,joints}=drive,ankle=leg.spec.joints[2];let low=Infinity,found=null
+  for(const {joint,points} of Object.values(hull(mech)))if(joint===ankle||mech.joints[joint].parent===ankle)for(let i=0;i<points.length;i+=3){
+    const {p,q}=joints[joint];spot.fromArray(points,i).applyQuaternion(q).add(p)
+    if(spot.y<low){low=spot.y;found={joint,at:points.slice(i,i+3)}}
   }
   return found
 }
-export function world(drive,leg,point,out=vector()){
-  const {p,q}=drive.joints[leg.spec.joints[2]]
-  return turned(out.fromArray(point).applyQuaternion(q).add(p),drive.yaw).add(drive.pos)
+export function world(drive,{joint,at},out=vector()){
+  const {p,q}=drive.joints[joint]
+  return turned(out.fromArray(at).applyQuaternion(q).add(p),drive.yaw).add(drive.pos)
 }
 // Runs a play and returns the worst of each fault, and when it happened.
 export function measure(mech,play){
@@ -30,8 +30,8 @@ export function measure(mech,play){
       const f=feet[l.id]
       worst.gap=Math.max(worst.gap,l.error)
       if(!touching(drive,l)){feet[l.id]=null;continue}
-      if(f)note('slide',world(drive,l,f.point).sub(f.at).setY(0).length(),'foot.'+l.id,t)
-      const point=contact(drive,l);feet[l.id]={point,at:world(drive,l,point)}
+      if(f)note('slide',world(drive,f.point).sub(f.at).setY(0).length(),'foot.'+l.id,t)
+      const point=contact(drive,l);feet[l.id]={point,at:world(drive,point)}
     }
     for(const name of names){
       const j=drive.joints[name],o=old[name]

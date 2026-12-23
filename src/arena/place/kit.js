@@ -196,13 +196,13 @@ export function kit(){
   return new Kit(out,new Matrix4())
 }
 // Turn a drawing into a geometry. `draw(k)` gets an empty board.
-export function build(draw){
+export function build(draw,name=""){
   const k=kit();draw(k)
   const {position,normal,tint,finish,glow,index}=k.out,g=new BufferGeometry(),bytes=(list,size)=>new BufferAttribute(Uint8Array.from(list,n=>Math.round(Math.max(0,Math.min(1,n))*255)),size,true)
   g.setAttribute('position',new Float32BufferAttribute(position,3))
   g.setAttribute('normal',new BufferAttribute(Int8Array.from(normal,n=>Math.round(n*127)),3,true))
   g.setAttribute('color',new BufferAttribute(Uint16Array.from(tint,n=>Math.round(n*65535)),3,true))
   g.setAttribute('finish',bytes(finish,4));g.setAttribute('glow',bytes(glow,3))
-  g.setIndex(index);g.computeBoundingSphere()
+  g.name=name;g.setIndex(index);g.computeBoundingSphere()
   return g
 }
