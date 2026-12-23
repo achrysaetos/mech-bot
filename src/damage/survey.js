@@ -62,10 +62,22 @@ export function survey(mech,{geometry,pieces}){
     const box=p.box.clone().expandByScalar(.04)
     if(box.intersectsBox(q.box)&&box.distanceToPoint(q.centre)<.12&&near.copy(q.centre).sub(p.centre).dot(p.normal)>.03)p.carries.push(q.id)
   }
-  const byPart=Object.groupBy(all,p=>p.part),out={pieces:all,plates,byPart,...bonds(all,Object.values(mech.zones).find(z=>z.vital).parts)}
+  const byPart=Object.groupBy(all,p=>p.part),{links,roots}=bonds(all,Object.values(mech.zones).find(z=>z.vital).parts)
+  const out={pieces:all,plates,byPart,links,roots,holds:[null,...limbs(mech,all)].map(limb=>({limb,up:ways(links,roots,limb)}))}
   known.set(geometry,out)
   return out
 }
+
+// All that can come off at once: an arm with what it carries, a gun, a launcher. One list of marks for each,
+// with a mark for every piece that goes.
+function limbs(mech,all){
+  const {parts,joints,zones}=mech
+  return Object.values(zones).filter(z=>!z.vital&&(z.sheds||z.parts.some(ARM))).map(z=>{
+    const own=new Set(z.parts),on=new Set(z.parts.some(ARM)?z.parts.map(n=>parts[n].joint):[]),hangs=j=>!!j&&(on.has(j)||hangs(joints[j].parent))
+    return Uint8Array.from(all,p=>own.has(p.part)||hangs(parts[p.part].joint))
+  })
+}
+const ARM=part=>part.startsWith('upperarm')
 
 // Which pieces touch in the rest pose: `links[id]` lists the neighbours of a piece. Whatever has no way
 // to one of the `roots`, the frame of the body, would hang in the air.
@@ -88,6 +100,14 @@ function bonds(all,body){
     tie(...pair)
   }
   return {links,roots}
+}
+// The short way from every piece to a root: the piece that comes next, itself for a root, -1 where there is
+// no way that spares the marks in `cut`.
+function ways(links,roots,cut){
+  const up=new Int32Array(links.length).fill(-1),next=[]
+  for(const id of roots)if(!cut?.[id]){up[id]=id;next.push(id)}
+  for(let i=0;i<next.length;i++)for(const id of links[next[i]])if(up[id]<0&&!cut?.[id]){up[id]=next[i];next.push(id)}
+  return up
 }
 // Marks every piece with a way to the roots that does not lead through one with a mark in `cut`.
 export function reach(links,roots,cut=null){
