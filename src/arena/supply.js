@@ -1,6 +1,6 @@
 // Which guns the cranes bring into a match, and when. A pilot asks for one before the fight with
 // `call:'breach'` in its entry. Both guns come down at once, one on each pad, for whoever gets there.
-// Late in the match a single siege tube comes down in the middle.
+// Late in the match a single siege tube comes down, in the middle once the last round has cleared it.
 import {crane} from '../arsenal/index.js'
 import {around} from './grounds.js'
 
@@ -19,10 +19,10 @@ export function outfit(entries){
   return entries.map(({mech})=>mech.refit?.(guns)??mech)
 }
 // Pads that an arena without its own gets: off the line between the two corners of a duel.
-const PADS=[1/3,5/6].map(a=>({at:around(a*TAU,40),yaw:a*TAU})),MIDDLE={at:around(TAU/3,64),yaw:TAU/3}
+const PADS=[1/3,5/6].map(a=>({at:around(a*TAU,40),yaw:a*TAU}))
 
 export function supply(match){
-  const {battle,entries,ground}=match,pads=ground.pads??PADS,prize=ground.prize??MIDDLE
+  const {battle,entries,ground}=match,pads=ground.pads??PADS
   const wishes=entries.map(wishOf),flip=match.seed&1
   let round=null,done=new Set(),start=0
   const once=(key,due,act)=>{if(due&&!done.has(key)){done.add(key);act()}}
@@ -33,7 +33,7 @@ export function supply(match){
       if(now!==round){round=now;done=new Set();start=clock}
       const t=clock-start,last=now===3
       if(!last)WAVES.guns.forEach((at,k)=>{if(now===null||!k)once(k,t>=at,()=>pads.forEach((pad,i)=>battle.drop(wishes[(i+flip+k*pads.length)%wishes.length],pad)))})
-      if(now===null||last)once('prize',t>=(last?WAVES.last:WAVES.prize),()=>battle.drop(PRIZE,prize))
+      if(now===null||last)once('prize',t>=(last?WAVES.last:WAVES.prize),()=>battle.drop(PRIZE,last&&ground.prize||pads[flip]))
     }
   }
 }

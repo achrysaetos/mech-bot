@@ -16,7 +16,7 @@ function outline(points){
 // What the wreckage needs to know about a mech: the outline of every part, which parts touch in the
 // rest pose, and the zone of every part. A part without a zone goes with the joint it hangs from.
 const known=new Map()
-function anatomy(view){
+export function anatomy(view){
   const {mech}=view
   if(known.has(mech))return known.get(mech)
   const {position,skinIndex}=view.model.geometry.attributes,at=position.array,bone=skinIndex.array
@@ -62,7 +62,7 @@ const rate=(c,v,w)=>speed.crossVectors(w,c.r).add(v)
 
 // Some parts that tumble as one rigid body, with the outline of their real geometry against the
 // floor and the cover.
-class Piece{
+export class Piece{
   constructor(view,parts){
     this.parts=parts;this.pos=V();this.q=new T.Quaternion();this.v=V();this.w=V()
     this.mass=parts.reduce((sum,p)=>sum+p.mass,0);this.age=0;this.still=0;this.asleep=false;this.quiet=0;this.look=random()*.12
@@ -256,8 +256,8 @@ export class Body{
   }
   // The machine comes apart: the core slumps, everything else is thrown clear of it.
   burst(){
-    const {fighter:{mech,drive},fx,scale,zones,view,dying}=this,middle=V(),heavy=[]
-    const parts=Object.values(zones).filter(z=>!z.gone)
+    const {fighter,fighter:{mech,drive},fx,scale,zones,view,dying}=this,middle=V(),heavy=[]
+    const parts=Object.values(zones).filter(z=>!z.gone&&!fighter.stowed.has(z.name))
     let mass=0
     for(const z of parts)for(const p of z.parts){this.where(p.name,this.at);middle.addScaledVector(this.at,p.mass);mass+=p.mass}
     middle.divideScalar(mass)
@@ -344,7 +344,7 @@ export class Body{
   }
   // The last moment on its feet: it goes black, sags, and blasts run along the body.
   die(dt){
-    const {dying,view,fx,at,fighter:{mech}}=this,zones=Object.values(this.zones).filter(z=>!z.gone),parts=zones.flatMap(z=>z.parts)
+    const {dying,view,fx,at,fighter:{mech}}=this,zones=Object.values(this.zones).filter(z=>!z.gone&&!this.fighter.stowed.has(z.name)),parts=zones.flatMap(z=>z.parts)
     dying.t+=dt
     const t=min(1,dying.t/dying.length)
     for(const z of zones)view.mark({char:max(z.char,.45+.5*t),flash:0},z.parts.map(p=>p.name))

@@ -9,7 +9,7 @@ import {crane, gunNamed} from '../arsenal/index.js'
 import {cast, gap, solid} from './shapes.js'
 import {turned} from '../mech/drive.js'
 
-export const RACK={called:6,falling:4,leaving:4,load:3,size:[3.4,2.2,5]}
+export const RACK={called:6,falling:4,leaving:6,load:3,size:[3.4,2.2,5]}
 const CLEAR=4.6          // metres from the middle of a rack that is landing within which nobody may stand
 const CRUSH=60           // damage to a mech that a rack comes down on
 const vector=(...v)=>new Vector3(...v)

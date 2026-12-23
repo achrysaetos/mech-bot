@@ -132,6 +132,8 @@ export const hands=battle=>{
       const w=f.weapons[id],burning=w.held&&w.phase==='firing'
       cues['burn.'+id]=MathUtils.damp(cues['burn.'+id]||0,burning?1:0,burning?14:5,TIMESTEP)
       cues['spent.'+id]=w.gun?.shots===0&&w.phase==='ready'?1:0
+      // Counted in shots, not from 0 to 1: a counter on the gun follows it.
+      cues['used.'+id]=w.gun?.shots!=null?MathUtils.damp(cues['used.'+id]||0,gun.shots-w.gun.shots,20,TIMESTEP):0
       for(const [level,keys] of Object.entries(gun.after||{}))cues[level+'.'+id]=curve(keys,battle.time-(w.at??-99))
     }
   }

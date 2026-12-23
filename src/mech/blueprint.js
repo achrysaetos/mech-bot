@@ -18,7 +18,7 @@ export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe
   'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down',
   'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
 // What a weapon tells the joints, each followed by a dot and its id.
-export const LEVELS=['recoil','strike','raise','spun','burn','spent','open','case','load']
+export const LEVELS=['recoil','strike','raise','spun','burn','spent','used','open','case','load']
 const AXES=['x','y','z']
 
 // Left and right copies of a table. s is +1 on the left (+X) and -1 on the right.
