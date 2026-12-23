@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {gunView} from '../arsenal/view.js'
-import {stand, LOADER} from '../arsenal/stand.js'
+import {LOADER, SADDLES, stand, top, TRAVEL} from '../arsenal/stand.js'
 import {berth, CRADLE, RACK} from '../combat/racks.js'
 import {Piece, anatomy} from './wreck.js'
 import {cases} from './cases.js'
@@ -32,25 +32,34 @@ function plateOf(f,at,q){
   drive.locate(hand.joint,hand.at,at)
   return q.setFromAxisAngle(UP,drive.yaw).multiply(drive.joints[hand.joint].q).multiply(Q().setFromEuler(bent.set(...hand.turn)))
 }
-// The outline of a gun where a plane across its barrel cuts it: [left, right, bottom, top].
-function slice({view},z){
-  const {attributes:{position:{array:p}},index:{array:tri}}=view.model.geometry,out=[Infinity,-Infinity,Infinity,-Infinity]
-  for(let i=0;i<tri.length;i++){
-    const a=tri[i]*3,b=tri[i%3===2?i-2:i+1]*3,u=(z-p[a+2])/(p[b+2]-p[a+2])
-    if(!(u>=0&&u<=1))continue
-    const x=p[a]+(p[b]-p[a])*u,y=p[a+1]+(p[b+1]-p[a+1])*u
-    out[0]=min(out[0],x);out[1]=max(out[1],x);out[2]=min(out[2],y);out[3]=max(out[3],y)
+// The edges of a gun that a plane across its barrel cuts, as pairs of points [x, y, x, y].
+function cut({view},z){
+  const {attributes:{position:{array:p}},index:{array:tri}}=view.model.geometry,out=[]
+  for(let i=0;i<tri.length;i+=3){
+    const line=[]
+    for(let k=0;k<3;k++){
+      const a=tri[i+k]*3,b=tri[i+(k+1)%3]*3,u=(z-p[a+2])/(p[b+2]-p[a+2])
+      if(u>=0&&u<=1)line.push(p[a]+(p[b]-p[a])*u,p[a+1]+(p[b+1]-p[a+1])*u)
+    }
+    if(line.length===4)out.push(line)
   }
   return out
 }
-// Where the grab takes a gun, on its outer side across from the plate, and how it settles into the
-// two saddles, which stand under its receiver and under its barrel.
-const shapes=new Map(),FORKS=[.2,3.15],BED=-.93
+const every=(lines,k)=>lines.flatMap(l=>[l[k],l[k+2]])
+// Where the grab takes a gun, on its outer side across from the plate, and how it lies in the rack: `sit`
+// moves the gun in its cradle, `forks` are the heights at which the two saddles touch its underside.
+const shapes=new Map(),LOW=TRAVEL[0]-CRADLE[1],HIGH=TRAVEL[1]-CRADLE[1]
 function shapeOf(g){
   if(!shapes.has(g.gun)){
-    const [near,far]=FORKS.map(z=>slice(g,z)),[side,,low,high]=slice(g,.3),known=n=>Number.isFinite(n)
-    shapes.set(g.gun,{clasp:g.gun.clasp??(known(side)?[side,(low+high)/2,.3]:[-1,0,.3]),
-      sit:V(known(near[0])?-.75-(near[0]+near[1])/2:0,clamp(BED-min(...[near[2],far[2]].filter(known),0),-.75,.3),0)})
+    const side=cut(g,.3),known=side.length>0,near=every(cut(g,SADDLES.B.z),0),x=near.length?(min(...near)+max(...near))/2:-CRADLE[0]
+    const under=Object.values(SADDLES).map(saddle=>{
+      let y=Infinity
+      for(const z of [-.15,0,.15])for(const [ax,ay,bx,by] of cut(g,saddle.z+z))for(let u=0;u<=1;u+=.125)y=min(y,ay+(by-ay)*u-top(saddle,ax+(bx-ax)*u-x))
+      return Number.isFinite(y)?y:LOW
+    })
+    const lift=max(0,LOW-min(...under))+min(0,HIGH-min(...under)),ys=every(side,1)
+    shapes.set(g.gun,{clasp:g.gun.clasp??(known?[min(...every(side,0)),(min(...ys)+max(...ys))/2,.3]:[-1,0,.3]),
+      sit:V(-CRADLE[0]-x,lift,0),forks:under.map(y=>clamp(y+lift,LOW,HIGH)-LOW)})
   }
   return shapes.get(g.gun)
 }
@@ -76,7 +85,7 @@ export const armoury=({root,fx,place,pipeline})=>{
 
   // ---- the rack ----
   function raise(rack){
-    const s={rack,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
+    const s={rack,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,lift:[0,0],joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
     if(!rack.bare){
       s.view=pool.find(p=>p.stand)?.view??new MechView(stand);pool=pool.filter(p=>p.view!==s.view)
       if(!s.view.root.parent){pipeline.adopt(s.view);group.add(s.view.root)}
@@ -108,6 +117,14 @@ export const armoury=({root,fx,place,pipeline})=>{
     joints.arm.p.set(0,eh,er).applyQuaternion(pan).add(at.set(x,y,z));joints.arm.q.copy(tilt(next))
     joints.telescope.p.set(0,h*k,r*k).applyQuaternion(pan).add(at.set(x,y,z));joints.telescope.q.copy(joints.arm.q)
     joints.grab.p.copy(joints.telescope.p);joints.grab.q.copy(s.turn)
+  }
+  // The saddles rise to a gun that is on its way, and sink once it is gone. A rack comes down with them set.
+  function seat(s,g,dt){
+    Object.keys(SADDLES).forEach((n,i)=>{
+      const goal=g?shapeOf(g).forks[i]:0,step=dt*1.4
+      s.lift[i]=s.rack.phase==='falling'?goal:s.lift[i]+clamp(goal-s.lift[i],-step,step)
+      s.joints['saddle.'+n].p.y=TRAVEL[0]+s.lift[i];s.joints['stage.'+n].p.y=TRAVEL[0]+s.lift[i]/2
+    })
   }
   // The grab on a gun: the place of the wrist, and the turn of the jaws, in the frame of the rack.
   function clasp(s,g,out){
@@ -174,7 +191,7 @@ export const armoury=({root,fx,place,pipeline})=>{
       }
     }else s.grab.lerp(rest(),1-Math.exp(-dt*2.5))
     if(!s.view)return
-    reach(s,s.grab)
+    reach(s,s.grab);seat(s,holding?s.gun:s.pick?.g,dt)
     s.view.apply({joints:s.joints,yaw:rack.yaw,pos:at.set(rack.at[0],y,rack.at[1])})
     // Beacons turn on the skid while it moves.
     if(rack.phase==='falling'||rack.phase==='leaving'){
