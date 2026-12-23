@@ -340,7 +340,7 @@ export function press(mech,meshes){
 // ---- Shader ----
 export const markVertexGLSL='attribute vec4 mark;varying vec4 vMark;\n'
 export const markFillGLSL='vMark=mark;\n'
-// Needs scansGLSL before it. Call it on the plain paint, before wear: marked(vMark,albedo,roughness).
+// Needs scansGLSL before it. worn() in worn.js calls it on the plain paint, before any wear.
 export const markGLSL=`
 varying vec4 vMark;
 void marked(vec4 m,inout vec3 albedo,inout float roughness){
