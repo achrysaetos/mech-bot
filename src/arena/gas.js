@@ -131,7 +131,8 @@ void main(){
   vec4 pa=textureGrad(bulk,vec3(ua,tall),ga,gb),pb=textureGrad(bulk,vec3(ub,tall),ga,gb);
   vec2 qa=textureGrad(core,vec3(ua,tall),ga,gb).rg,qb=textureGrad(core,vec3(ub,tall),ga,gb).rg;
   pa.a*=ia;pb.a*=ib;
-  float cover=mix(pa.a,pb.a,k),heat=max(0.,mix(qa.r*ia,qb.r*ib,k)-.07)*1.075;
+  // The small floors take off what the picture compression leaves in the empty parts.
+  float cover=max(0.,mix(pa.a,pb.a,k)-.03)*1.031,heat=max(0.,mix(qa.r*ia,qb.r*ib,k)-.07)*1.075;
   // Finer billows than the simulation had, which grow with the cloud.
   vec2 grain=mix(st.xy,st.zw,k);
   vec4 n=texture(clouds,grain*.55+fire.w*3.7),n2=texture(clouds,grain*1.7+fire.w*1.3+n.xy*.06);
