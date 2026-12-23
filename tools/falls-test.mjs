@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {Drive} from '../src/mech/drive.js'
+import {Figure, blank} from '../src/mech/figure.js'
 import {hull} from '../src/mech/hull.js'
 import {Battle} from '../src/combat/battle.js'
 import {loadMech, mechIds} from './mechs.mjs'
@@ -69,6 +70,13 @@ for(const mech of mechs){
     for(const e of drive.reactions.told.splice(0))told.push({...e,t:i*DT})
   }
   assert(told.find(e=>e.type==='rise')?.t<5,mech.id+' hangs on a wall')
+}
+
+// A hand that wants to touch the floor keeps its place when the whole arm is gone.
+for(const mech of mechs){
+  const figure=new Figure(mech),pose=blank()
+  figure.outline(new Set(['armL']));pose.hand.L.plant=1;figure.settle(pose)
+  assert(Number.isFinite(figure.world['elbow.L'].p.length()),mech.id+' loses the place of its left arm')
 }
 
 // The rules. Two mechs, and blows of a given weight on one of them.
