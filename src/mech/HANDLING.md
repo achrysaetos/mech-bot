@@ -35,6 +35,7 @@ export const handling={
 | `ready` | what the body adds while it has a target, at `t` 1 |
 | `guns.<id>.wind` | clip over the windup, 0 to 1 |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
+| `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 0, and how many radians the arm trembles |
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
 | `thump` | metres that the hips drop when the stance locks |
@@ -47,6 +48,8 @@ export const handling={
 | `swap` | own clips in place of the shared `drop`, `reach`, `lock` and `wake` |
 
 `kick` is measured at a third of what the body can take standing. Bigger and smaller shots scale from there by the `impulse` of the weapon, and the limit of the stance makes the body stiffer.
+
+The guns from the crane have their own rows in `carried.js`, one for all mechs. A mech that wants another answer to one of them names it in its own `guns`.
 
 ## Rules of thumb
 - A clip adds to what is below it, so an empty key means no change. Leave the legs to the walk: shift `base` and the knees follow.

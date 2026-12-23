@@ -5,10 +5,11 @@ import {Vector3, Quaternion, MathUtils} from 'three'
 import {Kickback} from './kickback.js'
 import {TIMESTEP, turned, wrap} from './drive.js'
 import {swaps} from './handover.js'
+import {CARRIED} from './carried.js'
 import {Spring} from './spring.js'
 import {meet} from './reach.js'
 
-const {clamp,damp,smoothstep}=MathUtils,{PI,atan2,hypot,sin,exp,abs}=Math
+const {clamp,damp,smoothstep}=MathUtils,{PI,atan2,hypot,sin,exp,abs,max}=Math
 // The level at t on [t, level] keys.
 export function curve(keys,t){
   if(t<=keys[0][0])return keys[0][1]
@@ -26,7 +27,7 @@ export const handling=drive=>{
   // The rules are tested on plain blocks.
   if(!mech.joints.chest||!mech.joints.neck||!mech.joints['shoulder.R'])return {}
   const plan=mech.handling||{},tempo=drive.tempo||1,size=drive.size||1,change=swaps(plan.swap),own=plan.body?.(drive)
-  const kick=drive.kickback=new Kickback(drive),guns=Object.entries(plan.guns||{})
+  const kick=drive.kickback=new Kickback(drive),guns=Object.entries({...CARRIED,...plan.guns}).filter(([id])=>mech.weapons[id])
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
   const look={yaw:spring(2.6,.7),pitch:spring(2.6,.7)},coil=spring(1.4,.8)
   const thump=spring(2.1,.38),weight=spring(1.5,.42),all=[look.yaw,look.pitch,coil,thump,weight]
@@ -34,7 +35,7 @@ export const handling=drive=>{
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
     kick.reset();own?.reset();for(const s of all)s.reset()
-    Object.assign(now,{out:0,vent:0,grip:0,knee:0,down:false,fall:0,high:Infinity,lean:[0,0,0],rammed:{}})
+    Object.assign(now,{out:0,vent:0,grip:0,knee:0,down:false,fall:0,high:Infinity,lean:[0,0,0],rammed:{},set:{}})
   }
   reset()
   // How far the wait for the next shot is, 0 to 1, or null when there is none.
@@ -54,7 +55,8 @@ export const handling=drive=>{
       if(e.type==='fire'){
         const spec=mech.weapons[e.weapon],impulse=spec.impulse||nudge(spec)
         const at=turned(spot.fromArray(e.at).sub(drive.pos),-drive.yaw).toArray(),dir=turned(spot.fromArray(e.dir),-drive.yaw).toArray()
-        kick.shot(e.weapon,impulse/stand.standing,at,dir)
+        // A beam that burns on would leave its own barrel at an angle if the pushes added up.
+        kick.shot(e.weapon,impulse/stand.standing,at,dir,spec.kind==='beam'&&spec.burst>4?.12:1)
       }
       // Spades that hit rock.
       if(e.type==='brace'&&e.phase==='set'&&stand.spec.speed===0&&!plan.knee)drop(plan.thump??.16)
@@ -94,6 +96,8 @@ export const handling=drive=>{
         const t=waited(id),{cues}=drive
         // 0 when the shot has left, 1 when the next one can go.
         cues['reload.'+id]=t??1
+        // Whoever holds a beam stays as it stands until the beam ends, and then takes its time to get up.
+        if(row.burn)now.set[id]=drive.arms[id]?.phase==='firing'?1:max(cues['raise.'+id]||0,(now.set[id]||0)-dt/.7)
         if(row.open)cues['open.'+id]=t===null?0:curve(row.open,t)
         if(row.load)cues['load.'+id]=t===null?0:curve(row.load,t)
         // The rammer drives a shell home: the body feels it like a small shot the other way.
@@ -113,8 +117,14 @@ export const handling=drive=>{
       rig.turn('base',0,coil.at*.2,0)
       rig.turn('neck',look.pitch.at*.8,clamp(look.yaw.at-chest-coil.at*.2,-1,1)*.85,0)
       for(const [id,row] of guns){
-        play(row.wind,rig,s['raise.'+id]||0)
-        const t=waited(id)
+        const burn=s['burn.'+id]||0,t=waited(id)
+        play(row.wind,rig,row.burn?now.set[id]||0:s['raise.'+id]||0)
+        if(burn>.002){
+          play(row.burn,rig,1,burn)
+          // Too quick for the eye to follow, and never the same twice.
+          const b=burn*(row.shake||0),at=drive.time
+          rig.kick('elbow.R',b*sin(at*83),b*.8*sin(at*71+1),0);rig.kick('chest',b*.5*sin(at*47),0,b*.6*sin(at*59+2));rig.move('base',b*1.6*sin(at*53),b*sin(at*67),0)
+        }
         if(t!==null)play(row.reload,rig,t,row.dug===undefined?1:1+(row.dug-1)*stand.eased)
       }
       const {brace}=plan
