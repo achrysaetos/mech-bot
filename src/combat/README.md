@@ -196,6 +196,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
 | `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long. It works again |
 | `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
+| `short` | `who, weapon`: the trigger was let go before the next row of a salvo, so the gun reloads now |
 | `stutter` | `who, at`: a failing reactor cut the thrusters |
 | `buckle` | `who, leg, power, at`: a bad knee gave way under a landing. A `stagger` or a `fall` follows |
 | `down` | `who, by, at` |

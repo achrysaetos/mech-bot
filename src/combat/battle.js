@@ -127,7 +127,7 @@ export class Battle{
     if(w.phase==='firing'&&!w.clock){
       const sent=spec.burst-w.left,next=spec.row&&sent&&sent%spec.row===0
       // A salvo in rows goes on if the trigger is still held when the next row is due. A short one is cheaper and is loaded sooner.
-      if(next&&!f.input[spec.slot]){w.phase='ready';w.left=0;w.clock=spec.cooldown*sent/spec.burst-spec.gap;return}
+      if(next&&!f.input[spec.slot]){w.phase='ready';w.left=0;w.clock=spec.cooldown*sent/spec.burst-spec.gap;this.emit('short',{who:f.id,weapon:id});return}
       if(next)this.warm(f,spec.heat*this.part(spec)*f.given('heat'))
       this.fire(f,w);w.left--
       w.clock=w.left?spec.gap:spec.cooldown
