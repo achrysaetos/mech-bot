@@ -16,7 +16,7 @@ const between=(a,b)=>a+random()*(b-a)
 const SKY=62,HOOK=9.2          // metres: where a rack comes into sight, and the hook above its skid
 const PICK=1.3                 // seconds of the loading time in which the arm goes to the gun on the floor
 const LUGS=[[-1.3,.78,-2.12],[1.3,.78,-2.12],[-1.3,.78,2.12],[1.3,.78,2.12]]
-const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2),SMOKE=[.3,.28,.26]
+const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2),POWDER=[.46,.45,.44]
 
 // How high a rack hangs over the floor. It comes in fast, slows down and drops the last metre.
 function height(rack){
@@ -298,17 +298,18 @@ export const armoury=({root,fx,place,pipeline})=>{
       // The motor lights in the tube: one tongue of fire after the other tears out of the back, smoke rolls on behind it and
       // the floor is swept.
       const [x,y,z]=e.at,[a,b,c]=e.dir,l=e.length,out=(d,up=0)=>[x+a*d,y+b*d+up,z+c*d]
-      for(let i=0;i<7;i++){
-        const u=i/6,wide=()=>between(-.09,.09)
-        fx.gas.add(JET,x,y,z,a*4,b*4,c*4,{size:l*(.5-.24*u)*between(.9,1.1),way:[a+wide(),b+wide()*.6,c+wide()],life:between(.42,.6),burn:1.9-.6*u,glare:9-5*u,color:SMOKE,opacity:.8,drag:3,delay:i*.045})
+      const wide=v=>[a+between(-v,v),b+between(-v,v)*.5,c+between(-v,v)]
+      for(const beat of [0,.07,.15])for(let i=0;i<8;i++){
+        const u=i/7
+        fx.gas.add(JET,...out(l*.42*u-.6),a*7,b*7,c*7,{size:(2.6+5.4*u)*between(.9,1.15),way:wide(.1),life:between(.34,.46)+.16*u,burn:2.2-1.1*u,glare:beat?4:9-4*u,color:POWDER,opacity:.75,drag:3,start:.1,delay:beat+u*.035})
       }
-      for(let i=0;i<9;i++){
-        const u=i/8,v=26*(1-u*.55)
-        fx.gas.add(PUFF,...out(l*(.1+.28*u),between(-.4,.6)),a*v+between(-2,2),b*v+between(0,1.4),c*v+between(-2,2),{size:between(2,2.8)+2.4*u,life:between(2.8,4.4),color:SMOKE,opacity:.72-.2*u,drag:2.2,rise:.4,delay:.05+u*.2})
+      for(let i=0;i<12;i++){
+        const u=i/11,v=between(5,9)*(1-.4*u)
+        fx.gas.add(PUFF,...out(l*(.06+.82*u),between(-.3,.5)),a*v+between(-1,1),b*v+between(0,1),c*v+between(-1,1),{size:1.5+3.3*u,life:between(3,4.6),color:POWDER,opacity:.8-.3*u,drag:1.5,rise:.45,delay:.05+u*.16})
       }
       fx.spray(x,y,z,a*2,b*2,c*2,40,46,.03,{wide:.5,heat:1,life:1})
       if(y<9)for(const d of [.25,.5,.8])fx.skirt(x+a*l*d,z+c*l*d,7,1,12-d*6,1.6,{opacity:.6,life:3,delay:.06+d*.16})
-      fx.light(...out(2.5),FIRE,2000,.2);fx.light(...out(l*.35),FIRE,900,.36)
+      fx.light(...out(3),FIRE,900,.2);fx.light(...out(l*.35),FIRE,800,.4)
     }
   }
   return {
