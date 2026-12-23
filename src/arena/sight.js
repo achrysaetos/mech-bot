@@ -32,15 +32,29 @@ export function flight(spec,d,h=0){
   const line=loft(new Vector3(0,h,max(.1,d)),spec)
   return d/(spec.speed*line.z/line.length())
 }
-const ray=new Vector3(),to=new Vector3(),spot=new Vector3(),side=new Vector3()
+// Metres that it flies on its way there, or Infinity where it can't reach.
+export function flown({speed,drop,lob},d,h=0){
+  if(!drop)return hypot(d,h)
+  if(speed**4<drop*(drop*d*d+2*h*speed**2))return Infinity
+  const line=loft(new Vector3(0,h,max(.1,d)),{speed,drop,lob}).setLength(speed),{y,z}=line,end=y-drop*d/z
+  const part=v=>v*hypot(v,z)+z*z*Math.asinh(v/z)
+  return (part(y)-part(end))/2/drop
+}
+const ray=new Vector3(),to=new Vector3(),spot=new Vector3(),side=new Vector3(),start=new Vector3()
 
 export class Sight{
   // rig, in metres: `rise` is the height of the shoulder, the eye is `reach` behind it and `aside` to
   // its right. `over` is how much higher it goes when there is no room behind.
   constructor(battle,f,rig){
-    Object.assign(this,{battle,f,rig,yaw:f.drive.yaw,pitch:0,boom:1,lock:null,unseen:0,swing:null,hold:null,solved:0,depth:60,range:60,slack:[0,0],
+    Object.assign(this,{battle,f,rig,yaw:f.drive.yaw,pitch:0,boom:1,lock:null,unseen:0,swing:null,hold:null,known:new Map(),solved:0,depth:60,range:60,slack:[0,0],
       eye:new Vector3(),dir:new Vector3(),point:new Vector3(),drift:new Vector3(),goal:new Vector3(),aim:new Vector3(),part:null,blocked:false})
     this.settle()
+  }
+  // A new round, or the first: look from behind the mech at the nearest enemy.
+  begin(){
+    Object.assign(this,{boom:1,hold:null,solved:0});this.known.clear()
+    const {pos}=this.f.drive,near=this.foes.sort((a,b)=>a.drive.pos.distanceTo(pos)-b.drive.pos.distanceTo(pos))[0]
+    this.take(near,true);this.reachBack(1);this.take(near,true)
   }
   get foe(){return this.lock===null?null:this.battle.fighters[this.lock]}
   get foes(){return this.battle.fighters.filter(e=>e.alive&&e.team!==this.f.team)}
@@ -66,12 +80,26 @@ export class Sight{
     }
     return {yaw,pitch}
   }
+  // How far a point on the picture is to the left of the middle of the view and above it. `x` and `y`
+  // are its distance from the middle, right and up, where the view is one deep.
+  angles(x,y){
+    const {yaw,pitch}=this
+    heading(yaw,pitch,to);to.x-=cos(yaw)*x+sin(yaw)*sin(pitch)*y;to.z+=sin(yaw)*x-cos(yaw)*sin(pitch)*y;to.y+=cos(pitch)*y
+    return [wrap(atan2(to.x,to.z)-yaw),atan2(to.y,hypot(to.x,to.z))-pitch]
+  }
   // Seen from the eye, how far the crosshair is from a point.
   off(point){return ray.copy(point).sub(this.eye).angleTo(this.dir)}
   sees(e){
+    // What stands between the eye and the own mech is dissolved, so it hides nobody.
     ray.copy(e.centre).sub(this.eye)
-    return this.battle.sees(this.f.drive.pos,e)&&!this.battle.solids.some(s=>cast(this.eye,ray,s,.1,1)<1)
+    const k=min(1,this.clear(to.copy(ray).normalize())/ray.length())
+    start.copy(this.eye).addScaledVector(ray,k);ray.multiplyScalar(1-k)
+    return this.shows(e)&&!this.battle.solids.some(s=>cast(start,ray,s,.1,1)<1)
   }
+  // Whether the mech itself has an enemy in view, through smoke and scenery.
+  shows(e){return this.battle.sees(this.f.drive.pos,e)}
+  // Metres along a line from the eye until it is past the own mech.
+  clear(dir){return max(0,spot.copy(this.pivot).sub(this.eye).dot(dir))+this.f.mech.chassis.radius}
   // Put the point on the crosshair, as far away as the enemy.
   pin(){
     const {foe}=this
@@ -88,10 +116,16 @@ export class Sight{
   }
   // Where the crosshair is in the view. With `carry` the view turns under it, so that it stays put.
   offset(left,up,carry=false){
-    const [x,y]=this.slack
     this.slack=[left,up]
-    if(carry){this.yaw=wrap(this.yaw+x-left);this.pitch+=y-up}
+    if(carry)Object.assign(this,this.face(this.point))
     this.settle();this.pin()
+  }
+  // A tap on the picture, `left` and `up` of the middle of the view, turns the view there. On a part
+  // of an enemy the sight stays with that part.
+  tap(left,up){
+    const dir=heading(this.yaw+left,this.pitch+up),{far,part}=this.probe(dir),foe=part&&this.battle.fighters[part.who]
+    this.hold=null
+    this.swing=foe&&foe.team!==this.f.team?{id:part.who,zone:part.zone,left:SWING}:{at:dir.multiplyScalar(far).add(this.eye),left:SWING}
   }
   // The zone nearest to the crosshair, for a hand that has let go of the view.
   rest(){
@@ -100,21 +134,23 @@ export class Sight{
     this.hold=!foe?null:this.part?.who===foe.id?this.part.zone:nearest(this.point,foe.volumes).zone
   }
   take(e,snap=false){
-    this.lock=e?.id??null;this.unseen=0;this.swing=null;this.drift.set(0,0,0)
+    this.lock=e?.id??null;this.unseen=0;this.swing=this.hold=null;this.drift.set(0,0,0)
     if(!e)return
     if(snap)Object.assign(this,this.face(e.centre))
     this.settle();this.pin()
   }
-  // Turn to the next enemy on the right, or back to the only one.
+  // Turn to the next enemy on the right, or back to the only one. Of one that is hidden we only know
+  // where it was last seen.
   next(){
-    const {foes}=this,turn=e=>(this.yaw-this.bearing(e)+PI*2-1e-3)%(PI*2),others=foes.filter(e=>e.id!==this.lock)
-    const e=(others.length?others:foes).sort((a,b)=>turn(a)-turn(b))[0]
-    if(e)this.swing={id:e.id,left:SWING}
+    const {pos}=this.f.drive,all=this.foes.flatMap(e=>this.shows(e)?[{id:e.id,at:e.centre}]:this.known.has(e.id)?[{id:null,of:e.id,at:this.known.get(e.id)}]:[])
+    const turn=({at})=>(this.yaw-atan2(at.x-pos.x,at.z-pos.z)+PI*2-1e-3)%(PI*2),others=all.filter(e=>(e.id??e.of)!==this.lock)
+    const e=(others.length?others:all).sort((a,b)=>turn(a)-turn(b))[0]
+    if(e)this.swing={...e,at:e.at.clone(),left:SWING}
   }
-  bearing(e){const {pos}=this.f.drive;return atan2(e.drive.pos.x-pos.x,e.drive.pos.z-pos.z)}
 
   // One tick. `gun` is the weapon in use, or null.
   track(dt,gun=null){
+    if(this.battle.tick%12===0)for(const e of this.foes)if(this.shows(e))this.known.set(e.id,e.centre.clone())
     this.reachBack(dt);this.settle()
     if(this.swing)this.swingBy(dt)
     else this.follow(dt)
@@ -138,12 +174,15 @@ export class Sight{
     this.boom=max(.22,clear<boom?mix(boom,clear,1-exp(-dt*30)):min(clear,boom+dt*.8))
   }
   swingBy(dt){
-    const {swing}=this,e=this.battle.fighters[swing.id]
-    if(!e.alive){this.swing=null;return}
-    const want=this.face(e.centre),k=min(1,dt/swing.left)
+    const {swing}=this,{id,zone,at}=swing,e=this.battle.fighters[id]
+    if(e&&!e.alive){this.swing=null;return}
+    const want=this.face(e?zone&&this.where(e,zone)||e.centre:at),k=min(1,dt/swing.left)
     this.yaw=wrap(this.yaw+wrap(want.yaw-this.yaw)*k);this.pitch+=(want.pitch-this.pitch)*k
     swing.left-=dt
-    if(swing.left<=0)this.take(e)
+    if(swing.left>0)return
+    if(!e){this.swing=null;this.settle();this.pin();return}
+    this.take(e)
+    if(zone)this.hold=zone
   }
   follow(dt){
     const {foe}=this
@@ -157,7 +196,8 @@ export class Sight{
     if(!seen)ray.set(0,0,0)
     this.drift.lerp(ray,1-exp(-dt/LATE))
     this.point.addScaledVector(this.drift,dt)
-    if(this.hold&&seen){const at=this.where(foe,this.hold);if(at)this.point.lerp(at,1-exp(-dt/.22))}
+    // A part that has broken off is let go.
+    if(this.hold&&seen){const at=this.where(foe,this.hold);if(at)this.point.lerp(at,1-exp(-dt/.22));else this.hold=null}
     const want=this.face(this.point),yaw=wrap(want.yaw-this.yaw),pitch=want.pitch-this.pitch,most=min(1,SWIFT*dt/max(1e-9,hypot(yaw,pitch)))
     this.yaw=wrap(this.yaw+yaw*most);this.pitch+=pitch*most
     this.settle()
@@ -180,14 +220,19 @@ export class Sight{
     const v=e.volumes.find(v=>v.zone===zone)
     return v?v.shape==='box'?v.at.clone():v.a.clone().lerp(v.b,.5):null
   }
-  // What the crosshair rests on, beyond the mech itself.
+  // What a line from the eye meets beyond the mech itself, and how far away. A mech in smoke has no parts to see.
+  probe(dir){
+    const {eye,f,battle}=this,near=this.clear(dir)
+    ray.copy(dir).multiplyScalar(FAR-near)
+    const {t,who,zone}=battle.trace(eye.clone().addScaledVector(dir,near),ray,.12,f)
+    return {far:near+min(1,t)*(FAR-near),part:who!==null&&this.shows(battle.fighters[who])?{who,zone}:null,solid:t<1&&who===null}
+  }
+  // What the crosshair rests on.
   look(){
-    const {eye,dir,f,battle}=this,start=max(0,ray.copy(this.pivot).sub(eye).dot(dir))+f.mech.chassis.radius
-    ray.copy(dir).multiplyScalar(FAR-start)
-    const from=to.copy(eye).addScaledVector(dir,start).clone(),hit=battle.trace(from,ray,.12,f),far=start+min(1,hit.t)*(FAR-start)
-    this.part=hit.who===null?null:{who:hit.who,zone:hit.zone}
+    const {eye,dir}=this,{far,part,solid}=this.probe(dir)
+    this.part=part
     // Scenery counts when it is nearer than the enemy. Past the enemy the guns meet at its distance.
-    this.blocked=!this.part&&!!this.foe&&far<this.depth-this.foe.mech.chassis.radius
+    this.blocked=solid&&!!this.foe&&far<this.depth-this.foe.mech.chassis.radius
     this.range=this.part||this.blocked||!this.foe?far:this.depth
     this.goal.copy(eye).addScaledVector(dir,this.range)
   }

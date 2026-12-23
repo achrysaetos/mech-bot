@@ -12,22 +12,24 @@ import {director} from './director.js'
 import {player} from './player.js'
 import {hud} from './hud.js'
 import {glass} from './glass.js'
-import {governor} from './governor.js'
+import {watch} from '../speed/watch.js'
+import {bench} from '../speed/bench.js'
+import {launch, launched, warm} from '../speed/warm.js'
 import {layers} from './layers.js'
 import {DUSK} from '../render/lights.js'
 
 const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
-  const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)suspend(true)}}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
-  const front=glass()
-  const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,lapse=0,drawn=0,before=null
+  const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
+  const front=glass(),steady=watch({r,pipeline,canvas,software})
+  const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
+  let raised=null,place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
-  // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the same light.
+  // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the light of the hall.
   const lens=new T.PerspectiveCamera(20,240/300,1,120),spot=new T.Vector3(),box=new T.Box2()
   function still({mech,root,model}){
     const {settings}=pipeline,was={...settings},{position}=model.geometry.attributes,{height}=mech
@@ -40,7 +42,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     lens.projectionMatrix.premultiply(new T.Matrix4().makeScale(zoom,zoom,1).setPosition(-(min.x+max.x)/2*zoom,-.98-min.y*zoom,0))
     lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
     root.position.x=ASIDE;lens.position.x+=ASIDE;lens.updateMatrixWorld()
-    scene.background=null;Object.assign(settings,{cutout:true,bloom:0})
+    scene.background=null;pipeline.light();Object.assign(settings,{cutout:true,bloom:0})
     r.setSize(480,600,false);pipeline.shadow(root.position,height);pipeline.draw(lens)
     const small=document.createElement('canvas');small.width=240;small.height=300
     small.getContext('2d').drawImage(canvas,0,0,240,300)
@@ -51,20 +53,24 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // behind the loading screen.
   async function announce(key,text){
     if(made.has(key))return
-    made.add(key)
+    made.add(key);performance.mark('load '+text)
     if(running){classList.remove('ready');panel.show(false);sign.textContent=text}
     await new Promise(ok=>setTimeout(ok,30))
   }
+  // Builds the arena and starts its shaders. Another mode can call this early, while its own picture stands
+  // still for a third of a second. It then has to set its light again with pipeline.light.
+  const raise=()=>raised??=(async()=>{
+    await announce(root,'Raising the arena')
+    place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
+    await fx.load(r);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv))
+    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline}))
+    prepare()
+  })()
   // setup: {entries:[{id, team?, pilot?}], seed?}. pilot is 'player' or Autopilot options.
   async function start(next=setup||open()){
     if(loading)return
     loading=true;setup=next
-    if(!place){
-      await announce(root,'Raising the arena')
-      place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
-      await fx.load(r);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv))
-      extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline}))
-    }
+    await raise()
     const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
     const old=cast
@@ -73,37 +79,45 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       await announce(f.mech,'Building '+f.mech.name)
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
-      if(running&&!stills.has(f.mech.id))still(view)
       cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
+      prepare()
     }
     await announce(eye,'Opening the gates')
-    match=fight;spare=0;loading=false
+    await launched(r)
+    if(running)for(const {view} of cast)if(!stills.has(view.mech.id))still(view)
+    steady.close(match);match=fight;spare=0;loading=false
     for(const c of old)root.remove(c.view.root,c.wake.root)
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match);front.reset(match)
+    steady.reset(match)
     for(const l of extras)l.reset?.(match,cast)
     if(running)enter()
     for(const c of old){c.view.dispose();c.wake.dispose()}
   }
-  // The first picture compiles the shaders, so it is drawn while the loading screen still covers it,
-  // with the thruster flames that would come later.
+  // Its light is a copy, so that the first real picture finds a new light and starts afresh.
+  function prepare(){
+    pipeline.light({...place.light||DUSK},place.weather)
+    launch(r,root,()=>pipeline.draw(eye.camera,fx.root))
+    const {probe}=pipeline.frame
+    probe.result?.dispose();probe.result=null
+  }
+  // The first picture is drawn while the loading screen still covers it.
   function enter(){
     pipeline.light(place.light||DUSK,place.weather)
     eye.enable(true);hands.enable(true);panel.show(true);front.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
-    for(const {wake} of cast)wake.flames.visible=true
-    paint();classList.add('ready')
+    warm(root,paint);paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
   }
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){
     const world=dt*eye.pace
-    lapse+=world
-    drawn+=dt
+    drawn+=dt;lapse+=world
     spare=Math.min(.1,spare+world)
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
       for(const e of match.step(match.player<0?undefined:hands.input(match))){
         for(const c of cast)c.body.event(e)
         fx.event(e,match);eye.event(e,match);panel.event(e,match);front.event(e)
+        steady.event(e)
         for(const l of extras)l.event?.(e,match)
       }
     }
@@ -115,30 +129,28 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
   function paint(sharp){
-    const ratio=sharp||(software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale)
+    const ratio=sharp||steady.ratio(innerWidth,innerHeight)
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
     const {camera}=eye
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera.updateMatrixWorld()
     fx.face(camera)
     for(const l of extras)l.face?.(camera)
-    pipeline.shadow(eye.focus,eye.span,190)
-    pipeline.draw(camera,fx.root,{lapse,pace:eye.pace});lapse=0
+    steady.draw(()=>{pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})})
     panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
-    front.update(drawn,{hands,camera,hidden:panel.clean});drawn=0
+    front.update(drawn,{hands,camera,hidden:panel.clean});drawn=lapse=0
   }
   function frame(now){
     request=0
     if(!running||loading)return
+    // Asked for first, so that a mistake in one picture does not stop the fight for good.
+    if(!paused||now<awake)request=requestAnimationFrame(frame)
     const gone=last?clamp((now-last)/1000,0,.1):0
     if(paused)eye.update(gone,match,hands)
-    else{
-      if(last)load.frame(now-last)
-      advance(gone)
-    }
+    else{steady.start(last&&now-last,match);advance(gone)}
     last=now
     paint()
-    if(!paused||now<awake)request=requestAnimationFrame(frame)
+    if(!paused)steady.end(match)
   }
   // While the fight is paused the camera still follows the hand, and rests when the hand does.
   function look(){
@@ -151,7 +163,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     paused=value;last=0
     for(const l of extras)l.enable?.(running&&!paused)
     if(!running||loading)return
-    if(paused)paint()
+    if(paused){hands.free();paint()}
     else request||=requestAnimationFrame(frame)
   }
   async function switchOn(on){
@@ -170,10 +182,10 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       pipeline.pilot(false)
     }
   }
-  const mode={switchOn,suspend,start,advance,paint,
+  const mode={switchOn,suspend,raise,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
-    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,hands,
+    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,hands,steady,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
-  if(new URLSearchParams(location.search).has('verify'))window.arena=mode
+  if(new URLSearchParams(location.search).has('verify')){window.arena=mode;window.speed=bench({mode,r,pipeline,canvas})}
   return mode
 }
