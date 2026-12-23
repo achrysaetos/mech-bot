@@ -1,6 +1,4 @@
 // The two dialogs of the arena, New fight and the result, and the small parts they share with hud.js.
-import {Quaternion, Vector3} from 'three'
-import {hull, zoneName} from './readout.js'
 import {cycle, punch} from './gunnery.js'
 
 const ICONS={
@@ -12,7 +10,7 @@ const ICONS={
   shuffle:'M3 7h4l9 10h5m-3-3 3 3-3 3M3 17h4l2-2.2M14 9.2 16 7h5m-3-3 3 3-3 3',
   check:'m5 12.5 4.5 4.5L19 7'
 }
-export function svg(text){
+function svg(text){
   const box=document.createElement('template')
   box.innerHTML=text
   return box.content.firstChild
@@ -32,33 +30,9 @@ export const button=(cls,name,label,onclick,...kids)=>el('button'+cls,{type:'but
 // 'Kestrel 07' with the mark 07 is Kestrel wherever the mark stands beside it.
 export const short=(name,mech)=>name.endsWith(' '+mech.mark)?name.slice(0,-mech.mark.length-1):name
 export const clockOf=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
-export {zoneName}
 
 // The colour of the armour, to tell the mechs apart at a glance.
 export const paint=mech=>'#'+mech.finishes.armor[0].toString(16).padStart(6,'0')
-
-const spot=new Vector3(),turn=new Quaternion()
-// The mech from the front, drawn from its hit volumes in the rest pose, one path per volume.
-export function figure(mech){
-  const box=[Infinity,Infinity,-Infinity,-Infinity]
-  const shapes=mech.hit.map(v=>{
-    const points=[];let near=0
-    const add=p=>{near+=p.z;points.push([p.x,-p.y])}
-    if(v.shape==='box'){
-      turn.fromArray(v.turn)
-      for(const x of [-1,1])for(const y of [-1,1])for(const z of [-1,1])
-        add(spot.set(x*v.half[0],y*v.half[1],z*v.half[2]).applyQuaternion(turn).add({x:v.at[0],y:v.at[1],z:v.at[2]}))
-    }else for(const [x,y,z] of [v.a,v.b]){
-      for(let i=0;i<18;i++)add(spot.set(x+Math.cos(i*Math.PI/9)*v.r,y+Math.sin(i*Math.PI/9)*v.r,z))
-    }
-    const edge=hull(points)
-    for(const [x,y] of edge){box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y)}
-    return {zone:v.zone,near:near/points.length,d:'M'+edge.map(p=>p.map(n=>n.toFixed(2)).join(' ')).join('L')+'Z'}
-  }).sort((a,b)=>a.near-b.near)
-  const w=box[2]-box[0],h=box[3]-box[1],pad=Math.max(w,h)*.02
-  return svg(`<svg class="ar-figure" aria-hidden="true" preserveAspectRatio="xMidYMax" viewBox="${box[0]-pad} ${box[1]-pad} ${w+2*pad} ${h+2*pad}">${
-    shapes.map(s=>`<path data-zone="${s.zone}" d="${s.d}"/>`).join('')}</svg>`)
-}
 
 const sum=(list,of)=>list.reduce((n,x)=>n+of(x),0)
 // Speed, armour and firepower as shares of the best in the roster.

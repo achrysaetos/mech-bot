@@ -4,6 +4,7 @@ import {MechView} from '../mech/view.js'
 import {Wake} from '../mech/wake.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {hull} from '../mech/hull.js'
+import {keep} from './cutaway.js'
 import {Match} from './match.js'
 import {gunNamed} from '../arsenal/index.js'
 import {grounds} from './grounds.js'
@@ -84,7 +85,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     for(const f of fight.battle.fighters){
       await announce(f.mech,'Building '+f.mech.name)
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
-      hull(f.mech);thin.prepare(view)
+      hull(f.mech);keep(f.mech,view.base);thin.prepare(view)
       pipeline.adopt(view);root.add(view.root,wake.root)
       cast.push({view,wake})
       prepare()

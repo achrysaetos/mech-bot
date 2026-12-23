@@ -1,18 +1,26 @@
-// The instruments along the edges of the picture: the clock with both cores, the state of your mech
-// and of your rival, the guns with their keys, support, stance, and what the crew and the rival say.
+// The instruments along the edges of the picture: the clock with both names, a cutaway of your own mech with
+// what is wrong with it in words, the guns with their keys, support, stance, and what the crew and the rival say.
+// How a mech is doing is read off the machine: there is no bar and no number for it. The words are in condition.js.
 // The crosshair with heat and reloads is in glass.js.
 import {look, el, key, ticks} from '../ui/look.js'
-import {figure, clockOf} from './card.js'
-import {triggers, zoneName, unarmed, landing} from './readout.js'
+import {clockOf} from './card.js'
+import {cutaway} from './cutaway.js'
+import {coreLevel, coreWord, faults, news} from './condition.js'
+import {triggers, unarmed, landing} from './readout.js'
 
-const {ceil,max,min,round}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
+const {ceil,max,min,round,exp,abs,hypot}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const SAY=3.4,GAP=.35          // seconds that a line stays, and until the next one
 const HINT=7                   // seconds into the fight that the keys of the camera are shown
 const FAST=5                   // support with more charges than this is written as a number
 const STEPS={drop:'Old gun away',reach:'Reaching for the gun',lock:'Locking on, the arm is open',wake:'Gun powers up'}
 const OPEN={fallen:'Down',thrown:'Thrown back',staggered:'Stumbling',rising:'Getting up',vent:'Vents open',heat:'Overheated'}
 const WORDS={ready:'Ready',wind:'Firing',hot:'Too hot',empty:'Empty',lost:'Destroyed'}
-export const METRE=9.6         // pixels that a metre of a mech takes up, so that a big one looks big
+const METRE=16.5,FINGER=.5      // pixels that a metre of a mech takes up, so that a big one looks big, and how much of that beside the buttons for fingers
+const LINES=3                  // faults that are named beside the own mech, at most
+const FRESH=5                  // seconds that a new one comes before those that are worse
+const CALL=4                   // seconds that the gunner's last call stays, before the worst that can be seen takes its place
+const REST=8                   // seconds until the reactor is told of again
+const JOLT=[7,2*Math.PI*5,.3]  // the panels on their mounts: pixels that a hit of 60 throws them, how fast they swing, and how soon they stop
 
 const css=`
 #arenaDash{--x:max(26px,env(safe-area-inset-left));--y:max(20px,env(safe-area-inset-bottom));position:absolute;inset:0;pointer-events:none;text-shadow:0 0 2px #07090acc,0 1px 5px #07090a99}
@@ -25,33 +33,23 @@ const css=`
 .dk-clock{text-align:center;display:grid;justify-items:center}
 .dk-clock .t54{font-weight:600;letter-spacing:-.01em;margin-top:-2px}
 .dk-clock .late,.dk-clock .last{color:var(--foe)}
-#arenaDash .dk-side{display:grid;gap:5px;padding:5px 0 0;pointer-events:auto}
+#arenaDash .dk-side{display:grid;gap:3px;padding:5px 0 0;pointer-events:auto}
 .dk-side strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dk-side:first-child strong{text-align:right}
-.dk-side .dk-state{height:16px;font-size:14px;line-height:16px}
+.dk-side .dk-state{height:20px;font-size:18px;line-height:20px;white-space:nowrap;text-shadow:0 0 3px #07090a,0 0 8px #07090acc}
 .dk-side:first-child .dk-state{text-align:right}
-.dk-core{position:relative;height:6px;background:var(--ink3);box-shadow:0 0 0 1px #07090a80}
-.dk-core i{position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--v,1))}
-.dk-side:first-child .dk-core i{transform-origin:right}
-.dk-core .was{background:var(--ink);opacity:.55;transition:transform .5s .35s}
-.dk-core .now{background:var(--tone,var(--ink))}
 .dk-me{--tone:var(--you)}.dk-foe{--tone:var(--foe)}
-.dk-low{animation:dkLow .7s steps(2) infinite}
-@keyframes dkLow{50%{opacity:.4}}
-.dk-body svg{display:block;overflow:visible;height:calc(var(--h)*var(--u)*1px);width:auto}
-.dk-body path{fill:#c9c6be;stroke:#07090a;stroke-width:1.4px;vector-effect:non-scaling-stroke;transition:fill .25s}
-.dk-body path[data-level="1"]{fill:#d98a74}
-.dk-body path[data-level="2"]{fill:var(--foe)}
-.dk-body path[data-level=lost]{fill:#07090a80;stroke:var(--ink3);stroke-dasharray:2 3}
-.dk-body path[data-level=none]{display:none}
-.dk-body path[data-hit="1"]{animation:dkHit .3s}.dk-body path[data-hit="2"]{animation:dkHit2 .3s}
-.dk-body path.aim{stroke:var(--ink);stroke-width:2.2px}
-@keyframes dkHit{0%{fill:#fff}}@keyframes dkHit2{0%{fill:#fff}}
-.dk-own{left:var(--x);bottom:var(--y);display:flex;align-items:flex-end;gap:calc(22px*var(--u))}
-.dk-own .dk-body{transform:scaleX(-1)}
+.dk-own{left:var(--x);bottom:var(--y);display:flex;align-items:flex-end;gap:calc(8px*var(--u))}
+.dk-own canvas{display:block;width:var(--wide);height:var(--high);margin:0 calc(-1*var(--spare)) -4px}
+/* What is wrong stands beside the part that it is about, with a line to it. */
+.dk-faults{position:absolute;left:calc(var(--wide) - 2*var(--spare) + 8px*var(--u));top:0;font-size:calc(17px*max(1,var(--u)));line-height:1.2;white-space:nowrap}
+.dk-faults p{position:absolute;left:0;top:-.6em}
+.dk-faults p.new{animation:dkNew .5s ease-out}
+.dk-faults [data-stage="2"]{color:var(--you)}.dk-faults [data-stage="3"]{color:var(--foe)}
+@keyframes dkNew{0%{opacity:0;transform:translateX(-10px)}}
+.dk-hull{font-size:calc(20px*max(1,var(--u)));line-height:1.1;margin-top:2px}
+.dk-hull[data-level="0"]{color:var(--ink2)}.dk-hull[data-level="2"]{color:var(--you)}.dk-hull[data-level="3"]{color:var(--foe)}
 .dk-facts{display:grid;gap:5px;font-size:calc(17px*max(1,var(--u)));white-space:nowrap;padding-bottom:2px}
-.dk-num{display:flex;align-items:baseline;gap:7px;line-height:.9}
-.dk-num b{font-weight:600;font-size:calc(44px*max(1,var(--u)))}
 .dk-list{display:contents}
 .dk-row{display:flex;align-items:center;gap:8px;transition:color .16s}
 .dk-row .key{margin:0}
@@ -60,8 +58,6 @@ const css=`
 .dk-row.lit{color:var(--you)}
 .dk-facts em{font-style:normal;color:var(--ink2);font-size:.86em}
 .dk-row.lit em{color:inherit}
-.dk-rival{right:max(26px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 92px);display:grid;justify-items:end;gap:8px;text-align:right}
-.dk-rival .dk-facts{justify-items:end;gap:2px;font-size:calc(15px*max(1,var(--u)))}
 .dk-guns{right:max(26px,env(safe-area-inset-right));bottom:var(--y);display:grid;gap:calc(13px*var(--u));justify-items:end;text-align:right;white-space:nowrap}
 /* The sound button stands below whenever style.js shows it: while nobody plays, and in a pause. */
 #arenaHud:not(.ar-playing:not(.ar-halted)) .dk-guns{bottom:calc(var(--y) + 34px)}
@@ -73,6 +69,7 @@ const css=`
 .dk-load i{display:block;height:100%;background:var(--ink);transform-origin:right;transform:scaleX(var(--v,1))}
 .dk-gun[data-state=wind]{color:var(--you)}.dk-gun[data-state=wind] .dk-load i{background:var(--you)}
 .dk-gun[data-state=hot] .dk-load i{background:var(--foe)}.dk-gun[data-state=hot] small b{color:var(--foe)}
+.dk-gun[data-state=jam]{color:var(--foe)}.dk-gun[data-state=jam] small{color:inherit}.dk-gun[data-state=jam] .dk-load i{background:var(--foe)}
 .dk-gun:is([data-state=lost],[data-state=empty]){color:var(--ink3)}
 .dk-gun:is([data-state=lost],[data-state=empty]) small{color:var(--foe)}
 .dk-gun[data-state=lost] .t20{text-decoration:line-through}
@@ -89,9 +86,26 @@ const css=`
 .dk-lines.gone{opacity:0}
 .dk-lines b{font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-right:.6em;color:var(--foe)}
 .dk-lines[data-of=you] b{color:var(--you)}
+/* The cockpit itself. A warning lamp lights the lower edge once the core is breached, and turns faster when it is going. */
+.dk-cabin{display:contents}
+.dk-cabin>*{position:absolute;opacity:0}
+.dk-lamp{left:0;right:0;bottom:0;height:34vh;background:radial-gradient(60% 100% at 0 100%,#ff3a1cb0,transparent 72%),radial-gradient(60% 100% at 100% 100%,#ff3a1cb0,transparent 72%)}
+.dk-lamp[data-level="2"]{animation:dkLamp 2.6s ease-in-out infinite;--most:.24}
+.dk-lamp[data-level="3"]{animation:dkLamp 1.3s ease-in-out infinite;--most:.46}
+@keyframes dkLamp{0%,100%{opacity:.06}50%{opacity:var(--most)}}
+/* What sensors that are worn send from the edges of the picture. */
+.dk-static{top:0;bottom:0;width:9vw;overflow:hidden;transition:opacity .3s}
+.dk-static:first-of-type{left:0;mask-image:linear-gradient(90deg,#000,transparent)}.dk-static:nth-of-type(2){right:0;mask-image:linear-gradient(-90deg,#000,transparent)}
+.dk-static i{position:absolute;inset:-256px 0 0;background:var(--noise);animation:dkNoise .7s steps(5) infinite paused}
+.dk-static.on i{animation-play-state:running}
+@keyframes dkNoise{to{transform:translate3d(0,256px,0)}}
+/* The instruments live on the reactor. When it cuts out, they do. */
+.dk-out>:is(.dk-own,.dk-guns,.dk-top){animation:dkOut .5s linear}
+@keyframes dkOut{0%,100%{opacity:1}6%,18%{opacity:.1}24%{opacity:.5}30%,72%{opacity:.12}80%{opacity:.8}86%{opacity:.35}}
 .dk-keys .key{display:inline-grid}
 .dk-touch .key{display:none}
 .dk-touch :is(.dk-guns,.dk-own .dk-facts){display:none}
+.dk-touch .dk-faults{font-size:15px}
 .dk-touch .dk-ask{bottom:calc(var(--y) + 236px);font-size:19px}
 @media(max-width:860px){
  .dk-hint{flex-direction:column;gap:6px}
@@ -101,15 +115,11 @@ const css=`
 }
 @media(max-width:700px){
  #arenaDash{--x:max(14px,env(safe-area-inset-left))}
- /* The menu buttons stand between the bars and the rival. */
- .dk-rival{right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 100px)}
  #arenaHud #arenaDash .dk-guns{right:max(14px,env(safe-area-inset-right));bottom:calc(var(--y) + 200px)}
  .dk-ask{bottom:calc(var(--y) + 370px)}
 }
 .dk-touch .dk-own{top:calc(max(14px,env(safe-area-inset-top)) + 84px);bottom:auto}
-.dk-touch .dk-rival{right:max(14px,env(safe-area-inset-right));top:calc(max(14px,env(safe-area-inset-top)) + 84px)}
-.dk-touch .dk-rival .dk-facts>:not(.dk-open){display:none}
-.dk-touch .dk-body svg{height:calc(var(--h)*.62px)}
+.dk-touch .dk-own{align-items:flex-start}
 .dk-touch .dk-lines{top:calc(max(14px,env(safe-area-inset-top)) + 178px);font-size:18px}
 @media(max-height:520px){
  .dk-touch .dk-ask{left:calc(var(--x) + 136px);bottom:var(--y);transform:none;padding:6px 12px;font-size:17px}
@@ -124,22 +134,6 @@ const level=(node,v)=>{v=round(v*200)/200;if(node.level!==v)node.style.setProper
 const secs=n=>max(.1,n).toFixed(1)+' s'
 const rounds=n=>n+(n===1?' shot':' shots'),lower=name=>name[0].toLowerCase()+name.slice(1)
 
-// A mech seen from the front. A zone fills with red as it breaks and is only an outline once it is gone.
-function body(f){
-  const art=figure(f.mech),node=el('div.dk-body',{},art),[,,,tall]=art.getAttribute('viewBox').split(' ').map(Number)
-  node.style.setProperty('--h',tall*METRE)
-  const parts=[...art.querySelectorAll('path')].map(path=>({path,zone:path.dataset.zone,level:null}))
-  return {node,
-    hit(zone){for(const {path,zone:z} of parts)if(z===zone)path.dataset.hit=path.dataset.hit==='1'?'2':'1'},
-    update(aim){
-      for(const p of parts){
-        const z=f.zones[p.zone],left=z&&z.hp/z.max
-        const now=!z||f.stowed?.has(p.zone)?'none':z.lost?'lost':left>.66?'0':left>.33?'1':'2'
-        if(now!==p.level)p.path.dataset.level=p.level=now
-        flag(p.path,'aim',aim===p.zone)
-      }
-    }}
-}
 // Smoke, bricks and the interceptor of a mech, one line each.
 const CODES={smoke:'1',interceptor:'2'},SHORT={smoke:'Smoke',bricks:'Bricks',interceptor:'Interceptor'}
 function carried(f,keys){
@@ -163,37 +157,52 @@ function carried(f,keys){
   }}
 }
 
+// Grey noise, one picture for the whole match.
+function noise(){
+  const node=Object.assign(document.createElement('canvas'),{width:96,height:256}),c=node.getContext('2d'),image=c.createImageData(96,256)
+  let s=7
+  for(let y=0;y<256;y++){
+    const row=(s=s*16807%2147483647)%5?0:1
+    for(let x=0;x<96;x++){s=s*16807%2147483647;const k=(y*96+x)*4,v=s%256;image.data.fill(190+v/5,k,k+3);image.data[k+3]=v>205-row*70?90+v*.5:0}
+  }
+  c.putImageData(image,0,0)
+  return `url(${node.toDataURL()})`
+}
+
 export function cockpit({follow}){
   look();document.head.append(el('style',{},css))
-  let match=null,me=null,you=null,foe=null,own=null,rival=null,guns=[],support=null,theirs=null,keys=false,talk=[],size=0,now=null,until=0,clock=0
+  let match=null,me=null,you=null,foe=null,own=null,guns=[],support=null,keys=false,talk=[],size=0,now=null,until=0,clock=0
+  let scale=0,settled=0,looked=0,out=0,told=-REST,view=0,throwX=0,throwY=0,speedX=0,speedY=0
+  const fresh=new Map(),calls=new Map(),figure=cutaway()
   const sides=[0,1].map(i=>{
-    const name=el('strong.t20.caps'),was=el('i.was'),core=el('i.now'),state=el('div.dk-state.caps')
-    const node=el('button.dk-side',{type:'button',onclick:()=>follow(i)},name,el('div.dk-core',{},was,core),state)
-    return {node,name,was,core,state}
+    const name=el('strong.t20.caps'),state=el('div.dk-state')
+    const s={name,state,f:null,node:el('button.dk-side'+(i?'.dk-foe':'.dk-me'),{type:'button',onclick:()=>s.f&&follow(s.f.id)},name,state)}
+    return s
   })
   const time=el('div.t54'),round_=el('div.t13.caps'),left=el('div.t13.dim')
   const top=el('div.dk-top',{},sides[0].node,el('div.dk-clock',{},round_,time,left),sides[1].node)
-  const mine=el('div.dk-own.dk-me'),other=el('div.dk-rival.dk-foe'),arms=el('div.dk-guns')
-  const out=el('p.foe'),word=el('span'),steps=el('div.dk-steps',{},...Object.keys(STEPS).map(()=>el('i'))),ask=el('div.dk-ask',{hidden:true},out,word,steps)
+  const mine=el('div.dk-own.dk-me'),arms=el('div.dk-guns'),wrong=el('div.dk-faults',{role:'status'})
+  const none=el('p.foe'),word=el('span'),steps=el('div.dk-steps',{},...Object.keys(STEPS).map(()=>el('i'))),ask=el('div.dk-ask',{hidden:true},none,word,steps)
   const line=el('div.dk-lines.gone',{role:'status'}),hint=el('div.dk-hint',{hidden:true},el('span',{},key('Q'),key('E'),'Turn the view'),el('span',{},key('V'),'High or low camera'))
-  const node=el('div.ui',{id:'arenaDash'},top,mine,other,arms,ask,hint,line)
+  const lamp=el('div.dk-lamp'),screens=[0,1].map(()=>el('div.dk-static',{},el('i'))),cabin=el('div.dk-cabin',{ariaHidden:'true'},...screens,lamp)
+  const node=el('div.ui',{id:'arenaDash'},cabin,top,mine,arms,ask,hint,line)
+  node.style.setProperty('--noise',noise())
 
   // The mech whose instruments these are: the player's, or the one that the camera follows.
   function seat(f){
-    you=f;keys=!!f&&f===me;arms.what=null
+    you=f;keys=!!f&&f===me;arms.what=null;fresh.clear();wrong.said='';wrong.replaceChildren()
     show(mine,f);show(arms,f)
     if(!f)return
-    own=body(f);support=carried(f,keys)
-    const number=el('b'),heat=el('em'),stance=el('div.dk-row',{},...keys&&f.mech.brace?.start==='hold'?[key('C')]:[],el('span',{},f.mech.brace?.name??''),el('em'))
-    Object.assign(own,{number,heat,stance,glow:el('div.dk-row.lit',{},'You glow through the smoke')})
-    mine.replaceChildren(own.node,el('div.dk-facts',{},own.glow,support.node,...f.mech.brace?[stance]:[],el('div.dk-num',{},number,el('span.t13.caps.dim',{},'Core')),heat))
+    support=carried(f,keys);draw()
+    const hull=el('div.dk-hull.caps'),heat=el('em'),stance=el('div.dk-row',{},...keys&&f.mech.brace?.start==='hold'?[key('C')]:[],el('span',{},f.mech.brace?.name??''),el('em'))
+    own={hull,heat,stance,glow:el('div.dk-row.lit',{},'You glow through the smoke')}
+    mine.replaceChildren(figure.node,wrong,el('div.dk-facts',{},own.glow,support.node,...f.mech.brace?[stance]:[],hull,heat))
     guns=[]
   }
-  function against(f){
-    foe=f;show(other,f)
-    if(!f)return
-    rival=body(f);theirs=carried(f,false);rival.open=el('div.dk-open.foe.caps')
-    other.replaceChildren(rival.node,el('div.dk-facts',{},rival.open,theirs.node))
+  function draw(){
+    const ratio=min(2,devicePixelRatio||1)
+    figure.seat(you,scale*ratio);settled=0
+    const [w,h,spare]=figure.size;for(const [k,n] of [['wide',w],['high',h],['spare',spare]])mine.style.setProperty('--'+k,n/ratio+'px');wrong.said=''
   }
   function racks(list){
     // The rows are built again only when a gun changes hands.
@@ -209,12 +218,13 @@ export function cockpit({follow}){
     }
     list.forEach((t,i)=>{
       const g=guns[i],{main:w}=t,gone=t.state==='lost'||t.state==='empty'
-      if(g.node.dataset.state!==t.state)g.node.dataset.state=t.state
-      put(g.state,t.state==='load'?secs(t.wait):t.state==='hot'&&you.venting?'Vents open':WORDS[t.state])
+      const stuck=!gone&&t.kit.find(w=>w.jam)?.jam,state=stuck?'jam':t.state
+      if(g.node.dataset.state!==state)g.node.dataset.state=state
+      put(g.state,stuck?'Jammed '+secs(stuck.left):t.state==='load'?secs(t.wait):t.state==='hot'&&you.venting?'Vents open':WORDS[t.state])
       put(g.cost,gone||!w.spec.heat?'':w.spec.heat+' heat')
       put(g.shots,gone||t.shots===null||t.shots===undefined?'':rounds(t.shots))
       put(g.warn,!gone&&t.throws?'Kicks you over':'')
-      level(g.load,t.ready)
+      level(g.load,stuck?1-stuck.left/stuck.time:t.ready)
     })
   }
   const stateOf=f=>{
@@ -237,10 +247,10 @@ export function cockpit({follow}){
   }
   function prompt(){
     const {swap}=you??{},live=match.phase==='fight'||match.phase==='overtime',offer=keys&&live&&!swap?match.battle.offer?.(you):null,bare=keys&&unarmed(match,you)
-    show(ask,offer||swap&&keys||bare);show(steps,swap);show(out,bare);show(word,offer||swap)
+    show(ask,offer||swap&&keys||bare);show(steps,swap);show(none,bare);show(word,offer||swap)
     if(bare){
       const {own,rack,left}=bare
-      put(out,'No weapon left. '+(own?`Your gun lands in ${ceil(landing(own))} s`:rack&&!offer?`Take the ${lower(rack.gun.name)}: ${ceil(left)} s`:`Out in ${ceil(left)} s`))
+      put(none,'No weapon left. '+(own?`Your gun lands in ${ceil(landing(own))} s`:rack&&!offer?`Take the ${lower(rack.gun.name)}: ${ceil(left)} s`:`Out in ${ceil(left)} s`))
     }
     if(swap){
       put(word,STEPS[swap.phase]);word.offer=null
@@ -251,13 +261,13 @@ export function cockpit({follow}){
       word.replaceChildren(key('G'),`Take the ${lower(name)}`+(shots===null?'':', '+rounds(shots)))
     }
   }
-  // One line at a time: the rival on the radio, or your crew on what broke.
+  // One line at a time: the rival on the radio, or what has just happened to your own mech.
   function speak(dt){
     clock+=dt
     if(now&&clock>until){flag(line,'gone',true);if(clock>until+GAP)now=null}
     if(now||!talk.length)return
     now=talk.shift();until=clock+SAY
-    line.dataset.of=now.of;line.replaceChildren(el('b',{},now.who),now.text);flag(line,'gone',false)
+    line.dataset.of=now.of;line.replaceChildren(...now.who?[el('b',{},now.who)]:[],now.text);flag(line,'gone',false)
   }
   // The rival has changed its mind, so what it said before is not true any more.
   function say(of,who,text){
@@ -265,44 +275,108 @@ export function cockpit({follow}){
     if(of==='foe'&&now?.of==='foe')now=null
   }
 
+  // What is wrong with the own mech, at most three lines, each as high as the part that it is about. A new one goes first
+  // for a while, then those that are worse.
+  function inspect(){
+    const all=faults(you).filter(x=>!x.side&&x.id!=='core')
+    for(const x of all)if(fresh.get(x.id)?.stage!==(x.stage|0))fresh.set(x.id,{stage:x.stage|0,since:clock})
+    for(const id of fresh.keys())if(!all.some(x=>x.id===id))fresh.delete(id)
+    const rank=x=>x.stage+(clock-fresh.get(x.id).since<FRESH?10:0),list=all.sort((a,b)=>rank(b)-rank(a)).slice(0,LINES),said=list.map(x=>x.text).join('|')
+    if(said===wrong.said)return
+    const old=wrong.said?.split('|')??[],gap=22*max(1,size),ratio=min(2,devicePixelRatio||1);wrong.said=said
+    // Read only when the words change: how much room support, stance and core leave under them.
+    const low=figure.size[1]/ratio-mine.lastChild.offsetHeight-gap*.75,rows=list.map(x=>({x,at:figure.find(x.id)})).sort((a,b)=>a.at[1]-b.at[1])
+    let y=gap*.5
+    for(const r of rows){r.y=max(y,r.at[1]/ratio);y=r.y+gap}
+    y=low
+    for(const r of rows.toReversed()){r.y=min(r.y,y);y=r.y-gap}
+    figure.point(rows.map(r=>({id:r.x.id,y:r.y*ratio,stage:r.x.stage|0})))
+    wrong.replaceChildren(...rows.map(({x,y})=>el('p'+(old.includes(x.text)?'':'.new'),{'data-stage':String(x.stage|0),style:`top:calc(${round(y)}px - .6em)`},x.text)))
+  }
+  function face(s,f){
+    if(s.f===f)return
+    s.f=f;s.node.style.visibility=f?'':'hidden';put(s.name,f?.name??'');put(s.state,'')
+  }
+  // How large everything is in this window. True when that has changed.
+  function fit(){
+    const u=clamp(min(innerWidth/1280,innerHeight/720),.78,1.6),to=METRE*u*(node.classList.contains('dk-touch')?FINGER:1)
+    if(u!==size)node.style.setProperty('--u',size=u)
+    if(to===scale)return false
+    scale=to;return true
+  }
+  // How a side of the clock is doing: what leaves it open, or for a rival what the gunner sees.
+  function tell({f,state}){
+    const [text,bad]=match.phase==='break'?['']:stateOf(f)
+    let words=text,tone=bad
+    if(!text&&f!==me&&match.phase!=='break'){
+      const call=calls.get(f.id)
+      words=call&&clock<call.until?call.text:faults(f).find(x=>x.seen)?.seen??'';tone=!!call&&clock<call.until
+    }
+    put(state,words);flag(state,'foe',!!tone&&f.team===you?.team);flag(state,'you',!!tone&&f.team!==you?.team)
+  }
+  // The cockpit takes the hits as well: its panels swing on their mounts, the lamp lights up, and worn sensors send noise.
+  function shake(dt){
+    if(speedX||speedY||throwX||throwY){
+      const [,hz,damp]=JOLT
+      for(let left=min(dt,.1);left>1e-6;){
+        const h=min(left,1/120);left-=h
+        speedX-=(hz*hz*throwX+2*damp*hz*speedX)*h;speedY-=(hz*hz*throwY+2*damp*hz*speedY)*h;throwX+=speedX*h;throwY+=speedY*h
+      }
+      if(hypot(throwX,throwY)<.2&&hypot(speedX,speedY)<8)throwX=throwY=speedX=speedY=0
+      const move=throwX||throwY?`translate(${throwX.toFixed(1)}px,${throwY.toFixed(1)}px)`:''
+      mine.style.transform=arms.style.transform=move
+    }
+    const live=!!you?.alive&&match.phase!=='break',level=live?coreLevel(you):0,blur=live&&'optics' in you.works&&!you.zones[you.works.optics.zone].lost?you.strain.k.optics??0:live?1:0
+    if(lamp.dataset.level!==String(level))lamp.dataset.level=level
+    const k=blur>.45?round((.12+.3*(blur-.45)/.55+min(.3,hypot(throwX,throwY)/12))*20)/20:0
+    if(screens.k!==k){screens.k=k;for(const s of screens){s.style.opacity=k;flag(s,'on',k)}}
+    out=max(0,out-dt);flag(node,'dk-out',out)
+  }
+
   return {node,
     reset(next){
-      match=next;me=match.battle.fighters[match.player]??null;arms.what=null;talk=[];now=null;until=clock=0;flag(line,'gone',true)
+      match=next;me=match.battle.fighters[match.player]??null;arms.what=null;talk=[];now=null;until=clock=looked=out=0;told=-REST;calls.clear();flag(line,'gone',true)
+      throwX=throwY=0;speedX=speedY=1e-3
+      fit()
+      // Every mech that the camera may follow is drawn now, behind the loading screen.
+      for(const f of match.battle.fighters)figure.prepare(f.mech,scale*min(2,devicePixelRatio||1))
       const duel=match.mode==='duel'
-      for(const [i,s] of sides.entries()){
-        const f=match.battle.fighters[duel&&me?i?1-me.id:me.id:i]
-        s.node.style.visibility=duel?'':'hidden'
-        if(!duel)continue
-        s.f=f;s.node.onclick=()=>follow(f.id);put(s.name,f.name)
-        s.node.classList.remove('dk-me','dk-foe');s.node.classList.add(i?'dk-foe':'dk-me')
-      }
-      seat(null);against(null)
+      for(const [i,s] of sides.entries())face(s,duel?match.battle.fighters[me?i?1-me.id:me.id:i]:null)
+      seat(null);foe=null
     },
     event(e){
-      if(e.type==='hit'){(e.who===you?.id?own:e.who===foe?.id?rival:null)?.hit(e.zone)}
-      if(e.type==='plan'&&e.say&&e.who!==me?.id)say('foe',match.battle.fighters[e.who].name,e.say)
-      if(!me||e.type!=='zone'||match.battle.fighters[e.who].mech.zones[e.zone]?.vital)return
-      const what=zoneName(e.zone)
-      if(e.who===me.id)say('you',what+' gone','')
-      else if(e.by===me.id)say('you','You broke it',match.battle.fighters[e.who].name+': '+what.toLowerCase())
+      const f=match.battle.fighters[e.who]
+      figure.event(e)
+      if(e.type==='plan'&&e.say&&e.who!==me?.id)say('foe',f.name,e.say)
+      if(e.type==='hit'&&f===you){
+        const n=min(1.6,e.damage/60)*(1+.25*coreLevel(f))*JOLT[0]*JOLT[1]*1.4,[x,,z]=e.dir,side=z*Math.sin(view)-x*Math.cos(view)
+        speedX+=side*n;speedY+=(1-abs(side)*.5)*n
+      }
+      if(e.type==='stutter'&&f===you)out=.5
+      if(!f)return
+      const text=news(e,f)
+      if(!text)return
+      if(f!==me){if(text.seen)calls.set(f.id,{text:text.seen,until:clock+CALL})}
+      else if(text.own&&(e.type!=='stutter'||clock>told+REST)){if(e.type==='stutter')told=clock;say('you',text.own,'')}
     },
     // `watch` is the fighter that the camera follows. `hands` are the player's.
     update(dt,{hands,watch}){
       const {fighters}=match.battle,playing=!!me?.alive,seen=playing?me:fighters[watch]??(match.mode==='duel'?fighters[me?.id??0]:null)
-      const u=clamp(min(innerWidth/1280,innerHeight/720),.78,1.6)
-      if(u!==size)node.style.setProperty('--u',size=u)
+      flag(node,'dk-touch',playing&&hands.mode==='touch');view=hands.sight?.yaw??view
+      if(fit())settled=.2
       if(seen!==you)seat(seen)
+      // A window that is still being pulled about would have the figure drawn anew for every picture.
+      else if(settled&&(settled-=dt)<=0&&you)draw()
       const duel=match.mode==='duel',lock=duel?you&&fighters[1-you.id]:playing?fighters[hands.target]??foe:null
-      if((lock??null)!==foe)against(lock??null)
-      flag(node,'dk-rest',match.phase==='break');flag(node,'dk-play',playing);flag(node,'dk-touch',playing&&hands.mode==='touch')
+      foe=lock??null
+      if(!duel){face(sides[0],you);face(sides[1],foe)}
+      flag(node,'dk-rest',match.phase==='break');flag(node,'dk-play',playing)
       hold();speak(dt)
-      if(duel)for(const {f,core,was,state,node:n} of sides){
-        level(core,f.health);level(was,f.health);flag(core,'dk-low',f.alive&&f.health<.25)
-        const [text,bad]=match.phase==='break'?['']:stateOf(f);put(state,text);flag(state,'foe',bad&&f.team===you?.team);flag(state,'you',!!bad&&f.team!==you?.team);flag(n,'dead',!f.alive)
-      }
+      for(const s of sides)if(s.f){if(clock-looked>.12||!looked)tell(s);flag(s.node,'dead',!s.f.alive)}
       if(you){
-        own.update(null);support.update()
-        put(own.number,String(ceil(you.health*100)));put(own.heat,'Heat '+round(you.heat))
+        support.update()
+        if(clock-looked>.12||!looked){inspect();const level=coreLevel(you);put(own.hull,'Core '+coreWord(you));if(own.hull.dataset.level!==String(level))own.hull.dataset.level=level}
+        figure.update(dt);put(own.heat,'Heat '+round(you.heat))
         const {braceState:b}=you
         if(b){
           put(own.stance.lastChild,b.phase==='set'?'set':b.phase==='in'?secs(b.clock):b.phase==='out'?'getting up':'')
@@ -311,11 +385,8 @@ export function cockpit({follow}){
         show(own.glow,match.battle.clouds?.length&&match.battle.glows?.(you)&&match.battle.clouds.some(c=>c.at.distanceTo(you.drive.pos)<c.radius))
         racks(triggers(you))
       }
-      if(foe){
-        const {part}=playing&&hands.sight||{}
-        rival.update(part?.who===foe.id?part.zone:null);theirs.update();put(rival.open,duel?'':stateOf(foe)[0])
-      }
-      prompt()
+      if(clock-looked>.12||!looked)looked=clock||1e-6
+      shake(dt);prompt()
       show(hint,playing&&hands.mode!=='touch'&&match.round===1&&match.fought<HINT&&ask.hidden)
     }
   }

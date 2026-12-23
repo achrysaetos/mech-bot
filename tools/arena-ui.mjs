@@ -44,7 +44,9 @@ try{
   assert.ok(await page.evaluate(i=>arena.match.tally[i].fired,me)>0,'J does not fire')
   // The display follows the fight: a broken arm, an open rack in reach, and the swap.
   const shown=q=>page.evaluate(q=>{const n=document.querySelector(q);return !!n&&n.checkVisibility({visibilityProperty:true})},q),words=q=>page.textContent(q)
-  assert.ok(await shown('.dk-guns')&&await shown('.dk-own')&&await shown('.dk-rival'))
+  assert.ok(await shown('.dk-guns')&&await shown('.dk-own canvas'))
+  // No bar and no number says how a mech is doing. The core has a word.
+  assert.match(await words('.dk-hull'),/^Core (holds|cracked)$/);assert.ok(!/%|\d/.test(await words('.dk-foe'))&&!await page.$('.dk-top .bar,.dk-core'))
   assert.ok(!await shown('#arenaPad')&&!await shown('.ar-toggle')||(await state()).paused,'buttons for a finger show to a mouse')
   const gun=await page.evaluate(()=>{
     const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
@@ -54,7 +56,12 @@ try{
     return guns[fresh].name.toLowerCase()
   })
   await run(.1);await page.evaluate(()=>arena.match.battle.racks.forEach(r=>r.left=.01));await run(.2)
-  assert.equal(await page.evaluate(()=>document.querySelector('.dk-rival [data-zone="'+broken+'"]').dataset.level),'lost')
+  assert.match(await words('.dk-foe .dk-state'),/arm gone/,'the gunner does not see that the arm is off')
+  // What is wrong with the own mech stands beside its figure: three lines at most, the worst among them, and none once it is mended.
+  const faults=()=>page.$$eval('.dk-faults p',list=>list.map(p=>[p.textContent,+p.dataset.stage])),own=works=>page.evaluate(([i,works])=>arena.match.battle.fighters[i].wound(works),[me,works])
+  await own({'knee.R':.6,cooling:1,'barrel.guns':.7,'hip.L':.3,'ankle.L':.2});await run(.4)
+  assert.deepEqual((await faults()).map(f=>f[0]).sort(),['Radiator dead','Right knee slipping','Twin guns barrel bent, shoots left']);await snap('hurt')
+  await own({'knee.R':0,cooling:0,'barrel.guns':0,'hip.L':0,'ankle.L':0});await run(.4);assert.deepEqual(await faults(),[])
   assert.ok((await words('.dk-ask')).includes('Take the '+gun),'the rack in reach is not offered')
   await page.keyboard.down('g');await run(.4);await page.keyboard.up('g');assert.match(await words('.dk-ask'),/Reaching|Locking|away/)
   await run(2.6);assert.ok((await words('.dk-guns')).toLowerCase().includes(gun),'the new gun is not in the list')
@@ -96,7 +103,7 @@ try{
   await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
   await page.evaluate(()=>{for(const f of arena.match.battle.fighters)f.refit(f.support[0].id,f.spare)});await run(.1)
-  assert.match(await words('.dk-own'),/Bricks/);assert.match(await words('.dk-rival'),/Bricks/)
+  assert.match(await words('.dk-own'),/Bricks/)
   await page.click('.ar-leave');await page.waitForSelector('body.inGarage')
   assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('.gm-title'),'the way out of a fight does not lead to the garage')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
