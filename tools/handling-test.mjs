@@ -222,7 +222,7 @@ const tests={
     }
   },
   'a gun kicks the side that it hangs on'(){
-    for(const [mech,gun,pods] of [[mechs.broadside,'rockets',['rockets.L:pods','rockets.R:pods']],[mechs.stiletto,'swarm',['pod.L','pod.R']]]){
+    for(const [mech,gun,pods] of [[mechs.broadside,'rockets',['rockets.L:pods','rockets.R:pods']],[mechs.stiletto,'swarm',['swarm.L:drum','swarm.R:drum']]]){
       const most=[0,0]
       film(mech,{seconds:3,input:t=>({[mech.weapons[gun].slot]:t>1&&t<1.1}),see:({drive})=>pods.forEach((n,i)=>most[i]=Math.max(most[i],Math.hypot(...drive.kickback.links[n]?.run.x??[0])))})
       assert.ok(Math.min(...most)>.3*Math.max(...most),mech.id+' '+most)

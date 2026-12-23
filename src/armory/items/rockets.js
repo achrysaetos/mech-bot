@@ -13,7 +13,7 @@ const paint=painted('rockets',{broadside:['post'],stiletto:['post']}),rows=draw=
 const slide=(signal,way)=>Object.fromEntries('xyz'.split('').map((k,i)=>[k,{[signal]:way[i]}])),back=n=>leant([0,0,-n])
 export default {id:'rockets',handling,rules,name:'Rocket pods',slot:'shoulders',pair:true,mass:5,hp:190,text:'They fly straight. Tap for a row, hold for all eighteen.',good:'big mechs, walls',cost:'distance, flak',
   finishes:{...METAL,warhead:[0x9a6d1c,.3,.42],ember:palette.ember},
-  weapon:{kind:'missile',damage:11.9,burst:18,row:6,gap:.07,cooldown:9,speed:55,range:100,homing:.001,splash:2,spread:.05,heat:40},
+  weapon:{kind:'missile',back:2.3,damage:11.9,burst:18,row:6,gap:.07,cooldown:9,speed:55,range:100,homing:.001,splash:2,spread:.05,heat:40},
   muzzle:TUBES.map(mouth),dir:leant([0,0,1]),tip:'pod',
   signals:{jolt:level=>level('jolt'),...rows(j=>['row'+j,level=>level('row'+j)]),...rows(j=>['hot'+j,level=>level('hot'+j)]),...tubes((_,n)=>['gone'+n,level=>level('gone'+n)])},
   heats:rows(j=>['row'+j,'hot'+j]),

@@ -6,7 +6,7 @@ import {worn, counting, loading, slam, to} from '../tubes.js'
 const WIDE=1.4                      // radians that the eye can turn away from the front of the chest
 const KEEPS=.15                     // seconds that it holds on to a target behind something thin
 const POP=[.16,15],PULL=110,FAST=47 // a charge throws the missile out at 15 m/s. Then the motor lights and it takes off
-const SAG=9                         // m/s² that it falls until then
+const SAG=24                        // m/s² that it falls until then
 export const TUBES=12,SALVO=6
 const EYE='rack.'+(TUBES+1)
 
@@ -28,7 +28,7 @@ export const rules=battle=>{
         b.lost=clear(b,foe)?0:b.lost+dt
         const sees=foe!==null&&b.lost<KEEPS
         if(foe&&sees!==b.sees)battle.emit('gear',{who:f.id,weapon:w.id,what:sees?'sees':'blind'})
-        Object.assign(b,{foe:id,sees})
+        Object.assign(b,{foe:id,sees});w.blind=foe!==null&&!sees
         if(foe)point[EYE]=foe.centre.toArray();else delete point[EYE]
         slam(lid,foe&&!sees||!f.alive||w.disabled?1:0,dt,90)
         cue('shut',lid.x);cue('sees',to(b.lamp??0,sees?1:0,dt*9));b.lamp=f.drive.cues['sees.rack']
@@ -43,7 +43,7 @@ export const rules=battle=>{
       for(const s of battle.shots)if(s.weapon==='rack'){
         s.age=(s.age??0)+dt
         const [pop,slow]=POP
-        if(s.age<pop){s.vel.setLength(slow);s.vel.y-=SAG*s.age}
+        if(s.age<pop){s.vel.setLength(slow);s.vel.y-=SAG*dt}
         else s.vel.setLength(Math.min(FAST,slow+(s.age-pop)*PULL))
       }
     },

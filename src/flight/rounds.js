@@ -40,7 +40,7 @@ export const ROUNDS={
   guided:{body:'missile',spin:0,sway:[.12,1.4],motor:{length:2.6,width:.13,power:8,lights:.17,flow:28},
     smoke:{from:.17,spread:.2,dense:2,life:1.1,tone:PALE,ragged:1,gap:1.7,curl:.75},ember:.06,glow:{power:150,radius:16}},
   rocket:{body:'rocket',spin:7,sway:[.3,2.1],motor:{length:2.9,width:.12,power:8,lights:.035,flow:34},
-    smoke:{from:.17,spread:.22,dense:1.8,life:1,tone:[.5,.48,.46],ragged:1,gap:1.8,curl:.85},ember:.06,sheds:{body:'cap',count:1},glow:{power:150,radius:16}},
+    smoke:{from:.17,spread:.17,dense:1.15,life:.8,tone:[.5,.48,.46],ragged:1,gap:1.8,curl:.7},ember:.06,sheds:{body:'cap',count:1},glow:{power:150,radius:16}},
   micro:{body:'micro',spin:3,sway:[.28,2.6],motor:{length:1.6,width:.075,power:8,lights:.04,flow:34},
     smoke:{from:.08,spread:.075,dense:1.3,life:.7,tone:PALE,ragged:1,gap:1.6,curl:.5},ember:.07,glow:{power:60,radius:11}},
   siege:{body:'siege',spin:0,sway:[.12,.9],motor:{length:7,width:.36,power:11,lights:.06,flow:22},
