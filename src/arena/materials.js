@@ -317,7 +317,8 @@ export function floorMaterial(u,{marks=oldMarks,call='marks(p/unit,past1.a*2.55,
 const steelGround=`
   vec3 side=normalize(face),q=local;
   float metalled=step(.5,coat.x),concrete=(1.-metalled)*step(.845,coat.y),painted=(1.-metalled)*(1.-concrete);
-  float layer=concrete>.5?WALL:metalled>.5?(coat.y>.5?CAST:STEEL):PAINT;
+  // Slabs that lie flat were poured or rolled, not cast between boards.
+  float layer=concrete>.5?(world1.y>.8?(coat.y>.93?ASPHALT:CONCRETE):WALL):metalled>.5?(coat.y>.5?CAST:STEEL):PAINT;
   vec3 bump;
   vec4 near=scanBox(layer,q/(concrete>.5?4.:metalled>.5?1.6:1.4),side,bump);
   // Upright faces keep v along y, so streaks run down.

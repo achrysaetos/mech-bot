@@ -13,6 +13,7 @@ import {signs} from './place/signs.js'
 import {crowd} from './place/crowd.js'
 import {flags} from './place/flags.js'
 import {fleet} from './place/moving.js'
+import {gulls} from './place/gulls.js'
 import {MOODS, sky} from './place/weather.js'
 import {fire} from './place/fire.js'
 import {heart} from './place/heart.js'
@@ -21,6 +22,8 @@ import {heli} from './place/heli.js'
 const {SLOT,BAYS,WALLS,GATES}=stadium,{max,min,sin,cos,PI}=Math
 // The gates in the order of `ground.gates`: east, west, and then the one in the north.
 const DOORS=[12,36,0]
+// How much of what happens in the fight frightens the gulls.
+const BANG={down:1,zone:.4,rack:.5,impact:.12,land:.08}
 export function scenery(ground,{software=false}={}){
   const root=new T.Group(),far=new T.Group(),{radius}=ground,maps=ground_.floorMaps(ground)
   root.name='crucible';far.name='harbour';root.add(far)
@@ -48,7 +51,7 @@ export function scenery(ground,{software=false}={}){
   one(cranes.piece('portal'),[0,0,-146]);cranes.CRANES.forEach(({at:[x,z]},i)=>one(cranes.piece(i?'shaftS':'shaftN'),[x,0,z]))
   one(harbour.piece('quay'),[0,0,0],0,{shadow:false})
   for(const name of ['docks','hills'])one(harbour.piece(name),[0,0,0],0,{shadow:false,into:far})
-  far.add(sea())
+  far.add(sea(u.time))
 
   // ---- the floor, its doors and its lifts ----
   const floor=solid(new T.Mesh(ground_.floorShape(ground),floorMaterial(u,ground_.floorLook)),{shadow:false});floor.renderOrder=1
@@ -74,7 +77,7 @@ export function scenery(ground,{software=false}={}){
 
   // ---- what lives ----
   const put=mesh=>{root.add(mesh);return mesh}
-  const people=crowd({bays:BAYS,put}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put}),cars=fleet({steel,root}),above=sky({root,far,software})
+  const people=crowd({bays:BAYS,put}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put}),cars=fleet({steel,root}),birds=gulls({put}),above=sky({root,far,software})
   const flames=put(fire({grit:u.grit,ring:u.ring,heat:u.heat,time:u.time,gale}))
   const ember=heart({grit:u.grit,time:u.time});root.add(ember.root)
   const ship=heli({steel,root}),watch=new T.Vector3()
@@ -89,14 +92,15 @@ export function scenery(ground,{software=false}={}){
   ]
   const by=Object.fromEntries(noises.map(n=>[n.id,n]))
   const place={
-    root,far,light,weather,moods:MOODS,cranes:cars.list,noises,crowd:{at:[[0,18,141],[0,44,172]],mood},gate,lift,
+    root,far,light,weather,moods:MOODS,cranes:cars.list,noises,birds,crowd:{at:[[0,18,141],[0,44,172]],mood},gate,lift,
     // Show the cover and the weather of a round, 1 to 3, at once.
     show(n){forced=n;above.go(n);pick(n-1)},
     // The breakable cover draws every piece itself once it stands here.
     get cover(){return cover},
     // Something happened in the fight. The stands answer, louder the bigger it was.
     event(e,match){
-      const f=match.battle.fighters[e.who],at=f?.drive?.pos,shout=(loud,p=at)=>{if(p)people.cheer(p.x,p.z,loud);thrill=min(1.2,thrill+loud*.5)}
+      const f=match.battle.fighters[e.who],at=f?.drive?.pos,where=e.at??at,shout=(loud,p=at)=>{if(p)people.cheer(p.x,p.z,loud);thrill=min(1.2,thrill+loud*.5)}
+      const bang=BANG[e.type];if(bang&&where)birds.scare(where.x??where[0],where.z??where[2]??where[1],bang)
       if(e.type==='down'){shout(1.3);words.shout((f?.name??'')+' IS DOWN','#fff1dc','#5a1006',6);for(const c of cars.list)c.kick(.012)}
       else if(e.type==='zone'||e.type==='lost'||e.type==='shed')shout(.7)
       else if(e.type==='hit'&&e.damage>0)thrill=min(1.2,thrill+min(.12,e.damage*.0016))
@@ -140,12 +144,12 @@ export function scenery(ground,{software=false}={}){
     people.update(world,mood);people.uniforms.phones.value=above.mood.phones;people.uniforms.rainy.value=weather.wet>.3&&weather.rain>.1?1:people.uniforms.rainy.value*(weather.rain>.05?1:.999)
     people.uniforms.spill.value.fromArray(above.mood.spill)
     cloth.update(world,weather.wind,mood);words.update(dt,match,u.time.value)
-    cars.update(world,battle.racks,weather.wind)
+    cars.update(world,battle.racks,weather.wind);birds.update(world,weather.wind,weather.rain)
     // The camera ship looks between the fighters, at the winner once it is over.
     let n=0;watch.set(0,0,0)
     for(const f of battle.fighters)if(f.alive){watch.add(f.drive.pos);n++}
     if(n)watch.divideScalar(n);watch.y+=6
-    ship.update(world,{target:watch,wind:weather.wind,power:above.mood.floods*5})
+    ship.update(world,{target:watch,wind:weather.wind,power:above.mood.floods*3.4})
     if(ship.light.power>0)light.floods.push(ship.light)
     by.heli.at[0]=ship.ship.position.x;by.heli.at[1]=ship.ship.position.y;by.heli.at[2]=ship.ship.position.z
     by.crane0.level=cars.list[0].level;by.crane1.level=cars.list[1].level;by.rain.level=weather.rain;by.flag.level=min(1,Math.hypot(...weather.wind)/16)
@@ -158,8 +162,8 @@ export function scenery(ground,{software=false}={}){
   return place
 }
 // Water out to the horizon. Long swells and short waves, as slopes.
-function sea(){
-  const g=new T.PlaneGeometry(9000,4300).rotateX(-PI/2),m=new T.MeshStandardMaterial({color:0x0a1417,roughness:.16,metalness:0}),time={value:0}
+function sea(time){
+  const g=new T.PlaneGeometry(9000,4300).rotateX(-PI/2),m=new T.MeshStandardMaterial({color:0x0a1417,roughness:.16,metalness:0})
   m.onBeforeCompile=s=>{
     s.uniforms.time=time
     s.vertexShader='varying vec3 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xyz;')
@@ -168,7 +172,7 @@ function sea(){
       for(int i=0;i<6;i++){float k=float(i),a=1.9+sin(k*2.4)*1.1,l=.05*pow(2.05,k);vec2 d=vec2(cos(a),sin(a));s+=d*cos(dot(p,d)*l+time*sqrt(9.8*l)+k*3.)*.055*(1.-smoothstep(.3,1.5,l*fwidth(p.y)*.5));}
       normal=normalize(normal+mat3(viewMatrix)*vec3(s.x,0.,s.y));`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.1,.34,smoothstep(100.,1600.,length(vViewPosition)));')
   }
-  const mesh=new T.Mesh(g,m);mesh.position.set(0,harbour.SEA,-196-2140);mesh.onBeforeRender=()=>{time.value=performance.now()/1000%3600}
+  const mesh=new T.Mesh(g,m);mesh.position.set(0,harbour.SEA,-196-2140)
   return mesh
 }
 // The stands feel the fight through this layer.

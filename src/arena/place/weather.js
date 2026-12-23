@@ -7,7 +7,7 @@ import {D} from './kit.js'
 import {HEAD, MASTS, AIM} from './cranes.js'
 
 const toward=(bearing,high)=>[Math.sin(bearing*D)*Math.cos(high*D),Math.sin(high*D),Math.cos(bearing*D)*Math.cos(high*D)]
-// key: the light that casts shadows. `floods` is how bright each of the six masts burns, `beams` how much of it shows.
+// key: the light that casts shadows. `floods` is how bright each mast burns that lights the floor.
 export const MOODS=[
   {name:'dusk',key:{dir:toward(184,16.6),color:[1,.66,.39],power:4.2,size:.0095},
     sky:{zenith:[.062,.11,.2],horizon:[.36,.31,.27],ground:[.05,.045,.04],power:1,clouds:.62},
@@ -15,16 +15,18 @@ export const MOODS=[
     weather:{wet:.42,rain:0,wind:[2.5,4.5],gust:.35,heat:0},spill:[.02,.02,.02],phones:.03},
   {name:'storm',key:{dir:toward(203,52),color:[.7,.86,1],power:.55,size:.09},
     sky:{zenith:[.035,.05,.066],horizon:[.1,.135,.16],ground:[.012,.016,.019],power:1,clouds:.97},
-    haze:{color:[.03,.042,.052],density:.0042,floor:46,sun:.2,high:.0006},exposure:1.05,adapt:.22,floods:5200,tone:[.82,.93,1],
+    haze:{color:[.03,.042,.052],density:.0042,floor:46,sun:.2,high:.0006},exposure:1.05,adapt:.22,floods:7600,tone:[.82,.93,1],
     weather:{wet:1,rain:1,wind:[7,11],gust:.6,heat:0},spill:[.01,.013,.016],phones:.08},
   {name:'night',key:{dir:toward(32,30),color:[.75,.87,1],power:.5,size:.02},
     sky:{zenith:[.004,.0065,.012],horizon:[.03,.024,.024],ground:[.009,.008,.008],power:1,clouds:.6},
-    haze:{color:[.007,.0068,.008],density:.004,floor:38,sun:.1,high:.0004},exposure:1.25,adapt:.18,floods:7500,tone:[.84,.93,1],
+    haze:{color:[.007,.0068,.008],density:.004,floor:38,sun:.1,high:.0004},exposure:1.25,adapt:.18,floods:11000,tone:[.84,.93,1],
     weather:{wet:.7,rain:0,wind:[1.5,3],gust:.3,heat:1},spill:[.006,.008,.011],phones:.16}
 ]
 const mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
+// Every light costs time on every surface in view, so four of the six masts carry the light of all. The heads of the others only glow.
+const CARRY=[0,2,3,5]
 export function sky({root,far,software}){
-  const masts=MASTS.map((a,i)=>({at:[Math.sin(a)*(HEAD.r-1),HEAD.y,Math.cos(a)*(HEAD.r-1)],to:[Math.sin(a)*-AIM*.4,0,Math.cos(a)*-AIM*.4],color:[1,1,1],power:0,angle:.36,shaft:true,own:.86+.28*((i*.37)%1)}))
+  const masts=CARRY.map((n,i)=>[MASTS[n],i]).map(([a,i])=>({at:[Math.sin(a)*(HEAD.r-1),HEAD.y,Math.cos(a)*(HEAD.r-1)],to:[Math.sin(a)*-AIM*.4,0,Math.cos(a)*-AIM*.4],color:[1,1,1],power:0,angle:.36,shaft:true,own:.86+.28*((i*.37)%1)}))
   const light={key:{dir:[0,1,0],color:[1,1,1],power:1,size:.01},sky:{zenith:[0,0,0],horizon:[0,0,0],ground:[0,0,0],power:1,clouds:.5},haze:{color:[0,0,0],density:0,floor:30,sun:.3,high:0},floods:[],lamps:[],exposure:1,adapt:.3,room:150}
   const weather={wet:0,rain:0,wind:[0,0],flash:0,heat:0},mood={spill:[0,0,0],phones:0,floods:0}
   let from=MOODS[0],to=MOODS[0],t=1,span=1,clock=0,strike=4,bolt=null
@@ -45,7 +47,7 @@ export function sky({root,far,software}){
     light.floods.length=0
     masts.forEach((f,i)=>{
       const a=clamp((t*1.25-.35-i*.07)/.14),lit=from===to?1:a,spark=a>0&&a<1?.35+.65*Math.abs(Math.sin(clock*31+i*7)*Math.sin(clock*13+i)):1
-      f.power=mix(from.floods,to.floods,lit)*spark*f.own;lerp(f.color,from.tone,to.tone,k);mood.floods+=f.power/6;if(f.power>0)light.floods.push(f)
+      f.power=mix(from.floods,to.floods,lit)*spark*f.own;lerp(f.color,from.tone,to.tone,k);mood.floods+=f.power/masts.length;if(f.power>0)light.floods.push(f)
     })
     const w=from.weather,x=to.weather,wetting=x.wet>w.wet?clamp(t*1.4-.3):clamp(t*.8)
     weather.wet=mix(w.wet,x.wet,wetting);weather.rain=mix(w.rain,x.rain,x.rain>w.rain?clamp(t*2-.5):clamp(t*2.4));weather.heat=mix(w.heat,x.heat,clamp(t*1.6-.6))
