@@ -3,6 +3,8 @@
 import {breakable} from './cover/index.js'
 import {audience} from './scenery.js'
 import {flight} from '../flight/flight.js'
+import {laser} from './fx/laser.js'
+import {plasma} from './fx/plasma.js'
 import {support} from './support.js'
 import {armoury} from './armoury.js'
 import {sound} from '../sound/index.js'
@@ -12,6 +14,8 @@ export const layers=[
   breakable,
   audience,
   flight,
+  laser,
+  plasma,
   support,
   armoury,
   sound,

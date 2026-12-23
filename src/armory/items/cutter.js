@@ -49,5 +49,5 @@ export default laser({
   text:'Hits what you point at, at once. Hold it on a part without plate: it cuts deeper and deeper until the part comes off.',
   good:'bare parts, fast mechs',cost:'smoke, whole plate, your own heat',
   family:'stream',shots:null,mass:4.5,kick:0,hp:130,rules,handling,
-  weapon:{kind:'beam',damage:3.6,burst:30,row:2,gap:1/12,cut:5,range:90,windup:.35,cooldown:1.3,heat:80,radius:.1,kick:.12,breach:2,round:'cutter'}
+  weapon:{kind:'beam',damage:3.6,burst:30,row:2,gap:1/12,cut:5,range:90,windup:.35,cooldown:1.3,heat:100,radius:.1,kick:.12,breach:2,round:'cutter'}
 })

@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {air, decal, mist} from '../render/layers.js'
+import {ROUNDS} from '../flight/rounds.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {Shimmer} from './shimmer.js'
@@ -238,7 +239,7 @@ export function effects({software,pipeline,weather}){
   // --- what a battle event looks like ---
   const show={
     fire(e,c,spec){
-      if(spec.kind==='mine')return
+      if(spec.kind==='mine'||ROUNDS[spec.round]?.own)return
       // The siege tube blows nearly all of its fire out behind, see armoury.js.
       const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
@@ -274,12 +275,14 @@ export function effects({software,pipeline,weather}){
       if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
+      if(ROUNDS[spec.round]?.own)return
       const [a,b,d]=e.to,[i,j,k]=e.from,s=heft(spec.damage)
       if(hypot(a-i,b-j,d-k)>spec.range-.5)return
       flares.add(a,b,d,.5+s*.8,.2+.08*s,METAL,14)
       light(a,max(.4,b),d,METAL,60*s*s,.2)
     },
     impact(e,c,spec){
+      if(ROUNDS[spec.round]?.own)return
       const s=heft(spec.damage)
       let [x,y,z]=e.at
       if(e.struck===null){surface(e,x,y,z);x=spot.x;y=spot.y;z=spot.z}
@@ -544,5 +547,5 @@ export function effects({software,pipeline,weather}){
   }
   const burst=(kind,at,{size=1,v=still}={})=>kinds[kind](at.x,at.y,at.z,size,v)
 
-  return {root,gas,shimmer,event,update,face,reset,burst,light,lamp,spray,shards,fluid,spit,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
+  return {root,gas,shimmer,event,update,face,reset,burst,light,lamp,spray,shards,fluid,spit,explode,skirt,scorch:(x,z,size,life)=>marks.add(SCORCH,x,z,size,life,.8,FIRE,1),load:renderer=>gas.load(renderer),get match(){return match}}
 }

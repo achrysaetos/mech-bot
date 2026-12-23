@@ -17,6 +17,7 @@
 // wake     what a very fast round leaves: glowing air along the whole path, for `life` seconds
 // sheds    a part that falls away at the muzzle, and how many
 // glow     light on everything near it: power and radius
+// own      a layer in src/arena/fx/ draws what it does at the muzzle and where it ends
 const HOT=[1,.4,.1],RED=[1,.16,.02],PLASMA=[.6,.82,1]
 const GREY=[.36,.36,.37],PALE=[.52,.51,.5],DARK=[.2,.19,.185]
 
@@ -45,7 +46,8 @@ export const ROUNDS={
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:2.5,life:.13,hot:.5}},
-  cutter:{beam:{hue:[1,.26,.03],width:.05,power:3,hot:.35,held:true}}
+  cutter:{own:true,beam:{hue:[.55,.72,1],width:.03,power:3.4,hot:.25,held:true}},
+  plasma:{own:true}
 }
 
 // How big a weapon looks: 1 for a rifle round of 38 points.

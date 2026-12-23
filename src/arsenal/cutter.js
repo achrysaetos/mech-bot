@@ -29,7 +29,6 @@ export const laser=row=>{const {shots}=row;return smith(row,{
     'crystal/glow':[0xb9d3ea,.05,.12,0x86b6ff,2.6],'lamp/glow':[0xcfe0f2,.05,.2,0x9cc4ff,5]
   },
   muzzle:[X,0,LENS+.32],tip:'lens',
-  vents:[[X-.55,.1,1.85],[X+.55,.1,1.85],[X,.55,1.85]],
   joints:{
     doorIn:{at:[X+DOOR.x,DOOR.y,.16],spin:{axis:[0,0,1],by:{doors:-DOOR.turn}}},
     doorOut:{at:[X-DOOR.x,DOOR.y,.16],spin:{axis:[0,0,1],by:{doors:DOOR.turn}}},

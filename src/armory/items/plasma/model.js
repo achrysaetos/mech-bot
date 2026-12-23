@@ -19,7 +19,6 @@ export const model=row=>smith(row,{
     'heart/glow':[0xe6dcff,.05,.3,0x9468ff,3.4],'throat/ember':[0x2a2629,.75,.5]
   },
   muzzle:[X,0,MOUTH],
-  vents:[[X-.6,.35,.7],[X,.75,.7]],
   joints:{
     drum:{at:[X,0,DRUM.z],spin:{axis:[0,0,1],by:{case:PI/3}}},
     ...each(RINGS,'ring',(z,i)=>({at:[X,0,z],move:{z:{['ring'+i]:-BACK,recoil:.05}}})),

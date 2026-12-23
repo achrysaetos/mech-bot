@@ -2,6 +2,7 @@
 //   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=24] [--cost]
 // view: side, chase, incoming, muzzle, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
 // first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
+// A mech wears what stands behind its name: "stiletto+right:cutter+left:plasma cutter side .5 hold".
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
 
@@ -26,8 +27,8 @@ try{
   await page.evaluate(()=>{arena.suspend(true);arena.steady.hold('high')})
   mkdirSync(out,{recursive:true})
   for(const job of jobs){
-    const [mech,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),foe=mech==='kestrel'?'thunderhead':'kestrel'
-    await page.evaluate(async({mech,foe,call})=>{await arena.start({entries:[{id:mech,call},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon})
+    const [name,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),[mech,...wear]=name.split('+'),loadout=wear.length?Object.fromEntries(wear.map(w=>w.split(':'))):undefined,foe=mech==='kestrel'?'thunderhead':'kestrel'
+    await page.evaluate(async({mech,foe,call,loadout})=>{await arena.start({entries:[{id:mech,call,loadout},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon,loadout})
     await page.evaluate(q=>{
       for(const id of ['arenaHud','arenaPad'])document.getElementById(id)?.style.setProperty('visibility','hidden')
       const {match}=arena,[me,foe]=match.battle.fighters,spec=me.mech.weapons[q.weapon],stage=window.stage={fired:null}

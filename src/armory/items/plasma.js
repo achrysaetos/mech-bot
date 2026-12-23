@@ -6,6 +6,7 @@ import {model} from './plasma/model.js'
 // Plate that a ball has just burned is this hard, against 1 for cold steel. It stays so for some seconds and then
 // hardens again. What lies further out in the splash gets less of it.
 const SOFT=.4,GLOW=8,COOLS=4,LEAST=.2
+const short=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 
 const rules=battle=>{
   // One entry for each side of a zone that is soft: who, which, how much from 0 to 1, and seconds left.
@@ -16,10 +17,10 @@ const rules=battle=>{
     return h&&h.from<battle.time?h.depth*smoothstep(h.left,0,COOLS):0
   }
   const hard=(e,zone,side)=>1-(1-SOFT)*share(e,zone,side)
-  const heat=(f,spec,e,zone,side,depth,at)=>{
+  const heat=(f,spec,e,zone,side,depth,at,dir)=>{
     const old=hot.find(h=>h.e===e&&h.zone===zone&&h.side===side),now=Math.max(depth,old?share(e,zone,side):0)
     hot=hot.filter(h=>h!==old);hot.push({e,zone,side,depth:now,left:GLOW,from:battle.time})
-    battle.emit('soften',{who:e.id,by:f.id,weapon:spec.id,zone,side,share:Math.round(now*100)/100,seconds:GLOW,at:at.toArray().map(n=>Math.round(n*1e3)/1e3)})
+    battle.emit('soften',{who:e.id,by:f.id,weapon:spec.id,zone,side,share:Math.round(now*100)/100,seconds:GLOW,at:short(at),dir:short(dir)})
   }
   return {
     landed(f,spec,hit,at,dir){
@@ -30,8 +31,8 @@ const rules=battle=>{
           if(z.lost||!z.plate&&!e.mech.zones[z.name].bolted)continue
           const own=hit.who===e.id&&hit.zone===z.name,near=own?{near:0,at}:nearest(at,e.volumes.filter(v=>v.zone===z.name)),depth=1-near.near/spec.splash
           if(!(depth>LEAST))continue
-          const side=e.facing(z.name,own?dir:near.near>.05?near.at.clone().sub(at).normalize():dir)
-          if(!z.plate||z.plate[side]>0)heat(f,spec,e,z.name,side,depth,near.at)
+          const way=own||near.near<.05?dir:near.at.clone().sub(at).normalize(),side=e.facing(z.name,way)
+          if(!z.plate||z.plate[side]>0)heat(f,spec,e,z.name,side,depth,near.at,way)
         }
       }
     },
@@ -55,8 +56,8 @@ const handling={
     {t:1,base:{move:[.1,-.56,-.38],turn:[-.05,-.14,.02]},chest:[-.06,-.18,.03],'shoulder.R':{kick:[.08,0,0]},'elbow.R':{kick:[-.06,0,0]},neck:[.02,.24,0],'shoulder.L':[.28,0,.18],'elbow.L':[-.45,0,0]}
   ]}),
   reload:clip({keys:[
-    {t:0},{t:.07,ease:'out','elbow.R':{kick:[-.2,0,-.06]},'shoulder.R':{kick:[-.1,0,-.05]},base:{move:[-.05,.06,-.18],turn:[-.05,.05,0]},chest:[-.12,.12,-.03],neck:[.1,-.1,0],'shoulder.L':[-.18,0,.14]},
-    {t:.24,ease:'soft','elbow.R':{kick:[-.12,0,-.08]},base:{move:[-.02,-.12,-.06]},chest:[-.03,.05,0],neck:[.04,-.14,0]},
+    {t:0},{t:.07,ease:'out','elbow.R':{kick:[-.07,0,-.05]},'shoulder.R':{kick:[-.04,0,-.05]},base:{move:[-.05,.06,-.18],turn:[-.05,.05,0]},chest:[-.12,.12,-.03],neck:[.1,-.1,0],'shoulder.L':[-.18,0,.14]},
+    {t:.24,ease:'soft','elbow.R':{kick:[-.05,0,-.06]},base:{move:[-.02,-.12,-.06]},chest:[-.03,.05,0],neck:[.04,-.14,0]},
     {t:.42,ease:'soft','elbow.R':{kick:[.07,0,.02]},base:{move:[0,-.16,.04]},chest:[.05,-.02,0],neck:[.05,-.2,0]},
     {t:.68,ease:'hit','elbow.R':{kick:[.1,0,.09]},chest:[.05,-.04,-.02],neck:[.05,-.22,0]},
     {t:.8,ease:'soft','elbow.R':{kick:[-.03,0,0]},chest:[-.01,0,0]},{t:1}
