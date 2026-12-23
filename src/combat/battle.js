@@ -45,7 +45,11 @@ export class Battle{
     t^=t+Math.imul(t^t>>>7,t|61)
     return ((t^t>>>14)>>>0)/4294967296
   }
-  emit(type,detail){this.events.push({type,time:Math.round(this.time*1e4)/1e4,...detail})}
+  // Everyone reads the events at the end of the tick. The mech that an event is about hears it at once.
+  emit(type,detail){
+    const e={type,time:Math.round(this.time*1e4)/1e4,...detail}
+    this.events.push(e);this.fighters?.[detail.who]?.drive.hear(e)
+  }
   // Advance one tick. inputs[i] drives fighters[i]. Returns what happened, oldest first.
   step(inputs=[]){
     const dt=TIMESTEP
@@ -79,6 +83,7 @@ export class Battle{
     const high=drive.altitude,vy=drive.vy
     drive.step(f.input,dt)
     for(const {id,at} of drive.landed)this.emit('step',{who,leg:id,at:round(at)})
+    for(const m of drive.marks.splice(0))this.emit('motion',{who,...m})
     if(drive.vy>0&&vy<=0&&high<=0)this.emit('jump',{who,at:round(f.middle)})
     if(high>0&&drive.altitude===0)this.emit('land',{who,at:round(f.middle)})
   }
