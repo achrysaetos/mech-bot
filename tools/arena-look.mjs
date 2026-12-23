@@ -7,14 +7,18 @@ import {launch, pageURL} from './browser.mjs'
 //   --mechs=kestrel,kestrel   who stands in it   --size=1600x900   --clean  without the display
 //   --eye=x,y,z --at=x,y,z --fov=40              a place of your own, saved as `own`
 const VIEWS={
-  wide:[[0,64,-150],[0,2,10],46],
+  wide:[[-98,62,-96],[8,6,10],52],
   floor:[[46,2.2,-62],[-6,13,20],58],
+  sun:[[14,5,64],[0,20,-120],52],
+  low:[[-58,3.4,40],[30,17,-90],56],
   seats:[[-92,17,34],[10,6,-6],50],
+  stands:[[-6,8,62],[70,28,140],42],
   top:[[0,235,-1],[0,0,0],58],
-  gate:[[20,5,30],[0,20,120],55],
-  core:[[17,3,-21],[0,7,0],52],
-  cover:[[13,4.5,56],[24,5,42],50],
-  roof:[[30,3,-40],[-10,70,40],70]
+  gate:[[70,5,12],[124,20,0],62],
+  crane:[[-50,3,10],[24,60,130],66],
+  core:[[24,3,-28],[0,9,0],52],
+  roof:[[30,3,-40],[-10,70,40],70],
+  harbour:[[0,46,70],[0,16,-300],50]
 }
 const args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v='1']=a.slice(2).split('=');return [k,v]}))
 let names=args.filter(a=>!a.startsWith('--'))
@@ -40,12 +44,13 @@ try{
   mkdirSync('checks/look',{recursive:true})
   for(const name of names){
     const t=Date.now()
-    const out=await page.evaluate(([eye,at,fov])=>{
+    const out=await page.evaluate(([[eye,at,fov],frames])=>{
       const {camera}=arena.eye
       camera.position.set(...eye);camera.fov=fov;camera.lookAt(...at);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-      arena.paint(1)
+      // The picture sharpens over several frames, and the reflections follow the light.
+      for(let i=0;i<frames;i++)arena.paint(1)
       return document.querySelector('canvas').toDataURL('image/png')
-    },VIEWS[name])
+    },[VIEWS[name],+(flags.frames||10)])
     writeFileSync(`checks/look/${name}${flags.tag?'-'+flags.tag:''}.png`,Buffer.from(out.split(',')[1],'base64'))
     console.log(name,((Date.now()-t)/1000).toFixed(1),'s')
   }
