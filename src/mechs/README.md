@@ -262,6 +262,8 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
 
+`heats:{part:signal}` makes the metal of a part glow with heat: 0 is cold, .3 dull red, .7 orange, 1 nearly white. Every bare metal does it, the finish `ember` most of all. Use that one for coils, vents and barrels.
+
 ## Movement
 
 `chassis` starts from Kestrel's numbers. Give only what differs.
@@ -296,7 +298,7 @@ brace:{
   speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet
   limit:2.2,                             // times the kick it takes standing
   feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
-                                         // A foot can also have heel, radians it is raised, and knee, radians the knee turns out
+                                         // A foot can also have heel, radians it is raised, knee, radians the knee turns out, and first:true to go first
   bite:[.18,.5],                         // spades: seconds down and up, once the feet are there. Mounts `bite.L` and `bite.R` mark the tips
   gives:{cooldown:.55,spread:.6},        // factors on any gun it holds: cooldown, spread, windup, heat, swap
   carried:{spadeL:{limit:.5,off:.5}},    // what losing a zone does to in, out and limit. `off` adds up, and at 1 there is no stance

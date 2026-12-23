@@ -224,7 +224,7 @@ export class Drive{
     if(limb)this.grasp(name,limb,out,parent)
   }
   pose(){
-    const s=this.signals(),{rig}=this
+    const s=this.levels=this.signals(),{rig}=this
     rig.write(this.layers,s)
     this.settle(s)
     if(rig.grounded){
