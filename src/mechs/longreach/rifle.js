@@ -5,6 +5,7 @@ import {O, mix, shape} from '../../mech/forge.js'
 import {Shell, slab, fit} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
 import {PAINT} from './paint.js'
+import {eye, grab} from '../thunderhead/kit.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite'
 // Section with cut corners: half width, bottom, top, upper cut, lower cut.
@@ -172,8 +173,11 @@ function coils(r){
   // Cowl above and cradle below. Both taper onto the rails.
   const c=shell([[1.7,.38,.38,.62,.13,.03],[2.0,.49,.32,.69,.2,.03],[2.78,.47,.32,.67,.2,.03],[3.16,.37,.38,.645,.15,.03],[3.4,.31,.42,.63,.11,.03]])
   c.piece(r,L,1.7,3.4,{bevel:.026})
+  // The crane lifts the rifle by two eyes, and two people steady it by the bars.
+  for(const z of [2.12,2.86])eye(c.on(r,UP,z,.5),.72)
   const d=shell([[1.78,.36,-.76,-.38,.03,.16],[2.06,.46,-.73,-.33,.03,.19],[2.78,.44,-.7,-.33,.03,.19],[3.2,.31,-.61,-.37,.03,.13],[3.5,.25,-.56,-.4,.03,.08]])
   d.piece(r,L,1.78,3.5,{bevel:.024})
+  if(!r.lite)grab(d.on(r,LOWOUT,2.42,.5),[-.42,.17,.07],[.42,.17,.07],{feet:3,r:.018})
   for(const [k,j] of [[UPIN,LOWIN],[UPOUT,LOWOUT]]){
     const p=c.on(r,k,2.36,.5);p.panel(A,shape(.62,.15,.045),-.05,.018,.014,.014,.006);pin(p,[[-.24,0],[.24,0]],.018,.018)
     c.on(r,k,2.92,.5).slash(-.06,0,0,.035,.13,'ivory',3)

@@ -241,6 +241,14 @@ const tests={
     assert.ok(of('charge')[0].tick>=set.tick);assert.equal(of('fire').length,1);assert.ok(out.tick>=of('fire')[0].tick+59&&out.tick<=of('fire')[0].tick+63)
     assert.ok(of('recoil')[0].thrown===0)
   },
+  'one barrel fires one gun at a time, and the big shot waits for a quiet body'(){
+    const rail={...shell,impulse:34,windup:.4,cooldown:2,damage:1},charge={...shell,slot:'special',impulse:60,brace:.5,windup:.8,cooldown:9,damage:1}
+    const mech=block({weapons:{rail,charge},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    const {of}=fight(mech,target,{ticks:1000,input:(b,i)=>({primary:true,special:i===20})}),shots=of('recoil'),[into,set]=of('brace')
+    assert.deepEqual(shots.slice(0,3).map(e=>e.weapon),['rail','charge','rail']);assert.ok(shots.slice(0,2).every(e=>e.thrown===0))
+    assert.ok(into.tick>=shots[0].tick&&set.tick<of('charge').find(e=>e.weapon==='charge').tick,'it kneels once the first shot is out')
+    shots.forEach((e,i)=>assert.ok(!i||e.tick-shots[i-1].tick>=240,'and reloads after every shot'))
+  },
   'losing what carries it ends a stance'(){
     const arm=block({parts:{spade:{joint:'base'}},zones:{spade:{hp:60,parts:['spade']}},hit:[{zone:'spade',part:'spade',box:[[0,3,2.3],[4,6,.5]]}],brace:{name:'Dig',kind:'dig',in:.3,out:.5,limit:2,carried:{spade:{off:1}}}})
     const {battle,of}=fight(block({weapons:{w:beam}}),arm,{ticks:600,reply:{brace:true},input:(b,i)=>({primary:i>70})}),e=battle.fighters[1]

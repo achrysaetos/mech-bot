@@ -8,11 +8,16 @@ const FIRING=1.1                // seconds that a mech counts as firing after a 
 const SLIDE=[.8,3.5]            // metres thrown back at the limit, and for each limit more
 const DAZE=[.35,.6,1.1]         // seconds of stumbling at the limit, for each limit more, and at most
 const HEAVY=.4,FADE=3.5         // a shot of this share of the limit leaves the body rocking for up to FADE seconds, and the next one adds to it
+const SETTLE=1.4                // planted in its stance, it comes to rest in this time
 const LOOSE=2.2                 // a mech off the ground or on its thrusters is pushed this much further
 
 export const recoil=battle=>{
   for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null}
   const at=f=>round(f.middle)
+  // Two weapons can share a barrel, such as a rifle and its charged shot. It fires one
+  // of them at a time, and after any shot both wait for the reload.
+  const shared=(a,b)=>a!==b&&a.spec.mounts?.some(m=>b.spec.mounts?.includes(m))
+  const taken=(f,w)=>Object.values(f.weapons).some(o=>(o.phase==='windup'||o.phase==='firing')&&shared(o,w))
   function report(f){
     const {stand}=f.drive
     for(const phase of stand.changed.splice(0)){
@@ -31,12 +36,14 @@ export const recoil=battle=>{
       const gun=r.pending&&f.weapons[r.pending]
       if(gun&&(input.boost||input.jump||gun.disabled||f.stun>0||f.overheated||!f.drive.stand.most||f.drive.stand.broken))r.pending=null
       else if(gun)input={...input,[gun.spec.slot]:true}
-      return {...input,brace:brace.start==='fire'?r.firing>0&&input.forward>.2:!!input.brace||r.asked>0||!!r.pending}
+      return {...input,brace:brace.start==='fire'?r.firing>0&&input.forward>.2:!!input.brace||r.asked>0||!!r.pending&&!taken(f,f.weapons[r.pending])}
     },
     // The trigger of a gun that needs the stance puts the mech in it first.
     ready(yes,f,w){
-      const {stand}=f.drive
-      if(!yes||!w.spec.brace||f.mech.brace?.start!=='hold'||!stand.most||stand.set)return yes
+      const {stand}=f.drive,{pending}=f.recoil
+      if(!yes||pending&&shared(f.weapons[pending],w))return false
+      const free=!taken(f,w)
+      if(!w.spec.brace||f.mech.brace?.start!=='hold'||!stand.most||stand.set&&free)return free
       if(!stand.broken)f.recoil.pending=w.id
       return false
     },
@@ -45,7 +52,7 @@ export const recoil=battle=>{
         const r=f.recoil,{stand}=f.drive
         report(f)
         for(const key of ['asked','firing','left'])r[key]=max(0,r[key]-dt)
-        r.load=max(0,r.load-stand.standing*dt/FADE)
+        r.load=max(0,r.load-(stand.set?stand.limit/SETTLE:stand.standing/FADE)*dt)
         // A stance that helps lets the clocks of the guns run faster.
         const faster=(w,name)=>{const k=f.given(name);if(k!==1&&w.clock)w.clock=max(1e-5,w.clock-dt*(1/k-1))}
         for(const w of Object.values(f.weapons)){
@@ -58,6 +65,7 @@ export const recoil=battle=>{
     fired(f,w,from,dir){
       const {drive}=f,{stand}=drive,{impulse,brace,burst}=w.spec,r=f.recoil
       r.firing=FIRING
+      for(const o of Object.values(f.weapons))if(shared(o,w))o.clock=max(o.clock,min(o.spec.cooldown,w.spec.cooldown))
       if(brace)r.asked=max(r.asked,brace)
       if(!impulse)return
       const back=dir.clone().setY(0).normalize().negate(),share=(impulse+r.load)/stand.limit

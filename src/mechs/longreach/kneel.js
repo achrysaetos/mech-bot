@@ -48,6 +48,8 @@ export const kneeling={
   rise:s=>smoothstep(s.brace,.1,.72)*(1-(s.swap||0)),pocket:s=>smoothstep(s.brace,.7,.98)*(1-(s.swap||0)),
   // The shoe of the knee lock runs out to meet the floor.
   lock:span(.4,.8),
+  // Last of all the spade behind the left heel runs down and bites.
+  dig:s=>smoothstep(s.brace,.8,.99)*s.lead*(1-(s.swap||0)),
   // The toes bend back as much as the heel comes up, so they stay flat on the floor.
   toeL:(s,drive)=>heel(drive,'L'),
   toeR:(s,drive)=>heel(drive,'R')+HEEL*s.rear

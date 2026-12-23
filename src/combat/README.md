@@ -83,7 +83,7 @@ Kestrel deals about 55 damage a second to another Kestrel at 40 m with every tri
 
 ## Recoil
 
-Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next one adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
+Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next one adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit, and a mech that is set in it comes to rest much sooner. Guns that share a mount are one barrel: it fires one of them at a time and reloads after every shot, so a rifle can't break the stance that its own charged shot waits for. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
 
 A mech declares its stance in `brace`, see [Building a mech](../mechs/README.md#the-stance).
 

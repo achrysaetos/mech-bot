@@ -2,6 +2,7 @@
 import {O, mix} from '../../mech/forge.js'
 import {Shell} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
+import {rungs, seam} from '../thunderhead/kit.js'
 import {loft, insetPoly, smoothShade, recalcNormals} from '../../../geometry-quality-kit/procedural-mesh.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite',R='rubber',B='bronze',N='nickel'
@@ -60,7 +61,7 @@ function dial(f,r,n=20){
 // A slim ram, for places too narrow for a full one.
 function strut(f,p,q,r){for(const [m,a,b,k] of [['chrome',.1,.95,.62],[B,0,.52,1],[N,.46,.54,1.2],[F,.9,1,1.1]])f.link(m,mix(p,q,a),mix(p,q,b),r*k,.006,12)}
 
-export function thigh(f){
+export function thigh(f,s){
   // Edges 6 and 2 are the sides, 7 and 1 turn to the front, 8 and 0 are the slanted fronts, 9 the narrow front.
   const g=limb([
     [.5,[.08,.42],[.21,.29],[.29,.02],[.26,-.18],[.14,-.28]],[1.05,[.09,.55],[.29,.37],[.4,.03],[.36,-.24],[.18,-.38]],[1.95,[.12,.63],[.37,.42],[.48,.02],[.43,-.3],[.22,-.46]],
@@ -77,7 +78,7 @@ export function thigh(f){
   skin(f,G,g,vee(1.7,.63,.75),vee(2.1,.63,.75),{from:7.65,to:11.35,grow:-.01,t:.06,ch:.01})
   skin(f,A,g,vee(1.97,.63,.75),[2.72,-.2],{from:7.2,to:11.8,grow:.055,t:.09,ch:.035})
   both(f,q=>{pin(g.on(q,8,2.5,.7,.055),[[0,0]]);pin(g.on(q,7,2.42,.55,.055),[[0,0]]);pin(g.on(q,8,1.02,.16,.03),[[0,0]],0,.017)})
-  g.on(f,9,1.72,.5,.03).ticks([0,0,0],.11,M)
+  g.on(f,9,1.72,.5,.03).ticks([0,0,0],.11,M);seam(g.on(f,0,1.42,.5,.03),[-.13,.3],[.02,.14],[.02,-.34])
   const p=g.on(f,8,1.4,.42,.03);p.panel(L,[[-.07,-.38],[-.1,.2],[-.04,.3],[.1,.3],[.1,-.24],[.04,-.38]],-.03,.018,.013,.016,.006)
   p.slash(-.04,.1,.018,.022,.16,'gap',3);pin(p,[[-.015,-.27]],.018,.015)
   // Side plates that step under the blade, with a bolted strip on the edge and a pipe in the gap.
@@ -90,7 +91,8 @@ export function thigh(f){
     for(const y of [.86,1.4])g.on(q,7,y,.42,-.07).pad(M,O,.13,.07,.09,.02,.008)
   })
   const o=g.on(f,6,1.72,.48)
-  o.panel(G,[[-.12,-.42],[-.12,.3],[-.05,.4],[.12,.4],[.12,-.3],[.05,-.42]],-.03,.02,.014,.018,.006);o.grille([0,.05,.02],.16,.46,6,M,.035);pin(o,[[0,-.33]],.02,.014)
+  if(s>0)rungs(o,4,-.4,{w:.34,pitch:.3,out:.11})
+  else{o.panel(G,[[-.12,-.42],[-.12,.3],[-.05,.4],[.12,.4],[.12,-.3],[.05,-.42]],-.03,.02,.014,.018,.006);o.grille([0,.05,.02],.16,.46,6,M,.035);pin(o,[[0,-.33]],.02,.014)}
   // Rams and lines down the open back.
   both(f,q=>{
     q.ram([.17,.36,-.3],[.22,1.95,-.5],.075)
@@ -146,7 +148,7 @@ export function shin(f,s){
   skin(f,W,g,vee(1.225,.57,1.15),vee(1.27,.57,1.15),{...face,grow:.032,t:.08,ch:.008,bevel:.006})
   skin(f,L,g,vee(1.295,.58,1.15),vee(2.6,.66,.5),{...face,grow:.045,t:.11,ch:.035})
   skin(f,L,g,vee(2.24,.72,.9),vee(2.84,.66,.5),{from:7.25,to:10.75,grow:.115,t:.11,ch:.04})
-  g.on(f,8,1.0,.5,.02).ticks([0,0,0],.12,M);if(s>0)g.on(f,8,2.5,.36,.115).warning(O,1.1)
+  g.on(f,8,1.0,.5,.02).ticks([0,0,0],.12,M);seam(g.on(f,0,1.95,.5,.045),[-.2,.2],[.08,.05],[.08,-.4]);if(s>0)g.on(f,8,2.5,.36,.115).warning(O,1.1)
   both(f,q=>{pin(g.on(q,8,2.72,.42,.115),[[0,0]]);pin(g.on(q,8,1.72,.2,.045),[[0,0]]);pin(g.on(q,8,.86,.3,.02),[[0,0]],0,.017)})
   // A dark crest runs out from under the collar, with a slot that a spanner fits.
   skin(f,A,g,vee(1.5,.6,1.15),vee(2.36,.72,.9),{from:8.8,to:9.2,grow:.068,t:.05,ch:.014,bevel:.006})
@@ -157,8 +159,13 @@ export function shin(f,s){
     g.on(q,7,1.86,.33).grille(O,.17,.78,6,M,.04)
   })
   const o=g.on(f,6,2.0,.5)
-  o.panel(L,[[-.13,-.3],[-.13,.42],[-.02,.62],[.14,.62],[.14,-.12],[.04,-.3]],-.03,.022,.014,.018,.008);o.slash(-.05,-.5,0,.04,.16,'ivory',3)
-  pin(o,[[.06,.5],[-.04,-.18]],.022,.018);pin(g.on(f,6,1.24,.5),[[0,0]])
+  // The crew climbs up the outer side of the left leg.
+  if(s>0)rungs(g.on(f,6,1.95,.5),6,-.8,{w:.34,pitch:.3,out:.11})
+  else{
+    o.panel(L,[[-.13,-.3],[-.13,.42],[-.02,.62],[.14,.62],[.14,-.12],[.04,-.3]],-.03,.022,.014,.018,.008)
+    pin(o,[[.06,.5],[-.04,-.18]],.022,.018);pin(g.on(f,6,1.24,.5),[[0,0]])
+  }
+  o.slash(-.05,s>0?-.98:-.5,0,.04,.16,'ivory',3)
   // Open back: slim rams on pins, and lines.
   both(f,q=>{
     q.ram([.2,.62,-.3],[.27,2.45,-.5],.055)
@@ -170,12 +177,25 @@ export function shin(f,s){
   // Ribbed damper down to the ankle.
   if(f.lite)f.disk(R,[0,.64,-.27],'y',.11,.46)
   else f.turn(R,[0,.64,-.27],'y',[[.07,-.24],...[0,1,2,3,4].flatMap(k=>[[.12,-.2+k*.09],[.12,-.16+k*.09],[.085,-.14+k*.09]]),[.07,.26]],20)
-  // Ground spade: hinged behind the knee, driven down by a ram.
-  const q=f.at([0,2.74,-.74],[.12,Math.PI,0]),z=limb([
+  // Two rods and a screw down the calf, for the ground spade to run on.
+  for(const y of [1.12,2.98])f.hull(G,'x',[[-.24,-.62,y,.34,.1,.03],[.24,-.62,y,.34,.1,.03]],.014)
+  for(const x of [-.15,.15])f.link('chrome',[x,1.1,-.72],[x,3.0,-.72],.042,.006,16)
+  f.link(N,[0,1.1,-.72],[0,3.04,-.72],.05,.006,14);if(!f.lite)for(let k=0;k<22;k++)f.disk(D,[0,1.2+k*.08,-.72],'y',.058,.018,.004,14)
+  f.disk(M,[0,3.08,-.72],'y',.13,.16,.02,24);f.disk(B,[0,3.18,-.72],'y',.09,.05,.01,20)
+}
+
+// Ground spade of a calf: it runs down behind the heel and bites when the mech has knelt, so that the kick goes into the
+// floor. The origin is its hinge.
+export const HINGE=[0,2.74,-.74]
+export function spade(f){
+  const q=f.at(HINGE,[.12,Math.PI,0]),z=limb([
     [-2.5,[0,.12],[.05,.07],[.04,0]],[-1.9,[0,.2],[.3,.06],[.28,-.01]],[-1.45,[0,.22],[.36,.06],[.34,-.01]],[-.7,[0,.18],[.22,.05],[.2,-.02]],[-.05,[0,.13],[.14,.05],[.12,-.03]]
   ])
   skin(q,G,z,-2.47,vee(-1.86,.2,1.2),{ch:.014});skin(q,L,z,vee(-1.82,.2,1.2),-.08,{ch:.022})
   skin(q,F,limb([[-1.74,[.012,.24],[.03,.21],[.03,.1]],[-1.3,[.024,.31],[.065,.24],[.065,.1]],[-.5,[.03,.27],[.08,.2],[.08,.05]],[.1,[.03,.2],[.085,.14],[.085,-.02]]]),[-1.62,-.5],.06,{ch:.012})
+  // Carriage: a block on the rods, with the nut of the screw and the pin of the hinge.
+  const c=f.at(HINGE);c.hull(G,'y',[[-.2,0,.03,.44,.16,.04],[.2,0,.03,.44,.16,.04]],.016)
+  for(const x of [-.15,.15])for(const y of [-.2,.2])c.disk(B,[x,y,.02],'y',.066,.04,.008,18)
   q.disk(F,O,'x',.13,.4,.016,24)
   both(q,(p,s)=>{
     p.disk(B,[.26,0,0],'x',.09,.08,.01,20)
@@ -184,8 +204,6 @@ export function shin(f,s){
     p.at([.35,-1.5,0],[0,1.15,0]).plate(G,'z',[[0,.42],[.2,.3],[.24,-.1],[.1,-.42],[0,-.46]],-.02,.02,.01)
     for(const y of [-1.25,-1.75])p.link(N,[.34,y-.08,.03],[.34,y+.08,.03],.03,.006,12)
   })
-  both(f,p=>p.plate(F,'x',[[-.84,2.68],[-.8,2.84],[-.68,2.86],[-.3,2.72],[-.3,2.3],[-.44,2.36],[-.72,2.62]],.2,.255,.014))
-  f.ram([0,.95,-.24],[0,1.8,-.84],.07);f.disk(M,[0,.95,-.26],'x',.11,.24,.012,20)
 }
 
 export function foot(f){
