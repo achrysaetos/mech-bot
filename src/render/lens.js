@@ -5,11 +5,13 @@ import {Pass} from './screen.js'
 import {world, worldGLSL} from './world.js'
 
 const MOVE=`
+const float BEND=.0042;
 uniform sampler2D now,air,moves,warps;uniform vec2 inSize,outSize,jitter;uniform float airy,blur,warped;
 out vec4 o;
 void main(){
   vec2 uv=st;
-  if(warped>0.){vec2 w=texture(warps,st).rg;uv+=clamp(w,-.03,.03)*vec2(outSize.y/outSize.x,1.);}
+  // All that bends the picture is added up here. However many there are, it moves by less than BEND of its height.
+  if(warped>0.){vec2 w=texture(warps,st).rg;uv+=w*BEND/(BEND+length(w))*vec2(outSize.y/outSize.x,1.);}
   vec3 sum=texture(now,uv).rgb,light=airy>0.?texture(air,uv+jitter/inSize).rgb:vec3(0.);
   // Only what moves by itself smears. When the camera turns, the picture stays sharp.
   vec2 v=blur>0.?texture(moves,uv).zw*blur:vec2(0.);

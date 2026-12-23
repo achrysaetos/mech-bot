@@ -18,7 +18,7 @@ import {Survey} from './survey.js'
 import {world, blank} from './world.js'
 
 // How long the shutter is open: for lights that streak, and for solids, which stay nearly sharp.
-const SHUTTER=1/80,SMEAR=1/200
+const SHUTTER=1/80,SMEAR=1/400
 const {ceil,min,max}=Math
 export class Frame{
   constructor(r,scene,place){

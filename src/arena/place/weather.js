@@ -9,11 +9,12 @@ import {HEAD, MASTS, AIM} from './cranes.js'
 const toward=(bearing,high)=>[Math.sin(bearing*D)*Math.cos(high*D),Math.sin(high*D),Math.cos(bearing*D)*Math.cos(high*D)]
 // key: the light that casts shadows. `floods` is how bright each mast burns that lights the floor.
 export const MOODS=[
-  {name:'dusk',key:{dir:toward(184,16.6),color:[1,.66,.39],power:4.2,size:.0095},
-    sky:{zenith:[.062,.11,.2],horizon:[.36,.31,.27],ground:[.05,.045,.04],power:1,clouds:.62},
-    haze:{color:[.068,.07,.077],density:.0022,floor:26,sun:.16,high:.00018},exposure:.95,adapt:.3,floods:0,tone:[1,.93,.82],
+  // From the raised camera the floor fills the picture, so all colour comes from the warm sun against a blue sky.
+  {name:'dusk',key:{dir:toward(184,16.6),color:[1,.72,.46],power:6.6,size:.0095},
+    sky:{zenith:[.042,.11,.27],horizon:[.25,.28,.33],ground:[.05,.05,.055],power:1,clouds:.62},
+    haze:{color:[.05,.063,.085],density:.0017,floor:26,sun:.13,high:.00018},exposure:.95,adapt:.3,floods:0,tone:[1,.93,.82],
     weather:{wet:.42,rain:0,wind:[2.5,4.5],gust:.35,heat:0},spill:[.02,.02,.02],phones:.03,
-    kick:{color:[.62,.78,1],power:.5},grade:{contrast:1.2,saturation:1.16,warm:[1.03,1,.95],cool:[.93,.99,1.09]}},
+    kick:{color:[.62,.78,1],power:.5},grade:{contrast:1.26,saturation:1.26,warm:[1.04,1,.94],cool:[.86,.98,1.16]}},
   {name:'storm',key:{dir:toward(203,52),color:[.7,.86,1],power:.55,size:.09},
     sky:{zenith:[.035,.05,.066],horizon:[.1,.135,.16],ground:[.012,.016,.019],power:1,clouds:.97},
     haze:{color:[.03,.042,.052],density:.0042,floor:46,sun:.2,high:.0006},exposure:1.05,adapt:.22,floods:7600,tone:[.82,.93,1],

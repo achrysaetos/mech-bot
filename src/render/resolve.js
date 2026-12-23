@@ -14,7 +14,8 @@ vec3 toRGB(vec3 c){return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z);}
 `
 const GATHER=tones+`
 uniform sampler2D now;uniform highp sampler2D solidsBefore,surfacesBefore;uniform mat4 wasView;uniform mat3 eyeTurn;
-const ivec2 CROSS[5]=ivec2[5](ivec2(0),ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));
+// The corners and not the sides, or slanted edges get teeth.
+const ivec2 CROSS[5]=ivec2[5](ivec2(0),ivec2(-1,-1),ivec2(1,1),ivec2(1,-1),ivec2(-1,1));
 layout(location=0) out vec4 colour;   // a: how much this pixel should trust the new picture. 1 where it was hidden before
 layout(location=1) out vec4 moves;    // xy: across the picture, zw: the part of it that is not the camera's
 // Where a pixel was if only the camera moves, and how far away. Sky and skyline are only turned.
@@ -82,10 +83,13 @@ void main(){
   vec2 move=texelFetch(moves,clamp(mid,ivec2(0),most),0).xy,old=st-move;
   bool gone=fresh>.5||any(greaterThan(abs(old-.5),vec2(.5)));
   vec4 past=gone?vec4(0.):before(old);
-  if(texelFetch(tone,clamp(mid,ivec2(0),most),0).a>.9)past.a=0.;
+  float afresh=texelFetch(tone,clamp(mid,ivec2(0),most),0).a;
+  if(afresh>.9)past.a=0.;
   // How wide a drawn pixel reaches. Once a place has a history, only samples close to it may count, or the
-  // result would be as soft as what is drawn. A new place takes what there is.
+  // result would be as soft as what is drawn. A new place takes what there is, and so does one that trusts the new
+  // picture more than its history, such as the ground beside a moving mech.
   float size=outSize.x/inSize.x,speed=length(move*outSize),narrow=mix(1.,size*size,smoothstep(2.,8.,past.a)*(1.-.7*smoothstep(.5,6.,speed)));
+  narrow=mix(narrow,1.,min(1.,afresh*4.));
   vec3 sum=vec3(0.),mean=vec3(0.),square=vec3(0.),lo=vec3(9.),hi=vec3(-9.);float all=0.,trust=0.,best=0.;
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
     vec4 s=texelFetch(tone,clamp(mid+ivec2(x,y),ivec2(0),most),0);vec3 c=s.rgb;

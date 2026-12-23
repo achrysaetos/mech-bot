@@ -1,12 +1,12 @@
 // The flame of a thruster: burning gas in a real volume. For each pixel the shader follows the view ray through it
-// and adds up what glows there, so it has no edge, and looks right from the side and from behind. Behind it the hot
-// air shakes what one sees through it.
+// and adds up what glows there, so it has no edge, and looks right from the side and from behind. It does not bend the
+// picture: the thrusters burn right where the player looks.
 import * as T from 'three'
 import {world, worldGLSL} from '../render/world.js'
-import {air, warp} from '../render/layers.js'
+import {air} from '../render/layers.js'
 import {gas} from '../flight/gas.js'
 
-const WIDE=1.7,HOT=2.2                             // how far flame and hot air reach to the side, in radii of the nozzle
+const WIDE=1.7                                     // how far the flame reaches to the side, in radii of the nozzle
 const head=`
 uniform float radius,run,beat;
 varying vec3 at,eye;varying float deep;
@@ -19,10 +19,10 @@ float through(vec3 d,float wide,float low,float high){
 }
 `
 const vertexShader=`
-uniform float radius,run,wide,longer;
+uniform float radius,run;
 varying vec3 at,eye;varying float deep;
 void main(){
-  at=position*vec3(radius*wide,run*longer,radius*wide);
+  at=position*vec3(radius*${WIDE},run*1.1,radius*${WIDE});
   eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
   vec4 p=modelViewMatrix*vec4(at,1.);deep=-p.z;
   gl_Position=projectionMatrix*p;
@@ -53,27 +53,15 @@ void main(){
   }
   gl_FragColor=vec4(sum*each/radius*heat*(.86+.14*sin(clock*61.+beat*17.))*clearness((modelMatrix*vec4(at,1.)).xyz),0.);
 }`.replace('uniform highp sampler3D gas;','uniform highp sampler3D gas;uniform mat4 modelMatrix;')
-const shimmer=worldGLSL+head+`
-uniform highp sampler3D gas;uniform float heat;
-void main(){
-  vec3 d=normalize(at-eye);
-  float wide=radius*${HOT.toFixed(1)},far=through(d,wide,0.,run*1.9);
-  if(far<=0.)discard;
-  vec3 p=at+d*far*.5;
-  float u=p.y/(run*1.9),body=min(far/(wide*2.),1.)*smoothstep(1.,.5,length(p.xz)/wide+.4*u)*smoothstep(1.,.35,u)*smoothstep(0.,.12,u);
-  vec2 push=texture(gas,vec3(p.xz*.9,p.y*.6-clock*6.)).rg+texture(gas,vec3(p.xz*2.1,p.y*1.3-clock*13.)).gr*.6-.8;
-  gl_FragColor=vec4(push*body*heat*.0016*min(1.,30./deep),0.,0.);
-}`
 const tube=new T.CylinderGeometry(1,1,1,20,1).translate(0,.5,0)
 
 export class Jet{
   constructor(radius,length,beat){
     this.length=length
     this.uniforms={radius:{value:radius},run:{value:length},heat:{value:0},beat:{value:beat}}
-    const make=(fragmentShader,wide,longer)=>new T.Mesh(tube,new T.ShaderMaterial({vertexShader,fragmentShader,transparent:true,depthWrite:false,
-      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,uniforms:{...world,...this.uniforms,gas:{value:gas()},wide:{value:wide},longer:{value:longer}}}))
-    this.group=new T.Group().add(air(make(flame,WIDE,1.1)),warp(make(shimmer,HOT,1.9)))
-    for(const o of this.group.children){o.renderOrder=4;o.frustumCulled=false}
+    this.group=air(new T.Mesh(tube,new T.ShaderMaterial({vertexShader,fragmentShader:flame,transparent:true,depthWrite:false,
+      blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,uniforms:{...world,...this.uniforms,gas:{value:gas()}}})))
+    this.group.renderOrder=4;this.group.frustumCulled=false
   }
   // How hard it pushes, from 0 to 1.
   burn(push,time){
