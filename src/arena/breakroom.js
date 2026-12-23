@@ -35,7 +35,6 @@ const css=`
 #crew .turn i{padding:2px 8px;font-style:normal;cursor:pointer}
 #crew .bar{position:relative;display:block;height:4px;margin:8px 0 4px;background:var(--ink3)}
 #crew .bar b{position:absolute;inset:0 auto 0 0;background:var(--ink)}
-#crew .bar b.gain{background:var(--you)}
 #crew .foe-bar b{background:var(--foe)}
 #crew .box .dim{white-space:nowrap}
 #crew .box{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:2px}

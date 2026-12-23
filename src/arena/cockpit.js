@@ -40,7 +40,7 @@ const css=`
 .dk-side:first-child .dk-state{text-align:right}
 .dk-me{--tone:var(--you)}.dk-foe{--tone:var(--foe)}
 .dk-own{left:var(--x);bottom:var(--y);display:flex;align-items:flex-end;gap:calc(8px*var(--u))}
-.dk-own canvas{display:block;width:var(--wide);height:var(--high);margin:0 calc(-1*var(--spare)) -4px}
+.dk-own canvas{position:static;width:var(--wide);height:var(--high);margin:0 calc(-1*var(--spare)) -4px}
 /* What is wrong stands beside the part that it is about, with a line to it. */
 .dk-faults{position:absolute;left:calc(var(--wide) - 2*var(--spare) + 8px*var(--u));top:0;font-size:calc(17px*max(1,var(--u)));line-height:1.2;white-space:nowrap}
 .dk-faults p{position:absolute;left:0;top:-.6em}

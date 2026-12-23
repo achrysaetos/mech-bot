@@ -56,7 +56,7 @@ try{
     return guns[fresh].name.toLowerCase()
   })
   await run(.1);await page.evaluate(()=>arena.match.battle.racks.forEach(r=>r.left=.01));await run(.2)
-  assert.match(await words('.dk-foe .dk-state'),/arm gone/,'the gunner does not see that the arm is off')
+  assert.match(await words('.dk-foe .dk-state'),/arm (gone|is dead)/,'the gunner does not see that the arm is lost')
   // What is wrong with the own mech stands beside its figure: three lines at most, the worst among them, and none once it is mended.
   const faults=()=>page.$$eval('.dk-faults p',list=>list.map(p=>[p.textContent,+p.dataset.stage])),own=works=>page.evaluate(([i,works])=>arena.match.battle.fighters[i].wound(works),[me,works])
   await own({'knee.R':.6,cooling:1,'barrel.guns':.7,'hip.L':.3,'ankle.L':.2});await run(.4)

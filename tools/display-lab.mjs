@@ -2,7 +2,7 @@
 //   node tools/display-lab.mjs script.mjs [name]
 // The script exports default(page,snap). In the page, figures(mech,states,options) draws the cutaway in
 // many states, and fight([mech,mech],options) puts a real fight behind the instruments, see display-lab.js.
-import {writeFileSync, mkdirSync} from 'node:fs'
+import {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {build} from 'esbuild'
 import {mechsPlugin} from './mechs.mjs'
@@ -10,7 +10,7 @@ import {launch, pageURL} from './browser.mjs'
 
 const [file]=process.argv.slice(2),[width,height]=(process.env.SIZE||'1280x720').split('x').map(Number);mkdirSync('checks',{recursive:true})
 const {outputFiles:[code]}=await build({entryPoints:['tools/display-lab.js'],bundle:true,write:false,format:'iife',target:'es2022',loader:{'.avif':'binary','.woff2':'dataurl'},plugins:[mechsPlugin]})
-writeFileSync('checks/display.html','<!doctype html><meta charset=utf-8><body><script>'+code.text.replace(/<\/script/gi,'<\\/script')+'</script>')
+writeFileSync('checks/display.html','<!doctype html><meta charset=utf-8><style>'+readFileSync('src/hud.css')+'</style><body><script>'+code.text.replace(/<\/script/gi,'<\\/script')+'</script>')
 const browser=await launch()
 try{
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:+(process.env.DPR||1)})
