@@ -1,7 +1,7 @@
 import {O} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
 import {pin, ridge} from '../../mech/fittings.js'
-import {boss, clevis, rungs, eye, door, pressed, filler, seam} from './trim.js'
+import {boss, clevis, eye, door, pressed, filler, seam} from './trim.js'
 
 // The bone runs up +y from the lower joint. l is its length.
 // Where the rams of the leg are pinned, in the frames of the thigh, the shin and the foot.
@@ -58,7 +58,6 @@ export function shin(f,s,l){
   // Strut plate that ties the calf to the knee.
   const strap=greave.on(f,e.out,1.98,.46);pressed(strap,.6,.7,'mid')
   greave.on(f,e.in,1,.5).grille(O,.8,.6,5,'mid',.07)
-  rungs(greave.on(f,e.downout,.78,.5),5,.26,.32)
   // Calf thruster.
   const calf=greave.on(f,e.down,1.5,.5)
   calf.hull('frame','y',[[-.62,0,-.02,.7,.3,.08],[-.3,0,.02,.96,.38,.12],[.42,0,0,.92,.34,.12],[.66,0,-.04,.6,.24,.08]],.024);calf.grille([0,.16,.19],.66,.5,5,'mid',.075)
