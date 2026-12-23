@@ -89,7 +89,8 @@ export function pathsIn(battle,radius){
   const key=size+'|'+now.key
   if(!maps.has(key)){
     if(maps.size>24)maps.delete(maps.keys().next().value)
-    maps.set(key,new Paths([...solids],size,battle.arena.radius))
+    // Copies, because cover changes its boxes when it breaks. A hole in a wall is no way through for a mech.
+    maps.set(key,new Paths(solids.map(s=>({...s,boxes:null})),size,battle.arena.radius))
   }
   return maps.get(key)
 }

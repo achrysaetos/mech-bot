@@ -78,11 +78,21 @@ export function cast(from,step,v,r=0,best=Infinity){
   if(v.shape==='box')return v.boxes?blocks(from,step,v,r,best):box(from,step,v,r,best)
   return v.shape==='pillar'?pillar(from,step,v,r,best):capsule(from,step,v,v.r+r,best)
 }
-// The first of several volumes that it touches: {t,zone}, or null when none comes before `best`.
+// The first of several volumes that it touches: {t,zone}, or null when none comes before `best`. Volumes are
+// rounder than the body, so a plate that lies on it can sink into one. A plate with `over` still counts when
+// it follows within that many metres.
 export function first(from,step,volumes,r,best=Infinity){
+  const wall=best
   let hit=null
   for(const v of volumes){const t=cast(from,step,v,r,best);if(t<best){best=t;hit={t,zone:v.zone}}}
-  return hit
+  if(!hit)return hit
+  const {t:skin}=hit,length=step.length()
+  let plate=null
+  for(const v of volumes)if(v.over){
+    const late=Math.min(wall,skin+v.over/length,plate?plate.t:Infinity),t=cast(from,step,v,r,late)
+    if(t<late)plate={t,zone:v.zone}
+  }
+  return plate||hit
 }
 
 // Distance from a point to the surface of a volume. Zero inside.

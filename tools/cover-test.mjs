@@ -131,7 +131,7 @@ const tests={
   },
   'the maps of the pilots follow the cover'(){
     const {battle}=fell(),lying=battle.solids.find(s=>s.id==='t-down'),paths=pathsIn(battle,3)
-    assert.ok(lying&&paths.solids.includes(lying),'nobody told them about the tower')
+    assert.ok(lying&&paths.solids.some(s=>s.id==='t-down'),'nobody told them about the tower')
     const {battle:next}=fight({solids:[tower],seconds:0});assert.ok(!pathsIn(next,3).solids.some(s=>s.id==='t-down'),'it lies there in the next fight as well')
   },
   'a long wall crumbles under howitzers, it does not stand up on its end'(){

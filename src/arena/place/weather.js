@@ -123,6 +123,7 @@ function falling(software){
       vec3 l=skyColor*3.4+.03+keyColor*(.25+2.*pow(max(dot(look/far,keyDir),0.),6.)),d;
       for(int i=0;i<floodCount;i++)l+=floodLight(i,mid,d)*(.35+3.*pow(max(dot(look/far,d),0.),5.));
       for(int i=0;i<poolCount;i++)l+=poolLight(i,mid,d)*.5;
+      l*=.4;
       float a1=(sheet?.3:.36)*pow(thin,.75)*smoothstep(2.,5.,far)*(sheet?smoothstep(14.,26.,far)*(1.-smoothstep(48.,60.,far)):1.-smoothstep(11.,15.,far))*step(0.,p.y);
       c=vec4(l*1.25,a1*clearness(mid));across=position.x;where=e.xyz;
     }`,fragmentShader:'varying vec4 c;varying float across;varying vec3 where;\n'+worldGLSL+`

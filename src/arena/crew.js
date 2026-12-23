@@ -56,7 +56,7 @@ export function advise(f,jobs,seen){
   const against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(guns[w]&&ANSWERS[id](guns[w].spec)?n:0),0)/total
   const rate={
     patch:({zone})=>worth(f,zone)*(gone(f,zone)?1:.45),
-    rearm:()=>f.support.reduce((sum,s)=>sum+(1-s.left/s.full)*(.2+.4*against(s.id)),0),
+    rearm:()=>f.support.reduce((sum,s)=>sum+(s.lost?0:1-s.left/s.full)*(.2+.4*against(s.id)),0),
     refit:({drop,take})=>{const old=f.support.find(s=>s.id===drop);return .2+.7*against(take)-(.2+.7*against(drop))*(old.lost?0:.3+.7*old.left/old.full)}
   }
   return jobs.map(job=>[rate[job.kind](job),job]).filter(([value])=>value>.05).sort((a,b)=>b[0]-a[0])[0]?.[1]??null
