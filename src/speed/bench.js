@@ -23,10 +23,12 @@ export function bench({mode,r,pipeline,canvas}){
     finish()
     return (performance.now()-t)/times
   }
-  async function steps(times=8){
+  // Milliseconds per step. The card has to be idle before each picture, or a step is also charged
+  // for the pictures that wait in front of it.
+  async function steps(times=12){
     clock.start()
-    for(let i=0;i<times;i++){clock.picture();mode.paint();clock.collect()}
-    clock.stop();finish()
+    for(let i=0;i<times;i++){clock.picture();mode.paint();finish()}
+    clock.stop()
     for(let i=0;i<60&&clock.collect();i++)await sleep(16)
     return clock.read(times)
   }
