@@ -31,7 +31,7 @@ export const racks=battle=>{
   battle.racks=[]
   // Guns that belong to a mech and that a crane has carried off. Its crew keeps them.
   battle.store=[]
-  battle.recall=id=>{const i=battle.store.findIndex(g=>g.id===id);return i<0?null:battle.store.splice(i,1)[0]}
+  battle.recall=f=>{const i=battle.store.indexOf(f.hand.own);return i<0?null:battle.store.splice(i,1)[0]}
   let count=0
   const mechs=battle.fighters.map(f=>f.mech)
   const say=(r,stage,extra)=>battle.emit('rack',{rack:r.id,weapon:r.gun?.id??null,stage,left:r.left,at:r.at,...extra})
@@ -54,7 +54,9 @@ export const racks=battle=>{
   const lift=r=>{
     if(r.phase==='leaving')return
     battle.store.push(...[r.gun,r.spare].filter(g=>g&&!crane[g.id]))
-    r.phase='leaving';r.left=RACK.leaving;r.news='lift';clear(r)
+    // `from` is how much of the way down is still left. One that nobody has seen yet does not come at all.
+    r.from=r.phase==='falling'?r.left/RACK.falling:0
+    r.left=r.phase==='called'?0:RACK.leaving;r.phase='leaving';r.news='lift';clear(r)
   }
   battle.lift=lift
   const clear=r=>{battle.solids=battle.solids.filter(s=>s.rack!==r.id);r.solid=null}
@@ -82,7 +84,7 @@ export const racks=battle=>{
   const hurt=(r,amount,by)=>{
     r.gun.hp=Math.max(0,r.gun.hp-amount)
     if(r.gun.hp)return
-    say(r,'broken',{by});r.gun=null
+    say(r,'broken',{by});r.gun.broken=true;r.gun=null
   }
   return {
     before(dt){

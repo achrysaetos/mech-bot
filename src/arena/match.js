@@ -139,7 +139,9 @@ export class Match{
     const {battle}=this
     for(const f of battle.fighters){
       const pilot=this.pilots[f.id],armed=pilot?pilot.kit.length:Object.values(f.weapons).some(w=>!w.disabled),mine=this.tally[f.id]
-      mine.unarmed=armed?0:mine.unarmed+dt
+      // The clock stands still while its crew is bringing its gun, and while it takes one.
+      const helped=f.swap||f.hand&&battle.racks.some(r=>r.gun===f.hand.own&&(r.phase==='called'||r.phase==='falling'))
+      mine.unarmed=armed?0:mine.unarmed+(helped?0:dt)
       if(f.alive&&mine.unarmed>=this.rules.count)this.finish(f,'count',Infinity)
     }
   }
