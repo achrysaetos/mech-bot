@@ -75,8 +75,8 @@ function head(k){
   for(const x of [-1,1]){
     k.beam('yellow',[x*3.6,y+1,6],[x*.8,peak[1],peak[2]],.7);k.beam('yellow',[x*3.6,y+1,-14],[x*.8,peak[1],peak[2]],.6)
     for(const f of [.36,.66]){const w=3.6-(2.8*f);k.beam('yellow',[x*w,y+1+(peak[1]-y-1)*f,6-11*f],[x*w,y+1+(peak[1]-y-1)*f,-14+9*f],.3)}
-    for(const z of [46,96])k.beam('steel',[x*.8,peak[1],peak[2]],[x*2.2,high(z),z],.24,.34)
-    k.beam('steel',[x*.8,peak[1],peak[2]],[x*2.2,top,-29],.26,.4)
+    for(const z of [46,96])k.beam('steel',[x*.8,peak[1],peak[2]],[x*2.2,high(z),z],.36,.5)
+    k.beam('steel',[x*.8,peak[1],peak[2]],[x*2.2,top,-29],.4,.6)
   }
   for(const f of [.36,.66])for(const e of [6-11*f,-14+9*f]){const w=3.6-2.8*f,h=y+1+(peak[1]-y-1)*f;k.beam('yellow',[-w,h,e],[w,h,e],.26)}
   k.box('iron',peak,[2.6,1.2,1.6],{bevel:.12});k.box('beacon',[0,peak[1]+1,peak[2]],[.5,.5,.5]);k.box('beacon',[0,top-1.4,JIB-3],[.5,.5,.5])

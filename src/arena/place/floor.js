@@ -203,7 +203,8 @@ vec4 floorMarks(vec2 p,float gap){
   c=mix(c,vec3(.02)+.07*m.bars,m.drain);a=max(a,m.drain);
   return vec4(mix(c,vec3(.004),m.gap),max(a,m.gap));
 }`,
-  call:'floorMarks(p,past1.a*5.-1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
+  // The concrete of a working deck is dark, darkest where most of the fighting is.
+  call:'floorMarks(p,past1.a*5.-1.);ground*=mix(.6,1.05,smoothstep(.25,.75,texture2D(grit,p/83.).r*.7+texture2D(grit,p/29.+.4).a*.3))*mix(.72,1.,smoothstep(20.,112.,r))*(plate>.5?.55:1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
 }
 export function lift(k){
   // The plate, flush with the floor, on four legs. Its centre is the origin.

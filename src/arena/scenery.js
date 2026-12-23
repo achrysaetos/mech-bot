@@ -13,8 +13,10 @@ import {signs} from './place/signs.js'
 import {crowd} from './place/crowd.js'
 import {flags} from './place/flags.js'
 import {fleet} from './place/moving.js'
-import {sky} from './place/weather.js'
+import {MOODS, sky} from './place/weather.js'
 import {fire} from './place/fire.js'
+import {heart} from './place/heart.js'
+import {heli} from './place/heli.js'
 
 const {SLOT,BAYS,WALLS,GATES}=stadium,{max,min,sin,cos,PI}=Math
 // The gates in the order of `ground.gates`: east, west, and then the one in the north.
@@ -71,21 +73,23 @@ export function scenery(ground,{software=false}={}){
   })
 
   // ---- what lives ----
-  const put=mesh=>{root.add(mesh);return mesh},air=(mesh,order)=>{mesh.renderOrder=order;return mesh}
-  const people=crowd({bays:BAYS,put,air}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put}),cars=fleet({steel,root}),above=sky({root,far,software})
+  const put=mesh=>{root.add(mesh);return mesh}
+  const people=crowd({bays:BAYS,put}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put}),cars=fleet({steel,root}),above=sky({root,far,software})
   const flames=put(fire({grit:u.grit,ring:u.ring,heat:u.heat,time:u.time,gale}))
-  const glow=new T.PointLight(0xffa055,900,42,2);glow.position.set(0,10.5,0);root.add(glow)
+  const ember=heart({grit:u.grit,time:u.time});root.add(ember.root)
+  const ship=heli({steel,root}),watch=new T.Vector3()
+  const glow=new T.PointLight(0xffa055,900,42,2);root.add(glow)
   const {light,weather}=above
 
-  let seen=null,forced=0,drawn=0,stage=0,mood=.3,thrill=0
+  let seen=null,forced=0,drawn=0,stage=0,mood=.3,thrill=0,warmth=0
   const noises=[
     ...cranes.CRANES.map(({at:[x,z],deck},i)=>({id:'crane'+i,kind:'crane',at:[x,deck,z],level:0})),
     {id:'core',kind:'core',at:[0,4,0],level:.4},{id:'rain',kind:'rain',at:[0,20,0],level:0},{id:'flag',kind:'flag',at:[0,70,150],level:.2},
-    ...GATES.map((i,k)=>({id:'screen'+k,kind:'screen',at:[sin(i*SLOT)*130,34,cos(i*SLOT)*130],level:.3})),{id:'pump',kind:'pump',at:[60,5,-150],level:.3}
+    ...GATES.map((i,k)=>({id:'screen'+k,kind:'screen',at:[sin(i*SLOT)*130,34,cos(i*SLOT)*130],level:.3})),{id:'heli',kind:'heli',at:[0,50,-120],level:.8},{id:'pump',kind:'pump',at:[60,5,-150],level:.3}
   ]
   const by=Object.fromEntries(noises.map(n=>[n.id,n]))
   const place={
-    root,far,light,weather,cranes:cars.list,noises,crowd:{at:[[0,18,141],[0,44,172]],mood},gate,lift,
+    root,far,light,weather,moods:MOODS,cranes:cars.list,noises,crowd:{at:[[0,18,141],[0,44,172]],mood},gate,lift,
     // Show the cover and the weather of a round, 1 to 3, at once.
     show(n){forced=n;above.go(n);pick(n-1)},
     // The breakable cover draws every piece itself once it stands here.
@@ -127,13 +131,23 @@ export function scenery(ground,{software=false}={}){
     const beat=closing?.86+.14*sin(u.time.value*4):last?.85+.15*cos(clock*2*PI):0
     u.alarm.value+=(beat-u.alarm.value)*min(1,dt*(last?14:4))
     above.update(world,world);gale.value.set(weather.wind[0],weather.wind[1])
-    glow.intensity=(700+500*above.mood.phones*6)*(1+.12*sin(u.time.value*5.1)+.08*sin(u.time.value*11.7))
+    // The reactor glows through the seams of its dome. In the last round it has sunk, and the iris over it lights the middle.
+    warmth+=((stage===2?1:0)-warmth)*min(1,world*.6);if(forced)warmth=stage===2?1:0
+    ember.set(warmth);glow.position.y=4-7*warmth;glow.distance=42+26*warmth
+    glow.intensity=(700+4600*warmth)*(1+.12*sin(u.time.value*5.1)+.08*sin(u.time.value*11.7))
     // The noise of the stands swells quickly and dies away slowly.
     thrill=max(0,thrill-dt*.16*(1+thrill));mood=min(1.15,(phase==='ready'?.34:phase==='over'?.95:closing?.62:.3)+thrill*.75);place.crowd.mood=mood
     people.update(world,mood);people.uniforms.phones.value=above.mood.phones;people.uniforms.rainy.value=weather.wet>.3&&weather.rain>.1?1:people.uniforms.rainy.value*(weather.rain>.05?1:.999)
-    const m=above.mood.spill,b=above.mood.floods/21000;people.uniforms.spill.value.setRGB(m[0]*(1+b),m[1]*(1+b),m[2]*(1+b))
+    const m=above.mood.spill,b=above.mood.floods/9000;people.uniforms.spill.value.setRGB(m[0]*(1+b),m[1]*(1+b),m[2]*(1+b))
     cloth.update(world,weather.wind,mood);words.update(dt,match,u.time.value)
     cars.update(world,battle.racks,weather.wind)
+    // The camera ship looks between the fighters, at the winner once it is over.
+    let n=0;watch.set(0,0,0)
+    for(const f of battle.fighters)if(f.alive){watch.add(f.drive.pos);n++}
+    if(n)watch.divideScalar(n);watch.y+=6
+    ship.update(world,{target:watch,wind:weather.wind,power:b*15000})
+    if(ship.light.power>0)light.floods.push(ship.light)
+    by.heli.at[0]=ship.ship.position.x;by.heli.at[1]=ship.ship.position.y;by.heli.at[2]=ship.ship.position.z
     by.crane0.level=cars.list[0].level;by.crane1.level=cars.list[1].level;by.rain.level=weather.rain;by.flag.level=min(1,Math.hypot(...weather.wind)/16)
   }
   function dispose(){
