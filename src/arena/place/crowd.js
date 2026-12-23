@@ -112,7 +112,7 @@ export function crowd({bays,put,air}){
       float sun=max(0.,dot(inward,keyDir)*.6+.4*max(0.,keyDir.y+.3))*open;
       float deep=mix(.3,1.,smoothstep(.1,1.1,v))*(row<17.?1.:mix(1.,.62,(row-17.)/19.));
       vec3 light=(skyColor*.55+groundColor*.3+spill)*deep+keyColor*sun*mix(.6,1.,s.r);
-      vec3 col3=c*light;
+      vec3 col3=c*light*.62;
       // Phones held up, and the flash of a camera now and then.
       vec2 hand=q-vec2(.1,pose<.5?1.0:pose>2.5?1.9:1.42);
       float phone=step(e.x,phones)*(1.-smoothstep(.02,.05,length(hand*vec2(1.,.7))));

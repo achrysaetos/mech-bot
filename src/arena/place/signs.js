@@ -40,8 +40,8 @@ export function signs({bays,put}){
   // The ribbon: one long line of lights around the upper tier. Its text runs, and it answers to the fight.
   const LONG=2048,HIGH=64,c=sketch(LONG,HIGH),map=new T.CanvasTexture(c.canvas);map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=8
   const run={value:0},power={value:1.6},tint={value:new T.Color(1,1,1)}
-  const ribbon=strip(160.12,33.75,36.2,.05),light=new T.MeshBasicMaterial({map})
-  const meters=160.12*HALF*2,span=2.45*LONG/HIGH                    // metres of ring that the picture covers
+  const ribbon=strip(153.42,34.12,36.48,.02),light=new T.MeshBasicMaterial({map})
+  const meters=153.42*HALF*2,span=2.36*LONG/HIGH                    // metres of ring that the picture covers
   ribbon.setAttribute('from',new T.InstancedBufferAttribute(Float32Array.from(bays,i=>-i*meters/span),1))
   light.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{run,power,tint})
@@ -114,7 +114,7 @@ function screens(instanced){
       const own=['#7fe0da','#ff8456'][sides.indexOf(f.team)]??'#c9d1d6',colour=match.mode!=='brawl'?own:f.health<.3?red:f.health<.6?'#eda14a':'#9ee8e2'
       ctx.fillStyle=first?'#24402f':f.alive?'#111c26':'#0a1016';ctx.fillRect(x,y,wide,h)
       ctx.fillStyle=match.mode==='brawl'?'#2b3a47':own;ctx.fillRect(x,y,14,h)
-      text(f.name.toUpperCase(),x+44,y+h*.56,'800 '+h*.6+'px '+FACE,f.alive?ink:'#5b6670','left',wide-260)
+      text(f.name.toUpperCase(),x+44,y+h*.56,'800 '+h*.6+'px '+FACE,f.alive?ink:'#5b6670','left',wide-330)
       text(f.alive?Math.ceil(f.health*100):'DOWN',x+wide-20,y+h*.6,'800 '+h*(f.alive?.68:.42)+'px '+FACE,f.alive?ink:red,'right')
       slanted(x+44,y+h*.7,wide-72,h*.18,'#1d2a36')
       if(f.alive)slanted(x+44,y+h*.7,(wide-72)*Math.max(.01,f.health),h*.18,colour)

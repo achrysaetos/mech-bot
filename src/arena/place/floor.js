@@ -1,7 +1,7 @@
 // The floor of the Crucible: what each spot is made of, and what is painted on it. Both are plain data for
 // the material that draws it. Positions are metres in the world, p=(x,z).
 import * as T from 'three'
-import {lcg, sketch, gritMap} from '../materials.js'
+import {lcg, sketch} from '../materials.js'
 import {build} from './kit.js'
 
 const TAU=Math.PI*2
@@ -25,14 +25,16 @@ export function outline(piece){
     return Math.hypot(Math.max(u,0),Math.max(v,0))+Math.min(Math.max(u,v),0)-r
   }
 }
-// R what it is made of: 0 concrete, .5 steel plate.   G how deep water stands: 1 is the deepest puddle.
-// B old soot, rubber and scraped lanes.   A distance to the nearest hatch that cover rises from, 4 m at most.
-export function floorMap(ground,n=1536){
+// Two pictures of the whole floor.
+//   past  R old soot, G lanes that feet and skates have scraped, B oil, A distance to the nearest hatch that
+//         cover rises from: 0 is 1 m inside it, 1 is 4 m away
+//   lay   R steel plate (1) or concrete (0), G how low the ground lies: water stands where it is high
+export function floorMaps(ground,n=1536){
   const k=n/SPAN,rand=lcg(90125),spot=v=>n/2+v*k,at=(r,a)=>[spot(Math.sin(a)*r),spot(Math.cos(a)*r)]
   const kind=sketch(n,n),wet=sketch(n,n),old=sketch(n,n)
   // Material. Steel lies where things stand, roll or rise, concrete everywhere else.
   kind.fillStyle='#000';kind.fillRect(0,0,n,n)
-  const steel='#808080',band=(r,w,c)=>{kind.strokeStyle=c;kind.lineWidth=w*k;kind.beginPath();kind.arc(n/2,n/2,r*k,0,TAU);kind.stroke()}
+  const steel='#fff',band=(r,w,c)=>{kind.strokeStyle=c;kind.lineWidth=w*k;kind.beginPath();kind.arc(n/2,n/2,r*k,0,TAU);kind.stroke()}
   band(118.5,9,steel);kind.fillStyle=steel;kind.beginPath();kind.arc(n/2,n/2,20*k,0,TAU);kind.fill()
   for(const {at:[x,z]} of ground.corners){
     kind.beginPath();kind.arc(spot(x),spot(z),14.4*k,0,TAU);kind.fill()
@@ -59,28 +61,36 @@ export function floorMap(ground,n=1536){
   old.fillStyle='#000';old.fillRect(0,0,n,n);old.globalCompositeOperation='lighter';old.lineCap='round'
   for(let i=0;i<120;i++){
     const [x,y]=at(8+104*Math.sqrt(rand()),rand()*TAU),r=(1.2+rand()**2*6.5)*k,a=.3+rand()*.45
-    blot(old,x,y,r,'255,255,255',a);blot(old,x,y,r*.4,'255,255,255',a*.6)
+    blot(old,x,y,r,'255,0,0',a);blot(old,x,y,r*.4,'255,0,0',a*.6)
     for(let j=0;j<r*.7;j++){
-      const t=rand()*TAU,l=r*(.6+rand()*1.1);old.strokeStyle=`rgba(255,255,255,${a*.14})`;old.lineWidth=1+rand()*3
+      const t=rand()*TAU,l=r*(.6+rand()*1.1);old.strokeStyle=`rgba(255,0,0,${a*.14})`;old.lineWidth=1+rand()*3
       old.beginPath();old.moveTo(x+Math.cos(t)*r*.25,y+Math.sin(t)*r*.25);old.lineTo(x+Math.cos(t)*l,y+Math.sin(t)*l);old.stroke()
     }
   }
   for(let i=0;i<150;i++){
     const a=rand()*TAU,from=at(14+rand()*50,a),to=at(50+rand()*58,a+(rand()-.5)*1.5),mid=at(60,a+(rand()-.5)),gap=(1.5+rand()*1.6)*k,side=a+Math.PI/2
-    old.lineWidth=(.3+rand()*.7)*k;old.strokeStyle=`rgba(255,255,255,${.05+rand()*.12})`
+    old.lineWidth=(.3+rand()*.7)*k;old.strokeStyle=`rgba(${i%3?'90,0,0':'0,255,0'},${.08+rand()*.16})`
     for(const s of [-1,1]){const u=Math.sin(side)*gap*s,v=Math.cos(side)*gap*s;old.beginPath();old.moveTo(from[0]+u,from[1]+v);old.quadraticCurveTo(mid[0]+u,mid[1]+v,to[0]+u,to[1]+v);old.stroke()}
   }
-  const data=[kind,wet,old].map(c=>c.getImageData(0,0,n,n).data),px=new Uint8Array(n*n*4)
-  for(let i=0;i<px.length;i+=4){px[i]=data[0][i];px[i+1]=data[1][i];px[i+2]=data[2][i];px[i+3]=255}
+  // Feet keep to the same ways around the cover.
+  for(let i=0;i<620;i++){
+    const lane=[22,24,47,49,80,82,109][i%7]+(rand()+rand()-1)*6,a=rand()*TAU,l=.05+rand()**2*.8,x=n/2+(rand()-.5)*40,y=n/2+(rand()-.5)*40
+    old.strokeStyle=`rgba(0,255,0,${.05+rand()*.2})`;old.lineWidth=1+rand()**3*8;old.beginPath();old.arc(x,y,lane*k,a,a+l);old.stroke()
+  }
+  for(let i=0;i<70;i++){
+    const p=ground.pieces[i%ground.pieces.length],[x,y]=i%3?at(8+106*Math.sqrt(rand()),rand()*TAU):[spot(p.at[0]+(rand()-.5)*20),spot(p.at[1]+(rand()-.5)*20)]
+    for(let j=0;j<6;j++)blot(old,x+(rand()-.5)*2.6*k,y+(rand()-.5)*2.6*k,(.35+rand()**2*1.7)*k,'0,0,255',.8)
+  }
+  const data=[kind,wet,old].map(c=>c.getImageData(0,0,n,n).data),px=new Uint8Array(n*n*4),two=new Uint8Array(n*n*2)
+  for(let i=0,j=0;i<px.length;i+=4,j+=2){px[i]=data[2][i];px[i+1]=data[2][i+1];px[i+2]=data[2][i+2];px[i+3]=255;two[j]=data[0][i];two[j+1]=data[1][i]}
   for(const p of ground.pieces){
     const away=outline(p),reach=Math.ceil(((p.size?Math.hypot(p.size[0],p.size[2])/2:p.r)+4.2)*k),cx=Math.round(spot(p.at[0])),cy=Math.round(spot(p.at[1]))
     for(let j=cy-reach;j<cy+reach;j++)for(let i=cx-reach;i<cx+reach;i++){
       const o=(j*n+i)*4+3;px[o]=Math.min(px[o],Math.max(0,away((i+.5-n/2)/k,(j+.5-n/2)/k)+1)*51)
     }
   }
-  const t=new T.DataTexture(px,n,n)
-  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
-  return t
+  const picture=(data,format)=>{const t=new T.DataTexture(data,n,n,format);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t}
+  return {past:picture(px,T.RGBAFormat),lay:picture(two,T.RGFormat)}
 }
 // Stencils, blurred on purpose: the shader cuts them at half height, which keeps the edge sharp at any size.
 const STENCILS=['01','02','03','04','05','06','A','B','E','W','N','30','60','90','C7','KEEP CLEAR'],CELL=512
@@ -183,45 +193,17 @@ Marks marks(vec2 p,float gap){
 #endif
 `
 
-// ---- a plain material for it, until the one from the graphics work takes over ----
-export function floorPaint(ground){
-  const u={grit:{value:gritMap()},stencil:{value:stencilMap()},ground:{value:floorMap(ground)}}
-  return {uniforms:u,glsl:`
-uniform sampler2D grit,ground;
+// The marks in the shape that floorMaterial() asks for: colour and cover, how much steel, how low.
+export const floorLook={
+  marks:`uniform sampler2D lay;vec2 lies;
 ${marksGLSL}
-varying vec2 spot;
-vec4 under;float puddle=0.;
-`,color:`
-  vec2 p=spot;
-  under=texture2D(ground,p/${SPAN.toFixed(1)}+.5);
-  vec4 broad=texture2D(grit,p/61.),mid=texture2D(grit,p.yx/11.3+.37),fine=texture2D(grit,p/2.3);
-  float gap=under.a*5.-1.;
+vec4 floorMarks(vec2 p,float gap){
   Marks m=marks(p,gap);
-  float steel=smoothstep(.2,.3,under.r),grate=m.drain;
-  float fp=max(fwidth(p.x),fwidth(p.y));
-  // Slabs of 7 m with tarred joints, plates of 3.5 m in steel.
-  float size=mix(7.,3.5,steel);vec2 cell=floor(p/size),e=abs(fract(p/size)-.5)*size;
-  float joint=max(line(size*.5-e.x,mix(.07,.02,steel),fp),line(size*.5-e.y,mix(.07,.02,steel),fp));
-  float own=fract(sin(dot(cell,vec2(12.71,31.17)))*4375.85)-.5;
-  vec3 stone=vec3(.17,.165,.155)*(.72+.56*broad.r)*(.86+.28*mid.r)*(.9+.2*fine.g)*(1.+own*.18);
-  stone*=1.-.35*smoothstep(.56,.66,mid.a*.6+broad.a*.4);
-  vec3 plate=vec3(.075,.082,.09)*(.7+.6*broad.r)*(.85+.3*mid.r)*(1.+own*.3)+.05*fine.b;
-  diffuseColor.rgb=mix(stone,plate,steel);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006)+.09*m.bars,grate);
-  float worn=smoothstep(.42,.66,mid.r*.45+mid.a*.25+under.b*.5+fine.b*.2);
-  float painted=m.cover*(1.-worn*.9)*(1.-grate)*(.7+.3*fine.g);
-  diffuseColor.rgb=mix(diffuseColor.rgb,m.paint*(.75+.5*mid.r),painted*.85);
-  diffuseColor.rgb*=1.-.8*clamp(under.b*1.3-.12+(mid.a-.5)*.3,0.,1.)*(.6+.4*fine.r);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.23,.24),m.metal);
-  diffuseColor.rgb*=1.-.9*max(m.gap,joint*(1.-grate)*.9);
-  puddle=smoothstep(1.02-wet,1.32-wet,under.g+(mid.r-.5)*.35)*step(.01,wet);
-  float film=wet*(.55+.45*broad.a);
-  diffuseColor.rgb*=1.-.5*max(film,puddle);
-`,rough:`
-  float roughnessFactor=mix(mix(.9,.52,steel),.6,painted)+(fine.g-.5)*.15+(mid.r-.5)*.2;
-  roughnessFactor=mix(mix(roughnessFactor,.36,film*.8),.05,puddle);roughnessFactor=mix(roughnessFactor,.3,m.metal);`,metal:`
-  float metalnessFactor=mix(0.,.5,steel*(1.-painted))*(1.-puddle)+.6*m.metal;`,normal:`
-  normal=normalize(normal+mat3(viewMatrix)*(vec3(fine.r-.5,0.,texture2D(grit,p/2.3+.31).r-.5)*.22+vec3(mid.r-.5,0.,mid.a-.5)*.1)*(1.-puddle));`}
+  vec3 c=mix(m.paint,vec3(.27,.28,.29),m.metal);float a=max(m.cover,m.metal);
+  c=mix(c,vec3(.02)+.07*m.bars,m.drain);a=max(a,m.drain);
+  return vec4(mix(c,vec3(.004),m.gap),max(a,m.gap));
+}`,
+  call:'floorMarks(p,past1.a*5.-1.)',plate:'step(.45,(lies=texture2D(lay,p/span+.5).rg).r)',water:'(lies.g-.3)*.55'
 }
 export function lift(k){
   // The plate, flush with the floor, on four legs. Its centre is the origin.

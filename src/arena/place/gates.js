@@ -3,7 +3,7 @@
 import {build, D, O} from './kit.js'
 
 export const DOOR={wide:14,high:18,at:127.4,run:7.1}               // the leaves part sideways by `run`
-export const SCREEN={at:[0,35.4,129.6],size:[44,22],tilt:.11}
+export const SCREEN={at:[0,35.6,129.6],size:[37.8,18.9],tilt:.11}
 export const TUNNEL=[128,154]
 const W=24.66                                                      // half the width at the wall, r 124
 
@@ -33,6 +33,7 @@ export function tower(k){
     g.prism('concrete',[[s*(W-1.5),-3],[s*(W-1.5),.5],[s*(W-.5),3],[s*(W+.5),2.4],[s*(W+2.4),-3]],'y',0,9.4)
     g.box('yellow',[s*(W-1),.6,1.9],[1.3,1.2,.3],{turn:[0,-s*1.2,0]})
     g.box('steel',[s*(x0+x1)/2,4.6,.36],[x1-x0-.3,6.2,.3],{bevel:.07,skip:'z-'})
+    g.box('concrete',[s*25,6.2,-6],[4.4,12.6,7],{skip:'y-'})
     // The tower that carries the screen: a lattice leg with a stair in it.
     g.girder('girder',[s*21.6,9.2,-6],[s*21.6,50,-6],5,5,10,{chord:.5,brace:.2,up:[0,0,1]})
     for(let i=0;i<10;i++)g.stairs('iron',[s*21.6+(i%2?1.7:-1.7),9.6+i*4.05,-5.2],[s*21.6+(i%2?-1.7:1.7),13.65+i*4.05,-5.2],1,{rail:null})
@@ -57,8 +58,8 @@ export function tower(k){
   for(const y of [-1,1])s.box('girder',[0,y*(sh/2+.62),.1],[sw+2.4,1.1,1.5],{bevel:.12})
   for(const x of [-1,1])s.box('girder',[x*(sw/2+.62),0,.1],[1.1,sh+2.4,1.5],{bevel:.12})
   s.box('iron',[0,-sh/2-2,.5],[sw,.12,1.3]);s.rail('galvan',[[-sw/2,-sh/2-1.94,1.1],[sw/2,-sh/2-1.94,1.1]],{every:2.2})
-  for(let i=-4;i<=4;i++){const l=s.at([i*4.9,sh/2+1.5,1.4],[2.5,0,0]);s.beam('iron',[i*4.9,sh/2+1,.2],[i*4.9,sh/2+1.5,1.4],.12);l.box('iron',O,[.9,.4,.4],{bevel:.05});l.box('lamp',[0,0,.22],[.6,.16,.04],{skip:'z-'})}
-  for(const x of [-1,0,1])s.girder('girder',[x*17,0,-1.6],[x*17,0,-6.5],3,3,2,{chord:.3,brace:.16})
+  for(let i=-4;i<=4;i++){const l=s.at([i*4.2,sh/2+1.5,1.4],[2.5,0,0]);s.beam('iron',[i*4.2,sh/2+1,.2],[i*4.2,sh/2+1.5,1.4],.12);l.box('iron',O,[.9,.4,.4],{bevel:.05});l.box('lamp',[0,0,.22],[.6,.16,.04],{skip:'z-'})}
+  for(const x of [-1,0,1])s.girder('girder',[x*15,0,-1.6],[x*15,0,-6.5],3,3,2,{chord:.3,brace:.16})
   g.box('concrete',[0,49,-9.6],[43,2,8],{bevel:.1});g.rail('galvan',[[-21,50,-5.8],[21,50,-5.8]],{every:2.4})
   g.prism('concrete',[[-27.4,46],[27.4,46],[27.4,57],[-27.4,57]],'z',-36,-12)
   // The tunnel: ribs, lamps along the walls, a floor with rails and a dark end.

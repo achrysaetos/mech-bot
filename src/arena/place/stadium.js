@@ -115,6 +115,8 @@ export function stand(k){
   const [rl,yl]=LOWER.at(-1)
   wedge(k,'concrete',rl+1.26,160,floor-1,floor,{skip:'bos'})
   wedge(k,'pale',153.4,160.8,30.5,31.05,{skip:'os'});wedge(k,'pale',153.4,160.9,34.6,35.2,{skip:'os'})
+  // The long band that carries the ribbon of lights.
+  wedge(k,'iron',153.5,154.2,34,36.6,{skip:'os'})
   k.rail('galvan',[[-wide(153.6),31.05,153.6],[wide(153.6),31.05,153.6]],{every:2.2})
   k.rail('galvan',[[-wide(rl+1.4),floor,rl+1.4],[wide(rl+1.4),floor,rl+1.4]],{every:2.2})
   for(const [y,h,r] of [[floor,3.9,156.4],[31.05,3.55,156.9]]){
