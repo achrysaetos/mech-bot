@@ -361,6 +361,8 @@ export class Hull{
     if(held)this.swings.splice(this.swings.indexOf(held),1)
     for(const p of crew){p.stage=GONE;this.log.push({tear:p.id,also:p===plate?also:[]})}
     for(const p of this.plates)if(p.stage<GONE&&also.includes(p.main))p.stage=GONE
+    // Everything that swung here was blown away meanwhile, so nothing is left to fall.
+    if(held&&!ids.length){this.give(bone);return}
     // The places of its bolts, and the soot that was blown behind it.
     const {box,centre,normal:face,area}=plate,part=this.index[plate.part],inside=centre.clone().addScaledVector(face,-plate.thick)
     this.scars.add({part,at:inside.toArray(),r:sqrt(area),wide:sqrt(area)*1.1,soot:.5,strip:.25,mark:false})
