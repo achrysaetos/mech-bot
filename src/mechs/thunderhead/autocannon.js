@@ -74,6 +74,7 @@ export default {
   },
   weapon:{kind:'shell',damage:9,cooldown:.9,burst:4,gap:.11,speed:200,range:110,heat:10,spread:.008,kick:.12},
   muzzle:[SPREAD,-SPREAD].map(y=>[X,y,TIP]),
+  tip:'barrels',
   joints:{barrels:{at:[X,0,REAR],move:{z:{recoil:-.3}}}},
   parts:{
     body:{draw:body,hit:[{box:[[X,.2,-.22],[.8,1.4,2.7]]}]},

@@ -34,7 +34,7 @@ export function shin(f,s,length){
   spaced(o,p=>{slab(p,'light',[[-.62,-.46],[-.7,.24],[-.46,.52],[.42,.52],[.68,.28],[.6,-.34],[.44,-.5],[-.5,-.5]],{t:.1,c:.045,under:null})},[[-.46,.32],[.46,.3],[-.44,-.34],[.44,-.32]],.13)
   t.code(0,.0,0,.36,'ivory','60');seam(o,[-.4,-.48],[-.4,.5]);seam(o,[.36,-.48],[.36,.5]);seam(o,[-.4,-.3],[.36,-.3])
   // Steps for the crew up the front corner of the calf, away from the trail.
-  rungs(h.on(f,e.upout,.98,.5),4,-.62,{w:.36})
+  rungs(h.on(f,e.upout,.98,.5),3,-.3,{w:.36})
   h.on(f,e.in,.82,.5).grille(O,.96,.56,4,'mid',.07)
   for(const k of [e.upout,e.upin,e.downout,e.downin])h.rivets(f,k,1.2,[.5],.032).rivets(f,k,1.56,[.5],.028).on(f,k,.1,.5,.016).bolt(0,0,0,.034)
   // Calf radiator, behind the folded trail.

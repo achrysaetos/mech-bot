@@ -46,6 +46,9 @@ export default biped({
   frame,girth:{legs:1.15,arms:1.16,upperarm:1.02,waist:1.2,hand:1.42},stance:{toe:.2,hand:{L:[-.62,0,.04],R:[-1.134,0,0]}},
   bones:{...tailor(frame,{chest:works.chest,pauldron:works.shoulder,forearm:works.arm},{shoulder:[0,0,-.1]}),back:null,head:null,foot:null,hand:fist},
   armour:{hand,...tailor(frame,{chest,back,head,waist,pauldron,forearm:{L:forearm,R:gunarm},thigh,knee,shin,foot},{shoulder:[0,0,-.1]})},
+  // It takes a wide step, drops its hips and drives both spades into the floor. Then it can fire flat.
+  brace:{name:'Dig in',kind:'dig',in:1.2,out:1,limit:2.2,feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},bite:[.18,.5],
+    gives:{cooldown:.55,spread:.6},carried:{spadeL:{limit:.5,off:.5},spadeR:{limit:.5,off:.5}}},
   coupling:ring,gun:{...autocannon,slot:'secondary',aim:{rate:2.6},jolt:.03},
   joints:{
     // Dug in, the hips drop and the body leans into the guns, which come down level.
@@ -77,7 +80,7 @@ export default biped({
     hullgun:{joint:'hullgun',draw:hullgun,hit:[{capsule:[[0,0,0],[0,0,1]],r:.12}]}
   },
   mounts:{
-    ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]}})),
+    ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]}})),
     mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
@@ -85,7 +88,7 @@ export default biped({
   chassis:{walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
-  signals:{brace:(s,d)=>d.cues.brace??0,bite:(s,d)=>d.cues.bite??0,vent:(s,d)=>d.cues.vent??0,...both(side=>({['slide.'+side]:(s,d)=>slide(d.cues['recoil.howitzer'+side])}))},
+  signals:{vent:(s,d)=>d.cues.vent??0,...both(side=>({['slide.'+side]:(s,d)=>slide(d.cues['recoil.howitzer'+side])}))},
   shots:{
     main:[34,10,13.9,[0,6.2,.4],12.6],
     front:[0,5,14.3,[0,6.5,0],12.4],

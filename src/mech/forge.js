@@ -19,7 +19,7 @@ const detail=r=>r<.035?10:r<.08?16:r<.16?24:36
 // version keeps them. The crowd version, for more than four mechs, has none.
 const LEVELS={
   fight:{speck:.09,corner:.03,bevel:.007,bolt:.024,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?10:r<.4?14:r<.7?20:26},
-  crowd:{speck:.18,corner:.075,bevel:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
+  crowd:{speck:.2,corner:.075,bevel:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
 }
 // Edge facets up to this wide, in metres, are shaded as a rounded edge between two flat faces.
 const EDGE=.075

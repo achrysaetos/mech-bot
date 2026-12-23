@@ -21,7 +21,9 @@ export function seam(f,...points){
   if(f.crowd)return
   for(let i=1;i<points.length;i++){
     const [a,b]=[points[i-1],points[i]],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=[(a[1]-b[1])/l*.009,(b[0]-a[0])/l*.009]
-    f.plate('gap','z',[[a[0]-n[0],a[1]-n[1]],[b[0]-n[0],b[1]-n[1]],[b[0]+n[0],b[1]+n[1]],[a[0]+n[0],a[1]+n[1]]],-.004,.003,.0006,'seam')
+    // Lines that cross lie at different heights, a fraction of a millimetre apart.
+    const z=.002+.0007*(Math.abs(Math.round(a[0]*700+a[1]*1300+b[0]*300+b[1]*1700))%5)
+    f.plate('gap','z',[[a[0]-n[0],a[1]-n[1]],[b[0]-n[0],b[1]-n[1]],[b[0]+n[0],b[1]+n[1]],[a[0]+n[0],a[1]+n[1]]],-.004-z,z,.0004,'seam')
   }
 }
 // A lifting eye welded to a deck.

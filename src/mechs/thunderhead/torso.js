@@ -1,6 +1,6 @@
 // Chest, collar, waist and the magazine on the back. All in model coordinates.
 import {O, PI, shape} from '../../mech/forge.js'
-import {slab, mirrorX} from '../../mech/plating.js'
+import {slab, mirrorX, fit} from '../../mech/plating.js'
 import {nozzle} from '../../mech/fittings.js'
 import {pins, eye, tray, lamp, rungs, grab, seam} from './kit.js'
 
@@ -108,7 +108,7 @@ export function back(f){
 // A thick frame round hot cooling fins. The slats in front of it are parts of their own.
 function radiator(r){
   const O1=[[-.46,-.62],[-.52,.44],[-.32,.66],[.4,.66],[.52,.46],[.5,-.5],[.3,-.68]]
-  r.border('light',O1,-.42,0,.075,.02);r.plate('dark','z',O1,-.44,-.3,.01)
+  r.border('light',O1,-.42,0,.075,.02);r.plate('dark','z',fit(O1,.96),-.44,-.3,.01)
   for(let i=0;i<9;i++)r.pad(i%2?'ember':'frame',[-.36+i*.09,0,-.24],.03,1.06,.12,.01,.003)
   for(const y of [-.2,.2])r.link('bronze',[-.42,y,-.19],[.42,y,-.19],.03,.005,12)
   pins(r,[[-.42,-.56],[.3,-.62],[-.34,.6],[.4,.6]],0,.024)
