@@ -1,0 +1,51 @@
+// How Longreach kneels for its charged shot, as numbers from 0 to 1 that the joints follow. The whole
+// movement hangs on the level of its stance: 0 stands, 1 has the right knee on the floor.
+import {MathUtils, Vector3} from 'three'
+import {turned} from '../../mech/drive.js'
+
+const {clamp,smoothstep,lerp:mix}=MathUtils
+// The part of the level between a and b, eased.
+const span=(a,b)=>s=>smoothstep(s.brace,a,b)
+// How far the foot of the kneeling leg stands on its toes, in radians.
+export const HEEL=.95
+const leg=(drive,side)=>drive.legs.find(l=>l.id===side)
+// The toes bend back as much as the heel comes up, so they stay flat on the floor. In the air they hang.
+const toes=side=>(s,drive)=>{const l=leg(drive,side);return Math.max(0,l.spec.tilt.reduce((sum,[,name,gain])=>sum+gain*(s[name]||0),l.roll))*(1-.7*s.fly)}
+// Where the feet go: the left one forward, and then the right one back onto its toes.
+export const FEET={L:{at:[1.81,0,2.4],first:true},R:{at:[-1.66,0,-3.1]}}
+// How far a foot has got from under its hip to its place in the stance.
+const under=new Vector3()
+const gone=side=>(s,drive)=>{
+  const {sole,home}=leg(drive,side),{at}=FEET[side]
+  turned(under.copy(sole).sub(drive.pos),-drive.yaw)
+  return clamp((under.z-home.z)/(at[2]-home.z),0,1)*smoothstep(s.brace,0,.15)
+}
+// What a walking body does with its hips. A kneeling one has them locked between a foot and a knee, so
+// only its torso rocks.
+const LOOSE=['idle','tread','step','move','land','load']
+const hips=axis=>(s,drive)=>-smoothstep(s.brace,.5,1)*drive.mech.joints.base.move.reduce((sum,[a,name,gain])=>a===axis&&(axis!==1||LOOSE.includes(name))?sum+gain*(s[name]||0):sum,0)
+export const kneeling={
+  // Cloak and coils fill once the knee is down. The heat of the shot leaves while it sits and stands up.
+  charge:s=>s['raise.overcharge']||0,
+  hot:s=>s['recoil.overcharge']||0,
+  // The rails warm with every shot. The charge heats them before the shot, and they are the last to cool.
+  rails:s=>Math.max(.45*(s['recoil.rail']||0),.55*s.charge,s.hot),
+  radiators:s=>Math.max(.2*(s['recoil.rail']||0),.35*s.charge,.85*s.hot,.6*(s.vent||0)),
+  // The kick of the charged shot is over long before the heat is.
+  jolt:s=>Math.max(s.hot**9,.7*(s['recoil.rail']||0)),
+  // The cloak: a third open for a plain shot, half open once the knee is down, wide open to charge and to cool.
+  cloak:s=>Math.max(.4*(s['raise.rail']||0),.5*smoothstep(s.brace,.5,1),smoothstep(s.charge,0,.6),smoothstep(s.hot,0,.35),s.vent||0),
+  // It sits into its knees to aim a plain shot.
+  ready:s=>s['raise.rail']||0,
+  // While it changes guns it goes down evenly and keeps the arm out, because the rack follows the arm by
+  // the level of the stance alone.
+  // The left foot steps out, the body sinks, and the right foot lands behind it on its toes.
+  lead:gone('L'),rear:gone('R'),
+  sink:s=>mix(smoothstep(s.brace,.12,.96)*(.2+.8*Math.min(s.lead,s.rear)),s.brace,s.swap||0),
+  still:hips(1),stillX:hips(0),stillZ:hips(2),square:s=>-smoothstep(s.brace,.5,1),tiltX:s=>s.square*(.075*s.kickZ+.05*s.surge),tiltZ:s=>-s.square*(.075*s.kickX+.04*s.slew),
+  // The rifle comes up to the shoulder on the way down, and the pocket closes behind it.
+  port:s=>smoothstep(s.brace,.1,.72)*(1-(s.swap||0)),pocket:s=>smoothstep(s.brace,.7,.98)*(1-(s.swap||0)),
+  // The shoe of the knee lock runs out to meet the floor.
+  lock:span(.4,.8),
+  toeL:toes('L'),toeR:toes('R')
+}

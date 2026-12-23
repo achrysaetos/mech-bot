@@ -52,12 +52,15 @@ export function footing(mech,joint){
     mech.build(f,feet)
     for(const n of feet)rows.push(...points(mech,n,f.parts.filter(p=>p.unit===n),under))
   }else rows.push(0,-mech.joints[joint].at[1],0)
+  // Toes with a hinge of their own stay flat behind it, so the hinge never comes lower than it stands.
+  const at=mech.joints[joint].at,hinges=Object.values(mech.joints).filter(j=>j.parent===joint).map(j=>[j.at[1]-at[1],j.at[2]-at[2],j.at[1]])
   const low=a=>{
     const c=Math.cos(a),s=Math.sin(a);let y=Infinity,z=0,top=0
     for(let i=0;i<rows.length;i+=3){
       const h=rows[i+1]*c-rows[i+2]*s
       if(h<y){y=h;z=rows[i+2];top=rows[i+1]}
     }
+    if(a>0)for(const [up,out,height] of hinges)if(up*c-out*s-height<y){y=up*c-out*s-height;z=out;top=up}
     return {rise:-y,z,top}
   }
   const rise=new Float64Array(2*FAR+1),fore=new Float64Array(2*FAR+1),flat=low(0).rise

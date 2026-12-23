@@ -35,7 +35,8 @@ export function follow(drive){
   const {mech,tempo,rig}=drive,own=mech.manner?.loose||{}
   const hangs=Object.values(mech.joints).filter(j=>j.parent&&!j.look&&!j.follow&&!j.spin).flatMap(j=>{
     const kind=rig.groups.gear.includes(j.name)?'gear':j.name.split('.')[0]
-    if(!LOOSE[kind])return []
+    // What a foot carries is stood on, so it cannot swing.
+    if(!LOOSE[kind]||j.parent.startsWith('ankle'))return []
     const set={...LOOSE[kind],...own[kind],...own[j.name]}
     // The forearm points the gun together with the shoulder above it.
     const aims=!!(j.aim||(kind==='elbow'&&mech.joints[j.parent].aim))

@@ -9,7 +9,7 @@ import {triangulateFace} from '../../geometry-quality-kit/procedural-mesh.js'
 import {plain} from './palette.js'
 
 const USUAL={chips:1,dust:1,soot:1,grime:1,primer:0x43291e,steel:0x96938c,earth:0x8b7459,parts:{}}
-const METAL=['frame','graphite','dark','mid','nickel','bronze','chrome'],BARE=['rubber','gap','bore']
+const METAL=['frame','ember','graphite','dark','mid','nickel','bronze','chrome'],BARE=['rubber','gap','bore']
 // Trim is thin and would lose its line, so it chips less than a plate.
 const TRIM={white:.35}
 const ROUND=['hub','race','line','shaft','seat','fastener','socket']

@@ -65,6 +65,7 @@ export function defineMech(spec){
     if(returns)need(['shell','missile'].includes(w.kind)&&burst===1,'weapon '+id+' comes back, so it must be a shell or a missile with a burst of 1')
   }
   const signals=spec.signals||{}
+  for(const name of Object.keys(signals))need(!SIGNALS.includes(name),'signal '+name+' is already the name of a number every mech has')
   const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>LEVELS.map(level=>level+'.'+id))])
   const levels=(row,what)=>Object.entries(row||{}).map(([signal,gain])=>{
     need(allowed.has(signal),what+' uses unknown signal '+signal)
@@ -185,6 +186,8 @@ export function defineMech(spec){
       return {id,joints:chain,sole,trail:gains(slide,'leg '+id+' trail'),tilt:gains({x:tilt},'leg '+id+' tilt')}
     })
   }
+  const heats=Object.entries(spec.heats||{})
+  for(const [part,signal] of heats){known(parts,part,'heats');need(allowed.has(signal),'heats of '+part+' uses unknown signal '+signal)}
   let brace=null
   if(spec.brace){
     const b=spec.brace,GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
@@ -212,6 +215,6 @@ export function defineMech(spec){
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,zones,hit,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
+    mounts,weapons,jets,zones,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
     hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{}})
 }

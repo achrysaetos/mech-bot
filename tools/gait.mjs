@@ -49,8 +49,8 @@ export function drill(mech,shell){
         // What the foot stood on a moment ago is still where it was, also while the foot rolls over it. On the way
         // into a stance and out of it the feet move.
         if(!touching(drive,l)||drive.brace&&!drive.stand.set){last[i]=null;return}
-        if(last[i])slip=Math.max(slip,world(drive,l,last[i].point).sub(last[i].at).setY(0).length())
-        const point=contact(drive,l);last[i]={point,at:world(drive,l,point)}
+        if(last[i])slip=Math.max(slip,world(drive,last[i].point).sub(last[i].at).setY(0).length())
+        const point=contact(drive,l);last[i]={point,at:world(drive,point)}
       })
       if(j%4)continue
       for(const {name,at,parent,move} of Object.values(mech.joints)){
