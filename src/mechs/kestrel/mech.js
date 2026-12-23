@@ -61,7 +61,9 @@ export default biped({
   signals:{
     vent:s=>s.vent??0,
     // The arm is across the body before the plates slide out.
-    wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)}
+    wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
+    // The jolt that goes through the body once the claws have slammed shut on a gun.
+    clack:s=>s['swap.wake']>0?Math.exp(-7*s['swap.wake'])*Math.sin(16*s['swap.wake']):0
   },
   joints:{
     base:{move:{y:{brace:-.4}}},
@@ -78,7 +80,9 @@ export default biped({
       ['tips.'+side]:{parent:'fingers.'+side,at:hand(side,s,MIDDLE),...s<0&&{spin:{axis:knuckle(side,s),by:{'swap.open':1.1}}}}
     })),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{parent:'chest',at:offset(LOUVRE,[0,-i*PITCH,0]),turn:{x:{vent:1.05}}}])),
-    chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
+    chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2},turn:{z:{clack:.035}}},
+    neck:{turn:{x:{'swap.reach':.12},y:{'swap.reach':-.5}}},
+    'elbow.R':{turn:{x:{clack:-.07}}},
     guns:{at:guns,parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}},
     tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')}
   },

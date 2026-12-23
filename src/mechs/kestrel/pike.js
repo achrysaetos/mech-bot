@@ -40,7 +40,7 @@ function body(g,fit){
   f.disk('glass',[0,0,5.482],'z',.088,.023,.004,24)
 }
 export default {
-  id:'pike',name:'Survey pike',family:'big',shots:null,kick:12,hp:150,
+  id:'pike',name:'Survey pike',family:'big',shots:null,kick:12,mass:4,hp:150,
   weapon:{kind:'shell',damage:38,cooldown:.85,speed:150,range:130,heat:9,spread:.004,shove:.13,kick:.35},
   muzzle:[AXIS,0,5.5],
   joints:{},
