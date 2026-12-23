@@ -5,6 +5,7 @@ import {Forge} from './forge.js'
 import {GLOW, plain} from './palette.js'
 import {aged, climate, rims, wearer} from './worn.js'
 import {press} from './marks.js'
+import {hull} from './hull.js'
 
 export function design(mech,lite=false){
   const f=new Forge({mech,lite,parts:[]})
@@ -110,7 +111,8 @@ export function compile(mech,{named=false,audit=true,worn=false}={}){
 
 // The fight version: the whole mech in one mesh with one bone per part and its colours in the
 // vertices, so that it takes a single draw call. Bone order follows mech.parts. The level 'crowd' has a
-// third of the triangles. `pieces` tells which vertices and indices each drawn piece has, in the order of design().
+// third of the triangles. `pieces` tells which vertices and indices each drawn piece has, in the order of design(),
+// but the guns that the mech may only pick up in a fight come first, so that a view can leave them out.
 export function compact(mech,level='fight'){
   const bones=Object.keys(mech.parts),names=Object.keys(mech.finishes)
   const looks=names.map(n=>{
@@ -124,7 +126,10 @@ export function compact(mech,level='fight'){
   const pieces=[],boxes=bones.map(()=>new Box3()),corner=new Vector3()
   // The arena's buildings are drawn here too. They have no legs to get dusty.
   const worn=mech.weapons&&wearer(climate(mech),mech.finishes)
-  const parts=design(mech,level).map(p=>({p,...toTriangles(p.m)})),most=parts.reduce((n,{positions})=>n+positions.length/3,0)
+  const {guns={},home}=mech.hand??{},spare=new Set(Object.keys(guns).flatMap(id=>id===home?[]:mech.zones[id].parts))
+  const drawn=design(mech,level)
+  if(level==='fight'&&mech.joints)hull(mech,drawn)
+  const parts=drawn.sort((a,b)=>spare.has(b.unit)-spare.has(a.unit)).map(p=>({p,...toTriangles(p.m)})),most=parts.reduce((n,{positions})=>n+positions.length/3,0)
   // Room for the case that no two corners are alike.
   const data=Object.fromEntries(Object.entries({position:[Float32Array,3],normal:[Int8Array,3],bone:[Uint16Array,4],weight:[Uint8Array,4],tint:[Uint16Array,3],finish:[Uint8Array,4],glow:[Uint8Array,3],rim:[Uint16Array,4],worn:[Uint8Array,4]})
     .filter(([k])=>worn||k!=='rim'&&k!=='worn').map(([k,[Kind,size]])=>[k,new Kind(most*size)]))

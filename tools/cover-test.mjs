@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {defineMech} from '../src/mech/blueprint.js'
 import {Battle} from '../src/combat/battle.js'
+import {solid} from '../src/combat/shapes.js'
 import {cover} from '../src/combat/cover.js'
 import {Match} from '../src/arena/match.js'
-import {clearance} from '../src/arena/paths.js'
+import {clearance, pathsIn} from '../src/arena/paths.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const block=(o={})=>defineMech({id:'block',name:'Block',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'}},
@@ -33,7 +34,7 @@ const tests={
   },
   'a wall stops shots until they have made a hole, then they pass'(){
     const {battle,of}=fight({seconds:8}),[first]=of('hit')
-    assert.equal(of('impact')[0].piece,'w');assert.deepEqual(of('impact')[0].normal.map(Math.round).map(Math.abs),[0,0,1])
+    assert.equal(of('impact')[0].piece,'w');assert.equal(of('impact')[0].material,'concrete');assert.deepEqual(of('impact')[0].normal.map(Math.round).map(Math.abs),[0,0,1])
     assert.ok(of('crack').length&&of('crumble').length);assert.ok(first,'no shot came through')
     assert.ok(first.time>of('crumble')[1].time,'it came through before both layers were gone')
     assert.ok(battle.cover[0].left>.8,'the rest of the wall stands')
@@ -80,6 +81,16 @@ const tests={
     const strong=run(false),weak=run(true)
     assert.ok(strong.z<20,'it went through a whole wall');assert.ok(weak.rams&&weak.z>24,'it did not break through: '+weak.z)
   },
+  'a mech that keeps its thrusters lit shoves its way through, one that only walks does not'(){
+    const go=input=>{
+      const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]}),times=[]
+      for(let i=0;i<1800;i++)for(const e of battle.step([input,{}]))if(e.type==='crumble')times.push(e.time)
+      return {z:battle.fighters[0].drive.pos.z,times}
+    }
+    const {z,times}=go({forward:1,boost:true})
+    assert.ok(z>24,'it still stands in front of the wall');assert.ok(times.at(-1)-times[0]>1,'the wall gave way at once')
+    assert.ok(go({forward:1}).z<17)
+  },
   'low stumps are trampled'(){
     const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]}),[piece]=battle.cover
     piece.hp.forEach((h,n)=>{if(piece.cell(n)[1]>0)piece.hp[n]=0})
@@ -96,7 +107,7 @@ const tests={
   },
   'shots stop at the outer wall and mark it, but leave over the open end'(){
     const ring={r:60,height:9,glass:15,open:[170,190]},shoot=aim=>fight({solids:[],far:[40,0],seconds:1,aim,ring}).of('impact')
-    assert.equal(shoot([0,3,60])[0].piece,'wall');assert.ok(Math.abs(Math.hypot(shoot([0,3,60])[0].at[0],shoot([0,3,60])[0].at[2])-60)<.5)
+    assert.equal(shoot([0,3,60])[0].piece,'wall');assert.equal(shoot([0,3,60])[0].material,'steel');assert.equal(shoot([0,14,60])[0].material,'glass');assert.ok(Math.abs(Math.hypot(shoot([0,3,60])[0].at[0],shoot([0,3,60])[0].at[2])-60)<.5)
     assert.equal(shoot([0,14,60])[0].piece,'wall');assert.equal(shoot([0,30,60]).length,0)
   },
   'the next round keeps the damage of what stays'(){
@@ -109,8 +120,59 @@ const tests={
     assert.deepEqual(new Set(battle.solids.map(s=>s.id)),new Set(['w','new',undefined]));assert.equal(battle.cover[1].lift,0);assert.equal(battle.sinking.length,1)
     for(let i=0;i<800;i++)battle.step([{},{}])
     assert.equal(battle.cover[1].lift,1);assert.equal(battle.sinking.length,0)
+  },
+  'a gun rack that was lifted leaves no box behind in the next round'(){
+    const {battle}=fight({seconds:0}),rack=Object.assign(solid({at:[50,50],size:[2,5,2]}),{rack:1}),[piece]=battle.cover
+    // racks.js puts a new list in place each time, and blocks break in between.
+    battle.solids=[...battle.solids,rack];for(let i=0;i<600&&piece.left===1;i++)battle.step([{primary:true,aim:[0,3,18]},{}])
+    assert.ok(piece.left<1&&battle.solids.includes(rack))
+    battle.solids=battle.solids.filter(s=>s!==rack);battle.restage([wall()])
+    assert.deepEqual(battle.solids.map(s=>s.id),['w'])
+  },
+  'the maps of the pilots follow the cover'(){
+    const {battle}=fell(),lying=battle.solids.find(s=>s.id==='t-down'),paths=pathsIn(battle,3)
+    assert.ok(lying&&paths.solids.some(s=>s.id==='t-down'),'nobody told them about the tower')
+    const {battle:next}=fight({solids:[tower],seconds:0});assert.ok(!pathsIn(next,3).solids.some(s=>s.id==='t-down'),'it lies there in the next fight as well')
+  },
+  'a long wall crumbles under howitzers, it does not stand up on its end'(){
+    for(let seed=1;seed<7;seed++){
+      const {battle,of}=fight({gun:arm({damage:150,splash:7,breach:1.6,cooldown:1}),solids:[{id:'r',kind:'rampart',at:[0,20],size:[20,9.4,5]}],far:[40,-20],seconds:9,input:b=>({primary:true,aim:[Math.sin(seed*7+b.time)*8,1.5+seed%3,17.4]})})
+      assert.equal(of('topple').length,0);assert.ok(of('crumble').length>1);assert.ok(battle.solids.every(s=>s.height<=9.4))
+    }
+  },
+  'an opening above a low sill is a way through, and only the sill is trampled'(){
+    const battle=new Battle({systems:[cover],arena:{radius:100,solids:[{id:'r',kind:'rampart',at:[0,20],size:[20,9.4,5]}]},fighters:[{mech:arm({damage:2})},{mech:dummy,at:[60,0]}]}),[piece]=battle.cover
+    piece.hp.forEach((h,n)=>{const [i,j]=piece.cell(n);if(i>2&&i<7&&j>0)piece.hp[n]=0})
+    for(let i=3;i<7;i++)piece.hp[piece.index(i,0,0)]=.5
+    for(let i=0;i<240&&piece.stamp<3;i++)battle.step([{primary:true,aim:[-1,1.2,18]},{}])
+    assert.ok(battle.solids.some(s=>s.height<2)&&battle.solids.some(s=>s.height>9))
+    for(let i=0;i<900;i++)battle.step([{forward:1},{}])
+    assert.ok(battle.fighters[0].drive.pos.z>26,'something in the opening stops it')
+    assert.equal([...piece.hp.keys()].filter(n=>{const [i]=piece.cell(n);return (i<3||i>6)&&piece.hp[n]>0}).length,60)
+  },
+  'a tower that is still falling when the round changes does not land in the next one'(){
+    const {battle,of}=fight({gun:arm({splash:6}),solids:[tower],far:[60,30],seconds:0})
+    const [piece]=battle.cover;piece.hp.forEach((h,n)=>{const [,j,k]=piece.cell(n);if(j===0&&k===0)piece.hp[n]=1})
+    for(let i=0;i<1200&&!battle.falling.length;i++)battle.step([i<20?{primary:true,aim:[0,1,17.4]}:{},{}])
+    assert.equal(battle.falling.length,1)
+    battle.restage([{id:'n',kind:'rampart',at:[0,34],size:[20,9.4,5]}])
+    const heard=[];for(let i=0;i<1200;i++)heard.push(...battle.step([{},{}]))
+    assert.deepEqual(battle.cover.map(p=>p.id),['n']);assert.equal(battle.cover[0].left,1);assert.equal(heard.filter(e=>e.type==='crash').length,0);assert.equal(battle.sinking.length,0)
+  },
+  'a tower that hits a mech stops neither the crews nor the news'(){
+    const start=()=>{const m=new Match({entries:[{mech:mechs.find(m=>m.id==='thunderhead')},{mech:mechs.find(m=>m.id==='kestrel')}],seed:4});while(m.phase!=='fight')m.step();return m}
+    // During a step, as cover does it, or nobody hears of it.
+    const drop=(m,by,damage)=>{const [f]=m.battle.fighters;m.battle.systems.push({after(){if(damage)m.battle.damage(m.battle.fighters[by],f,'core',damage,'tower',f.centre,new Vector3(0,-1,0));damage=0}})}
+    let m=start();m.battle.fighters[0].support.forEach(s=>s.rounds--);drop(m,1,60);m.step()
+    while(m.round<2&&m.phase!=='over')m.step()
+    for(let i=0;i<120;i++)m.step()
+    assert.equal(m.round,2)
+    m=start();drop(m,0,1e5)
+    const fall=m.step().find(e=>e.type==='down')
+    assert.ok(fall.buried&&!fall.ring&&!fall.unarmed)
   }
 }
+const mechs=await Promise.all(mechIds().map(loadMech))
 for(const [name,run] of Object.entries(tests)){run();console.log('ok',name)}
-const mechs=await Promise.all(mechIds().map(loadMech)),bout=()=>{const m=new Match({entries:mechs.map(mech=>({mech})),seed:4});while(m.phase!=='over')m.step();return JSON.stringify([m.battle.snapshot(),list(m.battle)])}
+const bout=()=>{const m=new Match({entries:mechs.map(mech=>({mech})),seed:4});while(m.phase!=='over')m.step();return JSON.stringify([m.battle.snapshot(),list(m.battle)])}
 assert.equal(bout(),bout(),'the same seed must break the same blocks');console.log('ok the same seed breaks the same blocks')

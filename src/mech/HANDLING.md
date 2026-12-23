@@ -33,9 +33,10 @@ export const handling={
 | `kick.head` | how much of the turn of the chest the head takes back |
 | `kick.hold` | how much of it the arms take back, so that the gun keeps its line while the body gives. High for guns that never stop firing |
 | `ready` | what the body adds while it has a target, at `t` 1 |
-| `guns.<id>.wind` | clip over the windup, 0 to 1 |
+| `guns.<id>.wind` | clip over the windup, 0 to 1. After the shot its last pose fades out by itself, over what `salvo` and `reload` add |
+| `guns.<id>.salvo` | clip over a burst, 0 at the first shot and 1 at the last. `reload` has to begin with the pose it ends in |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
-| `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 0, and how many radians the arm trembles |
+| `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 1, and how many radians the arm trembles |
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
 | `thump` | metres that the hips drop when the stance locks |
@@ -53,6 +54,8 @@ The guns from the crane have their own rows in `carried.js`, one for all mechs. 
 
 ## Rules of thumb
 - A clip adds to what is below it, so an empty key means no change. Leave the legs to the walk: shift `base` and the knees follow.
+- Look for the biggest turn of a joint in one tick. A shot may do 10 degrees, a body that moves itself 5. More is a key that is too close to the next one, or a clip that begins in a pose instead of from nothing.
+- A trunk of 50 tonnes that turns faster than 100 degrees a second looks like a toy, unless something hit it. `ease:'out'` starts at full speed: keep it for blows.
 - Use `kick:[x,y,z]` in a clip for a swing that must take the gun off its target. `turn` on an arm that aims is taken back by the aim.
 - Heavy mechs get lower hertz and more reach. Never raise the damping above .6: the swing back is what sells the weight.
 - The gun in the hand never goes through the floor. The forearm lifts it `CLEAR` metres above it, whatever a clip or a kick asks for.

@@ -58,7 +58,9 @@ const ANSWERS={
 // The job that the chief of the crew would take, or null if none of them is worth it. `seen` is what Ledger.seen() returns. A pilot gets it
 // with two more fields: `chief`, this advice, and `answer`, the job that the other crew is doing already.
 export function advise(f,jobs,seen){
-  const total=Object.values(seen.taken).reduce((a,b)=>a+b,0)||1,against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>{const gun=seen.rival.weapons[w];return gun&&ANSWERS[id](gun.spec)?sum+n:sum},0)/total
+  const total=Object.values(seen.taken).reduce((a,b)=>a+b,0)||1,guns=seen.rival.weapons
+  // A tower or a slab that came down did damage as well, and no system answers those.
+  const against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(guns[w]&&ANSWERS[id](guns[w].spec)?n:0),0)/total
   const rate={
     patch:({zone})=>worth(f,zone)*(returns(f,zone)?1:.45),
     // It fills nothing that was shot off.
@@ -110,12 +112,13 @@ export class Crew{
     const {battle}=this.match,f=battle.fighters[c.who],{kind,zone,drop,take}=c.job
     let gun=null
     if(kind==='patch'){
-      const home=f.hand?.home
-      if(f.hand&&(zone===home||zone===f.mech.hand.zone)&&!f.hand.gun){
-        gun=home;battle.rearm(f);this.match.own[c.who]=f.hand.gun
-        f.zones[home].hp*=BREAK.share
+      const home=f.hand?.home,empty=f.hand&&!f.hand.gun
+      if(!(empty&&zone===home))f.mend(zone,BREAK.share)
+      if(empty&&(zone===home||zone===f.mech.hand.zone)){
+        gun=home;this.match.own[c.who]=f.hand.gun
+        // Its own gun, if the crane took that along, or else one that is patched up.
+        if(!battle.rehang(f)){battle.rearm(f);f.zones[home].hp*=BREAK.share}
       }
-      if(zone!==gun)f.mend(zone,BREAK.share)
     }else kind==='rearm'?f.rearm():f.refit(drop,take)
     this.enter(c,'done');this.tell(c,'done',gun&&{gun})
   }

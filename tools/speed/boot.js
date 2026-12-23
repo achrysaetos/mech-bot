@@ -18,7 +18,8 @@
     const url=URL.createObjectURL(await answer.blob())
     return blob(kind==='binary'?`export default new Uint8Array(await (await fetch('${url}')).arrayBuffer())`:`export default '${url}'`)
   }
-  const imports={three:three+'build/three.module.js','three/addons/':three+'examples/jsm/'},seen=new Set(),loads=[]
+  // The recordings only play in the page that tools/build.mjs makes.
+  const imports={three:three+'build/three.module.js','three/addons/':three+'examples/jsm/',clips:blob('export const clips={}')},seen=new Set(),loads=[]
   // Every file gets a name in the import map, because a blob has no folder to import from.
   const part=path=>{
     if(!seen.has(path)){

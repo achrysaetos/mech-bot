@@ -2,6 +2,7 @@
 // up, the pike held close. Clip times for `wind` and `reload` run from 0 to 1.
 // How to read and write these: src/mech/HANDLING.md
 import {clip} from '../../mech/clip.js'
+import {CARRIED} from '../../mech/carried.js'
 
 // A little more than half way to the stance. The shield turns on the forearm as the arm comes up, so it hangs
 // upright in front of the left side.
@@ -15,8 +16,8 @@ const across={'shoulder.L':[-.924,-.883,.158],'elbow.L':[.429,-.152,-.389],beari
 // Behind the shield: weight on the back foot, chin under the rim. The joints of the shield and `plant` in
 // mech.js sink the body. More than three degrees forward, and the chest touches the shield.
 const cover={...across,base:{move:[.08,-.12,-.26],turn:[0,-.1,0]},chest:[-.03,.04,0],neck:[.1,.12,0],'elbow.R':[-.35,0,0]}
-// Turns the forearm about its own length, muzzle still on the target.
-const cant=k=>({kick:[-.11*k,.86*k,-.49*k]})
+// Turns the forearm about the line of the barrel, as the upper arm sees it: the muzzle stays on the target.
+const cant=k=>({kick:[0,.15*k,-.99*k]})
 export const handling={
   kick:{chest:[1.6,.42,1.4],hips:[1.1,.42,2,.5],head:.6},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
@@ -29,6 +30,8 @@ export const handling={
       {t:.78,ease:'in','elbow.R':cant(-.1),chest:[.02,.02,0]},
       {t:1}
     ]})},
+    // Behind the shield the arm works alone. A chest that rocked along would lift the shield off the floor.
+    breach:{...CARRIED.breach,dug:.25},
     // The cassettes come forward one after the other, and it shrugs them home.
     rack:{reload:clip({keys:[
       {t:0},{t:.06,ease:'out',base:{move:[-.05,-.16,-.05]},chest:[-.06,.03,-.04]},{t:.16},
@@ -41,8 +44,8 @@ export const handling={
     ready:0,firm:['shoulder.L','elbow.L'],
     in:clip({keys:[
       {t:0},
-      {t:.3,ease:'out',base:{move:[-.08,-.16,.14],turn:[.02,.08,0]},chest:[.01,.12,0],'shoulder.L':[-.5,-.2,.05],'elbow.L':[.15,0,0],bearing:[.3,0,0]},
-      {t:.82,ease:'in',...cover,base:{move:[.1,-.24,-.38],turn:[.01,-.14,0]}},
+      {t:.3,base:{move:[-.08,-.16,.14],turn:[.02,-.06,0]},chest:[.01,.02,0],'shoulder.L':[-.5,-.2,.05],'elbow.L':[.15,0,0],bearing:[.3,0,0]},
+      {t:.82,ease:'in',...cover,base:{move:[.1,-.24,-.38],turn:[.01,-.06,0]}},
       {t:1,...cover}
     ]}),
     // It pushes the shield away in front of it and rises behind it.

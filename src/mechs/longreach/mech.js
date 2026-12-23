@@ -38,10 +38,10 @@ export default biped({
   // The cloak: each vane swings on its own hinge, and lifts clear of the thrusters while boosting.
   joints:{
     // The arm that brings the butt of the rifle up to the shoulder, level with the line of fire.
-    'shoulder.R':{turn:{x:{port:-1.41,jolt:-.09},y:{port:.244},z:{port:-.006}}},'elbow.R':{turn:{x:{port:1.297},y:{port:-1.193},z:{port:-1.201}}},
+    'shoulder.R':{turn:{x:{port:-1.41},y:{port:.244},z:{port:-.006}}},'elbow.R':{turn:{x:{port:1.297},y:{port:-1.193},z:{port:-1.201}}},
     base:{turn:{x:{tiltX:1},z:{tiltZ:1}},move:{x:{stillX:1},y:{ready:-.22,sink:-2.755,still:1},z:{stillZ:1}}},
     // The left forearm lies along the raised knee, and the head leans to the sight.
-    'elbow.L':{turn:{x:{port:-.85}}},neck:{turn:{x:{port:.07},y:{port:-.06},z:{port:.13}}},chest:{turn:{x:{jolt:-.07}}},waist:{turn:{x:{jolt:-.04}}},
+    'elbow.L':{turn:{x:{port:-.85}}},neck:{turn:{x:{port:.07},y:{port:-.06},z:{port:.13}}},
     pocket:{parent:'pauldron.R',at:POCKET,turn:{x:{pocket:-1.7}}},
     lock:{parent:'kneecap.R',at:LOCK,move:{y:{lock:-.09},z:{lock:.075}}},
     ...both((side,s)=>{

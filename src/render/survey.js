@@ -28,12 +28,15 @@ export class Survey{
   }
   sort(o){
     if(!this.known.has(o))this.meet(o)
+    // Smoke or heat without a single piece in it needs no pass.
+    if(o.geometry.instanceCount===0)return
     const {mask}=o.layers
     if(mask===bit(WARP))this.warps=true
     if(mask===bit(MIST))this.mists=true
     if(mask===bit(VEIL))this.veils=true
     if(!(mask&bit(SOLID)))return
-    const still=!!o.userData.still
+    // `shade`: it moves, but slowly, and whoever moves it asks for a new far shadow now and then.
+    const still=!!(o.userData.still||o.userData.shade)
     o.layers.mask=mask&~(bit(NEARBY)|bit(STILL))|(o.castShadow?bit(NEARBY)|(still?bit(STILL):0):0)
     if(still&&o.castShadow)this.still.push(o)
     if(o.isSkinnedMesh)this.skins.push(o)
