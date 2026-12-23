@@ -106,7 +106,7 @@ try{
   // Two of the same mech, seen from one side and the other, in the gear that they came with.
   await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
-  assert.match(await words('.dk-own'),/Smoke/)
+  assert.match(await words('.dk-guns'),/Smoke/)
   await page.click('.ar-leave');await page.waitForSelector('body.inGarage',{timeout:120000})
   assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('.gm-title'),'the way out of a fight does not lead to the garage')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])

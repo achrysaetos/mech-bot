@@ -23,7 +23,7 @@ const tests={
   },
   'left is the left of the mech, and a bent barrel shoots where the words say'(){
     const twin=kestrel.wear({shoulders:'guns'}),[battle,f]=meet(twin);f.wound({'knee.L':.7,'barrel.guns':1});f.works['barrel.guns'].bent=[-1,0];settle(battle)
-    const text=faults(f).map(x=>x.text);assert.ok(text.includes('Left knee slipping')&&text.includes('Twin guns barrel bent badly, shoots right'))
+    const text=faults(f).map(x=>x.text);assert.ok(text.includes('Left knee slipping')&&text.includes('Twin gun barrel bent badly, shoots right'))
     assert.ok(f.drive.locate('knee.L',twin.joints['knee.L'].at).x>0,'left is +x for a mech that looks along +z')
     const dir=f.drive.muzzle(f.weapons.guns?.spec.mounts[0]??twin.works['barrel.guns'].mounts[0]).dir,spec=Object.values(f.weapons).find(w=>w.spec.mounts.includes(twin.works['barrel.guns'].mounts[0])).spec
     assert.ok(battle.ask('line',battle.line(f,spec,f.centre,dir.clone()),f,spec,twin.works['barrel.guns'].mounts[0]).x<dir.x-.02)
