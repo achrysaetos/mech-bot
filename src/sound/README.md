@@ -1,6 +1,6 @@
 # Sound
 
-Every sound is made in code. There are no recordings, so nothing has to be downloaded or licensed and the page stays one file.
+Every sound is made in code, as layers: noise, tones and struck metal that `dsp.js` computes, and short recordings of real things from `clips/`. All recordings are in the public domain (CC0) and are packed into the page, so nothing is downloaded and the page stays one file.
 
 ```
 recipes          bake.js            bank.js           score.js, moments.js      mixer.js
@@ -12,10 +12,14 @@ support, cockpit match, in a worker                                             
 | File | What it holds |
 | --- | --- |
 | `dsp.js` | The tools: noise, tones, struck metal, blasts, filters, loops |
-| `guns.js` | `GUNS[id]={charge,shot,after}`. `guess(spec)` makes a voice for a gun without an entry |
+| `clips/` | The recordings, and `credits.json` with where each one is from |
+| `parts.js` | What guns, mechs and machines share: clacks, rams, casings, shots, launches, charges |
+| `guns/<mech>.js`, `guns.js` | `GUNS[id]={charge,shot,after}`. `guess(spec)` makes a voice for a gun without an entry |
 | `machines.js` | `CHARACTERS[id]`: feet, joints, engine and thrusters of each mech. Without an entry the weight decides |
 | `impacts.js` | Hits, explosions, breaking cover, parts that tear off, shots in flight |
-| `place.js` | Crowd, horns, crane, crews, the echo of the arena |
+| `place.js` | The arena's machines, weather, crane, crews and echo |
+| `stands.js` | The crowd and the horns |
+| `ui.js`, `garage.js` | Menus and the garage |
 | `support.js` | Smoke, armour bricks, interceptor, vents, and the change of guns |
 | `cockpit.js` | Warnings, and the hull around the pilot. Only heard by the person who plays |
 | `moments.js` | One entry for each event of a fight. An event without an entry is silent |
