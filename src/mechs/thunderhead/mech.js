@@ -13,6 +13,7 @@ import {trailJoints, trailParts} from './trail.js'
 import {cradle, tube, MUZZLE} from './howitzer.js'
 import {mortars, TUBES, hullgun, MOUTH} from './arsenal.js'
 import autocannon from './autocannon.js'
+import {manner, gait} from './manner.js'
 
 // The right forearm is held up to level its gun.
 const elbow={L:[3.86,6.42,-.3],R:[3.95,6.4,-.68]},wrist={L:[3.95,4.95,1.08],R:[3.95,5.55,1.14]}
@@ -87,7 +88,8 @@ export default biped({
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
   zones:{core:{hp:480,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
-  chassis:{walk:3.8,boost:12.5,mass:1.5},
+  manner,
+  chassis:{gait,walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
   signals:{...both(side=>({['slide.'+side]:(s,d)=>slide(d.cues['recoil.howitzer'+side])}))},

@@ -5,6 +5,7 @@ import {both, offset} from '../../mech/blueprint.js'
 import {tailor} from '../../mech/tailor.js'
 import * as armour from './armour.js'
 import {smg, wing, MUZZLE, CELLS, NOZZLE} from './gear.js'
+import {manner, gait} from './manner.js'
 
 const {LEAN,...plates}=armour
 const frame={hip:[1,6.2,-.3],knee:[1.3,3.95,1.15],ankle:[1.5,1.1,-.5],waist:[0,6.2,-.3],chest:[0,7.3,-.1],neck:[0,9.2,.5],
@@ -63,7 +64,8 @@ export default biped({
       ['wing.'+side]:{parent:'chest',at:root(s),turn:{x:{boost:.3,land:.12},z:{boost:-.22*s,fly:-.3*s,idle:-.012*s}}}
     }))
   },
-  chassis:{
+  manner,
+  chassis:{gait,
     walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:9.8,windup:.16},
     trail:{L:{y:{dash:.35},z:{dash:-1.1},tilt:{dash:.35}},R:{y:{dash:1.15},z:{dash:-1.7},tilt:{dash:.8}}}
   },

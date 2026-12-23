@@ -7,6 +7,7 @@ import {back, vane, FOLDS} from './back.js'
 import {plateL, plateR, forearm, hand, wristguns} from './arms.js'
 import {thigh, knee, shin, foot} from './legs.js'
 import {rifle} from './rifle.js'
+import {manner, gait} from './manner.js'
 
 // The joints, in metres. The armour is drawn to these, not in the standard size.
 const frame={hip:[1.08,6.9,-.18],knee:[1.36,4.25,1.1],ankle:[1.56,.86,-.2],waist:[0,6.9,-.18],chest:[0,8,0],neck:[0,10.28,.3],shoulder:[2.3,9.65,-.05],
@@ -40,7 +41,8 @@ export default biped({
   handling,
   arms:{L:aim('wrist',{kick:.03}),R:aim('rail',{kick:.16,yaw:[-.15,.65]})},
   mounts:{rail:{part:'rifle',at:[0,.5,10.2]},wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
-  chassis:{walk:5.3,boost:21,mass:.85},
+  manner,
+  chassis:{gait,walk:5.3,boost:21,mass:.85},
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
   zones:{rifle:{hp:260,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
