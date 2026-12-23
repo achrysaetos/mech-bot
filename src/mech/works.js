@@ -58,7 +58,7 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
   for(const j of Object.values(joints))if(j.aim&&j.name!=='chest'&&!j.name.startsWith('shoulder'))put('motor.'+j.name,{kind:'motor',joint:j.name,at:j.at,zone:home(j.name),turns:j.name})
   // Weapons that share a barrel are one gun. One with barrels on both sides of the body is two.
   // A barrel moves on joints of its own. The loader sits on what they hang from: a mount, or the arm.
-  const seat=n=>joints[n].aim||/^(elbow|wrist|chest)\b/.test(n)?n:seat(joints[n].parent)
+  const seat=n=>joints[n].aim||!joints[n].parent||/^(elbow|wrist|chest)\b/.test(n)?n:seat(joints[n].parent)
   const guns=[]
   for(const w of Object.values(weapons)){
     if(!w.mounts.length||w.kind==='melee')continue

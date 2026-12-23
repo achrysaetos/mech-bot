@@ -15,14 +15,14 @@ const LEAN=.1             // radians that the chest hangs over to the side of th
 const HEAVE={chest:.17,roll:.15,sink:.3} // what the body does to get a dead arm up: radians back, radians to the other side, metres down
 const FULL=.24            // radians that a gun has to come up for the whole of it
 const SHAKE=[.006,.017,.05],HZ=1.7 // radians that a dead elbow shakes at rest, on top of it while it holds a gun up, and right after a shot
-const NOD=.085            // radians that a gun on a dead mount hangs below its line
+const NOD=.11,CANT=.15    // radians that a gun on a dead mount hangs below its line, and leans over to its side
 const JERK=1.1            // radians a second that a dead drive shakes its load with when it breaks loose
 
 export const slack=drive=>{
   const {mech,stand}=drive,{tempo=1,size=1}=drive,spring=(hz,damp)=>new Spring({hz:hz/tempo,damp}),seen={}
   const arms=['L','R'].filter(side=>mech.works['shoulder.'+side]&&mech.works['elbow.'+side]).map((side,i)=>({side,s:i?-1:1,joints:['shoulder.'+side,'elbow.'+side],limp:Object.entries(mech.handling?.limp?.[side]??LIMP(side)),
     aims:!!mech.joints['shoulder.'+side].aim,firm:!!mech.handling?.brace?.firm?.includes('shoulder.'+side),heave:spring(.95,.6),shake:spring(2.5,.16),shot:0,stuck:false}))
-  const works=Object.values(mech.works),mounts=works.filter(w=>w.kind==='motor').map(w=>({id:w.id,joint:w.turns,shake:spring(2.8,.16),stuck:false}))
+  const works=Object.values(mech.works),mounts=works.filter(w=>w.kind==='motor').map(w=>({id:w.id,joint:w.turns,side:Math.sign(mech.joints[w.turns].at[0]),shake:spring(2.8,.16),stuck:false}))
   // The joint that a barrel hangs from, and the ways to its left and up. A mount on a limb has no barrel of its own.
   const barrels=works.filter(w=>w.kind==='barrel').flatMap(w=>{
     const {joint,dir}=mech.mounts[w.mounts[0]],line=new Vector3(...dir),left=new Vector3().crossVectors(UP,line).normalize()
@@ -72,7 +72,7 @@ export const slack=drive=>{
           rig.kick(elbow,far*rig.noise(31+i*7,HZ/tempo),far*.8*rig.noise(33+i*7,HZ*.83/tempo),0)
         }
       })
-      for(const {id,joint,shake} of mounts)if(seen[id]>.001)rig.kick(joint,NOD*seen[id]*s.aiming+shake.at)
+      for(const {id,joint,side,shake} of mounts)if(seen[id]>.001)rig.kick(joint,NOD*seen[id]*s.aiming+shake.at,0,-side*CANT*seen[id])
       for(const {joint,left,up,now:[x,y]} of barrels)if(abs(x)+abs(y)>1e-4){
         axis.copy(up).multiplyScalar(x*BENT).addScaledVector(left,-y*BENT)
         // A gun that turns on its own mount takes its left and its right along.
