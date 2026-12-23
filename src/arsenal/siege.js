@@ -16,7 +16,7 @@ const n=(f,k=40)=>f.lite?(far(f)?12:20):k
 
 export default smith(numbers,{
   finishes:{warhead:[0x6f2a1d,.12,.52],body:[0x8b8778,.1,.55]},
-  muzzle:[X,0,MUZZLE+.05],tail:[X,0,TAIL],
+  muzzle:[X,0,MUZZLE+.4],tail:[X,0,TAIL],
   // `used` takes over from `raise` once the rocket is gone, so an empty tube stays open.
   joints:{
     lid:{at:LID,turn:{x:{raise:-2.3,used:-2.3}}},
