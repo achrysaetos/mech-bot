@@ -7,7 +7,7 @@ The game has to show 60 pictures a second in a duel on a MacBook Air with an App
 | [watch.js](watch.js) | What the page talks to. Picks the level of quality behind the loading screen, sets the picture size, and writes down how each fight ran |
 | [quality.js](quality.js) | The values of `pipeline.quality` for low, medium and high, and where fewer pixels come from |
 | [pacer.js](pacer.js) | Draws fewer pixels while the card is too slow, and more again when it has time |
-| [warm.js](warm.js) | Draws everything once behind the loading screen, so that a fight compiles and uploads nothing |
+| [warm.js](warm.js) | Starts all shaders at once while the mechs are built, then draws everything once behind the loading screen, so that a fight compiles and uploads nothing |
 | [log.js](log.js) | How evenly the pictures of a fight came, and what happened before each late one |
 | [bench.js](bench.js), [meter.js](meter.js) | The speed test, only with `?verify` |
 
