@@ -30,6 +30,7 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it |
 | `smoke` | true while the key is held. One canister goes for each new press |
 | `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
+| `swap` | true to change the right-arm gun at a rack. See below |
 
 The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
 
@@ -62,6 +63,9 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `windup` | 0 | Seconds between the trigger and the shot of a gun, so that an enemy can see it coming. A stun cancels it |
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
+| `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
+| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
+| `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |
@@ -78,7 +82,7 @@ Kestrel deals about 55 damage a second to another Kestrel at 40 m with every tri
 
 ## Recoil
 
-Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A stance raises the limit. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
+Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next one adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
 
 A mech declares its stance in `brace`, see [Building a mech](../mechs/README.md#the-stance).
 
@@ -124,9 +128,13 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 
 | Type | Fields |
 | --- | --- |
-| `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines |
+| `fire` | `who, weapon, mount, shot, at, dir`: `shot` is null for beams and mines. With `pellets`, `shots` has the id of each ball |
 | `charge` | `who, weapon, windup`: a gun with a `windup` started to aim. Until the shot, its `phase` is `windup` and its `clock` counts down |
-| `beam` | `who, weapon, from, to` |
+| `beam` | `who, weapon, from, to`, and `heat` for one with `cut`: 0 to 1, how deep it has got |
+| `swap` | `who, weapon, stage, left, at, rack`: `drop`, `reach`, `lock`, `wake`, `ready`, or `cut` when it failed |
+| `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
+| `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
+| `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck, normal, piece`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
@@ -152,6 +160,28 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `restage` | `solids`: the ids of the cover of the next round |
 
 Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
+
+## Guns that change hands
+
+A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun on its right arm. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+
+| Step | Seconds | What happens |
+| --- | --- | --- |
+| `drop` | .3 | The claws open and the old gun falls |
+| `reach` | .7, longer when the body has to turn | Feet planted. The rack's loader brings the new gun to the arm |
+| `lock` | .5 | Feet planted. The claws shut at the end of it |
+| `wake` | 1 | The mech walks, the new gun cannot fire yet |
+
+Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. A stun, a shove away from the rack or a lost arm ends the swap, and the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty.
+
+- `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
+- `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
+- `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
+- `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
+- `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
+- `battle.rearm(f)` gives a mech its own gun back, whole.
+
+A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
 
 ## State
 

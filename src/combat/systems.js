@@ -3,9 +3,13 @@
 import {cover} from './cover.js'
 import {recoil} from './recoil.js'
 import {support} from './support.js'
+import {racks} from './racks.js'
+import {hands} from './hands.js'
 
 export const systems=[
   cover,
   recoil,
-  support
+  support,
+  racks,
+  hands
 ]
