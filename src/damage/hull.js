@@ -394,9 +394,11 @@ export class Hull{
   }
   // It burns for a minute or two, from the worst holes: one great fire, and smaller ones far from it.
   burn(part,count,scale=1){
-    const own=this.plates.filter(p=>p.part===part),fires=[],room=p=>fires.length?min(3,...fires.map(f=>f.distanceTo(p.centre))):p.normal.y
+    const own=this.plates.filter(p=>p.part===part),fires=[],room=p=>fires.length?min(3,...fires.map(f=>f.distanceTo(p.centre))):0
+    // The great fire comes out where one can see it, in front or on top. On the sides the arms are in the way.
+    const open=p=>fires.length?p.stage:p.stage*.5+2*(p.normal.y+p.normal.z)-2*abs(p.normal.x)
     for(let i=0;i<count;i++){
-      const p=own.reduce((best,p)=>!best||p.stage+room(p)>best.stage+room(best)?p:best,null)
+      const p=own.reduce((best,p)=>!best||open(p)+room(p)>open(best)+room(best)?p:best,null)
       const {at,piece:on}=this.behind(part,p?p.centre:this.view.centres[part],Infinity)??{at:this.view.centres[part]}
       fires.push(at)
       this.leak(part,at,p?p.normal:V(0,1,0),'fire',i?.9:1.9*scale,{on})
@@ -429,8 +431,12 @@ export class Hull{
     const bone=this.bone(part)
     if(bone<0)return
     const ids=this.ids(part),rim=this.skin.sever(ids,{at,axis,bone,ragged:.22,raw:w=>this.steel(w)}),r=clamp(sqrt(rim.reduce((s,p)=>s+p.distanceToSquared(at),0)/(rim.length||1)),.2,.7)
-    const stump={bone,part,graft:null}
+    const stump={bone,part,graft:null},stays=p=>p.clone().sub(at).dot(axis)>0
     this.stumps.push(stump)
+    // What hung or burned above the cut stays on the stump. The rest goes with the limb.
+    for(const rope of this.ropes)if(rope.part===part&&!rope.lost&&stays(rope.root))Object.assign(rope,{stump:bone,on:undefined})
+    for(const leak of this.leaks)if(leak.part===part&&!leak.rides&&stays(leak.at))Object.assign(leak,{rides:bone,on:undefined})
+    const old=new Set(this.ropes)
     this.log.push({sever:part,keep})
     const down=axis.clone().negate(),index=this.index[part]
     this.scars.add({part:index,at:at.toArray(),r:r*2,wide:r*2.6,soot:.8,strip:.6,mark:false})
@@ -443,7 +449,7 @@ export class Hull{
         :this.skin.graft(id,end,tube(soup(),points,between(.035,.07),{sides:6,tip:.8}),this.tint([.09,.085,.08],.9,.42),stump.graft)
     }
     for(let i=0;i<3;i++)this.rope(part,id,at.clone().add(V(between(-.5,.5)*r,.05,between(-.5,.5)*r)),down.clone().add(V(between(-.6,.6),0,between(-.6,.6))).normalize(),between(.8,1.7))
-    for(const rope of this.ropes)if(rope.part===part&&!rope.lost)rope.stump=bone
+    for(const rope of this.ropes)if(!old.has(rope))rope.stump=bone
     for(const [kind,level] of [['fire',.6],['spark',1]]){this.leak(part,at,down,kind,level);this.leaks.at(-1).rides=bone}
     return bone
   }

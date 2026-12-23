@@ -285,13 +285,19 @@ export class Body{
     this.hull.strip(zone.name,.75)
     this.hull.dim(zone.parts.map(p=>p.name),1)
   }
-  // A lost zone breaks off, and the zones `along` with it. An arm tears through between shoulder and elbow and leaves a stump, and
-  // its shoulder armour goes its own way.
-  shed(zone,{by=null,power=1,dir=null,along=[]}={}){
-    const {view,fighter,scale,hull}=this,{drive}=fighter,parts=[zone,...along].flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
+  // Other zones that sit on an arm: a shield or a gun, also one that is put away.
+  carried(arm){
+    if(!arm.parts.some(p=>p.name.startsWith('upperarm')))return []
+    const {mech}=this.fighter,own=new Set(arm.parts.map(p=>mech.parts[p.name].joint)),hangs=j=>!!j&&(own.has(j)||hangs(mech.joints[j].parent))
+    return Object.values(this.zones).filter(z=>!z.gone&&z!==arm&&z!==this.core&&z.parts.some(p=>hangs(mech.parts[p.name].joint)))
+  }
+  // A lost zone breaks off. An arm takes along what it carries, tears through between shoulder and elbow and
+  // leaves a stump, and its shoulder armour goes its own way.
+  shed(zone,{by=null,power=1,dir=null}={}){
+    const {view,fighter,scale,hull}=this,{drive}=fighter,off=[zone,...this.carried(zone)],parts=off.flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
     if(!parts.length)return
     this.pose();view.mark({char:.3,flash:0},names);hull.dim(names,1)
-    for(const z of [zone,...along])z.gone=true
+    for(const z of off)z.gone=true
     for(const name of names)this.glow.delete(name)
     hull.settle(names)
     const arm=names.find(n=>n.startsWith('upperarm')),pad=arm?parts.filter(p=>p.name.startsWith('pauldron')):[]
@@ -402,11 +408,7 @@ export class Body{
     fx.burst('boom',at,{size:1.4+mech.height*.32*power})
     // One arm goes first, because cutting it cannot wait, but not the one that holds a gun the winner may take.
     const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
-    if(arms.length>1||arms.length&&random()<.5){
-      // A shield or a gun on that arm goes with it, also one that is put away.
-      const arm=arms[Math.floor(random()*arms.length)],own=new Set(arm.parts.map(p=>mech.parts[p.name].joint)),hangs=j=>!!j&&(own.has(j)||hangs(mech.joints[j].parent))
-      this.shed(arm,{dir,power:1.25*power,along:Object.values(this.zones).filter(z=>!z.gone&&z!==arm&&z!==core&&z.parts.some(p=>hangs(mech.parts[p.name].joint)))})
-    }
+    if(arms.length>1||arms.length&&random()<.5)this.shed(arms[Math.floor(random()*arms.length)],{dir,power:1.25*power})
     hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
     for(const z of zones)if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})
     for(const z of zones)if(!z.gone){z.char=max(z.char,z===core?.72:.46);view.mark({char:z.char},z.parts.map(p=>p.name))}

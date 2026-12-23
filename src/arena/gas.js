@@ -218,7 +218,10 @@ export class Gas{
   // look, where, speed, then: size m, life s, drag 1/s, rise m/s², color, opacity, burn (1 as simulated), glare (more light in the
   // first moment), delay s, turn, spin, way (for a jet), swell (how much it grows on top), wind 0 to 1.
   add(look,x,y,z,vx,vy,vz,{size=1,life=1,drag=1,rise=0,color=[.07,.066,.062],opacity=1,burn=1,glare=0,delay=0,turn=between(-.5,.5),spin=0,way=null,start=0,swell=0,wind=.5}={}){
-    const {rows}=this,i=rows.next(),d=rows.data,vary=between(.9,1.1)
+    const {rows}=this,d=rows.data,vary=between(.9,1.1),full=rows.count===rows.most
+    let i=rows.next()
+    // With no row left, a new cloud takes the place of an old one, but never of one that is held.
+    while(full&&d[i+24])i=rows.next()
     d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=vx;d[i+4]=vy;d[i+5]=vz;d[i+6]=start*life-delay;d[i+7]=life;d[i+8]=size;d[i+9]=drag;d[i+10]=rise
     d[i+11]=color[0]*vary;d[i+12]=color[1]*vary;d[i+13]=color[2]*vary;d[i+14]=opacity;d[i+15]=burn;d[i+16]=glare
     d[i+17]=turn;d[i+18]=spin;d[i+19]=(random()<.5?-1:1)*between(.05,1)
