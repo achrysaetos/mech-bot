@@ -88,8 +88,13 @@ export class Battle{
     if(high>0&&drive.altitude===0)this.emit('land',{who,at:round(f.middle)})
   }
   cool(f,dt){
-    f.heat=Math.max(0,f.heat-f.mech.cooling*dt)
+    f.heat=Math.max(0,f.heat-this.ask('cooling',f.mech.cooling,f)*dt)
     if(f.overheated&&f.heat<=COOLED){f.overheated=false;this.emit('cooled',{who:f.id})}
+  }
+  // Everything that heats a mech goes through here.
+  warm(f,amount){
+    f.heat+=amount
+    if(f.heat>=HOT&&!f.overheated){f.overheated=true;this.emit('overheat',{who:f.id})}
   }
 
   // Weapon phases: ready -> (windup ->) firing (a burst) -> ready, or windup -> active -> recover ->
@@ -110,8 +115,7 @@ export class Battle{
     }
     const swings=spec.kind==='melee'||spec.kind==='slam'
     if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)&&this.ask('ready',true,f,w)){
-      f.heat+=spec.heat
-      if(f.heat>=HOT){f.overheated=true;this.emit('overheat',{who:f.id})}
+      this.warm(f,spec.heat)
       if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last={};this.emit('swing',{who:f.id,weapon:id})}
       else if(spec.windup){w.phase='windup';w.clock=spec.windup;this.emit('charge',{who:f.id,weapon:id,windup:spec.windup})}
       else{w.phase='firing';w.left=spec.burst}
@@ -157,6 +161,7 @@ export class Battle{
     const off=m=>{const {at,dir}=f.drive.muzzle(m);return dir.angleTo(vector(...aim).sub(at))}
     return mounts.map(m=>[off(m),m]).sort((a,b)=>a[0]-b[0])[0][1]
   }
+  // The way a shot from `at` would leave now, before any scatter.
   line(f,spec,at,dir){
     const {aim}=f.input
     if(!aim)return dir

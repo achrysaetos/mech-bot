@@ -56,12 +56,10 @@ export function hud({mechs,stills,actions}){
   const top=el('div.ar-top',{},corners[0].node,el('div.ar-clock',{},hoop,el('div',{},time,count)),corners[1].node)
   const table=el('div.ar-table',{role:'group',ariaLabel:'Fighters. Select one to follow it.'}),feed=el('div.ar-feed',{role:'log',ariaLabel:'Fight log'})
   const tags=el('div.ar-tags',{'aria-hidden':'true'}),stage=el('div.ar-stage',{role:'status'}),panel=el('div.ar-detail',{hidden:true})
-  const mark=bar(),lockName=el('strong'),lockFar=el('span'),sight=el('div.ar-sight',{},lockName,lockFar,mark.node),arrow=el('i.ar-arrow'),edges=[0,1,2,3].map(()=>el('i.ar-edge'))
-  const lock=el('div.ar-lock',{hidden:true,'aria-hidden':'true'},...edges,arrow,sight)
   const rest=el('div.ar-paused',{},el('b.ar-heading',{},'Paused'),el('button.ar-go',{type:'button',onclick:()=>toggle()},icon('play'),el('span',{},'Continue')))
   const setup=chooser({mechs,stills,start:begin,closed})
   const record=results({stills,again:()=>begin({entries:match.entries.map(({mech,...e})=>e)}),anew:()=>{record.node.close();compose()},closed})
-  const root=el('div',{id:'arenaHud'},el('div.ar-shade'),tags,lock,logo,top,reopen,rack,table,feed,panel,stage,rest,
+  const root=el('div',{id:'arenaHud'},el('div.ar-shade'),tags,logo,top,reopen,rack,table,feed,panel,stage,rest,
     button('.ar-restore','restore','Show the interface (H)',()=>veil(false)),setup.node,record.node)
   document.head.append(el('style',{},css));document.body.append(root)
   // A mouse click must not leave the focus on a button, or the jump key would press it again.
@@ -139,7 +137,7 @@ export function hud({mechs,stills,actions}){
     order=[...seats];ranks=match.standings
     if(mode==='duel')corners.forEach((c,i)=>c.name.replaceChildren(el('b.ar-mark',{},fighters[i].mech.mark),el('strong',{},brief[i]),...i===match.player?[el('em.ar-you',{},'You')]:[]))
     feed.replaceChildren();hush()
-    watch=null;detail=null;panel.hidden=true;lock.hidden=true
+    watch=null;detail=null;panel.hidden=true
     sorted=0;falls=-1;ended=0;digit=0;filed=false;stale=true;last=null
     if(record.node.open)record.node.close()
     // Rows take their places before the first drawing, so that only later changes slide.
@@ -303,10 +301,10 @@ export function hud({mechs,stills,actions}){
     const b=taken[n]??={}
     b.x0=x0;b.y0=y0;b.x1=x1;b.y1=y1
   }
-  function label(camera,target,now){
+  function label(camera,now){
     const eyeScale=camera.projectionMatrix.elements[5]*height/2,gone=now-labelled,soon=1-exp(-gone/70),slowly=1-exp(-gone/250)
     labelled=now
-    let used=target===null?0:aim(camera,target)
+    let used=0
     for(const s of seats){
       const {pos,altitude}=s.f.drive,top=s.f.alive?crown(s.f)-altitude:0
       // Slowly, or the tag would nod with every gun that moves.
@@ -317,7 +315,7 @@ export function hud({mechs,stills,actions}){
       const size=eyeScale/w
       s.scale=clamp(.62+size*.042,.7,1);s.far=clamp(.45+size*.12,.5,1)
       s.px=clamp(x,s.wide*s.scale/2+6,width-s.wide*s.scale/2-6);s.py=max(y-4,y>-height*.5?ceiling-10:y)
-      s.want=s.f.alive&&w>1&&s.f.id!==target&&s.f.id!==match.player&&x>-20&&x<width+20&&s.py>0&&y<height
+      s.want=s.f.alive&&w>1&&match.player<0&&x>-20&&x<width+20&&s.py>0&&y<height
     }
     order.sort((a,b)=>a.depth-b.depth)
     for(const s of order){
@@ -338,39 +336,9 @@ export function hud({mechs,stills,actions}){
       flag(s.tag,'hot',s.f.overheated);flag(s.tag,'dazed',s.f.stun>0);flag(s.tag,'watched',s.f.id===watch)
     }
   }
-  // Corner brackets around the target, or an arrow at the edge of the screen when it is out of view.
-  function aim(camera,id){
-    const f=match.battle.fighters[id],{pos,altitude}=f.drive,r=f.mech.chassis.radius*1.1,from=match.battle.fighters[match.player]?.drive.pos??camera.position
-    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,behind=false
-    for(let i=0;i<8;i++){
-      const {x,y,w}=project(pos.x+(i&1?r:-r),altitude+(i&2?f.mech.height:0),pos.z+(i&4?r:-r))
-      behind||=w<1
-      x0=min(x0,x);x1=max(x1,x);y0=min(y0,y);y1=max(y1,y)
-    }
-    const away=behind||x1<30||x0>width-30||y1<30||y0>height-30
-    let x=(x0+x1)/2,y=y0-12
-    flag(lock,'away',away)
-    if(away){
-      const e=camera.matrixWorldInverse.elements,mid=altitude+f.mech.height/2
-      const side=e[0]*pos.x+e[4]*mid+e[8]*pos.z+e[12],up=e[1]*pos.x+e[5]*mid+e[9]*pos.z+e[13],n=hypot(side,up)||1
-      x=clamp(width/2+side/n*width*.4,66,width-66);y=height/2-up/n*height*.28
-      arrow.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${Math.atan2(-up,side).toFixed(2)}rad)`
-      y+=46
-    }else{
-      const spots=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]
-      edges.forEach((e,i)=>e.style.transform=`translate(${spots[i][0].toFixed(1)}px,${spots[i][1].toFixed(1)}px) rotate(${i*90}deg)`)
-      x=clamp(x,66,width-66);y=max(y,ceiling)
-    }
-    sight.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
-    put(lockName,brief[id]);put(lockFar,round(hypot(pos.x-from.x,pos.z-from.z))+' m');mark.set(f.health,tint(f))
-    occupy(0,x-70,y-40,x+70,y)
-    return 1
-  }
-
-  function update(next,{camera,watch:id,target,paused:still}){
-    last=[next,{camera,watch:id,target,paused:still}]
-    const now=performance.now(),{fighters}=next.battle
-    const aimed=target!==null&&next.phase!=='over'&&fighters[target].alive&&fighters[next.player]?.alive?target:null
+  function update(next,{camera,watch:id,paused:still}){
+    last=[next,{camera,watch:id,paused:still}]
+    const now=performance.now()
     if(paused!==still)mood(still)
     if(id!==watch){
       seats[watch]?.row.setAttribute('aria-pressed','false');seats[id]?.row.setAttribute('aria-pressed','true')
@@ -388,13 +356,12 @@ export function hud({mechs,stills,actions}){
     else standings(now)
     if(detail)examine()
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-    if(lock.hidden!==(aimed===null))lock.hidden=aimed===null
-    label(camera,aimed,now)
+    label(camera,now)
     if(!still)speak(now)
   }
   function show(on){
     shown=on;clean=false;flag(root,'clean',false);flag(root,'on',on);mood(false);stale=true
     if(!on){resume=false;setup.node.close();record.node.close()}
   }
-  return {show,reset,event,update}
+  return {show,reset,event,update,get clean(){return clean}}
 }
