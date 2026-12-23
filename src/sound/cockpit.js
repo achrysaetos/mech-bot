@@ -23,6 +23,8 @@ export const COCKPIT={
   core:{db:-15,takes:1,make:()=>warble(392,311,.88,1)},
   // A part has gone.
   lost:{db:-15,takes:1,make:()=>notes([[0,494,.22],[.3,392,.34]],[1,.7,.6,.4,.3,.2])},
+  // A piece of its machinery is failing. Shorter and flatter than the alarm for one that has gone.
+  fault:{db:-17,takes:1,make:()=>notes([[0,370,.14],[.2,370,.24]],[1,.7,.6,.4,.3,.2])},
   // The big gun is ready again.
   ready:{db:-21,takes:2,make:rnd=>stack([[fade(hit(rnd,'gun-bolt',1.05),.04),0,.9],[note(1760,.05),.05,.12]])},
   outside:{db:-15,takes:1,make:()=>notes([[0,294,.2],[.26,294,.2]])},
