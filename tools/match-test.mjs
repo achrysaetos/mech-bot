@@ -22,7 +22,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
 {
   // Damage stays, and one job each: the healthier mech chooses first.
   const m=until(hands(),'fight'),[a,b]=m.battle.fighters
-  hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',200)
+  hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',200);m.step()
   assert.ok(a.weapons.pike.disabled&&a.wounds.speed<1&&!a.wounds.jump)
   a.drive.pos.set(10,0,0)
   const core=a.zones.core.hp
@@ -89,8 +89,36 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.ok(m.tally[1].unarmed>4)
   until(m,'fight')
   assert.equal(m.tally[1].unarmed,0);assert.ok(!b.weapons.pike.disabled,'an empty mech gets a gun back first')
-  hurt(m,1,'armR',1e4);hurt(m,1,'core',1e5)
+  hurt(m,1,'armR',1e4);m.step();hurt(m,1,'core',1e5)
   until(m,'over');assert.equal(m.prize,null)
+}
+{
+  // Guns from the crane stay in the hand through a break, but no crew welds one, and the racks go away.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,{battle}=m,rack=battle.rack({at:[-6,2],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(0,0,0);a.drive.yaw=0;b.drive.pos.set(0,0,80)
+  m.pilots[0]={step:()=>({swap:true}),kit:[1]}
+  for(let i=0;i<120*4;i++)m.step()
+  m.pilots[0]=null
+  assert.equal(a.hand.gun.id,'cutter');assert.equal(rack.gun.id,'pike')
+  hurt(m,0,'cutter',a.zones.cutter.max*.8)
+  until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch'),[])
+  until(m,'fight');assert.equal(a.hand.gun.id,'cutter');assert.deepEqual(battle.racks,[])
+  hurt(m,0,'cutter',1e4);m.step();assert.equal(a.hand.gun,null)
+  until(m,'break');m.step();m.step()
+  assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),['patch:pike'])
+  assert.ok(m.choose(0,'patch:pike')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:pike')));until(m,'fight')
+  assert.equal(a.hand.gun.id,'pike');assert.ok(!a.weapons.pike.disabled);assert.equal(a.zones.pike.hp,a.zones.pike.max*BREAK.share)
+}
+{
+  // The crew keeps the gun that a mech has swapped for another one, so the winner can still take it.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,{battle}=m
+  battle.racks.push(battle.rack({at:[-6,2],gun:'cutter'}));a.drive.pos.set(0,0,0);a.drive.yaw=0;b.drive.pos.set(0,0,80)
+  b.weapons.pike.disabled=true;b.hand.gun=null
+  m.pilots[0]={step:()=>({swap:true}),kit:[1]}
+  for(let i=0;i<120*4;i++)m.step()
+  m.pilots[0]=null
+  until(m,'break');until(m,'fight');hurt(m,0,'core',1e5);until(m,'over')
+  assert.equal(m.prize?.weapon,'pike')
 }
 {
   // Support systems keep what they had left. Full ones need no crew, and the one left behind can be fitted.

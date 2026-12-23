@@ -208,14 +208,14 @@ const tests={
   'a mended zone works again and stops shots again'(){
     const b=new Battle({fighters:[{mech:kestrel,at:[0,-20]},{mech:kestrel,at:[0,20],yaw:Math.PI}]}),[f,e]=b.fighters
     const zones=()=>new Set(f.volumes.map(v=>v.zone)),strike=zone=>b.damage(e,f,zone,1e4,'pike',f.centre,new Vector3(0,0,-1))
-    strike('armR');strike('legL');strike('legR')
-    assert.ok(!zones().has('armR')&&f.weapons.pike.disabled&&!f.wounds.jump)
+    strike('guns');strike('legL');strike('legR')
+    assert.ok(!zones().has('guns')&&f.weapons.guns.disabled&&!f.wounds.jump)
     const {speed}=f.wounds
     f.mend('legL',.6)
     assert.ok(f.wounds.speed>speed&&f.wounds.speed<1&&!f.wounds.jump,'the other leg is still lost')
-    f.mend('legR',.6);f.mend('armR',.6)
+    f.mend('legR',.6);f.mend('guns',.6)
     assert.deepEqual(f.wounds,{speed:1,turn:1,jump:true})
-    assert.ok(zones().has('armR')&&!f.weapons.pike.disabled);assert.equal(f.zones.armR.hp,f.zones.armR.max*.6)
+    assert.ok(zones().has('guns')&&!f.weapons.guns.disabled);assert.equal(f.zones.guns.hp,f.zones.guns.max*.6)
     f.mend('armL',.6);assert.equal(f.zones.armL.hp,f.zones.armL.max,'armour that is there stays')
   },
   'a gun over the limit throws its mech back, and a stance holds it'(){
@@ -226,6 +226,12 @@ const tests={
     const held=fight(block({weapons:{w:gun},brace:dig}),target,{input:(b,i)=>({brace:true,primary:i>100})}),[kept]=held.of('recoil')
     assert.equal(kept.thrown,0);assert.ok(kept.share<1);assert.ok(held.battle.fighters[0].drive.pos.length()<.05)
     assert.deepEqual(held.of('brace').map(e=>e.phase),['in','set']);assert.equal(held.battle.fighters[0].braceState.phase,'set')
+  },
+  'two heavy shots at once count together, and light ones never add up'(){
+    const twin=gap=>fight(block({weapons:{w:{...shell,impulse:22,cooldown:9,burst:2,gap,damage:1}}}),target,{ticks:900}).of('recoil').map(e=>e.thrown>0)
+    assert.deepEqual(twin(.3),[false,true]);assert.deepEqual(twin(3),[false,false])
+    const {of}=fight(block({weapons:{w:{...shell,impulse:3,cooldown:.1,damage:1}}}),target,{ticks:900})
+    assert.ok(of('recoil').length>60&&of('recoil').every(e=>e.share<.1))
   },
   'a gun can put its mech into the stance before it fires'(){
     const mech=block({weapons:{w:{...shell,impulse:60,brace:.5,windup:.2,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})

@@ -17,7 +17,10 @@ export const WEAPONS={
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
   'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down',
-  'brace','bite','kickX','kickZ','tread','carve','drift','vent','heat','guard.yaw','guard.pitch','guard.recoil']
+  'brace','bite','kickX','kickZ','tread','carve','drift','vent','heat','guard.yaw','guard.pitch','guard.recoil',
+  'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
+// What a weapon tells the joints, each followed by a dot and its id.
+export const LEVELS=['recoil','strike','raise','spun','burn','spent','open','case','load']
 const AXES=['x','y','z']
 
 // Left and right copies of a table. s is +1 on the left (+X) and -1 on the right.
@@ -62,7 +65,7 @@ export function defineMech(spec){
     if(returns)need(['shell','missile'].includes(w.kind)&&burst===1,'weapon '+id+' comes back, so it must be a shell or a missile with a burst of 1')
   }
   const signals=spec.signals||{}
-  const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>['recoil.'+id,'strike.'+id,'raise.'+id,'spun.'+id])])
+  const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>LEVELS.map(level=>level+'.'+id))])
   const levels=(row,what)=>Object.entries(row||{}).map(([signal,gain])=>{
     need(allowed.has(signal),what+' uses unknown signal '+signal)
     need(Number.isFinite(gain),what+' gain for '+signal+' is not a number')
@@ -206,5 +209,6 @@ export function defineMech(spec){
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,zones,hit,brace,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null})
+    mounts,weapons,jets,zones,hit,brace,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
+    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,weather:spec.weather||{}})
 }

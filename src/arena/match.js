@@ -15,6 +15,7 @@ import {Autopilot} from './autopilot.js'
 import {Crew, BREAK} from './crew.js'
 import {Ledger} from './ledger.js'
 import {prizeOf} from './prize.js'
+import {outfit, supply} from './supply.js'
 
 export const RULES={
   countdown:3,
@@ -34,7 +35,7 @@ const CREDIT=12          // seconds that the last attacker is remembered, longer
 const stand=({forward,side,steer,jump,boost,aim,target})=>({forward,side,steer,jump,boost,aim,target})
 
 export class Match{
-  // entries: [{mech, team?, name?, pilot?}]. pilot is 'player' or Autopilot options such as {skill:.7}.
+  // entries: [{mech, team?, name?, pilot?, call?}]. `call` is the gun that this pilot asks the crane for. pilot is 'player' or Autopilot options such as {skill:.7}.
   constructor({entries,ground=grounds[0],seed=1,rules={}}){
     const teams=entries.map((e,i)=>e.team??i),mode=modeOf(teams)
     this.rules={...RULES,...rules};this.mode=mode;this.ground=ground;this.seed=seed;this.entries=entries
@@ -48,9 +49,11 @@ export class Match{
     order.forEach((who,k)=>place[who]=places[k])
     this.corners=place
     this.lengths=this.rules.rounds[mode]??[this.rules.limit[mode]]
+    const mechs=outfit(entries)
     this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids},toughness:this.rules.toughness[mode],
-      fighters:entries.map((e,i)=>({mech:e.mech,name:e.name,support:e.support,team:teams[i],...place[i]}))})
+      fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
+    this.supply=supply(this)
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined
     this.round=1;this.fought=0;this.crew=null;this.prize=null;this.ledger=new Ledger(this.battle)
     this.tally=this.battle.fighters.map(()=>({dealt:0,downs:0,fired:0,landed:0,downAt:null,place:null,last:null,unarmed:0}))
@@ -74,6 +77,7 @@ export class Match{
       const input=p?battle.fighters[i].alive?p.step():{}:player
       return late?stand(input):input
     })
+    if(live)this.supply.step()
     this.events=battle.step(inputs)
     if(live){
       this.fought+=dt;this.ledger.watch(dt)
@@ -90,7 +94,7 @@ export class Match{
     if(battle.ended&&(live||late)){
       this.winner=this.events.find(e=>e.type==='end')?.team??null
       this.standings.forEach((id,i)=>this.tally[id].place=i+1)
-      if(this.mode==='duel'&&this.winner!==null)this.prize=prizeOf(battle.fighters.find(f=>f.team!==this.winner))
+      if(this.mode==='duel'&&this.winner!==null)this.prize=prizeOf(battle,battle.fighters.find(f=>f.team!==this.winner))
       this.hold('over')
     }else if(this.phase==='over')this.clock+=dt
     else this.tick(dt)
@@ -118,6 +122,13 @@ export class Match{
     this.round++
     const {battle,ground}=this,stage=ground.stages?.[this.round-1]
     battle.clear();battle.clouds.length=0
+    for(const f of battle.fighters)if(f.hand){
+      const {home,gun}=f.hand
+      if(gun?.id!==home&&battle.racks.some(r=>r.gun?.id===home||r.spare?.id===home))f.hand.kept=true
+      // The horn caught it between two guns.
+      if(f.swap&&!gun)battle.rearm(f)
+    }
+    for(const rack of battle.racks)battle.lift(rack)
     if(stage)battle.restage(stage.solids)
     for(const f of battle.fighters){
       f.station(this.corners[f.id]);this.tally[f.id].unarmed=0

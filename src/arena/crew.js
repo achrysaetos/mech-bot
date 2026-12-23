@@ -17,23 +17,29 @@ export const BREAK={
   broken:.35,          // a part below this share of its armour can be patched too, before it is lost
   last:3               // the countdown at the end
 }
-// Bricks and support boxes are replaced by re-arming or refitting, not by welding.
-const gear=(f,zone)=>/^brick\d+$/.test(zone)||!!f.support.some(s=>s.id===zone)
+// What the crew cannot weld: the core, support boxes and bricks, and any gun but the mech's own.
+const sealed=(f,{name,vital})=>vital||/^brick\d+$/.test(name)||f.support.some(s=>s.id===name)||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
+// Its own gun can be hung back on a whole arm that is empty or still holds it.
+const hangs=(f,zone)=>zone===f.hand.home&&!f.zones[f.mech.hand.zone].lost&&(!f.hand.gun||f.hand.gun.id===zone)
+// The guns that work again when this zone does. An empty right arm gets its own gun back.
+export const gunsOf=(f,zone)=>f.hand&&zone===f.mech.hand.zone&&!f.hand.gun?[f.hand.home]:f.mech.zones[zone].weapons
+// Off the mech altogether: shot away, or a gun of its own that it does not hold any more.
+export const gone=(f,zone)=>f.zones[zone].lost||zone===f.hand?.home&&!f.hand.gun
 const fire=w=>punch(w)*w.burst/cycle(w)
 
 // Every job that would change something on this mech:
 //   {id, kind:'patch', zone}   {id, kind:'rearm'}   {id, kind:'refit', drop, take}
 export function jobsFor(f){
-  const parts=Object.values(f.zones).filter(z=>!z.vital&&!gear(f,z.name)&&(z.lost||z.hp<z.max*BREAK.broken))
-  const jobs=parts.sort((a,b)=>b.lost-a.lost||worth(f,b.name)-worth(f,a.name)).map(z=>({id:'patch:'+z.name,kind:'patch',zone:z.name}))
+  const parts=Object.values(f.zones).filter(z=>!sealed(f,z)&&(gone(f,z.name)||z.hp<z.max*BREAK.broken))
+  const jobs=parts.sort((a,b)=>gone(f,b.name)-gone(f,a.name)||worth(f,b.name)-worth(f,a.name)).map(z=>({id:'patch:'+z.name,kind:'patch',zone:z.name}))
   if(f.support.some(s=>s.left<s.full&&!s.lost))jobs.push({id:'rearm',kind:'rearm'})
   if(f.spare)for(const s of f.support)jobs.push({id:'refit:'+s.id,kind:'refit',drop:s.id,take:f.spare})
   return jobs
 }
 // How much a mech misses a part, from 0 to 1: its share of the guns, or what a leg does for it.
 function worth(f,zone){
-  const {weapons,lost}=f.mech.zones[zone],all=Object.values(f.mech.weapons).reduce((sum,w)=>sum+fire(w),0)||1
-  const guns=weapons.reduce((sum,id)=>sum+fire(f.mech.weapons[id]),0)/all
+  const {lost}=f.mech.zones[zone],all=Object.values(f.weapons).reduce((sum,w)=>w.held===false&&w.id!==f.hand.home?sum:sum+fire(w.spec),0)||1
+  const guns=gunsOf(f,zone).reduce((sum,id)=>sum+fire(f.mech.weapons[id]),0)/all
   return Math.min(1,.12+guns*1.3+(lost.speed?.4:0))
 }
 // What each system is good against, as a share of the damage that a round brought.
@@ -47,7 +53,7 @@ const ANSWERS={
 export function advise(f,jobs,seen){
   const total=Object.values(seen.taken).reduce((a,b)=>a+b,0)||1,against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(ANSWERS[id](seen.rival.weapons[w].spec)?n:0),0)/total
   const rate={
-    patch:({zone})=>worth(f,zone)*(f.zones[zone].lost?1:.45),
+    patch:({zone})=>worth(f,zone)*(gone(f,zone)?1:.45),
     rearm:()=>f.support.reduce((sum,s)=>sum+(1-s.left/s.full)*(.2+.4*against(s.id)),0),
     refit:({drop,take})=>{const old=f.support.find(s=>s.id===drop);return .2+.7*against(take)-(.2+.7*against(drop))*(old.lost?0:.3+.7*old.left/old.full)}
   }
@@ -82,9 +88,10 @@ export class Crew{
   // When a crew that is waiting for its pilot starts by itself.
   deadline(c){return c.turn?BREAK.second:BREAK.first}
   enter(c,phase){c.phase=phase;c.since=this.time}
-  tell(c,stage){
+  // `gun` is the id of its own gun, if that came back with the part.
+  tell(c,stage,extra){
     const {kind,id,...job}=c.job
-    this.match.battle.emit('crew',{who:c.who,stage,job:kind,...job,at:this.match.battle.fighters[c.who].drive.pos.toArray()})
+    this.match.battle.emit('crew',{who:c.who,stage,job:kind,...job,...extra,at:this.match.battle.fighters[c.who].drive.pos.toArray()})
   }
   // Without a job the mech goes on as it is.
   start(c,job){
@@ -93,12 +100,16 @@ export class Crew{
   }
   finish(c){
     const {battle}=this.match,f=battle.fighters[c.who],{kind,zone,drop,take}=c.job
+    let gun=null
     if(kind==='patch'){
-      f.mend(zone,BREAK.share)
-      // The gun on that arm may lie in a rack by now. The crew has another one like it.
-      if(/^arm/.test(zone)||f.mech.zones[zone].weapons.includes(f.hand?.home))battle.rearm?.(f)
+      const home=f.hand?.home
+      if(f.hand&&(zone===home||zone===f.mech.hand.zone)&&!f.hand.gun){
+        gun=home;battle.rearm(f);f.hand.kept=false
+        f.zones[home].hp*=BREAK.share
+      }
+      if(zone!==gun)f.mend(zone,BREAK.share)
     }else kind==='rearm'?f.rearm():f.refit(drop,take)
-    this.enter(c,'done');this.tell(c,'done')
+    this.enter(c,'done');this.tell(c,'done',gun&&{gun})
   }
   step(dt){
     this.time+=dt

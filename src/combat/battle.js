@@ -26,7 +26,7 @@ export class Battle{
   constructor({fighters,arena={},seed=1,toughness=1,systems=standard}){
     this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[]}
     this.solids=this.arena.solids.map(solid)
-    Object.assign(this,{seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
+    Object.assign(this,{toughness,seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness))
     this.systems=systems.map(make=>make(this))
   }
@@ -154,12 +154,13 @@ export class Battle{
   }
   line(f,spec,at,dir){
     const {aim}=f.input
-    if(aim){
-      const want=vector(...aim).sub(at)
-      if(spec.drop)loft(want,spec)
-      dir=steer(dir,want.normalize(),spec.gimbal)
-    }
-    const spread=this.ask('spread',spec.spread,f,spec)
+    if(!aim)return dir
+    const want=vector(...aim).sub(at)
+    if(spec.drop)loft(want,spec)
+    return steer(dir,want.normalize(),spec.gimbal)
+  }
+  scatter(f,spec,line){
+    const dir=line.clone(),spread=this.ask('spread',spec.spread,f,spec)
     if(spread){
       const side=vector(dir.z,0,-dir.x).normalize(),up=vector().crossVectors(dir,side)
       const a=this.random()*Math.PI*2,r=Math.sqrt(this.random())*Math.tan(spread)
@@ -169,9 +170,11 @@ export class Battle{
   }
   fire(f,w){
     const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.muzzle(mount)
-    const dir=this.line(f,spec,at,barrel),shot=['shell','missile'].includes(spec.kind)?++this.count:null
+    // A canister sends several balls down one barrel, each on its own line.
+    const {pellets}=spec,line=this.line(f,spec,at,barrel),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line)),dir=pellets?line:dirs[0]
+    const ids=['shell','missile'].includes(spec.kind)?dirs.map(()=>++this.count):[null],[shot]=ids
     f.drive.cues['recoil.'+weapon]=1
-    this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir)})
+    this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir),...pellets&&{pellets,shots:ids}})
     this.tell('fired',f,w,at,dir)
     if(spec.kind==='mine'){this.lay(f,spec,'mine',at,{radius:spec.trigger,left:spec.life,arm:spec.arm});return}
     // A barrel may already reach through a wall or an enemy. The shot then starts where it entered.
@@ -180,13 +183,21 @@ export class Battle{
     if(spec.kind==='beam'){
       const step=dir.clone().multiplyScalar(spec.range),hit=this.trace(at,step,spec.radius,f)
       const end=at.clone().addScaledVector(step,Math.min(1,hit.t))
-      this.emit('beam',{who,weapon,from:round(at),to:round(end)})
-      this.strike(f,spec,hit,end,dir)
+      const heat=spec.cut?this.dwell(w,hit):0
+      this.emit('beam',{who,weapon,from:round(at),to:round(end),...spec.cut&&{heat:Math.round(heat*100)/100}})
+      this.strike(f,heat?{...spec,damage:spec.damage*(1+(spec.cut-1)*heat)}:spec,hit,end,dir)
       return
     }
     if(spec.throws){f.away.add(spec.throws);f.touch()}
     const target=spec.kind==='missile'?this.lock(f,at,dir):null
-    this.shots.push({id:shot,who,weapon,spec,kind:spec.kind,mount,at,vel:dir.multiplyScalar(spec.speed),left:spec.range,target,back:false,spent:false})
+    dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,target,back:false,spent:false}))
+  }
+  // How deep a cutting beam has got, from 0 to 1. It starts again on another part, and never gets through a core.
+  dwell(w,{who,zone}){
+    const spot=who===null||this.fighters[who].zones[zone].vital?null:who+zone
+    w.depth=spot&&w.spot===spot&&w.left<w.spec.burst?Math.min(1,w.depth+1/(w.spec.burst-1)):0
+    w.spot=spot
+    return w.depth
   }
   // The enemy named in the input, or else the one closest to the line of fire.
   lock(f,at,dir){
@@ -293,6 +304,7 @@ export class Battle{
   strike(f,spec,hit,at,dir,source={}){if(hit.t<=1)this.blows.push([f,spec,hit,at,dir,source])}
   land(f,spec,hit,at,dir,source){
     if(source.shot||source.field||spec.splash||hit.who===null)this.emit('impact',{who:f.id,weapon:spec.id,...source,at:round(at),splash:spec.splash,struck:hit.who})
+    this.tell('landed',f,spec,hit,at,dir,source)
     if(hit.who!==null){
       const e=this.fighters[hit.who]
       if(spec.shove)this.shove(e,dir,spec.shove)
@@ -353,7 +365,7 @@ export class Battle{
         support:f.support.map(({id,left,full,lost,on})=>({id,left,full,lost,...on!==undefined&&{on}})),
         pos:round(f.drive.pos),yaw:f.drive.yaw,altitude:f.drive.altitude,speed:f.drive.vel.length(),status:f.drive.status,
         zones:Object.fromEntries(Object.values(f.zones).map(z=>[z.name,{hp:z.hp,max:z.max,lost:z.lost}])),
-        weapons:Object.fromEntries(Object.values(f.weapons).map(w=>[w.id,{slot:w.spec.slot,phase:w.phase,wait:w.clock,disabled:w.disabled}]))})),
+        weapons:Object.fromEntries(Object.values(f.weapons).map(w=>[w.id,{slot:w.spec.slot,phase:w.phase,wait:w.clock,disabled:w.disabled,...w.gun!==undefined&&{held:w.held,shots:w.shots}}]))})),
       shots:this.shots.map(s=>({id:s.id,who:s.who,weapon:s.weapon,kind:s.kind,at:round(s.at),vel:round(s.vel)})),
       fields:this.fields.map(p=>({id:p.id,kind:p.kind,who:p.who,weapon:p.weapon,at:round(p.at),radius:p.radius,left:p.left,arm:p.arm})),
       clouds:(this.clouds||[]).map(c=>({id:c.id,who:c.who,at:round(c.at),radius:c.radius,left:c.left}))}
