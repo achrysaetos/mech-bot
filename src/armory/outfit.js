@@ -21,7 +21,7 @@ export function outfit(given,loadout,guns=[],instead=null){
     // `mounts` are launchers that the body has anyway, so nothing else is drawn.
     const {mounts}=seat,worn=mounts?{...item,parts:{},joints:{},muzzle:undefined}:item
     if(item.parts||item.weapon)spec=hang(spec,{...worn,side:side??item.side},mounts?{joint:'chest',at:[0,0,0],mounts}:seat,triggers[slot])
-    if(item.outfit)spec=item.outfit(spec,{seat,item,loadout,mech:given})
+    if(item.outfit)spec=item.outfit(spec,{seat:side===undefined?seat:{...seat,side},item,loadout,mech:given})
   }
   return {...spec,armory:{...kit,mass,triggers},loadout,items}
 }
