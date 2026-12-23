@@ -52,7 +52,6 @@ export function life(view,berth){
 
   function layer(drive){
     const {tempo,size}=drive
-    let feet=[]
     const spring=n=>{const [hz,rest]=FEEL[n]||FEEL.gear;return new Spring({hz:hz/tempo,damp:rest})}
     turns=Object.fromEntries(names.map(n=>[n,[0,1,2].map(()=>spring(kind(n)))]));low=[0,1,2].map(()=>spring('base'))
     sway={yaw:new Spring({hz:.55/tempo,damp:.7}),lean:new Spring({hz:.6/tempo,damp:.6}),over:new Spring({hz:.36/tempo,damp:.72})}
@@ -125,20 +124,22 @@ export function life(view,berth){
       // It comes up in two small jerks, and sinks back in one.
       return on?.55+.45*smoothstep(near.time-PATIENCE,1.1,1.5):0
     }
-    // A gun that hangs down to the floor lies on it: the wrist gives way.
+    // A gun that hangs down to the floor lies on it: the joint that carries it gives way.
     function floor(){
       for(const s of ['L','R']){
-        const arm=prop[s];let under=0,far=0
-        if(numb>.02)for(const {joint,points} of arm.parts){
-          const {p,q:{x,y,z,w}}=drive.joints[joint],a=2*(x*y+w*z),b=1-2*(x*x+z*z),c=2*(y*z-w*x)
+        const arm=prop[s];let under=0,rise=0
+        if(numb>.02)for(const {points} of arm.parts){
+          const {p,q:{x,y,z,w}}=drive.joints[arm.joint],a=2*(x*y+w*z),b=1-2*(x*x+z*z),c=2*(y*z-w*x)
           for(let i=0;i<points.length;i+=3){
-            const h=p.y+a*points[i]+b*points[i+1]+c*points[i+2]
-            if(h<under){under=h;far=hypot(2*(x*y-w*z)*points[i+1]+(1-2*(y*y+z*z))*points[i]+2*(x*z+w*y)*points[i+2],2*(x*z-w*y)*points[i]+2*(y*z+w*x)*points[i+1]+(1-2*(x*x+y*y))*points[i+2])}
+            const u=points[i],v=points[i+1],n=points[i+2],h=p.y+a*u+b*v+c*n
+            if(h>=under)continue
+            // How much this point rises when the joint turns.
+            under=h;rise=(1-2*(y*y+z*z))*(2*(x*z-w*y)*u+2*(y*z+w*x)*v+(1-2*(x*x+y*y))*n)-2*(x*z-w*y)*((1-2*(y*y+z*z))*u+2*(x*y-w*z)*v+2*(x*z+w*y)*n)
           }
         }
-        if(under<-.005&&!arm.down&&!power)clank('wrist.'+s,drive,.6)
-        arm.down=under<0||arm.down&&arm.at>.004
-        arm.at=under<0&&far>1.5?min(.4,arm.at-under/far):arm.at*.94
+        if(under<-.005&&!arm.down&&!power)clank(arm.joint,drive,.6)
+        arm.down=under<0||arm.down&&abs(arm.at)>.004
+        arm.at=under<0&&abs(rise)>1?clamp(arm.at-under/rise,-.4,.4):arm.at*.94
       }
     }
     // Small sounds and movements of cold steel.
@@ -161,11 +162,13 @@ export function life(view,berth){
 
     return {
       reset(){
-        // Where the ankles stay while the hips hang low, and where the dead knees fall.
-        feet=drive.legs.map(({id,s,a,bend:{x,y,z}})=>{const t=who.knees[s>0?0:1]*s;return [id,{at:a.toArray(),turn:[0,0,0],knee:[x*cos(t)+z*sin(t),y,z*cos(t)-x*sin(t)]}]})
         power=false;clock=99;haste=1;out=null;run=null;numb=1;pushes=[];stare=0;still=0;spin=0;steps=0;rested=0;glance=null;near={time:0,on:false,at:null,lift:new Spring({hz:.9,damp:.62})};look=Object.assign([0,0],{moving:false})
         for(const n of names){limp[n]={at:1,from:1,to:1,strain:0};goal[n]=[0,0,0]}
-        for(const s of ['L','R'])prop[s]={at:0,down:true,parts:Object.values(hull(mech)).filter(({joint})=>rigged(joint,s))}
+        for(const s of ['L','R']){
+          // The longest thing on an arm is its gun, or a shield.
+          const long=({points})=>points.reduce((far,_,i)=>i%3?far:max(far,hypot(points[i],points[i+1],points[i+2])),0),parts=Object.values(hull(mech)).filter(({joint})=>rigged(joint,s))
+          const {joint}=parts.reduce((a,b)=>long(b)>long(a)?b:a);prop[s]={at:0,down:true,joint,parts:parts.filter(p=>p.joint===joint)}
+        }
         for(const what of ['shift','armL','armR','glance','habit','tick'])next[what]=between(2,7)
         // Two passes, because the arms hang from a chest that has to lean first.
         for(let i=0;i<2;i++){weight(TIMESTEP);for(const n of names)turns[n].forEach((s,k)=>s.reset(goal[n][k]))}
@@ -211,9 +214,13 @@ export function life(view,berth){
         for(const n of names){const [x,y,z]=tilt(n);rig.turn(n,x+shake(n,5.5,.006),y,z+shake(n,4.6,.005))}
         rig.turn('waist',0,sway.yaw.at*.25,sway.lean.at);rig.turn('chest',0,sway.yaw.at*.75,0)
         if(run)run.clip.pose(rig,run.w*(1-smoothstep(run.over||0,0,.5)))
-        for(const s of ['L','R'])if(prop[s].at)rig.turn('wrist.'+s,-prop[s].at)
+        for(const s of ['L','R'])if(prop[s].at)rig.turn(prop[s].joint,-prop[s].at)
         const sag=clamp(limp.base.at,0,1)
-        if(sag>.001&&out===null)for(const [s,where] of feet)rig.foot(s,where,sag)
+        // The ankles stay where the walk has put them while the hips hang low. The dead knees fall outward.
+        if(sag>.001&&out===null)for(const {id,s,a,sole,footYaw,bend:b} of drive.legs){
+          const t=who.knees[s>0?0:1]*s,x=sole.x-drive.pos.x,z=sole.z-drive.pos.z,c=cos(drive.yaw),d=sin(drive.yaw)
+          rig.foot(id,{at:[x*c-z*d,a.y,x*d+z*c],turn:[0,wrap(footYaw-drive.yaw),0],knee:[b.x*cos(t)+b.z*sin(t),b.y,b.z*cos(t)-b.x*sin(t)]},sag)
+        }
       },
       solved:floor
     }
@@ -247,7 +254,8 @@ export function life(view,berth){
     {on:false,t:who.fall.base[0],joint:'base',speed:.8},{on:false,t:who.fall.neck[1]-.02,joint:'neck',clank:true,level:.35},{on:false,t:who.fall[gun][1],joint:gun,clank:true,level:.4},{on:false,t:who.fall.base[1]-.02,joint:'waist',clank:true,level:1}
   ].filter(e=>e.joint in mech.joints)
 
-  const drive=new Drive(mech,{layers:[layer]});drive.limit=1e9
+  // The walk may have habits of its own for the open field. In the berth this layer has them.
+  const drive=new Drive({...mech,manner:{...mech.manner,habits:[]}},{layers:[layer]});drive.limit=1e9
   function home(){drive.reset({at:berth.at,yaw:berth.yaw});for(const {part} of lit)lamp(part,0)}
   home()
   // What it does with its legs on the way out.

@@ -73,7 +73,7 @@ async function strip(){
 // A whole visit without a browser. Prints the worst of each fault and when it happened.
 async function numbers(id){
   const mech=await loadMech(id),i=LINE.indexOf(id),view={mech,names:Object.keys(mech.parts),materials:[],apply(){}},me=life(view,BERTHS[i]),{drive}=me
-  const parts=Object.values(hull(mech)).map((h,k)=>({...h,name:Object.keys(hull(mech))[k]})),body=mech.hit.filter(v=>!/^arm|^gun|^pod|^rack|^wing|^rifle|^shield|^spade/.test(v.zone)&&!/ankle/.test(v.joint))
+  const parts=Object.values(hull(mech)).map((h,k)=>({...h,name:Object.keys(hull(mech))[k]})),body=mech.hit.filter(v=>!/^arm|^gun|^pod|^rack|^wing|^rifle|^shield|^spade/.test(v.zone)&&!/^(ankle|elbow|wrist)/.test(v.joint))
   const arms=parts.filter(p=>/^(elbow|wrist|mortars|spindle)/.test(p.joint)),q=new Quaternion(),p=new Vector3(),a=new Vector3(),b=new Vector3()
   // How deep the points of the arms are inside the hit volumes of the body.
   function deep(){
