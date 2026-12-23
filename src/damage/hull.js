@@ -26,8 +26,8 @@ const spin=new T.Quaternion(),inverse=new T.Quaternion(),away=V(),g=V(),spare=V(
 const dice=seed=>()=>{seed=seed+0x6D2B79F5>>>0;let t=Math.imul(seed^seed>>>15,seed|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}
 
 export class Hull{
-  // `zones` are {name,parts:[{name}],gone}. drop(items,{normal,dir,power,plate,part}) gets whatever comes
-  // off, and reclaim() should give back a bone when all of them are in use.
+  // `zones` are {name,parts:[{name}],gone}. drop(outline,{normal,dir,power,plate,part}) gets every plate that
+  // comes off, with its `node`, and reclaim() should give back a bone when all of them are in use.
   constructor({mech,view,zones,drop,reclaim}){
     Object.assign(this,{mech,view,zones,drop,reclaim,clock:0,leaks:[],swings:[],ropes:[],stumps:[],log:[],tasks:[],shell:null})
     this.facts=survey(view.mech,view.base)
@@ -113,7 +113,7 @@ export class Hull{
     const graze=slant<.34&&!burst&&!beam
     const kind=blunt?DENT:beam?BURN:graze?GOUGE:heavy?CRATER:POCK
     const mark={part:this.index[part],at:at.toArray(),normal:normal.toArray(),dir:along.toArray(),seed:Math.random(),born:this.clock,kind,
-      r:clamp(size*(beam?1.15:burst?1.25:graze?.8:1)*(.8+.45*Math.random()),.13,1.15),stretch:graze?4.2:beam?1:1+1.1*(1-slant),heat:beam?1:graze?.5:heavy?.9:.55,
+      r:clamp(size*(beam?1.15:burst?1.25:graze?.8:1)*(.62+.75*Math.random()),.12,1.15),stretch:graze?4.2:beam?1:1+1.1*(1-slant),heat:beam?1:graze?.5:heavy?.9:.55,
       wide:burst?1.1+size*2.6:.35+size*1.7,soot:burst?.36:beam?.3:.08+min(.24,damage*.005),strip:burst?.3:.16+min(.3,damage*.008)}
     const own=this.facts.pieces[piece],plate=plates[own.plate??-1]
     if(!plate||plate.stage>=GONE){scars.add(mark);return own.layer==='bone'}
@@ -262,13 +262,13 @@ export class Hull{
     this.skin.hang(ids,bone)
     this.cables(plate,area>1.6?2:area>.9&&Math.random()<.6?1:0)
     if(Math.random()<.75)this.leak(plate.part,inside,face,heat?'fire':Math.random()<.5?'spark':'smoke',clamp(area*.4,.4,1))
-    this.drop?.(this.items(ids,bone),{normal:this.out(plate.part,face,V(),false),dir:dir?this.out(plate.part,dir,V(),false):null,power:clamp(sqrt(damage/40),.6,1.7),plate:plate.id,part:plate.part})
+    this.drop?.(this.loose(ids,bone),{normal:this.out(plate.part,face,V(),false),dir:dir?this.out(plate.part,dir,V(),false):null,power:clamp(sqrt(damage/40),.6,1.7),plate:plate.id,part:plate.part})
   }
-  // What a loose piece needs to fall: its node and the points of its real shape.
-  items(ids,bone){
+  // What a loose plate needs to fall: its node and its real shape.
+  loose(ids,bone){
     const all=[]
     for(const id of ids)for(const [from,count] of this.skin.owned[id].vertices)for(let i=from;i<from+count;i++)if(this.skin.bone[i*4]===bone)all.push(i)
-    return [{node:this.node(bone),part:outlined(this.skin.position,all)}]
+    return {...outlined(this.skin.position,all),node:this.node(bone)}
   }
   // Torn cables under a plate that has gone. They swing with the mech.
   cables(plate,count){
@@ -485,7 +485,7 @@ export class Hull{
   // On a hull that is still whole.
   load({marks,log,plates,primer}){
     const drop=this.drop
-    this.drop=items=>items.forEach(({node})=>this.give(node))
+    this.drop=({node})=>this.give(node)
     for(const l of log){
       if(l.rings)this.carve(l)
       else if(l.tear!==undefined){if(this.plates[l.tear].stage<GONE)this.tear(this.plates[l.tear])}

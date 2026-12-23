@@ -7,7 +7,7 @@
 //   sweep(at,r)      clear the floor of wreckage
 //   hold()           somebody else stages this death. fall({at,dir,power}) then lets it happen
 //   dim(level)       lights: 1 is on, 0 is out
-//   gun()            the gun in the right hand, on the floor or not: {at,turn,hide()} or null
+//   gun()            the gun in the right hand: {id,at,turn,hide()}, or null
 import * as T from 'three'
 import {facing} from './effects.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
@@ -25,8 +25,8 @@ function outline(points){
 }
 // The outline of every part of a mech, and its zone. A part without a zone goes with the joint it
 // hangs from.
-const known=new Map()
-function anatomy(view){
+const known=new WeakMap()
+export function anatomy(view){
   const {mech}=view
   if(known.has(mech))return known.get(mech)
   const {position,skinIndex}=view.model.geometry.attributes,at=position.array,bone=skinIndex.array,all=view.names.map(()=>[])
@@ -60,13 +60,15 @@ const rate=(c,v,w)=>speed.crossVectors(w,c.r).add(v)
 
 // Some parts that tumble as one rigid body, with the outline of their real geometry against the
 // floor and the cover.
-class Piece{
-  // items: [{node,part}]. The nodes stand in the world, and a part is what outlined() returns.
-  constructor(items){
-    const parts=this.parts=items.map(i=>i.part);this.pos=V();this.q=new T.Quaternion();this.v=V();this.w=V()
+export class Piece{
+  // Each part is what anatomy() or outlined() returns. Parts of the mech are released from the view. One
+  // that hangs on a node of its own already brings it along as `node`.
+  constructor(view,parts){
+    this.parts=parts;this.pos=V();this.q=new T.Quaternion();this.v=V();this.w=V()
     this.mass=parts.reduce((sum,p)=>sum+p.mass,0);this.age=0;this.still=0;this.asleep=false;this.quiet=0;this.look=random()*.12
     const points=[]
-    this.nodes=items.map(({node,part:p})=>{
+    this.nodes=parts.map(p=>{
+      const node=p.node??view.release(p.name).node
       node.updateMatrix()
       this.pos.addScaledVector(p.mid.clone().applyMatrix4(node.matrix),p.mass/this.mass)
       points.push(...p.points.map(v=>v.clone().applyMatrix4(node.matrix)))
@@ -274,19 +276,19 @@ export class Body{
     }
   }
   release(group){
-    const {view}=this,piece=new Piece(group.map(({name})=>({node:view.release(name).node,part:this.hull.outline(name)})))
+    const {view}=this,piece=new Piece(view,group.map(({name})=>this.hull.outline(name)))
     // Loose parts leave the sphere that the camera culls the whole mech by.
     view.model.frustumCulled=false
     this.pieces.push(piece)
     return piece
   }
   // A plate has come off.
-  scatter(items,{normal,dir,power,plate,part}){
+  scatter(outline,{normal,dir,power,plate,part}){
     const {view,fighter:{drive},scale}=this,{root}=view
     root.updateWorldMatrix(true,true)
-    for(const {node} of items)root.parent.attach(node)
+    root.parent.attach(outline.node)
     view.model.frustumCulled=false
-    const piece=new Piece(items),light=min(1.5,max(.7,(1.2/piece.mass)**.16))
+    const piece=new Piece(view,[outline]),light=min(1.5,max(.7,(1.2/piece.mass)**.16))
     piece.plate=true;piece.id=plate
     piece.v.copy(view.loose.has(part)?this.spare.set(0,0,0):drive.vel).multiplyScalar(.8).addScaledVector(normal,between(2,4.6)*power*scale*light)
     if(dir)piece.v.addScaledVector(dir,-between(.4,1.8)*power)
@@ -330,18 +332,20 @@ export class Body{
     }
   }
   // ---- The end ----
-  hold(){this.held=true}
+  hold(){
+    this.held=true
+    if(this.death&&!this.death.blown){this.death=null;this.dim(1)}
+  }
   dim(level){
     this.lights=level
     this.hull.dim(this.view.names.filter(n=>!this.zones[this.parts[n].zone].gone),1-level)
   }
   gun(){
-    const {view,fighter:{mech}}=this,hand=Object.keys(mech.parts).find(n=>n.startsWith('hand.R'))??Object.keys(mech.parts).find(n=>n.startsWith('forearm.R'))
-    const parts=hand?Object.values(mech.weapons).flatMap(w=>w.mounts).map(m=>mech.mounts[m]).filter(m=>m&&mech.parts[hand]&&below(mech,m.joint,mech.parts[hand].joint)).map(m=>Object.keys(mech.parts).find(n=>mech.parts[n].joint===m.joint&&n!==hand)).filter(Boolean):[]
-    if(!parts.length||view.hidden.has(parts[0]))return null
-    const node=view.node(parts[0]),at=this.where(parts[0],V()),turn=node.quaternion.clone()
-    if(node.parent===view.root)turn.premultiply(view.root.quaternion)
-    return {at,turn,part:parts[0],hide:()=>view.hide(parts[0])}
+    const {view,fighter:{hand,drive,mech}}=this,id=hand?.gun?.id
+    if(!id||this.zones[id]?.gone||this.zones[mech.hand.zone].gone)return null
+    const {joint,at,turn}=mech.hand
+    return {id,at:drive.locate(joint,at),turn:new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw).multiply(drive.joints[joint].q).multiply(new T.Quaternion().setFromEuler(new T.Euler(...turn))),
+      hide:()=>{for(const p of mech.zones[id].parts)view.hide(p)}}
   }
   // The core gives out: a last flicker, a blast from the chest, and then a wreck that burns.
   fall({at=null,dir=null,power=1,by=null}={}){
@@ -356,8 +360,8 @@ export class Body{
     death.at?at.copy(death.at):this.where(chest.name,at)
     fx.burst('boom',at,{size:1.4+mech.height*.32*power})
     hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
-    // One arm goes with it, if there is one left.
-    const arms=Object.values(zones).filter(z=>!z.gone&&z.parts.some(p=>p.name.startsWith('upperarm')))
+    // One arm goes with it, if there is one left, but not the one that holds a gun the winner may take.
+    const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=Object.values(zones).filter(z=>!z.gone&&z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
     if(arms.length>1||arms.length&&random()<.5)this.shed(arms[Math.floor(random()*arms.length)],{dir,power:1.25*power})
     for(const z of Object.values(zones))if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})
     for(const z of Object.values(zones))if(!z.gone){z.char=max(z.char,z===core?.5:.34);view.mark({char:z.char},z.parts.map(p=>p.name))}
@@ -457,5 +461,3 @@ export class Body{
   }
   dispose(){this.hull.dispose()}
 }
-// Is a joint the same as another one, or further out on its limb?
-const below=(mech,joint,from)=>{for(let j=joint;j;j=mech.joints[j].parent)if(j===from)return true;return false}

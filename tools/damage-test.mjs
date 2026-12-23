@@ -50,7 +50,7 @@ console.log('seed',seed,Math.round(match.battle.time)+' s,',hits,'hits,',real,'o
 bodies.forEach((b,i)=>{
   sound(b)
   const {hull}=b,stages=[0,0,0,0,0];for(const p of hull.plates)stages[p.stage]++
-  console.log(mechs[i].id,JSON.stringify({plates:{whole:stages[0],bent:stages[1],holed:stages[2],hanging:stages[3],gone:stages[4]},marks:hull.scars.list.length,pieces:b.pieces.length,ropes:hull.ropes.length,bones:hull.free.length,
+  console.log(b.view.mech.id,JSON.stringify({plates:{whole:stages[0],bent:stages[1],holed:stages[2],hanging:stages[3],gone:stages[4]},marks:hull.scars.list.length,pieces:b.pieces.length,ropes:hull.ropes.length,bones:hull.free.length,
     lost:Object.values(b.zones).filter(z=>z.gone||z.lost).map(z=>z.name),room:hull.shell&&+(hull.shell.used/hull.shell.index.length).toFixed(2)}))
 })
 console.log('events: mean',mean(cost.event.filter(c=>c[0]>.05)),'ms, worst',worst(cost.event));console.log('updates: mean',mean(cost.update),'ms, worst',worst(cost.update));console.log('effects',JSON.stringify(bursts))
@@ -60,7 +60,7 @@ assert(real/hits>.9,'most hits must find the armour')
 for(const [i,b] of bodies.entries()){
   const text=JSON.stringify(b.save()),other=stage(new Match({entries:mechs.map(mech=>({mech})),seed:+seed})).bodies[i]
   other.load(JSON.parse(text));sound(other)
-  const gone=body=>body.hull.shell.owned.map((o,id)=>o.gone?id:-1).filter(id=>id>=0).join(),stages=body=>body.hull.plates.map(p=>Math.min(p.stage,2)+(p.stage>3)).join('')
+  const off=body=>new Set(body.hull.plates.filter(p=>p.stage>3).flatMap(p=>p.pieces)),gone=body=>{const plates=off(body);return body.hull.shell.owned.map((o,id)=>o.gone&&!plates.has(id)?id:-1).filter(id=>id>=0).join()},stages=body=>body.hull.plates.map(p=>Math.min(p.stage,2)+(p.stage>3)).join('')
   assert.equal(gone(other),gone(b));assert.equal(stages(other),stages(b))
   assert.equal(JSON.stringify(other.save().hull.marks.length),JSON.stringify(b.save().hull.marks.length))
   console.log(mechs[i].id,'saves',Math.round(text.length/1024)+' KiB')

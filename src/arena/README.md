@@ -45,7 +45,8 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
-| [effects.js](effects.js), [particles.js](particles.js), [wreck.js](wreck.js) | Shots, explosions and smoke, and mechs that lose parts and fall |
+| [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
+| [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
 | [director.js](director.js) | The camera |
 | [player.js](player.js) | Keyboard, mouse and touch |
 | [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | The display, the dialogs and their style |

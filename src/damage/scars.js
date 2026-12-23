@@ -9,7 +9,7 @@ const {min,max,floor,ceil,round}=Math
 export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5
 // The `wear` texture of a mech view. Row 0 has one texel per bone: char, flash, hot, and the part
 // that the bone belongs to. Row 1 has one per part: primer, lights out. The rows below hold the wounds.
-export const WIDE=128,ROWS=10,MOST=255
+export const WIDE=256,ROWS=6,MOST=255
 const CELL=.3,GRID=.17
 const SOOT=190               // paint shows through the thickest soot, or every long fight would end in black
 
@@ -180,10 +180,11 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       float bite=min(kind<.5?.34:.4,.17/r);
       hole=max(hole,1.-smoothstep(bite-.07,bite+.03,l));
       float rim=smoothstep(bite-.1,bite,l)*(1.-smoothstep(bite+.08,bite+.26,l));
-      fresh=max(fresh,rim);
-      bare=max(bare,1.-smoothstep(.66,.72,l));primer=max(primer,1.-smoothstep(.8,.87,l));
-      float scratch=smoothstep(.2,.75,sin(turn*23.+seed*11.)+fine*1.4)*(1.-smoothstep(.7,1.25,raw))*step(.3,raw);
-      bare=max(bare,scratch*.8);
+      fresh=max(fresh,rim*(.75+.5*fine));
+      bare=max(bare,1.-smoothstep(.6,.66,l+big*.16));primer=max(primer,1.-smoothstep(.78,.85,l+big*.12));
+      // Splinters have scored the paint around, on some sides and not on others.
+      float scratch=smoothstep(.5,.8,sin(turn*7.+seed*11.+fine*5.)*.55+sin(turn*19.+seed*5.)*.3+big*.8)*(1.-smoothstep(.75,1.2,raw))*step(.3,raw);
+      bare=max(bare,scratch*.7);
       lip+=way*(-1.5*(1.-smoothstep(bite-.12,bite+.04,l))*smoothstep(.02,.14,l)+1.05*rim);
       soot=max(soot,(kind<.5?.45:.75)*exp(-raw*raw*1.7)*(.8+fine));
       glow+=hotSteel(heat*(1.-smoothstep(bite-.14,bite+.1,l)));
@@ -228,8 +229,8 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   float painted=1.-step(.55,metalness);
   albedo=mix(albedo,vec3(.115,.062,.042)*(.9+.4*fine),primer*(1.-bare)*painted);
   roughness=mix(roughness,.8,primer*painted);
-  vec3 steel=mix(vec3(.27,.255,.24),vec3(.56,.545,.525),fresh)*(.86+.34*fine+.2*big);
-  albedo=mix(albedo,steel,bare);metalness=mix(metalness,1.,bare);roughness=mix(roughness,mix(.47,.3,fresh)-small.w*.12,bare);
+  vec3 steel=mix(vec3(.27,.255,.24),vec3(.43,.415,.395),fresh)*(.86+.34*fine+.2*big);
+  albedo=mix(albedo,steel,bare);metalness=mix(metalness,1.,bare);roughness=mix(roughness,mix(.47,.36,fresh)-small.w*.12,bare);
   albedo=mix(albedo,vec3(.045,.038,.034)*(1.+.5*fine),burnt);roughness=mix(roughness,.72,burnt);metalness*=1.-.45*burnt;
   soot=clamp(max(soot,vScar.z*(.95+big*.7+fine*.25)),0.,1.);
   soot*=1.-.45*fresh;
