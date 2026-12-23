@@ -22,6 +22,7 @@ function array(size,fill,more){
 // Made when they are first asked for: 90 MB is too much for a test that never draws.
 let map,tint
 export const scans={
+  finer:{value:1},
   scanMap:{get value(){return map??=array(SIZE,[128,128,128,128])}},
   scanTint:{get value(){return tint??=array(TINT,[188,188,188,128],{colorSpace:SRGBColorSpace})}}
 }
@@ -31,11 +32,13 @@ export const scansGLSL=`
 #define SCANS
 uniform mediump sampler2DArray scanMap;
 uniform mediump sampler2DArray scanTint;
+// The picture is drawn small and added up to a larger one, so surfaces have to be read as finely as that needs.
+uniform float finer;
 ${LAYERS.map((name,i)=>`const float ${name}=${i}.;`).join('')}
 // Brightness, roughness and slope, or the four masks of WEAR and GLASS. One read.
-vec4 scan(float layer,vec2 uv){return texture(scanMap,vec3(uv,layer));}
+vec4 scan(float layer,vec2 uv){return texture(scanMap,vec3(uv,layer),log2(finer));}
 // The real colour, linear, without the fine brightness that scan().r adds. a is the height, 0 to 1.
-vec4 scanColor(float layer,vec2 uv){return texture(scanTint,vec3(uv,layer));}
+vec4 scanColor(float layer,vec2 uv){return texture(scanTint,vec3(uv,layer),log2(finer));}
 // How far to tilt a normal for a slope on a surface that has u along U and v along V.
 vec3 scanBump(vec4 s,vec3 U,vec3 V){return (.5-s.b)*2.*U+(.5-s.a)*2.*V;}
 // The same surface on any shape, from three sides. p is in repeats of the picture, n is the normal, both in one frame,
@@ -44,7 +47,7 @@ vec3 scanBump(vec4 s,vec3 U,vec3 V){return (.5-s.b)*2.*U+(.5-s.a)*2.*V;}
 vec4 scanBox(float layer,vec3 p,vec3 n,out vec3 bump){
   vec3 w=pow(abs(n),vec3(8.));w/=w.x+w.y+w.z;
   w=max(w-.03,0.);w/=w.x+w.y+w.z;
-  vec3 dx=dFdx(p),dy=dFdy(p);vec4 sum=vec4(0.),s;bump=vec3(0.);
+  vec3 dx=dFdx(p)*finer,dy=dFdy(p)*finer;vec4 sum=vec4(0.),s;bump=vec3(0.);
   if(w.x>0.){s=textureGrad(scanMap,vec3(p.zy,layer),dx.zy,dy.zy);sum+=s*w.x;bump+=w.x*scanBump(s,vec3(0.,0.,1.),vec3(0.,1.,0.));}
   if(w.y>0.){s=textureGrad(scanMap,vec3(p.xz,layer),dx.xz,dy.xz);sum+=s*w.y;bump+=w.y*scanBump(s,vec3(1.,0.,0.),vec3(0.,0.,1.));}
   if(w.z>0.){s=textureGrad(scanMap,vec3(p.xy,layer),dx.xy,dy.xy);sum+=s*w.z;bump+=w.z*scanBump(s,vec3(1.,0.,0.),vec3(0.,1.,0.));}
@@ -55,7 +58,7 @@ vec4 scanBox(float layer,vec3 p,vec3 n,out vec3 bump){
 // to place, and blended where the amount changes. Two reads. Not for patterns (TREAD, GRATE, CLAD, HOSE): they would break.
 vec4 scanGround(float layer,vec2 uv){
   float k=4.+1.7*sin(uv.x*.61+1.3*sin(uv.y*.37))+1.7*sin(uv.y*.53+1.9*sin(uv.x*.29)),i=floor(k),f=k-i;
-  vec2 dx=dFdx(uv),dy=dFdy(uv);
+  vec2 dx=dFdx(uv)*finer,dy=dFdy(uv)*finer;
   vec4 A=textureGrad(scanMap,vec3(uv+sin(vec2(3.,7.)*i),layer),dx,dy),B=textureGrad(scanMap,vec3(uv+sin(vec2(3.,7.)*(i+1.)),layer),dx,dy);
   return mix(A,B,smoothstep(.3,.7,f-.5*(A.r-B.r)));
 }
