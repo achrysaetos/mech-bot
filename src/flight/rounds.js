@@ -41,7 +41,7 @@ export const ROUNDS={
   micro:{body:'micro',spin:3,sway:[.28,2.6],motor:{length:1.6,width:.075,power:8,lights:.04,flow:34},
     smoke:{from:.08,spread:.075,dense:1.3,life:.7,tone:PALE,ragged:1,gap:1.6,curl:.5},ember:.07,glow:{power:60,radius:11}},
   siege:{body:'siege',spin:0,sway:[.12,.9],motor:{length:7,width:.36,power:11,lights:.06,flow:22},
-    smoke:{from:.42,spread:.8,dense:3.6,life:2,tone:PALE,ragged:1,gap:2,curl:1.4},ember:.07,glow:{power:900,radius:30}},
+    smoke:{from:.3,spread:.42,dense:2.3,life:1.1,tone:PALE,ragged:1,gap:2,curl:1},ember:.07,glow:{power:900,radius:30}},
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:2.5,life:.13,hot:.5}},
