@@ -97,7 +97,7 @@ void main(){
   left=fract(tone.a);body=vec4(tone.rgb,floor(tone.a)*.01);
   cells=vec4(mod(first,${GRID}.),floor(first/${GRID}.),mod(next,${GRID}.),floor(next/${GRID}.));
   spread=vec4(1./(a.yw-a.xz),1./(b.yw-b.xz));
-  soft=clamp(.15*(high.x-low.x)*place.w*s.z,.35,2.5);
+  soft=clamp(place.w*.4,.35,3.);
   fire=vec4(state.y,way.w,frame-first,abs(state.w));
   vec4 v=viewMatrix*vec4(where,1.);
   gl_Position=projectionMatrix*v;
@@ -251,9 +251,8 @@ export class Gas{
     for(let j=0;j<n;j++){
       const i=(keys[j]&4095)*WIDTH,look=d[i+20],age=d[i+6],t=age/d[i+7],size=d[i+8]*(1+d[i+21]*t),far=depth(i)
       const {early,loop}=TIMING[look],frame=loop?(age/loop*FRAMES+d[i+19]*FRAMES+FRAMES)%FRAMES:LAST*t**early
-      // Smoke right in front of the camera would hide the fight, and costs the most to draw. When the
-      // screen is full of it, all of it clears earlier.
-      const high=size*tall/max(1,far),clear=smoothstep(far,size*.7,2+size*1.9)*(1-smoothstep(high,.85,1.8)),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55*thin,thin)
+      // When the screen is full of smoke, all of it clears earlier.
+      const high=size*tall/max(1,far),clear=near(far,size,high),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55*thin,thin)
       const left=fade*clear
       if(left<.01)continue
       // Its part of the screen, from where it stands and how much of the picture this look fills.
@@ -273,8 +272,8 @@ export class Gas{
     buffer.clearUpdateRanges();buffer.addUpdateRange(0,m*16);buffer.needsUpdate=true
   }
   // How much of a point is lost in the smoke between it and the eye, from 0 to 1. Smoke that draw() clears
-  // away in front of the camera does not count.
-  hides(from,to){
+  // away in front of the camera does not count. `tv` is the half tangent of the lens.
+  hides(from,to,tv=.36){
     const {rows}=this,d=rows.data,x=to.x-from.x,y=to.y-from.y,z=to.z-from.z,l=x*x+y*y+z*z,long=Math.sqrt(l)
     let clear=1
     for(let k=0;k<rows.count&&clear>.05;k++){
@@ -285,12 +284,15 @@ export class Gas{
       const a=d[i]-from.x,b=d[i+1]-from.y+(look===PLUME||look===FLAME?size*.45:0),c=d[i+2]-from.z,u=(a*x+b*y+c*z)/l
       if(u<=0||u>1)continue
       const off=((a-x*u)**2+(b-y*u)**2+(c-z*u)**2)/(r*r)
-      if(off<1)clear*=1-d[i+14]*(1-off)*min(1,(1-t)*2)*smoothstep(u*long,size*.7,2+size*1.9)
+      if(off<1)clear*=1-d[i+14]*(1-off)*min(1,(1-t)*2)*near(u*long,size,size*1.05/tv/max(1,u*long))
     }
     return 1-clear
   }
   clear(){this.rows.count=this.cover=this.full=0}
 }
 // How wide the picture of a look is on average, as a share of twice its size.
+// Smoke right in front of the camera would hide the fight, and costs the most to draw. `high` is the share
+// of the picture's height that a cloud fills.
+const near=(far,size,high)=>smoothstep(far,size*.7,2+size*1.9)*(1-smoothstep(high,.85,1.8))
 const FILL=[.76,.34,.86,.53,.44],overlap=(size,at,edge)=>max(0,min(edge,at+size)-max(-edge,at-size))
 const TIMING=NAMES.map(name=>({early:1/(looks[name].early||1),loop:looks[name].loop||0}))

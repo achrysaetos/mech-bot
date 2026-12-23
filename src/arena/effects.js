@@ -193,7 +193,8 @@ export function effects({software,pipeline}){
   const show={
     fire(e,c,spec){
       if(spec.kind==='mine')return
-      const [x,y,z]=e.at,[a,b,d]=e.dir,s=heft(spec.damage*(e.pellets||1))
+      // The siege tube blows nearly all of its fire out behind, see armoury.js.
+      const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.8:heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
       const again=e.time-(c.fired[e.weapon]??-1)<.045
       c.fired[e.weapon]=e.time
@@ -213,7 +214,7 @@ export function effects({software,pipeline}){
         return
       }
       // A burning cone at the muzzle, then a puff of powder smoke that hangs in front of the gun.
-      const reach=1.7+3.5*s,vel=c.f.drive.vel,life=.34+.36*s
+      const reach=1.7+3.5*s,vel=c.f.drive.vel,life=.1+.6*s
       gas.add(JET,x,y,z,vel.x+a*2*s,vel.y+b*2*s,vel.z+d*2*s,{size:reach*between(.85,1.15),life,color:POWDER,burn:again?.7:1.7,glare:again?1:9,way:[a,b,d],opacity:clamp(.35+.35*s,0,.95),drag:3,rise:.6})
       if(again)return
       // A muzzle brake vents a big gun to both sides.
