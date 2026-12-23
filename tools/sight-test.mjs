@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {Match} from '../src/arena/match.js'
 import {Sight, heading} from '../src/arena/sight.js'
 import {rig} from '../src/arena/shoulder.js'
-import {impact} from '../src/arena/readout.js'
+import {impact, triggers, unarmed} from '../src/arena/readout.js'
+import {crane} from '../src/arsenal/index.js'
+import {Battle} from '../src/combat/battle.js'
 import {solid} from '../src/combat/shapes.js'
 import {TIMESTEP} from '../src/mech/drive.js'
 import {loadMech} from './mechs.mjs'
@@ -80,5 +82,31 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
     go(.1,{})
     assert.equal(impact(battle,f,sight,f.weapons.mortars).reach,reach,far+' m')
   }
+}
+{ // The warning before a gun that kicks its mech over counts every shot of one pull.
+  const mechs=[kestrel,thunderhead].map(m=>m.refit(Object.values(crane))),warned=new Set()
+  for(const mech of mechs)for(const gun of [null,'breach','cutter'])for(const slot of ['primary','secondary','special'])for(const brace of [false,true]){
+    const battle=new Battle({fighters:[{mech},{mech,at:[0,60],yaw:Math.PI}],toughness:50}),[f]=battle.fighters
+    if(gun){battle.racks.push(battle.rack({at:[-6,2],gun}));for(let i=0;i<600;i++)battle.step([{swap:i<5},{}]);assert.equal(f.hand.gun?.id,gun)}
+    for(let i=0;i<360;i++)battle.step([{brace},{}])
+    const row=triggers(f).find(t=>t.slot===slot),name=[mech.id,gun,slot,brace].join(' ')
+    let thrown=0
+    for(let i=0;i<360;i++)for(const e of battle.step([{brace,[slot]:i<4},{}]))if(e.type==='recoil'&&!e.who)thrown=Math.max(thrown,e.thrown)
+    assert.equal(row.throws,thrown>0,name+' is thrown '+thrown+' m')
+    if(thrown)warned.add(gun)
+  }
+  assert.ok(warned.has('breach'),'the breach cannon throws nobody')
+}
+{ // Without a weapon a mech is counted out, and the display knows the gun that would save it.
+  const match=new Match({entries:[{mech:kestrel,pilot:'player'},{mech:thunderhead,pilot:'player'}],seed:1}),{battle}=match,[f,foe]=battle.fighters
+  while(match.phase!=='fight')match.step()
+  assert.equal(unarmed(match,f),null)
+  for(const w of Object.values(f.weapons))w.disabled=true
+  for(let i=0;i<360;i++)match.step()
+  assert.equal(match.tally[f.id].unarmed>2.9&&unarmed(match,f).rack,null);assert.equal(unarmed(match,foe),null)
+  assert.ok(Math.abs(unarmed(match,f).left-(match.rules.count-3))<.1)
+  const rack=battle.rack({at:[f.drive.pos.x+5,f.drive.pos.z],gun:f.hand.home});battle.racks=[rack]
+  assert.equal(unarmed(match,f).rack,rack)
+  f.zones[f.mech.hand.zone].lost=true;assert.equal(unarmed(match,f).rack,null,'it sends a mech without an arm to a gun')
 }
 console.log('The sight holds a chosen part, lets go, turns to the next enemy, leads, and steers the legs')

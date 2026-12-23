@@ -29,6 +29,8 @@ const STYLES={
 // once: an arm and a knee sink last.
 const LAST={head:.5,chest:.3,'upper.L':.7,'upper.R':1.5,'fore.L':.9,'fore.R':1.7,'thigh.L':.5,'thigh.R':1.1,'shin.L':1.9,'shin.R':.8,'foot.L':1.2,'foot.R':1.2}
 
+const LEAN=2.2           // seconds
+
 export class Fall{
   constructor(mech){this.mech=mech;this.rag=new Ragdoll(mech);this.out=new Vector3()}
   // x and z point where it goes, in the world. `power` counts as in drive.stagger.
@@ -67,7 +69,8 @@ export class Fall{
   step(dt,world){
     const {rag,legs,soon,arms,stiff}=this
     this.age+=dt
-    if(!this.down&&(rag.by.pelvis.y<rag.mech.height*.24||rag.by.chest.y<rag.mech.height*.3))this.down=this.age
+    // A wall can hold it up. It does not hang there: its strength goes as if it lay on the floor.
+    if(!this.down&&(rag.by.pelvis.y<rag.mech.height*.24||rag.by.chest.y<rag.mech.height*.3||this.age>LEAN))this.down=this.age
     if(this.down)this.lie+=dt
     const {lie}=this
     for(const l of rag.links){
@@ -82,7 +85,7 @@ export class Fall{
       l.strength=k*stiff
     }
     // Grease and bent plates take up the last of it.
-    rag.thick=3.5*ramp(lie,1.2,4)
+    rag.thick=3.5*ramp(lie,1.2,4)+12*ramp(lie,3,5.2)
     rag.step(dt,world)
   }
   // Whether it has come to rest.

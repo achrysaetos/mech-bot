@@ -105,3 +105,17 @@ export const recoil=battle=>{
     }
   }
 }
+// How much of its limit one pull of a trigger takes when all these guns fire as soon as they can, as fired()
+// adds it up. Over 1 the mech is thrown back. A gun that needs the stance is fired from it.
+export function pull(f,guns){
+  const {stand}=f.drive,limit=guns.some(w=>w.spec.brace)&&stand.spec?.start==='hold'?stand.firm:stand.limit
+  const shots=guns.flatMap(({phase,clock,left,spec})=>Array.from({length:phase==='firing'?left:spec.burst},(_,i)=>[clock+(phase==='ready'?spec.windup:0)+i*spec.gap,spec.impulse]))
+  let {load}=f.recoil,last=0,most=0
+  for(const [t,impulse] of shots.sort((a,b)=>a[0]-b[0])){
+    const heavy=impulse>HEAVY*limit
+    load=max(0,load-limit*(t-last)/FADE);last=t
+    most=max(most,(impulse+(heavy?load:0))/limit)
+    if(heavy)load+=impulse
+  }
+  return most
+}
