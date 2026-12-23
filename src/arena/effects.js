@@ -372,7 +372,12 @@ export function effects({software,pipeline}){
     const own=drive.levels?.steam||0,brew=max(f.venting?9:f.overheated?5:0,9*own)
     if(brew){
       c.brew+=dt*brew
-      for(;c.brew>1;c.brew--)steam(c,Math.floor(random()*c.vents.length),1,f.venting||own>.3?1.3:.8)
+      for(;c.brew>1;c.brew--){
+        const i=Math.floor(random()*c.vents.length)
+        steam(c,i,1,f.venting||own>.3?1.3:.8)
+        // One that steams by itself stays inside its cloud, because this steam has no pressure behind it.
+        if(random()<.5*own)smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*1.6,.8,u.z*1.6,STEAM,between(1.9,2.8),3.4,.34,{rise:.35,drag:.9,swell:.9})
+      }
     }
     const speed=hypot(drive.vel.x,drive.vel.z)
     if(drive.boost<.25||speed<6||drive.altitude>1.2)return
