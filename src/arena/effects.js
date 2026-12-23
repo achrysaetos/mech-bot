@@ -201,12 +201,12 @@ export function effects({software,pipeline}){
     fire(e,c,spec){
       if(spec.kind==='mine')return
       // The siege tube blows nearly all of its fire out behind, see armoury.js.
-      const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.8:heft(spec.damage*(e.pellets||1))
+      const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
       const again=e.time-(c.fired[e.weapon]??-1)<.045
       c.fired[e.weapon]=e.time
       if(spec.kind==='beam'){
-        flares.add(x,y,z,.5+s*.7,.14+.06*s,ARC,18);light(x+a,y+b,z+d,ARC,130*s*s,.14+.06*s)
+        flares.add(x,y,z,.25+s*.35,.14+.06*s,ARC,18);light(x+a,y+b,z+d,ARC,130*s*s,.14+.06*s)
         smoke(x+a*.4,y+b*.4,z+d*.4,a*2,b*2+.6,d*2,STEAM,.3+.4*s,.9,.35)
         return
       }
@@ -227,7 +227,7 @@ export function effects({software,pipeline}){
       // A muzzle brake vents a big gun to both sides.
       if(s>.8)for(const k of [-1,1]){
         const g=hypot(a,d)||1,i=d/g*k-a*.45,j=-a/g*k-d*.45,h=hypot(i,j)
-        gas.add(JET,x-a*.3*s,y-b*.3*s,z-d*.3*s,vel.x,vel.y,vel.z,{size:reach*between(.42,.55),life:life*.8,color:POWDER,burn:1.5,glare:7,way:[i/h,.08,j/h],opacity:.7,drag:3})
+        gas.add(JET,x-a*.5,y-b*.5,z-d*.5,vel.x,vel.y,vel.z,{size:reach*between(.42,.55),life:life*.8,color:POWDER,burn:1.5,glare:7,way:[i/h,.08,j/h],opacity:.7,drag:3})
       }
       if(s>.45||random()<.35)smoke(x+a*reach*.45,y+b*reach*.45,z+d*reach*.45,a*7*s,b*7*s+.4,d*7*s,POWDER,.5+1.05*s,1.3+1.2*s,.3+.16*s,{drag:2.6,rise:.45})
       spray(x+a*.4,y+b*.4,z+d*.4,a*1.7,b*1.7,d*1.7,2+7*s,22+16*s,.018+.01*s,{wide:.42,life:.55})

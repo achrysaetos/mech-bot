@@ -60,6 +60,12 @@ try{
     const chosen=[eye.followed,eye.watch]
     // The same name for a pilot, who then wins with the last blow.
     await duel('player',{skill:.1});run(5);eye.follow(1);arena.advance(1/60)
+    // Up to the high view in one move.
+    const {frame,sight}=arena.hands,{height}=arena.match.battle.fighters[0].mech
+    arena.hands.frame=(ratio,wide)=>sight.rig={view:'high',reach:height*2.5+wide*2,aside:0,rise:height*.86,over:height*.9,fov:42,tilt:-.52,wall:28}
+    const way=[camera.position.y];let rush=0
+    for(let i=0;i<60;i++){sight.pitch=-.52;arena.advance(1/60);const {y}=camera.position;rush=Math.max(rush,Math.abs(y-way.at(-1)));way.push(y)}
+    const lift={rush,from:way[0],to:way.at(-1),early:way[6]};arena.hands.frame=frame;run(1)
     const pilot=[eye.kind,eye.watch],{battle}=arena.match,[me,foe]=battle.fighters
     // The rival stands in the clear, under the crosshair.
     const {eye:lens,yaw}=arena.hands.sight
@@ -73,7 +79,7 @@ try{
     const from=camera.position.clone()
     let leap=0,first=null
     for(let i=0;i<30;i++){arena.advance(1/60);if(eye.kind==='down')first??=eye.cut;if(!eye.cut)leap=Math.max(leap,camera.position.distanceTo(from));from.copy(camera.position)}
-    return {drag,chosen,pilot,leap,first,last:eye.kind,count:high.length,middle:high[high.length>>1],top:high.at(-1),shown:shown.filter(Boolean).length/shown.length,kinds,visit,after}
+    return {lift,height,drag,chosen,pilot,leap,first,last:eye.kind,count:high.length,middle:high[high.length>>1],top:high.at(-1),shown:shown.filter(Boolean).length/shown.length,kinds,visit,after}
   })
   console.log(JSON.stringify(seen.kinds))
   check('half the time the camera is no higher than a mech',seen.count>40&&seen.middle<13,seen)
@@ -84,6 +90,8 @@ try{
   check('a drag in the countdown takes the camera and keeps it',seen.drag.length>8&&!seen.drag.some(Boolean),seen.drag)
   check('a name can be followed',seen.chosen.every(id=>id===1),seen.chosen)
   check('but a pilot keeps the view of the own mech',seen.pilot[0]==='chase'&&seen.pilot[1]===0,seen.pilot)
+  const {lift}=seen
+  check('the view goes up to the crane in one smooth move',lift.to>seen.height*1.8&&lift.early<seen.height&&lift.rush<2.5,lift)
   check('at the last blow the camera swings away from the shoulder without a leap',seen.first===false&&seen.leap<2,[seen.first,seen.leap])
 }finally{await browser.close()}
 process.exit(bad?1:0)
