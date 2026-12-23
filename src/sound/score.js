@@ -25,7 +25,7 @@ function merge(queue){
 
 export class Score{
   constructor(mixer,eye,place){this.mixer=mixer;this.eye=eye;this.place=place;this.actors=[];this.queue=[];this.flying=new Map();this.beds=new Map();this.quiet()}
-  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map(),levels:new Map()})}
+  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,staged:false,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
     this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),venting:false,hot:false}))
@@ -74,6 +74,8 @@ export class Score{
   say(name,at,o={}){return this.mixer.play(name,{at,...o,behind:at?this.behind(at,o.key):0})}
   // Something heard from inside the cockpit, only when the person sits in one.
   tell(name,o){if(this.mine)this.mixer.play(name,o)}
+  // Whether this duel ends with a finishing blow. Then nobody breaks apart before it.
+  get filmed(){return this.actors.some(a=>a.f.drive.spared)}
   own(who){return this.mine?.f.id===who}
   chest(f){const p=f.drive.pos;return [p.x,f.drive.altitude+f.mech.height*.55,p.z]}
   // What the stands think of it: 0 to 1.
@@ -166,8 +168,8 @@ export class Score{
     const mood=min(1,max(this.thrill,this.place.crowd?.mood??0))
     this.bed('place.air',0);this.bed('place.murmur',this.held?-18:-3+9*mood,1+.08*mood)
     this.scenery(dt)
-    // The last three seconds before a round starts, and before its bell.
-    if(phase!=='over'&&phase!=='bell'){
+    // The last three seconds before a round starts, and before its bell. The clock stands still during an entrance.
+    if(phase!=='over'&&phase!=='bell'&&!this.staged){
       const left=Math.ceil(clock-1e-6)
       if(left<this.count&&left<=3&&left>0)this.mixer.play('place.count')
       this.count=left
