@@ -5,12 +5,12 @@
 import {frameOf, place, direct} from './blueprint.js'
 import {O} from './forge.js'
 import {slab} from './plating.js'
-import {MACHINES, SYSTEM_BOXES, WORKS} from '../armory/boxes.js'
+import {CHARGES, MACHINES, SYSTEM_BOXES, WORKS} from '../armory/boxes.js'
 import {SEATS} from '../armory/seats.js'
 
 const {PI,sin,cos}=Math
 const HP={smoke:60,interceptor:70,brick:22}
-const SYSTEMS=['smoke','bricks','interceptor','flush','mines','sounder'],CHARGES={flush:2,mines:3,sounder:3}
+const SYSTEMS=['smoke','bricks','interceptor','flush','mines','sounder']
 const OVER=1.1                      // metres that a brick may lie inside the hit volume of the hull and still be struck first
 const TURN=.3,PITCH=.36                                  // heights of the turret's two joints
 const CELLS=[...Array(8)].map((_,i)=>[(i%2?-1:1)*.3+(i&2?.082:-.082),i&4?-.082:.082])
@@ -146,6 +146,22 @@ const flap=k=>f=>{
   for(const x of [-.29,.29])g.bolt(x,-.12,0,.022)
 }
 
+// A box of the armory in its seat, with its charges and whatever moves on it: the rows of a blueprint. The format is in ../armory/boxes.js.
+export function bolted(id,{hp,hit,draw,charge,on,moves={},mount,signals={},heats={},jets=[]},s,full=0){
+  const {joint,at,turn=O,mirror=false,scale:k=1}=s,row={at,turn,mirror,scale:[k,k,k]},frame=frameOf(row),way=axis=>direct(frame,[+(axis==='x'),+(axis==='y'),+(axis==='z')])
+  const own={...row,zone:id},name=part=>part?id+'.'+part:id,charges=Array.from({length:full},(_,i)=>id+'#'+i)
+  const out={parts:{[id]:{joint,...own,draw:f=>draw(f,s),hit}},joints:{},zones:{[id]:{hp,sheds:true}},mounts:mount?{[id]:{...mount,part:name(mount.part)}}:{},signals,charges,
+    heats:Object.fromEntries(Object.entries(heats).map(([part,signal])=>[name(part),signal])),jets:jets.map(j=>({...j,part:name(j.part)}))}
+  for(const [move,{at,turn:by,slide,on,draw,hit}] of Object.entries(moves)){
+    const [axis,gains]=Object.entries(by??{})[0]??[],to=place(frame,at),push={x:{},y:{},z:{}}
+    for(const [axis,row] of Object.entries(slide??{}))way(axis).forEach((n,i)=>{for(const [signal,gain] of Object.entries(row))push['xyz'[i]][signal]=(push['xyz'[i]][signal]||0)+gain*n*k})
+    out.joints[name(move)]={parent:on?name(on):joint,at:to,...slide&&{move:push},...axis&&{spin:{axis:way(axis).map(n=>mirror?-n:n),by:gains}}}
+    out.parts[name(move)]={joint:name(move),...own,at:to,draw,hit}
+  }
+  charges.forEach((part,i)=>out.parts[part]={...own,joint:on?name(on):joint,...on&&{at:out.parts[name(on)].at},draw:charge(i)})
+  return out
+}
+
 const LIMIT={box:'joint at turn mirror scale side',smoke:'joint at turn mirror scale side',interceptor:'joint at mirror scale side',brick:'joint at turn scale',vent:'joint at turn scale'}
 // Turn the `support` of a blueprint into parts, joints, zones and mounts.
 export function equip(spec){
@@ -154,7 +170,8 @@ export function equip(spec){
   const fail=message=>{throw Error('Mech '+spec.id+': support '+message)}
   // `pack` are the systems that this mech has boxes for: the usual three, or those of its fit.
   const seats=SYSTEMS.filter(id=>id==='bricks'?support.bricks?.length:support[id]),pack=support.pack??seats.filter(id=>!SYSTEM_BOXES[id]),packed=id=>pack.includes(id)
-  const {carry,pack:_,machine,frame:back,vents=[],...boxes}=support,parts={},joints={},zones={},mounts={},hidden={},works={}
+  const {carry,pack:_,machine,frame:back,vents=[],...boxes}=support,hidden={},works={}
+  const added={parts:{},joints:{},zones:{},mounts:{},signals:{},heats:{},jets:[]},{parts,joints,zones,mounts,signals,heats,jets}=added
   for(const key of Object.keys(boxes))if(!SYSTEMS.includes(key))fail('has no '+key+'. It takes carry, vents, frame, '+SYSTEMS.join(', '))
   const smoke=packed('smoke')&&support.smoke,interceptor=packed('interceptor')&&support.interceptor,bricks=packed('bricks')&&support.bricks||[]
   const seat=(kind,s)=>{
@@ -199,20 +216,13 @@ export function equip(spec){
     parts.studs={joint:bricks[0].joint,at:O,draw:studs(bricks)}
     if(bricks.some(b=>b.joint!==bricks[0].joint))fail('bricks all hang from one joint')
   }
-  // A box of the armory, with its charges and whatever swings on it.
-  const bolt=(id,{hp,hit,draw,charge,moves={},mount},s,full=0)=>{
-    const {joint,row,frame,up}=seat('box',s),own={...row,zone:id}
-    zones[id]={hp,sheds:true}
-    parts[id]={joint,...own,draw:f=>draw(f,s),hit}
-    for(const [name,{at,turn:by,draw,hit}] of Object.entries(moves)){
-      const [axis,gains]=Object.entries(by??{})[0]??[],to=up(...at)
-      joints[id+'.'+name]={parent:joint,at:to,...axis&&{spin:{axis:direct(frame,[+(axis==='x'),+(axis==='y'),+(axis==='z')]),by:gains}}}
-      parts[id+'.'+name]={joint:id+'.'+name,...own,at:to,draw,hit}
-    }
-    if(charge){hidden[id]=Array.from({length:full},(_,i)=>id+'#'+i);hidden[id].forEach((name,i)=>parts[name]={joint,...own,draw:charge(i)})}
-    if(mount)mounts[id]={part:id,...mount}
+  const bolt=(id,box,s,full)=>{
+    seat('box',s)
+    const {charges,...more}=bolted(id,box,s,full)
+    for(const what in added)Array.isArray(added[what])?added[what].push(...more[what]):Object.assign(added[what],more[what])
+    if(charges.length)hidden[id]=charges
   }
-  for(const [id,box] of Object.entries(SYSTEM_BOXES))if(packed(id))bolt(id,box,support[id],CHARGES[id])
+  for(const [id,box] of Object.entries(SYSTEM_BOXES))if(packed(id))bolt(id,box,support[id],box.charge?CHARGES[id]:0)
   if(machine){bolt('machine',MACHINES[machine],back);works.machine={part:'machine',at:[0,.4,0],...WORKS[machine]}}
   vents.forEach((v,n)=>{
     const {joint,row,frame}=seat('vent',v),axis=direct(frame,[1,0,0])
@@ -225,7 +235,7 @@ export function equip(spec){
   })
   for(const [what,mine] of Object.entries({parts,joints,zones,mounts}))for(const name of Object.keys(mine))if(spec[what]?.[name])fail('uses the name '+name+', which is already in '+what)
   const fits=SYSTEMS.filter(id=>packed(id)&&seats.includes(id))
-  return {...spec,...Object.keys(works).length&&{works:{...spec.works,...works}},parts:{...spec.parts,...parts},joints:{...spec.joints,...joints},zones:{...spec.zones,...zones},mounts:{...spec.mounts,...mounts},
+  return {...spec,...Object.keys(works).length&&{works:{...spec.works,...works}},signals:{...spec.signals,...signals},heats:{...spec.heats,...heats},jets:[...spec.jets??[],...jets],parts:{...spec.parts,...parts},joints:{...spec.joints,...joints},zones:{...spec.zones,...zones},mounts:{...spec.mounts,...mounts},
     support:{carry:carry||fits.slice(0,2),fits,seats,machine:machine??null,charges:hidden}}
 }
 

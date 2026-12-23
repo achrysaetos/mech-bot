@@ -5,6 +5,8 @@ import {carrying, gunNamed} from './arsenal/index.js'
 import {gunMech} from './arsenal/view.js'
 import {stand} from './arsenal/stand.js'
 import {tackle} from './arsenal/tackle.js'
+import {fitted} from './armory/fit.js'
+import {pieceMech} from './armory/view.js'
 import { createArena } from 'arena'
 import { MechView } from './mech/view.js'
 import { createPilot } from './pilot.js'
@@ -19,10 +21,11 @@ const params=new URLSearchParams(location.search)
 const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
 // ?gun=breach puts that gun in the hand of the mech.
-// ?prop=rack shows the gun rack, ?prop=tackle the hook above it, and ?prop=breach that gun on its own.
-const prop=params.get('prop')
-const mechs=prop?[{rack:stand,tackle}[prop]??gunMech(gunNamed(prop,roster))]:params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):roster
-const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]
+// ?fit={"frame":"gyro"} is what the mech wears, see src/armory/README.md.
+// ?prop=rack shows the gun rack, ?prop=tackle the hook above it, and ?prop=breach or ?prop=gyro that gun or box on its own.
+const prop=params.get('prop'),wanted=params.get('mech')
+const mechs=prop?[{rack:stand,tackle}[prop]??pieceMech(prop)??gunMech(gunNamed(prop,roster))]:params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):params.has('fit')?roster.map(m=>m.id===wanted?fitted(m,JSON.parse(params.get('fit'))):m):roster
+const mech=mechs.find(m=>m.id===wanted)||mechs[0]
 const file=mech.name.trim().replace(/\W+/g,'-')
 // Framing for a mech without camera presets of its own: the box around its geometry for the whole mech,
 // and its joints for the close shots, because tall gear moves the middle of the box.

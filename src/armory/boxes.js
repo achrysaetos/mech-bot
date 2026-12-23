@@ -1,25 +1,29 @@
-// The boxes that the armory adds to a mech: three support systems and the machine on its back. Each one is
-// drawn in its own frame: the origin is where it is bolted on, +y points away from the mech and +z to the front.
+// The boxes that the armory adds to a mech: three support systems and the machine on its back, one file each in boxes/.
+// A box is drawn in its own frame: the origin is where it is bolted on, +y points away from the mech and +z to the front.
+//   name     what it is called
 //   hp       what it takes before it falls off
 //   hit      its hit volumes, as in a part of a blueprint
 //   draw     the box, draw(forge, seat)
-//   charge   optional: one charge, charge(i) gives draw(forge). Charges that are used up are hidden
-//   moves    optional: {name:{at, turn, draw, hit}}, parts that swing. `turn` is a gain table of one axis
-//   mount    optional: where something leaves it, {at, dir}
-const box=(size,colour='light')=>f=>f.pad(colour,[0,size[1]/2,0],...size,.08,.03),solid=size=>[{box:[[0,size[1]/2,0],size]}]
-const TANK=[.8,.9,.5],RACK=[1,.5,.6],MAST=[.4,.9,.4],MACHINE=[1.1,1,.7]
+//   charge   optional: one charge, charge(i) gives draw(forge). The last one goes first, and those that are used up are hidden
+//   on       optional: the name of the move that the charges ride on. Its own place is their origin
+//   moves    optional: {name:{at, turn, slide, on, draw, hit}}, parts that move, drawn from `at`. `turn` is a gain table of
+//            one axis, `slide` of any, and `on` is another move that carries this one
+//   signals  optional: {name:(s,drive)=>number}. In a fight they read the cues of ../combat/workings.js, in the garage they
+//            make do with the time, s.time
+//   heats    optional: {move:signal}, bare metal that glows. '' is the box itself
+//   jets     optional: flames of thrusters, {part, at, dir, radius, length}. part is a move, or '' for the box
+//   mount    optional: where something leaves it, {part, at, dir}
+import flush from './boxes/flush.js'
+import mines from './boxes/mines.js'
+import sounder from './boxes/sounder.js'
+import loader from './boxes/loader.js'
+import gyro from './boxes/gyro.js'
+import boosters from './boxes/boosters.js'
+import radiator from './boxes/radiator.js'
 
-export const SYSTEM_BOXES={
-  flush:{hp:55,hit:solid(TANK),draw:box(TANK)},
-  mines:{hp:60,hit:solid(RACK),draw:box(RACK),mount:{at:[0,.1,0],dir:[0,-1,0]}},
-  sounder:{hp:45,hit:solid(MAST),draw:box(MAST)}
-}
-export const MACHINES={
-  loader:{hp:80,hit:solid(MACHINE),draw:box(MACHINE)},
-  gyro:{hp:80,hit:solid(MACHINE),draw:box(MACHINE)},
-  boosters:{hp:80,hit:solid(MACHINE),draw:box(MACHINE)},
-  radiator:{hp:60,hit:solid(MACHINE),draw:box(MACHINE)}
-}
+export const SYSTEM_BOXES={flush,mines,sounder},MACHINES={loader,gyro,boosters,radiator}
+// How many charges are drawn in a box.
+export const CHARGES={flush:2,mines:3,sounder:3}
 // The job of each machine in the damage system.
 export const WORKS={
   loader:{kind:'feed',load:.16,name:'Fast loader'},
