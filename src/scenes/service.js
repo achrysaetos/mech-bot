@@ -16,17 +16,17 @@ const {min,max,sin,cos,abs,hypot,exp,random}=Math
 const LEAVE=3.6,WAKE=1.9        // seconds before the round when the crew clears off, and when the mech wakes up
 const UP=new Vector3(0,1,0),V=(...n)=>new Vector3(...n),between=(a,b)=>a+random()*(b-a)
 
-// It lets itself down on its rams, in two steps, and hangs its head.
-const down={base:{move:[0,-.62,-.06],turn:[.06,0,0]},chest:[.13,0,0],head:[.42,.05,0],hand:{L:{at:[3.9,4.7,1.1]},R:{at:[-3.9,4.6,1.2]}}}
-const REST=clip({keys:[{t:0},
-  {t:.55,ease:'in',base:{move:[0,-.4,-.03],turn:[.02,0,0]},chest:[.04,0,0],head:[.12,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1,1.3]}}},
-  {t:.75,ease:'out',base:{move:[0,-.34,-.03],turn:[.02,0,0]},chest:[.05,0,0],head:[.14,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1,1.3]}}},
-  {t:1.7,ease:'soft',...down},{t:60,ease:'hold',...down}]})
+// It lets itself down on its rams, in two steps, and hangs its head. A long gun is held higher by `up`.
+const down=up=>({base:{move:[0,-.62,-.06],turn:[.06,0,0]},chest:[.13,0,0],head:[.42,.05,0],hand:{L:{at:[3.9,4.7,1.1]},R:{at:[-3.9,4.6+up,1.2]}}}),DOWN=1.7
+const rest=up=>clip({keys:[{t:0},
+  {t:.55,ease:'in',base:{move:[0,-.4,-.03],turn:[.02,0,0]},chest:[.04,0,0],head:[.12,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
+  {t:.75,ease:'out',base:{move:[0,-.34,-.03],turn:[.02,0,0]},chest:[.05,0,0],head:[.14,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
+  {t:DOWN,ease:'soft',...down(up)},{t:60,ease:'hold',...down(up)}]})
 // Power comes back: the head first, then the whole back, a shrug that seats the armour, and it stands.
-const RISE=clip({keys:[{t:0,...down},
-  {t:.34,ease:'soft',...down,head:[-.16,.12,0],chest:[.1,0,0]},
-  {t:.62,ease:'hold',...down,head:[-.16,-.14,0],chest:[.1,0,0]},
-  {t:1.15,ease:'out',base:{move:[0,.12,0],turn:[-.03,0,0]},chest:[-.12,0,0],head:[-.06,0,0],hand:{L:{at:[4.3,6.1,.9]},R:{at:[-4.3,6,1]}}},
+const rise=up=>clip({keys:[{t:0,...down(up)},
+  {t:.34,ease:'soft',...down(up),head:[-.16,.12,0],chest:[.1,0,0]},
+  {t:.62,ease:'hold',...down(up),head:[-.16,-.14,0],chest:[.1,0,0]},
+  {t:1.15,ease:'out',base:{move:[0,.12,0],turn:[-.03,0,0]},chest:[-.12,0,0],head:[-.06,0,0],hand:{L:{at:[4.3,6.1,.9]},R:{at:[-4.3,6+up*.5,1]}}},
   {t:1.7,ease:'soft'}]})
 
 class Corner{
@@ -44,7 +44,8 @@ class Corner{
     const {drive,mech}=fighter
     Object.assign(this,{fighter,view,body,at:V(at[0],0,at[1]),yaw,s:mech.height/13.4887,t:0,job:null,work:null,rate:0,leaving:false,awake:false,plugged:0,hiss:0,sent:new Set(),lit:1})
     this.stand??=new Drive(mech)
-    this.stand.hold=drive.hold;this.stand.limit=drive.limit;this.stand.reset({at,yaw});this.stand.stand.regain?.(fighter.gone)
+    this.stand.hold=drive.hold;this.stand.limit=drive.limit
+    this.up=this.clear()
     this.matrix.compose(this.at,new Quaternion().setFromAxisAngle(UP,yaw),V(1,1,1))
     const put=(x,z,a)=>{const p=V(x,0,z).applyMatrix4(this.matrix);return [p.x,p.z,yaw+a]},{s}=this
     this.trucks.forEach((t,i)=>{const side=i?-1:1;t.path=[put(side*(12.6+i),-19-i*2.5,side*.1),put(side*(3.7*s+3.5),-3.6,0)];t.head=undefined;t.reset()})
@@ -53,8 +54,23 @@ class Corner{
     this.chief.send([5.6*s,9.2],'chief',-2.6).running()
     this.hands[0].send([3.3*s,1.5],'kneel',-1.9).running();this.hands[1].send([-3.4*s,.9],'kneel',1.7).running()
     for(const t of this.techs)t.do('stand')
-    this.stand.scene.play(REST,{fade:.1})
+    this.fresh();this.stand.scene.play(rest(this.up),{fade:.1})
   }
+  fresh(){const {stand,at,yaw}=this;stand.reset({at:[at.x,at.z],yaw});stand.stand.regain?.(this.fighter.gone)}
+  // How much higher the right hand has to hang for its gun to stay off the floor.
+  clear(){
+    const {hand}=this.fighter,gun=this.body.zones[hand?.gun?.id??hand?.home]?.parts.map(p=>p.name)??[]
+    let up=0
+    for(;gun.length&&up<1.5;up+=.1){
+      this.fresh();this.stand.scene.play(rest(up),{fade:0,at:DOWN});this.stand.step({});this.posed()
+      if(this.bounds(gun).min.y>.15)break
+    }
+    return up
+  }
+  // Solve the joints of the stand-in, and put every part in its place.
+  posed(){this.stand.pose();this.view.apply(this.stand)}
+  // How high its hips are.
+  get level(){const {root,joints}=this.fighter.mech;return this.stand.locate(root,joints[root].at).y}
   local(x,y,z,out=V()){return out.set(x,y,z).applyMatrix4(this.matrix)}
   // The box around some parts, in the frame of the mech, as they are posed now.
   bounds(names,out=this.box){
@@ -86,6 +102,17 @@ class Corner{
     const {d,spot,at}=[0,.35,-.35,.7,-.7,1.05,-1.05,1.4,-1.4].map(from).reduce((a,b)=>b.cost<a.cost?b:a)
     return {spot:this.world(spot),at:this.world(at),face:this.yaw+Math.atan2(-d.x,-d.z),way:d.clone().applyAxisAngle(UP,this.yaw),half:h,side,others:[...others,...this.trucks.map((t,i)=>{const x=(i?-1:1)*(3.7*this.s+3.5);return new Box3(V(x-1.7,0,-9),V(x+1.7,3.6,1.4))})]}
   }
+  // The place beside a shoulder where a basket waits: as close as the arm that hangs there lets it.
+  beside(side){
+    const {view,body,s}=this,parts=view.names.filter(n=>body.parts[n]&&!view.hidden.has(n)&&!view.loose.has(n)).map(n=>this.bounds([n],new Box3())).filter(o=>!o.isEmpty())
+    let best=null
+    for(let out=5.3*s;out<5.3*s+5;out+=.4)for(const ahead of [1.1,-.6,2.6]){
+      const at=V(side*out,6.2*s,ahead),room=new Box3(V(at.x-1.2,at.y-.6,ahead-1.2),V(at.x+1.2,at.y+2.1,ahead+1.2)),hits=parts.filter(o=>o.intersectsBox(room)).length
+      if(!best||hits<best.hits)best={at,hits}
+      if(!hits)return this.world(at)
+    }
+    return this.world(best.at)
+  }
   // How much of the mech and the trucks stands between a camera and a point, from 0 to 1.
   hidden(from,to){
     const turn=p=>p.clone().sub(this.at).applyAxisAngle(UP,-this.yaw),a=turn(from),b=turn(to),p=V()
@@ -112,10 +139,10 @@ class Corner{
     }
     if(!w.names.length)w.names=['chest' in body.parts?'chest':view.names[0]]
     // What came back lay on the floor until now.
-    view.apply(this.stand)
+    this.posed()
     const c=this.bounds(w.names).getCenter(V());w.side=abs(c.x)<.4?(who?1:-1):Math.sign(c.x)
     w.truck=this.trucks[w.side>0?0:1];w.tech=this.techs[w.side>0?0:1]
-    w.home=this.mount(w.names,w.side)
+    w.home=this.mount(w.names,w.side);w.level=this.level
     w.tech.do(job.kind==='rearm'?'load':'weld')
   }
   end(){
@@ -142,17 +169,18 @@ class Corner{
       this.chief.send([13,6],'stand');this.hands[0].send([12.5,-6],'stand',null,5.2);this.hands[1].send([-12.5,-5],'stand',null,5.2)
       for(const t of this.techs)t.do('stand')
     }
-    if(left<WAKE&&!this.awake){this.awake=true;stand.scene.play(RISE,{fade:.12});this.stage.send('up',this)}
+    if(left<WAKE&&!this.awake){this.awake=true;stand.scene.play(rise(this.up),{fade:.12});this.stage.send('up',this)}
     if(!leave&&!this.settled&&trucks.every(t=>t.there)){
       this.settled=true;this.stage.send('in',this);this.marshal.send([8.4,8.6],'stand',-2.4,2)
       // Until there is a job, both baskets go up to the shoulders and look the armour over.
-      trucks.forEach((t,i)=>{const side=i?-1:1,at=this.local(side*5.3*s,6.2*s,1.1);t.reach(at,this.yaw-side*1.75);this.techs[i].do('reach')})
+      trucks.forEach((t,i)=>{const side=i?-1:1;t.reach(this.beside(side),this.yaw-side*1.75);this.techs[i].do('reach')})
     }
     const w=this.work
     if(w){
       w.t+=dt
-      // The basket follows its seam a little.
-      const {home}=w,k=w.t*.55
+      // The basket sinks with the mech, and follows its seam a little.
+      const {home,level}=w,k=w.t*.55
+      w.level=this.level;for(const p of [home.at,home.spot])p.y+=w.level-level
       w.truck.reach(home.at.clone().addScaledVector(home.way,w.come.length&&!w.docked?1.5:0).add(V(0,min(.5,home.half.y*.4)*sin(k),0)),home.face)
     }
     for(const t of trucks)t.step(dt)
@@ -165,8 +193,8 @@ class Corner{
   }
   // The pose of the mech and of whatever hangs from a hook, after the body has put every part in its place.
   pose(match,fx,dt){
-    const {view,stand,work:w,stage}=this
-    view.apply(stand);this.body.dim(this.lit)
+    const {view,work:w,stage}=this
+    this.posed();this.body.dim(this.lit)
     if(!w)return
     const T=match.crew?.progress(match.crew.corners[this.who])*BREAK.work||0
     w.hooks=[]
