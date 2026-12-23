@@ -19,8 +19,8 @@ const spot=new Vector3(),step=new Vector3(),tip=new Quaternion()
 export const skate=drive=>{
   const spring=(hz,damp)=>new Spring({hz,damp})
   // The shoulders go first, then the hips, then the legs.
-  const head=spring(3.3,.58),body=spring(2.2,.5),legs=spring(2.4,.7),stop=spring(2.3,.52),trail=spring(1.6,.72),grip=spring(2.6,.95),x=spring(2.1,.75),z=spring(2.1,.75)
-  const all=[head,body,legs,stop,trail,grip,x,z]
+  const head=spring(3.3,.58),body=spring(2.2,.5),legs=spring(2.4,.7),stop=spring(2.3,.52),trail=spring(1.6,.72),grip=spring(2.6,.95),x=spring(2.1,.75),z=spring(2.1,.75),across=spring(3,.8),tilt=spring(2.4,.7)
+  const all=[head,body,legs,stop,trail,grip,x,z,across,tilt]
   let going,braking,side,stroke,turn,hold
   const feet={L:{at:[0,0,0],turn:[0,0,0]},R:{at:[0,0,0],turn:[0,0,0]}},rest={L:new Vector3(),R:new Vector3()}
   const reset=()=>{for(const s of all)s.reset();going=braking=false;side=1;stroke=turn=hold=0}
@@ -41,7 +41,7 @@ export const skate=drive=>{
   function place(st){
     const [dx,dz]=way(),q=trail.at,out=legs.at
     // While it stops: along the blades, and the leg that goes first.
-    const fx=sin(turn),fz=cos(turn),first=sign(dx*cos(turn)-dz*sin(turn))||1
+    const turn=across.at,fx=sin(turn),fz=cos(turn),first=sign(dx*cos(turn)-dz*sin(turn))||1
     for(const [k,s] of [['L',1],['R',-1]]){
       const u=clamp((1-s*q)/2,0,1),far=u*u*(3-2*u),pitch=.62*dz*far,tilt=-dx*.42*far
       const {at,turn:t}=feet[k],ahead=s===first?2.45:-.35
@@ -63,7 +63,8 @@ export const skate=drive=>{
       if(on||pace>4){const long=spot.length();if(long>.1){x.step(spot.x/long,dt);z.step(spot.z/long,dt)}}
       if(on&&!going){
         const long=spot.length()||1
-        if(legs.at<.1){x.reset(spot.x/long);z.reset(spot.z/long)}
+        // Not while it still leans back from the last stop: the lean would flip over with the way.
+        if(legs.at<.1&&stop.at<.1&&abs(body.at)<.1){x.reset(spot.x/long);z.reset(spot.z/long)}
         side=abs(x.at)>.35?sign(x.at):-side;stroke=0
       }
       if(on){
@@ -77,8 +78,9 @@ export const skate=drive=>{
       }
       if(on||pace<2.2||altitude>0||limp.fallen)braking=false
       going=on
-      head.step(+on,dt);body.step(+on,dt);legs.step(+on,dt);trail.step(side,dt)
+      head.step(+on,dt);body.step(+on,dt);legs.step(+on,dt);trail.step(side,dt);tilt.step(drive.steering,dt)
       stop.step(braking?Math.min(1,.45+pace/16):0,dt)
+      if(abs(stop.at)<.02)across.reset(turn);else across.step(turn,dt)
       if(braking||!hold&&grip.at>.002)place(clamp(stop.at,0,1))
       // The feet stay where they came to rest. Once they lie flat there, the walk goes on from that spot.
       const held=hold
@@ -96,12 +98,12 @@ export const skate=drive=>{
     },
     pose(rig,s){
       const ground=1-s.fly,st=stop.at*ground,b=body.at*ground,h=head.at*ground,w=clamp(max(legs.at,stop.at),0,1)*ground
-      if(w<.002&&!hold&&grip.at<.002&&abs(b)+abs(h)+abs(st)<.002)return
-      const [dx,dz]=way(),q=trail.at,straight=abs(dz)
+      if(w<.002&&!hold&&grip.at<.002&&abs(b)+abs(h)+abs(stop.at)<.002)return
+      const [dx,dz]=way(),q=trail.at,straight=abs(dz),turn=across.at
       rig.take('base',w)
       // Down over the folded leg, ahead of it at the start and behind its blades in the stop.
       rig.move('base',dx*(.5*b-.75*st)+.3*q*straight*b,LOW*b*(1-clamp(st,0,1))+DEEP*st,dz*(.5*b-.75*st))
-      const lean=LEAN*b*(1-clamp(st,0,1))-BACK*st,steer=.2*drive.carve*b
+      const lean=LEAN*b*(1-clamp(st,0,1))-BACK*st,steer=.2*tilt.at*b
       rig.turn('base',0,turn*st,0);rig.turn('base',dz*lean,0,-dx*lean-steer-.1*q*straight*b)
       // The shoulders throw themselves that way before the hips do.
       const throwing=(h-b)*.7

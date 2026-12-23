@@ -7,7 +7,7 @@ import {loadMech, mechIds} from './mechs.mjs'
 // What a pilot would see go wrong when a mech handles its guns: a body that jumps, a gun in the floor, a beam
 // beside its target.   node tools/handling-test.mjs [words of a test]
 const ids=mechIds(),mechs=Object.fromEntries(await Promise.all(ids.map(async id=>[id,await loadMech(id)]))),{longreach,thunderhead,kestrel}=mechs
-const RATE=120
+const RATE=120,JOINTS=['base','waist','chest','neck','shoulder.L','elbow.L','shoulder.R','elbow.R']
 function film(mech,{input,seconds=6,at=[0,45],foe=thunderhead,before,see}){
   const battle=new Battle({seed:1,toughness:50,arena:{radius:200,solids:[]},fighters:[{mech,team:0,at:[0,0],yaw:0},{mech:foe,team:1,at,yaw:Math.PI}]}),[f,e]=battle.fighters,marks=[]
   before?.(battle)
@@ -66,6 +66,61 @@ const tests={
       let low=1
       film(kestrel,{seconds:4,at:[0,90],input:()=>go,see:({t,drive})=>{if(t>1.2)low=Math.min(low,new Vector3(0,1,0).applyQuaternion(drive.joints.slab.q).y)}})
       assert.ok(low>.45,JSON.stringify(go)+' tips it to '+low)
+    }
+  },
+  'no shot and no reload tears a joint round in one tick'(){
+    for(const id of ids){
+      const own=mechs[id],{slot:hand}=own.weapons[own.hand.home]
+      const shots=[...Object.entries(own.weapons).map(([gun,{slot}])=>[own,gun,slot]),...Object.values(crane).map(gun=>[own.refit([],{instead:gun}),gun.id,hand])]
+      for(const [mech,gun,slot] of shots)for(const brace of [false,true]){
+        let last=null;const top={by:0}
+        film(mech,{seconds:5,input:t=>({brace,[slot]:t>2&&t<2.1}),see:({t,drive})=>{
+          const now=JOINTS.map(n=>drive.joints[n].q.clone())
+          if(t>1.8)now.forEach((q,i)=>{const by=q.angleTo(last[i])*180/Math.PI;if(by>top.by)Object.assign(top,{by,t,name:JOINTS[i]})})
+          last=now
+        }})
+        assert.ok(top.by<12,`${id}${brace?' in its stance':''}, ${gun}: ${top.name} turns ${top.by} degrees in one tick, at ${top.t} s`)
+      }
+    }
+  },
+  'what is cut off half way does not tear a joint round'(){
+    // The largest turn in one tick, in the tenth of a second after `cut` has gone off.
+    const after=(mech,options,cut)=>{
+      let last=null,done=null;const top={by:0}
+      film(mech,{...options,see:s=>{
+        const now=JOINTS.map(n=>s.drive.joints[n].q.clone())
+        if(done!==null&&s.t<done+.1)now.forEach((q,i)=>{const by=q.angleTo(last[i])*180/Math.PI;if(by>top.by)Object.assign(top,{by,name:JOINTS[i]})})
+        last=now
+        if(done===null&&cut(s))done=s.t
+      }})
+      assert.ok(done!==null,mech.id+' is not cut off');assert.ok(top.by<12,`${mech.id}: ${top.name} turns ${top.by} degrees in one tick`)
+    }
+    for(const id of ids)for(const [phase,part] of [['reach',.8],['lock',.5]])after(mechs[id].refit([crane.breach]),{seconds:4,before:b=>b.racks.push(b.rack({at:[-6,2],gun:'breach'})),input:t=>({swap:t>1.5&&t<1.6})},({f})=>{
+      if(f.swap?.phase!==phase||1-f.swap.left/f.swap.time<part)return false
+      f.stun=.5;return true
+    })
+    // The gun is shot off while the other hand is busy at it.
+    for(const [mech,gun] of [[longreach,'rail'],[thunderhead,'howitzerR'],[kestrel,'pike']])after(mech,{seconds:4,input:t=>({[mech.weapons[gun].slot]:t>1&&t<1.1})},({battle,f,t})=>{
+      const w=f.weapons[gun]
+      if(t<1.2||w.phase!=='ready'||1-w.clock/w.spec.cooldown<.4)return false
+      lose(gun==='howitzerR'?'gunR':gun)(battle);return true
+    })
+  },
+  'a wind-up that a stun breaks off is no reload'(){
+    let shots=0,least=1,stunned=null
+    film(longreach,{seconds:3,input:t=>({primary:t>1&&stunned===null}),see:({t,f,drive})=>{
+      const {rail}=f.weapons
+      if(rail.phase==='firing')shots++
+      if(stunned===null&&rail.phase==='windup'&&rail.clock<rail.spec.windup*.5){stunned=t;f.stun=.4}
+      if(stunned!==null&&t>stunned)least=Math.min(least,drive.cues['reload.rail'])
+    }})
+    assert.ok(stunned!==null&&!shots);assert.equal(least,1)
+  },
+  'a gun kicks the side that it hangs on'(){
+    for(const [mech,gun,pods] of [[mechs.broadside,'rockets',['pods.L','pods.R']],[mechs.stiletto,'micro',['pod.L','pod.R']]]){
+      const most=[0,0]
+      film(mech,{seconds:3,input:t=>({[mech.weapons[gun].slot]:t>1&&t<1.1}),see:({drive})=>pods.forEach((n,i)=>most[i]=Math.max(most[i],Math.hypot(...drive.kickback.links[n]?.run.x??[0])))})
+      assert.ok(Math.min(...most)>.3*Math.max(...most),mech.id+' '+most)
     }
   },
   'no hand and no hip jumps while it changes guns'(){

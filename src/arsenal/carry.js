@@ -9,8 +9,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail tip chambers casing vents clasp joints parts slot aim jolt'.split(' ')
-export const armOf=gun=>gun.jolt??Math.min(.24,.03+.03*Math.sqrt(gun.kick||0))
+const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail tip chambers casing vents clasp joints parts slot aim'.split(' ')
 
 // The joints and parts of one gun, named after it, in the format of a biped blueprint.
 // Without `feed` and `grip` the gun hangs in a rack.
@@ -64,8 +63,7 @@ export function equip(spec){
   for(const [id,w] of Object.entries(out.weapons))if(w.mount==='gun')out.weapons[id]={...w,mount}
   // Heat of parts of a gun that it does not hold.
   if(rest.heats)out.heats=Object.fromEntries(Object.entries(rest.heats).filter(([part])=>out.parts[part]||!part.includes(':')))
-  const recoil=Object.fromEntries(all.map(g=>['recoil.'+g.id,-armOf(g)]))
-  out.arms.R=[].concat(rest.arms?.R||[],()=>({shoulder:{aim:{mount,pitch:[-1.7,.5],yaw:[-.25,.4],rate:3.4,...home.aim},turn:{x:recoil}}}))
+  out.arms.R=[].concat(rest.arms?.R||[],()=>({shoulder:{aim:{mount,pitch:[-1.7,.5],yaw:[-.25,.4],rate:3.4,...home.aim}}}))
   const mountOf=Object.fromEntries(all.map(g=>[g.id,mountsOf(g)[0]]))
   return {...out,hand:{home:home.id,guns:Object.fromEntries(all.map(g=>[g.id,g])),mounts:mountOf,zone:'armR',joint,at:[...at],turn:[...turn]}}
 }

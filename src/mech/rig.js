@@ -137,7 +137,8 @@ export class Rig{
   aimAt(g,{at,turn:q,space='body',bend},w){
     const k=clamp(w*this.share,0,1)
     if(!k)return
-    const all=1-(1-g.w)*(1-k),mix=k/all
+    // Two halves of one place, from two clips that fade into each other, are the whole of it.
+    const all=this.blending?Math.min(1,g.w+k):1-(1-g.w)*(1-k),mix=k/all
     this.point(at,space,pivot)
     if(g.w)g.at.lerp(pivot,mix);else g.at.copy(pivot)
     const steady=g.w?g.aims:0
