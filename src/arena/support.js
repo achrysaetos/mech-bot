@@ -1,7 +1,7 @@
 // What the support systems show in a fight: the boxes and what is left in them, canisters in flight
 // and their smoke, bricks that go off, and the interceptor's shots.
 import * as T from 'three'
-import {Streaks, Flares, STAR, SHELL, between} from './particles.js'
+import {Streaks, Flares, between} from './particles.js'
 import {smokescreen} from './smokescreen.js'
 
 const {random,min,PI}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -57,17 +57,18 @@ export function support({root,fx,eye,software}){
   const screen=smokescreen({root:group,software}),bits=pieces(group),streaks=new Streaks(120),flares=new Flares(60)
   group.add(streaks.sheet.mesh,flares.sheet.mesh)
   let cast=[],battle=null
-  const spark=(at,dir,count,speed,wide,tone=EMBER)=>{
+  // `heat` is 1 for sparks that leave white hot.
+  const spark=(at,dir,count,speed,wide,heat=.7)=>{
     for(let i=0;i<count;i++){
       n.randomDirection().multiplyScalar(wide).add(dir).normalize().multiplyScalar(speed*between(.35,1))
-      streaks.spark(at.x,at.y,at.z,n.x,n.y,n.z,between(.25,.7),between(.03,.06),tone,between(4,8))
+      streaks.spark(at.x,at.y,at.z,n.x,n.y,n.z,between(.25,.7),between(.02,.045),heat)
     }
   }
   // The canister bursts above the mech. Burning flakes arc down and drag the first white threads with them.
   function burst(at,cloud){
     screen.open(cloud,at);screen.flash(at,WHITE,85,.34)
-    flares.add(at.x,at.y,at.z,5.2,.13,WHITE,5,STAR);flares.add(at.x,at.y,at.z,9,.2,EMBER,1.3)
-    spark(at,UP,16,15,1.4,WHITE)
+    flares.add(at.x,at.y,at.z,3.4,.14,WHITE,16)
+    spark(at,UP,16,15,1.4,1)
     for(let i=0;i<9;i++){
       const a=(i+random()*.7)/9*2*PI,v=between(9,17)
       bits.add('case',at,p.set(Math.sin(a)*v,between(1,8),Math.cos(a)*v),{life:between(.8,1.5),spin:12,scale:.8,burns:true})
@@ -76,7 +77,7 @@ export function support({root,fx,eye,software}){
   const show={
     smoke(e){
       const from=V().fromArray(e.from),dir=V().fromArray(e.dir),{fighter}=cast[e.who],cloud=battle.clouds.find(c=>c.id===e.cloud)
-      flares.add(...e.from,1.1,.06,EMBER,4,STAR);spark(from,dir,7,16,.35)
+      flares.add(...e.from,.8,.07,EMBER,12);spark(from,dir,7,16,.35)
       fx.burst('puff',p.copy(from).addScaledVector(dir,.7),{size:.8,v:q.copy(dir).multiplyScalar(9)})
       fx.burst('puff',p.copy(from).addScaledVector(dir,-.9),{size:.5,v:q.copy(dir).multiplyScalar(-5)})
       if(cloud)bits.add('canister',from,dir.multiplyScalar(THROW).add(fighter.drive.vel),{life:FUSE,spin:0,trail:true,end:it=>burst(it.at,cloud)})
@@ -87,7 +88,7 @@ export function support({root,fx,eye,software}){
       zone.gone=true;body.glow.delete(e.zone)
       const {turn:rest}=fighter.mech.hit.find(v=>v.zone===e.zone),out=V(0,0,1).applyQuaternion(turn.set(...rest)).applyQuaternion(view.node(e.zone).quaternion).applyQuaternion(view.root.quaternion)
       body.where(e.zone,at).addScaledVector(out,.3)
-      flares.add(at.x,at.y,at.z,3.2,.06,WHITE,5,STAR);flares.add(at.x,at.y,at.z,5.6,.12,EMBER,1.1);flares.add(at.x,at.y,at.z,4.6,.17,WHITE,.4,SHELL,.85)
+      flares.add(at.x,at.y,at.z,2.6,.08,WHITE,18)
       fx.burst('pop',at,{size:2.2});spark(at,out,26,26,.8)
       // A flat brick blows straight out, and a little to every side along the armour.
       for(let i=0;i<7;i++)fx.burst('trail',p.copy(at).addScaledVector(n.randomDirection(),.5),{size:between(.8,1.4),v:q.copy(out).multiplyScalar(between(10,34)).addScaledVector(n,9)})
@@ -96,11 +97,11 @@ export function support({root,fx,eye,software}){
     },
     intercept(e){
       const [x,y,z]=e.from,[a,b,c]=e.at,from=V(x,y,z),to=V(a,b,c),dir=to.clone().sub(from).normalize()
-      flares.add(x,y,z,1.15,.05,WHITE,4,STAR);spark(from,dir,5,20,.3,WHITE)
+      flares.add(x,y,z,.8,.05,WHITE,14);spark(from,dir,5,20,.3,1)
       fx.burst('puff',p.copy(from).addScaledVector(dir,-.9),{size:.4,v:q.copy(dir).multiplyScalar(-7)});fx.burst('puff',p.copy(from).addScaledVector(dir,.6),{size:.4,v:q.copy(dir).multiplyScalar(11)})
       streaks.bolt(a,b,c,x,y,z,.05,.045,WHITE,3.2,1.2);streaks.bolt(a,b,c,x,y,z,.3,.05,GREY,.3,0,3)
       // A small dense burst in the air, and the torn body of the shot flies on.
-      flares.add(a,b,c,2.3,.07,WHITE,5,STAR);flares.add(a,b,c,3.4,.17,WHITE,.5,SHELL,.8)
+      flares.add(a,b,c,1.6,.08,WHITE,16)
       fx.burst('pop',to,{size:1.7});spark(to,dir,12,19,1)
       for(let i=0;i<3;i++)bits.add('plate',to,q.copy(dir).multiplyScalar(-between(4,12)).addScaledVector(n.randomDirection(),7),{life:between(1.6,2.6),spin:16,scale:between(.5,.9),hot:true})
       screen.flash(to,WHITE,120,.16);screen.tear(to,4)
@@ -138,7 +139,7 @@ export function support({root,fx,eye,software}){
       bits.step(dt,it=>{
         if(it.trail)fx.burst('puff',it.at,{size:.35})
         if(it.burns&&it.v.y!==0){
-          if(random()<20*dt)spark(it.at,UP,1,3,1,WHITE)
+          if(random()<20*dt)spark(it.at,UP,1,3,1,1)
         }
         if(it.hot&&it.age<.5&&random()<30*dt)fx.burst('trail',it.at,{size:.35})
       })
@@ -153,9 +154,9 @@ export function support({root,fx,eye,software}){
       screen.watch(own?.alive?p.copy(own.drive.pos).setY(own.drive.altitude+own.mech.height*.55):null,own?own.mech.height*.5:0)
     },
     face(camera){
-      streaks.sheet.uniforms.pixel.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
+      streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
       streaks.begin();flares.begin()
-      for(const it of bits.live)if(it.burns&&it.at.y>.1)flares.now(it.at.x,it.at.y,it.at.z,.8,WHITE,2.6*(1-it.age/it.life))
+      for(const it of bits.live)if(it.burns&&it.at.y>.1)flares.now(it.at.x,it.at.y,it.at.z,.5,WHITE,9*(1-it.age/it.life))
       streaks.end();flares.end();bits.draw();screen.face(camera)
     }
   }
