@@ -2,26 +2,32 @@
 // yellow, a stencilled number that says how many shots they carry, a lifting eye and a counter with lamps.
 // Everything is drawn in the frame of the coupling: +z line of fire, +y up, the gun on x < 0.
 import {O, PI, mix, shape} from '../mech/forge.js'
-import {ccw, loft, smoothShade} from '../../geometry-quality-kit/procedural-mesh.js'
+import {ccw, loft, prism, smoothShade, tubeAlong} from '../../geometry-quality-kit/procedural-mesh.js'
 import {Shell, slab, fit, edges} from '../mech/plating.js'
+import {CatmullRomCurve3, Vector3} from 'three'
 export {O, PI, mix, shape, Shell, slab, fit, edges}
 // True for the crowd version. Forge itself drops what is too small for the fight version.
 export const far=f=>f.kit.lite==='crowd'
+// Draws with every piece and corner in the fight version too, for shapes that count their own triangles.
+export const fine=f=>far(f)?f:f.with({kit:{...f.kit,lite:false}})
 
 // Paint of the crane guns. signal, hot and glass come from the mech that carries the gun. A word after a
-// slash is the finish of src/mech/palette.js that it wears like: bare metal is rubbed, paint is chipped.
+// slash is the finish of src/mech/palette.js that it wears like: bare metal is rubbed, paint is chipped and a
+// round out of its box (`bore`) stays clean.
 export const PAINT={
-  hazard:[0x7d5520,.22,.58],ink:[0x17171a,.2,.6],stencil:[0xb9b3a2,.08,.62],
+  hazard:[0x8a7329,.22,.56],ink:[0x17171a,.2,.6],stencil:[0xb9b3a2,.08,.62],
   'steel/mid':[0x4b4c50,.72,.4],'cast/frame':[0x34353a,.52,.58],'soot/dark':[0x141416,.5,.72],bore:[0x0a0a0c,.4,.6],
   frame:[0x3c3d42,.62,.44],graphite:[0x45454a,.55,.47],dark:[0x232428,.5,.48],mid:[0x54555a,.5,.48],
-  'brass/bronze':[0xa27a35,.9,.3],'copper/bronze':[0x8a4f33,.85,.36]
+  chrome:[0x8a8d91,.95,.2],
+  'brass/bronze':[0xa27a35,.9,.3],'brass/bore':[0x9a7a3e,.9,.32],'copper/bronze':[0x8a4f33,.85,.36]
 }
 // A turned ring or pipe along z: a closed outline in r and z, open all the way through. Forge.turn closes its ends.
-export function pipe(f,mat,outline,n=36){
-  const p=ccw(outline),k=f.lite?Math.min(n,f.level.round(Math.max(...p.map(q=>q[0])))):n
+// `sides` is how many the fight version keeps, where the outline of the gun shows them.
+export function pipe(f,mat,outline,n=36,sides=0){
+  const p=ccw(outline),k=f.lite?Math.min(n,Math.max(far(f)?0:sides,f.level.round(Math.max(...p.map(q=>q[0]))))):n
   const m=loft(Array.from({length:k},(_,i)=>{const a=i*2*PI/k;return p.map(([r,z])=>[r*Math.cos(a),r*Math.sin(a),z])}),{closeU:true,closeV:true})
   smoothShade(m,k<12?20:32).shading.edge=.075
-  return f.add(mat,m,'pipe')
+  return f.add(mat,m,'race')
 }
 // A crane gun is this plus its own fields.
 export const smith=(numbers,rest)=>({...numbers,...rest,finishes:{...PAINT,...rest.finishes}})
@@ -30,16 +36,16 @@ const at=(poly,m)=>poly.map(([x,y])=>m(x,y))
 const over=p=>at(p,(x,y)=>[4-x,y]),down=p=>at(p,(x,y)=>[x,6-y])
 const bar=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]]
 // Stencil letters on a grid four wide and six high, with the bridges that a cut sheet needs.
-const half=[[1.88,0],[1,0],[0,1],[0,5],[1,6],[1.88,6],[1.88,4.85],[1.45,4.85],[1.15,4.55],[1.15,1.45],[1.45,1.15],[1.88,1.15]]
+const half=[[1.88,0],[1,0],[0,1],[0,5],[1,6],[1.88,6],[1.9,4.85],[1.45,4.85],[1.15,4.55],[1.15,1.45],[1.45,1.15],[1.9,1.15]]
 const hook=[[2.12,6],[3,6],[4,5],[4,4.1],[2.85,4.1],[2.85,4.55],[2.55,4.85],[2.12,4.85]]
-const stem=bar(0,0,1.2,6),bowl=[[1.4,6],[3,6],[3.9,5.1],[3.9,3.4],[3.1,2.6],[1.4,2.6],[1.4,3.7],[2.5,3.7],[2.75,3.95],[2.75,4.6],[2.5,4.85],[1.4,4.85]]
+const stem=bar(0,0,1.2,6),bowl=[[1.4,6],[3,6],[3.9,5.1],[3.9,3.4],[3.1,2.6],[1.4,2.6],[1.42,3.7],[2.5,3.7],[2.77,3.95],[2.75,4.6],[2.5,4.85],[1.42,4.85]]
 const LETTERS={
   0:[half,over(half)],1:[[[1.2,0],[2.5,0],[2.5,6],[1.5,6],[.3,4.9],[.3,3.9],[1.2,4.5]]],
-  5:[[[0,2.9],[1.15,2.9],[1.15,4.85],[3.9,4.85],[3.9,6],[0,6]],[[1.4,2.5],[2.55,2.5],[2.85,2.2],[2.85,1.45],[2.55,1.15],[2.2,1.15],[2.2,0],[3,0],[4,1],[4,2.7],[3,3.65],[1.4,3.65]],[[1.8,0],[1.8,1.15],[1.45,1.15],[1.15,1.45],[1.15,1.9],[0,1.9],[0,1],[1,0]]],
+  5:[[[0,2.9],[1.15,2.9],[1.15,4.85],[3.9,4.85],[3.9,6],[0,6]],[[1.4,2.5],[2.55,2.5],[2.87,2.2],[2.85,1.45],[2.55,1.15],[2.2,1.15],[2.2,0],[3,0],[4,1],[4,2.7],[3,3.65],[1.4,3.65]],[[1.8,0],[1.8,1.15],[1.45,1.15],[1.15,1.45],[1.15,1.9],[0,1.9],[0,1],[1,0]]],
   6:[half,hook,[[1.4,3.6],[3,3.6],[4,2.6],[4,1],[3,0],[2.2,0],[2.2,1.15],[2.55,1.15],[2.85,1.45],[2.85,2.15],[2.55,2.45],[1.4,2.45]]],
   A:[[[0,0],[1.2,0],[1.85,4.4],[1.85,6],[1.3,6]],[[4,0],[2.7,6],[2.15,6],[2.15,4.4],[2.8,0]],[[1.4,1.2],[2.45,1.2],[2.32,2.25],[1.68,2.25]]],
-  B:[stem,[[1.4,6],[3,6],[3.8,5.2],[3.8,3.9],[3.1,3.2],[1.4,3.2],[1.4,4.2],[2.5,4.2],[2.65,4.35],[2.65,4.7],[2.5,4.85],[1.4,4.85]],[[1.4,0],[3,0],[4,1],[4,2.1],[3.2,2.8],[1.4,2.8],[1.4,1.8],[2.7,1.8],[2.85,1.65],[2.85,1.3],[2.7,1.15],[1.4,1.15]]],
-  C:[half,hook,down(hook)],E:[[[0,0],[3.9,0],[3.9,1.15],[1.2,1.15],[1.2,2.45],[3.3,2.45],[3.3,3.55],[1.2,3.55],[1.2,4.85],[3.9,4.85],[3.9,6],[0,6]]],
+  B:[stem,[[1.4,6],[3,6],[3.8,5.2],[3.8,3.9],[3.1,3.2],[1.4,3.2],[1.42,4.2],[2.5,4.2],[2.65,4.35],[2.65,4.7],[2.5,4.85],[1.42,4.85]],[[1.4,0],[3,0],[4,1],[4,2.1],[3.2,2.8],[1.4,2.8],[1.42,1.8],[2.7,1.8],[2.85,1.65],[2.85,1.3],[2.7,1.15],[1.42,1.15]]],
+  C:[half,hook,down(hook)],E:[[[0,0],[3.9,0],[3.9,1.15],[1.2,1.15],[1.22,2.45],[3.3,2.45],[3.3,3.55],[1.22,3.55],[1.2,4.85],[3.9,4.85],[3.9,6],[0,6]]],
   G:[half,hook,[[2.2,0],[4,0],[4,3],[2.2,3],[2.2,1.95],[2.85,1.95],[2.85,1.15],[2.2,1.15]]],
   H:[[[0,0],[1.2,0],[1.2,2.45],[2.8,2.45],[2.8,0],[4,0],[4,6],[2.8,6],[2.8,3.55],[1.2,3.55],[1.2,6],[0,6]]],I:[bar(1.42,0,2.58,6)],K:[stem,[[1.38,3],[2.65,0],[4,0],[2.72,3],[4,6],[2.65,6]]],
   L:[[[0,0],[3.8,0],[3.8,1.15],[1.2,1.15],[1.2,6],[0,6]]],P:[stem,bowl],R:[stem,bowl,[[1.8,2.2],[3,2.2],[4,0],[2.75,0]]],
@@ -50,14 +56,14 @@ const LETTERS={
 export function stencil(f,text,[x,y,z=0],h,mat='ink'){
   if(h<(far(f)?.3:f.lite?.14:0))return
   const k=h/6,wide=c=>c===' '?2.4:c==='I'||c==='1'?3.6:4.9
-  // The lighter versions would drop the short strokes and straighten the corners.
-  const g=f.with({kit:{...f.kit,lite:false}})
+  // Forge would drop the short strokes of the fight version and straighten their corners.
+  const g=fine(f),stroke=f.lite?p=>{const m=smoothShade(prism(ccw(p),z-.004,z+.006),26);g.add(mat,m,'letter')}:p=>g.plate(mat,'z',p,z-.004,z+.006,.0015,'letter')
   let u=-[...text].reduce((s,c)=>s+wide(c),-.9)/2
   for(const c of text){
     const strokes=c===' '?[]:LETTERS[c]
     if(!strokes)throw Error('The stencil has no '+c)
     const shift=c==='I'?u-1.1:u
-    for(const p of strokes)g.plate(mat,'z',p.map(([a,b])=>[x+(a+shift)*k,y+(b-3)*k]),z-.004,z+.006,.0015,'letter')
+    for(const p of strokes)stroke(p.map(([a,b])=>[x+(a+shift)*k,y+(b-3)*k]))
     u+=wide(c)
   }
 }
@@ -105,13 +111,16 @@ export function umbilical(f,fit,from,{r=.085,park=[from[0]+.05,from[1]+.3,from[2
   armoured(f,[[a,b-.04,c],[a,b-.22,c],[mix([a],[x-s*.44],.3)[0],low+.06,mix([c],[z],.24)[0]],[mix([a],[x-s*.44],.7)[0],low+.04,mix([c],[z],.76)[0]],
     [x-s*.45,mix([b],[y],.12)[0]-.1,z],[x-s*.45,y-.24,z],[x-s*.38,y-.06,z],[x-s*.25,y,z],[x-s*.16,y,z]],r)
 }
-// Hose with a steel spiral round it.
+// Hose with steel cuffs round it. The fight version keeps it round: it hangs in the open, beside the arm.
 export function armoured(f,pts,r){
-  f.hose('rubber',pts,r)
-  if(f.lite)return
-  for(let i=1;i<pts.length-1;i++){
-    const d=pts[i+1].map((n,k)=>n-pts[i-1][k]),l=Math.hypot(...d),p=pts[i],s=.045/l
-    f.link('mid',p.map((n,k)=>n-d[k]*s),p.map((n,k)=>n+d[k]*s),r*1.16,.008,20)
+  if(far(f)){f.hose('rubber',pts,r);return}
+  const curve=new CatmullRomCurve3(pts.map(p=>new Vector3(...p))),n=f.lite?22:36,k=f.lite?8:12
+  const m=tubeAlong(curve.getPoints(n).map(p=>p.toArray()),Array.from({length:k},(_,i)=>[r*Math.cos(i*2*PI/k),r*Math.sin(i*2*PI/k)]),{up:[0,1,0]})
+  f.add('rubber',smoothShade(m,50),'line')
+  const cuffs=f.lite?4:7
+  for(let i=0;i<cuffs;i++){
+    const t=.1+i*.8/(cuffs-1),p=curve.getPoint(t),d=curve.getTangent(t).multiplyScalar(.045)
+    f.link('steel/mid',p.clone().sub(d).toArray(),p.clone().add(d).toArray(),r*1.18,.008,f.lite?10:20)
   }
 }
 // Forged lifting eye with its shackle, standing on y.

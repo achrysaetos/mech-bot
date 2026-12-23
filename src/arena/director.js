@@ -557,7 +557,8 @@ export function director({canvas}){
     else{yaw.set(sight.yaw);pitch.set(sight.pitch);lens.set(open)}
     // The rig sits here too, so that the next shot can swing away from the shoulder.
     for(const c of AXES){at[c].set(camera.position[c],main.vel[c]);shove[c].set(0);slip[c].set(0)}
-    peep.peepEye.value.set(camera.position.x,camera.position.y,camera.position.z,1);    peep.peepMech.value.set(main.f.drive.pos.x,main.f.drive.altitude+main.h*.63,main.f.drive.pos.z,main.h*.62)
+    peep.peepEye.value.set(camera.position.x,camera.position.y,camera.position.z,1)
+    peep.peepMech.value.set(main.f.drive.pos.x,main.f.drive.altitude+main.h*.63,main.f.drive.pos.z,main.h*.62)
     s.other=tracks[sight.lock]??null
     // From the shoulder the way to the crosshair is cleared, from up high the way to the enemy.
     const high=rig.view==='high',{peepLook,peepMech,peepFoe}=peep

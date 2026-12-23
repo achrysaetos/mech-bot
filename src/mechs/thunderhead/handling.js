@@ -24,7 +24,7 @@ const howitzer=(side,s)=>({
   ]})
 })
 export const handling={
-  kick:{chest:[1.4,.4,2.1],hips:[.95,.4,1.7,.75],head:.7},
+  kick:{gear:[2.6,.45,.9,.06],chest:[1.4,.4,2.1],hips:[.95,.4,1.7,.75],head:.7},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{
     howitzerL:howitzer('L',1),howitzerR:howitzer('R',-1),
@@ -38,17 +38,17 @@ export const handling={
     in:clip({keys:[
       {t:0},
       {t:.22,ease:'out',base:{move:[0,.1,-.12],turn:[-.04,0,0]},chest:[-.09,0,0],'shoulder.L':[.1,0,.2],'shoulder.R':[0,0,-.2]},
-      {t:.96,ease:'in',base:{move:[0,-.7,.1],turn:[.03,0,0]},chest:[.04,0,0],'shoulder.L':[-.05,0,.32],'elbow.L':[-.4,0,0],'shoulder.R':[0,0,-.24]},
-      {t:1.25,base:{move:[0,-.5,-.02],turn:[-.02,0,0]},chest:[-.05,0,0],'shoulder.L':[0,0,.36],'elbow.L':[-.5,0,0],'shoulder.R':[0,0,-.26]},
+      {t:.7,ease:'soft',base:{move:[0,-.6,.05],turn:[.03,0,0]},chest:[.04,0,0],'shoulder.L':[-.05,0,.32],'elbow.L':[-.4,0,0],'shoulder.R':[0,0,-.24]},
+      {t:1,ease:'soft',base:{move:[0,-.45,-.04],turn:[-.02,0,0]},chest:[-.03,0,0],'shoulder.L':[0,0,.36],'elbow.L':[-.5,0,0],'shoulder.R':[0,0,-.26]},
       {t:2,ease:'in',...dug}
     ]}),
     // First it rocks forward to loosen the spades, then heaves back and tears them out, then gets up.
     out:clip({keys:[
       {t:0,...dug},
-      {t:.35,ease:'in',base:{move:[0,-1.12,.4],turn:[.12,0,0]},chest:[.16,0,0],'shoulder.L':[-.2,0,.1],'elbow.L':[-.4,0,0]},
-      {t:.85,ease:'out',base:{move:[0,-.62,-.24],turn:[-.05,0,0]},chest:[-.08,0,0],'shoulder.L':[.12,0,.24],'elbow.L':[-.5,0,0],'shoulder.R':[0,0,-.18]},
-      {t:1.15,base:{move:[0,-.78,-.05],turn:[.02,0,0]},chest:[.03,0,0],'shoulder.L':[0,0,.16],'elbow.L':[-.4,0,0],'shoulder.R':[0,0,-.1]},
-      {t:1.6,base:{move:[0,-.36,.1],turn:[.04,0,0]},chest:[.05,0,0]},
+      {t:.45,ease:'soft',base:{move:[0,-1.12,.3],turn:[.09,0,0]},chest:[.12,0,0],'shoulder.L':[-.2,0,.1],'elbow.L':[-.4,0,0]},
+      {t:1.2,ease:'soft',base:{move:[0,-.62,-.24],turn:[-.02,0,0]},chest:[-.03,0,0],'shoulder.L':[.12,0,.24],'elbow.L':[-.5,0,0],'shoulder.R':[0,0,-.18]},
+      {t:1.4,base:{move:[0,-.78,-.05],turn:[.02,0,0]},chest:[.03,0,0],'shoulder.L':[0,0,.16],'elbow.L':[-.4,0,0],'shoulder.R':[0,0,-.1]},
+      {t:1.7,base:{move:[0,-.36,.1],turn:[.04,0,0]},chest:[.05,0,0]},
       {t:2}
     ]})
   },
