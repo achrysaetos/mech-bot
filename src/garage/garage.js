@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {RIVALS} from '../arena/rivals.js'
-import {BERTHS, BLOCKS, EYE, START, WALL, beside, clear} from './plan.js'
+import {BERTHS, BLOCKS, EYE, START, WALL, beside, clear, lineUp} from './plan.js'
 import {SYSTEMS, gunsOf} from './catalogue.js'
 import {garageBook, setupOf, sheetOf} from './save.js'
 import {hangar} from './hangar.js'
@@ -18,8 +18,8 @@ const WALK=2.6,JOG=5.6,REACH=13,LAUNCH=4.6
 const tell=(type,detail={})=>dispatchEvent(new CustomEvent('garage',{detail:{type,...detail}}))
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 
-export function createGarage({scene,r,canvas,pipeline,software,mechs,select}){
-  const known={mechs,guns:gunsOf(mechs),systems:SYSTEMS,rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
+export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select}){
+  const mechs=lineUp(all),known={mechs,guns:gunsOf(mechs),systems:SYSTEMS,rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
   const root=new T.Group();root.name='garage';root.visible=false;scene.add(root)
   const lens=new T.PerspectiveCamera(50,1,.12,220),{classList}=document.body
   const calm=matchMedia('(prefers-reduced-motion:reduce)').matches

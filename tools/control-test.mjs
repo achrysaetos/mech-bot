@@ -12,7 +12,7 @@ try {
  const since=async n=>{const target=(await state()).tick+n;await p.waitForFunction(t=>window.pilotState().tick>=t,target,{timeout:12000})}
  const check=async name=>{let s=await state();log[name]=s;console.log(name,s.status,s.pos.map(v=>+v.toFixed(2)),s.tick);return s}
  const shot=name=>p.screenshot({path:'checks/control-'+name+'.png'})
- await p.goto(pageURL('?verify',process.env.PILOT))
+ await p.goto(pageURL('?verify#pilot',process.env.PILOT))
  await p.waitForSelector('body.ready.inFlight')
  assert.ok((await check('start')).running)
  await p.keyboard.down('w');await since(95)
