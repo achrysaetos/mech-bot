@@ -137,6 +137,12 @@ const crewOf=(match,who)=>match.crew.corners[who]
   until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch'),[])
   until(m,'fight');assert.equal(a.hand.gun.id,'cutter');assert.deepEqual(battle.racks,[])
   hurt(m,0,'cutter',1e4);m.step();assert.equal(a.hand.gun,null)
+  until(m,'break');assert.equal(a.hand.gun.id,'pike','whole guns that the crane took along come back without a job')
+}
+{
+  // A gun that was shot to pieces costs a job.
+  const m=until(hands(),'fight'),[a]=m.battle.fighters
+  hurt(m,0,'pike',1e4);m.step();assert.equal(a.hand.gun,null)
   until(m,'break');m.step();m.step()
   assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),['patch:pike'])
   assert.ok(m.choose(0,'patch:pike')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:pike')));until(m,'fight')
