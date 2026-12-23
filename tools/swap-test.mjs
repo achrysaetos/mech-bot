@@ -4,13 +4,14 @@ import {crane} from '../src/arsenal/index.js'
 import {plate, SWAP} from '../src/combat/hands.js'
 import {berth, RACK} from '../src/combat/racks.js'
 import {gunMech} from '../src/arsenal/view.js'
+import {MechView} from '../src/mech/view.js'
 import {loadMech, mechIds} from './mechs.mjs'
 import {registerHooks} from 'node:module'
-import {Group} from 'three'
+import {Group, Vector3} from 'three'
 
 // What the pictures of the arena need from a browser: the animated ones are left out.
 registerHooks({load:(url,context,next)=>url.endsWith('.avif')?{format:'module',shortCircuit:true,source:'export default ""'}:next(url,context)})
-const [{armoury},{fleet, SLING}]=await Promise.all(['armoury','place/moving'].map(f=>import(`../src/arena/${f}.js`)))
+const [{armoury},{cases},{fleet, SLING}]=await Promise.all(['armoury','cases','place/moving'].map(f=>import(`../src/arena/${f}.js`)))
 
 const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>m.hand.guns[m.hand.home]
 const mechs=Object.fromEntries(all.map(m=>[m.id,m.refit([...Object.values(crane),...all.map(home)])]))
@@ -238,6 +239,15 @@ const tests={
       }
       assert(low>SLING-.3&&low<SLING+.5,`at ${fps} pictures a second it comes down to ${low.toFixed(1)} m`)
     }
+  },
+  'no empty case is built in the middle of a fight'(){
+    const group=new Group(),{spend,update,reset}=cases({group,fx:{burst(){}},pipeline:{adopt(){}}}),gun=kestrel.hand.guns.breach,part=gun.id+':'+gun.casing.part,views=[0,1].map(()=>new MechView(kestrel)),shooter={drive:{vel:new Vector3()},mech:kestrel}
+    reset([gun])
+    const built=group.children.length,shown=()=>group.children.filter(c=>c.visible).length
+    // More shots than cases may lie about, from two guns.
+    for(let shot=0;shot<10;shot++){spend(gun,views[shot%2],part,.2,shooter);for(let i=0;i<60;i++)update(1/60)}
+    assert.equal(shown(),built,'cases that lie about');assert.equal(group.children.length,built,'cases that were built')
+    reset([gun]);assert.equal(shown(),0);assert.equal(group.children.length,built)
   },
   'the same swap gives the same fight'(){
     const run=()=>{const {events,battle}=fight(kestrel,thunderhead,{input:(b,i)=>({swap:true,primary:true,special:i%200<9}),reply:{primary:true,secondary:true},seconds:12,far:35});return JSON.stringify([events,battle.snapshot()])}
