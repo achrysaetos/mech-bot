@@ -27,8 +27,9 @@ const audits=fast?[]:['','--merged'].map(mode=>new Promise(done=>{
 const mech=(await loadMech(id)).wear(read(wear)),{root,stats}=compile(mech,{audit:false}),light=compact(mech),far=compact(mech,'crowd')
 const [width,height,depth]=stats.size
 console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
-// What it wears may stand up behind the head or not.
-say(Math.abs(stats.max[1]-mech.height)<=.12*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
+// What it wears may stand up behind the head or not, and other shoulders than its own may be lower.
+const over=stats.max[1]/mech.height-1
+say(over<=.12&&(over>=-.12||!!wear),'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
 say(Math.abs(stats.min[1])<.02,'stands on the floor at rest',m(stats.min[1]))
 say(stats.triangles<=FULL,'full detail within '+FULL,stats.triangles+' triangles')
 say(light.stats.triangles<=FIGHT,'fight version within '+FIGHT,light.stats.triangles+' triangles')
@@ -100,11 +101,16 @@ if(mech.hit.length){
 // Mounts sit on the geometry and look outwards.
 const tri=new Triangle(),spot=new Vector3(),ray=new Ray(),away=new Vector3()
 const triangles=function*(part){for(const {geometry:g} of part.children)for(let i=0;i<g.index.count;i+=3){tri.setFromAttributeAndIndices(g.attributes.position,g.index.array[i],g.index.array[i+1],g.index.array[i+2]);yield tri}}
-for(const mount of new Set(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m=>mech.mounts[m])))){
-  const at=new Vector3(...mount.at),dir=new Vector3(...mount.dir)
+// Some guns are shut until they fire. They count as they stand when they are open.
+const opens=w=>mech.items.some(i=>i.id===w.id&&'open.'+w.id in mech.signals),drive=new Drive(mech)
+for(const [mount,shut] of new Map(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m=>[mech.mounts[m],opens(w)&&w.id])))){
+  drive.reset();if(shut)drive.cues['open.'+shut]=1
+  drive.pose()
+  const {at,dir}=shut?drive.muzzle(mount.name):{at:new Vector3(...mount.at),dir:new Vector3(...mount.dir)}
   let near=Infinity,block=''
   ray.set(at.clone().addScaledVector(dir,.1),dir)
   for(const part of root.children)for(const t of triangles(part)){
+    if(shut)for(const p of [t.a,t.b,t.c])drive.locate(mech.parts[part.name].joint,p.toArray(),p)
     // The barrels of a gun that comes off are a part of their own, such as rotaryR:barrels.
     if(part.name===mount.part||part.name.startsWith(mount.part+':'))near=Math.min(near,t.closestPointToPoint(at,spot).distanceTo(at))
     if(!block&&ray.intersectTriangle(t.a,t.b,t.c,false,away)&&away.distanceTo(at)<4)block=part.name+' '+m(away.distanceTo(at))+' ahead'
