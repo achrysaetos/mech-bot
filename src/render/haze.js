@@ -38,7 +38,8 @@ void main(){
     if(edge<=0.)continue;
     sum+=poolColor[k]*edge*edge*(atan((end-b)/h)-atan(-b/h))/h*(thick(a.y)+.0008)*.11*exp(-thick(a.y)*max(b,0.));
   }
-  if(far>end){
+  // The sky brings the haze of its own distance along.
+  if(far>end&&far<3900.*slant){
     float b=ray.y/hazeShape.y,more=hazeShape.z*(far-end);
     vec3 p=eyeAt+ray*end;
     more+=hazeShape.x*exp(-max(p.y,0.)/hazeShape.y)*(b<1e-4?far-end:(1.-exp(-b*(far-end)))/b);
