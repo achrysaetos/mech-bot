@@ -94,7 +94,8 @@ export function watch({r,pipeline,canvas,software}){
     const {perSecond,busy:page}=book.recent()
     board.textContent=`${perSecond} pictures a second   card ${pace.card?.toFixed(1)??'?'} ms   page ${page} ms   ${canvas.width} x ${canvas.height}   solids ${pipeline.quality.scale.toFixed(2)}   ${level}`
   }
-  apply(level)
+  // Without a card, viewer.js has already switched everything off.
+  if(!software)apply(level)
   addEventListener('keydown',e=>{if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)show()})
   return {ratio,settle,show,fights,
     reset(match){book.reset();ended=null},
