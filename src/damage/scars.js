@@ -225,9 +225,10 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   ember=ember*(1.-max(hole,max(bare,.9*burnt)))+glow;
   // Paint, then primer, then steel, then what the fire did to all of them.
   if(vScar.y>0.){
-    float seam=clamp(vScar.y,0.,1.);
-    albedo=mix(albedo,vec3(.255,.285,.135)*(.92+.16*fine+.1*big),seam);
-    roughness=mix(roughness,.83,seam);metalness*=1.-seam;
+    // Sprayed on in a hurry: only on what was painted before, thin in places. Bare metal and seals stay.
+    float seam=clamp(vScar.y+big*.35+fine*.2,0.,1.)*(1.-step(.55,metalness))*smoothstep(.012,.05,dot(albedo,vec3(.3,.5,.2)));
+    albedo=mix(albedo,vec3(.118,.138,.058)*(1.+.3*fine+.35*big),seam);
+    roughness=mix(roughness,.8,seam);
   }
   float painted=1.-step(.55,metalness);
   albedo=mix(albedo,vec3(.115,.062,.042)*(.9+.4*fine),primer*(1.-bare)*painted);

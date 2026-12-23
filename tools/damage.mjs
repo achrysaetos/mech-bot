@@ -7,7 +7,7 @@ import {launch, pageURL} from './browser.mjs'
 // arena, `lab.eye(yaw,pitch,distance,height,fov,who)` places the camera, and lab.run(seconds) lets time pass.
 const [file]=process.argv.slice(2),script=await import(pathToFileURL(file)),browser=await launch()
 try{
-  const page=await browser.newPage({viewport:{width:+(process.env.W||1280),height:+(process.env.H||800)}})
+  const page=await browser.newPage({viewport:{width:+(process.env.W||1280),height:+(process.env.H||800)},deviceScaleFactor:+(process.env.DPR||1)})
   page.on('pageerror',e=>console.error(e.stack||e));page.on('console',m=>{if(['error','warning','log'].includes(m.type())&&!/GPU stall|GL Driver/.test(m.text()))console.log(m.text().slice(0,2500))})
   await page.goto(pageURL('?verify&nowarmup#gallery'));await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
   await page.click('[data-arena]:visible');await page.waitForFunction(()=>window.arena?.match,null,{timeout:120000});await page.waitForSelector('body.ready',{state:'attached',timeout:120000})

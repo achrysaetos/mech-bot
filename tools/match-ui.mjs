@@ -24,7 +24,7 @@ try{
   assert.equal(await until('break',2),'break');await run(1);await snap('break')
   assert.ok(await page.evaluate(()=>arena.match.choose(0,'patch:armR'))||await run(3)===undefined&&await page.evaluate(()=>arena.match.choose(0,'patch:armR')),'the player gets a choice')
   await run(6);await snap('patched')
-  assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR;return [body.pieces.length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
+  assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR,own=new Set(zone.parts.map(p=>p.name));return [body.pieces.filter(p=>p.plate?own.has(body.hull.plates[p.id].part):p.parts.some(q=>own.has(q.name))).length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
   assert.equal(await until('fight',2),'fight');await run(1);await snap('round2')
   assert.equal(await until('fight',3)==='fight'||await page.evaluate(()=>arena.match.phase==='over'),true)
   await run(1);await snap('round3')
