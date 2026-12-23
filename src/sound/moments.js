@@ -1,5 +1,6 @@
 // What each event of a fight sounds like. `this` is the Score, see score.js.
-// Every entry gets the event and {when, spec, last}: seconds until it is due, the gun it came from, and whether it was the last round of a pull.
+// Every entry gets the event and {when, spec, last, bare}: seconds until it is due, the gun it came from, whether it was the last round of a pull,
+// and whether it went in where the plate has gone.
 // The events are described in src/combat/README.md. An event without an entry is silent.
 import {voiceOf} from './bake.js'
 
