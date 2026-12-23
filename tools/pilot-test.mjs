@@ -1,0 +1,65 @@
+// The rival pilots without a browser: what they know, how long they keep a plan, and whether they use
+// what lies around. tools/rivals.mjs measures how well a person could read them.
+import assert from 'node:assert/strict'
+import {Match} from '../src/arena/match.js'
+import {grounds} from '../src/arena/grounds.js'
+import {playbook} from '../src/arena/pilots/index.js'
+import {mechIds, loadMech} from './mechs.mjs'
+
+const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),open={...grounds[0],solids:[],stages:null}
+const duel=(a,b,{seed=1,seconds=60,ground,pilot='player',before,each}={})=>{
+  const match=new Match({entries:[{mech:mechs[a],pilot:{skill:.65}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
+  before?.(match)
+  while(match.phase!=='over'&&match.battle.time<seconds){events.push(...match.step());each?.(match)}
+  return {match,events,me:match.pilots[0]}
+}
+const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
+
+const tests={
+  'every plan can be told, wanted and carried out'(){
+    for(const mech of Object.values(mechs)){
+      const {plans,side}=playbook(mech)
+      assert.ok(side===1||side===-1)
+      for(const [id,{hold,say,want,orders}] of Object.entries(plans))
+        assert.ok(hold[0]>=1.5&&hold[1]>hold[0]&&say&&want&&orders,`${mech.id} ${id} is too short to read or not complete`)
+    }
+  },
+  'a pilot says what it is up to, and keeps to it'(){
+    for(const id of Object.keys(mechs)){
+      const other=id==='kestrel'?'thunderhead':'kestrel',{events}=duel(id,other,{seconds:70,pilot:{skill:.65},seed:4}),said=events.filter(e=>e.type==='plan'&&e.who===0)
+      const lasts=said.slice(1).map((e,i)=>e.time-said[i].time)
+      assert.ok(new Set(said.map(e=>e.plan)).size>=3,id+' has only one idea');assert.ok(said.every(e=>e.say.length>3))
+      assert.ok(lasts.filter(t=>t>1.4).length>=lasts.length*.8,id+' changes its mind too fast: '+lasts.map(t=>t.toFixed(1)))
+    }
+  },
+  'it loses a target behind cover, and hears it again after a while'(){
+    const wall={at:[0,30],size:[90,30,4]},off=[]
+    const {me}=duel('kestrel','longreach',{ground:{...open,solids:[wall]},seconds:14,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters,t=battle.time-5
+      // In plain sight for two seconds, then it slips behind the wall and stops at its far end.
+      place(a,0,0);place(b,t<0?60:Math.max(0,60-t*20),t<0?20:55,Math.PI)
+      if(phase==='fight'&&t>0)off.push(p.mind.pos.distanceTo(b.drive.pos))
+    }})
+    assert.ok(!me.mind.seen);assert.ok(Math.max(...off)>12,'it saw through the wall: '+Math.max(...off));assert.ok(off.at(-1)<4,'it never hears where the target went')
+  },
+  'it fetches the gun from a rack and uses it'(){
+    for(const id of ['kestrel','broadside']){
+      if(!mechs[id].hand)continue
+      const {events}=duel(id,'longreach',{seconds:45,ground:open}),took=events.find(e=>e.type==='swap'&&e.who===0&&e.stage==='ready')
+      assert.ok(took,id+' never took a gun');assert.ok(events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time),id+' never fired it')
+    }
+  },
+  'a gun that would throw it on its back waits for the stance'(){
+    const thunder=mechs.thunderhead
+    if(!thunder?.brace)return
+    const {events}=duel('thunderhead','kestrel',{seconds:50,ground:open,pilot:{skill:.65}})
+    assert.deepEqual(events.filter(e=>e.type==='recoil'&&e.who===0&&e.thrown&&/howitzer/.test(e.weapon)),[])
+  },
+  'it dodges, and then a second shot will find it'(){
+    const dashes=[]
+    duel('kestrel','thunderhead',{ground:open,pilot:{skill:.9},each:({battle,pilots:[p]})=>{if(p.dash&&p.dash!==dashes.at(-1)?.dash)dashes.push({dash:p.dash,time:battle.time})}})
+    const gaps=dashes.slice(1).map((d,i)=>d.time-dashes[i].time)
+    assert.ok(dashes.length>1,'it never dodges');assert.ok(Math.min(...gaps)>2.4,'it dodges everything')
+  }
+}
+for(const [name,test] of Object.entries(tests)){test();console.log('ok  ',name)}

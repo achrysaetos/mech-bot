@@ -58,7 +58,53 @@ A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the da
 
 ## Computer pilots
 
-[autopilot.js](autopilot.js) sends a mech the same inputs that a player would. From the weapon numbers it works out the damage each mech can expect at each distance. It then moves to where it does well and its enemy does not. It aims ahead, saves heat, uses cover, and dodges shots and guns that are winding up. `pilot:{range:[near,far]}` in the blueprint tells it the distance that the mech is designed for.
+A pilot sends a mech the same inputs that a player would, and knows what a player in that seat would know. It fights with a plan. It says the plan on the radio, holds it for a few seconds, and can be beaten by whoever reads it.
+
+1. **Mind.** It sees a target only with a clear line. Behind cover or in smoke it guesses on from where the target was last, and hears it again after four seconds.
+2. **Survey.** The fight in a few numbers: distance, heat, who has shots ready, who is open.
+3. **Plan.** Each mech has a book of plans in [pilots/](pilots/index.js). It takes the one that suits the moment and keeps it for at least the time in `hold`. The event `plan` (`who, plan, say`) tells the page.
+4. **Feet and hands.** [feet.js](feet.js) finds the way and dodges. After a dodge it needs a few seconds, and it mostly dodges to the same side. [gunnery.js](gunnery.js) judges what a shot is worth.
+
+`skill` makes the hand steadier, the reaction faster and the choice of plan sharper. It gives no extra health or damage.
+
+### What they do, and what beats it
+
+| Mech | Plan | What you see | What beats it |
+| --- | --- | --- | --- |
+| Every mech | `cover` | Runs out of sight, guns quiet | Go after it. Its vents are open |
+| | `fetch` | Walks straight to a rack | Shoot the arm while it stands there: it takes double damage |
+| | `spend` | Holds a gun that is not its own | Stay past 45 m from a breach cannon. Keep moving across a cutting beam |
+| | `veil` | Smoke, then silence | It comes out on the side it does not favour |
+| Kestrel | `trade` | Walks, square to you | Walk round to its gun side |
+| | `drive` | Stops dead, then the missile rack fires | Put steel between you and it, and dodge late |
+| | `flank` | Runs wide round you | Turn with it and hit it on the way |
+| | `punish` | Comes at you when your guns are empty or your vents are open | Do both out of its sight |
+| Thunderhead | `move` | Walks to new ground | Attack now. It cannot use its howitzers well |
+| | `dig` | Spades down, both howitzers in turn | Get round its side |
+| | `shell` | Fires at the cover you went behind | Leave that cover at once |
+| | `shove` | Backs away from you | Stay on it |
+| Longreach | `stalk` | Runs from hide to hide | Close in |
+| | `nest` | On one knee | Break the line, come from the side |
+| | `long` | On one knee, a long charge | Get behind something solid |
+| | `fend` | Runs from you | Run it down. It cannot kneel |
+| Broadside | `advance` | Walks at you, cannons running | Stay past 46 m |
+| | `pin` | Rockets while it closes in | Run across, not back |
+| | `ripple` | Plants its feet | Get behind something solid |
+| | `hold` | Waits in the open | Take the long shots |
+| Stiletto | `circle` | Runs round you, always the same way | Turn against it |
+| | `bait` | Walks in the open | Keep your big gun loaded |
+| | `dive` | Runs at your back when your big guns are empty | Move, and save one shot for it |
+| | `away` | Leaves, always to the same side | Aim there |
+| Every mech | `last` | Nearly dead. Each one has its own way | Do not hurry |
+
+### Can a person read them?
+
+```sh
+npm run rivals -- 6                            # every pairing, six times for each kind of player
+npm run rivals -- 20 --mechs=kestrel,thunderhead --players=plain,reader
+```
+
+It measures how long plans last, how often a watcher names the plan from what can be seen, how much more a player wins who answers the plan, and how often holding every button wins.
 
 ## The player
 
@@ -88,7 +134,8 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | File | Purpose |
 | --- | --- |
 | [arena.js](arena.js), [governor.js](governor.js) | The page mode: loading, the loop, switching it on and off, and the picture size on slow graphics cards |
-| [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
+| [match.js](match.js) | The rules of a match |
+| [autopilot.js](autopilot.js), [pilots/](pilots/index.js), [feet.js](feet.js), [gunnery.js](gunnery.js), [paths.js](paths.js) | Computer pilots: what they know, their plans, their feet, their guns, and ways round the scenery |
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
