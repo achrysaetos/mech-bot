@@ -103,7 +103,7 @@ export default biped({
   },
   // One leg trails far back. The feet swing out to the side that it slides from.
   chassis:{
-    walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:12.5,windup:.12},
+    walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:9.8,windup:.16},
     trail:{L:{x:{drift:-.7,carve:-.35},y:{dash:.35},z:{dash:-1.1},tilt:{dash:.35}},R:{x:{drift:-.7,carve:-.35},y:{dash:1.15},z:{dash:-1.7},tilt:{dash:.8}}}
   },
   jets:['L','R'].flatMap(k=>[
