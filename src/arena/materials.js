@@ -227,9 +227,9 @@ vec4 mirrorAt(vec3 at,vec3 d,float blur){
 const rain=`
 vec2 drops(vec2 p){
   vec2 sum=vec2(0.);
-  for(int k=0;k<3;k++){
-    vec2 q=p*(1.6+.7*float(k))+vec2(17.3,5.1)*float(k),id=floor(q),f=fract(q)-.5;
-    vec3 h=fract(sin(vec3(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3)),dot(id,vec2(419.2,371.9)))+float(k))*43758.5453);
+  for(int k=0;k<2;k++){
+    vec2 q=p*(1.9+.9*float(k))+vec2(17.3,5.1)*float(k),id=floor(q),f=fract(q)-.5;
+    vec3 h=fract(id.xyx*vec3(.1031,.1030,.0973)+float(k)*.37);h+=dot(h,h.yzx+33.33);h=fract((h.xxy+h.yzz)*h.zyx);
     float age=fract(clock*(1.1+h.z*.6)+h.x*7.);vec2 d=f-(h.xy-.5)*.5;
     float l=length(d),w=l-age*.42;
     sum+=d/max(l,.01)*sin(w*58.)*exp(-w*w*620.)*(1.-age)*step(h.z,raining*1.1);

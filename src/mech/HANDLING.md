@@ -31,22 +31,31 @@ export const handling={
 | `kick.chest` | hertz, damping, how much a shot above or beside the waist twists it |
 | `kick.hips` | hertz, damping, how far they are shoved, how much of that goes down |
 | `kick.head` | how much of the turn of the chest the head takes back |
+| `kick.hold` | how much of it the arms take back, so that the gun keeps its line while the body gives. High for guns that never stop firing |
 | `ready` | what the body adds while it has a target, at `t` 1 |
 | `guns.<id>.wind` | clip over the windup, 0 to 1 |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
+| `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 0, and how many radians the arm trembles |
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
 | `thump` | metres that the hips drop when the stance locks |
+| `knee` | the part that a kneeling mech comes down on, or a list: the first one that is still on the mech. The floor stops it dead, the chest folds over the blow, and from then until it rises the hips ride over the planted knee, whatever the kick does to the rest. It reports `motion` with the mark `knee` and the `speed` it hit with |
 | `brace.in`, `brace.out` | clips over the way down and the way up. `t` 1 is the finished stance. With `bite` in the rules, 1 to 2 is the bite |
+| `body` | for a stance that clips can't show: `drive=>({reset,step(dt,input),pose(rig,signals),share})`. It poses the whole body itself, and `share`, 0 to 1, tells how much of the body is its own. Stiletto's slide is one (`src/mechs/stiletto/skate.js`) |
+| `brace.firm` | joints that stop swinging in the stance, with all that hangs from them: a shield that stands on the floor |
+| `brace.ready` | how much of `ready` stays in the stance, .35 if you leave it out. 0 when the stance puts an arm in an exact place |
 | `vent` | the pose while it vents heat, at `t` 1 |
 | `swap` | own clips in place of the shared `drop`, `reach`, `lock` and `wake` |
 
 `kick` is measured at a third of what the body can take standing. Bigger and smaller shots scale from there by the `impulse` of the weapon, and the limit of the stance makes the body stiffer.
 
+The guns from the crane have their own rows in `carried.js`, one for all mechs. A mech that wants another answer to one of them names it in its own `guns`.
+
 ## Rules of thumb
 - A clip adds to what is below it, so an empty key means no change. Leave the legs to the walk: shift `base` and the knees follow.
 - Use `kick:[x,y,z]` in a clip for a swing that must take the gun off its target. `turn` on an arm that aims is taken back by the aim.
 - Heavy mechs get lower hertz and more reach. Never raise the damping above .6: the swing back is what sells the weight.
+- The gun in the hand never goes through the floor. The forearm lifts it `CLEAR` metres above it, whatever a clip or a kick asks for.
 - `swap.dock` moves with the mech. `meet()` solves the forearm onto it on every tick and leans the hips when the arm is too short.
 
 ## Aim and hits

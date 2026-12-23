@@ -8,12 +8,13 @@ export {O, PI, mix, shape, Shell, slab, fit, edges}
 // True for the crowd version. Forge itself drops what is too small for the fight version.
 export const far=f=>f.kit.lite==='crowd'
 
-// Paint of the crane guns. signal, hot and glass come from the mech that carries the gun.
+// Paint of the crane guns. signal, hot and glass come from the mech that carries the gun. A word after a
+// slash is the finish of src/mech/palette.js that it wears like: bare metal is rubbed, paint is chipped.
 export const PAINT={
   hazard:[0x7d5520,.22,.58],ink:[0x17171a,.2,.6],stencil:[0xb9b3a2,.08,.62],
-  steel:[0x4b4c50,.72,.4],cast:[0x34353a,.52,.58],soot:[0x141416,.5,.72],bore:[0x0a0a0c,.4,.6],
+  'steel/mid':[0x4b4c50,.72,.4],'cast/frame':[0x34353a,.52,.58],'soot/dark':[0x141416,.5,.72],bore:[0x0a0a0c,.4,.6],
   frame:[0x3c3d42,.62,.44],graphite:[0x45454a,.55,.47],dark:[0x232428,.5,.48],mid:[0x54555a,.5,.48],
-  brass:[0xa27a35,.9,.3],copper:[0x8a4f33,.85,.36]
+  'brass/bronze':[0xa27a35,.9,.3],'copper/bronze':[0x8a4f33,.85,.36]
 }
 // A turned ring or pipe along z: a closed outline in r and z, open all the way through. Forge.turn closes its ends.
 export function pipe(f,mat,outline,n=36){
@@ -68,8 +69,8 @@ export function chevrons(f,[x,y,z=0],w,h,n,mat='ink'){
 
 // The shoe that the four claws close over, and the neck behind it. `to` is where the gun begins.
 export function shoe(f,to=-.44){
-  f.plate('steel','x',[[-.37,-.33],[-.44,-.26],[-.44,.26],[-.37,.33],[.37,.33],[.44,.26],[.44,-.26],[.37,-.33]],-.19,-.012,.016)
-  f.plate('cast','x',[[-.34,-.17],[-.4,-.11],[-.4,.11],[-.34,.17],[.34,.17],[.4,.11],[.4,-.11],[.34,-.17]],to,-.18,.012)
+  f.plate('steel/mid','x',[[-.37,-.33],[-.44,-.26],[-.44,.26],[-.37,.33],[.37,.33],[.44,.26],[.44,-.26],[.37,-.33]],-.19,-.012,.016)
+  f.plate('cast/frame','x',[[-.34,-.17],[-.4,-.11],[-.4,.11],[-.34,.17],[.34,.17],[.4,.11],[.4,-.11],[.34,-.17]],to,-.18,.012)
   if(far(f))return
   // Bayonet spigot that turns in the plate, with its four lugs.
   const p=f.face([-.012,0,0],'x')
@@ -79,11 +80,11 @@ export function shoe(f,to=-.44){
 // Upright bar for the fist, on an arm from the gun that passes under it. `wall` is the side of the gun.
 export function handle(f,{grip:[x,y,z],fist=.4},wall){
   const h=fist+.12
-  f.disk('cast',[x,y,z],'y',.08,2*h,.012,20)
+  f.disk('cast/frame',[x,y,z],'y',.08,2*h,.012,20)
   for(const k of [-1,1])f.disk('dark',[x,y+k*(h-.022),z],'y',.115,.06,.014,20)
   // The arm runs level out of the gun, and drops to the foot of the bar on its way.
   const low=y-h-.02,m=mix([wall],[x],.3)[0],n=mix([wall],[x],.62)[0],root=Math.max(low,-.5)
-  f.hull('steel','x',[[wall,z,root,.34,.28,.05],[m,z,root,.24,.2,.045],[n,z,low,.2,.16,.035],[x+.1,z,low,.19,.14,.035]],.01)
+  f.hull('steel/mid','x',[[wall,z,root,.34,.28,.05],[m,z,root,.24,.2,.045],[n,z,low,.2,.16,.035],[x+.1,z,low,.19,.14,.035]],.01)
   if(f.lite)return
   const rows=Math.round(2*(fist-.1)/.075)
   for(let i=0;i<rows;i++)f.disk('rubber',[x,y+(i-(rows-1)/2)*.075,z],'y',.09,.05,.01,18)
@@ -95,10 +96,10 @@ export function handle(f,{grip:[x,y,z],fist=.4},wall){
 // holder on the gun while that hangs in a rack. `from` is the port, which opens downwards.
 export function umbilical(f,fit,from,{r=.085,park=[from[0]+.05,from[1]+.3,from[2]-.1]}={}){
   const [a,b,c]=from,p=f.face(from,'y',-1)
-  p.disk('cast',[0,0,.0],'z',r*1.75,.12,.018,24);p.disk('copper',[0,0,.08],'z',r*1.32,.06,.01,24)
+  p.disk('cast/frame',[0,0,.0],'z',r*1.75,.12,.018,24);p.disk('copper/bronze',[0,0,.08],'z',r*1.32,.06,.01,24)
   // The way in: inboard to the socket, outboard to the holder.
   const [x,y,z]=fit?fit.feed:park,s=fit?1:-1,g=f.face([x,y,z],'x',-s)
-  g.disk('steel',[0,0,.05],'z',.125,.16,.016,24);g.disk('dark',[0,0,.15],'z',.15,.07,.016,24);g.disk('copper',[0,0,.21],'z',.112,.06,.01,24)
+  g.disk('steel/mid',[0,0,.05],'z',.125,.16,.016,24);g.disk('dark',[0,0,.15],'z',.15,.07,.016,24);g.disk('copper/bronze',[0,0,.21],'z',.112,.06,.01,24)
   if(!far(g))for(let i=0;i<8;i++)g.at(O,[0,0,i*PI/4]).pad('mid',[.15,0,.15],.03,.045,.06,.01,.004)
   const low=b-.42
   armoured(f,[[a,b-.04,c],[a,b-.22,c],[mix([a],[x-s*.44],.3)[0],low+.06,mix([c],[z],.24)[0]],[mix([a],[x-s*.44],.7)[0],low+.04,mix([c],[z],.76)[0]],
@@ -116,47 +117,47 @@ export function armoured(f,pts,r){
 // Forged lifting eye with its shackle, standing on y.
 export function eye(f,p,k=1){
   const g=f.at(p,O,[k,k,k])
-  g.hull('cast','y',[[-.04,0,0,.16,.42,.04],[.05,0,0,.1,.3,.03]],.012)
-  g.at([0,.13,0],[0,PI/2,0]).border('steel',Array.from({length:14},(_,i)=>[.15*Math.cos(i*PI/7),.15*Math.sin(i*PI/7)]),-.045,.045,.07,.012)
-  if(far(g)){g.hoop('steel',[0,.26,0],'z',.2,.14,.06);return}
+  g.hull('cast/frame','y',[[-.04,0,0,.16,.42,.04],[.05,0,0,.1,.3,.03]],.012)
+  g.at([0,.13,0],[0,PI/2,0]).border('steel/mid',Array.from({length:14},(_,i)=>[.15*Math.cos(i*PI/7),.15*Math.sin(i*PI/7)]),-.045,.045,.07,.012)
+  if(far(g)){g.hoop('steel/mid',[0,.26,0],'z',.2,.14,.06);return}
   // Bow shackle, leaning over.
   const s=g.at([0,.13,0],[.5,0,0]),bow=Array.from({length:9},(_,i)=>{const a=-.35+i*(PI+.7)/8;return [.135*Math.cos(a)*(1+.12*Math.sin(a)),.2+.15*Math.sin(a),0]})
   s.hose('nickel',[[.095,0,0],...bow,[-.095,0,0]],.034)
   s.link('nickel',[-.16,0,0],[.16,0,0],.036,.008,18)
   for(const e of [-1,1])s.disk('nickel',[e*.1,0,0],'x',.062,.05,.012,18)
-  s.disk('cast',[.175,0,0],'x',.055,.05,.01,6)
+  s.disk('cast/frame',[.175,0,0],'x',.055,.05,.01,6)
 }
 // Hydraulic cylinder from p to q with its gland, ports and end cap. Draws nothing of the rod.
-export function cylinder(f,p,q,r,{mat='cast',ports=1}={}){
+export function cylinder(f,p,q,r,{mat='cast/frame',ports=1}={}){
   const s=k=>mix(p,q,k),l=Math.hypot(...q.map((n,i)=>n-p[i])),e=n=>n/l
   f.link(mat,s(0),s(1-e(.08)),r,.02,32)
-  f.link('steel',s(1-e(.16)),q,r*1.14,.016,32);f.link('dark',s(-e(.03)),s(e(.1)),r*1.12,.02,32)
+  f.link('steel/mid',s(1-e(.16)),q,r*1.14,.016,32);f.link('dark',s(-e(.03)),s(e(.1)),r*1.12,.02,32)
   if(far(f))return
   for(const k of [.3,.7])f.link('dark',s(k-e(.03)),s(k+e(.03)),r*1.05,.008,32)
-  f.link('copper',s(1),s(1+e(.03)),r*.72,.008,24)
-  if(ports)for(const k of [e(.2),1-e(.26)]){const [x,y,z]=s(k);f.disk('steel',[x,y-r*1.02,z],'y',.045,.08,.01,18);f.disk('nickel',[x,y-r*1.02-.05,z],'y',.034,.04,.006,6)}
+  f.link('copper/bronze',s(1),s(1+e(.03)),r*.72,.008,24)
+  if(ports)for(const k of [e(.2),1-e(.26)]){const [x,y,z]=s(k);f.disk('steel/mid',[x,y-r*1.02,z],'y',.045,.08,.01,18);f.disk('nickel',[x,y-r*1.02-.05,z],'y',.034,.04,.006,6)}
 }
 // Hexagon bolt on a washer, facing +z. Lighter than Forge.bolt, because a gun carries more than a hundred.
 export function stud(f,x,y,z,r=.024){
-  if(f.lite){if(!far(f)&&r>=.03)f.disk('cast',[x,y,z+r*.4],'z',r*1.3,r,0,6);return}
-  f.disk('cast',[x,y,z+r*.1],'z',r*1.36,r*.44,r*.1,12);f.disk('steel',[x,y,z+r*.6],'z',r,r*.7,r*.14,6)
+  if(f.lite){if(!far(f)&&r>=.03)f.disk('cast/frame',[x,y,z+r*.4],'z',r*1.3,r,0,6);return}
+  f.disk('cast/frame',[x,y,z+r*.1],'z',r*1.36,r*.44,r*.1,12);f.disk('steel/mid',[x,y,z+r*.6],'z',r,r*.7,r*.14,6)
 }
 // A ring of them on a flange, and a list.
 export const ringOf=(f,[x,y,z],r,n,b=.026,a0=0)=>{for(let i=0;i<n;i++){const a=a0+i*2*PI/n;stud(f,x+r*Math.cos(a),y+r*Math.sin(a),z,b)}}
 export const bolts=(f,pts,z=0,r=.024)=>{for(const [x,y] of pts)stud(f,x,y,z,r)}
 // Hand rail for the crew, along x on a face: the thing that tells how big the gun is.
-export function rail(f,[x,y,z],w,h=.1,mat='steel'){
+export function rail(f,[x,y,z],w,h=.1,mat='steel/mid'){
   if(far(f))return
   for(const k of [-1,1])f.link(mat,[x+k*w/2,y,z-.01],[x+k*w/2,y,z+h],.017,.004,8)
   f.link(mat,[x-w/2-.025,y,z+h],[x+w/2+.025,y,z+h],.0185,.005,8)
-  for(const k of [-1,1])f.disk('cast',[x+k*w/2,y,z+.008],'z',.034,.024,.005,10)
+  for(const k of [-1,1])f.disk('cast/frame',[x+k*w/2,y,z+.008],'z',.034,.024,.005,10)
 }
 // Maker's plate with rows of small print.
 export function plaque(f,[x,y,z],w=.2,h=.13){
   if(far(f))return
   f.pad('nickel',[x,y,z+.003],w,h,.012,.012,.003)
   for(let i=0;i<4;i++)f.pad('ink',[x-(i%2)*w*.12,y+h*(.3-i*.2),z+.011],w*(.78-(i%2)*.24),h*.075,.005,.002,.0008)
-  for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]])f.disk('steel',[x+a*w*.45,y+b*h*.4,z+.011],'z',.007,.008,.001,8)
+  for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]])f.disk('steel/mid',[x+a*w*.45,y+b*h*.4,z+.011],'z',.007,.008,.001,8)
 }
 // The counter: one lamp for each shot along x, in a deep steel channel. The shutter is a part of its own that
 // slides over one more lamp with every shot: give its joint `move` along the channel with the signal `used`.
@@ -167,14 +168,14 @@ export function counter(f,n,{h=.15,pitch=LAMP}={}){
   for(let i=0;i<n;i++){
     const x=(i-(n-1)/2)*pitch
     f.pad('hot',[x,0,.016],pitch-.072,h*.74,.03,.018,.006)
-    if(!far(f))f.border('cast',shape(pitch-.027,h,.03).map(([u,v])=>[u+x,v]),.008,.034,.016,.004)
+    if(!far(f))f.border('cast/frame',shape(pitch-.027,h,.03).map(([u,v])=>[u+x,v]),.008,.034,.016,.004)
   }
 }
 export function shutter(f,n,{h=.15,pitch=LAMP}={}){
   const w=n*pitch,x=w
-  f.pad('cast',[x,0,.062],w,h+.03,.028,.02,.006)
+  f.pad('cast/frame',[x,0,.062],w,h+.03,.028,.02,.006)
   if(far(f))return
   for(let i=0;i<n;i++)f.pad('hazard',[x+(i-(n-1)/2)*pitch,0,.077],pitch*.7,h*.24,.006,.006,.001)
-  f.pad('steel',[x-w/2+.02,0,.09],.03,h*.7,.05,.008,.004)
+  f.pad('steel/mid',[x-w/2+.02,0,.09],.03,h*.7,.05,.008,.004)
 }
-export const rails=(f,n,{h=.15,pitch=LAMP}={})=>{for(const k of [-1,1])f.pad('steel',[n*pitch/2,k*(h/2+.045),.045],n*pitch*2+.07,.045,.08,.012,.006)}
+export const rails=(f,n,{h=.15,pitch=LAMP}={})=>{for(const k of [-1,1])f.pad('steel/mid',[n*pitch/2,k*(h/2+.045),.045],n*pitch*2+.07,.045,.08,.012,.006)}

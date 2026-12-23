@@ -100,6 +100,13 @@ const tests={
     run(400);b.drive.pos.set(-3,0,-5.8);run(500,{},{swap:true})
     assert.equal(b.hand.gun.id,'cutter');assert.equal(b.hand.gun.shots,2);assert.equal(b.zones.cutter.hp,33)
   },
+  'a big shot that leaves the barrel of a gun goes with that gun, and comes back with it'(){
+    const {longreach}=mechs
+    if(!longreach)return
+    const {battle,f}=fight(longreach,kestrel,{seconds:4,input:once}),big=f.weapons.overcharge
+    assert.equal(f.hand.gun.id,'breach');assert.ok(big.disabled)
+    battle.rearm(f);assert.equal(f.hand.gun.id,'rail');assert.ok(!big.disabled)
+  },
   'a lost arm takes its gun along, and nothing can be taken then'(){
     const {f,of,battle}=fight(thunderhead,kestrel,{input:{swap:true},seconds:3,each(b,i){if(i===290){const [f,e]=b.fighters;b.damage(e,f,'armR',1e4,'test',f.centre,f.drive.pos.clone().set(0,0,-1))}}})
     assert.equal(f.hand.gun,null);assert.ok(of('discard').length);assert.equal(battle.offer(f),null);assert.ok(!f.volumes.some(v=>v.zone==='breach'))
