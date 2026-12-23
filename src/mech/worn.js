@@ -9,7 +9,7 @@ import {triangulateFace} from '../../geometry-quality-kit/procedural-mesh.js'
 import {plain} from './palette.js'
 
 const USUAL={chips:1,dust:1,soot:1,grime:1,primer:0x43291e,steel:0x96938c,earth:0x8b7459,parts:{}}
-const METAL=['frame','ember','graphite','dark','mid','nickel','bronze','chrome'],BARE=['rubber','gap','bore']
+const METAL=['frame','ember','graphite','dark','mid','nickel','bronze','chrome'],BARE=['rubber','gap','bore','ceramic']
 // Trim is thin and would lose its line, so it chips less than a plate.
 const TRIM={white:.35}
 const ROUND=['hub','race','line','shaft','seat','fastener','socket']
@@ -27,7 +27,8 @@ export function climate(mech){
 }
 // A gun from another mech brings its own colours along, as in 'autocannon/dark'.
 const usual=finish=>finish.split('/').pop()
-export const kind=(finish,[,,,glow])=>glow||plain(finish)||BARE.includes(usual(finish))?0:METAL.includes(usual(finish))?.5:1
+// 1 for paint, .5 for metal that was never painted, 0 for what does not wear. Paint is less than half metal.
+export const kind=(finish,[,metalness,,glow])=>glow||plain(finish)||BARE.includes(usual(finish))?0:METAL.includes(usual(finish))||metalness>=.5?.5:1
 
 // For every corner of every triangle of a piece, in the order of toTriangles(): how far it is from
 // the four nearest sharp outside edges of its face. Those distances are linear over the triangle, so

@@ -51,6 +51,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `arms` | How each arm fights: `aim`, `punch`, `chop`, `sweep` |
 | `mounts`, `weapons` | Where shots leave from and what they do. See [the combat interface](../combat/README.md) |
 | `support` | Where the smoke canisters, the interceptor, the reactive bricks and the heat vents sit. See [below](#support-systems) |
+| `chains` | Rows of links that hang between moving parts, such as an ammunition belt. See [below](#belts-and-chains) |
 | `zones`, `hit` | Changes to health and to the volumes that shots strike |
 | `glow` | One colour for eyes, lenses and lights |
 | `weather` | How worn the paint is. Without it a mech gets the usual amount. `{chips:1,dust:1,soot:1,grime:1}` run from 0 to 3, `reach` is how high the dust climbs in metres, `primer`, `steel` and `earth` are colours, and `parts:{shield:{chips:2}}` multiplies chips, dust or soot for single parts. [worn.js](../mech/worn.js) finds the edges, muzzles and corners by itself |
@@ -206,6 +207,16 @@ Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. `smoke
 | `vents` | .84, .96, .1 each | On the back, +z out. The flaps open with the signal `vent` |
 
 To see a pair, or what is left of it, use `PARAM='{"support":["smoke","bricks"]}' npm run render -- --mech=<id>`.
+
+### Belts and chains
+
+```js
+chains:{belt:{zone:'belt',pitch:.27,slack:.05,run:{'spun.gun':1.7},
+  through:[{joint:'chest',at:[-1.6,9.4,-2.9],dir:[-1,0,0],up:[0,1,0]},{joint:'elbow.R',at:[-3.9,7.6,0],dir:[0,-1,0],up:[-1,0,0]}],
+  draw:(f,i,count)=>{},hit:i=>i%3===1?[{capsule:[[0,0,-.3],[0,0,.3]],r:.32}]:[]}}
+```
+
+A row of links runs through two or more places, in model coordinates, that ride on joints. `dir` is the way it runs there and `up` its outer face. It keeps its length in every pose: it bends more when its ends come closer. `pitch` is the length of a link in metres and `slack` the share that it is longer than the shortest smooth way. `run` turns signals into metres that it feeds. Each link is a part and a joint, `belt.0` and so on, drawn with +z the way it runs, +y its outer face and x its width. The first and the last one belong inside something. A belt with a zone of its own that `sheds` falls off link by link.
 
 ### Joints and gain tables
 
