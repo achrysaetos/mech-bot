@@ -162,7 +162,7 @@ export class Reactions{
   falling(act,dt){
     const {drive,fall}=this,{rag}=fall
     if(act.quiet)return
-    fall.step(dt,{solids:drive.world?.solids??[],limit:drive.world?.arena.radius})
+    fall.step(dt,{solids:drive.world?.solids??[],limit:drive.world?.arena?.radius})
     for(const {body,at,speed,normal} of rag.strikes){
       const load=min(1,rag.by[body].mass/rag.mass*speed/2)
       if(load>.03)this.tell('crash',{part:body,at,speed,load,normal})
