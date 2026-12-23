@@ -2,6 +2,7 @@
 // `call:'breach'` in its entry. Both guns come down at once, one on each pad, for whoever gets there.
 // Late in the match a single siege tube comes down, in the middle once the last round has cleared it.
 import {crane} from '../arsenal/index.js'
+import {RACK} from '../combat/racks.js'
 import {around} from './grounds.js'
 import {clearance} from './paths.js'
 
@@ -33,16 +34,21 @@ export function supply(match){
   const sent=new Map(),apart=([x,z],p)=>Math.hypot(x-p.x,z-p.z)
   // A clear place a few steps away, as far from the enemy as it gets.
   const beside=f=>{
-    const {pos}=f.drive,foes=battle.fighters.filter(e=>e.alive&&e.team!==f.team),others=battle.fighters.filter(e=>e!==f&&e.alive)
+    // In overtime the ring goes on closing until the gun is in the hand.
+    const {pos}=f.drive,wide=match.ring-(match.phase==='overtime'?ground.radius/match.rules.closing*(RETURN.siren+RACK.falling+3):0),foes=battle.fighters.filter(e=>e.alive&&e.team!==f.team),others=battle.fighters.filter(e=>e!==f&&e.alive)
     for(const r of RETURN.steps){
-      const spots=Array.from({length:16},(_,i)=>around(i*TAU/16,r)).map(([x,z])=>[pos.x+x,pos.z+z]).filter(([x,z])=>Math.hypot(x,z)<match.ring-RETURN.room-2
+      const spots=Array.from({length:16},(_,i)=>around(i*TAU/16,r)).map(([x,z])=>[pos.x+x,pos.z+z]).filter(([x,z])=>Math.hypot(x,z)<wide-RETURN.room-2
         &&battle.solids.every(s=>clearance(s,x,z)>RETURN.room)&&others.every(e=>apart([x,z],e.drive.pos)>9)&&battle.racks.every(k=>Math.hypot(k.at[0]-x,k.at[1]-z)>9))
       const far=at=>Math.min(...foes.map(e=>apart(at,e.drive.pos)))
       if(spots.length)return spots.reduce((a,b)=>far(b)>far(a)?b:a)
     }
   }
   const fetch=f=>{
-    const {home,own}=f.hand,old=battle.racks.find(r=>r.phase==='ready'&&r.taker===null&&!r.bare&&r.gun===own)
+    const {home,own}=f.hand
+    // After a swap that was cut, its gun lies under a rack that still holds the other one. It stays there while the mech is near.
+    const under=battle.racks.find(r=>r.phase==='ready'&&r.gun&&r.spare===own)
+    if(under&&apart(under.at,f.drive.pos)>=RETURN.near){under.spare=null;battle.store.push(own)}
+    const old=battle.racks.find(r=>r.phase==='ready'&&r.taker===null&&!r.bare&&r.gun===own)
     if(old?apart(old.at,f.drive.pos)<(old===sent.get(f.id)?RETURN.lost:RETURN.near):!battle.store.includes(own))return
     const at=beside(f)
     if(!at)return
