@@ -44,7 +44,8 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
       const t=calm?0:clock
       // A tall screen has no room for the aisle. It shows the first mech from its feet up.
       if(lens.aspect<1){const at=V(2.2+Math.sin(t*.05)*.5,1.3,13-Math.min(t*.05,3));return {at,...aim(at,V(-12,3.6,-7)),fov:60}}
-      const at=V(1.1+Math.sin(t*.05)*.5,1.15,21-Math.min(t*.05,3))
+      // In the light that comes through the gap of the door, so that it fans out to both sides.
+      const at=V(Math.sin(t*.05)*.06,1.15,21-Math.min(t*.05,3))
       return {at,...aim(at,V(-.4,6.4,-30)),fov:wide(36,1.2)}
     },
     walk(){

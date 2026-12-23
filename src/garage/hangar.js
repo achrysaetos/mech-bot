@@ -24,7 +24,7 @@ export function hangar({software=false,known,adopt}){
   const light={
     key:{at:[0,11,-88],to:[0,5.5,0],color:tone(0xd6e6ff),power:2.6,angle:.56},
     sky:{zenith:[.012,.015,.02],horizon:[.02,.024,.03],ground:[.012,.011,.01],power:1,clouds:0},
-    haze:{color:[.008,.011,.015],density:.0085,floor:18,high:.0035,sun:.2},
+    haze:{color:[.008,.011,.015],density:.0085,floor:18,high:.0035,sun:.1},
     floods:[...front,...back],exposure:1,room:25
   }
   const place=hall(root,light.floods),docks=berths(root),guns=gunWall(root,known,adopt),loose=props(root,{software})
@@ -61,7 +61,6 @@ export function hangar({software=false,known,adopt}){
       loose.update(dt);place.update(dt)
       const open=clamp((place.gap-.4)/20);shine.gap.value=place.gap;light.key.live=place.ringing>.01
       shine.dawn.value.copy(light.key.color).multiplyScalar(1-open*.35)
-      light.key.power=2.6
       now.forEach((n,i)=>lamp(i,n,dt))
       const e=look?.matrixWorld.elements,away=!!e&&-e[10]>.3
       if(away!==turned){turned=away;glare=0;if(!turned)spare.forEach((l,i)=>Object.assign(l,usual[i]))}

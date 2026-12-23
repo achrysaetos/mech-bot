@@ -356,7 +356,8 @@ export function hall(root,floods){
   signs(root)
   const floor=new Mesh(new PlaneGeometry(X1-X0,Z1-Z0+1.6).rotateX(-R),floorwork());floor.position.z=(Z0+Z1)/2-.8;floor.receiveShadow=true;floor.userData.still=true;floor.renderOrder=1;root.add(floor)
 
-  const heads=put(root,mould(flood),floods.map(()=>[O]),quiet);hang(heads,floods.map((l,i)=>({...l,size:i<6?1:.62})))
+  const heads=put(root,mould(flood),floods.map(()=>[O]),quiet);hang(heads,floods.map((l,i)=>({...l,size:i<6?1:.62})));heads.userData.faces=true
+  put(root,mould(f=>{for(const x of [-.5,.5])bar(f,'steel',[x,2.3,0],.09,2.1,.09);bar(f,'steel',[0,1.32,0],1.2,.1,.14)}),floods.slice(0,6).map(l=>[l.at]),quiet)
   // Things that move.
   const loose=m=>{m.userData.still=false;return m}
   const leaves=[-1,1].map(s=>loose(put(root,mould(f=>leaf(f,s)),[[[0,0,Z0-1.7]]])))

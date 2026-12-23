@@ -27,19 +27,22 @@ export function haze(parent,light,{software=false}={}){
       const spots=glows(mesh.geometry),m=new T.Matrix4(),at=new T.Vector3()
       for(let i=0;i<mesh.count;i++)for(const s of spots){
         mesh.getMatrixAt(i,m);m.premultiply(mesh.matrixWorld);at.copy(s.at).applyMatrix4(m);const size=m.getMaxScaleOnAxis()
-        if(at.z>HALL.z[0]-1&&at.y>.1)dots.push({mesh,i,at:at.toArray(),size:s.size*size,tint:s.tint,moves:!mesh.userData.still,local:s.at})
+        if(at.z>HALL.z[0]-1&&at.y>.1)dots.push({mesh,i,at:at.toArray(),size:s.size*size,tint:s.tint,way:mesh.userData.faces?new T.Vector3().setFromMatrixColumn(m,2).normalize().toArray():[0,0,0]})
       }
     })
     if(!dots.length)return
     const g=new T.InstancedBufferGeometry();g.copy(new T.PlaneGeometry(2,2));g.instanceCount=dots.length
     g.setAttribute('at',new T.InstancedBufferAttribute(new Float32Array(dots.flatMap(d=>[...d.at,d.size])),4))
     g.setAttribute('tint',new T.InstancedBufferAttribute(new Float32Array(dots.flatMap(d=>d.tint)),3))
+    g.setAttribute('way',new T.InstancedBufferAttribute(new Float32Array(dots.flatMap(d=>d.way)),3))
     g.setAttribute('level',strength=new T.InstancedBufferAttribute(new Float32Array(dots.length).fill(1),1))
     halo=add(parent,new T.Mesh(g,glowing(u,`
-      attribute vec4 at;attribute vec3 tint;attribute float level;varying vec2 on;varying vec3 hue;varying float away;
+      attribute vec4 at;attribute vec3 tint,way;attribute float level;varying vec2 on;varying vec3 hue;varying float away;
       void main(){
         vec4 c=viewMatrix*vec4(at.xyz,1.);float far=max(.1,-c.z),r=(.22+at.w*1.9)*(1.+far*.012);
         r=max(r,far*.006/projectionMatrix[1][1]);on=position.xy;hue=tint*level*smoothstep(.6,3.,far)/(1.+far*.006);
+        // A lamp in a housing has no halo from behind.
+        if(dot(way,way)>.5)hue*=smoothstep(-.15,.4,dot(way,normalize(cameraPosition-at.xyz)));
         c.xyz*=1.-min(.4,(r*.35+at.w*.6+.08)/far);c.xy+=position.xy*r;away=-c.z;
         gl_Position=level<.01?vec4(2.,2.,2.,1.):projectionMatrix*c;
       }`,worldGLSL+`

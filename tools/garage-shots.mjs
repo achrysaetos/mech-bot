@@ -42,7 +42,7 @@ try{
           if(prize){garage.pose('prize');garage.screens.show('prize',{name:'Autocannon',good:'Steady fire that wears armour down.',cost:'Needs you to stay on target.'})}
         },[mech,lost,name==='prize'])
         await run(name==='launch'?+opt('t','2.4'):name==='prize'?4:1.5)
-        await page.waitForTimeout(2600)
+        await page.waitForFunction(()=>!document.querySelector('.gm .gone')&&!document.querySelector('.gm').getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations===1),null,{timeout:60000})
         const file=`${out}/${name}${['near','fit','launch'].includes(name)?'-'+mech:''}${width===1280?'':'-'+width}.png`
         await page.screenshot({path:file,timeout:120000});console.log(file,Date.now()-start+'ms')
         if(name==='loading')await sign(false)
