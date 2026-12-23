@@ -177,6 +177,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `stagger` | `who, dir, power`: a push was more than the mech could take, and it catches itself with quick steps. `power` is the push over what it can take |
 | `fall` | `who, way, kind, final`: it goes down. `way` is `back`, `front`, `left` or `right`, `kind` is `knee` for one knee or `flat` for the whole body, and `final` is true when it will not get up |
 | `thud` | `who, part, at, speed, load, normal`: a part of a falling mech struck the floor or a wall. `load` is how hard, from 0 to 1. A fall has several, also late ones after `down` |
+| `scrape` | `who, leg, at, from`: the toes of a dead leg were pulled over the floor, half a metre at a time |
 | `rise` | `who, seconds`: it starts to get up from the ground, and needs this long |
 | `stood` | `who`: it is on its feet again |
 | `settled` | `who`: the wreck lies still |
