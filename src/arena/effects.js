@@ -9,7 +9,6 @@ const FAST=240
 const colour=(r,g,b)=>new T.Color(r,g,b)
 const FIRE=colour(1,.36,.065),TUNGSTEN=colour(1,.42,.1),ARC=colour(.24,.5,1),HAZE=colour(1,.2,.03),NONE=colour(0,0,0)
 const SMOKE={life:[.6,1.15],size:[.34,1.25],drag:3.4,rise:1.6,color:[.2,.2,.21],opacity:.34,heat:.55,cool:.07,spin:.7}
-const TRAIL={life:[.9,2.3],size:[.5,1.7],drag:2.2,rise:.4,color:[.21,.21,.22],opacity:.26,heat:.5,cool:.05,spin:.8}
 const DUST={life:[.7,1.6],size:[.5,1.8],drag:2.7,rise:.4,color:[.26,.25,.24],opacity:.27,heat:0,cool:1,spin:.4}
 const BALL={life:[.9,1.7],size:[.5,1.25],drag:4.6,rise:3.2,color:[.045,.041,.04],opacity:.82,heat:1.15,cool:.38,spin:.7}
 const SOOT={life:[1.3,2.6],size:[.6,1.9],drag:2.2,rise:1.9,color:[.05,.047,.046],opacity:.62,heat:.55,cool:.16,spin:.35}
@@ -80,10 +79,7 @@ function models(root,most){
     at.setXYZ(i,v.x*k*1.3,v.y*k*.34+.09*sin(v.x*9),v.z*k)
   }
   scrap.computeVertexNormals()
-  const fin=a=>part(new T.BoxGeometry(.5,.03,.34).translate(.2,0,-.62).rotateZ(a),0x2b2b31)
   return {
-    missile:make(most,tube(.03,.17,.42,.85,0xc9c2ae),tube(.17,.17,1.2,.04,0x8c8880),tube(.18,.18,.1,.42,0xd9772c),tube(.14,.19,.2,-.66,0x1c1c20),fin(0),fin(PI/2),fin(PI),fin(-PI/2)),
-    round:make(most,tube(.1,.42,.5,.55,0x2f3036,16),tube(.42,.42,.62,0,0x25262b,16),tube(.45,.45,.12,.06,0x9a6b3a,16),tube(.42,.26,.3,-.46,0x17171a,16)),
     mine:make(64,part(new T.CylinderGeometry(.62,.98,.24,20).translate(0,.12,0),0x202126),part(new T.CylinderGeometry(.66,.72,.05,20).translate(0,.24,0),0xc8842f),part(new T.CylinderGeometry(.3,.44,.16,16).translate(0,.32,0),0x33343a)),
     chip:make(most*2,part(scrap,0x3d3d42)),
     brass:make(most*2,tube(.13,.13,.86,-.05,0x7d5a2c),tube(.09,.13,.16,.46,0x5d431f),tube(.15,.15,.07,-.5,0x4a3417))
@@ -98,7 +94,7 @@ export function effects({software}){
   const puffs=new Puffs(round(3000*full),lamps),streaks=new Streaks(round(1400*full)),flares=new Flares(300),marks=new Marks(160,160)
   const solid=models(root,128),chips=new Rows(256,16)
   root.add(...lamps,...[marks,puffs,streaks,flares].map(p=>p.sheet.mesh))
-  let match=null,crew=[],clock=0,seen=0,blast=null
+  let match=null,crew=[],clock=0,blast=null
   const p=new T.Vector3(),q=new T.Vector3(),n=new T.Vector3(),u=new T.Vector3(),turn=new T.Quaternion(),size=new T.Vector3(),place=new T.Matrix4()
   const Z=new T.Vector3(0,0,1)
 
@@ -240,15 +236,7 @@ export function effects({software}){
       spray(x,y,z,a*1.6,b*1.6,d*1.6,again?1:2+5*s,14+9*s,.03+.012*s,own,.55)
     },
     beam(e,c,spec){
-      const [x,y,z]=e.from,[a,b,d]=e.to,s=heft(spec.damage),far=hypot(a-x,b-y,d-z)
-      streaks.bolt(a,b,d,x,y,z,.13+.05*s,.1+.13*s,c.hue,7,1.4)
-      streaks.bolt(a,b,d,x,y,z,.24+.1*s,.3+.42*s,c.hue,2.1,0,.35)
-      streaks.bolt(a,b,d,x,y,z,.5+.3*s,.07+.08*s,c.hue,1.3,.3,1.6)
-      // Specks of hot air hang along the path for a moment.
-      for(let i=some(far*.22*s*full);i>0;i--){
-        const t=random(),w=.35*s
-        streaks.write(SPARK,x+(a-x)*t+between(-w,w),y+(b-y)*t+between(-w,w),z+(d-z)*t+between(-w,w),between(-1.4,1.4),between(-.6,1.6),between(-1.4,1.4),between(.25,.75),.04,c.hue,4,.5,.05,0,1.4)
-      }
+      const [a,b,d]=e.to,s=heft(spec.damage)
       flares.add(a,b,d,1+s*1.5,.2+.08*s,c.hue,3)
       if(s>.6)shine(a,max(.6,b),d,c.hue,90*s*s,.2)
     },
@@ -261,7 +249,6 @@ export function effects({software}){
       }
       // A plain shot that meets a mech is drawn by its hit.
       if(e.struck!==null)return
-      line(c,spec,x,y,z)
       if(stream(spec)){cloud(FLAME,x,max(.2,y),z,0,1,0,1,.9+s,1.5,FIRE);return}
       p.set(x,y,z);n.set(0,1,0)
       if(y>.25){
@@ -292,7 +279,6 @@ export function effects({software}){
       q.set(x-foe.drive.pos.x,0,z-foe.drive.pos.z).normalize()
       u.addScaledVector(q,.8).setY(u.y+.3).normalize()
       if(blast!==null&&blast===blow(e,e.by)){spray(x,y,z,u.x,u.y,u.z,3*s,12,.045);return}
-      line(c,spec,x,y,z)
       spray(x,y,z,u.x*1.15,u.y*1.15,u.z*1.15,(3+10*s)*body,(9+8*s)*sqrt(body),(.032+.014*s)*body,TUNGSTEN,.85)
       if(own!==TUNGSTEN)spray(x,y,z,u.x,u.y,u.z,4*s,8+4*s,.04,own)
       shards(x,y,z,u.x*.8,u.y+.25,u.z*.8,s*s*2.4*body,5+4*s,.13+.1*s)
@@ -336,12 +322,6 @@ export function effects({software}){
       shards(e.at[0],.2,e.at[2],0,.5,0,3*w,6,.2)
     }
   }
-  // A shot too fast to follow leaves its whole path glowing.
-  function line(c,spec,x,y,z){
-    if(spec.speed<FAST)return
-    const {x:a,y:b,z:d}=c.muzzle,s=heft(spec.damage)
-    streaks.bolt(x,y,z,a,b,d,.5,.09+.1*s,c.hue,4,1.3,1.2);streaks.bolt(x,y,z,a,b,d,.85,.2+.2*s,c.hue,1.1,0,1.8)
-  }
   // Model coordinates of a mech to world coordinates.
   function drift(v,{yaw,pos}){
     const c=cos(yaw),s=sin(yaw),x=v.x*c+v.z*s
@@ -349,7 +329,7 @@ export function effects({software}){
     return v
   }
   function adopt(next){
-    match=next;seen=match.battle.time;blast=null
+    match=next;blast=null
     crew=match.battle.fighters.map(f=>{
       const {jets,chassis,weapons,height}=f.mech
       return {f,hue:tint(f.mech),weight:clamp(Math.cbrt(chassis.mass)*sqrt(height/13.5),.5,2),fired:{},muzzle:new T.Vector3(),trail:0,
@@ -426,18 +406,6 @@ export function effects({software}){
       if(random()<.4)spray(p.x,.08,p.z,-drive.vel.x/speed,.35,-drive.vel.z/speed,3,speed*.5,.035,TUNGSTEN,.5)
     }
   }
-  // Smoke behind missiles and lobbed rounds: one puff for each stretch of the path flown since the last frame.
-  function wakes(span){
-    for(const s of match.battle.shots){
-      const {spec,at,vel}=s,rocket=s.kind==='missile'
-      if(!rocket&&!spec.drop)continue
-      const speed=vel.length(),gone=spec.range-s.left,gap=max(.95,speed*.021)/full,first=max(0,gone-speed*span),k=heft(spec.damage)
-      for(let i=floor(first/gap)+1;i*gap<=gone;i++){
-        const back=(gone-i*gap)/speed+(rocket?.028:.01)
-        puffs.add(at.x-vel.x*back,at.y-vel.y*back,at.z-vel.z*back,vel.x*.05+between(-.8,.8),vel.y*.05+between(-.5,.8),vel.z*.05+between(-.8,.8),TRAIL,rocket?.65+.5*k:.5+.5*k,rocket?crew[s.who].hue:TUNGSTEN)
-      }
-    }
-  }
   function fields(dt){
     for(const f of match.battle.fields){
       if(f.kind!=='pool')continue
@@ -454,7 +422,6 @@ export function effects({software}){
     if(match!==next)adopt(next)
     if(!(dt>0))return
     clock+=dt
-    const span=match.battle.time-seen;seen=match.battle.time
     puffs.step(dt);streaks.step(dt);flares.step(dt);marks.step(dt)
     const d=chips.data
     for(let k=chips.count-1;k>=0;k--){
@@ -465,7 +432,7 @@ export function effects({software}){
       if(d[i+1]<.06&&d[i+4]<0){d[i+1]=.06;d[i+4]*=-.35;d[i+3]*=.55;d[i+5]*=.55;d[i+10]*=.5}
     }
     for(const c of crew)live(c,dt)
-    wakes(span);fields(dt)
+    fields(dt)
     lamps.forEach((l,i)=>{
       const f=flash[i];f.left=max(0,f.left-dt)
       l.intensity=f.power*(f.left/f.life)**1.8
@@ -477,44 +444,7 @@ export function effects({software}){
   function put(mesh,x,y,z,scale){
     if(mesh.count<mesh.instanceMatrix.count)mesh.setMatrixAt(mesh.count++,place.compose(p.set(x,y,z),turn,size.setScalar(scale)))
   }
-  function shots(){
-    for(const s of match.battle.shots){
-      const {spec,at,vel}=s,speed=vel.length(),gone=spec.range-s.left,k=heft(spec.damage),a=vel.x/speed,b=vel.y/speed,c=vel.z/speed
-      if(stream(spec)){
-        // The hot heart of the jet. Further out the puffs carry it alone, or it breaks up into stripes.
-        const long=min(gone,3.6)
-        streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,.24+gone*.03,FIRE,2.4*max(0,1-gone/spec.range*2.2),.6,1)
-        continue
-      }
-      if(spec.throws){
-        // The body of the thrower draws the thing itself. This is the light on its rim.
-        const long=min(gone,speed*.07),w=1.5
-        for(const k of [-w,w])streaks.now(at.x+c*k,at.y,at.z-a*k,at.x+c*k*.6-a*long,at.y-b*long,at.z-a*k*.6-c*long,.2,crew[s.who].hue,3,.5)
-        flares.now(at.x,at.y,at.z,2.2,crew[s.who].hue,.7)
-        continue
-      }
-      if(s.kind==='missile'){
-        const m=clamp(.55+k*.75,.7,1.8),{hue}=crew[s.who],long=min(gone,between(5.4,7)*m)
-        put(solid.missile,at.x,at.y,at.z,m,turn.setFromUnitVectors(Z,n.set(a,b,c)))
-        const x=at.x-a*.8*m,y=at.y-b*.8*m,z=at.z-c*.8*m
-        streaks.now(x,y,z,x-a*long,y-b*long,z-c*long,.34*m,hue,4.5,.8)
-        streaks.now(x,y,z,x-a*long*.3,y-b*long*.3,z-c*long*.3,.2*m,hue,6,2)
-        flares.now(x,y,z,1.1*m,hue,1.1)
-      }else if(spec.drop){
-        const m=clamp(.5+k*.5,.65,1.7),long=min(gone,speed*.075)
-        put(solid.round,at.x,at.y,at.z,m,turn.setFromUnitVectors(Z,n.set(a,b,c)))
-        streaks.now(at.x-a*.35*m,at.y-b*.35*m,at.z-c*.35*m,at.x-a*long,at.y-b*long,at.z-c*long,.36*m,TUNGSTEN,3,.5)
-        flares.now(at.x-a*.5*m,at.y-b*.5*m,at.z-c*.5*m,1.5*m,TUNGSTEN,1.1)
-      }else if(plasma(spec)){
-        const {hue}=crew[s.who],long=min(gone,3+speed*.035),beat=between(.9,1.1)
-        streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,(.5+.35*k)*beat,hue,3.4,.9)
-        flares.now(at.x,at.y,at.z,(1.1+.9*k)*beat,hue,4.5);flares.now(at.x,at.y,at.z,2.6+1.6*k,hue,.7)
-      }else{
-        const long=min(gone,speed>=FAST?30:2.4+speed*.034),own=energy(spec)?crew[s.who].hue:TUNGSTEN
-        streaks.now(at.x,at.y,at.z,at.x-a*long,at.y-b*long,at.z-c*long,.13+.13*k,own,6,1.5)
-        flares.now(at.x,at.y,at.z,.7+.6*k,own,1.4)
-      }
-    }
+  function lying(){
     for(const f of match.battle.fields){
       const {x,z}=f.at,{hue}=crew[f.who]
       if(f.kind==='mine'){
@@ -528,7 +458,7 @@ export function effects({software}){
     for(const mesh of Object.values(solid))mesh.count=0
     streaks.sheet.uniforms.pixel.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
     marks.begin();streaks.begin();flares.begin()
-    if(match)shots()
+    if(match)lying()
     const d=chips.data
     for(let k=0;k<chips.count;k++){
       const i=k*16
