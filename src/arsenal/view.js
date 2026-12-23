@@ -26,7 +26,7 @@ export function caseView(gun){
 function blueprint(gun,{joints,parts}){
   const {id}=gun
   return defineMech({id:'gun-'+id.toLowerCase(),name:gun.name,height:3,finishes:{...palette,...ARENA,...paints(gun)},
-    joints:{plate:{at:O},...joints},parts,signals:senses(gun),heats:Object.fromEntries(Object.entries(glows(gun)).filter(([part])=>parts[part])),mounts:{[id]:{part:id,at:[gun.muzzle].flat(2).slice(0,3)}},
+    joints:{plate:{at:O},...joints},parts,signals:senses(gun),heats:Object.fromEntries(Object.entries(glows(gun)).filter(([part])=>parts[part])),mounts:{[id]:{part:id,at:[gun.muzzle??O].flat(2).slice(0,3)}},
     // Its frame is that of its plate, so dust that climbs from the floor would cover all of it.
     weather:{dust:.25},
     // Its only use is that the joints know the signals of the gun.
