@@ -6,10 +6,10 @@
 // chips, dust and soot for single parts.
 import {BufferAttribute, Color, Vector2, Vector3} from 'three'
 import {triangulateFace} from '../../geometry-quality-kit/procedural-mesh.js'
-import {PLAIN} from './palette.js'
+import {plain} from './palette.js'
 
 const USUAL={chips:1,dust:1,soot:1,grime:1,primer:0x43291e,steel:0x96938c,earth:0x8b7459,parts:{}}
-const METAL=['frame','graphite','dark','mid','nickel','bronze','chrome'],BARE=['rubber','gap','bore']
+const METAL=['frame','graphite','dark','mid','nickel','bronze','chrome'],BARE=['rubber','gap','bore','ceramic']
 // Trim is thin and would lose its line, so it chips less than a plate.
 const TRIM={white:.35}
 const ROUND=['hub','race','line','shaft','seat','fastener','socket']
@@ -27,10 +27,10 @@ export function climate(mech){
 }
 // A gun that changes hands brings its own paint, named after it: 'rifle/light'.
 const base=finish=>finish.split('/').pop()
-// 1 for paint, .5 for metal that was never painted, 0 for what does not wear.
+// 1 for paint, .5 for metal that was never painted, 0 for what does not wear. Paint is less than half metal.
 function kind(finish,[,metalness,,glow]){
   const name=base(finish)
-  return glow||PLAIN.includes(name)||BARE.includes(name)?0:METAL.includes(name)||metalness>=.75?.5:1
+  return glow||plain(finish)||BARE.includes(name)?0:METAL.includes(name)||metalness>=.5?.5:1
 }
 
 // For every corner of every triangle of a piece, in the order of toTriangles(): how far it is from
