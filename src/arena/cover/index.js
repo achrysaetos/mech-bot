@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {KINDS} from '../../combat/cover.js'
 import {Lattice, Soup, dice, draft, hash, noise, sheet, unwrap} from './shape.js'
-import {SLOTS, coverMaterial, pour, room, toGeometry, writeBlocks} from './material.js'
+import {SLOTS, coverMaterial, pour, room, sight, toGeometry, twofold, writeBlocks} from './material.js'
 import {PUFF} from '../gas.js'
 import {CHUNK, FLAKE, SHEET, WIRE, Rubble} from './rubble.js'
 import {BURN, DENT, STAR, Dents} from './dents.js'
@@ -35,7 +35,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
   let match=null,battle=null,cast=[],age=0,stale=0,terrain=-1,clock=0,grown=false,wait=0,primed=false
   // The silos stand for the whole match. They use the last slot, whose blocks are always whole.
   ground.pieces.filter(p=>p.kind==='silo').forEach(({at:[x,z],...size},i)=>{
-    const mesh=new T.Mesh(toGeometry(silo(size,i+1),{size:[2*size.r,size.height,2*size.r],grid:[1,1,1]},SLOTS-1,null),material)
+    const mesh=twofold(new T.Mesh(toGeometry(silo(size,i+1),{size:[2*size.r,size.height,2*size.r],grid:[1,1,1]},SLOTS-1,null),material))
     mesh.position.set(x,0,z);mesh.rotation.y=x>0?-PI/2-.4:PI/2+.4;mesh.castShadow=mesh.receiveShadow=true;mesh.userData.still=true;group.add(mesh)
   })
   // Which piece covers a square metre, for rubble that lands on it.
@@ -45,8 +45,8 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     // `shape` is the piece as it was built: its size, grid and place. `cells(n)` is what is left of block n, 1 to 0.
     constructor(shape,cells,kind='piece'){
       const {id}=shape
-      Object.assign(this,{shape,cells,kind,id,tile:tile.get(id)??null,slot:slots.pop()??0,key:'',mesh:new T.Mesh(NONE,material),
-        shown:new Float32Array(shape.hp.length).fill(1),easing:true,jolt:{x:0,z:0,vx:0,vz:0,y:0,vy:0},lean:{x:0,z:0},flicker:0,bits:null,piece:null,lift:1,rush:null,drawn:0})
+      Object.assign(this,{shape,cells,kind,id,tile:tile.get(id)??null,slot:slots.pop()??0,key:'',mesh:twofold(new T.Mesh(NONE,material)),
+        shown:new Float32Array(shape.hp.length).fill(1),easing:true,jolt:{x:0,z:0,vx:0,vz:0,y:0,vy:0},lean:{x:0,z:0},flicker:0,bits:null,piece:null,lift:1,rush:null,drawn:0,fresh:0})
       if(!lattices.has(id))lattices.set(id,new Lattice({...shape,number:number.get(id)??0}))
       this.lat=lattices.get(id)
       const {mesh}=this
@@ -72,7 +72,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       this.hold(soup.count);pour(mesh.geometry,soup,shape,this.slot,this.tile)
       const [W,H,D]=shape.size;mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,H/2,0),hypot(W,H,D)/2+2)
       if(key===this.key){queue.delete(this);this.rush=null}  // else it was hit again meanwhile
-      this.drawn++
+      this.drawn++;this.fresh=3
       mesh.visible=this.kind!=='slab';stale=1.2
       this.write()
       return true
@@ -388,7 +388,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       clock+=world
       if(clock>.5)while(warming.length)group.remove(warming.pop())
       if(battle.terrain!==terrain){terrain=battle.terrain;survey()}
-      follow()
+      follow();sight.plain=pipeline.quality.detail===0?16:46
       // A little of the new shapes for each picture. What falls comes first, then what it fell from, then what broke and
       // what rises. What was begun gets finished.
       const until=performance.now()+(software?1e3:[...queue].some(b=>rank(b)<2)?4:queue.size>6?2.5:1.3)
@@ -445,7 +445,9 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       const {size}=b.shape,h=b.kind==='tower'&&b.angle>1.5?size[b.fall.axis]:size[1],up=b.lift*b.lift*(3-2*b.lift),rising=b.lift<1
       if(b.kind==='piece'){const l=leaning(b);if(l)moving=true}
       if(rising){moving=grown=true;b.jolt.x+=between(-1,1)*4e-4;b.jolt.z+=between(-1,1)*4e-4;if(random()<dt*4)skirt(b.shape.x+between(-.4,.4)*size[0],b.shape.z+between(-.4,.4)*size[2],2,size[2]*.4,3,1.1,{opacity:.4})}
-      b.pose({drop:-(h+1.2)*(1-up),fall:b.fall,angle:b.angle});b.mesh.visible=up>.002&&!queue.has(b)||b.mesh.visible&&up>.002
+      b.pose({drop:-(h+1.2)*(1-up),fall:b.fall,angle:b.angle});
+      // A new shape goes to the graphics card with its first picture, one piece after the other, while it is still below the floor.
+      b.mesh.visible=b.mesh.geometry.most>0&&(up>.002||b.fresh>0);b.mesh.frustumCulled=!(b.fresh-->0)
     }
     const still=!moving,{userData}=b.mesh
     if(userData.still!==still){userData.still=still;userData.shade=b.kind!=='slab';if(still)stale=max(stale,.3)}

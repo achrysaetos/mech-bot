@@ -154,10 +154,7 @@ export function flight({root,pipeline,software}){
     if(at){
       if(trail&&s.round.motor){
         // It may have lit and hit something between two pictures.
-        if(!{
-        // It lit and ended between two pictures.
         if(!s.lit)move(s,...at,time)
-        if(s.lit)time-s.born>s.round.motor.lights){s.lit=true;begin(trail,s.at.x,s.at.y,s.at.z,s.dir,s.time)}
         if(s.lit)draw(trail,...at,time)
       }else if(s.at.distanceTo(q.fromArray(at))>.01)move(s,...at,time)
       wake?.to.fromArray(at)
