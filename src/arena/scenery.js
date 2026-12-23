@@ -5,7 +5,7 @@ import * as T from 'three'
 import {cast, EDGE, HEAD, ROWS, SCREEN, SLOT, TILT} from './cover.js'
 
 const TAU=2*Math.PI,SPAN=176                   // metres that the map of old damage covers
-const HAZE=new T.Color(0x101923),NEAR=80,FAR=330,tone=HAZE.toArray().map(n=>n.toFixed(5)).join()
+const HAZE=new T.Color(0x101923),NEAR=80,FAR=400,tone=HAZE.toArray().map(n=>n.toFixed(5)).join()
 const GATES=[0,12,24],nearGate=i=>GATES.some(g=>Math.min((i-g+36)%36,(g-i+36)%36)<2)
 const lcg=seed=>()=>{seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
 const sketch=(w,h)=>{
@@ -426,23 +426,28 @@ const air=(mesh,order=2)=>{
 }
 const additive=(uniforms,vertexShader,fragmentShader,more)=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false,blending:T.AdditiveBlending,...more})
 
-export function scenery(ground,{software=false}={}){
-  const root=new T.Group(),{radius,solids}=ground
+// For now the stands, the floor and the lamps of the first Crucible, drawn S times as large. The cover has its real size.
+export function scenery(real,{software=false}={}){
+  const S=real.radius/79,ground={radius:79,solids:real.solids.map(s=>({...s,at:s.at.map(n=>n/S),size:s.size?.map(n=>n/S),r:s.r/S,height:s.height/S}))}
+  const top=new T.Group(),root=new T.Group(),{radius,solids}=ground
+  root.scale.setScalar(S);top.add(root)
   const u={ring:{value:radius},heat:{value:0},alarm:{value:0},time:{value:0},edge:{value:radius},height:{value:720},
     grit:{value:gritMap()},stencil:{value:stencilMap()},past:{value:pastMap(solids)},shade:{value:shadeMap(solids)},slabs:{value:slabMap()},crowd:{value:crowdMap()}}
-  const frame=new T.Object3D(),steel=steelMaterial(u)
-  function put(geometry,material,places,{shadow=false}={}){
+  const frame=new T.Object3D(),steel=steelMaterial({...u,ring:{get value(){return u.ring.value*S}}})
+  function put(geometry,material,places,{shadow=false,into=root}={}){
     const mesh=new T.InstancedMesh(geometry,material,places.length)
-    places.forEach(([at,yaw],i)=>{
-      frame.position.set(...at);frame.rotation.set(0,yaw,0);frame.updateMatrix();mesh.setMatrixAt(i,frame.matrix)
+    places.forEach(([at,yaw,size=[1,1,1]],i)=>{
+      frame.position.set(...at);frame.rotation.set(0,yaw,0);frame.scale.set(...size);frame.updateMatrix();mesh.setMatrixAt(i,frame.matrix)
     })
-    mesh.castShadow=shadow;mesh.receiveShadow=shadow;root.add(mesh)
+    frame.scale.setScalar(1);mesh.castShadow=shadow;mesh.receiveShadow=shadow;into.add(mesh)
     return mesh
   }
   const disc=new T.CircleGeometry(95,128);disc.rotateX(-Math.PI/2)
   const floor=new T.Mesh(disc,floorMaterial(u));floor.receiveShadow=true;floor.renderOrder=1;root.add(floor)     // after everything that stands on it, so little of it is drawn twice
 
-  for(const kind of new Set(solids.map(s=>s.kind)))put(cast(kind),steel,solids.filter(s=>s.kind===kind).map(s=>[[s.at[0],0,s.at[1]],s.yaw||0]),{shadow:true})
+  // Kinds without a drawing of their own yet borrow another one, stretched.
+  const LIKE={silo:['pylon',[1.35,25/15,2.1]],rampart:['bulwark',[20/11,9.4/6.4,5/4]],dome:['dome',[9/7,8.4/7,9/7]]}
+  for(const kind of new Set(real.solids.map(s=>s.kind)))put(cast(LIKE[kind]?.[0]??kind),steel,real.solids.filter(s=>s.kind===kind).map(s=>[[s.at[0],0,s.at[1]],s.yaw||0,LIKE[kind]?.[1]]),{shadow:true,into:top})
   const slots=Array.from({length:36},(_,i)=>i),O=[0,0,0],turned=list=>list.map(i=>[O,i*SLOT])
   const seats=slots.filter(i=>!nearGate(i)),towers=slots.filter(i=>i%6===3)
   put(cast('wall'),steel,turned(seats));put(cast('stand'),steel,turned(seats));put(cast('hall'),steel,turned(slots))
@@ -456,12 +461,12 @@ export function scenery(ground,{software=false}={}){
   // Stencilled numbers on the cover and letters on the gates.
   function markings(){
     const list=[],count={}
-    for(const s of solids){
+    for(const s of real.solids){
       const n=count[s.kind]=(count[s.kind]??-1)+1
       if(s.kind==='pylon')for(const f of [-1,1])list.push({s,f,cell:n,at:[0,3.98,2.475],size:2.5,crop:.23})
       if(s.kind==='bulwark')for(const f of [-1,1])for(const x of [-3.4,3.4])list.push({s,f,cell:n+12,at:[x,2.36,1.9],size:1.5,crop:.23})
     }
-    GATES.forEach((slot,i)=>list.push({s:{at:[0,0],yaw:slot*SLOT},f:-1,cell:6+i,at:[0,7.4,-92.6],size:9,crop:0}))
+    GATES.forEach((slot,i)=>list.push({s:{at:[0,0],yaw:slot*SLOT},f:-1,cell:6+i,at:[0,7.4*S,-92.6*S],size:9*S,crop:0}))
     const plane=new T.PlaneGeometry(),mesh=new T.InstancedMesh(plane,new T.MeshStandardMaterial({color:0xb9bcb4,roughness:.7,metalness:.05,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),list.length)
     plane.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(list.flatMap(d=>[d.cell,d.crop])),2))
     const local=new T.Matrix4()
@@ -477,7 +482,7 @@ export function scenery(ground,{software=false}={}){
         vec4 wear=texture2D(grit,where.xy*.31+where.z*.17);
         diffuseColor.a=glyph(where.xy,where.z,max(fwidth(where.x),fwidth(where.y)))*(1.-.85*smoothstep(.55,.7,wear.r*.5+wear.a*.5+wear.b*.2))*.8;`)
     }
-    mesh.receiveShadow=true;root.add(air(mesh,1))
+    mesh.receiveShadow=true;top.add(air(mesh,1))
   }
 
   function audience(){
@@ -659,7 +664,7 @@ export function scenery(ground,{software=false}={}){
   function update(dt,match){
     const {phase,clock}=match,closing=phase==='overtime',last=phase==='fight'&&clock<10
     if(match!==seen){seen=match;u.heat.value=u.alarm.value=0}
-    u.time.value=(u.time.value+dt)%3600;u.ring.value=match.ring
+    u.time.value=(u.time.value+dt)%3600;u.ring.value=match.ring/S
     // The wall of heat rises in a second and dies down when the fight is decided.
     u.heat.value=T.MathUtils.clamp(u.heat.value+(closing?dt/1.1:-dt/2),0,1)
     const beat=closing?.86+.14*Math.sin(u.time.value*4):last?.85+.15*Math.cos(clock*TAU):0
@@ -669,7 +674,7 @@ export function scenery(ground,{software=false}={}){
   function dispose(){
     root.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()})
     for(const {value} of Object.values(u))value.dispose?.()
-    root.removeFromParent()
+    top.removeFromParent()
   }
-  return {root,fog:new T.Fog(HAZE.getHex(),NEAR,FAR),background:HAZE.clone(),update,dispose}
+  return {root:top,fog:new T.Fog(HAZE.getHex(),NEAR*S,FAR*S),background:HAZE.clone(),update,dispose}
 }
