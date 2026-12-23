@@ -4,6 +4,7 @@ import * as T from 'three'
 import {order, recipes} from '../src/sound/bake.js'
 import {Score, ALARMS} from '../src/sound/score.js'
 import {Match} from '../src/arena/match.js'
+import {Battle} from '../src/combat/battle.js'
 import {sky} from '../src/arena/place/weather.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
@@ -51,7 +52,6 @@ const named=(list,name)=>list.filter(v=>v.name.startsWith(name))
 const first=await duel(['kestrel','thunderhead'],{seconds:58})
 assert.ok(named(first.played,'hit.sear').length,'beams never burn what they strike')
 assert.deepEqual(named(first.played,'place.count').filter(v=>v.phase==='ready').map(v=>Math.ceil(v.clock-1e-6)),[3,2,1],'the opening countdown')
-assert.ok(first.events.some(e=>e.type==='impact'&&e.material==='steel'),'no shot tells that it met steel')
 assert.ok(named(first.played,'hurt.breach').length,'no plate tears off in this duel')
 
 const second=await duel(['longreach','thunderhead'],{seconds:50,stun:true})
@@ -104,6 +104,11 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
   assert.ok(names([hit]).includes('hit.hit'),'a shot on armour');foe.zones[zone].plate.front=0
   const bare=names([hit]);assert.ok(bare.includes('hurt.gut')&&!bare.includes('hit.hit'),'a shot that goes in');foe.mend(zone,1)
   assert.ok(names([hit]).includes('hit.hit'),'armour that the crew put back')
+
+  // A shot that meets steel says so, and it is heard.
+  const steel=new Battle({fighters:[{mech:mechs[0],at:[0,-30]},{mech:mechs[1],at:[0,60]}],arena:{solids:[{at:[0,0],size:[60,20,4],material:'steel'}]}}),met=[]
+  for(let i=0;i<360;i++)met.push(...steel.step([{aim:[0,7,0],primary:i>120,secondary:i>120}]).filter(e=>e.type==='impact'&&e.who===0))
+  assert.ok(met.length&&met.every(e=>e.material==='steel'),'no shot tells that it met steel');assert.ok(names(met.slice(0,1)).some(n=>n==='hit.ping'||n==='hit.hit'),'a shot at steel makes no sound')
 
   // A plate lands after it has torn off, and later from higher up.
   const lands=y=>{const l=hear([{type:'breach',who:1,by:0,zone,side:'front',dir:[0,0,-1],at:[0,y,0]}]);return one(l,'hurt.plate').at-one(l,'hurt.breach').at}

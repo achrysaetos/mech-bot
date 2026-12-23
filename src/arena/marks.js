@@ -60,7 +60,7 @@ export function opening(p){
   let best=.3,hole=null
   for(const [zone,value] of Object.entries(values))for(const [side,turn] of ROUND){
     if(foe.zones[zone].plate[side]>0||/^(arm|leg)L$/.test(zone)&&turn<0||/^(arm|leg)R$/.test(zone)&&turn>0&&side==='side')continue
-    const way=mind.yaw+turn,off=abs(wrap(way-here)),score=value*(1.3-.3*off)
+    const way=(foe.upper.has(zone)?mind.chest:mind.yaw)+turn,off=abs(wrap(way-here)),score=value*(1.3-.3*off)
     if(score>best){best=score;hole={zone,way,off}}
   }
   return hole
