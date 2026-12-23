@@ -328,12 +328,12 @@ export const armoury=({root,fx,place,pipeline})=>{
       const wide=v=>[a+between(-v,v),b+between(-v,v)*.5,c+between(-v,v)]
       for(const [delay,reach,glare] of [[0,.42,10],[.03,.62,7],[.09,.74,4],[.17,.55,3]])
         fx.gas.add(JET,...out(-.4),a*3,b*3,c*3,{size:l*reach*between(.95,1.05),way:wide(.05),life:between(.5,.65),burn:2.1,glare,color:POWDER,opacity:.85,drag:3,delay})
-      for(let i=0;i<12;i++){
-        const u=i/11,v=between(5,9)*(1-.4*u)
-        fx.gas.add(PUFF,...out(l*(.06+.82*u),between(-.3,.5)),a*v+between(-1,1),b*v+between(0,1),c*v+between(-1,1),{size:1.5+3.3*u,life:between(3,4.6),color:POWDER,opacity:.8-.3*u,drag:1.5,rise:.45,delay:.05+u*.16})
+      for(let i=0;i<8;i++){
+        const u=i/7,v=between(5,9)*(1-.4*u)
+        fx.gas.add(PUFF,...out(l*(.06+.82*u),between(-.3,.5)),a*v+between(-1,1),b*v+between(0,1),c*v+between(-1,1),{size:1.5+3.3*u,life:between(1.3,2),color:POWDER,opacity:.6-.25*u,drag:1.5,rise:.9,delay:.05+u*.16})
       }
       fx.spray(x,y,z,a*2,b*2,c*2,40,46,.03,{wide:.5,heat:1,life:1})
-      if(y<9)for(const d of [.25,.5,.8])fx.skirt(x+a*l*d,z+c*l*d,7,1,12-d*6,1.6,{opacity:.6,life:3,delay:.06+d*.16})
+      if(y<9)for(const d of [.25,.5,.8])fx.skirt(x+a*l*d,z+c*l*d,5,1,12-d*6,1.2,{opacity:.6,life:1.4,delay:.06+d*.16})
       fx.light(...out(3),FIRE,900,.2);fx.light(...out(l*.35),FIRE,800,.4)
     }
   }
