@@ -101,7 +101,8 @@ float throughSmoke(vec3 at){
 // and its alpha by throughSmoke().
 float clearness(vec3 at){return clearAir(at)*throughSmoke(at);}
 // The haze itself: skylight from all sides, and the key light, which shines through it towards the eye.
-float forward(float c){return .22+.5*c*c+1.5*pow(max(c,0.),14.);}
+// Dust throws light mostly onward, so the air is bright towards the sun and clear with the sun behind the eye.
+float forward(float c){float f=max(c,0.);return .2+.08*c*c+.44*f*f+1.5*pow(f,14.);}
 vec3 hazeLight(vec3 toward){return hazeColor+hazeSun*forward(dot(toward,keyDir))*.6;}
 vec3 hazed(vec3 color,vec3 at){
   float t=clearAir(at);

@@ -245,7 +245,7 @@ export class Body{
       if(e.sheds)this.shed(zone,e)
       else this.wreck(zone)
     }else if(e.type==='crew'){if(e.stage==='done')for(const zone of new Set([e.zone,e.gun]))if(zone)this.mend(zone)}
-    else if(e.type==='crash'){this.pose();hull.crash(e)}
+    else if(e.type==='thud'){this.pose();hull.thud(e)}
     else if(e.type==='down'&&!this.held)this.fall({by:e.by})
   }
   // A hit lights up the plates around it.
