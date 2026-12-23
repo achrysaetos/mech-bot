@@ -20,6 +20,7 @@ function film(mech,{input,seconds=6,at=[0,45],foe=thunderhead,before,see}){
 }
 // The longest way that a joint goes in one tick, in metres, from half a second on.
 const stride=(name,most={far:0})=>{let last=null;return {most,see:({t,drive})=>{const {p}=drive.joints[name];if(last&&t>.5){const far=p.distanceTo(last);if(far>most.far)Object.assign(most,{far,t})}last=p.clone()}}}
+const hurt=works=>battle=>battle.fighters[0].wound(works),tips=(mech,side)=>Object.keys(mech.mounts).filter(n=>{for(let j=mech.mounts[n].joint;j;j=mech.joints[j].parent)if(j==='elbow.'+side)return true})
 const lose=zone=>battle=>{const [f]=battle.fighters,z=f.zones[zone];Object.assign(z,{hp:0,lost:true});f.touch();f.assess();f.drive.stand.lose(zone)}
 
 const tests={
@@ -124,6 +125,101 @@ const tests={
       if(stunned!==null&&t>stunned)least=Math.min(least,drive.cues['reload.rail'])
     }})
     assert.ok(stunned!==null&&!shots);assert.equal(least,1)
+  },
+  'a worn shoulder lets its arm sink bit by bit, and never into the floor'(){
+    for(const id of ids)for(const side of ['L','R']){
+      const mech=mechs[id],low=[]
+      for(const k of [0,.25,.5,.75,1]){
+        film(mech,{seconds:2.5,before:hurt({['shoulder.'+side]:k}),input:()=>({aim:null}),see:({t,drive})=>{if(t>2.4)low[k*4]=Math.min(low[k*4]??99,...tips(mech,side).map(n=>drive.muzzle(n).at.y),drive.joints['wrist.'+side].p.y)}})
+      }
+      const steps=low.slice(1).map((y,i)=>low[i]-y);const all=low[0]-low[4]
+      assert.ok(all>.5&&steps.every(n=>n>-.02&&n<.5*all),`${id} ${side}: ${low}`)
+    }
+    const parts=kestrel.zones.shield.parts
+    for(const go of [{},{forward:1},{side:1},{side:-1},{forward:1,boost:true},{brace:true},{jump:true}])for(const k of [.6,1]){
+      let low=9
+      film(kestrel,{seconds:4,at:[0,90],before:hurt({'shoulder.L':k}),input:t=>t<3?go:{},see:({t,drive})=>{if(t>.5)low=Math.min(low,...parts.map(p=>drive.rig.above(p)))}})
+      assert.ok(low>-.05,`${JSON.stringify(go)} takes the shield of a shoulder worn ${k} to ${low}`)
+    }
+  },
+  'behind a dead shield arm Kestrel is open'(){
+    const seen=k=>{
+      const n={}
+      film(kestrel,{seconds:3,foe:kestrel,before:hurt({'shoulder.L':k}),input:()=>({}),see:({t,i,f,e,battle})=>{
+        if(t<2||i%24)return
+        for(let x=0;x<=4.4;x+=.4)for(let y=1.5;y<=8;y+=.5){const {zone}=battle.trace(new Vector3(f.drive.pos.x+x,y,f.drive.pos.z+20),new Vector3(0,0,-30),.1,e);n[zone]=(n[zone]??0)+1}
+      }})
+      return n
+    }
+    const whole=seen(0),half=seen(.5),dead=seen(1)
+    assert.ok(half.shield<.9*whole.shield&&dead.shield<.6*whole.shield,[whole.shield,half.shield,dead.shield].join());assert.ok(dead.armL>1.25*whole.armL,dead.armL+' of '+whole.armL)
+  },
+  'a bent barrel shows it, its shots leave the drawn muzzle, and the aim does not make up for it'(){
+    for(const id of ids)for(const [mech,name] of [...Object.keys(mechs[id].works).filter(n=>n.startsWith('barrel.')).map(n=>[mechs[id],n]),[mechs[id].refit([],{instead:crane.breach}),'barrel.breach'],[mechs[id].refit([],{instead:crane.cutter}),'barrel.cutter']]){
+      const mount=mech.works[name].mounts[0],weapon=mech.works[name].weapons[0],{slot}=mech.weapons[weapon],shots=[]
+      film(mech,{seconds:3,before:hurt({[name]:1}),input:t=>({[slot]:t>2.4}),see:({t,f,e,drive})=>{
+        if(t<2.2||t>2.4)return
+        const {at,dir}=drive.bore(mount),drawn=drive.muzzle(mount),line=e.centre.sub(at),[x,y]=f.strain.bend[mount],by=drawn.dir.angleTo(dir)/Math.hypot(x,y)
+        assert.ok(by>2.9&&by<4.6,`${id} ${name}: ${by} times`);assert.ok(at.distanceTo(drawn.at)<1e-6)
+        if(!mech.mounts[mount].arc)assert.ok(dir.angleTo(line)<.06,`${id} ${name}: aims ${dir.angleTo(line)} off`)
+        const left=new Vector3(0,1,0).cross(dir).normalize(),way=drawn.dir.clone().sub(dir);assert.ok(Math.sign(way.dot(left))===Math.sign(x)&&Math.sign(way.dot(new Vector3().crossVectors(dir,left)))===Math.sign(y),id+' '+name+' the way that it shoots')
+      }})
+    }
+  },
+  'a jammed gun is worked free, and is on its target when it is'(){
+    for(const id of ids){
+      const own=mechs[id],jobs=[own,...Object.values(crane).map(g=>own.refit([],{instead:g}))].flatMap((mech,i)=>Object.values(mech.works).filter(w=>w.kind==='feed'&&mech.weapons[w.weapons[0]].kind!=='missile'&&(!i||w.id==='feed.'+mech.hand.home)).map(w=>[mech,mech.weapons[w.id.slice(5)]]))
+      for(const [mech,w] of jobs){
+        let most=0,end=null
+        film(mech,{seconds:4,input:()=>({}),see:({t,i,f,e,drive})=>{
+          const gun=f.weapons[w.id],mount=w.mounts[0],arc=mech.mounts[mount].arc,off=()=>drive.muzzle(mount).dir.angleTo(arc?drive.bore(mount).dir:e.centre.sub(drive.muzzle(mount).at))*180/Math.PI
+          if(i===2*RATE)gun.jam={left:1.6,time:1.6}
+          if(gun.jam)most=Math.max(most,off())
+          else if(t>2.2)end??=off()
+        }})
+        assert.ok(most>12,`${mech.id} ${w.id} moves ${most} degrees`);assert.ok(end<4,`${mech.id} ${w.id} is ${end} degrees off when it is free`)
+      }
+    }
+  },
+  'a jam that a swap or a hit cuts short does not tear a joint round'(){
+    for(const id of ids)for(const cut of [f=>{f.weapons[f.mech.hand.home].jam=null},f=>{f.stun=.5},(f,b)=>lose(f.mech.hand.home)(b)])for(const at of [.35,.5,.62]){
+      let last=null;const top={by:0}
+      film(mechs[id],{seconds:3.5,input:()=>({}),see:({t,i,f,battle,drive})=>{
+        const gun=f.weapons[f.mech.hand.home]
+        if(i===RATE)gun.jam={left:1.6,time:1.6}
+        if(i===Math.round((1+at*1.6)*RATE))cut(f,battle)
+        const now=JOINTS.map(n=>drive.joints[n].q.clone())
+        if(last)now.forEach((q,j)=>{const by=q.angleTo(last[j])*180/Math.PI;if(t>1&&by>top.by)Object.assign(top,{by,t,name:JOINTS[j]})})
+        last=now
+      }})
+      assert.ok(top.by<12,`${id}: ${top.name} turns ${top.by} degrees in one tick, at ${top.t} s`)
+    }
+  },
+  'a worn loader stretches the whole reload'(){
+    const shut=k=>{
+      const mech=kestrel.refit([],{instead:crane.breach});let shot=null,closed=null,next=null
+      film(mech,{seconds:9,before:hurt({'feed.breach':k}),input:t=>({primary:t>1}),see:({t,f,drive})=>{
+        const w=f.weapons.breach
+        if(shot===null&&w.at!==undefined)shot=t
+        if(shot!==null&&closed===null&&t>shot+.6&&drive.cues['open.breach']<.01)closed=t-shot
+        if(shot!==null&&closed!==null&&next===null&&w.phase==='ready'&&!w.clock)next=t-shot
+        if(next===null&&closed!==null&&w.phase!=='ready')next=t-shot
+      }})
+      return [closed,next]
+    }
+    const [a,b]=shut(0),[c,d]=shut(1);assert.ok(d>1.5*b,d+' s after '+b);assert.ok(Math.abs(c/d-a/b)<.05,`it shuts at ${a/b} and ${c/d} of the wait`)
+  },
+  'a mended mech moves as if nothing had been'(){
+    for(const id of ids){
+      const works=Object.keys(mechs[id].works).filter(n=>/^(shoulder|elbow|motor|barrel|feed)/.test(n)),poses=[]
+      for(const bad of [false,true]){
+        film(mechs[id],{seconds:9,before:bad?hurt(Object.fromEntries(works.map(n=>[n,.9]))):undefined,input:()=>({}),see:({i,f,drive})=>{
+          if(bad&&i===2*RATE)for(const n of works){f.wound({[n]:0});f.works[n].bent=null}
+          if(i===9*RATE-1)poses.push(Object.fromEntries(Object.entries(drive.joints).filter(([n])=>!/hip|knee|ankle|heel|toe/.test(n)).map(([n,j])=>[n,j.q.clone()])))
+        }})
+      }
+      for(const n in poses[0]){const by=poses[0][n].angleTo(poses[1][n]);assert.ok(by<.02,`${id} ${n} stays ${by} off`)}
+    }
   },
   'a gun kicks the side that it hangs on'(){
     for(const [mech,gun,pods] of [[mechs.broadside,'rockets',['pods.L','pods.R']],[mechs.stiletto,'micro',['pod.L','pod.R']]]){

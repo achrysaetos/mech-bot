@@ -9,6 +9,7 @@ Every mech has one `Drive`. 120 times a second `drive.step()` moves it and `driv
 | gain tables, aim | blueprints, `drive.js` |
 | `carriage`: walk, turn, boost, land, stand | `carriage.js`, `legs.js` |
 | `handling`: aim, fire, reload, gun swap, stances | `handling.js`, see [HANDLING.md](HANDLING.md) |
+| `slack`: arms, turrets and barrels hang, shake and bend with their wear | `slack.js`, see [HANDLING.md](HANDLING.md#worn-arms-and-guns) |
 | `limp`: how it moves with worn legs, gyro, reactor, thrusters and head | `limp.js`, with a share in `legs.js` |
 | `reactions`: hits, stumbles, falls, getting up, collapse | `reactions.js` |
 | `scene`: entrances, crew breaks, finishing blows, victory | `scene.js` |

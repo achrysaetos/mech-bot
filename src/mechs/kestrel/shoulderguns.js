@@ -196,6 +196,8 @@ export function boom(f){
   if(!f.lite)for(const x of [-.2,.2])eye(f.at([x,.69,1.16]).face(O,'y'),O,.05,'nickel')
 }
 
+// The two barrels, up to where they leave the mantlet.
+export const FRONT=2.24
 export function tubes(f){
   for(const i of [-1,1]){
     const a=f.at([0,i*BORE,0])
@@ -203,8 +205,16 @@ export function tubes(f){
     a.pad('graphite',[0,0,-.38],.56,.56,.2,.13,.014)
     band(a,'nickel',-.27,.24,.05)
     band(a,'nickel',-.5,.19,.06)
-    // Barrel: open at the muzzle, .47 m deep, with the lens at the bottom.
-    a.turn('frame',O,'z',[[.12,-.3],[.17,-.28],[.17,3.96],[.21,3.985],[.21,4.285],[.186,4.305],[.186,4.33],[.135,4.33],[.124,4.31],[.124,3.86]],28)
+    a.turn('frame',O,'z',[[.12,-.3],[.17,-.28],[.17,2.27],[.12,2.28]],28)
+    // Polished sleeve that slides through the mantlet.
+    a.disk('nickel',[0,0,1.75],'z',.232,1.06,.01,28)
+  }
+}
+export function front(f){
+  for(const i of [-1,1]){
+    const a=f.at([0,i*BORE,0])
+    // Open at the muzzle, .47 m deep, with the lens at the bottom.
+    a.turn('frame',O,'z',[[.12,2.16],[.17,2.18],[.17,3.96],[.21,3.985],[.21,4.285],[.186,4.305],[.186,4.33],[.135,4.33],[.124,4.31],[.124,3.86]],28)
     if(f.lite)a.disk('gap',[0,0,4.2],'z',.13,.05)
     else{
       a.hoop('gap',[0,0,4.08],'z',.13,.113,.44,0,20)
@@ -215,8 +225,6 @@ export function tubes(f){
       // Air slots that keep the lens cool.
       for(let k=0;k<6;k++)a.at(O,[0,0,(k+.5)*PI/3]).plate('gap','y',rect(.045,.17).map(([x,z])=>[x,z+4.14]),.19,.213,.003)
     }
-    // Polished sleeve that slides through the mantlet.
-    a.disk('nickel',[0,0,1.75],'z',.232,1.06,.01,28)
     // Cooling jacket: rings with staggered bars between them, so that the slots are real.
     for(let j=0;j<5;j++)band(a,'graphite',2.34+j*.27,.246,j%4?.08:.1)
     if(crowd(f))band(a,'graphite',2.88,.236,1.1)

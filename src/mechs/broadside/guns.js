@@ -9,7 +9,7 @@ const around=(n,draw,from=0)=>{for(let i=0;i<n;i++)draw(from+i*2*PI/n,i)}
 // Rotary cannon. The muzzle points along -y and +z is the top of the gun. The origin is on the
 // barrels' axis, beside the elbow. +x is outboard. The one that is held comes without the cradle and
 // the drum.
-export const MUZZLE=5.1
+export const MUZZLE=5.1, WAIST=2.5 // where a hit bends the barrels, inside the cage
 export function cannon(f,{held=false}={}){
   // Cradle to the forearm.
   if(!held)for(const y of [-1.02,.22]){

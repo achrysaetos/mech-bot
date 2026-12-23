@@ -57,6 +57,8 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
   }
   for(const j of Object.values(joints))if(j.aim&&j.name!=='chest'&&!j.name.startsWith('shoulder'))put('motor.'+j.name,{kind:'motor',joint:j.name,at:j.at,zone:home(j.name),turns:j.name})
   // Weapons that share a barrel are one gun. One with barrels on both sides of the body is two.
+  // A barrel moves on joints of its own. The loader sits on what they hang from: a mount, or the arm.
+  const seat=n=>joints[n].aim||!joints[n].parent||/^(elbow|wrist|chest)\b/.test(n)?n:seat(joints[n].parent)
   const guns=[]
   for(const w of Object.values(weapons)){
     if(!w.mounts.length||w.kind==='melee')continue
@@ -68,9 +70,10 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
     const id=(g.weapons.find(w=>hand?.guns[w.id])??g.weapons[0]).id,split=new Set(g.mounts.map(m=>sideOf(mounts[m].at[0]))).size>1
     for(const side of split?['L','R']:[null]){
       const own=g.mounts.filter(m=>!side||(sideOf(mounts[m].at[0])??'L')===side),first=mounts[own[0]],key=id+(side?'.'+side:'')
-      const tip=vector(...middle(own.map(m=>mounts[m].at))),dir=vector(...first.dir),long=min(4,max(1.4,tip.clone().sub(vector(...joints[first.joint].at)).dot(dir)))
-      const back=share=>tip.clone().addScaledVector(dir,-share*long).toArray(),row={joint:first.joint,zone:zones[id]?id:owner[first.part]??home(first.joint),mounts:own,weapons:g.weapons.map(w=>w.id),...side&&{side}}
-      if(g.weapons.some(w=>w.kind!=='missile'))put('barrel.'+key,{kind:'barrel',at:back(.3),...row})
+      const shoots=g.weapons.some(w=>w.kind!=='missile'),joint=shoots?seat(first.joint):first.joint
+      const tip=vector(...middle(own.map(m=>mounts[m].at))),dir=vector(...first.dir),long=min(4,max(1.4,tip.clone().sub(vector(...joints[joint].at)).dot(dir)))
+      const back=share=>tip.clone().addScaledVector(dir,-share*long).toArray(),row={joint,zone:zones[id]?id:owner[first.part]??home(joint),mounts:own,weapons:g.weapons.map(w=>w.id),...side&&{side}}
+      if(shoots)put('barrel.'+key,{kind:'barrel',at:back(.3),...row,joint:first.joint})
       put('feed.'+key,{kind:'feed',at:back(.95),...row})
     }
   }
@@ -79,5 +82,6 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
   return works
 }
 
-// How a body without a scratch works: factors on what it can do, and how far each piece of machinery is gone.
-export const SOUND=Object.freeze({speed:1,turn:1,grip:1,leap:1,boost:1,veer:0,kick:1,cooling:1,heat:1,sight:1,sway:1,lame:Object.freeze({L:0,R:0}),servo:Object.freeze({}),k:Object.freeze({})})
+// How a body without a scratch works: factors on what it can do, for each mount how many radians its barrel points
+// to the left and up of the line it is aimed along, and how far each piece of machinery is gone.
+export const SOUND=Object.freeze({speed:1,turn:1,grip:1,leap:1,boost:1,veer:0,kick:1,cooling:1,heat:1,sight:1,sway:1,lame:Object.freeze({L:0,R:0}),servo:Object.freeze({}),bend:Object.freeze({}),k:Object.freeze({})})

@@ -13,12 +13,13 @@ const sides=(f,draw)=>{for(const s of [-1,1])draw(f.at([X+s*B,0,0]),s)}
 const RAM=FACE-.012-SHELL[0],DEEP=.575,BACK=.06,LAMP=.15
 
 export default smith(numbers,{
-  muzzle:[[X-B,0,MUZZLE],[X+B,0,MUZZLE]],
+  muzzle:[[X-B,0,MUZZLE],[X+B,0,MUZZLE]],tip:'pin',
   chambers:[[X-B,0,FACE],[X+B,0,FACE]],
   casing:{part:'barrels',draw:f=>shell(f,{fired:true})},
   joints:{
     action:{at:[X,0,0],move:{z:{recoil:-.36}}},
-    barrels:{parent:'action',at:HINGE,turn:{x:{open:.6}}},
+    pin:{parent:'action',at:HINGE},
+    barrels:{parent:'pin',at:HINGE,turn:{x:{open:.6}}},
     shells:{parent:'barrels',at:[X,-DEEP,SHELL[0]-BACK],move:{y:{climb:DEEP},z:{climb:BACK,home:RAM}}},
     tray:{parent:'barrels',at:[X,-DEEP,-BACK],move:{y:{tray:DEEP},z:{tray:BACK}}},
     slide:{parent:'tray',at:[X,-DEEP,-BACK],move:{z:{ram:RAM/2}}},
@@ -32,6 +33,7 @@ export default smith(numbers,{
   parts:{
     body:{draw:cradle,hit:[{box:[[X,-.72,-.1],[1.6,.95,2]]},{box:[[X,-.72,1.3],[1.1,.5,1.2]]}]},
     action:{joint:'action',draw:action,hit:[{box:[[X,-.02,.75],[1.75,1.05,2.6]]}]},
+    pin:{joint:'pin',draw:f=>f.disk('nickel',HINGE,'x',.13,1.86,.02,32)},
     barrels:{joint:'barrels',draw:barrels,hit:[{box:[[X,.02,3.25],[1.6,.9,2.6]]}]},
     shells:{joint:'shells',draw:f=>sides(f,q=>shell(q.at([0,-DEEP,SHELL[0]-BACK])))},
     tray:{joint:'tray',draw:f=>tray(low(f))},
@@ -105,8 +107,7 @@ function action(f){
   const r=f.face([X,-.1,-.55],'z',-1)
   r.panel('hazard',shape(1.02,.5,.1),-.02,.05,.022,.03,.012);bolts(r,[[-.42,.16],[.42,.16],[-.42,-.16],[.42,-.16],[-.64,.2],[.64,.2],[-.64,-.2],[.64,-.2]],.05,.026)
   if(!far(f)){stencil(r,'BREACH',[0,.03,.05],.15);chevrons(r,[0,-.15,.05],.6,.07,8);rail(r.at([-.0,0,0]),[0,.2,.05],.4,.08)}
-  // Hinge: a pin as thick as a barrel is wide, in bossed ears.
-  f.disk('nickel',HINGE,'x',.13,1.86,.02,32)
+  // Bossed ears for the pin of the hinge.
   for(const s of [-1,1]){
     const h=f.face([X+s*.86,HINGE[1],HINGE[2]],'x',s);h.disk('cast/frame',O,'z',.25,.09,.02,30);ringOf(h,[0,0,.045],.195,8,.024,.2)
     h.disk('steel/mid',[0,0,.07],'z',.15,.05,.016,30);h.disk('dark',[0,0,.1],'z',.07,.03,.008,6)
