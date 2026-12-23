@@ -275,10 +275,10 @@ const floorGround=`
   // The shape of a puddle comes from a blurred picture. The sharp one has steps that show along the edge.
   float hollow=.8*texture(scanMap,vec3(p/23.,WEAR),2.5).b+.05*(1.-hue.a)+.15*texture(scanMap,vec3(p.yx/5.7+.31,WEAR),2.).b-.06*lip+WATER,pool1=0.,damp=0.;
   if(wetness>0.){
-    float rise=hollow-mix(.98,.5,wetness);
-    pool1=smoothstep(0.,.045,rise+(near.r-.5)*.02);damp=smoothstep(-.22,.01,rise);
+    float rise=hollow-mix(.98,.5,wetness*wetness);
+    pool1=smoothstep(0.,.045,rise+(near.r-.5)*.02);damp=smoothstep(-.24,.01,rise);
     ground*=mix(1.,plate>.5?.75:mix(.5,.3,damp),wetness*.95);
-    roughs=mix(roughs,plate>.5?.2:mix(.4,.16,damp)+(near.g-.5)*.2,wetness*.9);slope*=1.-.6*damp*wetness;
+    roughs=mix(roughs,plate>.5?.33:mix(.4,.16,damp)+(near.g-.5)*.2,wetness*.9);slope*=1.-.6*damp*wetness;
     ground=mix(ground,ground*.55+vec3(.004,.0042,.004),pool1);
     roughs=mix(roughs,.045,pool1);metals*=1.-pool1;slope*=1.-pool1*.97;
     if(raining>0.&&broad<.25)slope+=drops(p)*(.12+.88*pool1)*.2*(1.-smoothstep(.06,.25,broad))*smoothstep(0.,.3,raining);

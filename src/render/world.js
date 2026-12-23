@@ -23,7 +23,8 @@ export const world={
   nearFacts:v(new Vector4(1,1,1,0)),farFacts:v(new Vector4(1,1,1,0)),      // one texel in uv, width and depth in metres, in use
   poolAt:v(new Float32Array(POOL*4)),poolColor:v(new Float32Array(POOL*3)),poolCount:v(0),
   floodAt:v(new Float32Array(FLOODS*4)),floodDir:v(new Float32Array(FLOODS*4)),floodColor:v(new Float32Array(FLOODS*3)),floodCount:v(0),
-  wetness:v(0),raining:v(0)
+  wetness:v(0),raining:v(0),
+  seeing:v(0)                                                               // 1 while solids holds the depth of this picture
 }
 export const worldGLSL=`
 #ifndef WORLD
@@ -31,7 +32,7 @@ export const worldGLSL=`
 uniform vec3 keyDir,keyColor,skyColor,groundColor,eyeAt,hazeColor,hazeSun,hazeShape;
 uniform vec4 keyAt,nearFacts,farFacts;
 uniform vec2 pixel,lens;
-uniform float keySize,clock,shutter,turnBy,wetness,raining;
+uniform float keySize,clock,shutter,turnBy,wetness,raining,seeing;
 uniform highp sampler2D solids,surfaces,nearShade,farShade;
 uniform mat4 nearBox,farBox;
 uniform vec4 poolAt[${POOL}],floodAt[${FLOODS}],floodDir[${FLOODS}];

@@ -79,8 +79,8 @@ export class Frame{
       if(jumped||resolve.fresh||!live){prepass.was.copy(prepass.now);resolve.fresh=true}
       if(live&&q.taa){const j=resolve.next(scale);P.elements[8]-=2*j.x/w;P.elements[9]-=2*j.y/h;back.copy(P).invert()}
       if(over)scene.overrideMaterial=over
-      const surveyed=live||occlusion>0&&!cutout||occlusion>0
-      if(surveyed){prepass.size(w,h);prepass.run(r,scene,camera)}
+      world.seeing.value=live||occlusion>0?1:0
+      if(world.seeing.value){prepass.size(w,h);prepass.run(r,scene,camera)}
       rig.corners.value=blank.white;rig.cornerSize.value.set(0,0)
       if(occlusion>0&&q.ao){
         const s=live?q.aoScale:1,cw=ceil(w*s),ch=ceil(h*s)

@@ -1,9 +1,9 @@
 // The solids once without light: how far away they are, which way they face, and how far they have
 // moved across the picture since the last one.
 import {DepthTexture, FloatType, GLSL3, HalfFloatType, Matrix4, NearestFilter, RedFormat, RGBAFormat, ShaderMaterial, UnsignedIntType, WebGLRenderTarget} from 'three'
-import {peep, peepGLSL} from './peep.js'
 import {world} from './world.js'
 import {SOLID} from './layers.js'
+import {peep, peepGLSL} from './peep.js'
 
 export class Prepass{
   constructor(){
