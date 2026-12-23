@@ -9,6 +9,7 @@ import {support} from './support.js'
 import {racks} from './racks.js'
 import {hands} from './hands.js'
 import {balance} from './balance.js'
+import {wear} from './wear.js'
 
 export const systems=[
   cover,
@@ -19,5 +20,6 @@ export const systems=[
   support,
   racks,
   hands,
-  balance
+  balance,
+  wear
 ]

@@ -55,6 +55,9 @@ export const vents=battle=>{
 | `input(input,f)` | Before a mech obeys its pilot. Returns the input to use |
 | `before(dt)` | Everyone has moved and is posed. No weapon has fired yet |
 | `ready(yes,f,w)` | A trigger is pulled and the weapon could fire. Return false to hold it back |
+| `warmth(amount,f)` | Heat that something makes. Return the heat to add |
+| `fires(yes,f,w,mount)` | Whether this shot of a burst leaves the gun. Return false for a dud |
+| `line(dir,f,spec,mount)` | The line of a shot, before its scatter. Return the way it leaves |
 | `cooling(rate,f)` | Heat that the mech loses per second. Return the rate to use, or 0 |
 | `spread(radians,f,spec)` | Scatter of the shot that is leaving. Returns the radians to use |
 | `fired(f,w,at,dir)` | A shot has just left the barrel |

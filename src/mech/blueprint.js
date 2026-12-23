@@ -3,6 +3,7 @@
 import {Matrix4, Quaternion, Euler, Vector3} from 'three'
 import {palette} from './palette.js'
 import {START, KINDS} from './brace.js'
+import {KINDS as MACHINES, SIDES, worksOf, platesOf} from './works.js'
 
 export const SLOTS=['primary','secondary','special']
 export const WEAPONS={
@@ -20,7 +21,7 @@ export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe
   'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','haul','slide','vent','heat','guard.yaw','guard.pitch','guard.recoil','smoke.recoil',
   'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
 // What a weapon tells the joints, each followed by a dot and its id.
-export const LEVELS=['recoil','strike','raise','spun','burn','spent','used','open','case','load','reload','lift','tray','ram']
+export const LEVELS=['recoil','strike','raise','spun','burn','spent','used','open','case','load','reload','lift','tray','ram','jam']
 const AXES=['x','y','z']
 
 // Left and right copies of a table. s is +1 on the left (+X) and -1 on the right.
@@ -139,7 +140,7 @@ export function defineMech(spec){
       need(!owner[p],'part '+p+' is in zones '+owner[p]+' and '+name)
       owner[p]=name
     }
-    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
+    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,plate:z.plate,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
   }
   // Where steam and hot air leave the body, and the zone that takes the place with it when it falls off.
   const vents=(spec.vents||[]).map((v,i)=>{
@@ -152,7 +153,7 @@ export function defineMech(spec){
     if(v.capsule){
       const [a,b]=v.capsule
       point(a,what);point(b,what);need(v.r>0,what+' needs r')
-      return {shape:'capsule',zone:v.zone,joint:part.joint,a:place(part.frame,a),b:place(part.frame,b),r:v.r}
+      return {shape:'capsule',zone:v.zone,part:v.part,joint:part.joint,a:place(part.frame,a),b:place(part.frame,b),r:v.r}
     }
     need(v.box,what+' needs capsule or box')
     const [centre,size]=v.box
@@ -165,7 +166,7 @@ export function defineMech(spec){
       if(part.frame.determinant()<0)own.set(own.x,-own.y,-own.z,own.w)
       turn.multiply(own)
     }
-    return {shape:'box',zone:v.zone,joint:part.joint,at:place(part.frame,centre),turn:turn.toArray(),
+    return {shape:'box',zone:v.zone,part:v.part,joint:part.joint,at:place(part.frame,centre),turn:turn.toArray(),
       half:size.map((n,k)=>n*.5*Math.abs(grow.getComponent(k)))}
   })
   for(const w of Object.values(weapons))for(const m of w.mounts){
@@ -190,6 +191,23 @@ export function defineMech(spec){
       need(bones>1.002*h.distanceTo(a),'leg '+id+' is straight at rest. Move the knee off the line from hip to ankle, to the side it bends')
       return {id,joints:chain,sole,trail:gains(slide,'leg '+id+' trail'),tilt:gains({x:tilt},'leg '+id+' tilt')}
     })
+  }
+  // Machinery that a blueprint adds sits on a part or on a joint. Rows that only change a usual one need neither.
+  const own=Object.fromEntries(Object.entries(spec.works||{}).map(([id,w])=>{
+    if(!w)return [id,null]
+    const {part,...rest}=w,what='works '+id
+    need(!w.kind||Object.hasOwn(MACHINES,w.kind),what+' has unknown kind '+w.kind+'. It takes '+Object.keys(MACHINES).join(', '))
+    if(w.zone)known(zones,w.zone,what)
+    if(part){const p=known(parts,part,what);point(w.at,what);Object.assign(rest,{joint:p.joint,at:place(p.frame,w.at),zone:w.zone??owner[part]})}
+    else if(w.joint){known(joints,w.joint,what);point(w.at,what)}
+    return [id,rest]
+  }))
+  const works=worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassis,hand:spec.hand},own)
+  for(const [id,w] of Object.entries(works)){need(w.kind&&w.joint&&w.zone,'works '+id+' needs kind, zone and a part or a joint');need(w.load>=0,'works '+id+' load is not a number')}
+  for(const z of Object.values(zones)){
+    if(z.plate)for(const key of Object.keys(z.plate))need(SIDES.includes(key)?z.plate[key]>=0:['kind','parts'].includes(key),'zone '+z.name+' plate has no '+key+', or it is not a number')
+    for(const list of Object.values(z.plate?.parts||{}))for(const p of list)known(parts,p,'zone '+z.name+' plate')
+    z.plate=platesOf(z,Object.values(works).filter(w=>w.zone===z.name))
   }
   const heats=Object.entries(spec.heats||{})
   for(const [part,signal] of heats){known(parts,part,'heats');need(allowed.has(signal),'heats of '+part+' uses unknown signal '+signal)}
@@ -226,6 +244,6 @@ export function defineMech(spec){
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,vents,zones,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
+    mounts,weapons,jets,vents,zones,works,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
     hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{},chains:spec.chains||[]})
 }
