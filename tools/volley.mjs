@@ -1,9 +1,11 @@
 // Pictures of a weapon in flight, on a fixed lane of the real arena, at the full quality of the page.
 //   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=24] [--cost]
-// view: side, chase, incoming, muzzle, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
+// view: side, chase, incoming, muzzle, gun, back, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
 // first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
+// --wear=left:pike hangs that on the mech. A gun in the left hand has the name of its weapon with an L behind it.
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
+import {read} from '../src/armory/loadout.js'
 
 const words=process.argv.slice(2),jobs=words.filter(a=>!a.startsWith('--')),flags=Object.fromEntries(words.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
 const {out='checks/volley'}=flags,range=+(flags.range??50),Z=+(flags.lane??24),slow='slow' in flags?.25:1,[W,H]=(flags.size??'1280x720').split('x').map(Number)
@@ -27,7 +29,7 @@ try{
   mkdirSync(out,{recursive:true})
   for(const job of jobs){
     const [mech,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),foe=mech==='kestrel'?'thunderhead':'kestrel'
-    await page.evaluate(async({mech,foe,call})=>{await arena.start({entries:[{id:mech,call},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon})
+    await page.evaluate(async({mech,foe,call,loadout})=>{await arena.start({entries:[{id:mech,call,loadout},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon,loadout:flags.wear&&read(flags.wear)})
     await page.evaluate(q=>{
       for(const id of ['arenaHud','arenaPad'])document.getElementById(id)?.style.setProperty('visibility','hidden')
       const {match}=arena,[me,foe]=match.battle.fighters,spec=me.mech.weapons[q.weapon],stage=window.stage={fired:null}
@@ -62,7 +64,10 @@ try{
         // Whole pictures at 60 a second, so that everything that depends on the frame looks as in the game.
         while(match.battle.time<want-1e-6)arena.advance(Math.min(1/60,Math.max(1/480,(want-match.battle.time)/q.slow)))
         const p=match.battle.shots.find(s=>s.who===0)?.at.toArray()
+        // Beside the gun, on its own side of the body: from ahead of the elbow, and from behind it.
+        const me=match.battle.fighters[0],side=me.weapons[q.weapon].spec.hand==='L'?-1:1,{x,y,z}=me.drive.muzzle(me.weapons[q.weapon].spec.mounts[0]).at,out=(ahead,up,wide)=>[x+ahead,y+up,z+side*wide]
         const views={
+          gun:[out(.5,1.8,7.5),out(-3,-.1,0),44],back:[out(-10.5,3.2,5.5),out(-2.2,-.2,0),44],
           side:[[0,9,Z+Math.max(26,q.range*.55)],mid,46],
           chase:[[-a-14,11.5,Z+5.5],[a,6,Z],45],
           incoming:[[a-6,8,Z+7],[-a,9,Z],40],
@@ -81,7 +86,7 @@ try{
         // The edges settle over a few pictures.
         for(let i=0;i<10;i++)arena.paint()
         return {cost,jpg:document.querySelector('canvas').toDataURL('image/jpeg',.93),time:match.battle.time-stage.fired,shots:match.battle.shots.length}
-      },{t,view,range,Z,slow,cost:'cost' in flags})
+      },{t,view,range,Z,slow,weapon,cost:'cost' in flags})
       const file=`${out}/${mech}-${weapon}-${view.split(':')[0]}${slow<1?'-slow':''}-${i}.jpg`
       writeFileSync(file,Buffer.from(shot.jpg.split(',')[1],'base64'))
       console.log(file,'t='+shot.time.toFixed(3),'shots='+shot.shots+shot.cost)
