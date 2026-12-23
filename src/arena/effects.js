@@ -2,7 +2,7 @@
 // Fire, smoke and dust are gas.js, sparks and marks are particles.js, shots in flight are not here.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {air} from '../render/layers.js'
+import {air, mist} from '../render/layers.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {tracers} from './tracers.js'
@@ -13,7 +13,7 @@ const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
 // What a cloud is made of, as the share of light it sends back.
-const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.5,.52,.54],PAINT=[.16,.15,.14]
+const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.37,.385,.4],PAINT=[.16,.15,.14]
 
 // The colour of a mech's own lights at full saturation, so that it reads as coloured light and blooms.
 const tints=new WeakMap()
@@ -92,23 +92,14 @@ export function effects({software,pipeline}){
   const full=software?.7:1
   const gas=new Gas(1200),streaks=new Streaks(1600),flares=new Flares(200),marks=new Marks(160,120)
   const solid=models(root,640),chips=new Rows(640,17)
-  // Three lamps that never leave the scene: a changing number of lights would rebuild every shader.
-  const lamps=[0,1,2].map(()=>new T.PointLight(0xffffff,0,90,2)),flash=lamps.map(()=>({power:0,left:0,life:1}))
-  root.add(...lamps,...[marks.sheet,gas,streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
+  root.add(mist(gas.mesh),...[marks.sheet,streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
   const flight=tracers({root,gas,streaks,flares})
   let match=null,crew=[],blast=null
   const p=new T.Vector3(),q=new T.Vector3(),n=new T.Vector3(),u=new T.Vector3(),turn=new T.Quaternion(),size=new T.Vector3(),place=new T.Matrix4()
 
   // --- small building blocks. x,y,z is where, a,b,c is the way it goes ---
   // `power` is the light on white paint one metre away.
-  function light(x,y,z,tone,power,life){
-    pipeline?.flash([x,y,z],tone,power,life);gas.flash(x,y,z,tone,power,life)
-    let i=0
-    for(let k=1;k<3;k++)if(lamps[k].intensity<lamps[i].intensity)i=k
-    if(lamps[i].intensity>power*PI)return
-    lamps[i].position.set(x,y,z);lamps[i].color.copy(tone);lamps[i].intensity=power*PI
-    Object.assign(flash[i],{power:power*PI,left:life,life})
-  }
+  const light=(x,y,z,tone,power,life)=>pipeline.flash([x,y,z],tone,power,life)
   function spray(x,y,z,a,b,c,count,speed,width,{wide=.8,heat=1,life=1}={}){
     for(let i=some(count*full);i>0;i--){
       n.randomDirection()
@@ -262,7 +253,7 @@ export function effects({software,pipeline}){
       if(!spec)return
       const s=heft(e.damage),body=spec.kind==='ram'||spec.shove>3?1.6:1
       // Away from the surface: back towards the gun and out from the middle of the mech.
-      if(e.surface)u.copy(e.surface.normal)
+      if(e.surface)u.fromArray(e.surface.normal)
       else{
         u.copy(c.f.drive.pos).sub(foe.drive.pos).setY(0).normalize()
         q.set(x-foe.drive.pos.x,0,z-foe.drive.pos.z).normalize()
@@ -413,7 +404,6 @@ export function effects({software,pipeline}){
       if(d[i+1]<rest&&d[i+4]<0){d[i+1]=rest;d[i+4]*=-.32;d[i+3]*=.6;d[i+5]*=.6;d[i+10]*=.55}
     }
     for(const c of crew)live(c,dt)
-    lamps.forEach((l,i)=>{const f=flash[i];f.left=max(0,f.left-dt);l.intensity=f.power*(f.left/f.life)**1.6})
   }
 
   // --- drawing ---
@@ -439,7 +429,6 @@ export function effects({software,pipeline}){
   function reset(){
     for(const pool of [streaks,flares,marks])pool.rows.count=0
     gas.clear();marks.old.count=chips.count=0;match=null;crew=[]
-    lamps.forEach((l,i)=>{l.intensity=flash[i].power=0})
   }
 
   // For whatever burns and breaks. `size` is in metres, `v` the speed of the thing.
