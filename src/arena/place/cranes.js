@@ -105,4 +105,4 @@ function block(k){
   for(let i=0;i<9;i++){const a=(i/9*1.55-.28)*Math.PI,b=((i+1)/9*1.55-.28)*Math.PI,r=.52,w=.34-.022*i;k.beam('steel',[0,.18-Math.cos(a)*-r,Math.sin(a)*r],[0,.18-Math.cos(b)*-r,Math.sin(b)*r],w,w)}
 }
 export const parts={mast,portal,shaftN:shaft(48,85),shaftS:shaft(23,74),head,trolley,block}
-export const piece=name=>build(parts[name])
+export const piece=name=>build(parts[name],name)
