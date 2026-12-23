@@ -2,7 +2,7 @@
 // Fire, smoke and dust are gas.js, sparks and marks are particles.js, shots in flight are not here.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {air, mist} from '../render/layers.js'
+import {air, decal, mist} from '../render/layers.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {Shimmer} from './shimmer.js'
@@ -99,7 +99,7 @@ export function effects({software,pipeline}){
   const full=software?.7:1
   const gas=new Gas(1200),streaks=new Streaks(1600),flares=new Flares(200),marks=new Marks(160,120),shimmer=new Shimmer(96)
   const solid=models(root,640),chips=new Rows(640,17)
-  root.add(mist(gas.mesh),shimmer.mesh,...[marks.sheet,streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
+  root.add(decal(marks.sheet.mesh),mist(gas.mesh),shimmer.mesh,...[streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
   let match=null,crew=[],blast=null
   const p=new T.Vector3(),q=new T.Vector3(),n=new T.Vector3(),u=new T.Vector3(),turn=new T.Quaternion(),size=new T.Vector3(),place=new T.Matrix4()
 

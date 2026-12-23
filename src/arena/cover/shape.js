@@ -322,15 +322,19 @@ export function bolt(soup,lat,at,axis,way,r=.075,tone=.7){
   put(top[0],top[1],top[2]);put(top[0],top[2],top[3]);put(top[0],top[3],top[4])
 }
 
+// The same box as it looks from afar, and for its shadow. What is thinner than a hand is left out,
+// except long bright rails, which the eye would miss.
+export const plain=(out,lat,o)=>{const [,wide,long]=[...o.size].sort((a,b)=>a-b);if(wide>.15||o.type===PAINTED&&long>1.5)slab(out,lat,{...o,cut:0})}
+
 // ---- the whole piece ----
 // state(n): what is left of block n, 1 to 0. Returns the triangles, and the lattice to use again.
 export function build(...all){const job=draft(...all);for(;;){const {done,value}=job.next();if(done)return value}}
 // The same in steps of a millisecond or two, for a game that has to keep drawing. Finish one before the next: they share a lattice.
+// One buffer holds two versions, one after the other: plain steel, the concrete, then bars and all of the steel. `far` is
+// the stretch without the end, `near` the one without the beginning, each as [start,count].
 export function *draft(piece,state,lat=new Lattice(piece),out=new Soup()){
   const {grid,size,form}=lat
   out.count=0;lat.fill(state);yield
-  for(const [axis,way] of [[2,1],[2,-1],[0,1],[0,-1],[1,1]]){side(out,lat,axis,way);if(axis===2)yield}
-  if(!lat.plain){side(out,lat,1,-1);yield;yield *torn(out,lat);yield *bars(out,lat);yield}
   const [A,B]=grid,left=(i,j,k)=>lat.left[i+A*(j+B*k)],rnd=dice(lat.seed),steel=[]
   form.fit({size,grid,lat,rnd,
     // Steel belongs to the block that holds it, and hangs crooked when that block is hurt.
@@ -343,7 +347,14 @@ export function *draft(piece,state,lat=new Lattice(piece),out=new Soup()){
     },
     bolt(block,...a){if(left(...block)>.3)steel.push([bolt,...a])}
   })
+  for(const [make,o] of steel)if(make===slab)plain(out,lat,o)
+  const start=out.count
   yield
+  for(const [axis,way] of [[2,1],[2,-1],[0,1],[0,-1],[1,1]]){side(out,lat,axis,way);if(axis===2)yield}
+  if(!lat.plain){side(out,lat,1,-1);yield;yield *torn(out,lat);yield}
+  out.far=[0,out.count]
+  if(!lat.plain){yield *bars(out,lat);yield}
   for(let i=0;i<steel.length;i++){const [make,...a]=steel[i];make(out,lat,...a);if(i%50===49)yield}
+  out.near=[start,out.count-start]
   return {soup:out,lat}
 }
