@@ -39,7 +39,7 @@ const grade=health=>health>.5?'good':health>.25?'fair':'poor'
 export function hud({mechs,stills,actions}){
   let match=null,shown=false,clean=false,paused=false,held=false,watch=null,last=null,resume=false
   let full=[],brief=[],sides=[],seats=[],order=[],ranks=[],filed=false
-  let sorted=0,labelled=0,falls=-1,ended=0,digit=0,call=null,width=0,height=0,ceiling=0,stale=true
+  let sorted=0,labelled=0,falls=-1,ended=0,staged=false,digit=0,call=null,width=0,height=0,ceiling=0,stale=true
   const queue=[],view=new Matrix4(),spot={x:0,y:0,w:0},taken=[],panels=[]
 
   // The bar at the top right.
@@ -130,7 +130,7 @@ export function hud({mechs,stills,actions}){
     order=[...seats];ranks=match.standings
     feed.replaceChildren();hush()
     watch=null;dash.reset(match)
-    sorted=0;falls=-1;ended=0;digit=0;filed=false;stale=true;last=null
+    sorted=0;falls=-1;ended=0;staged=false;digit=0;filed=false;stale=true;last=null
     if(record.node.open)record.node.close()
     // Rows take their places before the first drawing, so that only later changes slide.
     standings(performance.now())
@@ -182,13 +182,14 @@ export function hud({mechs,stills,actions}){
       if(n!==digit&&n>0){digit=n;hush();say(String(n),mode==='duel'?`${brief[0]} against ${brief[1]}`:`${battle.fighters.length} fighters`,.95,'count')}
     }
     if(phase!=='over')return
-    // The finishing blow and the rival's gun come first.
-    const {classList}=document.body
-    if(!ended||classList.contains('scene')&&!classList.contains('scene-victory'))ended=now
+    // The finishing blow and the rival's gun come first. The result stands beside the victory after them.
+    const {classList}=document.body,won=classList.contains('scene-victory')
+    if(!won&&classList.contains('scene'))staged=true
+    if(!ended||staged&&!won)ended=now
     flag(root,'over',filed&&!record.node.open)
     // The camera shows the last explosion and then the winner first. Slow motion stretches the fight
     // clock, so the wall clock sets the latest moment.
-    if(!filed&&(match.clock>=4.5||now-ended>7500))file()
+    if(!filed&&(staged?won:match.clock>=4.5||now-ended>7500))file()
   }
 
   function standings(now){

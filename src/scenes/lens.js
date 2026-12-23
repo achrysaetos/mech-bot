@@ -3,9 +3,11 @@
 // +z ahead of it, +x to its left. The frame is taken when the shot begins, or followed with `ride`.
 import {MathUtils, Ray, Vector3} from 'three'
 import {cast} from '../combat/shapes.js'
+import {wrap} from '../mech/drive.js'
 
-const {clamp,lerp,degToRad,radToDeg}=MathUtils,{sin,cos,tan,atan,hypot,min,max,exp}=Math
+const {clamp,lerp,degToRad,radToDeg,mapLinear}=MathUtils,{sin,cos,tan,atan,atan2,abs,sign,hypot,min,max,exp}=Math
 export const WIDE=2.39                // the shape of the picture between the black bars
+const NARROW=1.15                     // how much of it an upright phone still shows
 const UP=new Vector3(0,1,0),FLOOR=.45,EASE={
   line:k=>k,
   soft:k=>k*k*(3-2*k),
@@ -57,10 +59,11 @@ export function lens({ground}){
   return {
     // `actors` are those whose wrecks may lie about; a break has none.
     reset(m,actors=[]){match=m;shot=null;players=actors},
-    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, real, round, land}
+    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, on, real, round, land}
     // The first shot with a clear view is taken. If there is none, the first one goes round the actor,
     // unless `round` is false, and the clearest wins.
     // After a shot with `land` the camera flies on, for so many seconds, to where the player's own view begins.
+    // `on` is the actor that an upright screen keeps in the picture, the first of `sees` if it is left out.
     // `fov` is the angle that the picture between the bars shows from top to bottom.
     cut(...shots){
       const round=shots[0].round===false?[]:TURNS.map(a=>({...shots[0],from:pair(shots[0].from).map(p=>typeof p==='function'?p:turned(p,a))}))
@@ -81,10 +84,19 @@ export function lens({ground}){
       point(c,frame,aim).lerp(point(d,frame,want),k)
       fresh?to.copy(aim):to.lerp(aim,1-exp(-.016/max(.001,shot.lag)))
       at.y=max(FLOOR,at.y)
+      // An upright screen would have to show far too much sky to hold the whole width. A mech is tall, so
+      // the sides may go, and the lens turns until the one that the shot is about is well inside.
+      const aspect=innerWidth/innerHeight,held=clamp(mapLinear(aspect,.5,1.5,NARROW,WIDE),NARROW,WIDE),open=2*atan(tan(degToRad(lerp(f,g,k))/2)/min(1,aspect/held))
+      const about=shot.on??[].concat(shot.sees??[])[0]
+      if(held<WIDE&&about){
+        about.heart(spare);const off=wrap(atan2(spare.x-at.x,spare.z-at.z)-atan2(to.x-at.x,to.z-at.z)),free=.35*atan(tan(open/2)*aspect)
+        if(abs(off)>free)spare.copy(to).sub(at).applyAxisAngle(UP,off-sign(off)*free).add(at)
+        else spare.copy(to)
+      }else spare.copy(to)
       // A person holds this camera, a little.
-      const reach=at.distanceTo(to)*degToRad(1)*shot.hand
-      out.at=at.toArray();out.to=[to.x+wave(clock,1)*reach,to.y+wave(clock,2)*reach,to.z+wave(clock,3)*reach]
-      out.fov=radToDeg(2*atan(tan(degToRad(lerp(f,g,k))/2)/min(1,innerWidth/innerHeight/WIDE)));out.roll=lerp(...range(shot.roll),k);out.cut=fresh;out.land=shot.land;fresh=false
+      const reach=at.distanceTo(spare)*degToRad(1)*shot.hand
+      out.at=at.toArray();out.to=[spare.x+wave(clock,1)*reach,spare.y+wave(clock,2)*reach,spare.z+wave(clock,3)*reach]
+      out.fov=radToDeg(open);out.roll=lerp(...range(shot.roll),k);out.cut=fresh;out.land=shot.land;fresh=false
       return out
     }
   }
