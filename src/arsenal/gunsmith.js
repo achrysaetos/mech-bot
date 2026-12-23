@@ -10,7 +10,7 @@ export const far=f=>f.kit.lite==='crowd'
 
 // Paint of the crane guns. signal, hot and glass come from the mech that carries the gun.
 export const PAINT={
-  hazard:[0x74572a,.22,.6],ink:[0x17171a,.2,.6],stencil:[0xb9b3a2,.08,.62],
+  hazard:[0x7d5520,.22,.58],ink:[0x17171a,.2,.6],stencil:[0xb9b3a2,.08,.62],
   steel:[0x4b4c50,.72,.4],cast:[0x34353a,.52,.58],soot:[0x141416,.5,.72],bore:[0x0a0a0c,.4,.6],
   frame:[0x3c3d42,.62,.44],graphite:[0x45454a,.55,.47],dark:[0x232428,.5,.48],mid:[0x54555a,.5,.48],
   brass:[0xa27a35,.9,.3],copper:[0x8a4f33,.85,.36]

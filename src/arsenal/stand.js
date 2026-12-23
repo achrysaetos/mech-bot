@@ -3,6 +3,7 @@
 import {defineMech} from '../mech/blueprint.js'
 import {palette} from '../mech/palette.js'
 import {O, PI} from '../mech/forge.js'
+import {CRADLE} from '../combat/racks.js'
 import {ARENA} from './view.js'
 
 // The loader: a turntable, a boom, an arm that telescopes, and a grab that holds a gun by its outer side.
@@ -42,18 +43,34 @@ function skid(f){
   f.disk('bronze',[.05,.76,-1.75],'y',.17,.56,.05,24);f.hose('rubber',[[.05,1.02,-1.75],[-.2,1.25,-1.7],[-.7,1.15,-1.5],[X+.3,1.0,Z]],.045)
   f.hose('rubber',[[.2,.6,-1.3],[-.15,.72,-1.05],[-.6,.8,-1.1],[X+.34,.86,Z+.12]],.04)
 }
-// A saddle: a post with a rubber lined fork, and a strap that has let go.
-function saddle(f,wide){
-  f.plate('armor','z',[[-.62,-1.86],[.62,-1.86],[.34,-.95],[.34,-.42],[-.34,-.42],[-.34,-.95]],-.17,.17,.03)
-  f.plate('yellow','z',[[-.5,-1.78],[.5,-1.78],[.26,-1.0],[-.26,-1.0]],-.2,.2,.012)
-  f.plate('mid','z',[[-wide,.02],[-wide,-.3],[-.3,-.52],[.3,-.52],[wide,-.3],[wide,.02],[wide-.16,.02],[wide-.16,-.2],[.24,-.36],[-.24,-.36],[-wide+.16,-.2],[-wide+.16,.02]],-.15,.15,.022)
-  f.plate('rubber','z',[[-wide+.15,-.02],[-wide+.15,-.19],[-.23,-.35],[.23,-.35],[wide-.15,-.19],[wide-.15,-.02],[wide-.22,-.02],[wide-.22,-.15],[.2,-.29],[-.2,-.29],[-wide+.22,-.15],[-wide+.22,-.02]],-.17,.17,.01)
+// A saddle: a rubber lined fork on a post that slides out of the skid in two stages, so that it can rise
+// to the underside of any gun. `wide` is half the width of the fork.
+function sleeve(f){
+  f.plate('armor','z',[[-.66,.46],[.66,.46],[.44,.86],[.44,1.12],[-.44,1.12],[-.44,.86]],-.25,.25,.03)
+  f.plate('yellow','z',[[-.54,.54],[.54,.54],[.34,.88],[-.34,.88]],-.28,.28,.012)
+  f.pad('mid',[0,1.12,0],.96,.09,.58,.04,.014)
   for(const s of [-1,1]){
-    f.ram([s*.52,-1.6,0],[s*(wide-.2),-.38,0],.06)
-    f.disk('bronze',[s*(wide-.08),-.06,0],'z',.07,.36,.012,20)
-    for(const z of [-.18,.18])f.disk('nickel',[s*.2,-.66,z],'z',.05,.04,.01,6)
+    for(const x of [-.36,.36])f.disk('nickel',[x,1.0,s*.262],'z',.045,.04,.01,6)
+    f.at([0,.71,s*.284],[0,s>0?0:PI,0]).slash(0,0,0,.16,.3,'gap',2)
+    f.lens([s*.47,1.0,.0],.05,'signal')
   }
 }
+function stage(f){
+  f.hull('mid','y',[[-1.5,0,0,.66,.34,.06],[-.6,0,0,.66,.34,.06]],.014)
+  f.pad('dark',[0,-.6,0],.76,.09,.44,.04,.014)
+  // Racks for the pinions that drive it.
+  for(const s of [-1,1])f.pad('nickel',[0,-1.05,s*.172],.1,.86,.02,.02,.004)
+}
+function fork(f,wide){
+  f.hull('chrome','y',[[-1.5,0,0,.42,.2,.05],[-.46,0,0,.42,.2,.05]],.014)
+  f.plate('mid','z',[[-wide,.02],[-wide,-.3],[-.3,-.52],[.3,-.52],[wide,-.3],[wide,.02],[wide-.16,.02],[wide-.16,-.2],[.24,-.36],[-.24,-.36],[-wide+.16,-.2],[-wide+.16,.02]],-.15,.15,.022)
+  f.plate('rubber','z',[[-wide+.15,-.02],[-wide+.15,-.19],[-.23,-.35],[.23,-.35],[wide-.15,-.19],[wide-.15,-.02],[wide-.22,-.02],[wide-.22,-.15],[.2,-.29],[-.2,-.29],[-wide+.22,-.15],[-wide+.22,-.02]],-.17,.17,.01)
+  for(const s of [-1,1])f.disk('bronze',[s*(wide-.08),-.06,0],'z',.07,.36,.012,20)
+}
+// Where the two saddles are along a gun, in its coupling frame, how wide they are, and between which
+// heights of the rack they move. `top` is the lining of a fork over its joint, x metres from its middle.
+export const SADDLES={B:{z:.2,wide:.8},F:{z:3.15,wide:.66}},TRAVEL=[1.72,3.02]
+export const top=({wide},x)=>(x=Math.abs(x))>wide?-Infinity:x>wide-.22?.02:-.29+.14*Math.max(0,x-.2)/(wide-.42)
 function turntable(f){
   f.disk('dark',[X,.74,Z],'y',.52,.4,.05,36);f.disk('nickel',[X,.97,Z],'y',.47,.06,.012,36)
   for(let i=0;i<10;i++){const a=i*PI/5;f.at([X+.44*Math.cos(a),1.0,Z+.44*Math.sin(a)],[-PI/2,0,0]).bolt(0,0,0,.035)}
@@ -109,10 +126,11 @@ function grab(f){
 }
 
 const parts={skid:{joint:'base',draw:skid},
-  'saddle.B':{joint:'base',at:[0,2.42,-1.5],draw:f=>saddle(f,.72)},'saddle.F':{joint:'base',at:[0,2.42,1.45],draw:f=>saddle(f,.66)},
+  ...Object.fromEntries(Object.entries(SADDLES).flatMap(([n,{z,wide}])=>{const at=[0,TRAVEL[0],CRADLE[2]+z];return [
+    ['sleeve.'+n,{joint:'base',at:[0,0,at[2]],draw:sleeve}],['stage.'+n,{joint:'stage.'+n,at,draw:stage}],['saddle.'+n,{joint:'saddle.'+n,at,draw:f=>fork(f,wide)}]]})),
   turntable:{joint:'base',draw:turntable},yoke:{joint:'pan',draw:yoke},boom:{joint:'boom',draw:boom},arm:{joint:'arm',draw:arm},telescope:{joint:'telescope',draw:telescope},grab:{joint:'grab',draw:grab}}
 export const stand=defineMech({id:'gun-rack',name:'Gun rack',height:7,finishes:FINISHES,
-  joints:{base:{at:O},pan:{at:[X,1,Z],parent:'base'},boom:{at:LOADER.foot,parent:'pan'},arm:{at:ELBOW,parent:'boom'},telescope:{at:WRIST,parent:'arm'},grab:{at:WRIST,parent:'telescope'}},
+  joints:{base:{at:O},...Object.fromEntries(Object.keys(SADDLES).flatMap(n=>['stage.'+n,'saddle.'+n].map(j=>[j,{at:parts[j].at,parent:'base'}]))),pan:{at:[X,1,Z],parent:'base'},boom:{at:LOADER.foot,parent:'pan'},arm:{at:ELBOW,parent:'boom'},telescope:{at:WRIST,parent:'arm'},grab:{at:WRIST,parent:'telescope'}},
   parts:Object.fromEntries(Object.entries(parts).map(([name,{joint,at=O}])=>[name,{joint,at}])),
   zones:{core:{hp:1,vital:true}},hit:[{zone:'core',part:'skid',box:[[0,.4,0],[3,.8,5]]}],chassis:{walk:1,radius:2},
   shots:{main:[-38,14,8.6,[-.2,3.6,0],8],front:[28,10,8.6,[-.2,3.6,0],8],back:[150,16,8.6,[-.2,3.6,0],8],upper:[-60,12,3.4,[-1,5.2,-1.2],3.4],head:[-40,20,3,[.4,1,-1.4],3],legs:[-30,12,4.4,[0,1.4,.6],5.6]},
