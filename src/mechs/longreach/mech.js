@@ -9,9 +9,9 @@ import {plateL, plateR, forearm, hand, wristguns} from './arms.js'
 import {gunarm, fist, pocket, SEAT, FACE, FIST} from './gunarm.js'
 import {thigh, knee, shin, foot, toes, lock} from './legs.js'
 import rail from './rifle.js'
+import {manner, gait} from './manner.js'
 import {kneeling, HEEL, FEET} from './kneel.js'
 import {PAINT} from './paint.js'
-import {manner, gait} from './manner.js'
 
 // The joints, in metres. The armour is drawn to these, not in the standard size.
 const frame={hip:[1.08,6.9,-.18],knee:[1.36,4.25,1.1],ankle:[1.56,.86,-.2],waist:[0,6.9,-.18],chest:[0,8,0],neck:[0,10.28,.3],shoulder:[2.3,9.65,-.05],
@@ -50,12 +50,13 @@ export default biped({
     ...Object.fromEntries(FOLDS.map(({turn},i)=>['vane'+i,{joint:'vane'+i,turn,draw:f=>vane(f,i)}])),
     wristguns:{joint:'elbow.L',...bone(frame.elbow.L,frame.wrist.L,{down:true}),draw:wristguns,hit:[{box:[[.72,-.9,.05],[.5,2.2,.9]]}]}
   },
-  handling,manner,
+  handling,
   arms:{L:aim('wrist',{kick:.03})},
   // A gun locks on outside the right forearm, which lies along the line of fire. Its feed comes from the elbow.
   coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
   gun:{...rail,slot:'primary',aim:{yaw:[-.15,.65]}},
   mounts:{wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
+  manner,
   signals:kneeling,
   heats:{'rail:barrel':'rails',...Object.fromEntries(FOLDS.map((_,i)=>['vane'+i,'radiators']))},
   // The knee that it kneels on, and the shin behind it, carry the ground they were pressed into.

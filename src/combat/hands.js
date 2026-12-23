@@ -215,9 +215,8 @@ export const hands=battle=>{
     battle.emit('backblast',{who:f.id,weapon:w.id,at:round(at),dir:round(dir),length:blast.length})
     for(const e of battle.fighters){
       if(!e.alive||e.team===f.team)continue
-      // The tube is off to one side, so a mech right behind stands in the blast with half its body.
-      const to=e.centre.sub(at),d=to.length(),{radius}=e.mech.chassis
-      if(d>blast.length+radius||to.angleTo(dir)>blast.angle+Math.atan(radius/2/d))continue
+      const to=e.centre.sub(at),d=to.length()
+      if(d>blast.length+e.mech.chassis.radius||to.angleTo(dir)>blast.angle)continue
       const hit=first(at,to,e.volumes,.6,1),wall=battle.trace(at,to,.1,f)
       if(hit&&wall.who===e.id)battle.strike(f,{...w.spec,damage:blast.damage*clamp(1-d/(blast.length*1.4),.2,1),splash:0,stun:0,shove:.8},{...hit,who:e.id},at.clone().addScaledVector(to,hit.t),to.normalize())
     }

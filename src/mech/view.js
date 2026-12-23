@@ -107,7 +107,10 @@ export class MechView{
     this.dressed=null;this.equip()
   }
   // The pose has jumped, for one part or for all. The picture then forgets where it was before.
-  cut(part){this.jumped=part&&this.jumped!==true?[...this.jumped||[],part]:true}
+  cut(part){
+    const {userData}=this.model
+    userData.cut=part&&userData.cut!==true?[...userData.cut||[],part]:true
+  }
   dispose(){
     this.nodes.forEach(n=>n.removeFromParent());this.root.removeFromParent()
     this.materials.forEach(m=>m.dispose());this.wear?.dispose()

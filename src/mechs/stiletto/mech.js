@@ -4,11 +4,11 @@ import {both, offset} from '../../mech/blueprint.js'
 import {tailor, bone} from '../../mech/tailor.js'
 import * as armour from './armour.js'
 import {pistol, pod, fin, vane, vent, skeg, burner, cradle, MUZZLE, CELLS, NOZZLE, FIN, VANE, STRUT, VENT, SKEG, LIFT} from './gear.js'
+import {manner, gait} from './manner.js'
 import {right, bolt, magazine, THROW} from './smg.js'
 import {paint} from './paint.js'
 import {slide} from './slide.js'
 import {handling} from './handling.js'
-import {manner, gait} from './manner.js'
 
 const {LEAN,...plates}=armour
 const frame={hip:[1,6.2,-.3],knee:[1.3,3.95,1.15],ankle:[1.5,1.1,-.5],waist:[0,6.2,-.3],chest:[0,7.3,-.1],neck:[0,9.2,.5],
@@ -85,7 +85,7 @@ export default biped({
       ['burner.'+k]:{joint:'knee.'+k,...bone(frame.ankle,frame.knee,{s}),draw:burner}
     }))
   },
-  handling,manner,
+  handling,
 
   // Everything it does at speed is part of one slide. Its shots push it, and the blades bend its path.
   brace:{name:'Slide',kind:'slide',start:'dash',in:.12,out:.35,speed:1,turn:1,gives:{spread:.6},carried:{wings:{off:.5}},move:slide},
@@ -112,6 +112,7 @@ export default biped({
       ['skeg.'+k]:{parent:'waist',at:side(s,SKEG),turn:{x:{dash:.45},y:{bend:.4,slip:.2},z:{brace:-.1*s}}}
     }))
   },
+  manner,
   chassis:{gait,
     walk:6,boost:24,turn:1.9,mass:.7,steady:1,hover:.8,jump:{speed:9.8,windup:.16}
   },

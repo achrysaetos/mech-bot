@@ -60,6 +60,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `jets` | Thruster flames that appear while boosting or climbing |
 | `cooling` | Heat lost per second. 20 by default. A mech overheats at 100 |
 | `pilot` | Advice for computer pilots: `{range:[near,far]}`, the distance in metres that the mech fights best at |
+| `marks` | Painted marks, see [Marks](#marks). Every mech gets some without asking |
 | `lamp`, `shots` | Inspector details: an eye light `{at,color,power}` and camera presets |
 
 A blueprint that names a missing joint, region, part, mount or weapon is rejected, and the message says which one.
@@ -149,6 +150,16 @@ Hubs, bolts, lenses, vents and marks face +z of the frame they are drawn in. Use
 
 `f.joint('elbow.L')` is a joint's position in the current frame. `f.lite` is true when the fight version is being made. Forge already simplifies its own shapes then. Use `f.lite` to skip fittings that nobody can see from 25 m.
 
+### Marks
+Warnings, stencils, data plates, small numbers and the mech's emblem are pressed into flat, free plates by [marks.js](../mech/marks.js), about 50 on a mech, and the same ones whatever gun it holds. They are part of the paint: chips and dust lie over them, and they cost no draw call. You can steer them:
+
+```js
+marks:{amount:1,seed:3,emblem:'emblem-kestrel',
+  place:[{mark:'no-step',part:'chest',at:[1.2,9.8,1.9],facing:[0,0,1],size:1.4,tint:'white',turn:0}]}
+```
+
+`at` is a point near the plate in metres, in the pose the mech is drawn in, and `facing` the direction it looks. `size` is the width in metres. `tint` is `white`, `black`, `yellow`, `red`, `orange` or `grey`. `amount:0` leaves only what `place` names, and `marks:false` leaves the armour plain. The names are in [marks-sheet.js](../render/marks-sheet.js), and `checks/scans/` shows them after `node tools/scans/marks.mjs`. Keep large numbers and stripes in the drawing, with `code`, `slash` and `warning`. Marks keep clear of them.
+
 ## Weapons and other gear
 
 ```js
@@ -197,7 +208,7 @@ support:{
 
 You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
 
-Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip.
+Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip.
 
 | Field | Size (x, y, z) | Origin and axes |
 | --- | --- | --- |
@@ -267,6 +278,7 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
 | `vent`, `heat` | 0 to 1: how far the heat vents are open, and how hot the mech is |
 | `guard.yaw`, `guard.pitch`, `guard.recoil` | The interceptor's turret, in radians, and 1 when it fires |
+| `smoke.recoil` | The smoke launcher shaking after a shot, about -.2 to .2 |
 | `spun.<weapon>` | Seconds that its barrels have turned: they speed up as it winds up and fires, and run down after |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
 | `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |
