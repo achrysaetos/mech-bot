@@ -7,7 +7,7 @@ const waiting={...KNEEL,chest:[.26,.1,0],neck:[.5,0,0],hand:{L:{at:[2.6,4.6,3.6]
 export const kneeling=clip({keys:[{t:0,...waiting},{t:1.5,...waiting,base:{move:[0,-3.56,-.1],turn:[.215,.1,0]}},{t:3,...waiting}]})
 export const rising=clip({keys:[{t:0,...waiting},
   {t:.55,ease:'out',...KNEEL,chest:[.12,.06,0],neck:[-.15,0,0],hand:{L:{at:[2.6,4.6,3.6]},R:{at:[-2.6,3.6,2.6]}}},
-  {t:.9,ease:'hold',...KNEEL,chest:[.12,.06,0],neck:[-.18,.05,0],hand:{L:{at:[2.6,4.6,3.6]},R:{at:[-2.6,3.6,2.6]}}},
+  {t:.9,ease:'soft',...KNEEL,chest:[.12,.06,0],neck:[-.18,.05,0],hand:{L:{at:[2.6,4.6,3.6]},R:{at:[-2.6,3.6,2.6]}}},
   {t:2.2,ease:'soft',base:{move:[0,-.2,0]},chest:[-.04,-.1,0],neck:[-.06,.08,0],foot:{L:{at:[1.7,.86,1.4]},R:{at:[-1.7,.86,-1.2],turn:[0,-.3,0]}},hand:{L:{at:[2.9,6,2.4]},R:{at:[-3.4,5.4,1.6]}}},
   {t:3}
 ]})

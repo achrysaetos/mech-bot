@@ -21,7 +21,7 @@ const css=`
 .sc-act.on{opacity:1}
 #scene .sc-black{position:absolute;inset:0;background:#000;opacity:0}
 body.scene #arenaHud,body.scene #arenaPad{visibility:hidden}
-body.scene #arenaHud>.ar-paused,body.scene-victory #arenaHud>:is(.ar-rack,.ar-reopen){visibility:visible}
+body.scene #arenaHud>.ar-paused,body.scene-victory #arenaHud>:is(.ar-rack,.ar-reopen,.ar-restore){visibility:visible}
 `
 
 export function card({skip}){

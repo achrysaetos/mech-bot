@@ -110,7 +110,10 @@ try{
     wait(asked,10);const came=asked();wait(()=>!asked(),.5);const held=asked()
     send(false);T.run(.1);const free=asked();send(true);T.run(.1)
     const fired=!asked()&&arena.scene?.name==='finish';send(false)
-    return {way,came,held,free,fired,checks:{'it asks':came,'a trigger that is still held does not count':held,'it waits':free,'the trigger fires':fired}}
+    // A click that is over before the next picture.
+    await T.start('kestrel','thunderhead',{entrance:true,entries:[{id:'kestrel',pilot:'player'},{id:'thunderhead',pilot:{skill:.6}}]});arena.skip();T.beat()
+    wait(asked,10);T.run(.1);send(true);send(false);arena.advance(1/60);const quick=!asked()
+    return {way,came,held,free,fired,quick,checks:{'a quick press fires too':quick,'it asks':came,'a trigger that is still held does not count':held,'it waits':free,'the trigger fires':fired}}
   },way)
   await test('nobody wins a draw, and the result still comes',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.fight(200)

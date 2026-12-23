@@ -64,6 +64,16 @@ for(const mech of mechs){
     assert(!dead.types.includes('rise'),named(mech.id,'stays down'));assert.equal(dead.drive.fallen,Infinity)
     assert(dead.hips.at(-1).y<tall*.8,named(mech.id,'is down'));assert(dead.hips.at(-1).distanceTo(dead.hips.at(-120))<.01,named(mech.id,'lies still'))
   }
+  // Getting up after a fall to the front or half to the side, no knee flips over its hip from one tick to the next.
+  for(const turn of [30,60,-30,-60,-120]){
+    const last={};let far=0
+    play(mech,(d,i)=>{
+      if(i===HIT)d.stagger({x:Math.sin(turn*Math.PI/180),z:Math.cos(turn*Math.PI/180),power:3,down:true,flat:true})
+      const rises=i>HIT&&d.reactions.act?.kind!=='fall'
+      for(const s of ['knee.L','knee.R']){const at=rises?d.locate(s,mech.joints[s].at):null;if(at&&last[s])far=Math.max(far,at.distanceTo(last[s]));last[s]=at}
+    },13)
+    assert(far<1.4,named(mech.id,'flips a knee by',far.toFixed(1),'m in one tick after a fall at',turn,'degrees'))
+  }
   const spared=play(mech,(d,i)=>{if(i===HIT){d.spared=true;d.hear({type:'down'});d.topple({...ways.front,style:'kneel'})}},14)
   assert(!spared.types.includes('settled')&&spared.hips.at(-1).y>tall*.3,named(mech.id,'waits on its knee for the finishing blow'))
 }
