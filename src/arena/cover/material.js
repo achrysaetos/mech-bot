@@ -142,22 +142,31 @@ const PAINT=`
   diffuseColor.rgb=max(hue,vec3(.002));
 `
 // From triangles to a geometry. `slot` is the piece's place in the pictures, `tile` its rectangle on the sheet of marks.
-export function toGeometry({count:n,position,home,normal,kind,mark},{size,grid},slot,tile){
-  const g=new T.BufferGeometry(),cell=new Float32Array(n*3),at=new Float32Array(n*2),turn=new Int8Array(n*4),[a,b,c]=CUBE,[W,H,D]=size
+// A geometry with room for `most` corners. It is filled again and again, so that no buffer is made in a fight.
+const PARTS={position:[Float32Array,3],home:[Float32Array,3],cell:[Float32Array,3],mark:[Float32Array,2],kind:[Uint8Array,4],normal:[Int8Array,4]}
+export function room(most){
+  const g=new T.BufferGeometry();g.most=most
+  // Four bytes for a normal, because graphics cards want steps of four.
+  for(const name in PARTS){const [List,n]=PARTS[name];g.setAttribute(name,new T.BufferAttribute(new List(most*n),n,name==='normal').setUsage(T.DynamicDrawUsage))}
+  g.setDrawRange(0,0)
+  return g
+}
+export function pour(g,{count:n,position,home,normal,kind,mark},{size,grid},slot,tile){
+  const {attributes:to}=g,cell=to.cell.array,at=to.mark.array,turn=to.normal.array,[a,b,c]=CUBE,[W,H,D]=size
   for(let i=0,o=0;i<n;i++,o+=3){
     cell[o]=((home[o]+W/2)/W*grid[0]+1)/a
     cell[o+1]=(home[o+1]/H*grid[1]+1)/b
     cell[o+2]=((home[o+2]+D/2)/D*grid[2]+1+slot*c)/(c*SLOTS)
     turn[i*4]=normal[o]*127;turn[i*4+1]=normal[o+1]*127;turn[i*4+2]=normal[o+2]*127
-    if(mark[i*2+1]<0||!tile)at[i*2+1]=-1
+    if(mark[i*2+1]<0||!tile){at[i*2]=0;at[i*2+1]=-1}
     else{at[i*2]=(tile.x+mark[i*2]*tile.k)/2048;at[i*2+1]=(tile.y+mark[i*2+1]*tile.k)/2048}
   }
-  const add=(name,array,size,unit=false)=>g.setAttribute(name,new T.BufferAttribute(array,size,unit))
-  add('position',position.slice(0,n*3),3);add('home',home.slice(0,n*3),3);add('kind',kind.slice(0,n*4),4);add('cell',cell,3);add('mark',at,2)
-  // Four bytes for a normal, because graphics cards want steps of four.
-  g.setAttribute('normal',new T.BufferAttribute(turn,4,true))
+  to.position.array.set(position.subarray(0,n*3));to.home.array.set(home.subarray(0,n*3));to.kind.array.set(kind.subarray(0,n*4))
+  for(const name in PARTS){const part=to[name];part.clearUpdateRanges();part.addUpdateRange(0,n*part.itemSize);part.needsUpdate=true}
+  g.setDrawRange(0,n)
   return g
 }
+export const toGeometry=(soup,...rest)=>pour(room(soup.count),soup,...rest)
 // Write what is left of each block, with a rim, so that the picture can blend at the edges.
 export function writeBlocks(texture,slot,{grid},left){
   const [a,b,c]=CUBE,{data}=texture.image,near=(n,most)=>Math.max(0,Math.min(most-1,n-1))

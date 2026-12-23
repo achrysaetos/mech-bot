@@ -102,5 +102,6 @@ export function studio(r,scene,seed){
     // Take the light of a place from now on: place.light and place.weather, read again for every picture.
     light:(place,weather)=>frame.light(place||(driving?HALL:STAGE),weather),
     // Something that stood still has moved. Draws its shadow and its reflection again.
-    stale:()=>frame.stale()}
+    // The far shadow again, and with stale() the photograph of the surroundings as well.
+    shade(){frame.shadows.stale=true},stale:()=>frame.stale()}
 }
