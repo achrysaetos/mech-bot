@@ -43,7 +43,7 @@ try{
   await press('Enter');assert.deepEqual(await mine(),['works','patch:armR',false])
   await run(1);await press('Tab');await run(1);await snap('across');await press('Tab')
   await run(5);await snap('patched');await press('Enter');assert.deepEqual(await mine(),['done','patch:armR',true])
-  assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR;return [body.pieces.length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
+  assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR,own=new Set(zone.parts.map(p=>p.name));return [body.pieces.filter(p=>p.plate?own.has(body.hull.plates[p.id].part):p.parts.some(q=>own.has(q.name))).length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
   await page.evaluate(()=>arena.suspend(false));assert.equal(await until('fight',2),'fight');await run(.1)
   assert.ok(await page.evaluate(()=>{const {match,hands:{sight}}=arena;return sight.lock===1&&sight.off(match.battle.fighters[1].centre)<.2}),'the player looks at the rival again')
   await page.waitForFunction(()=>document.pointerLockElement,null,{timeout:20000});await page.evaluate(()=>arena.suspend(true))

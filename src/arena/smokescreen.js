@@ -1,10 +1,11 @@
 // A bank of smoke as a real volume: the shader walks through it, so light falls into it, a hot
-// machine glows inside, blasts tear holes, and whatever stands in it sinks in step by step.
+// machine glows inside, blasts tear holes, and whatever stands in it sinks in step by step. It also tells
+// every other shader where the banks are, see throughSmoke() in src/render/world.js.
 import * as T from 'three'
-import {world, worldGLSL} from '../render/world.js'
-import {air} from '../render/layers.js'
+import {world, worldGLSL, BANKS, FLOODS} from '../render/world.js'
+import {mist} from '../render/layers.js'
 
-const {min,max,exp,floor,sqrt}=Math,LAMPS=6,HOLES=5
+const {min,max,exp,floor,sqrt}=Math,LAMPS=6,HOLES=5,POOLED=.3 // share of a flash that the smoke sends on
 export const LINGER=2.4                                  // seconds that thin rests hang on after the cloud stops hiding anything
 
 // Tiling noise: round billows (r) and finer ones (g), from the distance to scattered points.
@@ -36,26 +37,34 @@ function noise(size=48){
 }
 
 const vertexShader=`
-varying vec3 at;
+#define VERTEX
+${worldGLSL}
+uniform vec4 bank;
+varying vec3 at;flat varying vec3 key,floods;
 void main(){
   vec4 p=modelMatrix*vec4(position,1.);
   at=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;
+  // Lamps far away light the whole bank alike.
+  vec3 middle=bank.xyz+vec3(0.,bank.w*.4,0.),d;
+  key=keyColor*keyReach(middle);floods=vec3(0.);
+  for(int i=0;i<${FLOODS};i++){if(i>=floodCount)break;floods+=floodLight(i,middle,d)*.35;}
 }`
 const fragmentShader=`
 precision highp sampler3D;
-varying vec3 at;
-uniform sampler3D billows;
-uniform vec4 bank,lampAt[${LAMPS}],holes[${HOLES}],watched;
-uniform vec3 lampHue[${LAMPS}],ahead;
-uniform float erosion,thick,seed,age,grain;
 ${worldGLSL}
+varying vec3 at;flat varying vec3 key,floods;
+uniform sampler3D billows;
+uniform vec4 bank,lampAt[${LAMPS}],holes[${HOLES}];
+uniform vec3 lampHue[${LAMPS}],ahead;
+uniform float erosion,thick,seed,age,steps;
 // Smoke at a point, 0 to 1. The billows grow with the bank, and later they drift and rise.
 float smoke(vec3 p,float fine){
   vec3 q=(p-bank.xyz)/bank.w;
   q.y*=q.y>0.?1.:.82;
   float r=length(q);
   if(r>1.02||p.y<0.)return 0.;
-  vec3 s=q*bank.w*.036+vec3(seed,-age*.021,seed*1.7+age*.013);
+  // A small cloud has all its billows already. They grow with it.
+  vec3 s=q*max(bank.w,12.)*.036+vec3(seed,-age*.021,seed*1.7+age*.013);
   float n=texture(billows,s).r;
   float m=mix(.5,texture(billows,s*3.3+vec3(n*.12,-age*.05,0.)).g,fine);
   float d=(1.-r)*2.7+(n-.54)*3.4+(m-.45)*1.15*fine-1.5*smoothstep(.62,1.,r)-erosion;
@@ -67,7 +76,7 @@ float smoke(vec3 p,float fine){
   return clamp(d,0.,1.);
 }
 void main(){
-  vec3 ray=normalize(at-cameraPosition),from=cameraPosition;
+  vec3 ray=normalize(at-eyeAt),from=eyeAt;
   vec3 o=(from-bank.xyz)/bank.w;
   float b=dot(o,ray),root=b*b-dot(o,o)+1.05;
   if(root<=0.)discard;
@@ -76,26 +85,18 @@ void main(){
   float t=max(.3,(-b-root)*bank.w),end=min((-b+root)*bank.w,solidDepth(gl_FragCoord.xy*pixel)/cosine);
   if(ray.y<0.)end=min(end,-from.y/ray.y);
   if(end<=t)discard;
-  // A fixed stride keeps the look of the smoke when the camera moves.
-  float stride=max(bank.w*2.1/STEPS,(end-t)/STEPS);
-  float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy+grain*vec2(5.588,3.11),vec2(.06711056,.00583715))));
+  // Short strides through the thin rim, where each of them would show.
+  float stride=max(bank.w*.9,end-t)/steps;
+  float dither=fract(52.9829189*fract(dot(gl_FragCoord.xy+turnBy,vec2(.06711056,.00583715))));
   t+=stride*dither;
   float cosSun=dot(ray,keyDir),through=1.;
   // Smoke throws light mostly forward: a bright rim against the light, and an even face in front of it.
   float phase=.62+.38*cosSun*cosSun+1.5*pow(max(cosSun,0.),9.);
   vec3 sum=vec3(0.);
-  float lineLength=max(.001,length(watched.xyz-from));vec3 toWatched=(watched.xyz-from)/lineLength;
-  for(int i=0;i<int(STEPS);i++){
+  for(float i=0.;i<steps;i++){
     if(t>=end||through<.02)break;
     vec3 p=from+ray*t;
-    float d=smoke(p,1.);
-    // Air between the camera and the machine it follows is kept thin, or its pilot could not see their own mech.
-    if(watched.w>0.){
-      // Behind that machine the bank closes at once, or the smoke would not hide the enemy from the pilot.
-      vec3 w=p-from;float along=dot(w,toWatched),past=max(0.,along-lineLength);
-      d*=mix(.03,1.,smoothstep(watched.w*.7,watched.w*1.4,length(w-toWatched*max(along,0.))+past*1.6));
-    }
-    d*=smoothstep(.5,5.,t);
+    float d=smoke(p,1.)*parted(p)*smoothstep(.5,5.,t);
     if(d>.004){
       vec3 q=(p-bank.xyz)/bank.w;
       float g=dot(q,keyDir),deep=max(0.,-g+sqrt(max(0.,g*g-dot(q,q)+1.)))*bank.w;
@@ -104,7 +105,7 @@ void main(){
       float sun=exp(-deep*.085-lee*1.25)+.16*exp(-deep*.03-lee*.3);
       // Hollows between the billows see less of the sky.
       float open=exp(-1.5*d)*.75+.25;
-      vec3 light=keyColor*sun*phase*1.25+mix(groundColor,skyColor*1.35,.5+.5*clamp(q.y*1.3+.1,-1.,1.))*open;
+      vec3 light=key*sun*phase*1.25+(floods+mix(groundColor,skyColor*1.35,.5+.5*clamp(q.y*1.3+.1,-1.,1.)))*open;
       light*=vec3(.8,.81,.83);
       for(int j=0;j<${LAMPS};j++){
         if(lampAt[j].w<=0.)continue;
@@ -127,25 +128,41 @@ void main(){
 
 export function smokescreen({root,software}){
   const group=new T.Group(),box=new T.SphereGeometry(1.06,20,14),banks=[],spare=[],ahead=new T.Vector3()
-  const lamps=Array.from({length:LAMPS},()=>({at:new T.Vector4(),hue:new T.Vector3(),power:0,left:0,life:1}))
-  const holes=[]
-  let picture=0
-  root.add(air(group))
+  const lamps=Array.from({length:LAMPS},()=>({at:new T.Vector4(),hue:new T.Vector3()}))
+  const holes=[],{bankAt,bankIs,bankCount,aisle}=world
+  root.add(group)
   const shared={
-    billows:{value:noise()},ahead:{value:ahead},
-    watched:{value:new T.Vector4()},grain:{value:0},
+    billows:{value:noise()},ahead:{value:ahead},steps:{value:software?14:20},
     lampAt:{value:lamps.map(l=>l.at)},lampHue:{value:lamps.map(l=>l.hue)},holes:{value:Array.from({length:HOLES},()=>new T.Vector4())}
   }
   function make(){
-    const material=new T.ShaderMaterial({vertexShader,fragmentShader,defines:{STEPS:software?'14.':'34.'},transparent:true,depthWrite:false,depthTest:false,side:T.BackSide,
+    const material=new T.ShaderMaterial({vertexShader,fragmentShader,transparent:true,depthWrite:false,depthTest:false,side:T.BackSide,
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
-      uniforms:{...world,...shared,bank:{value:new T.Vector4()},erosion:{value:0},thick:{value:.5},seed:{value:0},age:{value:0}}})
-    const mesh=new T.Mesh(box,material);mesh.renderOrder=7;mesh.frustumCulled=true
-    air(mesh)
+      uniforms:{...world,...shared,bank:{value:new T.Vector4(0,-99,0,1)},erosion:{value:0},thick:{value:.5},seed:{value:0},age:{value:0}}})
+    const mesh=mist(new T.Mesh(box,material));mesh.renderOrder=7;mesh.frustumCulled=false
     group.add(mesh)
     return {mesh,material}
   }
+  // The strongest flashes of the last picture light the smoke from where they are: shots, blasts, jets.
+  function light(seen){
+    const {poolAt:{value:at},poolColor:{value:hue},poolCount}=world,best=[]
+    for(let i=0;i<poolCount.value;i++){
+      const x=at[i*4],y=at[i*4+1],z=at[i*4+2],far=min(...seen.map(({mesh:{position:p,scale}})=>max(0,Math.hypot(p.x-x,p.y-y,p.z-z)-scale.x)))
+      if(far<at[i*4+3])best.push({i,rank:max(hue[i*3],hue[i*3+1],hue[i*3+2])*exp(-far*.13)/(far*far+14)})
+    }
+    best.sort((a,b)=>b.rank-a.rank)
+    lamps.slice(2).forEach((l,n)=>{
+      const i=best[n]?.i
+      if(i===undefined){l.at.w=0;return}
+      l.at.set(at[i*4],at[i*4+1],at[i*4+2],14);l.hue.fromArray(hue,i*3).multiplyScalar(POOLED)
+    })
+  }
+  // One bank is there from the start, far below the floor. The first picture draws it, so that its
+  // shader is not compiled in the middle of a fight.
+  const first=make();first.mesh.position.y=-99;spare.push(first)
+  let fresh=true
   return {
+    group,
     // A cloud of the battle. `from` is where its canister burst.
     open(cloud,from){
       const it=spare.pop()??make(),u=it.material.uniforms
@@ -153,12 +170,7 @@ export function smokescreen({root,software}){
       u.seed.value=(cloud.id*.6180339)%1*7;it.mesh.visible=false
       banks.push(it)
     },
-    // A light inside or next to the smoke that dies away: a shot, a blast.
-    flash(at,color,power,life){
-      const l=lamps.slice(2).reduce((a,b)=>b.power*b.left/b.life<a.power*a.left/a.life?b:a)
-      l.at.set(at.x,at.y,at.z,14);l.color=color;l.power=power;l.left=l.life=life
-    },
-    // A steady one for this picture. There are two, for the machines that glow.
+    // The first two lamps are for machines that glow through the smoke.
     glow(slot,at,color,power){
       const l=lamps[slot]
       l.at.set(at.x,at.y,at.z,power>0?5:0);l.hue.set(color.r,color.g,color.b).multiplyScalar(power)
@@ -168,14 +180,9 @@ export function smokescreen({root,software}){
       if(!banks.some(b=>b.at.distanceTo(at)<b.radius+size))return
       holes.unshift({at:at.clone(),size,age:0});holes.length=min(holes.length,HOLES)
     },
-    watch(at,size){at?shared.watched.value.set(at.x,at.y,at.z,size):shared.watched.value.set(0,0,0,0)},
+    // The machine that the camera follows, and how wide the smoke in front of it is kept thin.
+    watch(at,size){at?aisle.value.set(at.x,at.y,at.z,size):aisle.value.set(0,0,0,0)},
     update(dt,clouds){
-      for(const l of lamps.slice(2)){
-        l.left=max(0,l.left-dt)
-        const k=l.power*(l.left/l.life)**1.6
-        l.at.w=k>0?14:0
-        if(k>0)l.hue.set(l.color.r,l.color.g,l.color.b).multiplyScalar(k)
-      }
       for(const h of holes)h.age+=dt
       for(let i=holes.length-1;i>=0;i--)if(holes[i].age>2.6)holes.splice(i,1)
       shared.holes.value.forEach((v,i)=>{
@@ -195,12 +202,20 @@ export function smokescreen({root,software}){
         it.mesh.position.set(u.bank.value.x,u.bank.value.y,u.bank.value.z);it.mesh.scale.setScalar(size);it.mesh.visible=true
       }
     },
-    face(camera){
-      picture++
-      shared.grain.value=picture%8;camera.getWorldDirection(ahead)
+    // `detail` is that of pipeline.quality.
+    face(camera,detail=1){
+      if(!fresh&&spare.includes(first))first.mesh.visible=false
+      fresh=false
+      shared.steps.value=software||!detail?14:20;camera.getWorldDirection(ahead)
       banks.forEach(b=>b.mesh.renderOrder=7-min(.9,b.mesh.position.distanceTo(camera.position)*.002))
+      const seen=banks.filter(b=>b.mesh.visible).slice(-BANKS)
+      seen.forEach(({material:{uniforms:u}},i)=>{u.bank.value.toArray(bankAt.value,i*4);bankIs.value[i*2]=u.thick.value;bankIs.value[i*2+1]=u.erosion.value})
+      bankCount.value=seen.length
+      if(seen.length)light(seen)
     },
-    reset(){while(banks.length){const it=banks.pop();it.mesh.visible=false;spare.push(it)}holes.length=0;for(const l of lamps){l.left=0;l.at.w=0}},
+    // Nothing outside the fight may look through smoke that is not there.
+    clear(){bankCount.value=aisle.value.w=0},
+    reset(){while(banks.length){const it=banks.pop();it.mesh.visible=false;spare.push(it)}holes.length=0;for(const l of lamps)l.at.w=0;this.clear()},
     get count(){return banks.length}
   }
 }

@@ -253,6 +253,7 @@ void main(){
   float ray=texture2D(clouds,q*.22+seed*2.).b,grain=texture2D(clouds,ground*.21).a;
   float soot=(1.-smoothstep(.12,1.,r+(n.r-.5)*.7-(ray-.5)*.55*r))*(.68+.32*grain)*a;
   vec3 c=vec3(.012,.011,.01)*keyColor+hue*soot*pow(texture2D(clouds,st*.8+seed).b,9.)*(1.-r)*5.;
+  soot*=throughSmoke(where);
   gl_FragColor=vec4(hazed(c,where)*soot,soot);
 }`})
   }
