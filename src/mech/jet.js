@@ -59,7 +59,7 @@ export class Jet{
   constructor(radius,length,beat){
     this.length=length
     this.uniforms={radius:{value:radius},run:{value:length},heat:{value:0},beat:{value:beat}}
-    this.group=air(new T.Mesh(tube,new T.ShaderMaterial({vertexShader,fragmentShader:flame,transparent:true,depthWrite:false,
+    this.group=air(new T.Mesh(tube.clone(),new T.ShaderMaterial({vertexShader,fragmentShader:flame,transparent:true,depthWrite:false,
       blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,uniforms:{...world,...this.uniforms,gas:{value:gas()}}})))
     this.group.renderOrder=4;this.group.frustumCulled=false
   }

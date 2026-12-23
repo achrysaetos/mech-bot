@@ -6,7 +6,7 @@
   const {pipeline,mode,r}=window.parts??{pipeline:window.pipeline,mode:window.arena,r:window.pipeline.frame.r},{frame}=pipeline,{scene}=frame,gl=r.getContext()
   const cut={
     'key shadow':[['keyShade(spotAt,faceN)','1.']],
-    'floodlights':[[/if\(i>=floodCount\)break;/g,'break;']],
+    'floodlights':[['if(floodCount>0)fourFloods(','if(false)fourFloods('],[/if\(i>=floodCount\)break;/g,'break;']],
     'lamps':[[/if\(i>=poolCount\)break;/g,'break;']],
     'edge light':[['#ifdef LIT_KICK','#ifdef NEVER']],
     'surroundings':[['iblIrradiance+=PI*textureLod(envMap,faceN,ENVMAP_MAX_LOD).rgb*envMapIntensity;','iblIrradiance+=vec3(.3);'],['radiance+=textureLod(envMap,roomward(spotAt,bounce),roughnessToMip(material.roughness)).rgb*envMapIntensity;','radiance+=vec3(.3);']],
@@ -17,7 +17,7 @@
     'wear on mechs':[[/\n\s*worn\(diffuseColor[^;]+;/,'']],
     'damage on mechs':[[/\n\s*scars\(diffuseColor[^;]+;/,'']],
     'tilt on mechs':[[/normal=normalize\(normal\+tilted\([^;]+;/g,'']],
-    'all light':[['#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#define SKIP'],[/float keyFace=dot\(faceN,keyDir\),keyLit=0\.;/,'float keyFace=-1.,keyLit=0.;'],[/if\(i>=floodCount\)break;/g,'break;'],[/if\(i>=poolCount\)break;/g,'break;'],['#ifdef LIT_KICK','#ifdef NEVER'],['if(material.roughness<.36)seen=','if(false)seen=']],
+    'all light':[['#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#define SKIP'],[/float keyFace=dot\(faceN,keyDir\),keyLit=0\.;/,'float keyFace=-1.,keyLit=0.;'],['if(floodCount>0)fourFloods(','if(false)fourFloods('],[/if\(i>=floodCount\)break;/g,'break;'],[/if\(i>=poolCount\)break;/g,'break;'],['#ifdef LIT_KICK','#ifdef NEVER'],['if(material.roughness<.36)seen=','if(false)seen=']],
     'everything':[['void main() {','void main() {\nif(floodCount>=0){gl_FragColor=vec4(.2,.2,.2,1.);return;}']]
   }
   const mats=new Set();scene.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.lit)mats.add(m)})

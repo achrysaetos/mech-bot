@@ -44,9 +44,10 @@ void main(){
   ivec2 back=ivec2(floor(was.xy*size));
   float limit=min(was.z,own)*.95-.3,hidden=step(texelFetch(solidsBefore,clamp(back,ivec2(0),most),0).r,limit);
   if(hidden>0.){
-    // Something that slid past. Without that it may only be the edge of a thing at rest, and needs a wider look.
+    // Something that slid past. Without that it may only be the edge of a thing at rest, or one that dissolves in a
+    // pattern of dots, and needs a wider look: all eight around it.
     vec2 his=texelFetch(surfacesBefore,clamp(back,ivec2(0),most),0).xy;
-    if(abs(his.x)>9.||length((his-(uv-was.xy))*size)<.3)for(int k=1;k<5;k++)hidden*=step(texelFetch(solidsBefore,clamp(back+CROSS[k],ivec2(0),most),0).r,limit);
+    if(abs(his.x)>9.||length((his-(uv-was.xy))*size)<.3)for(int k=0;k<9;k++)hidden*=step(texelFetch(solidsBefore,clamp(back+ivec2(k%3,k/3)-1,ivec2(0),most),0).r,limit);
   }
   float slides=own>near*1.02?smoothstep(.15,.8,length((move-mine)*size)):0.;
   colour=vec4(toY(squash(s.rgb)),hidden>0.&&own<3900.?1.:s.a*.16+(lost&&near<3900.?.25:0.)+slides*.2);

@@ -10,7 +10,7 @@ export const blank={
   away:dot(new Float32Array([4000]),RedFormat,FloatType),                   // no solid in sight
   bright:dot(new Float32Array([1]),RedFormat,FloatType)                     // nothing in the way of the key light
 }
-export const POOL=16,FLOODS=12,BANKS=4
+export const POOL=16,FLOODS=20,BANKS=4
 export const world={
   keyDir:v(new Vector3(-.314,.843,.436)),keyColor:v(new Color(1,1,1)),keySize:v(.01),
   keyAt:v(new Vector4(0,0,0,0)),                                            // a lamp instead of a sun: where, and 1/cos of its cone
@@ -141,7 +141,7 @@ vec3 poolLight(int i,vec3 at,out vec3 d){
 vec3 floodLight(int i,vec3 at,out vec3 d){
   vec4 l=floodAt[i],a=floodDir[i];d=l.xyz-at;
   float far=dot(d,d);d*=inversesqrt(max(far,1e-4));
-  return floodColor[i]*smoothstep(a.w,mix(a.w,1.,.7),-dot(d,a.xyz))/(far+abs(l.w));
+  return floodColor[i]*smoothstep(a.w,mix(a.w,1.,l.w<-2.?.7:.5),-dot(d,a.xyz))/(far+abs(l.w));
 }
 // All light that arrives at a point in the air, for smoke and dust. As bright as white paint would be in it.
 vec3 airLight(vec3 at){

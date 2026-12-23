@@ -17,11 +17,11 @@ export const LAMPS={
 const ANGLE=.15,TILT=-.05,SWEEP=5                  // half the width of a beam, how far it looks down, how fast it follows
 const vertexShader=`
 attribute float level;
-varying vec2 p;varying float bright;
+varying vec2 p;varying float bright;varying vec3 where;
 uniform vec3 way;
 void main(){
   p=position.xy;
-  vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
+  vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);where=w.xyz;
   // Nearly dark from the side, and hard to look into from the front.
   float into=max(dot(way,normalize(cameraPosition-w.xyz)),0.);
   bright=level*searching*(2.+14.*into*into+36.*pow(into,60.));
@@ -32,7 +32,7 @@ const disc=new T.CircleGeometry(1,20),Z=new T.Vector3(0,0,1),d=new T.Vector3(),q
 export class Searchlights{
   constructor(mech){
     const {color,lamps}=LAMPS[mech.id]||{color:WARM,lamps:[]}
-    this.lamps=lamps;this.way=new T.Vector3();this.time=null
+    this.lamps=lamps;this.way=new T.Vector3();this.drive=null;this.time=0
     // The renderer finds these on its way through the scene.
     const light=air_=>Object.assign(new T.Object3D(),{isBeam:true,at:new T.Vector3(),way:this.way,color,angle:ANGLE,level:0,air:air_})
     this.ground=light(false);this.beams=lamps.map(()=>light(true));this.root=new T.Group()
@@ -40,21 +40,22 @@ export class Searchlights{
     const geometry=disc.clone();geometry.setAttribute('level',this.shown=new T.InstancedBufferAttribute(new Float32Array(lamps.length),1))
     this.lens=new T.InstancedMesh(geometry,new T.ShaderMaterial({name:'lens',transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       uniforms:{...world,way:{value:this.way},tone:{value:color}},vertexShader:'uniform float searching;'+vertexShader,
-      fragmentShader:worldGLSL+'uniform vec3 tone;varying vec2 p;varying float bright;void main(){float r=dot(p,p);gl_FragColor=vec4(tone*bright*(.35+.65*exp(-r*2.5))*smoothstep(1.,.8,r),1.);}'}),lamps.length)
+      fragmentShader:worldGLSL+'uniform vec3 tone;varying vec2 p;varying float bright;varying vec3 where;void main(){float r=dot(p,p);gl_FragColor=vec4(tone*bright*(.35+.65*exp(-r*2.5))*smoothstep(1.,.8,r)*clearness(where),1.);}'}),lamps.length)
     this.lens.frustumCulled=false
     this.root.add(this.ground,...this.beams,air(this.lens))
   }
-  // `power` goes down when the mech dies, and `gone` holds the parts that have come off.
-  update(drive,power,gone){
+  // `shine` says how bright each lamp burns, from 0 to 1.
+  update(drive,shine){
     const {lamps,way,ground,beams}=this
     if(!lamps.length)return
-    const dt=this.time===null?9:Math.max(0,drive.time-this.time)
-    this.time=drive.time
+    // In a break another drive holds the pose, and the beams don't sweep from the one to the other.
+    const dt=drive===this.drive?Math.max(0,drive.time-this.time):9
+    this.drive=drive;this.time=drive.time
     drive.heading(lamps[0].joint==='neck'?'neck':'chest',[0,TILT,1],d,true)
     way.lerp(d,1-Math.exp(-dt*SWEEP)).normalize();q.setFromUnitVectors(Z,way)
     let lit=0;ground.at.set(0,0,0)
     lamps.forEach((l,i)=>{
-      const on=gone?.has(l.part)?0:power,beam=beams[i],{at}=beam
+      const on=shine(i),beam=beams[i],{at}=beam
       drive.locate(l.joint,l.at,at);beam.level=on/lamps.length;lit+=on;ground.at.addScaledVector(at,1/lamps.length)
       this.lens.setMatrixAt(i,m.compose(d.copy(at).sub(drive.pos),q,size.setScalar(l.r)));this.shown.array[i]=on
     })

@@ -38,7 +38,7 @@ export class Wake{
       this.lampAt=at.addScaledVector(V(...mech.jets[0].dir),1.4*this.size).toArray();this.lampJoint=mech.jets[0].joint
     }
   }
-  update(drive,{world=true,gone,power=1}={}){
+  update(drive,{world=true,shine=()=>1}={}){
     const {size,mech}=this
     if(world)this.root.position.copy(drive.pos)
     const height=drive.altitude+drive.boost*mech.chassis.hover
@@ -52,7 +52,7 @@ export class Wake{
       p.scale.set(2.95*size+gap,5.7*size+gap,1)
       p.material.opacity=.97*Math.exp(-gap*2.47)
     })
-    this.search.update(drive,power,gone)
+    this.search.update(drive,shine)
     this.flames.visible=drive.jet>.012&&!!this.nozzles.length
     // It stays in the scene when it is dark. A new number of lights makes three.js compile every material again.
     if(this.lamp)this.lamp.intensity=this.flames.visible?70*drive.jet*size*size:0

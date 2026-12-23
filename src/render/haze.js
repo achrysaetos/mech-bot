@@ -44,11 +44,11 @@ void main(){
     else if(ca+ra*(from+to)*.5<=0.)continue;
     from=max(from,0.);to=min(to,end);
     if(to<=from)continue;
-    float h=sqrt(max(cc-cr*cr,1.)),low=atan((from+cr)/h),high=atan((to+cr)/h),part=(high-low)/4.;
+    float h=sqrt(max(cc-cr*cr,.1)),low=atan((from+cr)/h),high=atan((to+cr)/h),part=(high-low)/4.;
     float light=0.,before=thrown(low);
     for(int i=0;i<4;i++){
       float t=h*tan(low+(float(i)+jump)*part)-cr,after=thrown(low+(float(i)+1.)*part);
-      vec3 p=eyeAt+ray*t,d=lamp.xyz-p;d*=inversesqrt(max(dot(d,d),1.));
+      vec3 p=eyeAt+ray*t,d=lamp.xyz-p;d*=inversesqrt(max(dot(d,d),.01));
       light+=smoothstep(beam.w,mix(beam.w,1.,.5),-dot(d,beam.xyz))*(after-before)*thick(p.y)*clearness(p);
       before=after;
     }
