@@ -57,7 +57,7 @@ export function garageBook(storage,known){
 }
 
 // What arena.start() takes.
-export const seat=rival=>({id:rival.mech,name:rival.name,pilot:{...rival},support:rival.support,call:rival.call,rival:rival.id})
+export const seat=rival=>({id:rival.mech,name:rival.name,pilot:{...rival},fit:rival.fit,call:rival.call,rival:rival.id})
 export const setupOf=({mech,rival,fits},{rivals})=>({entrance:true,entries:[{id:mech,pilot:'player',...fits[mech]},seat(rivals.find(r=>r.id===rival))]})
 
 const kmh=n=>Math.round(n*3.6)

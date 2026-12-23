@@ -3,6 +3,9 @@
 export const AREAS={chest:'Chest',back:'Back',armR:'Gun arm',armL:'Off arm',legs:'Legs'}
 // The zones that the plates of an area belong to, and the share of the kit that hangs there.
 export const COVERS={chest:['core'],back:['core'],armR:['armR'],armL:['armL'],legs:['legL','legR']}
+// The sides of its zones that an area plates, where it does not plate all four, and the area that one side of a zone belongs to.
+export const FACES={chest:['front','side'],back:['rear','top']}
+export const areaOf=(zone,side)=>Object.keys(AREAS).find(a=>COVERS[a].includes(zone)&&(FACES[a]?.includes(side)??true))
 
 // Plates bolted over the hull. `tonnes` is for a whole kit on a mech of 40 t, `hold` how much more the plates
 // under them take, as a share of what the bare hull does, `cooling` a share of the mech's own cooling.
@@ -38,8 +41,8 @@ export const ROUNDS={
 // `works` is the machinery that it adds, in the format of the damage system.
 export const FRAMES={
   none:{name:'Nothing',good:'Nothing to carry and nothing to lose.',cost:'',tonnes:0},
-  loader:{name:'Fast loader',good:'Every gun that takes shells loads a seventh faster.',cost:'More shots, more heat.',tonnes:1.2,loads:.86},
-  gyro:{name:'Gyroscope',good:'Steady aim on the move, and hard to knock over.',cost:'Does nothing for a mech that stands still.',tonnes:1.1,steady:.55},
+  loader:{name:'Fast loader',good:'Every gun loads a seventh faster.',cost:'More shots, more heat.',tonnes:1.2,loads:.86},
+  gyro:{name:'Gyroscope',good:'Steady aim on the move, and hard to knock over.',cost:'Does nothing for a mech that stands still.',tonnes:1.1},
   boosters:{name:'Boosters',good:'An eighth faster on thrusters, and quicker off the mark.',cost:'Lighting them costs more heat.',tonnes:1,boost:1.13,push:1.3,light:4},
   radiator:{name:'Radiator',good:'Cools a quarter better.',cost:'Big, soft and easy to hit from behind.',tonnes:.9,cooling:.25}
 }

@@ -15,8 +15,9 @@ export const gadgets=battle=>{
   battle.heard=f=>battle.time<heard[f.id]
   const use={
     flush(f){
-      f.heat=Math.max(0,f.heat-FLUSH.heat)
-      return {heat:Math.round(f.heat)}
+      const saved=Math.min(f.heat,FLUSH.heat)
+      f.heat-=saved
+      return {heat:Math.round(f.heat),saved:Math.round(saved)}
     },
     mines(f){
       const at=f.mech.mounts.mines?f.drive.muzzle('mines').at:f.middle

@@ -6,7 +6,7 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {loft, wrap, quat} from './drive.js'
 
-const {clamp,damp}=MathUtils,{PI,hypot,atan2,asin,abs,sign,min,sqrt}=Math
+const {clamp,damp}=MathUtils,{PI,hypot,atan2,asin,abs,sign,min,max,sqrt}=Math
 const inverse=new Quaternion(),spare=new Quaternion(),held=new Vector3()
 const JUMP=.12   // radians in one tick from which a goal has jumped and is not followed but swung to
 const GRIP=90    // how fast the motor gets to the speed it is asked for, 1/s
@@ -53,16 +53,21 @@ export function servo(drive,target,dt){
       a.goal=null;a.lost+=dt
       if(a.lost<PARK&&name!=='chest')yaw=pitch=0
     }
+    const {slow=1,stick=0}=drive.strain.servo[name]??{},top=aim.rate*slow
     const [lo,hi]=aim.yaw,goal=a.yaw+yaw,round=hi-lo>=2*PI-1e-6
     // When the short way round ends outside the range, take the long way.
     if(!round&&goal>hi&&goal-2*PI>=lo)yaw-=2*PI
     else if(!round&&goal<lo&&goal+2*PI<=hi)yaw+=2*PI
-    const most=aim.rate/(rise*tempo)
+    const most=top/(rise*tempo)
     const push=(err,v,along)=>{
-      const want=along+sign(err)*min(k/tempo*abs(err),sqrt(2*most*late*abs(err)),aim.rate)
-      return clamp(v+clamp((want-v)*GRIP*dt,-most*dt,most*dt),-aim.rate,aim.rate)
+      const want=along+sign(err)*min(k/tempo*abs(err),sqrt(2*most*late*abs(err)),top)
+      return clamp(v+clamp((want-v)*GRIP*dt,-most*dt,most*dt),-top,top)
     }
-    a.vy=push(yaw,a.vy||0,swing[0]);a.vp=push(pitch,a.vp||0,swing[1])
+    // A worn drive sticks. It lets go once it is pulled far enough, and jerks to where it should have been.
+    const off=max(abs(yaw),abs(pitch))
+    a.stuck=stick>0&&(a.stuck?off<stick:off<stick*.12)
+    if(a.stuck)yaw=pitch=0
+    a.vy=push(yaw,a.vy||0,a.stuck?0:swing[0]);a.vp=push(pitch,a.vp||0,a.stuck?0:swing[1])
     a.yaw+=a.vy*dt;a.pitch+=a.vp*dt
     if(round)a.yaw=wrap(a.yaw)
     else if(a.yaw<lo||a.yaw>hi){a.yaw=clamp(a.yaw,lo,hi);a.vy=0}

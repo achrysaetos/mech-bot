@@ -71,7 +71,7 @@ export const hands=battle=>{
     for(const id of Object.keys(guns)){
       const mine=gun?.id===id,w=f.weapons[id],z=f.zones[id]
       Object.assign(w,{gun:mine?gun:null,held:mine,shots:mine?gun.shots:0,disabled:!mine,phase:'ready',clock:0,left:0})
-      if(mine){Object.assign(z,{hp:gun.hp,max:gun.max,lost:false});f.stowed.delete(id)}
+      if(mine){Object.assign(z,{hp:gun.hp,max:gun.max,lost:false});f.restore(id,gun.state);f.stowed.delete(id)}
       else f.stowed.add(id)
       for(const cue of ['recoil.','strike.','raise.'])f.drive.cues[cue+id]=0
     }
@@ -79,7 +79,7 @@ export const hands=battle=>{
     f.hand.gun=gun;f.drive.hold[mounts[home]]=mounts[gun?.id??home];f.touch()
   }
   // Take the gun out of the hand and return it.
-  const release=f=>{const {gun}=f.hand;if(gun)gun.hp=f.zones[gun.id].hp;hold(f,null);return gun}
+  const release=f=>{const {gun}=f.hand;if(gun){gun.hp=f.zones[gun.id].hp;gun.state=f.condition(gun.id)}hold(f,null);return gun}
   battle.disarm=f=>f.hand&&release(f)
   const arm=f=>f.mech.hand.zone
   const say=(f,stage,extra)=>battle.emit('swap',{who:f.id,weapon:f.swap?.gun??null,stage,left:f.swap?.left??0,at:round(plate(f).at),rack:f.swap?.rack??null,...extra})

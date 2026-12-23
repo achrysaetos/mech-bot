@@ -26,7 +26,7 @@ export const rounds=battle=>{
     blow(amount,{by,who,spec}){
       if(!spec?.burns||by===who||!who.alive)return amount
       const heat=Math.min(amount*spec.burns,MOST-taken[who.id])
-      if(heat>0){taken[who.id]+=heat;battle.warm(who,heat)}
+      if(heat>0){taken[who.id]+=heat;battle.warm(who,heat);battle.deed(by.id,'rounds','heat',heat)}
       return amount
     }
   }

@@ -44,7 +44,7 @@ export const balance=battle=>{
         if(f.alive&&drive.fallen)f.stun=max(f.stun,2*dt)
         if(drive.fallen)b.tough=max(b.tough,drive.loose?FLOORED:TOUGH[0])
         if(!f.alive)continue
-        for(const s of ['L','R']){const z=f.zones['leg'+s];if(z)drive.lame[s]=z.lost?1:max(0,.42-z.hp/z.max)}
+        for(const s of ['L','R']){const z=f.zones['leg'+s];if(z)drive.lame[s]=z.lost?1:max(f.strain.lame[s],.42-z.hp/z.max)}
         if(drive.reactions)drive.reactions.worn=1-f.health
       }
     },

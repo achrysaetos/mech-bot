@@ -203,7 +203,7 @@ export const support=battle=>{
         spent(battle,who,s)
       }
       const stopped=Math.min(amount*(1-LEAK),blast.left)
-      blast.left-=stopped
+      blast.left-=stopped;battle.deed(who.id,'support.bricks','stopped',stopped)
       return amount-stopped
     },
     after(dt){

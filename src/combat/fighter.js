@@ -1,6 +1,8 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {Drive} from '../mech/drive.js'
+import {SOUND, SIDES} from '../mech/works.js'
 import {fit, rearm} from './support.js'
+import {stageOf} from './wear.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
 // The body that every biped has. All other zones are things that it wears or holds.
@@ -22,12 +24,21 @@ export class Fighter{
     // A scene can move the arm as a swap does, without the rules: `staged` is {phase,left,time,dock}.
     Object.defineProperty(this.drive,'swap',{get:()=>this.swap??this.staged})
     this.stamp=-1;this.staged=null
+    // Its machinery. `bent` is the way in which a barrel is bent, once something has hit it. combat/wear.js keeps all of it.
+    this.works=Object.fromEntries(Object.values(mech.works).map(spec=>[spec.id,{id:spec.id,zone:spec.zone,spec,wear:0,stage:0,bent:null}]))
+    this.strain=SOUND;this.crowd={};this.guns={};this.armOf={}
+    for(const w of Object.values(mech.works)){
+      this.crowd[w.zone]=(this.crowd[w.zone]??0)+1
+      for(const m of w.mounts??[])(this.guns[m]??=[]).push(this.works[w.id])
+    }
+    for(const [id,{joint}] of Object.entries(mech.mounts))for(let n=joint;n;n=mech.joints[n].parent)if(/^(shoulder|elbow|wrist)\./.test(n))this.armOf[id]=n.slice(-1)
     fit(this,support)
   }
   // A zone without a scratch.
   whole(name){
-    const {hp,vital}=this.mech.zones[name],max=hp*(vital?this.toughness:this.parts)
-    return {name,hp:max,max,vital,lost:false}
+    const {hp,vital,plate}=this.mech.zones[name],many=vital?this.toughness:this.parts,max=hp*many
+    const sides=()=>plate&&Object.fromEntries(SIDES.map(s=>[s,plate[s]*many]))
+    return {name,hp:max,max,vital,lost:false,plate:sides(),whole:sides()}
   }
   system(id){return this.support.find(s=>s.id===id)}
   // The system that it could carry and left behind.
@@ -52,11 +63,28 @@ export class Fighter{
   mend(name,share){
     const z=this.zones[name]
     z.hp=Math.max(z.hp,z.max*share)
+    this.restore(name,{plate:z.plate&&Object.fromEntries(SIDES.map(s=>[s,Math.max(z.plate[s],z.whole[s]*share)])),
+      works:Object.fromEntries(this.inside(name).map(w=>[w.id,{wear:Math.min(w.wear,1-share),bent:share<1?w.bent:null}]))})
     if(!z.lost)return
     z.lost=false
     for(const id of this.mech.zones[name].weapons)this.weapons[id].disabled=false
     this.assess();this.drive.stand.regain(this.gone);this.touch()
   }
+  // The machinery of a zone.
+  inside(zone){return Object.values(this.works).filter(w=>w.zone===zone)}
+  // What a zone has left of its armour and its machinery, to put it on another mech or to save it, and back again.
+  condition(zone){
+    const {plate}=this.zones[zone]
+    return {plate:plate&&{...plate},works:Object.fromEntries(this.inside(zone).map(({id,wear,bent})=>[id,{wear,bent}]))}
+  }
+  restore(zone,{plate,works}={}){
+    const z=this.zones[zone]
+    if(z.plate)Object.assign(z.plate,plate??z.whole)
+    for(const w of this.inside(zone)){Object.assign(w,{wear:0,bent:null},works?.[w.id]);w.stage=stageOf(w.wear)}
+    this.dirty=true
+  }
+  // Wear pieces of machinery by hand, for a test, a film or a scene: wound({'knee.L':.7}).
+  wound(works){for(const [id,wear] of Object.entries(works)){const w=this.works[id];w.wear=wear;w.stage=stageOf(wear);if(w.spec.kind==='barrel')w.bent??=[.8,-.6]}this.dirty=true}
   get gone(){return Object.values(this.zones).filter(z=>z.lost).map(z=>z.name)}
   // Drop every shot that is being wound up or fired, or that waits for the stance.
   cease(){

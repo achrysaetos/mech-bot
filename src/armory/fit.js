@@ -3,7 +3,7 @@
 // tidy() makes any object into a fit that this mech can wear. fitted() builds the mech that wears it: a new
 // blueprint, which a battle and a view take like any other. sheetOf() says what it can do, for the screens.
 import {ARMS, homeGun} from './guns.js'
-import {AREAS, BARRELS, BOXES, CLASSES, COVERS, FRAMES, PLATES, ROUNDS, SHARE} from './stock.js'
+import {AREAS, BARRELS, BOXES, CLASSES, COVERS, FACES, FRAMES, PLATES, ROUNDS, SHARE} from './stock.js'
 import {plating} from './plating.js'
 import {HEAT} from '../combat/heat.js'
 import {family} from '../combat/support.js'
@@ -13,7 +13,7 @@ const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k),{min,max,round,pow}=Mat
 const SPARE=1.12        // the frame of a mech carries an eighth more than it was built with
 const LAG=.7            // how much of its speed a mech pays for its weight
 const HELD=3.4          // rad/s, how fast an arm follows the aim if its mech says nothing else
-const SIDES=['front','side','rear','top'],FACES={chest:['front','side'],back:['rear','top']},HULL=.25
+const SIDES=['front','side','rear','top'],HULL=.25
 const SOLID=['shell','missile'],SHOOTS=[...SOLID,'beam']
 
 const seats=mech=>mech.support?.seats??mech.support?.fits??[]
@@ -96,8 +96,8 @@ function change(mech,given,fit){
     weapons:Object.fromEntries(Object.entries(given.weapons??{}).map(([id,w])=>[id,loaded(w,fit.rounds)])),
     parts:Object.assign({...given.parts},...kits.map(([,,parts])=>Object.fromEntries(Object.entries(parts).map(([name,{side,...row}])=>[name,row])))),
     zones:plated,
-    chassis:{...chassis,mass:tonnes/TONNE,walk:mech.chassis.walk*slow,boost:mech.chassis.boost*slow*(frame.boost??1),
-      ...frame.push&&{boostAccel:heft(tonnes/TONNE).boostAccel*frame.push},...frame.steady&&{steady:max(chassis.steady??0,frame.steady)}},
+    chassis:{...chassis,mass:tonnes/TONNE,walk:mech.chassis.walk*slow,boost:mech.chassis.boost*slow,
+      ...frame.push&&{boostAccel:heft(tonnes/TONNE).boostAccel*frame.push}},
     ...support&&{support:{...support,carry:fit.support,pack:[...fit.support,fit.spare].filter(Boolean),...fit.frame!=='none'&&{machine:fit.frame}}},
     fit:Object.freeze(fit)}
 }
@@ -108,11 +108,11 @@ const cycle=s=>(s.windup||0)+s.cooldown+((s.burst||1)-1)*(s.gap||0),punch=s=>s.d
 export function sheet(mech,raw){
   const fit=tidy(mech,raw),m=fitted(mech,fit),w=load(mech,fit),frame=FRAMES[fit.frame],{chassis:c}=m,hand=m.weapons[fit.gun]
   const guns=Object.values(m.weapons).filter(s=>SHOOTS.includes(s.kind)),speed=frame.loads??1
-  const beat=s=>cycle(s)*(SOLID.includes(s.kind)?speed:1),heat=guns.reduce((n,s)=>n+s.heat/beat(s),0)
+  const beat=s=>(s.windup||0)+((s.burst||1)-1)*(s.gap||0)+s.cooldown*speed,heat=guns.reduce((n,s)=>n+s.heat/beat(s),0)
   const cooling=m.cooling*(1+(frame.cooling??0)+Object.entries(fit.plates).reduce((n,[a,k])=>n+(PLATES[k].cooling??0)*SHARE[a],0))
   const stands=c.mass*TONNE*STEADY
   return {...w,
-    walk:c.walk,boost:c.boost,turn:c.turn,start:c.boostAccel,light:HEAT.boost+(frame.light??0),
+    walk:c.walk,boost:c.boost*(frame.boost??1),turn:c.turn,start:c.boostAccel,light:HEAT.boost+(frame.light??0),
     damage:punch(hand)/beat(hand),reach:hand.range,flight:hand.speed??Infinity,shake:hand.spread,
     // Seconds of firing everything until the guns stop, and to cool down from there.
     fires:heat>cooling?100/(heat-cooling):Infinity,cools:60/cooling,

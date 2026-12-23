@@ -5,6 +5,7 @@ import {RIVALS} from '../src/arena/rivals.js'
 import {gunNamed} from '../src/arsenal/index.js'
 import {Match} from '../src/arena/match.js'
 import {SYSTEMS} from '../src/combat/support.js'
+import {load, tidy} from '../src/armory/fit.js'
 import {callsOf, fitsOf, garageBook, parse, setupOf, sheetOf, stock} from '../src/garage/save.js'
 import {BAYS, BERTHS, BLOCKS, START, beside, clear} from '../src/garage/plan.js'
 
@@ -18,7 +19,8 @@ assert.deepEqual(RIVALS.map(r=>r.mech).sort(),[...ids].sort(),'one rival for eac
 for(const r of RIVALS){
   const mech=mechs.find(m=>m.id===r.mech)
   assert.ok(guns[r.call],r.id+' asks for a gun that exists')
-  for(const s of r.support)assert.ok(fitsOf(mech,known).includes(s),r.id+' carries '+s+', which '+mech.id+' cannot')
+  for(const s of [...r.fit.support,r.fit.spare])assert.ok(mech.support.seats.includes(s),r.id+' carries '+s+', which '+mech.id+' cannot')
+  assert.equal(load(mech,tidy(mech,r.fit)).over,0,r.id+' is too heavy')
 }
 // Anything may be in the browser's storage. The state is always complete and possible.
 for(const text of [null,'','{','null','[]','7','{"mech":"palisade","won":"all","fits":3,"record":{"won":-2}}',

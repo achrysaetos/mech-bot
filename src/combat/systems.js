@@ -12,6 +12,8 @@ import {rounds} from './rounds.js'
 import {racks} from './racks.js'
 import {hands} from './hands.js'
 import {balance} from './balance.js'
+import {wear} from './wear.js'
+import {deeds} from './deeds.js'
 
 export const systems=[
   cover,
@@ -25,5 +27,7 @@ export const systems=[
   rounds,
   racks,
   hands,
-  balance
+  balance,
+  wear,
+  deeds
 ]

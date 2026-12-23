@@ -30,7 +30,7 @@ export const heat=battle=>{
       for(const f of battle.fighters){
         const {boost}=f.input
         // Letting go for a moment does not put the thrusters out.
-        if(boost&&!f.lit&&f.drive.boost<LIT)battle.warm(f,HEAT.boost+(FRAMES[f.mech.fit?.frame]?.light??0))
+        if(boost&&!f.lit&&f.drive.boost<LIT)battle.warm(f,HEAT.boost+(f.zones.machine?.lost?0:FRAMES[f.mech.fit?.frame]?.light??0))
         f.lit=boost
         if(battle.events.some(e=>e.type==='jump'&&e.who===f.id))battle.warm(f,HEAT.jump)
       }

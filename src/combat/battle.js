@@ -26,7 +26,7 @@ export class Battle{
   constructor({fighters,arena={},seed=1,toughness=1,parts=toughness,systems=standard}){
     this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[],wall:arena.wall||null}
     this.solids=this.arena.solids.map(solid)
-    Object.assign(this,{toughness,parts,seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
+    Object.assign(this,{toughness,parts,seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0,deeds:fighters.map(()=>({}))})
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness,parts))
     this.systems=systems.map(make=>make(this))
   }
@@ -45,6 +45,8 @@ export class Battle{
     t^=t+Math.imul(t^t>>>7,t|61)
     return ((t^t>>>14)>>>0)/4294967296
   }
+  // What a piece of a fit did, for the report after the fight. See deeds.js.
+  deed(who,piece,what,amount=1){if(amount){const row=this.deeds[who][piece]??={};row[what]=(row[what]??0)+amount}}
   // Everyone reads the events at the end of the tick. The mech that an event is about hears it at once.
   emit(type,detail){
     const e={type,time:Math.round(this.time*1e4)/1e4,...detail}
@@ -93,7 +95,7 @@ export class Battle{
   }
   // Everything that heats a mech goes through here.
   warm(f,amount){
-    f.heat+=amount
+    f.heat+=this.ask('warmth',amount,f)
     if(f.heat>=HOT&&!f.overheated){f.overheated=true;this.emit('overheat',{who:f.id})}
   }
 
@@ -169,8 +171,8 @@ export class Battle{
     if(spec.drop)loft(want,spec)
     return steer(dir,want.normalize(),spec.gimbal)
   }
-  scatter(f,spec,line){
-    const dir=line.clone(),spread=this.ask('spread',spec.spread,f,spec)
+  scatter(f,spec,line,mount){
+    const dir=line.clone(),spread=this.ask('spread',spec.spread,f,spec,mount)
     if(spread){
       const side=vector(dir.z,0,-dir.x).normalize(),up=vector().crossVectors(dir,side)
       const a=this.random()*Math.PI*2,r=Math.sqrt(this.random())*Math.tan(spread)
@@ -180,8 +182,9 @@ export class Battle{
   }
   fire(f,w){
     const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.bore(mount)
+    if(!this.ask('fires',true,f,w,mount)){this.emit('misfire',{who,weapon,mount,at:round(at),dir:round(barrel)});return}
     // A canister sends several balls down one barrel, each on its own line.
-    const {pellets}=spec,line=this.line(f,spec,at,barrel),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line)),dir=pellets?line:dirs[0]
+    const {pellets}=spec,line=this.ask('line',this.line(f,spec,at,barrel),f,spec,mount),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line,mount)),dir=pellets?line:dirs[0]
     const ids=['shell','missile'].includes(spec.kind)?dirs.map(()=>++this.count):[null],[shot]=ids
     f.drive.cues['recoil.'+weapon]=1
     this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir),...pellets&&{pellets,shots:ids}})
@@ -200,7 +203,7 @@ export class Battle{
     }
     if(spec.throws){f.away.add(spec.throws);f.touch()}
     const target=spec.kind==='missile'?this.lock(f,at,dir):null
-    dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,target,back:false,spent:false}))
+    dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,seek:Math.min(1.3,f.strain.sight),target,back:false,spent:false}))
   }
   // How deep a cutting beam has got, from 0 to 1. It starts again on another part, and never gets through a core.
   dwell(w,{who,zone}){
@@ -215,7 +218,7 @@ export class Battle{
     const named=foes.find(e=>e.id===f.input.target)
     if(named)return named.id
     const rank=foes.map(e=>[e.centre.sub(at).angleTo(dir),e.id]).sort((a,b)=>a[0]-b[0])
-    return rank.length&&rank[0][0]<.9?rank[0][1]:null
+    return rank.length&&rank[0][0]<.9*Math.min(1,f.strain.sight)?rank[0][1]:null
   }
   // Can `e` be made out from a point? Scenery does not count here, only what hides a mech, such as smoke.
   sees(from,e){return this.ask('sees',true,from,e)}
@@ -223,7 +226,7 @@ export class Battle{
     const {spec}=s,owner=this.fighters[s.who]
     if(s.target!==null&&this.fighters[s.target].alive&&this.sees(s.at,this.fighters[s.target])){
       const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed),want=this.fighters[s.target].centre.sub(s.at).normalize()
-      s.vel.copy(steer(dir,want,spec.homing*dt)).multiplyScalar(speed)
+      s.vel.copy(steer(dir,want,spec.homing*s.seek*dt)).multiplyScalar(speed)
     }
     if(spec.drop)s.vel.y-=spec.drop*dt
     const step=s.vel.clone().multiplyScalar(dt),hit=this.trace(s.at,step,spec.radius,owner)
@@ -375,7 +378,8 @@ export class Battle{
       fighters:this.fighters.map(f=>({id:f.id,team:f.team,mech:f.mech.id,name:f.name,alive:f.alive,health:f.health,stun:f.stun,open:f.open,brace:f.braceState,slow:f.slow?.factor??1,heat:f.heat,overheated:f.overheated,away:[...f.away],
         support:f.support.map(({id,left,full,lost,on})=>({id,left,full,lost,...on!==undefined&&{on}})),
         pos:round(f.drive.pos),yaw:f.drive.yaw,altitude:f.drive.altitude,speed:f.drive.vel.length(),status:f.drive.status,
-        zones:Object.fromEntries(Object.values(f.zones).map(z=>[z.name,{hp:z.hp,max:z.max,lost:z.lost}])),
+        zones:Object.fromEntries(Object.values(f.zones).map(z=>[z.name,{hp:z.hp,max:z.max,lost:z.lost,...z.plate&&{plate:{...z.plate}}}])),
+        works:Object.fromEntries(Object.values(f.works).map(w=>[w.id,{wear:w.wear,stage:w.stage}])),
         weapons:Object.fromEntries(Object.values(f.weapons).map(w=>[w.id,{slot:w.spec.slot,phase:w.phase,wait:w.clock,disabled:w.disabled,...w.gun!==undefined&&{held:w.held,shots:w.shots}}]))})),
       shots:this.shots.map(s=>({id:s.id,who:s.who,weapon:s.weapon,kind:s.kind,at:round(s.at),vel:round(s.vel)})),
       fields:this.fields.map(p=>({id:p.id,kind:p.kind,who:p.who,weapon:p.weapon,at:round(p.at),radius:p.radius,left:p.left,arm:p.arm})),

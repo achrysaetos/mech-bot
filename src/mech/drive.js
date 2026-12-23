@@ -6,6 +6,7 @@ import {servo} from './servo.js'
 import {Rig} from './rig.js'
 import {stack} from './layers.js'
 import {reach} from './reach.js'
+import {SOUND} from './works.js'
 
 const {clamp,damp,smoothstep}=MathUtils
 const vector=(...v)=>new Vector3(...v),PI=Math.PI,Y=vector(0,1,0)
@@ -27,6 +28,8 @@ export function loft(want,{speed,drop,lob}){
 export const TIMESTEP=1/120, LIMIT=79
 // How fast a shove dies away, per second. A push of SKID m/s moves a mech one metre.
 export const SKID=9
+// Radians a second that a mech with thrust on one side only is turned by, and radians that it drifts off its course.
+const VEER=.3,DRIFT=.14
 
 // Movement and posture of one mech. No scene, no browser: step() moves it, pose() solves every
 // joint, and a view or a battle reads the result.
@@ -40,10 +43,12 @@ export const SKID=9
 //   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
 //   point           {mount: world position} where an aimed arm points instead of at the target
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
+//   strain          what worn machinery costs it, and in `k` how far each piece is gone. SOUND in works.js has the fields,
+//                   combat/wear.js the numbers
 export class Drive{
   // `layers` are extra ones for this drive alone, on top of the usual stack.
   constructor(mech,{layers=[]}={}){
-    this.mech=mech;this.limit=LIMIT;this.hold={};this.point={}
+    this.mech=mech;this.limit=LIMIT;this.strain=SOUND;this.hold={};this.point={}
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
@@ -98,11 +103,11 @@ export class Drive{
   // A moment of a motion: a knee on the floor, a hand on a gun. The battle reports it as `motion`.
   mark(name,detail={}){this.marks.push({mark:name,...detail})}
   // Whether it can push off from the ground.
-  get footing(){return this.limp.jump&&this.altitude<=0&&!this.prelaunch}
+  get footing(){return this.limp.jump&&this.strain.leap>.4&&this.altitude<=0&&!this.prelaunch}
   get brace(){return this.stand.eased}
   get bite(){return this.stand.bite}
   // How well its feet push, as a share. A stance can take that away, but never all of it: others divide by this.
-  get purchase(){const {spec,eased}=this.stand;return spec?Math.max(1e-6,mix(1,spec.stop,eased)):1}
+  get purchase(){const {spec,eased}=this.stand,sole=mix(this.strain.grip,1,this.boost);return spec?Math.max(1e-6,sole*mix(1,spec.stop,eased)):sole}
   // How far it travels in the next h seconds, if the pilot keeps asking for the same.
   coast(h,out=vector()){
     const {thrust=Infinity,accel}=this.mech.chassis,{purchase}=this
@@ -111,7 +116,7 @@ export class Drive{
     return turned(out.multiplyScalar(h<time?h*h/(2*time):h-time/2).addScaledVector(this.vel,h),this.angular*h/2)
   }
   step(input){
-    const dt=TIMESTEP,c=this.mech.chassis,{limp,stand}=this
+    const dt=TIMESTEP,c=this.mech.chassis,{limp,stand,strain}=this
     input=stand.ask(input,dt)
     this.power=damp(this.power,limp.fallen?0:1,1.5,dt)
     this.time+=dt*this.power;this.tick++;this.landed=[]
@@ -121,11 +126,11 @@ export class Drive{
     this.servo(this.reactions?.holds?null:input.aim||null,dt)
     const turn=input.steer||0,side=c.strafe?input.side||0:0
     const fw=input.forward||(input.boost&&!side?1:0)
-    this.angular=damp(this.angular,turn*c.turn*limp.turn,c.grip,dt)
+    this.angular=damp(this.angular,(turn*c.turn*mix(strain.turn,1,this.boost)+VEER*strain.veer*this.boost)*limp.turn,c.grip,dt)
     this.yaw+=this.angular*dt
     this.boost=damp(this.boost,input.boost?1:0,input.boost?9:7,dt)
-    const speed=mix(c.walk,c.boost,this.boost)*limp.speed
-    const v=turned(vector(side*mix(c.strafe,c.boostStrafe,this.boost),0,fw),this.yaw).multiplyScalar(speed/Math.max(1,Math.hypot(fw,side)))
+    const speed=mix(c.walk*strain.speed,c.boost*strain.boost,this.boost)*limp.speed
+    const v=turned(vector(side*mix(c.strafe,c.boostStrafe,this.boost),0,fw),this.yaw+DRIFT*strain.veer*this.boost).multiplyScalar(speed/Math.max(1,Math.hypot(fw,side)))
     const before=turned(this.vel.clone(),-this.yaw)
     this.want.copy(v);this.skid=stand.bite>0&&!stand.broken?60:SKID;this.steering=clamp(this.angular/c.turn,-1,1)
     if(!stand.level||!stand.spec.move?.(this,dt,{want:v,level:stand.eased})){
@@ -150,7 +155,7 @@ export class Drive{
     if(jump&&input.jump&&this.footing&&!this.latched&&this.impact<.35){this.prelaunch=jump.windup;this.latched=true}
     if(this.prelaunch>0){
       this.prelaunch=Math.max(0,this.prelaunch-dt)
-      if(!this.prelaunch)this.vy=jump.speed
+      if(!this.prelaunch)this.vy=jump.speed*Math.sqrt(strain.leap)
     }
     this.load=this.prelaunch?Math.sin((1-this.prelaunch/jump.windup)*PI*.5):damp(this.load,0,22,dt)
     this.impact=damp(this.impact,0,c.heave??8.5,dt)
