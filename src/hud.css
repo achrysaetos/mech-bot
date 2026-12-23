@@ -54,7 +54,7 @@ h1 span{display:inline-block;transform:scaleX(1.08);transform-origin:left;overfl
 #state{font:500 14px var(--text)}
 #state:before{display:inline-block;width:6px;height:6px;background:var(--ice);box-shadow:0 0 7px #c2faf77a;content:"";margin:0 7px 2px 0;transform:rotate(45deg)}
 .ignited #state:before{background:var(--red);box-shadow:0 0 6px var(--red)}
-.ticks{height:5px;transform:skewX(-18deg);background:#e8f2fb4a;mask:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 10px)}
+div.ticks{height:5px;transform:skewX(-18deg);background:#e8f2fb4a;mask:repeating-linear-gradient(90deg,#000 0 7px,transparent 7px 10px)}
 #throttle{background:var(--ink);height:100%;transform-origin:left;transform:scaleX(.05)}
 .ignited #throttle{background:var(--red)}
 footer{bottom:max(clamp(21px,4.65vh,56px),env(safe-area-inset-bottom));z-index:2;gap:8px}
@@ -168,7 +168,7 @@ dialog p{font:400 14px/1.45 var(--text);color:#bbcad1;margin:12px 0 0}
  footer.gui{flex-direction:row}
  nav button{padding:0 6px}
  #readout{top:59px}
- .ticks{display:none}
+ div.ticks{display:none}
 }
 @media(max-width:325px){header h1{font-size:13px}#drivePad{grid-template-columns:repeat(3,38px)}#actionPad{grid-template-columns:repeat(2,58px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

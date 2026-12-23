@@ -212,7 +212,7 @@ export function effects({software,pipeline}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,3+3*s,1.4*s,5*s,.9+.6*s,{opacity:.34,life:1.8,delay:.05})
-      if(s<1.5)eject(c,e.mount,x,y,z,a,b,d,s)
+      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing)eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       const [a,b,d]=e.to,s=heft(spec.damage)

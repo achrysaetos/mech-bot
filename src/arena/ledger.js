@@ -1,21 +1,25 @@
 // What happened in each round. The crews choose from it, the chief talks about it, and the result shows it.
 const STILL=1.2          // m/s below which a mech counts as standing
-const hot=f=>!!f.venting||f.overheated
+// `why` is the reason of f.open: 'vent', 'heat', 'fallen', 'rising', 'thrown' or 'staggered'.
+const state=f=>({still:f.drive.vel.length()<STILL,why:f.open?.why??null})
 
 export class Ledger{
   constructor(battle){this.battle=battle;this.rounds=[]}
   get now(){return this.rounds.at(-1)}
   open(){
-    const zero=()=>this.battle.fighters.map(()=>0)
-    this.rounds.push({time:0,hits:[],shots:[],still:zero(),open:zero()})
+    const {fighters}=this.battle
+    // How each mech stood before the tick, because a hit can knock over what stood until then.
+    this.was=fighters.map(state)
+    this.rounds.push({time:0,hits:[],shots:[],still:fighters.map(()=>0),hot:fighters.map(()=>0)})
   }
-  // Seconds that each mech stood still, and that it spent with its guns down to cool.
+  // Call it after the events of the tick. Adds up the seconds that each mech stood still, and that its guns were down to cool.
   watch(dt){
     const {now,battle}=this
     now.time+=dt
     for(const f of battle.fighters){
-      if(f.drive.vel.length()<STILL)now.still[f.id]+=dt
-      if(hot(f))now.open[f.id]+=dt
+      const {still,why}=this.was[f.id]=state(f)
+      if(still)now.still[f.id]+=dt
+      if(why==='vent'||why==='heat')now.hot[f.id]+=dt
     }
   }
   record(e){
@@ -24,8 +28,7 @@ export class Ledger{
       const f=fighters[e.who],foe=fighters.find(g=>g.team!==f.team&&g.alive)
       now.shots.push({who:e.who,weapon:e.weapon,shot:e.shot,landed:false,far:foe?foe.drive.pos.distanceTo(f.drive.pos):null})
     }else if(e.type==='hit'&&e.by!==e.who){
-      const f=fighters[e.who]
-      now.hits.push({who:e.who,by:e.by,weapon:e.weapon,zone:e.zone,side:e.side,damage:e.damage,still:f.drive.vel.length()<STILL,open:hot(f)})
+      now.hits.push({who:e.who,by:e.by,weapon:e.weapon,zone:e.zone,side:e.side,damage:e.damage,...this.was[e.who]})
       const shot=now.shots.findLast(s=>s.who===e.by&&(e.shot?s.shot===e.shot:s.weapon===e.weapon))
       if(shot)shot.landed=true
     }

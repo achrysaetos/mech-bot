@@ -3,11 +3,15 @@
 import {audience} from './scenery.js'
 import {flight} from '../flight/flight.js'
 import {support} from './support.js'
+import {armoury} from './armoury.js'
 import {sound} from '../sound/index.js'
+import {breakroom} from './breakroom.js'
 
 export const layers=[
   audience,
   flight,
   support,
-  sound
+  armoury,
+  sound,
+  breakroom
 ]

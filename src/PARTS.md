@@ -84,7 +84,7 @@ export const smoke=({root,fx,place,eye,ground,software,pipeline})=>({
 })
 ```
 
-`root` is the scene group for everything in the arena. `pipeline` is the renderer: `pipeline.flash()` and `pipeline.glow()` light the solids and the air.
+`root` is the scene group for everything in the arena. A `MechView` that you add goes through `pipeline.adopt(view)` first. `pipeline.flash()` and `pipeline.glow()` light the solids and the air.
 
 ## Moving a mech
 
