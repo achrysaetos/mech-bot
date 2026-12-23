@@ -19,7 +19,7 @@ import plumeBody from './gas/plume-body.avif'
 
 const {min,max,exp,random,floor}=Math,{smoothstep}=T.MathUtils
 const PICTURES=[[blastLight,blastBody],[jetLight,jetBody],[puffLight,puffBody],[flameLight,flameBody],[plumeLight,plumeBody]]
-const FRAMES=GRID*GRID,LAST=FRAMES-1,WIDTH=24
+const FRAMES=GRID*GRID,LAST=FRAMES-1,WIDTH=25,EVER=1e9
 const FACING=0,UPRIGHT=1,ALONG=2
 // `from` is the point of the sprite that sits at the place it is put, in parts of the simulated box.
 // `size` of a sprite is what `grown` measures in frame `at`: a radius, a reach or a height, in metres.
@@ -163,7 +163,7 @@ export class Gas{
   constructor(most){
     // `cover` is how many times the clouds of the last picture cover the screen, `full` the same over some time.
     this.cover=this.full=0
-    this.rows=new Rows(most,WIDTH);this.most=most;this.keys=new Uint32Array(most)
+    this.rows=new Rows(most,WIDTH);this.most=most;this.held=new Map();this.names=0;this.keys=new Uint32Array(most)
     const table=new Float32Array(FRAMES*NAMES.length*4)
     NAMES.forEach((name,i)=>table.set(looks[name].rects,i*FRAMES*4))
     const rects=new T.DataTexture(table,FRAMES,NAMES.length,T.RGBAFormat,T.FloatType);rects.needsUpdate=true
@@ -224,6 +224,16 @@ export class Gas{
     d[i+17]=turn;d[i+18]=spin;d[i+19]=(random()<.5?-1:1)*between(.05,1)
     d[i+20]=look;d[i+21]=swell;d[i+22]=wind
     if(way){d[i+17]=way[0];d[i+18]=way[1];d[i+23]=way[2]}
+    d[i+24]=0
+    return i
+  }
+  // One cloud that stays until it is told to go, for a fire on something that moves. Returns
+  // {x,y,z,size,left,over}: write to it as often as you like. `left` is how much of it is there, from 0
+  // to 1, and `over` ends it.
+  hold(look,options){
+    const cloud={x:0,y:0,z:0,size:1,left:0,over:false},i=this.add(look,0,0,0,0,0,0,{...options,life:EVER})
+    this.rows.data[i+24]=++this.names;this.held.set(this.names,cloud)
+    return cloud
   }
   // `wind` is the wind over the arena in m/s, for x and z. The stands take most of it off near the floor.
   step(dt,[blowX,blowZ]=[0,0]){
@@ -232,6 +242,12 @@ export class Gas{
       const i=k*WIDTH
       if((d[i+6]+=dt)>=d[i+7]){rows.drop(k);continue}
       if(d[i+6]<0)continue
+      if(d[i+24]){
+        const cloud=this.held.get(d[i+24])
+        if(cloud.over){this.held.delete(d[i+24]);rows.drop(k);continue}
+        d[i]=cloud.x;d[i+1]=cloud.y;d[i+2]=cloud.z;d[i+8]=cloud.size;d[i+9]=cloud.left
+        continue
+      }
       const slow=exp(-d[i+9]*dt),air=min(1,.1+d[i+1]*.09)*d[i+22],a=blowX*air,b=blowZ*air
       d[i+3]=a+(d[i+3]-a)*slow;d[i+4]=(d[i+4]+d[i+10]*dt)*slow;d[i+5]=b+(d[i+5]-b)*slow
       d[i]+=d[i+3]*dt;d[i+1]=max(0,d[i+1]+d[i+4]*dt);d[i+2]+=d[i+5]*dt
@@ -253,7 +269,7 @@ export class Gas{
       const i=(keys[j]&4095)*WIDTH,look=d[i+20],age=d[i+6],t=age/d[i+7],size=d[i+8]*(1+d[i+21]*t),far=depth(i)
       const {early,loop}=TIMING[look],frame=loop?(age/loop*FRAMES+d[i+19]*FRAMES+FRAMES)%FRAMES:LAST*t**early
       // When the screen is full of smoke, all of it clears earlier.
-      const high=size*tall/max(1,far),clear=near(far,size,high),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55*thin,thin)
+      const high=size*tall/max(1,far),clear=near(far,size,high),fade=d[i+24]?d[i+9]:loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55*thin,thin)
       const left=fade*clear
       if(left<.01)continue
       // Its part of the screen, from where it stands and how much of the picture this look fills.
@@ -289,7 +305,7 @@ export class Gas{
     }
     return 1-clear
   }
-  clear(){this.rows.count=this.cover=this.full=0}
+  clear(){this.rows.count=this.cover=this.full=0;this.held.clear()}
 }
 // How wide the picture of a look is on average, as a share of twice its size.
 // Smoke right in front of the camera would hide the fight, and costs the most to draw. `high` is the share

@@ -214,7 +214,8 @@ export function dress(view,systems){
   for(const id of support.fits){
     const s=systems.find(s=>(s.id||s)===id),left=s?.left??Infinity
     const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','rack']:['interceptor','turret','cells']
-    for(const name of own)show(name,!!s&&!(s.f&&s.f.zones[name]?.lost))
+    // A brick is a zone of its own. A part of a box can have the name of a zone that is something else.
+    for(const name of own)show(name,!!s&&!(id==='bricks'?s.f?.zones[name]?.lost:s.lost))
     support.charges[id]?.forEach((name,i)=>show(name,!!s&&i<left))
   }
 }

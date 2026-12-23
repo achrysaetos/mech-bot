@@ -110,6 +110,9 @@ export function effects({software,pipeline,wind}){
   // --- small building blocks. x,y,z is where, a,b,c is the way it goes ---
   // `power` is the light on white paint one metre away.
   const light=(x,y,z,tone,power,life)=>pipeline.flash([x,y,z],tone,power,life)
+  // The light of something that burns on. Write to what this returns as often as you like: `power` 0 is
+  // out, and `over` takes it away.
+  const lamps=new Set(),lamp=tone=>{const l={x:0,y:0,z:0,tone,power:0,reach:1,over:false};lamps.add(l);return l}
   function spray(x,y,z,a,b,c,count,speed,width,{wide=.8,heat=1,life=1}={}){
     for(let i=some(count*full);i>0;i--){
       n.randomDirection()
@@ -458,6 +461,7 @@ export function effects({software,pipeline,wind}){
   function face(camera){
     streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
     streaks.begin();flares.begin()
+    for(const l of lamps)if(l.over)lamps.delete(l);else if(l.power>0)pipeline.glow([l.x,l.y,l.z],l.tone,l.power,l.reach)
     for(const mesh of solid)mesh.count=0
     const d=chips.data
     for(let k=0;k<chips.count;k++){
@@ -498,5 +502,5 @@ export function effects({software,pipeline,wind}){
   }
   const burst=(kind,at,{size=1,v=still}={})=>kinds[kind](at.x,at.y,at.z,size,v)
 
-  return {root,gas,shimmer,event,update,face,reset,burst,light,spray,shards,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
+  return {root,gas,shimmer,event,update,face,reset,burst,light,lamp,spray,shards,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
 }

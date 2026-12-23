@@ -131,7 +131,8 @@ export class MechView{
     userData.cut=part&&userData.cut!==true?[...userData.cut||[],part]:true
   }
   dispose(){
-    this.nodes.forEach(n=>n.removeFromParent());this.root.removeFromParent()
+    for(const n of [...this.nodes,...this.spares??[]])n.removeFromParent()
+    this.root.removeFromParent()
     this.materials.forEach(m=>m.dispose());this.wear?.dispose()
     if(!this.wear){this.model.traverse(o=>o.geometry?.dispose());return}
     this.model.skeleton.dispose()
