@@ -142,7 +142,7 @@ export class Figure{
           if(pass!==2&&pass<4)this.clear(s,hand[s].at);else{hand[s].at.y-=arm*.8;hand[s].elbow.y-=arm*.6}
           moved=1
         }
-        else if(pass<2&&hand[s].plant>0&&arm>.004){hand[s].at.y-=arm*hand[s].plant;moved=1}
+        else if(pass<2&&hand[s].plant>0&&arm>.004&&arm<Infinity){hand[s].at.y-=arm*hand[s].plant;moved=1}
       }
       if(moved)this.solve(pose)
       // A knee in the floor lifts the whole body.

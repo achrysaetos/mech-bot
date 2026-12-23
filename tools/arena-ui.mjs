@@ -71,7 +71,7 @@ try{
   const look=()=>page.evaluate(()=>{const {sight:s,view}=arena.hands;return {view,yaw:s.yaw,x:s.x,y:s.y,up:s.eye.y}})
   await page.mouse.move(400,300);await run(.2);const rest=await look();assert.equal(rest.view,'high')
   await page.mouse.move(900,250,{steps:6});await run(.1);const aside=await look()
-  assert.ok(aside.x>rest.x+350,'the crosshair does not follow the mouse');assert.ok(Math.abs(aside.yaw-rest.yaw)<1e-6,'the mouse turns the view from above')
+  assert.ok(aside.x>rest.x+200,'the crosshair does not follow the mouse');assert.ok(Math.abs(aside.yaw-rest.yaw)<1e-6,'the mouse turns the view from above')
   await page.keyboard.down('q');await run(.5);await page.keyboard.up('q');await run(.4);const turned=await look()
   assert.ok(Math.abs(turned.yaw-aside.yaw)>.6,'Q does not turn the view')
   await page.keyboard.press('v');await run(.8);const low=await look();assert.equal(low.view,'shoulder');assert.ok(low.up<turned.up-10,'V does not bring the camera down')

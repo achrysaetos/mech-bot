@@ -24,7 +24,7 @@ const PLAY=new Set(['ready','fight','overtime','bell'])
 
 export function player({canvas,pause,resume}){
   const keys=new Set(),taps=new Map(),fingers=new Map(),buttons=pad({tap:code=>taps.set(code,ticks+TAP)})
-  let match=null,me=null,sight=null,enabled=false,resting=false,again=false,taking=false,round=0,ticks=0,mouse=0,guard=true,zoom=1,back=1,spin=0,arrow=0,slot='primary',view=kept()
+  let match=null,me=null,sight=null,enabled=false,resting=false,again=false,taking=false,round=0,ticks=0,mouse=0,guard=true,zoom=1,back=1,apart=1,spin=0,arrow=0,slot='primary',view=kept()
   // How the person points: a captured mouse, a free cursor or a finger.
   let mode='cursor',refused=false,freed=-1e9,cursor=[0,0],aspect=1
 
@@ -34,7 +34,7 @@ export function player({canvas,pause,resume}){
     aspect=ratio
     if(!sight)return
     sight.aspect=ratio;sight.rig=rig(me.mech,ratio,wide,view)
-    if(high())sight.rig.reach*=back
+    if(high())sight.rig.reach*=apart
   }
   // The other camera, on the same enemy and the same point.
   function look(next=VIEWS[(VIEWS.indexOf(view)+1)%VIEWS.length]){
@@ -44,7 +44,11 @@ export function player({canvas,pause,resume}){
     const old=sight
     sight=sighted()
     sight.take(old.foe??null,true)
-    if(!old.foe){sight.yaw=old.yaw;sight.settle();sight.pin()}
+    if(old.foe){const at=old.part?old.goal:old.point;high()?sight.carry(at):Object.assign(sight,sight.face(at))}
+    else sight.yaw=old.yaw
+    sight.settle();sight.pin();sight.hold=old.hold;sight.swing=old.swing
+    // At the edge of the picture a free cursor would turn the low view at once. In a pause nothing else tells the new sight what it sees.
+    cursor=[0,0];sight.track(0,gun())
   }
   function sighted(){
     const s=new (high()?Overview:Sight)(match.battle,me,rig(me.mech,aspect,undefined,view))
@@ -74,7 +78,7 @@ export function player({canvas,pause,resume}){
   }
 
   function input(){
-    ticks++;show()
+    ticks++;show();apart+=(back-apart)*(1-exp(-TIMESTEP*12))
     if(me?.alive&&match.round!==round){round=match.round;sight.begin()}
     if(!playing())return {}
     const {stick}=buttons,pull={}

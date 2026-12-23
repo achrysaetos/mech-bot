@@ -39,6 +39,7 @@ export class Overview extends Sight{
   }
   put(x,y){
     const tall=tan(this.rig.fov*deg/2)*EDGE,wide=tall*(this.aspect??16/9)
+    this.past=abs(x)>wide||abs(y)>tall
     this.cross=[clamp(x,-wide,wide),clamp(y,-tall,tall)]
     this.settle()
   }
@@ -47,38 +48,51 @@ export class Overview extends Sight{
     const at=k>0&&this.onto(point)
     if(at)this.put(mix(this.cross[0],at[0],k),mix(this.cross[1],at[1],k))
   }
-  // The hand moves the crosshair.
+  // Only the edge of the picture holds the crosshair back from a point beyond it, so that point stays.
+  pin(){
+    const at=this.past&&way.copy(this.point)
+    super.pin()
+    if(at)this.point.copy(at)
+  }
+  // The hand moves the crosshair, but the short swing to the next enemy ends first.
   move(x,y){
-    if(!x&&!y)return
-    this.swing=this.hold=null
-    this.put(this.cross[0]+x,this.cross[1]+y);this.pin()
+    if(this.swing||!x&&!y)return
+    const [a,b]=this.went??=[0,0]
+    this.hold=null;this.went=[a+x,b+y]
+    this.put(this.cross[0]+x,this.cross[1]+y);this.past=false;this.pin()
   }
   // The free cursor is somewhere else than the crosshair once an enemy has carried that along. They come
-  // together again while the hand moves.
+  // together again while the hand moves, but never against the hand.
   cursor(x,y){
-    const [a,b]=this.cross,[u,v]=this.mouse??[a,b],dx=x-u,dy=y-v,k=min(1,hypot(dx,dy)/(tan(this.rig.fov*deg/2)*.5))
-    this.move(dx+(u-a)*k,dy+(v-b)*k);this.mouse=[x,y]
+    const [a,b]=this.cross,[u,v]=this.mouse??[x,y],dx=x-u,dy=y-v,k=min(1,hypot(dx,dy)/(tan(this.rig.fov*deg/2)*.5))
+    const near=(d,gap)=>d+clamp(gap*k,-abs(d)/2,abs(d)/2)
+    this.move(near(dx,u-a),near(dy,v-b));this.mouse=[x,y]
   }
   offset(){}
   // The player turns the view. What the crosshair holds stays under it.
   turn(left){
-    if(!left)return
-    if(abs(left)>.004)this.swing=null
+    if(this.swing||!left)return
     this.yaw=wrap(this.yaw+left);this.settle()
     if(this.foe)this.carry(this.point,this.grip)
     this.pin()
   }
   // Turn by itself to keep the enemy in the picture, or to find him again.
   tend(dt){
+    if(this.swing)return
     const {foe}=this,wide=tan(this.rig.fov*deg/2)*(this.aspect??16/9)
-    if(!foe){if(this.battle.tick%60===0&&!this.swing)this.next();return}
+    if(!foe){
+      if(this.battle.tick%60)return
+      const aside=e=>abs(wrap(this.toward(e.centre)-this.yaw)),near=this.foes.filter(e=>this.shows(e)).sort((a,b)=>aside(a)-aside(b))[0]
+      if(near)this.swing={id:near.id,at:near.centre.clone(),left:SWING};else this.next()
+      return
+    }
     const at=this.onto(foe.centre),out=at?abs(at[0])/wide-SIDE:1
     if(out>0)this.turn(-Math.sign(at?at[0]:1)*min(1,out*2.5)*TEND*dt)
   }
   // How firmly the crosshair is held by the enemy that it is locked on, from 0 to 1.
   get grip(){const {size}=this;return 1-smoothstep(this.off(this.foe.centre),size+HELD[0],size+HELD[1])}
   tap(x,y){
-    this.swing=null;this.put(x,y);this.look()
+    this.swing=null;this.put(x,y);this.past=false;this.look()
     const {part}=this
     if(part)this.take(this.battle.fighters[part.who])
     this.hold=part?.zone??null;this.pin()
@@ -86,7 +100,7 @@ export class Overview extends Sight{
   // Which way the mech would have to turn its view to look at a point.
   toward(p){const {pos}=this.f.drive;return atan2(p.x-pos.x,p.z-pos.z)}
   take(e,snap=false){
-    this.lock=e?.id??null;this.unseen=0;this.swing=this.hold=null;this.drift.set(0,0,0)
+    this.lock=e?.id??null;this.unseen=0;this.swing=this.hold=null;this.past=false;this.drift.set(0,0,0)
     if(!e)return
     if(snap){
       this.yaw=this.toward(e.centre)
@@ -152,7 +166,7 @@ export class Overview extends Sight{
     const wall=battle.solids.reduce((t,s)=>{const hit=cast(eye,way,s,.1,t);return hit<t&&hit*FAR>near?hit:t},1),floor=way.y<0?-eye.y/way.y:1
     let t=min(1,floor),part=null
     for(const e of battle.fighters){
-      if(!e.alive||e===f||!this.shows(e))continue
+      if(!e.alive||e.team===f.team||!this.shows(e))continue
       const hit=first(eye,way,e.volumes,PICK,e.id===this.lock?t:min(t,wall))
       if(hit){t=hit.t;part={who:e.id,zone:hit.zone}}
     }
@@ -162,7 +176,9 @@ export class Overview extends Sight{
   look(){
     const {eye,dir,f,foe}=this,{far,part,solid}=this.probe(dir)
     this.part=part
-    if(part&&part.who!==this.lock&&!this.swing&&this.battle.fighters[part.who].team!==f.team){this.take(this.battle.fighters[part.who]);this.part=part}
+    // Another enemy is only taken when the hand has just gone there, not when he walks through the picture.
+    const [x,y]=this.went??=[0,0];this.went=[x*.98,y*.98]
+    if(part&&part.who!==this.lock&&!this.swing&&(!foe||hypot(x,y)>.02)){this.take(this.battle.fighters[part.who]);this.part=part}
     // Beside the enemy the guns meet at its distance. With nobody there they shoot level, at the height of a
     // mech's body over the point on the ground.
     const level=dir.y<0?(eye.y-f.drive.pos.y-f.mech.height*.45)/-dir.y:FAR
@@ -171,13 +187,14 @@ export class Overview extends Sight{
     this.ground=part||solid||foe?null:min(far,FAR)
   }
   solve(dt,gun){
-    // What counts is whether the gun has a clear line. A shell in a high arc goes over it.
+    // What counts is whether the gun has a clear line, from the body to the muzzle and on, as the battle
+    // traces it. A shell in a high arc goes over the wall.
     this.blocked=false
-    if(gun&&!gun.spec.drop){
-      const {mounts}=gun.spec;start.copy(this.f.drive.muzzle(mounts[gun.turn%mounts.length]).at);way.copy(this.goal).sub(start)
-      const long=way.length(),t=this.battle.solids.reduce((t,s)=>{const hit=cast(start,way,s,.15,t);return hit>0?min(t,hit):t},1)
-      this.blocked=(1-t)*long>2.5
-      if(this.blocked)(this.stop??=new Vector3()).copy(start).addScaledVector(way,t)
+    if(gun&&!gun.spec.lob){
+      const {mounts}=gun.spec,{at}=this.f.drive.muzzle(mounts[gun.turn%mounts.length]),meet=()=>this.battle.solids.reduce((t,s)=>min(t,cast(start,way,s,.15,t)),1)
+      start.copy(this.f.drive.pos).setY(at.y);way.copy(at).sub(start)
+      if(meet()<1)this.blocked=true
+      else{start.copy(at);way.copy(this.goal).sub(start);this.blocked=(1-meet())*way.length()>2.5}
     }
     super.solve(dt,gun)
     // Bombs go for the floor itself.

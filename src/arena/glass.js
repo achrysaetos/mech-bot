@@ -40,6 +40,9 @@ export function glass(){
     c.globalAlpha=alpha;c.fillStyle=color;c.fillText(words,x,y);c.globalAlpha=1
   }
 
+  // The mechs of both sides stand higher on an upright phone.
+  const tallScreen=()=>width<600&&height>width
+
   // ---- The part under the crosshair ----
   function aimed(sight,dt){
     const now=sight.part&&sight.part.who+sight.part.zone
@@ -53,7 +56,7 @@ export function glass(){
     c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath()
     c.globalAlpha=.07*show;c.fillStyle=FOE;c.fill();line(FOE,1.5,.85*show)
     // A leader to the name, on the side that has room.
-    const cx=sight.x,cy=max(sight.y,(width<600&&height>width?362:190)*S),left=cx>width-270*S,x=left?cx-262*S:cx+152*S,y=cy-78*S
+    const cx=sight.x,cy=max(sight.y,(tallScreen()?362:190)*S),left=cx>width-270*S,x=left?cx-262*S:cx+152*S,y=cy-78*S
     c.beginPath();c.moveTo(cx+(left?-30:30)*S,sight.y-22*S);c.lineTo(left?x+116*S:x-6*S,y);c.lineTo(left?x+106*S:x+4*S,y);line(INK,1,.55*show)
     const plan=e.mech.zones[zone.name],guns=plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id)
     const life=zone.hp/zone.max
@@ -170,7 +173,8 @@ export function glass(){
   // ---- Guns that the crane brings ----
   function drops(f,sight,keys){
     // Nothing is written over the player's own mech, nor one name over the other: a marker steps aside.
-    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=height*.17,low=height*.7,taken=[]
+    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=tallScreen()?200:max(height*.17,80+24*S),low=height*.7
+    const taken=sight.part?[[sight.x+(sight.x>width-270*S?-206:208)*S,max(sight.y,(tallScreen()?362:190)*S)-63*S]]:[]
     const free=(x,y)=>!(abs(x-midX)<tall*.75&&abs(y-midY)<tall)&&taken.every(([u,v])=>abs(x-u)>92*S||abs(y-v)>50*S)
     for(const r of match.battle.racks??[]){
       if(!r.gun||r.phase==='leaving'||r.taker!==null&&r.taker!==f.id)continue

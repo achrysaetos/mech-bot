@@ -109,6 +109,33 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
   sight.take(foe,true);go(.5,{});assert.ok(!sight.blocked)
   battle.solids.push(solid({at:[0,0],size:[20,9,4]}));go(.5,{});assert.ok(sight.blocked,'the gun shoots through a wall');assert.equal(sight.lock,foe.id)
 }
+{ // Close to a wall the barrel reaches over it, but the shot does not. A howitzer flies nearly flat, a mortar goes over.
+  for(const gap of [.05,1,3]){
+    const {sight,f,foe,battle,go}=stand(60,kestrel,'high')
+    battle.solids.push(solid({at:[f.drive.pos.x,f.drive.pos.z+(foe.drive.pos.z>f.drive.pos.z?1:-1)*(kestrel.chassis.radius+gap+2)],size:[24,12,4]}))
+    go(.5,{});assert.ok(sight.blocked,'nobody tells of a wall '+gap+' m ahead')
+  }
+  const {sight,f,foe,battle,go}=stand(70,thunderhead,'high'),howitzer=Object.values(f.weapons).find(w=>w.spec.drop&&!w.spec.lob),mortar=Object.values(f.weapons).find(w=>w.spec.lob)
+  battle.solids.push(solid({at:[0,0],size:[24,25,4]}))
+  sight.track(TIMESTEP,howitzer);assert.ok(sight.blocked);sight.track(TIMESTEP,mortar);assert.ok(!sight.blocked)
+}
+{ // An enemy who walks through the picture does not take the crosshair along, but the hand can go to him.
+  const battle=new Battle({fighters:[{mech:kestrel,team:0,at:[0,-25]},{mech:kestrel,team:1,at:[0,25],yaw:Math.PI},{mech:thunderhead,team:1,at:[14,13],yaw:-Math.PI/2},{mech:thunderhead,team:0,at:[-14,5],yaw:Math.PI/2}],seed:3})
+  const [f,a,b,mate]=battle.fighters,sight=new Overview(battle,f,rig(kestrel,16/9,undefined,'high'))
+  sight.yaw=0;sight.take(a,true);let near=9
+  for(let i=0;i<400;i++){sight.track(TIMESTEP);assert.equal(sight.lock,1,'somebody else takes the lock');near=Math.min(near,sight.off(b.centre));battle.step([{},{},{forward:1},{forward:1}])}
+  assert.ok(near<6*deg,'the test has nobody walk through');assert.notEqual(sight.part?.who,mate.id)
+  b.station({at:[9,20],yaw:Math.PI});battle.step([])
+  for(let i=0;i<40;i++){const [x,y]=sight.onto(b.centre),[u,v]=sight.cross;sight.move((x-u)*.2,(y-v)*.2);sight.track(TIMESTEP)}
+  assert.equal(sight.lock,2)
+  // A trembling hand does not stop the way to the next enemy.
+  sight.next();const to=sight.swing.id;for(let i=0;i<70;i++){sight.move(.001,0);sight.turn(.001);sight.track(TIMESTEP)}
+  assert.equal(sight.lock,to);assert.notEqual(to,2)
+}
+{ // A crosshair that an enemy carried away from the free cursor never moves against the hand.
+  const {sight,go}=stand(50,kestrel,'high');go(.2,{});sight.cursor(0,0);sight.lock=null;sight.put(.3,.1)
+  for(const [x,y] of [[.05,0],[.1,0],[.1,-.05]]){const [a,b]=sight.cross,[u,v]=sight.mouse;sight.cursor(x,y);assert.ok((sight.cross[0]-a)*(x-u)>=0&&(sight.cross[1]-b)*(y-v)>=0)}
+}
 { // A tap holds the part, and a view that follows by itself finds an enemy behind the mech.
   const {sight,foe,f,go}=stand(50,kestrel,'high')
   go(.5,{});const shin=foe.volumes.filter(v=>v.zone==='legR').map(v=>v.a??v.at).sort((a,b)=>a.y-b.y)[0];sight.tap(...sight.onto(shin));go(1,{side:.5});assert.equal(sight.hold,'legR');assert.equal(sight.part?.zone,'legR')
