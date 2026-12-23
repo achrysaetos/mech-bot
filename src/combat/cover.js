@@ -137,7 +137,8 @@ function weak(piece){
 }
 
 export const cover=battle=>{
-  const {solids,arena}=battle,{wall}=arena
+  const {arena}=battle,{wall}=arena
+  let known=battle.solids
   const pieces=battle.cover=[],hits=[],drops=[]
   battle.falling=[];battle.sinking=[];battle.terrain=0
   const rammed=new Map(),speed=new Map()
@@ -157,7 +158,7 @@ export const cover=battle=>{
     piece.stamp++;list()
   }
   // Other systems keep their own boxes in the list, such as the racks of the crane.
-  function list(){battle.terrain++;solids.splice(0,Infinity,...solids.filter(s=>!s.piece),...pieces.flatMap(p=>p.solids))}
+  function list(){battle.terrain++;known=battle.solids;known.splice(0,Infinity,...known.filter(s=>!s.piece),...pieces.flatMap(p=>p.solids))}
   function add(spec,options){
     const piece=new Piece(spec,options)
     piece.id??=pieces.length
@@ -167,7 +168,7 @@ export const cover=battle=>{
   function remove(piece){pieces.splice(pieces.indexOf(piece),1);piece.hp.fill(0);publish(piece)}
 
   const steel=(spec,i)=>Object.assign(solid(spec),{id:spec.id??i,kind:spec.kind,fixed:true}),place=(spec,i)=>KINDS[spec.kind]?null:steel(spec,i)
-  solids.splice(0,Infinity,...arena.solids.map(place).filter(Boolean))
+  battle.solids.splice(0,Infinity,...arena.solids.map(place).filter(Boolean))
   arena.solids.forEach((spec,i)=>{if(KINDS[spec.kind])add({id:i,...spec})})
 
   const tell=(type,piece,cells,more)=>{
@@ -313,7 +314,7 @@ export const cover=battle=>{
   function met(at){
     if(at.y<.06)return {normal:[0,1,0]}
     let best={gap:1}
-    for(const s of solids){
+    for(const s of battle.solids){
       if(s.piece){
         const p=s.piece.local(at),n=s.piece.nearest(p,best.gap)
         if(n<0)continue
@@ -378,7 +379,7 @@ export const cover=battle=>{
   function bump(f){
     const {pos,altitude}=f.drive,r=f.mech.chassis.radius,was=speed.get(f)
     if(!f.alive)return
-    for(const s of [...solids]){
+    for(const s of [...battle.solids]){
       const {piece}=s
       if(!piece||!piece.solids.includes(s)||altitude>=s.height||hypot(pos.x-s.x,pos.z-s.z)>r+1+hypot(s.half[0],s.half[2]))continue
       const c=piece.cos,n=piece.sin,dx=pos.x-s.x,dz=pos.z-s.z,u=dx*c-dz*n,w=dx*n+dz*c
@@ -414,17 +415,17 @@ export const cover=battle=>{
     }
   }
 
-  // New cover for the next round: [{id,kind,at,yaw,size}]. A piece that stays keeps its damage.
-  battle.restage=specs=>{
-    const next=new Map(specs.map((s,i)=>[s.id??i,s])),gone=[],come=[]
-    solids.splice(0,Infinity,...solids.filter(s=>!s.fixed),...specs.map(place).filter(Boolean))
-    for(const p of [...pieces])if(!next.has(p.fell?.piece??p.id)){gone.push(p.id);battle.sinking.push(Object.assign(new Piece({...p},{grid:p.grid,hp:p.hp.slice(),fell:p.fell}),{lift:p.lift}));remove(p)}
-    for(const [id,s] of next)if(KINDS[s.kind]&&!pieces.some(p=>p.id===id)){come.push(id);add({...s,id},{lift:0})}
+  // The cover of the next round. A piece that stays keeps its damage, the others sink or rise.
+  function restage(specs){
+    const next=new Map(specs.map((s,i)=>[s.id??i,s])),others=known.filter(s=>!s.piece&&!s.fixed)
+    battle.solids.splice(0,Infinity,...others,...specs.map(place).filter(Boolean))
+    for(const p of [...pieces])if(!next.has(p.fell?.piece??p.id)){battle.sinking.push(Object.assign(new Piece({...p},{grid:p.grid,hp:p.hp.slice(),fell:p.fell}),{lift:p.lift}));remove(p)}
+    for(const [id,s] of next)if(KINDS[s.kind]&&!pieces.some(p=>p.id===id))add({...s,id},{lift:0})
     list()
-    battle.emit('restage',{gone,come,seconds:RISE})
   }
 
   return {
+    restage,
     before(){for(const f of battle.fighters)bump(f)},
     trace(hit,from,step,r){
       for(const fall of battle.falling){

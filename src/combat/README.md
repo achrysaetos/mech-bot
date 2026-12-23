@@ -99,7 +99,7 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 | `charge` | `who, weapon, windup`: a gun with a `windup` started to aim. Until the shot, its `phase` is `windup` and its `clock` counts down |
 | `beam` | `who, weapon, from, to` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
-| `impact` | `who, weapon, at, splash, struck`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery |
+| `impact` | `who, weapon, at, splash, struck, normal, piece`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
@@ -111,6 +111,8 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
 | `end` | `team`: the winner, or null for a draw |
+| `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
+| `restage` | `solids`: the ids of the cover of the next round |
 
 Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
 
@@ -120,7 +122,7 @@ Read anything below. Change nothing but `battle.arena.radius`.
 
 | Where | What |
 | --- | --- |
-| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields` |
+| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields`, `solids` (what stops shots and mechs now). `cover`, `falling`, `sinking` and `terrain` are in [breakable cover](../arena/cover/README.md) |
 | `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes` |
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
