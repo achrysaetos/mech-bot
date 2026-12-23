@@ -17,16 +17,16 @@ const LEAVE=3.6,WAKE=1.9        // seconds before the round when the crew clears
 const UP=new Vector3(0,1,0),V=(...n)=>new Vector3(...n),between=(a,b)=>a+random()*(b-a)
 
 // It lets itself down on its rams, in two steps, and hangs its head. A long gun is held higher by `up`.
-const down=up=>({base:{move:[0,-.62,-.06],turn:[.06,0,0]},chest:[.13,0,0],head:[.42,.05,0],hand:{L:{at:[3.9,4.7,1.1]},R:{at:[-3.9,4.6+up,1.2]}}}),DOWN=1.7
+const down=up=>({base:{move:[0,-.62,-.06],turn:[.06,0,0]},chest:[.13,0,0],neck:[.3,.05,0],hand:{L:{at:[3.9,4.7,1.1]},R:{at:[-3.9,4.6+up,1.2]}}}),DOWN=1.7
 const rest=up=>clip({keys:[{t:0},
-  {t:.55,ease:'in',base:{move:[0,-.4,-.03],turn:[.02,0,0]},chest:[.04,0,0],head:[.12,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
-  {t:.75,ease:'out',base:{move:[0,-.34,-.03],turn:[.02,0,0]},chest:[.05,0,0],head:[.14,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
+  {t:.55,ease:'in',base:{move:[0,-.4,-.03],turn:[.02,0,0]},chest:[.04,0,0],neck:[.12,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
+  {t:.75,ease:'out',base:{move:[0,-.34,-.03],turn:[.02,0,0]},chest:[.05,0,0],neck:[.14,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
   {t:DOWN,ease:'soft',...down(up)},{t:60,ease:'hold',...down(up)}]})
 // Power comes back: the head first, then the whole back, a shrug that seats the armour, and it stands.
 const rise=up=>clip({keys:[{t:0,...down(up)},
-  {t:.34,ease:'soft',...down(up),head:[-.16,.12,0],chest:[.1,0,0]},
-  {t:.62,ease:'hold',...down(up),head:[-.16,-.14,0],chest:[.1,0,0]},
-  {t:1.15,ease:'out',base:{move:[0,.12,0],turn:[-.03,0,0]},chest:[-.12,0,0],head:[-.06,0,0],hand:{L:{at:[4.3,6.1,.9]},R:{at:[-4.3,6+up*.5,1]}}},
+  {t:.34,ease:'soft',...down(up),neck:[-.16,.12,0],chest:[.1,0,0]},
+  {t:.62,ease:'hold',...down(up),neck:[-.16,-.14,0],chest:[.1,0,0]},
+  {t:1.15,ease:'out',base:{move:[0,.12,0],turn:[-.03,0,0]},chest:[-.12,0,0],neck:[-.06,0,0],hand:{L:{at:[4.3,6.1,.9]},R:{at:[-4.3,6+up*.5,1]}}},
   {t:1.7,ease:'soft'}]})
 
 class Corner{
@@ -190,6 +190,8 @@ class Corner{
     const holder=this.hands[0];this.plugged=min(1,max(0,this.plugged+(holder.there&&!leave?3:-6)*dt))
     this.lit+=((this.t<.5?1:left<WAKE-.25?1:.16)-this.lit)*(1-exp(-dt*(left<WAKE?9:3)))
     stand.vent=min(1,max(0,stand.vent+(left<WAKE+.8?-1.6:1.2)*dt));stand.step({})
+    // Powered down it no longer shifts from one leg to the other, and both feet stay flat.
+    if(stand.walker)stand.walker.shift=0
   }
   // The pose of the mech and of whatever hangs from a hook, after the body has put every part in its place.
   pose(match,fx,dt){

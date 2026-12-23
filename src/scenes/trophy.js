@@ -94,15 +94,15 @@ function site(s,me,foe,{at},way){
 // Down to the gun with the whole weight, and up with it. They lie on top of the poses of the arm, whose
 // hips find the last bit of the way to the gun by themselves.
 const stoop=deep=>clip({mode:'add',keys:[{t:0},
-  {t:.5,ease:'soft',base:{move:[0,-deep,.15],turn:[.08,-.06,0]},chest:[.16,-.1,0],head:[.16,0,0]},
-  {t:9,ease:'hold',base:{move:[0,-deep,.15],turn:[.08,-.06,0]},chest:[.16,-.1,0],head:[.16,0,0]}
+  {t:.5,ease:'soft',base:{move:[0,-deep,.15],turn:[.08,-.06,0]},chest:[.16,-.1,0],neck:[.16,0,0]},
+  {t:9,ease:'hold',base:{move:[0,-deep,.15],turn:[.08,-.06,0]},chest:[.16,-.1,0],neck:[.16,0,0]}
 ]})
 const heave=deep=>clip({mode:'add',keys:[
-  {t:0,base:{move:[0,-deep,.15],turn:[.08,-.06,0]},chest:[.16,-.1,0],head:[.16,0,0]},
-  {t:.16,ease:'in',base:{move:[0,-deep-.3,.05],turn:[.13,-.08,0]},chest:[.24,-.14,0],head:[.1,0,0]},
-  {t:.62,ease:'out',base:{move:[0,.05,-.35],turn:[-.09,.12,0]},chest:[-.15,.16,0],head:[-.12,-.1,0]},
-  {t:1.05,ease:'soft',base:{move:[0,-.15,-.1],turn:[-.03,.08,0]},chest:[-.07,.12,0],head:[-.14,-.1,0]},
-  {t:9,ease:'hold',base:{move:[0,-.12,-.1],turn:[-.03,.08,0]},chest:[-.07,.12,0],head:[-.14,-.1,0]}
+  {t:0,base:{move:[0,-deep,.15],turn:[.08,-.06,0]},chest:[.16,-.1,0],neck:[.16,0,0]},
+  {t:.16,ease:'in',base:{move:[0,-deep-.3,.05],turn:[.13,-.08,0]},chest:[.24,-.14,0],neck:[.1,0,0]},
+  {t:.62,ease:'out',base:{move:[0,.05,-.35],turn:[-.09,.12,0]},chest:[-.15,.16,0],neck:[-.12,-.1,0]},
+  {t:1.05,ease:'soft',base:{move:[0,-.15,-.1],turn:[-.03,.08,0]},chest:[-.07,.12,0],neck:[-.14,-.1,0]},
+  {t:9,ease:'hold',base:{move:[0,-.12,-.1],turn:[-.03,.08,0]},chest:[-.07,.12,0],neck:[-.14,-.1,0]}
 ]})
 
 export function* trophy(s){
