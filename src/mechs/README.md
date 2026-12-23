@@ -217,6 +217,10 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `stride`, `thrust` | `move` and `boost` multiplied by `forward` |
 | `lift`, `air` | Height above the ground in metres, and an eased 0 to 1 once properly airborne |
 | `load`, `land` | 0 to 1: crouch before a jump, and the give after landing |
+| `tread` | Rises to 1 as a foot comes down, and fades |
+| `kickZ`, `kickX` | The body rocking under its own guns: 1 is a shot at its limit. `kickZ` is negative when it is thrown backwards |
+| `brace`, `bite` | 0 to 1: how far it is in its stance, and how deep its spades are in the floor |
+| `carve`, `drift` | -1 to 1: how hard it steers, and its speed across the way it faces |
 | `idle`, `time`, `jet` | A slow breathing sine from -1 to 1, seconds, and thruster level |
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
@@ -234,13 +238,38 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | --- | --- | --- |
 | `walk`, `boost` | 4.72, 17.6 | Top speeds in m/s |
 | `strafe`, `boostStrafe` | .72, .97 | Sideways speed as a fraction |
-| `turn`, `grip` | 1.4, 11 | Turn rate in rad/s, and how fast turning responds |
-| `accel`, `boostAccel` | 9, 8.4 | How fast speed responds |
-| `mass`, `radius` | 1, 2.9 | Weight, and footprint for collisions in metres. The radius grows with the width |
-| `jump`, `gravity` | `{speed:10.5,windup:.155}`, 18 | `jump:null` for a mech that stays down |
+| `mass`, `radius` | 1, 2.9 | Weight, where 1 is 40 tonnes, and footprint for collisions in metres. The radius grows with the width |
+| `turn`, `grip` | 1.2, 5 | Turn rate in rad/s, and how fast turning responds |
+| `accel`, `boostAccel` | 4.5, 4.2 | How eagerly it goes for the speed asked for |
+| `thrust`, `boostThrust`, `brake` | 7.5, 26, 19 | The most its speed can change in m/s²: on foot, on thrusters, and as it comes off them |
+| `jump`, `gravity` | `{speed:8.2,windup:.26}`, 11 | `jump:null` for a mech that stays down |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
-| `gait` | scaled to the legs | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
+| `gait` | scaled to the legs and the mass | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
 | `trail` | | Extra foot motion by side: `{R:{y:{'raise.kick':1.5},z:{'strike.kick':2},tilt:{...}}}` makes a kick |
+
+Mass sets the numbers from `turn` to `jump`, and the time a step takes, in `heft` of [brace.js](../mech/brace.js). A mech of twice the mass starts and stops half as fast. Give one of them yourself only when the mech should differ from its weight.
+
+### The stance
+
+Guns can be swapped between mechs. The way a body takes their kick cannot. `brace` declares it:
+
+```js
+brace:{
+  name:'Dig in',kind:'dig',              // the word on the display, and dig | kneel | lean | slide | trade for sound and effects
+  start:'hold',                          // hold: the pilot's button | fire: while it fires and walks forward | dash: on thrusters or in the air
+  in:1,out:1.2,                          // seconds
+  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet
+  limit:2.2,                             // times the kick it takes standing
+  feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
+                                         // A foot can also have heel, radians it is raised, and knee, radians the knee turns out
+  bite:[.18,.5],                         // spades: seconds down and up, once the feet are there. Mounts `bite.L` and `bite.R` mark the tips
+  gives:{cooldown:.55,spread:.6},        // factors on any gun it holds: cooldown, spread, windup, heat, swap
+  carried:{spadeL:{limit:.5,off:.5}},    // what losing a zone does to in, out and limit. `off` adds up, and at 1 there is no stance
+  move(drive,dt,{want,level}){}          // its own way of moving. It returns true when it has changed drive.vel
+}
+```
+
+The pose is yours: give joints gains on `brace` and `bite`, such as `base:{move:{y:{brace:-.7}}}`.
 
 ## Health
 
