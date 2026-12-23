@@ -15,6 +15,7 @@ const AXES=['x','y','z'],SPANS=[34,48,66,88]        // metres of floor under sha
 const WALL=grounds[0].radius+5,TOP=60,FLOOR=1.4           // where the camera may be
 const NARROW=16,WIDE=50                  // the lenses, in degrees across the short side
 const SLOW=.25,REST=8,IDLE=6             // speed of a knockout, seconds between two, seconds until the director takes back
+const CRANE=.55                          // seconds that the player's camera takes from one view to the other
 const LOOSE=30                           // the widest lens of a long shot
 const HARD=2.4                           // a view that costs more than this is no good
 
@@ -538,16 +539,30 @@ export function director({canvas}){
   }
   // Over the shoulder of the player, straight along the sight: whatever the crosshair is on, the guns
   // aim at.
-  function ride(s,hands){
+  function ride(s,hands,dt){
     const {main}=s,{sight,zoom}=hands
     hands.frame(aspect,main.slim)
-    camera.position.copy(sight.eye);yaw.set(sight.yaw);pitch.set(sight.pitch)
+    const {eye,rig}=sight,open=tan((rig.fov+6*main.f.drive.boost)*deg/2)/zoom
+    // A change of view is one move of the crane, up from the shoulder or down to it.
+    if(s.view!==rig.view){
+      s.moved=s.view===undefined?1:0;s.view=rig.view
+      s.from={at:camera.position.clone().sub(main.at),yaw:yaw.x,pitch:pitch.x,lens:lens.x}
+    }
+    s.moved=min(1,s.moved+dt/CRANE)
+    const k=smoothstep(s.moved,0,1),{from}=s
+    camera.position.copy(eye)
+    if(k<1){camera.position.lerp(ray.copy(from.at).add(main.at),1-k);yaw.set(from.yaw+wrap(sight.yaw-from.yaw)*k);pitch.set(mix(from.pitch,sight.pitch,k));lens.set(mix(from.lens,open,k))}
+    else{yaw.set(sight.yaw);pitch.set(sight.pitch);lens.set(open)}
     // The rig sits here too, so that the next shot can swing away from the shoulder.
-    for(const c of AXES){at[c].set(sight.eye[c],main.vel[c]);shove[c].set(0);slip[c].set(0)}
-    lens.set(tan((sight.rig.fov+6*main.f.drive.boost)*deg/2)/zoom)
-    peep.peepEye.value.set(sight.eye.x,sight.eye.y,sight.eye.z,1);peep.peepLook.value.copy(sight.dir)
-    peep.peepMech.value.set(main.f.drive.pos.x,main.f.drive.altitude+sight.rig.rise,main.f.drive.pos.z,main.h*.62)
+    for(const c of AXES){at[c].set(camera.position[c],main.vel[c]);shove[c].set(0);slip[c].set(0)}
+    peep.peepEye.value.set(camera.position.x,camera.position.y,camera.position.z,1);    peep.peepMech.value.set(main.f.drive.pos.x,main.f.drive.altitude+main.h*.63,main.f.drive.pos.z,main.h*.62)
     s.other=tracks[sight.lock]??null
+    // From the shoulder the way to the crosshair is cleared, from up high the way to the enemy.
+    const high=rig.view==='high',{peepLook,peepMech,peepFoe}=peep
+    if(high)peepLook.value.set(peepMech.value.x,peepMech.value.y,peepMech.value.z).sub(camera.position).normalize()
+    else peepLook.value.copy(sight.dir)
+    if(high&&s.other)peepFoe.value.set(s.other.at.x,s.other.at.y+s.other.top*.5,s.other.at.z,s.other.h*.62)
+    else peepFoe.value.w=0
   }
 
   // ---- Hands on ----
@@ -700,7 +715,9 @@ export function director({canvas}){
   }
 
   // ---- What the camera feels ----
-  const strike=(e,how)=>tremor.strike(camera.position,e.at,how)
+  // The high camera of a player hangs far from the fight. It feels it from half way down.
+  const aloft=()=>shot?.kind==='chase'&&shot.view==='high'
+  const strike=(e,how)=>tremor.strike(aloft()?ray.copy(camera.position).lerp(shot.main.at,.5):camera.position,e.at,how)
   const mass=e=>tracks[e.who].f.mech.chassis.mass
   const JOLTS={
     fire(e){
@@ -711,8 +728,8 @@ export function director({canvas}){
     recoil(e){
       const {f}=tracks[e.who],k=min(1.5,e.share)
       if(e.who!==match.player||k<.02)return
-      const {yaw:turn}=f.drive
-      tremor.push(-sin(turn)*k*.32,.05*k,-cos(turn)*k*.32,.011*k);tremor.rattle=min(1,tremor.rattle+.35*k)
+      const {yaw:turn}=f.drive,far=aloft()?.16:.32
+      tremor.push(-sin(turn)*k*far,.05*k,-cos(turn)*k*far,.034*k*far);tremor.rattle=min(1,tremor.rattle+.35*k)
     },
     impact:e=>e.splash&&strike(e,{knock:.06+.035*e.splash,rattle:min(1,.3+e.splash*.07),rumble:.03*e.splash,reach:12+4*e.splash}),
     hit:e=>e.damage>12&&strike(e,{knock:min(.3,e.damage/420),rattle:min(.8,e.damage/130),reach:20}),
@@ -791,7 +808,7 @@ export function director({canvas}){
       if(shot)handle(dt,playing)
       run(dt)
       shot.age+=dt
-      if(shot.kind==='chase'&&hands?.sight)ride(shot,hands)
+      if(shot.kind==='chase'&&hands?.sight)ride(shot,hands,dt)
       else{
         film(dt,hands)
         // A heavy crane leans a little into its way.

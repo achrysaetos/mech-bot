@@ -160,11 +160,12 @@ export class Sight{
   // At the wall of the arena, or with another mech behind the shoulder, the eye comes closer at once, and
   // it goes back slowly.
   reachBack(dt){
-    const {boom,battle}=this,{x,z}=this.f.drive.pos,wall=battle.arena.radius+3
+    const {boom,battle}=this,{x,z}=this.f.drive.pos,wall=battle.arena.radius+this.rig.wall
     this.boom=1
     const {x:dx,y:dy,z:dz}=this.stand(this.yaw,this.pitch,to).sub(this.pivot),up=spot.y,a=dx*dx+dz*dz,b=x*dx+z*dz,c=x*x+z*z-wall*wall
     let clear=a>1e-6&&c<0?min(1,(-b+Math.sqrt(b*b-a*c))/a):1
-    if(a>1e-6)for(const e of battle.fighters){
+    // The high view looks over them.
+    if(a>1e-6&&this.rig.view!=='high')for(const e of battle.fighters){
       if(!e.alive||e===this.f)continue
       const {drive:{pos,altitude},mech}=e,px=x-pos.x,pz=z-pos.z,r=mech.chassis.radius+1.6,p=px*dx+pz*dz,q=px*px+pz*pz-r*r,root=p*p-a*q
       if(p>=0||q<=0||root<=0)continue
