@@ -173,6 +173,28 @@ const tests={
     assert.equal(f.hand.gun,null);assert.equal(ready(f),false,'with an empty hand')
     battle.rearm(f);assert.equal(ready(f),true)
   },
+  'a mech that boosts past a rack never ends up with an empty hand'(){
+    for(const m of Object.values(mechs)){
+      let swaps=0
+      for(let tap=0;tap<12;tap++){
+        let offered=0,tapped=false
+        const go=b=>{
+          if(tapped)return {}
+          if(b.offer(b.fighters[0])&&offered++===tap*6){tapped=true;return {swap:true}}
+          return {forward:1,boost:true}
+        }
+        const {f}=fight(m,kestrel,{at:[-5,60],far:400,input:go,seconds:9})
+        assert.ok(f.hand.gun,m.id+' after tap '+tap);if(f.hand.gun.id==='breach')swaps++
+      }
+      assert.ok(swaps>1,m.id+' got the gun '+swaps+' times')
+    }
+  },
+  'the kick of its own guns does not spoil a swap'(){
+    for(const at of [[0,6.4],[5,3.5],[-5,3.5]]){
+      const {f,of}=fight(thunderhead,kestrel,{at,input:(b,i)=>({swap:i===0,primary:true}),seconds:7})
+      assert.deepEqual(armed(f),['breach'],'rack at '+at);assert.ok(of('fire').some(e=>e.who===0&&e.weapon.startsWith('howitzer')))
+    }
+  },
   'nobody lays an empty gun into a rack'(){
     const {battle,of}=fight(kestrel,thunderhead,{input:(b,i)=>{if(!i)b.rearm(b.fighters[0]);const [f]=b.fighters;if(i===500){b.racks.length=0;b.racks.push(b.rack({at:[-6,2],gun:'cutter'}));f.hand.gun.shots=0}return {swap:i<9||i>500&&i<520}},seconds:9})
     assert.deepEqual(armed(battle.fighters[0]),['cutter']);assert.equal(battle.racks[0].gun,null);assert.equal(battle.racks[0].spare,null);assert.equal(of('discard').length,1)

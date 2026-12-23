@@ -62,6 +62,19 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.equal(b.hand.gun,null)
 }
 {
+  // A stun spoils the swap when the old gun has fallen. It lies under the full rack until the mech goes away.
+  const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0)
+  for(let i=0;i<480&&a.swap?.phase!=='lock';i++)m.step({swap:true})
+  a.stun=.4
+  for(let i=0;i<5*120;i++)m.step()
+  assert.equal(a.hand.gun,null);assert.equal(rack.spare,a.hand.own)
+  a.drive.pos.set(-30,0,20)
+  for(let i=0;i<8*120;i++)m.step()
+  assert.equal(rack.gun.id,'cutter');assert.equal(rack.spare,null)
+  assert.ok(battle.racks.some(r=>r.gun===a.hand.own&&r.phase==='ready'))
+}
+{
   // A mech with nothing but an empty gun is not counted out while its crew brings the next one.
   const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,rack=battle.rack({at:[40,0],gun:'cutter'})
   battle.racks.push(rack);a.drive.pos.set(46,0,0)
