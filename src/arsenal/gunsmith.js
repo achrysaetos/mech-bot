@@ -157,20 +157,20 @@ export function plaque(f,[x,y,z],w=.2,h=.13){
 // The counter: one lamp for each shot along x, in a deep steel channel. The shutter is a part of its own that
 // slides over one more lamp with every shot: give its joint `move` along the channel with the signal `used`.
 export const LAMP=.19
-export function counter(f,n,{h=.15}={}){
-  const w=n*LAMP
+export function counter(f,n,{h=.15,pitch=LAMP}={}){
+  const w=n*pitch
   f.plate('dark','z',shape(w+.1,h+.12,.03),-.05,.012,.008)
   for(let i=0;i<n;i++){
-    const x=(i-(n-1)/2)*LAMP
-    f.pad('hot',[x,0,.016],LAMP*.62,h*.74,.03,.018,.006)
-    if(!far(f))f.border('cast',shape(LAMP*.86,h,.03).map(([u,v])=>[u+x,v]),.008,.034,.016,.004)
+    const x=(i-(n-1)/2)*pitch
+    f.pad('hot',[x,0,.016],pitch-.072,h*.74,.03,.018,.006)
+    if(!far(f))f.border('cast',shape(pitch-.027,h,.03).map(([u,v])=>[u+x,v]),.008,.034,.016,.004)
   }
 }
-export function shutter(f,n,{h=.15,rest=0}={}){
-  const w=n*LAMP,x=w+rest
+export function shutter(f,n,{h=.15,pitch=LAMP}={}){
+  const w=n*pitch,x=w
   f.pad('cast',[x,0,.062],w,h+.03,.028,.02,.006)
   if(far(f))return
-  for(let i=0;i<n;i++)f.pad('hazard',[x+(i-(n-1)/2)*LAMP,0,.077],LAMP*.7,h*.24,.006,.006,.001)
+  for(let i=0;i<n;i++)f.pad('hazard',[x+(i-(n-1)/2)*pitch,0,.077],pitch*.7,h*.24,.006,.006,.001)
   f.pad('steel',[x-w/2+.02,0,.09],.03,h*.7,.05,.008,.004)
 }
-export const rails=(f,n,{h=.15}={})=>{for(const k of [-1,1])f.pad('steel',[n*LAMP/2,k*(h/2+.045),.045],n*LAMP*2+.07,.045,.08,.012,.006)}
+export const rails=(f,n,{h=.15,pitch=LAMP}={})=>{for(const k of [-1,1])f.pad('steel',[n*pitch/2,k*(h/2+.045),.045],n*pitch*2+.07,.045,.08,.012,.006)}
