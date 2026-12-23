@@ -24,7 +24,7 @@ All have `piece`, `kind`, `material`, `at`, `count` (blocks), `size` in metres, 
 | --- | --- | --- |
 | `crack` | A block has lost half of its health | `dir`, out of the surface |
 | `crumble` | Blocks break out | `dir`, and `cause`: `shot`, `ram`, `trample` or `crash` |
-| `drop` | Blocks without a hold start to fall | `left`, seconds until they land |
+| `drop` | Blocks without a hold come down, one event for each group that hangs together | `left`, seconds until they land. For the first `hang` of them they still hang on their steel and sag. `fall`, how many metres they fall |
 | `topple` | A tower starts to lean | `to`, `height`, `left` |
 | `crash` | Blocks or a tower hit the floor | `tower`, `to`. After a tower, `blocks` are those that shattered |
 

@@ -4,6 +4,7 @@
 import * as T from 'three'
 import {scans, scansGLSL} from '../../render/scans.js'
 import {lit} from '../../render/lit.js'
+import {peep, peepGLSL} from '../../render/peep.js'
 
 export const SLOTS=64,CUBE=[16,16,8]             // pieces that can be drawn at once, and the most blocks of one, with a rim
 // Numbers and letters, blurred on purpose: the shader cuts them at half height, which keeps the edge sharp.
@@ -23,10 +24,10 @@ export function coverMaterial(marks){
   const uniforms={...scans,blocks:{value:blocks},signs:{value:signs()},marks,power:{value:1},beat:{value:0}}
   const m=new T.MeshStandardMaterial({roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,uniforms)
-    s.vertexShader='attribute vec3 home;attribute vec4 cell,kind;attribute vec2 mark;varying vec3 vHome,vSide,vCell;varying vec4 vKind;varying vec2 vMark;\n'+
-      s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHome=home;vSide=normal;vCell=cell.xyz;vKind=kind;vMark=mark;')
-    s.fragmentShader=scansGLSL+HEAD+s.fragmentShader.replace('#include <color_fragment>',PAINT)
+    Object.assign(s.uniforms,uniforms,peep)
+    s.vertexShader='attribute vec3 home;attribute vec4 cell,kind;attribute vec2 mark;varying vec3 vHome,vSide,vCell,vWorld;varying vec4 vKind;varying vec2 vMark;\n'+
+      s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHome=home;vSide=normal;vCell=cell.xyz;vKind=kind;vMark=mark;vWorld=(modelMatrix*vec4(position,1.)).xyz;')
+    s.fragmentShader=peepGLSL+scansGLSL+HEAD+s.fragmentShader.replace('#include <color_fragment>',PAINT)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(rough,.12,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=metal;')
       .replace('#include <normal_fragment_maps>','normal=normalize(normal+normalMatrix*bend);')
@@ -41,7 +42,7 @@ const HEAD=`
 uniform mediump sampler3D blocks;
 uniform sampler2D signs,marks;
 uniform float power,beat;
-varying vec3 vHome,vSide,vCell;varying vec4 vKind;varying vec2 vMark;
+varying vec3 vHome,vSide,vCell,vWorld;varying vec4 vKind;varying vec2 vMark;
 float digit(vec2 p,float n){
   if(abs(p.x)>.5||abs(p.y)>.5)return 0.;
   float w=max(fwidth(p.x),fwidth(p.y));
@@ -50,6 +51,7 @@ float digit(vec2 p,float n){
 float stripes(float x,float period){float w=fwidth(x)/period+.001,f=abs(fract(x/period)-.5)*2.;return smoothstep(.5-w,.5+w,f);}
 `
 const PAINT=`
+  peepAt(vWorld);
   vec3 N=normalize(vSide),W=abs(N),bend=vec3(0.),bump,shine=vec3(0.),hue=vec3(.3);
   float type=floor(vKind.x+.5),tint=floor(vKind.y+.5),tone=vKind.z/255.,deep=vKind.w/255.;
   float rough=.8,metal=0.,open=1.,hurt=1.-texture(blocks,vCell).r;

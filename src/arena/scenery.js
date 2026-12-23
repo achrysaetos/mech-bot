@@ -2,6 +2,7 @@
 // The floor is one surface with its slabs, paint and damage worked out in world space, so it stays sharp
 // next to the camera and calm at the far edge. All steelwork comes from cover.js.
 import * as T from 'three'
+import {KINDS} from '../combat/cover.js'
 import {cast, EDGE, HEAD, ROWS, SCREEN, SLOT, TILT} from './cover.js'
 
 import {TAU, HAZE, NEAR, FAR, tone, lcg, sketch, gritMap, pastMap, stencilMap, shared, marking, floorMaterial, steelMaterial} from './materials.js'
@@ -58,9 +59,9 @@ export function scenery(real,{software=false}={}){
   const disc=new T.CircleGeometry(95,128);disc.rotateX(-Math.PI/2)
   const floor=new T.Mesh(disc,floorMaterial({...u,ring:{get value(){return u.ring.value*S}}}));floor.receiveShadow=true;floor.renderOrder=1;root.add(floor)     // after everything that stands on it, so little of it is drawn twice
 
-  // Kinds without a drawing of their own yet borrow another one, stretched.
-  const LIKE={silo:['pylon',[1.35,25/15,2.1]],rampart:['bulwark',[20/11,9.4/6.4,5/4]],dome:['dome',[9/7,8.4/7,9/7]]}
-  for(const kind of new Set(real.solids.map(s=>s.kind)))put(cast(LIKE[kind]?.[0]??kind),steel,real.solids.filter(s=>s.kind===kind).map(s=>[[s.at[0],0,s.at[1]],s.yaw||0,LIKE[kind]?.[1]]),{shadow:true,into:top})
+  // Cover that breaks is drawn in cover/. Kinds without a drawing of their own yet borrow another one, stretched.
+  const LIKE={silo:['pylon',[1.35,25/15,2.1]],dome:['dome',[9/7,8.4/7,9/7]]}
+  for(const kind of new Set(real.solids.map(s=>s.kind)))if(!KINDS[kind])put(cast(LIKE[kind]?.[0]??kind),steel,real.solids.filter(s=>s.kind===kind).map(s=>[[s.at[0],0,s.at[1]],s.yaw||0,LIKE[kind]?.[1]]),{shadow:true,into:top})
   const slots=Array.from({length:36},(_,i)=>i),O=[0,0,0],turned=list=>list.map(i=>[O,i*SLOT])
   const seats=slots.filter(i=>!nearGate(i)),towers=slots.filter(i=>i%6===3)
   put(cast('wall'),steel,turned(seats));put(cast('stand'),steel,turned(seats));put(cast('hall'),steel,turned(slots))
@@ -71,14 +72,9 @@ export function scenery(real,{software=false}={}){
   const screen=board()
   const glow=new T.PointLight(0xffa055,1500,31,2);glow.position.set(0,9.4,0);root.add(glow)
 
-  // Stencilled numbers on the cover and letters on the gates.
+  // Stencilled letters on the gates.
   function markings(){
-    const list=[],count={}
-    for(const s of real.solids){
-      const n=count[s.kind]=(count[s.kind]??-1)+1
-      if(s.kind==='pylon')for(const f of [-1,1])list.push({s,f,cell:n,at:[0,3.98,2.475],size:2.5,crop:.23})
-      if(s.kind==='bulwark')for(const f of [-1,1])for(const x of [-3.4,3.4])list.push({s,f,cell:n+12,at:[x,2.36,1.9],size:1.5,crop:.23})
-    }
+    const list=[]
     GATES.forEach((slot,i)=>list.push({s:{at:[0,0],yaw:slot*SLOT},f:-1,cell:6+i,at:[0,7.4*S,-92.6*S],size:9*S,crop:0}))
     const plane=new T.PlaneGeometry(),mesh=new T.InstancedMesh(plane,new T.MeshStandardMaterial({color:0xb9bcb4,roughness:.7,metalness:.05,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),list.length)
     plane.setAttribute('cell',new T.InstancedBufferAttribute(new Float32Array(list.flatMap(d=>[d.cell,d.crop])),2))

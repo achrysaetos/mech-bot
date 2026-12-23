@@ -63,13 +63,15 @@ void main(){
 class Sheet{
   constructor(width,height,units){
     this.target=new T.WebGLRenderTarget(width,height,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,anisotropy:4})
-    this.span=new T.Vector2(...units);this.waiting=[];this.clean=true
+    this.span=new T.Vector2(...units);this.waiting=[];this.wiping=[];this.clean=true
   }
   // x and y in units of the sheet, size is half the width. rim keeps a mark inside its own tile.
   stamp(sort,x,y,size,{turn=Math.random()*6.283,power=1,long=1,soot=0,rim=null}={}){
     if(this.waiting.length<2000)this.waiting.push([x,y,size,turn,sort,power,long,soot,...(rim||[0,0,this.span.x,this.span.y]),Math.random()])
   }
-  clear(){this.waiting.length=0;this.clean=true}
+  // Empty one tile, for a new piece in the place of an old one.
+  wipe(tile){this.wiping.push(tile)}
+  clear(){this.waiting.length=this.wiping.length=0;this.clean=true}
 }
 export const floorSheet=new Sheet(2048,2048,[REACH,REACH]),coverSheet=new Sheet(2048,2048,[2048,2048])
 export const scars={scarMap:{get value(){return floorSheet.target.texture}}}
@@ -99,10 +101,15 @@ const desk=new T.Scene(),view=new T.Camera(),old=new T.Color();desk.add(pen)
 // Draw what has been stamped since the last picture. Call it before the picture is drawn.
 export function flushScars(renderer){
   for(const sheet of [floorSheet,coverSheet]){
-    if(!sheet.clean&&!sheet.waiting.length)continue
+    if(!sheet.clean&&!sheet.waiting.length&&!sheet.wiping.length)continue
     const was=renderer.getRenderTarget(),auto=renderer.autoClear,alpha=renderer.getClearAlpha(),shadow=renderer.shadowMap.needsUpdate;renderer.getClearColor(old)
     renderer.setRenderTarget(sheet.target);renderer.autoClear=false;renderer.shadowMap.needsUpdate=false
-    if(sheet.clean){renderer.setClearColor(0,0);renderer.clear(true,false,false);sheet.clean=false}
+    renderer.setClearColor(0,0)
+    if(sheet.clean){renderer.clear(true,false,false);sheet.clean=false}
+    for(const {x,y,w,h,k} of sheet.wiping.splice(0)){
+      sheet.target.scissor.set(x-1,y-1,w*k+2,h*k+2);sheet.target.scissorTest=true;renderer.setRenderTarget(sheet.target);renderer.clear(true,false,false)
+      sheet.target.scissorTest=false;renderer.setRenderTarget(sheet.target)
+    }
     const some=sheet.waiting.splice(0,MOST)
     some.forEach((row,i)=>data.array.set(row,i*13));quad.instanceCount=some.length;data.needsUpdate=true
     pen.material.uniforms.span.value.copy(sheet.span)

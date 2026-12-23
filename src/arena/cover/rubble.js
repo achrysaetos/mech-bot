@@ -102,6 +102,8 @@ export class Rubble{
     })
     this.heap=new Float32Array(WIDE*WIDE);this.live=0
   }
+  inside(){return -1}
+  get count(){return this.sorts.reduce((n,s)=>n+s.count,0)}
   clear(){for(const s of this.sorts){s.count=s.next=0;s.mesh.count=0}this.heap.fill(0);this.live=0}
   // How high the rubble lies at a point.
   high(x,z){const i=floor(x+WIDE/2),j=floor(z+WIDE/2);return i<0||j<0||i>=WIDE||j>=WIDE?0:this.heap[i+WIDE*j]}
@@ -121,8 +123,14 @@ export class Rubble{
         if(!awake[i])continue
         any=true;this.live++
         const a=i*3,b=i*4
+        const half=r[i]*flat
         v[a+1]-=G*dt;at[a]+=v[a]*dt;at[a+1]+=v[a+1]*dt;at[a+2]+=v[a+2]*dt
-        const half=r[i]*flat,low=max(s.floor[i],this.high(at[a],at[a+2]))+half
+        // What still stands stops it: it lands on top, or bounces off the side.
+        const top=this.inside(at[a],at[a+1]-half*.5,at[a+2])
+        if(top<0){if(at[a+1]-half<s.floor[i]-.3)s.floor[i]=0}
+        else if(at[a+1]-v[a+1]*dt-half*.5>=top-.5)s.floor[i]=top
+        else{at[a]-=v[a]*dt*1.5;at[a+2]-=v[a+2]*dt*1.5;v[a]*=-.35;v[a+2]*=-.35}
+        const low=max(s.floor[i],this.high(at[a],at[a+2]))+half
         if(at[a+1]<low&&v[a+1]<=0){
           const hit=-v[a+1]
           at[a+1]=low

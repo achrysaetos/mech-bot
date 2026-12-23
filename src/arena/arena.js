@@ -60,7 +60,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(!place){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
-      extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
+      extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
     }
     const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.

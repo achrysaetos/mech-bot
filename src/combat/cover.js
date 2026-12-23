@@ -22,6 +22,7 @@ const LEE=.35            // share of a blast that reaches a block behind another
 const RUIN=.12           // a piece with less than this left falls apart
 const FALL=20            // m/s²
 const TALL=1.5           // a part topples in one piece when it is this many times higher than its foot is deep
+const HANG=.3            // seconds that loose blocks still hang on their steel before they fall
 const STUMP=2.4          // metres. Lower remains are trampled
 const RAM={from:8,force:.25,wait:.5,high:.9}
 const TOWER={damage:80,parts:3,stun:1.4,shove:4},SLAB={damage:18,most:70,reach:1}
@@ -106,6 +107,26 @@ function loose(piece){
     }
   }
   return [...hp.keys()].filter(n=>hp[n]>0&&cost[n]>REACH)
+}
+// Blocks that touch each other come down as one.
+function groups(piece,cells){
+  const rest=new Set(cells),out=[]
+  for(const first of rest){
+    const group=[first];rest.delete(first)
+    for(const n of group){
+      const at=piece.cell(n)
+      for(const axis of [0,1,2])for(const by of [-1,1]){
+        const c=at.map((v,a)=>a===axis?v+by:v),m=piece.index(...c)
+        if(c[axis]>=0&&c[axis]<piece.grid[axis]&&rest.has(m)){rest.delete(m);group.push(m)}
+      }
+    }
+    out.push(group)
+  }
+  return out
+}
+// Metres that a group can fall until one of its blocks meets something that stands, or the floor.
+function room(piece,group){
+  return min(...group.map(n=>{const [i,j,k]=piece.cell(n);let b=j;while(b>0&&!piece.stands(i,b-1,k))b--;return (j-b)*piece.block[1]}))
 }
 // Where a tall piece gives way: the lowest row that does not reach under the middle of what it carries.
 // Returns {row,axis,sign,edge}: the way it falls and the line that it turns over.
@@ -199,8 +220,10 @@ export const cover=battle=>{
     const down=loose(piece)
     if(down.length){
       for(const n of down)piece.hp[n]=0
-      const low=min(...down.map(n=>piece.corner(n)[1])),left=sqrt(2*max(.2,low)/FALL)
-      drops.push({piece,cells:down,left,by:piece.by});tell('drop',piece,down,{left:tidy([left])[0]})
+      for(const cells of groups(piece,down)){
+        const fall=room(piece,cells),left=HANG+sqrt(2*max(.1,fall)/FALL)
+        drops.push({piece,cells,left,by:piece.by});tell('drop',piece,cells,{left:tidy([left])[0],hang:HANG,fall:tidy([fall])[0]})
+      }
     }
     const rest=[...piece.hp.keys()].filter(n=>piece.hp[n]>0)
     if(rest.length&&rest.length<piece.first*RUIN){

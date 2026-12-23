@@ -1,0 +1,63 @@
+import {writeFileSync, mkdirSync, rmSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {launch, pageURL} from './browser.mjs'
+
+// Films cover that breaks, in the real arena of the last `npm run page`. Pictures land in checks/play/.
+//   node tools/cover-play.mjs tower wall     these plays. `list` prints them all
+//   --frames=12     pictures in the strip      --size=960x540    --video    an mp4 as well, 30 pictures a second
+//   --at=1.2,2.5    big single pictures at these seconds instead, --size=1600x900
+// shots: [seconds, weapon, from, to]. The gunner is fighter 0 or 1, by whose weapon it is.
+const every=(from,to,gap,f)=>Array.from({length:Math.round((to-from)/gap)},(_,i)=>f(from+i*gap,i))
+const PLAYS={
+  // The big wall in the south: a rifle opens a hole, howitzers take the foot away and the top comes down.
+  wall:{seconds:6,eye:[-17,7,-44],look:[1,4,-66],fov:46,shots:[...every(.3,2.2,.24,(t,i)=>[t,'rail',[-8,9,-20],[-4+(i%3)*1.6,3+(i%2)*1.6,-63.5]]),...every(2.4,4.4,.33,(t,i)=>[t,'howitzer',[6,9,-20],[3+(i%3)*2.4,1.2,-63.5]])]},
+  tower:{seconds:7,eye:[-14,6,46],look:[10,7,68],fov:52,shots:every(.3,2.6,.3,(t,i)=>[t,'howitzer',[2,9,40],[11+(i%3)*2,1.4+(i%2)*1.2,66.5]])}
+}
+const args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v='1']=a.slice(2).split('=');return [k,v]}))
+const names=args.filter(a=>!a.startsWith('--')),big=flags.at?.split(',').map(Number)
+if(names[0]==='list'){console.log(Object.keys(PLAYS).join(' '));process.exit()}
+const [width,height]=(flags.size||(big?'1600x900':'960x540')).split('x').map(Number),browser=await launch()
+mkdirSync('checks/play',{recursive:true})
+async function film(name){
+  const play=PLAYS[name],page=await browser.newPage({viewport:{width,height}}),fps=30
+  page.on('pageerror',e=>console.error(e.stack));page.on('console',m=>m.type()==='error'&&console.error(m.text().slice(0,3000)))
+  await page.goto(pageURL('?verify#gallery'));await page.waitForSelector('body.ready',{state:'attached',timeout:180000})
+  await page.click('[data-arena]:visible');await page.waitForFunction(()=>window.arena?.match,null,{timeout:180000});await page.waitForSelector('body.ready',{state:'attached',timeout:180000})
+  await page.evaluate(async([play,mechs])=>{
+    arena.suspend(true)
+    await arena.start({entries:mechs.map(id=>({id,pilot:{skill:.1}})),seed:5});arena.suspend(true)
+    await scansReady()
+    const {battle}=arena.match,V=battle.fighters[0].drive.pos.constructor,shots=[...play.shots].sort((a,b)=>a[0]-b[0]),start=battle.time
+    arena.match.clock=99
+    battle.systems.push({before(){
+      while(shots.length&&battle.time-start>=shots[0][0]){
+        const [,weapon,from,to]=shots.shift(),f=battle.fighters.find(f=>Object.keys(f.mech.weapons).some(w=>w.includes(weapon))),spec=Object.values(f.mech.weapons).find(w=>w.id.includes(weapon))
+        const a=new V(...from),step=new V(...to).sub(a).multiplyScalar(4),hit=battle.trace(a,step,.1,f)
+        if(hit.t<=1)battle.land(f,spec,hit,a.clone().addScaledVector(step,hit.t),step.clone().normalize(),{shot:900+shots.length})
+      }
+    }})
+    window.snap=(k)=>{
+      const {camera}=arena.eye;camera.position.set(...play.eye);camera.fov=play.fov;camera.lookAt(...play.look);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      document.body.classList.add('clean')
+      for(let i=0;i<k;i++)arena.paint(1)
+      return document.querySelector('canvas').toDataURL('image/jpeg',.93)
+    }
+  },[play,(flags.mechs||'thunderhead,longreach').split(',')])
+  const run=(...a)=>execFileSync('ffmpeg',['-loglevel','error','-y',...a]),dir='checks/play/'+name,save=(file,data)=>writeFileSync(file,Buffer.from(data.split(',')[1],'base64'))
+  if(big){
+    let t=0
+    for(const at of big){
+      const steps=Math.round((at-t)*fps);t=at
+      await page.evaluate(n=>{for(let i=0;i<n;i++)arena.advance(1/30)},steps)
+      save(`${dir}-${at}.jpg`,await page.evaluate(()=>snap(24)));console.log(`${dir}-${at}.jpg`)
+    }
+  }else{
+    const count=flags.video?play.seconds*fps:+(flags.frames||12),gap=play.seconds*fps/count
+    rmSync(dir,{recursive:true,force:true});mkdirSync(dir,{recursive:true})
+    for(let i=0;i<count;i++)save(`${dir}/${String(i).padStart(4,'0')}.jpg`,await page.evaluate(([n,k])=>{for(let i=0;i<n;i++)arena.advance(1/30);return snap(k)},[Math.round(gap),flags.video?1:8]))
+    run('-i',`${dir}/%04d.jpg`,'-vf',`select='not(mod(n\\,${Math.max(1,Math.floor(count/12))}))',scale=640:-1,tile=3x4`,'-frames:v','1','-q:v','3',dir+'.jpg');console.log(dir+'.jpg')
+    if(flags.video){run('-framerate',''+fps,'-i',`${dir}/%04d.jpg`,'-c:v','libx264','-pix_fmt','yuv420p','-crf','19','-preset','fast','-movflags','+faststart',dir+'.mp4');console.log(dir+'.mp4')}
+  }
+  await page.close()
+}
+try{await Promise.all((names.length?names:Object.keys(PLAYS)).map(film))}finally{await browser.close()}
