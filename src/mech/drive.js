@@ -29,10 +29,12 @@ export const SKID=9
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
 //   stand           the stance it takes and how it rocks under its own guns, see brace.js
 //   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
+//   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
+//   point           {mount: world position} where an aimed arm points instead of at the target
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   constructor(mech){
-    this.mech=mech;this.limit=LIMIT
+    this.mech=mech;this.limit=LIMIT;this.hold={};this.point={}
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
@@ -127,7 +129,7 @@ export class Drive{
     // Feet leave the ground in the air, on thrusters and when shoved. They land again once the
     // stride has faded and the speed is one the gait can follow.
     const skate=c.hover>0?this.boost>.135||pace>c.gait?.glide*c.walk:pace>1.1*c.boost
-    const free=this.walker&&!stand.bite&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
+    const free=this.walker&&!stand.locked&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
     this.move=damp(this.move,free?0:clamp(rate/c.full,0,1),9,dt)
     this.walker?.step(dt,free)
     if(this.landed.length)this.tread=1
@@ -137,13 +139,13 @@ export class Drive{
   servo(target,dt){
     this.aiming=damp(this.aiming,target?1:0,8,dt)
     for(const a of this.aimed){
-      const {aim,parent}=a.joint
+      const {aim,parent}=a.joint,mount=this.hold[aim.mount]??aim.mount,spot=this.point[aim.mount]??target
       const reach=aim.rate*dt
       let yaw=-a.yaw,pitch=-a.pitch
-      if(target){
-        const {at,dir}=this.muzzle(aim.mount)
+      if(spot){
+        const {at,dir}=this.muzzle(mount)
         quat(0,this.yaw,0,inverse).multiply(parent?this.joints[parent].q:spare.identity()).invert()
-        const {arc}=this.mech.mounts[aim.mount],pivot=this.locate(a.joint.name,a.joint.at),want=vector(...target).sub(pivot)
+        const {arc}=this.mech.mounts[mount],pivot=this.locate(a.joint.name,a.joint.at),want=vector(...spot).sub(pivot)
         // Nearer than the muzzle there is no line to follow. The barrel then only faces that way.
         if(want.length()>at.distanceTo(pivot)+1)want.add(pivot).sub(at)
         if(arc)loft(want,arc)
