@@ -88,7 +88,7 @@ export function defineMech(spec){
     if(j.aim)known(spec.mounts||{},j.aim.mount,'joint '+name)
     if(j.follow||j.look)need(!j.turn&&!j.aim&&!j.spin,'joint '+name+' follows another joint, so it cannot turn, aim or spin by itself')
     if(j.spin)point(j.spin.axis,'joint '+name+' spin')
-    joints[name]={name,at:j.at,parent:j.parent||null,follow:j.follow||null,look:j.look||null,
+    joints[name]={name,at:j.at,parent:j.parent||null,chain:j.chain||null,follow:j.follow||null,look:j.look||null,
       aim:j.aim?{yaw:[0,0],pitch:[0,0],rate:3,...j.aim}:null,
       spin:j.spin?{axis:new Vector3(...j.spin.axis).normalize().toArray(),by:levels(j.spin.by,'joint '+name+' spin')}:null,
       turn:gains(j.turn,'joint '+name+' turn'),move:gains(j.move,'joint '+name+' move')}
@@ -138,7 +138,7 @@ export function defineMech(spec){
       need(!owner[p],'part '+p+' is in zones '+owner[p]+' and '+name)
       owner[p]=name
     }
-    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
+    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
   }
   const hit=(spec.hit||[]).map((v,i)=>{
     const what='hit volume '+i,part=known(parts,v.part,what)
@@ -215,5 +215,5 @@ export function defineMech(spec){
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
     mounts,weapons,jets,zones,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
-    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{}})
+    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{},chains:spec.chains||[]})
 }

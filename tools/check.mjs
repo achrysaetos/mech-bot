@@ -4,6 +4,8 @@ import {Vector3, Quaternion, Box3, Ray, Triangle} from 'three'
 import {compile, compact} from '../src/mech/build.js'
 import {Battle} from '../src/combat/battle.js'
 import {cast} from '../src/combat/shapes.js'
+import {carrying, crane} from '../src/arsenal/index.js'
+import {Drive} from '../src/mech/drive.js'
 import {drill, hulls} from './gait.mjs'
 import {loadMech, pick} from './mechs.mjs'
 
@@ -32,7 +34,8 @@ say(far.stats.triangles<=CROWD,'crowd version within '+CROWD,far.stats.triangles
 const results=drill(mech,hulls(root)),low={},gaps={}
 for(const o of Object.values(results)){
   for(const [k,y] of Object.entries(o.low))low[k]=Math.max(low[k]??-Infinity,-y)
-  for(const [k,d] of Object.entries(o.gaps))gaps[k]=Math.max(gaps[k]||0,d)
+  // The links of a belt run along their path. They keep no fixed distance to anything.
+  for(const [k,d] of Object.entries(o.gaps))if(!mech.joints[k]?.chain)gaps[k]=Math.max(gaps[k]||0,d)
 }
 const most=key=>Math.max(...Object.values(results).map(o=>o[key]))
 const [deepest,sink]=worst(low),[loose,gap]=worst(gaps)
@@ -99,10 +102,17 @@ for(const mount of new Set(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m
   let near=Infinity,block=''
   ray.set(at.clone().addScaledVector(dir,.1),dir)
   for(const part of root.children)for(const t of triangles(part)){
-    if(part.name===mount.part)near=Math.min(near,t.closestPointToPoint(at,spot).distanceTo(at))
+    // The barrels of a gun that comes off are a part of their own, such as rotaryR:barrels.
+    if(part.name===mount.part||part.name.startsWith(mount.part+':'))near=Math.min(near,t.closestPointToPoint(at,spot).distanceTo(at))
     if(!block&&ray.intersectTriangle(t.a,t.b,t.c,false,away)&&away.distanceTo(at)<4)block=part.name+' '+m(away.distanceTo(at))+' ahead'
   }
   say(near<.4&&!block,'mount '+mount.name+' is on '+mount.part+' with a clear line',block||m(near)+' away')
+}
+
+// The right arm can hold any gun of the crane in place of its own.
+if(mech.refit){
+  const failed=Object.keys(crane).flatMap(gun=>{try{new Drive(carrying(mech,gun)).step({});return []}catch(e){return gun+': '+e.message}})
+  say(!failed.length,'the right arm takes every crane gun',failed.join('. '))
 }
 
 // Every weapon, one at a time, against a Kestrel that stands still.
