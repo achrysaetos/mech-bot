@@ -57,6 +57,21 @@ assert.ok(alarms.includes('fight')&&!alarms.includes('break'),'the core alarm be
 assert.ok(third.played.some(v=>v.phase==='break'),'this duel never gets to a break')
 assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it counts down after the bell')
 
+// The stages that the scenes tell, see build/scenes.md. The stands are quiet from the knee to the last blow.
+{
+  const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
+  const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),quiet=[]
+  score.reset(match)
+  const stages={entrance:['dark','arrive','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
+  for(const scene in stages)for(const stage of stages[scene]){
+    const before=mixer.played.length
+    score.event({type:'scene',scene,stage,who:0,at:[0,0,0],time:0});score.update(1/60,match,1/60)
+    if(score.held)quiet.push(stage)
+    if(!/end|fatal|aim|fire|grip|start/.test(stage))assert.ok(mixer.played.length>before,scene+' '+stage+' is silent')
+  }
+  assert.deepEqual(quiet,['kneel','aim','fire'])
+}
+
 // Every strike over the sea is one thunder, at any frame rate and in slow motion.
 for(const [fps,pace] of [[30,1],[60,1],[120,1],[60,.25]]){
   const place=calm(),mixer=desk(new Map(Object.entries(recipes(order([]))))),score=new Score(mixer,eye,place),air=sky({root:new T.Group(),far:new T.Group(),software:true})

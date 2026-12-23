@@ -187,21 +187,22 @@ export const MOMENTS={
   scene({scene,stage,who,at},{when}){
     const a=this.actors[who],where=at||a&&this.chest(a.f),say=(name,o)=>this.say(name,where,{when,...o}),all=(name,o)=>this.mixer.play(name,{when,...o})
     const id=a?.id
-    // From the last blow until anything else comes, also when the person skips the scene.
-    this.held=scene==='finish'&&stage==='kneel'
+    // The stands hold their breath until the last blow, or until the person skips the scene and `victory` starts.
+    this.held=scene==='finish'&&['kneel','aim','fire'].includes(stage)
     ;({
       'entrance dark':()=>all('place.hush'),
       'entrance arrive':()=>{say(id==='kestrel'||id==='stiletto'?id+'.ignite':'place.gate');this.crowd('cheer',.3,true)},
       'entrance land':()=>{say(id+'.land',{gain:4});say('hit.rubble',{gain:-2});this.mixer.duck(6,.8);this.crowd('roar',.35,true)},
       'entrance ready':()=>{say(id+'.wake');say(id+'.creak',{gain:4})},
       'break down':()=>say(id+'.dead'),
+      'break dock':()=>say('aid.claws',{gain:-3,rate:.85}),
       'break up':()=>say(id+'.wake'),
       // It is dying: the motors run down and the stands go quiet.
       'finish kneel':()=>{say(id+'.land',{gain:-1});say(id+'.dead',{when:when+.3,gain:4});say('hit.sear',{when:when+.6,gain:-4});this.thrill=0;all('place.hush',{when:when+.2})},
       'finish blow':()=>{say('hit.reactor',{gain:3});this.mixer.duck(12,1.6);this.mixer.daze(.9,2.2);this.crowd('roar',1.1,true)},
-      'trophy drop':()=>say('aid.toss'),
-      'trophy grip':()=>say('aid.drop'),
-      'trophy lock':()=>{say('aid.claws',{gain:4});say('aid.prime',{when:when+.2,gain:2});this.crowd('roar',.5,true)},
+      // The gun bores into the floor. The arm that takes it sounds by itself, see `swap`.
+      'trophy drop':()=>{say('hit.clang',{gain:3,rate:.8});say('hit.rubble',{when:when+.03})},
+      'trophy lock':()=>this.crowd('roar',.5,true),
       'trophy raise':()=>{say(id+'.creak',{gain:6});all('place.go',{when:when+.4})}
     })[scene+' '+stage]?.()
   }
