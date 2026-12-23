@@ -20,9 +20,9 @@ const NOZZLES={
   leapjets:SIDES.map(s=>({part:s>0?'bellA':'bellB',at:[s*TRUNNION[0],TRUNNION[1]-1.3,TRUNNION[2]],dir:[0,-1,0],r:.5,long:8.5,push:cue=>cue('burn')})),
   sidejets:SIDES.flatMap(s=>SIDES.map(v=>({part:'block',at:[s*(MOUTH.out-.15),CORE[1]+v*MOUTH.apart,CORE[2]],dir:[s,0,0],r:.21,long:7,wide:2.4,push:cue=>cue(s>0?'leftBurn':'rightBurn')}))),
   // One stack after the other, faster than anything should run.
-  overdrive:STACK.map(([x,y,z],i)=>({part:'body',at:[x,y-.05,z],dir:[0,1,0],r:.12,long:2.1,push:(cue,t)=>cue('wild')*(.3+.6*max(0,sin(t*41+i*PI))**3)}))
+  overdrive:STACK.map(([x,y,z],i)=>({part:'body',at:[x,y-.05,z],dir:[0,1,0],r:.15,long:3.6,push:(cue,t)=>cue('wild')*(.42+.5*max(0,sin(t*41+i*PI))**3)}))
 }
-const LIGHT={leapjets:{tone:FIRE,power:26,reach:17,out:1.6,bright:2.2},sidejets:{tone:FIRE,power:20,reach:13,out:1.2,bright:2},overdrive:{tone:CORE_LIGHT,power:7,reach:9,out:0,bright:1.3}}
+const LIGHT={leapjets:{tone:FIRE,power:26,reach:17,out:1.6,bright:2.2},sidejets:{tone:FIRE,power:20,reach:13,out:1.2,bright:2},overdrive:{tone:CORE_LIGHT,power:15,reach:11,out:0,bright:2}}
 const SKID=5           // m/s sideways from which the soles scrape
 
 export const jets=({root,fx,eye,software})=>{
