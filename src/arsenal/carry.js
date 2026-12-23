@@ -58,8 +58,13 @@ export function equip(spec){
     out.weapons[g.id]={...g.weapon,name:g.name,slot,family:g.family,impulse:g.kick,mass:g.mass??4,mount:mounts}
     out.zones[g.id]={hp:g.hp,sheds:true}
   }
-  // The arm points with the mount of the gun that it holds. Battle and drive swap it by name.
-  const [mount]=mountsOf(home),recoil=Object.fromEntries(all.map(g=>['recoil.'+g.id,-armOf(g)]))
+  // The arm points with the mount of the gun that it holds. Battle and drive swap it by name. A weapon of the
+  // mech itself that fires through that gun names the mount `gun`.
+  const [mount]=mountsOf(home)
+  for(const [id,w] of Object.entries(out.weapons))if(w.mount==='gun')out.weapons[id]={...w,mount}
+  // Heat of parts of a gun that it does not hold.
+  if(rest.heats)out.heats=Object.fromEntries(Object.entries(rest.heats).filter(([part])=>out.parts[part]||!part.includes(':')))
+  const recoil=Object.fromEntries(all.map(g=>['recoil.'+g.id,-armOf(g)]))
   out.arms.R=[].concat(rest.arms?.R||[],()=>({shoulder:{aim:{mount,pitch:[-1.7,.5],yaw:[-.25,.4],rate:3.4,...home.aim},turn:{x:recoil}}}))
   const mountOf=Object.fromEntries(all.map(g=>[g.id,mountsOf(g)[0]]))
   return {...out,hand:{home:home.id,guns:Object.fromEntries(all.map(g=>[g.id,g])),mounts:mountOf,zone:'armR',joint,at:[...at],turn:[...turn]}}

@@ -49,5 +49,13 @@ Two layers hold four masks instead:
 | B | grime in blotches, mean .5 | dried drops and specks, mostly 0 |
 | A | streaks that run down, mean .5. v is up | streaks that run down, mean .5 |
 
+## Marks
+`MARKS` holds the 123 marks that are painted on the mechs: warnings, stencils, data plates, numbers, emblems and what crews write. Every channel is a sheet of its own. A value is the distance to the edge of the paint, .5 on the edge and more inside, over 11 pixels, so letters stay sharp up close. [marks-sheet.js](../marks-sheet.js) says where each mark is: channel, then x, y, width and height in pixels from the top left of 1024.
+
+- **On a mech:** [mech/marks.js](../../mech/marks.js) presses them into the armour by itself and writes the vertex attribute `mark`. The worn paint in [mech/worn.js](../../mech/worn.js) draws them, under its chips and dust.
+- **On anything else:** read `scan(MARKS,uv)`, take the channel and draw paint where it is over .5.
+
 ## Change or add one
 `python3 tools/scans/pack.py steel` packs a layer again. `node tools/scans/look.mjs STEEL` draws it on a ball, a box, a pipe and the floor into `checks/`. A new layer needs a recipe in `pack.py` and its name in `LAYERS` in `scans.js`. `pack.py` writes `sheets.js`.
+
+Marks are drawn by `tools/scans/marks.js`. `node tools/scans/marks.mjs <folder with the fonts>` draws the sheet and writes `marks-sheet.js`, then `python3 tools/scans/pack.py marks` packs it.

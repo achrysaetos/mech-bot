@@ -142,7 +142,7 @@ const tests={
   },
   'the siege tube burns who stands behind it'(){
     const siege=kestrel.refit([],{instead:crane.siege})
-    const {of}=fight(siege,thunderhead,{racks:[],input:{primary:true,aim:[0,6,-60]},yaw:Math.PI,far:14,seconds:1.5})
+    const {of}=fight(siege,thunderhead,{racks:[],input:{primary:true,aim:[0,6,-60]},yaw:Math.PI,far:18,seconds:1.5})
     assert.equal(of('backblast').length,1);assert.ok(of('hit').some(e=>e.who===1&&e.weapon==='siege'))
   },
   'a gun that lies about can be taken without a rack, at its own place'(){

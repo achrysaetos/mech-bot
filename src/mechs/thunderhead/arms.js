@@ -1,7 +1,7 @@
 // Shoulders, forearms and hands.
 import {O, PI, shape} from '../../mech/forge.js'
 import {Shell, slab, fit, edges} from '../../mech/plating.js'
-import {pins, hatch, eye, spaced, seam, grab, rungs, lamp} from './kit.js'
+import {pins, hatch, eye, spaced, seam, grab, rungs, lamp, patch} from './kit.js'
 
 // Where a support box stands on the shoulder, in the frame of the pauldron: the middle of its underside.
 export const DECK={at:[.16,.93,.06],tilt:.1}
@@ -14,7 +14,9 @@ export function pauldron(f,s){
   h.band(f,'ivory',.52,.63,.014,.005)
   for(const k of [e.up,e.upout,e.out])h.rivets(f,k,-.74,[.14,.86],.028).rivets(f,k,.9,[.14,.86],.028)
   h.on(f,e.up,1.1,.5).warning(O,1.5,'ivory')
-  for(const [k,x] of [[e.upout,.3],[e.out,.36]])for(const z of [-1.0,1.2])seam(h.on(f,k,z,.5),[-.01,-x],[.01,x])
+  for(const [k,x] of [[e.upout,.3],[e.out,.36]])seam(h.on(f,k,-1.0,.5),[-.01,-x],[.01,x])
+  patch(h.on(f,e.upout,1.3,.5),-.2,-.16,.2,.17,'shade');patch(h.on(f,e.out,1.3,.5),-.22,-.02,.2,.26)
+  patch(h.on(f,e.upout,.1,.5),-.46,-.21,.02,.2);patch(h.on(f,e.upin,-.1,.5),-.3,-.13,.42,.13,'shade');patch(h.on(f,e.upin,-1.05,.5),-.16,-.13,.2,.12)
   eye(h.on(f,e.up,-1.12,.25),1.1);eye(h.on(f,e.up,-1.12,.78),1.1)
   // The deck for a support box: a level ring of steel with four locks, a guide rail on each side and a data plug.
   const d=f.at([DECK.at[0],DECK.at[1],DECK.at[2]],[-PI/2,DECK.tilt,0])
@@ -27,7 +29,7 @@ export function pauldron(f,s){
     slab(g,'light',[[-1.12,-.5],[-1.2,.36],[-.98,.56],[1.0,.56],[1.24,.3],[1.12,-.36],[.86,-.62],[-.94,-.62]],{t:.12,c:.05,under:null})
     const t=s<0?g.flip(-1):g
     t.code(.1*s,-.02,0,.56,'ivory','60');t.slash(-.82*s-.12,-.02,0,.07,.36,'ivory',2)
-    seam(g,[-.62,-.6],[-.62,.1],[-.72,.2],[-.72,.54]);seam(g,[.64,-.6],[.64,.54]);seam(g,[-.62,-.35],[.64,-.35]);rungs(g.at([-.92,0,0]),3,-.36,{w:.3,out:.1})
+    seam(g,[-.62,-.6],[-.62,.1],[-.72,.2],[-.72,.54]);seam(g,[.64,-.6],[.64,.54]);seam(g,[-.62,-.35],[.64,-.35]);rungs(g.at([-.92,0,0]),3,-.36,{w:.3,out:.1});patch(g,.71,-.28,1.02,.2,'shade')
   },[[-.94,.36],[.98,.3],[-.88,-.42],[.8,-.42]])
   // Riders hold on to a bar along the outer edge of the roof.
   const r=h.on(f,e.upout,-.0,.32);grab(r,[-1.05,0,.16],[-.2,0,.16],{feet:3});grab(r,[.2,0,.16],[.86,0,.16],{feet:2})
@@ -55,7 +57,7 @@ export function forearm(f,s,length){
   const v=h.on(f,e.up,m,.5);hatch(v,.5,.74,{rows:0,c:.09});v.grille([0,.06,.034],.34,.42,5,'mid',.05)
   for(const k of [e.upout,e.upin]){const q=h.on(f,k,m-.02,.5);q.pad('armor',O,.2,.86,.05,.04,.01);pins(q,[[0,.3],[0,-.3]],.03,.026);h.rivets(f,k,-.42,[.5],.03)}
   const i=h.on(f,e.in,m,.5);i.grille(O,.66,.66,5,'mid',.07);h.rivets(f,e.in,-L+.4,[.15,.85],.026)
-  h.on(f,e.down,m,.5).grille(O,.62,.78,6,'frame',.07)
+  h.on(f,e.down,m,.5).grille(O,.62,.78,6,'frame',.07);patch(h.on(f,e.out,m,.5),-.3,-.3,.32,.32,'shade')
   guard(f)
   f.disk('dark',[0,-L-.08,0],'y',.4,.3,.02,32);f.disk('bronze',[0,-L-.02,0],'y',.425,.06,.012,32)
 }

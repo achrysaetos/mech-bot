@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {Match, RULES} from '../src/arena/match.js'
 import {BREAK} from '../src/arena/crew.js'
+import {chief} from '../src/arena/chief.js'
 import {grounds} from '../src/arena/grounds.js'
 import {loadMech} from './mechs.mjs'
 
@@ -121,8 +122,36 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.ok(m.tally[1].unarmed>4)
   until(m,'fight')
   assert.equal(m.tally[1].unarmed,0);assert.ok(!b.weapons.pike.disabled,'an empty mech gets a gun back first')
-  hurt(m,1,'armR',1e4);hurt(m,1,'core',1e5)
+  hurt(m,1,'armR',1e4);m.step();hurt(m,1,'core',1e5)
   until(m,'over');assert.equal(m.prize,null)
+}
+{
+  // Guns from the crane stay in the hand through a break, but no crew welds one, and the racks go away.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,{battle}=m,rack=battle.rack({at:[-6,2],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(0,0,0);a.drive.yaw=0;b.drive.pos.set(0,0,80)
+  m.pilots[0]={step:()=>({swap:true}),kit:[1]}
+  for(let i=0;i<120*4;i++)m.step()
+  m.pilots[0]=null
+  assert.equal(a.hand.gun.id,'cutter');assert.equal(rack.gun.id,'pike')
+  hurt(m,0,'cutter',a.zones.cutter.max*.8)
+  until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch'),[])
+  until(m,'fight');assert.equal(a.hand.gun.id,'cutter');assert.deepEqual(battle.racks,[])
+  hurt(m,0,'cutter',1e4);m.step();assert.equal(a.hand.gun,null)
+  until(m,'break');m.step();m.step()
+  assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),['patch:pike'])
+  assert.ok(m.choose(0,'patch:pike')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:pike')));until(m,'fight')
+  assert.equal(a.hand.gun.id,'pike');assert.ok(!a.weapons.pike.disabled);assert.equal(a.zones.pike.hp,a.zones.pike.max*BREAK.share)
+}
+{
+  // The crew keeps the gun that a mech has swapped for another one, so the winner can still take it.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,{battle}=m
+  battle.racks.push(battle.rack({at:[-6,2],gun:'cutter'}));a.drive.pos.set(0,0,0);a.drive.yaw=0;b.drive.pos.set(0,0,80)
+  b.weapons.pike.disabled=true;b.hand.gun=null
+  m.pilots[0]={step:()=>({swap:true}),kit:[1]}
+  for(let i=0;i<120*4;i++)m.step()
+  m.pilots[0]=null
+  until(m,'break');until(m,'fight');hurt(m,0,'core',1e5);until(m,'over')
+  assert.equal(m.prize?.weapon,'pike')
 }
 {
   // Support systems keep what they had left. Full ones need no crew, and the one left behind can be fitted.
@@ -158,6 +187,21 @@ const crewOf=(match,who)=>match.crew.corners[who]
   const idle={mech:kestrel,pilot:'player'}
   assert.deepEqual(calls([idle,idle],200),['1cutter','1cutter','2cutter','2cutter','3siege'])
   assert.deepEqual(calls([idle,idle,idle],90),['1cutter','1cutter','1cutter','1cutter','1siege'])
+}
+{
+  // The chief says what cost the pilot most, only once, and notices when that gets better.
+  const m=until(hands(),'fight'),{ledger}=m,[a]=m.battle.fighters
+  const round=(...hits)=>{ledger.open();Object.assign(ledger.now,{time:60,still:[20,20]});for(const [damage,extra] of hits)ledger.now.hits.push({who:0,by:1,weapon:'guns',zone:'core',side:'front',damage,still:false,why:null,...extra})}
+  const said=[],hear=()=>{const fact=chief(ledger,0,said);said.push(fact);return fact.text}
+  round([100,{why:'vent'}],[100]);assert.equal(hear(),'You took half of your damage while you were venting. Vent behind cover.')
+  round([10,{why:'vent'}],[190,{weapon:'rack'}]);assert.match(hear(),/^You took nearly all of your damage from their cassette rack\./)
+  round([100,{side:'rear'}],[50,{weapon:'pike'}],[50]);assert.match(hear(),/^You took half of your damage in the back/)
+  said.length=0;said.push({kind:'vent',part:.5});round([4,{why:'vent'}],[70,{weapon:'pike'}],[70],[70,{weapon:'rack'}])
+  assert.equal(hear(),'Better. You took only 2% of your damage while you were venting this time.')
+  // Standing still is no news when it cost no more than its share of the time.
+  said.length=0;round([100,{still:true,weapon:'pike'}],[100],[100,{weapon:'rack'}]);assert.equal(hear(),'You dealt 0 and took 300.')
+  round();assert.equal(hear(),'Nobody landed a shot. Get closer.')
+  assert.ok(a.alive)
 }
 {
   const trail=m=>JSON.stringify([m.battle.snapshot(),m.tally,m.standings])

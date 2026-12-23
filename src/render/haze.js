@@ -1,0 +1,83 @@
+// The air of the place. Light from the key and the floodlights shows in it, and so do the shadows.
+import {CustomBlending, HalfFloatType, Matrix3, NearestFilter, OneFactor, RGBAFormat, SrcAlphaFactor, WebGLRenderTarget, ZeroFactor} from 'three'
+import {Pass} from './screen.js'
+import {world, worldGLSL, FLOODS, POOL} from './world.js'
+
+const MARCH=`
+uniform mat3 eyeTurn;uniform int steps;uniform float shafts;
+out vec4 o;
+float thick(float y){return hazeShape.x*exp(-max(y,0.)/hazeShape.y)+hazeShape.z;}
+void main(){
+  vec3 ray=vec3((st*2.-1.)*lens,-1.);
+  float slant=length(ray),far=solidDepth(st)*slant,end=min(far,340.),past=0.,left=1.;
+  ray=eyeTurn*(ray/slant);
+  vec3 sum=vec3(0.),d;
+  float jump=dither(gl_FragCoord.xy+turnBy),face=forward(dot(ray,keyDir))*.6;
+  for(int i=0;i<steps;i++){
+    float next=end*pow((float(i)+1.)/float(steps),1.5),s=mix(past,next,jump);
+    vec3 p=eyeAt+ray*s;
+    float soak=thick(p.y)*(next-past),keep=exp(-soak);
+    vec3 l=hazeColor;
+    if(shafts>0.){
+      l+=hazeSun*face*keyOnce(p)*keyReach(p);
+      for(int k=0;k<${FLOODS};k++){
+        if(k>=floodCount)break;
+        if(floodAt[k].w<.5)continue;
+        vec3 f=floodLight(k,p,d);
+        l+=f*(.022+.4*pow(max(dot(ray,d),0.),8.));
+      }
+    }else l+=hazeSun*face*.75;
+    sum+=left*(1.-keep)*l;left*=keep;past=next;
+  }
+  // Lamps and flashes: the light they leave along the whole ray, which needs no steps.
+  for(int k=0;k<${POOL};k++){
+    if(k>=poolCount)break;
+    vec4 a=poolAt[k];vec3 to=a.xyz-eyeAt;
+    float b=dot(to,ray),h=max(sqrt(max(dot(to,to)-b*b,0.)),.6);
+    float edge=clamp(1.-h/a.w,0.,1.);
+    if(edge<=0.)continue;
+    sum+=poolColor[k]*edge*edge*(atan((end-b)/h)-atan(-b/h))/h*(thick(a.y)+.0008)*.11*exp(-thick(a.y)*max(b,0.));
+  }
+  // The sky brings the haze of its own distance along.
+  if(far>end&&far<3900.*slant){
+    float b=ray.y/hazeShape.y,more=hazeShape.z*(far-end);
+    vec3 p=eyeAt+ray*end;
+    more+=hazeShape.x*exp(-max(p.y,0.)/hazeShape.y)*(b<1e-4?far-end:(1.-exp(-b*(far-end)))/b);
+    float keep=exp(-more);
+    sum+=left*(1.-keep)*(hazeColor+hazeSun*face);left*=keep;
+  }
+  o=vec4(sum,left);
+}`
+const LAY=`
+uniform sampler2D mist;uniform vec2 size;
+out vec4 o;
+void main(){
+  float z=solidDepth(st);
+  vec2 q=st*size-.5,f=fract(q);ivec2 i=ivec2(floor(q)),most=ivec2(size)-1;
+  vec4 sum=vec4(0.);float all=0.;
+  for(int k=0;k<4;k++){
+    ivec2 c=ivec2(k&1,k>>1),t=clamp(i+c,ivec2(0),most);
+    float w=(c.x==0?1.-f.x:f.x)*(c.y==0?1.-f.y:f.y);
+    float d=solidDepth((vec2(t)+.5)/size);
+    w=w/(.02+abs(d-z)/z)+1e-5;
+    sum+=texelFetch(mist,t,0)*w;all+=w;
+  }
+  o=sum/all;
+}`
+export class Haze{
+  constructor(){
+    const u=this.uniforms={...world,eyeTurn:{value:new Matrix3()},steps:{value:12},shafts:{value:1},mist:{value:null},size:{value:[1,1]}}
+    this.march=new Pass('shafts',u,worldGLSL+MARCH)
+    // The alpha channel starts again at zero. From here on it counts how much air covers a pixel.
+    this.lay=new Pass('haze',u,worldGLSL+LAY,{transparent:true,blending:CustomBlending,blendSrc:OneFactor,blendDst:SrcAlphaFactor,blendSrcAlpha:ZeroFactor,blendDstAlpha:ZeroFactor})
+  }
+  run(r,w,h,target,eyeTurn,shafts){
+    if(this.a?.width!==w||this.a.height!==h){
+      this.free();this.a=new WebGLRenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,depthBuffer:false,magFilter:NearestFilter,minFilter:NearestFilter})
+    }
+    const {uniforms:u,a}=this
+    u.eyeTurn.value.copy(eyeTurn);u.shafts.value=shafts?1:0;u.steps.value=shafts?14:4;u.mist.value=a.texture;u.size.value=[w,h]
+    this.march.run(r,a);this.lay.run(r,target)
+  }
+  free(){this.a?.dispose();this.a=null}
+}

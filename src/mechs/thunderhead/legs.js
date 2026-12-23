@@ -1,7 +1,7 @@
 // Thighs, knees, greaves and boots.
 import {O, PI, shape} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
-import {box, pins, spaced, rungs, seam} from './kit.js'
+import {box, pins, spaced, rungs, seam, patch} from './kit.js'
 import {heel} from './trail.js'
 
 export function thigh(f,s,length){
@@ -10,6 +10,7 @@ export function thigh(f,s,length){
   const q=h.on(f,e.up,1.18,.5);q.panel('armor',shape(.92,.56,.13),-.05,.034,.022,.026,.009);q.grille([-.16,0,.034],.42,.36,4,'mid',.05);q.slash(.2,0,.034,.055,.24,'ivory',2);pins(q,[[-.38,.18],[.38,.18],[-.38,-.18],[.38,-.18]],.034,.022)
   h.on(f,e.down,1.2,.5).grille(O,.7,.62,5,'frame',.07)
   for(const k of [e.up,e.out])seam(h.on(f,k,1.2,k===e.up?.9:.5),[0,-.46],[0,.4]);seam(h.on(f,e.out,1.12,.5),[-.55,0],[.55,0])
+  const w=h.on(f,e.out,1.12,.5);patch(w,.05,.05,.5,.36);patch(w,-.5,-.34,-.05,-.05,'shade')
   for(const k of [e.upout,e.upin])h.rivets(f,k,1.0,[.5],.03).rivets(f,k,cut-.1,[.5],.03)
   h.on(f,e.in,1.2,.5).grille(O,.6,.5,4,'mid',.06)
 }
@@ -32,7 +33,9 @@ export function shin(f,s,length){
   // Side skirt that stands off the calf.
   const o=h.on(f,e.out,.86,.5,.2),t=s<0?o.flip(-1):o
   spaced(o,p=>{slab(p,'light',[[-.62,-.46],[-.7,.24],[-.46,.52],[.42,.52],[.68,.28],[.6,-.34],[.44,-.5],[-.5,-.5]],{t:.1,c:.045,under:null})},[[-.46,.32],[.46,.3],[-.44,-.34],[.44,-.32]],.13)
-  t.code(0,.0,0,.36,'ivory','60');seam(o,[-.4,-.48],[-.4,.5]);seam(o,[.36,-.48],[.36,.5]);seam(o,[-.4,-.3],[.36,-.3])
+  t.code(0,.0,0,.36,'ivory','60');seam(o,[-.4,-.48],[-.4,.5]);seam(o,[.36,-.48],[.36,.5]);seam(o,[-.4,-.3],[.36,-.3]);patch(o,-.34,.27,.31,.45)
+  const w=h.on(f,e.out,length-.72,.5);patch(w,-.46,-.3,.12,.24,'dark',.12);patch(w,.19,-.3,.5,.24,'dark',.06)
+  patch(h.on(f,e.in,length-.72,.5),-.44,-.3,.44,.24,'dark',.12)
   // Steps for the crew up the front corner of the calf, away from the trail.
   rungs(h.on(f,e.upout,.98,.5),3,-.3,{w:.36})
   h.on(f,e.in,.82,.5).grille(O,.96,.56,4,'mid',.07)
