@@ -69,24 +69,21 @@ function extend(joint,more){
   for(const key of ['at','aim','parent','follow','look','spin'])if(more[key]!==undefined)joint[key]=more[key]
 }
 
-// Kestrel's bearing: how the body leans, crouches and swings its arms as it moves.
-const dip={load:.31,land:.32}
-const lean=blend([{stride:.075,thrust:.196,fly:.113},1],[dip,.077])
-const raise=blend([{move:.162,fly:.252,boost:.242},1],[dip,.69],[lean,.97])
+// The joints of the body and what the guns do to them. How a mech moves on its feet is in carriage.js.
 const bearing=(k,point)=>({
-  base:{at:[0,0,0],turn:{x:{kickZ:.075,surge:.05},z:{kickX:-.075,slew:-.04}},move:{x:{sway:.218*k,kickX:.22*k},y:{lift:1,...each({move:-.17,step:.16,tread:-.13,load:-.31,land:-.36,fly:-.21,boost:-.233,idle:.024,down:-2.6},n=>n*k)},z:{kickZ:.3*k}}},
-  waist:{at:point.waist,parent:'base',turn:{y:{pace:-.079},z:{sway:-.018*.218}}},
-  chest:{at:point.chest,parent:'base',turn:{x:{...lean,down:.55,kickZ:.09,surge:.06},y:{pace:.089,steer:.092,kickX:.05},z:{strafe:-.067,steer:-.023,sway:-.023*.218}},aim:{mount:'heading',yaw:[-.7,.7],rate:2.2}},
-  neck:{at:point.neck,parent:'chest',turn:{x:blend([lean,-.6],[{idle:.024},.27]),y:{steer:.18,strafe:.074}}}
+  base:{at:[0,0,0],turn:{x:{kickZ:.075},z:{kickX:-.075}},move:{x:{kickX:.22*k},y:{lift:1,down:-2.6*k},z:{kickZ:.3*k}}},
+  waist:{at:point.waist,parent:'base'},
+  chest:{at:point.chest,parent:'base',turn:{x:{down:.55,kickZ:.09},y:{kickX:.05}},aim:{mount:'heading',yaw:[-.7,.7],rate:2.2}},
+  neck:{at:point.neck,parent:'chest'}
 })
 const limbs=(side,s,at)=>({
   ['hip.'+side]:{at:at.hip,parent:'waist'},
   ['knee.'+side]:{at:at.knee,parent:'hip.'+side},
   ['ankle.'+side]:{at:at.ankle,parent:'knee.'+side},
   ['kneecap.'+side]:{at:at.knee,parent:'hip.'+side,follow:{joint:'knee.'+side,by:.47}},
-  ['pauldron.'+side]:{at:at.shoulder,parent:'chest',turn:{x:{pace:.045*s},z:{boost:.032*s}}},
-  ['shoulder.'+side]:{at:at.shoulder,parent:'chest',turn:{x:blend([raise,-.47],[{pace:s},.201],[{down:-1},.55]),z:blend([{move:.028,boost:.083,fly:.123},s])}},
-  ['elbow.'+side]:{at:at.elbow,parent:'shoulder.'+side,turn:{x:blend([raise,-.56],[{paceAbs:1},-.055],[{down:-1},.5])}},
+  ['pauldron.'+side]:{at:at.shoulder,parent:'chest'},
+  ['shoulder.'+side]:{at:at.shoulder,parent:'chest',turn:{x:{down:-.55}}},
+  ['elbow.'+side]:{at:at.elbow,parent:'shoulder.'+side,turn:{x:{down:-.5}}},
   ['wrist.'+side]:{at:at.wrist,parent:'elbow.'+side}
 })
 
@@ -144,7 +141,7 @@ function spine(f,length){
 
 // Every field there is. A misspelt one would otherwise do nothing, without a word.
 const words=text=>text.split(' ')
-const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis brace jets lamp shots pilot cooling signals support')
+const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets lamp shots pilot cooling signals support')
 const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
   chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel thrust boostAccel boostThrust brake heave sway gravity hover jump gait trail')}
 const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin'),zones:words('hp vital sheds armor lost weapons parts')}
@@ -276,7 +273,8 @@ export function biped(blueprint){
   return defineMech({
     ...spec,joints,parts,mounts,zones,hit,finishes:{...spec.glow&&glowing(spec.glow),...spec.finishes},
     lamp:spec.lamp||{at:offset(frames.L.neck,[0,.284,1.1]),color:spec.glow||0xff0923,power:.065},
-    build(f){for(const [id,draw] of Object.entries(art))draw(f.part(id))},
+    // Every part, or only the ones named.
+    build(f,only=Object.keys(art)){for(const id of only)art[id](f.part(id))},
     chassis:{
       radius:2.9*reach,mass,walk,boost:17.6,strafe:.72,boostStrafe:.97,full:3.2/4.72*walk,hover,
       ...weight,jump:jump===null?null:{...leap,...jump},...chassis,
