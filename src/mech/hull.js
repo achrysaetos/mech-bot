@@ -1,5 +1,7 @@
 // The outline of a part as a few of its real points, for everything that has to know where the steel
 // ends: feet that roll, knees and guns that meet the floor. It needs no browser.
+import {Vector3} from 'three'
+import {ConvexHull} from 'three/addons/math/ConvexHull.js'
 import {Forge} from './forge.js'
 
 // Evenly spread directions. The furthest point in each of them stands for the hull.
@@ -45,9 +47,12 @@ export function sole(mech,name){
   if(!have[name]){
     const f=new Forge({mech,lite:false,parts:[]})
     mech.build(f,[name])
-    const {joint}=mech.parts[name],{at}=mech.joints[joint],corners=new Map()
-    for(const {unit,m} of f.parts)if(unit===name)for(const v of m.verts)corners.set(v.map(n=>n.toFixed(4)).join(),v.map((n,i)=>n-at[i]))
-    have[name]={joint,points:Float64Array.from([...corners.values()].flat())}
+    const {joint}=mech.parts[name],at=new Vector3(...mech.joints[joint].at),corners=new Set()
+    for(const face of new ConvexHull().setFromPoints(f.parts.filter(p=>p.unit===name).flatMap(p=>p.m.verts.map(v=>new Vector3(...v)))).faces){
+      let e=face.edge
+      do{corners.add(e.head().point);e=e.next}while(e!==face.edge)
+    }
+    have[name]={joint,points:Float64Array.from([...corners].flatMap(p=>p.sub(at).toArray()))}
   }
   return have[name]
 }

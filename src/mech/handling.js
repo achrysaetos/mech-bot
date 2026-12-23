@@ -25,7 +25,7 @@ export const handling=drive=>{
   const {mech,stand}=drive
   // The rules are tested on plain blocks.
   if(!mech.joints.chest||!mech.joints.neck||!mech.joints['shoulder.R'])return {}
-  const plan=mech.handling||{},tempo=drive.tempo||1,size=drive.size||1,change=swaps(plan.swap)
+  const plan=mech.handling||{},tempo=drive.tempo||1,size=drive.size||1,change=swaps(plan.swap),own=plan.body?.(drive)
   const kick=drive.kickback=new Kickback(drive),guns=Object.entries(plan.guns||{})
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
   const look={yaw:spring(2.6,.7),pitch:spring(2.6,.7)},coil=spring(1.4,.8)
@@ -33,7 +33,7 @@ export const handling=drive=>{
   const drop=far=>thump.kick(far*2*PI*thump.hz*1.7)     // the hips go down by `far` metres and swing back
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
-    kick.reset();for(const s of all)s.reset()
+    kick.reset();own?.reset();for(const s of all)s.reset()
     Object.assign(now,{out:0,vent:0,grip:0,knee:0,down:false,fall:0,high:Infinity,lean:[0,0,0],rammed:{}})
   }
   reset()
@@ -62,7 +62,8 @@ export const handling=drive=>{
       if(e.type==='swap'&&e.stage==='reach')drop(-.12)
       if(e.type==='swap'&&e.stage==='wake')drop(.05+.02*held())
     },
-    step(dt){
+    step(dt,input){
+      own?.step(dt,input)
       kick.step(dt,stand.limit/stand.standing)
       const {swap}=drive,fighting=drive.arms
       // Where it looks: the gun it reaches for, else the target. The head gets there first, the chest comes
@@ -105,7 +106,8 @@ export const handling=drive=>{
     },
     pose(rig,s){
       const {swap}=drive,free=1-now.vent,chest=drive.offsets.chest?.yaw||0
-      const ground=(1-.6*s.boost)*(1-.7*s.fly),aim=s.aiming*ground*(swap?.phase==='wake'?swapped(swap):swap?0:1)*(1-.65*stand.eased)
+      const ground=(1-.6*s.boost)*(1-.7*s.fly),aim=s.aiming*ground*(swap?.phase==='wake'?swapped(swap):swap?0:1)*(1-.65*(own?own.share:stand.eased))
+      own?.pose(rig,s)
       play(plan.ready,rig,1,aim*free)
       rig.turn('base',0,coil.at*.2,0)
       rig.turn('neck',look.pitch.at*.8,clamp(look.yaw.at-chest-coil.at*.2,-1,1)*.85,0)
