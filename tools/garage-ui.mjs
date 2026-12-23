@@ -26,7 +26,8 @@ async function visit(options){
     still:()=>page.waitForFunction(()=>!document.querySelector('.gm .gone')&&!document.querySelector('.gm').getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations===1),null,{timeout:30000}),
     async arena(){
       await page.waitForFunction(()=>window.arena?.match&&document.body.classList.contains('ready')&&document.body.classList.contains('inArena')&&!arena.paused,null,{timeout:240000})
-      await page.evaluate(()=>arena.suspend(true))
+      // The entrance runs in a match of its own, which never gets past its countdown. The gauges come after it.
+      await page.evaluate(()=>{arena.suspend(true);arena.skip();arena.advance(1/30);arena.paint()})
       return page.evaluate(()=>JSON.parse(JSON.stringify(arena.match.entries.map(({id,rival,support,call,pilot})=>({id,rival,support,call,player:pilot==='player'})))))
     },
     // End the fight for one side, and let the arena find out.
