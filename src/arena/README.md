@@ -100,7 +100,8 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | --- | --- |
 | `kit.js` | Nothing itself. The drawing board that the others use: boxes, beams, tubes, girders, railings |
 | `stadium.js`, `gates.js`, `floor.js` | Wall, stands and roof, the three gates with their doors and tunnels, the floor with its paint, pits and lifts |
-| `crowd.js`, `flags.js`, `signs.js` | Who sits there, what they wave, and the big screens |
+| `crowd.js`, `people.js` | Who sits in which seat, what they wear and do, and the bodies that they are drawn from |
+| `flags.js`, `signs.js` | What they wave, and the big screens |
 | `cranes.js`, `moving.js` | The floodlight masts and both cranes, and how the cranes swing |
 | `harbour.js`, `gulls.js`, `heli.js` | The quay, the ship and the hills, the birds, and the helicopter with the searchlight |
 | `weather.js` | Sun, storm and night (`MOODS`), and the change from one to the next. Rain and lightning |
