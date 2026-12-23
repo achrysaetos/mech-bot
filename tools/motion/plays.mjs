@@ -1,8 +1,11 @@
 // Motions to look at. A play is {seconds, input(t,drive), start?(drive), step?(t,drive), view?}. Yours can
 // live in any file: node tools/motion.mjs --script=mine.mjs, with the play as its default export.
+import {DEMO, sequence} from '../../src/mech/demo.js'
+
 const go=(from,to,what)=>t=>t>=from&&t<to?what:{}
 const all=(...parts)=>t=>Object.assign({},...parts.map(p=>p(t)))
 export const plays={
+  demo:{seconds:DEMO,input:sequence,view:'quarter'},
   idle:{seconds:8,input:()=>({}),view:'quarter'},
   walk:{seconds:6.4,input:()=>({forward:1}),view:'side',skip:3},
   start:{seconds:4,input:go(.5,4,{forward:1}),view:'side'},

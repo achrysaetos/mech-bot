@@ -14,8 +14,8 @@ const vector=(...v)=>new Vector3(...v),AXES=['x','y','z'],UP=vector(0,1,0)
 // steady    how much of the swing is left while the joint aims
 const LOOSE={
   neck:{hz:2.1,damp:.32,share:.3,most:.16,steady:.8},
-  shoulder:{hz:1.05,damp:.34,share:.5,most:.34,steady:.14},
-  elbow:{hz:1.5,damp:.3,share:.42,most:.4,steady:.25},
+  shoulder:{hz:1.05,damp:.34,share:.3,most:.3,steady:.14},
+  elbow:{hz:1.5,damp:.3,share:.3,most:.3,steady:.25},
   pauldron:{hz:3.1,damp:.2,share:.3,most:.11,steady:1},
   gear:{hz:3.6,damp:.17,share:.22,most:.09,steady:.25}
 }

@@ -301,7 +301,7 @@ function build(given,refit){
       }),
       // Step timing in seconds, and lift and slack in metres, tuned on Kestrel. time is the swing and rest the beat with
       // both feet down. toe is the pitch of the swinging foot, and stamp how hard it comes down.
-      gait:{lead:.48,toe:.2,time:.64*slow,rest:.16*slow,settle:.4*slow,stamp:2.4,lift:.115*legs,arch:.62*legs,reach:.59/legs,slack:.075*legs,stance:2.35*mean('ankle',0)/S.ankle[0],glide:1.6,...gait}
+      gait:{lead:.48,toe:.2,time:.64*slow,rest:.16*slow,settle:.4*slow,stamp:2.4,lift:.115*legs,arch:.62*legs,reach:.59/legs,slack:.075*legs,stance:2.35*mean('ankle',0)/S.ankle[0],glide:1.6,narrow:.28,...gait}
     }
   })
 }

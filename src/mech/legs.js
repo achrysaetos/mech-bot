@@ -74,7 +74,7 @@ export class Legs{
       this.active=null;this.rest=0;this.walking=false;this.asked.length=0
       this.next=0
       for(const l of this.legs){
-        if(!this.gliding)l.residual=turned(l.sole.clone().sub(drive.pos).setY(l.sole.y),-yaw).sub(l.home).clampLength(0,l.far)
+        if(!this.gliding)l.residual=turned(l.sole.clone().sub(this.anchor(l)),-yaw).clampLength(0,l.far)
         l.residual.multiplyScalar(Math.exp(-dt*(gait.gather??9)))
         spot.copy(l.residual);const up=Math.max(0,spot.y);spot.y=0
         l.sole.copy(this.anchor(l)).add(turned(spot,yaw));l.sole.y=up

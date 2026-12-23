@@ -48,7 +48,7 @@ export function footing(mech,joint){
   if(table[joint])return table[joint]
   const feet=Object.keys(mech.parts).filter(n=>mech.parts[n].joint===joint),rows=[]
   if(feet.length){
-    const f=new Forge({mech,lite:true,parts:[]})
+    const f=new Forge({mech,lite:false,parts:[]})
     mech.build(f,feet)
     for(const n of feet)rows.push(...points(mech,n,f.parts.filter(p=>p.unit===n),under))
   }else rows.push(0,-mech.joints[joint].at[1],0)
