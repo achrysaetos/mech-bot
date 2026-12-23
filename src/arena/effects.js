@@ -375,8 +375,8 @@ export function effects({software,pipeline,wind}){
     match=next;blast=null
     crew=match.battle.fighters.map(f=>{
       const {jets,chassis,height,root}=f.mech
-      // Steam leaves through the jets on the back, not through the ones at the knees.
-      let vents=jets.filter(j=>f.drive.locate(j.joint,j.at,p).y-f.drive.pos.y>height*.45).slice(0,4)
+      // Steam leaves where the mech says so, or else through the jets on the back, not through the ones at the knees.
+      let vents=f.mech.vents.length?f.mech.vents:jets.filter(j=>f.drive.locate(j.joint,j.at,p).y-f.drive.pos.y>height*.45).slice(0,4)
       if(!vents.length)vents=[{joint:root,at:[0,height*.7,-chassis.radius*.6],dir:[0,.6,-.8]}]
       return {f,weight:clamp(Math.cbrt(chassis.mass)*sqrt(height/13.5),.5,2),fired:{},trail:0,brew:0,vents}
     })
