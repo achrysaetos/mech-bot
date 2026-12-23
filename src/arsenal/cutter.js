@@ -3,7 +3,7 @@
 // the focusing coils and the lens. While it charges, three cowl flaps lift off the core and let the heat out,
 // and the three prongs that guard the lens spring open like a beak. They stay open as long as it burns.
 import {cutter as numbers} from './numbers.js'
-import {PI, O, shape, Shell, slab, edges, smith, shoe, handle, umbilical, armoured, eye, cylinder, ringOf, bolts, rail, plaque, stud, stencil, chevrons, counter, shutter, rails, far} from './gunsmith.js'
+import {PI, O, shape, Shell, slab, edges, smith, shoe, handle, umbilical, armoured, eye, cylinder, ringOf, bolts, rail, plaque, stud, stencil, chevrons, counter, shutter, rails, pipe, far} from './gunsmith.js'
 
 // Axis of the beam, the lens, and where the flaps and the prongs turn.
 const X=-1.06,LENS=3.27,FLAP={z:2.1,r:.415,l:1.04},PRONG={z:3.2,r:.375},CELL=.24,BANK=.04,CANS=-1.27
@@ -131,7 +131,7 @@ function pump(f){
 // Focusing coils, the lens, and the ring that carries the prongs.
 function head(f){
   const lite=f.lite,n=lite?16:36
-  f.turn('cast',[X,0,0],'z',[[0,2.295],[.33,2.295],[.33,2.9],[.25,2.92],[.25,3.24],[0,3.24]],n)
+  f.turn('cast',[X,0,0],'z',[[0,2.295],[.33,2.295],[.33,2.9],[.25,2.92],[.25,3.13],[0,3.13]],n)
   for(const z of [2.4,2.585,2.77]){
     f.turn('copper',[X,0,0],'z',lite?[[.3,z-.06],[.385,z-.06],[.385,z+.06],[.3,z+.06]]:[[.3,z-.06],...[0,1,2,3].flatMap(i=>[[.372,z-.058+i*.03],[.386,z-.05+i*.03],[.386,z-.038+i*.03],[.372,z-.03+i*.03]]),[.3,z+.062]],n)
     f.hoop('cast',[X,0,z+.0925],'z',.415,.3,.05,.01,n)
@@ -139,15 +139,15 @@ function head(f){
   f.hoop('cast',[X,0,2.305],'z',.415,.3,.05,.01,n)
   for(const a of [30,150,270])upright(f,a*PI/180).hull('steel','z',[[2.27,0,.415,.12,.07,.02],[2.9,0,.415,.12,.07,.02]],.01)
   // Spider with the hinges.
-  f.turn('steel',[X,0,0],'z',[[.24,3.1],[.3,3.1],[.33,3.13],[.33,3.25],[.31,3.28],[.24,3.28]],n)
+  pipe(f.at([X,0,0]),'steel',[[.215,3.1],[.3,3.1],[.33,3.13],[.33,3.25],[.31,3.28],[.215,3.28]],36)
   for(const a of PRONGS){
     const g=upright(f,a)
     for(const x of [-.155,.155])g.plate('steel','x',[[3.11,.27],[3.11,.4],[3.15,.44],[3.25,.44],[3.29,.4],[3.29,.27]],x-.03,x+.03,.008)
     g.disk('nickel',[0,PRONG.r,PRONG.z],'x',.042,.42,.008,18)
     if(!lite)for(const s of [-1,1])g.disk('cast',[s*.205,PRONG.r,PRONG.z],'x',.06,.03,.008,6)
   }
-  f.hoop('nickel',[X,0,LENS-.01],'z',.262,.2,.07,.012,n)
-  f.turn('lens',[X,0,0],'z',[[0,LENS-.08],[.205,LENS-.08],[.205,LENS-.03],[.13,LENS+.005],[0,LENS+.02]],lite?12:32)
+  f.hoop('nickel',[X,0,LENS-.01],'z',.262,.213,.07,.012,n)
+  f.turn('lens',[X,0,0],'z',[[0,LENS-.16],[.209,LENS-.16],[.209,LENS-.09],[.16,LENS-.045],[.08,LENS-.02],[0,LENS-.012]],lite?12:32)
 }
 // Slides on the neck of the head and pushes the short arms of the prongs.
 function collar(f){
