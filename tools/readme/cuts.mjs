@@ -3,6 +3,7 @@
 export const CUTS={
   storm:{seconds:7,fps:24},
   garage:{at:.5,seconds:9},
+  play:{seconds:8.5},
   swap:{seconds:9},
   crew:{at:1.6,seconds:8.8},
   finish:{seconds:8.6,crop:'1280:536:0:92'}   // without the black bars of the scene

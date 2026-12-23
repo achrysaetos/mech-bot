@@ -64,9 +64,9 @@ Each mech has its own entrance, and its own way to finish a fight.
 
 ### 3. Fight
 
-<img src="render/game/play.webp" width="100%" alt="The player's view: Kestrel 07 fights Thunderhead 60, first seen from above, then from behind its shoulders. The keys Q, E, F and V appear as they are used">
+<img src="render/game/play.webp" width="100%" alt="The player's view from above: Kestrel 07 throws smoke, takes the breach cannon from its rack and fires missiles at Thunderhead 60">
 
-This is what you see. Q and E turn the view, F fires the missiles, and V switches to a lower camera. The crosshair rests on one part of the rival, and the display names that part. The arcs around the crosshair show your heat and how far your guns have reloaded. The two figures at the edges show which parts of both mechs are damaged. What the rival says on the radio tells you its plan.
+This is what you see. The crosshair rests on one part of the rival, and the display names that part. The arcs around the crosshair show your heat and how far your guns have reloaded. The two figures at the edges show which parts of both mechs are damaged. What the rival says on the radio tells you its plan.
 
 ### 4. Fetch a stronger gun
 

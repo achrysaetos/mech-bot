@@ -3,11 +3,13 @@
 export const SHOTS={
   storm:{what:'Round two, filmed by the camera of the game',seconds:7.5,
     async setup(A){await A.start({mechs:['broadside','stiletto'],seed:7,round:2});A.until(20)}},
+  play:{what:'What the player sees',seconds:9,ui:true,sharp:1,
+    async setup(A){await A.start({mechs:['kestrel','thunderhead'],seed:9,player:true});A.play();A.until(4);A.until(31.2);await A.settle()}},
   phone:{what:'What the player sees on a phone',at:[13],ui:true,phone:true,size:[852,393],scale:2,sharp:2,
     async setup(A){
       await A.start({mechs:['kestrel','stiletto'],seed:4,player:true});A.play();A.until(5)
       document.querySelector('canvas').dispatchEvent(new PointerEvent('pointerdown',{pointerType:'touch',pointerId:1,buttons:1,bubbles:true}))
-      await new Promise(done=>setTimeout(done,3000))   // The countdown fades by the clock on the wall.
+      await A.settle()
     }},
 
   garage:{what:'Walk up to a mech, wake it, walk out',place:'garage',seconds:9.6,

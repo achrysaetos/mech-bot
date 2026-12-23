@@ -77,6 +77,8 @@ export function kit({place}){
     A.run(2);m.clock=.05
     while(m.phase!=='break')arena.advance(1/60)
   }
+  // The countdown fades by the clock on the wall, and only if the display has seen the fight begin.
+  A.settle=()=>new Promise(done=>setTimeout(done,3000))
   // The computer plays the player's mech through the player's own sight, so that the display shows a real game.
   A.play=({skill=.8,seed=3}={})=>{
     const {m}=A,{hands}=arena,read=hands.input,Pilot=m.pilots[1].constructor,pilot=new Pilot(m,0,{seed,skill,id:0})
