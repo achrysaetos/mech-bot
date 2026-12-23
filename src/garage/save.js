@@ -3,22 +3,24 @@
 // rivals that exist now, so an old or broken entry can never reach the game.
 import {gunsOf} from '../arsenal/index.js'
 import {ITEMS} from '../armory/index.js'
-import {NAMES, SLOTS} from '../armory/slots.js'
-import {choices, tidy, weigh} from '../armory/loadout.js'
+import {INPUTS, NAMES, SLOTS, TRIGGERS} from '../armory/slots.js'
+import {cargo, choices, tidy, weigh} from '../armory/loadout.js'
+import {phrases} from './matchup.js'
 
 const KEY='mech-bot.garage'
 const HOME_CALL='breach'
 const OLD={rotaryR:'rotary',smgR:'smg'}   // guns that an earlier version stored under another name
 const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k),now=id=>has(OLD,id)?OLD[id]:id
 
-// The guns by id.
-export const stock=mechs=>gunsOf(mechs)
+// The guns by id, under the names and with the words that they have in the armory.
+const words=({name,text='',good='',cost='',mass=0})=>({name,text,good,cost,mass,lines:[text,`Good against ${good}. Beaten by ${cost}.`]})
+export const stock=mechs=>Object.fromEntries(Object.entries(gunsOf(mechs)).map(([id,g])=>[id,{...g,...ITEMS[id]&&words(ITEMS[id])}]))
 
 // known: {mechs, guns:{id:{home}}, rivals:[{id,mech}]}
 // Guns that a crane can bring to this mech: the three without a home, and the ones you won.
 export const callsOf=(mech,won,{guns})=>Object.values(guns).filter(g=>g.home===null||won.includes(g.id)&&g.home!==mech.id).map(g=>g.id)
 function fit(raw,mech,won,known){
-  const calls=callsOf(mech,won,known),given=raw?.loadout,own=given&&typeof given==='object'?Object.fromEntries([...SLOTS,'spare'].filter(s=>given[s]===null||has(ITEMS,given[s])).map(s=>[s,given[s]])):{}
+  const calls=callsOf(mech,won,known),given=raw?.loadout,own=given&&typeof given==='object'?Object.fromEntries(SLOTS.filter(s=>given[s]===null||has(ITEMS,given[s])).map(s=>[s,given[s]])):{}
   return {loadout:tidy(mech,own),call:calls.includes(now(raw?.call))?now(raw.call):HOME_CALL}
 }
 export function parse(text,known){
@@ -65,24 +67,39 @@ export function setupOf({mech:id,rival,fits},{mechs,rivals}){
   return {entrance:true,entries:[{id,pilot:'player',loadout:over?{}:loadout,call},seat(rivals.find(r=>r.id===rival))]}
 }
 
-const kmh=n=>Math.round(n*3.6)
-const card=({id,name,text='',good='',cost='',mass=0})=>({id,name,text,good,cost,mass})
-// Everything that the fitting screen says, ready to print. `slots` are the places that this class leaves open:
-// {id,name,item,choices:[{id,name,text,good,cost,mass,on,over}]}. `over` is how many tonnes too many it would be. An
-// empty slot is the choice without an id.
+const kmh=n=>Math.round(n*3.6),tenth=n=>Math.round(n*10)/10
+// Everything that the fitting screen says, ready to print:
+//   mech     {id,name,line}
+//   weight   {tonnes,limit,over,parts:[{slot,mass}]}. `over` is how many tonnes too many, or 0
+//   speed    km/h
+//   foe      the name of the rival
+//   rows     every place that you choose for: the slots, then `crane` and `rival`. All look alike:
+//            {id,name,value,mass,fixed,input,choices}. `value` is what is there now, `fixed` says why it stays, and
+//            `input` is the button that works it in a fight, by its id in slots.js
+//   choices  {id,name,beside,on,text,lists,pro,con,weight,speed}. `lists` are [title,'you' or 'foe',[{text,hit}]], and
+//            `hit` marks what is true of the rival. `pro` and `con` say that something in the first or second list is.
+//            `weight` and `speed` are what the mech would have with it. An empty slot is the choice without an id
 export function sheetOf({mech:id,rival,fits,won,beaten},known){
-  const {mechs,guns,rivals}=known,mech=mechs.find(m=>m.id===id),{loadout,call}=fits[id],{tonnes,limit,over,pace}=weigh(mech,loadout),worn=mech.wear(loadout)
-  const armour=Object.values(worn.zones).reduce((n,z)=>n+z.hp,0)
-  const row=(slot,name,all,bare)=>({id:slot,name,item:ITEMS[loadout[slot]]?card(ITEMS[loadout[slot]]):null,choices:[...bare?[{id:null,name:'Nothing',text:'',good:'',cost:'',mass:0}]:[],...all.map(card)].map(i=>{
-    const next=weigh(mech,{...loadout,[slot]:i.id});return {...i,on:(loadout[slot]??null)===i.id,over:Math.max(0,Math.round((next.tonnes-limit)*10)/10)}
-  })})
-  const slots=SLOTS.filter(s=>mech.armory.slots[s]&&!mech.armory.slots[s].fixed).map(s=>row(s,NAMES[s],choices(mech,s),s!=='right'))
-  if('spare' in loadout)slots.push(row('spare','Gun rack',choices({...mech,armory:{...mech.armory,slots:{right:{}}}},'right').filter(i=>i.id!==loadout.right),true))
-  return {
-    mech:{id,name:mech.name,line:mech.blurb},over,limit,tonnes,
-    facts:[['Weight',Math.round(tonnes),'t of '+limit],['Top speed',kmh(mech.chassis.boost*pace/weigh(mech,{}).pace),'km/h'],['Armour',Math.round(armour),'']],
-    weapons:[...new Set(Object.values(worn.weapons).map(w=>w.name))],slots,
-    guns:callsOf(mech,won,known).map(g=>({...guns[g],on:g===call,won:guns[g].home!==null})),
-    rivals:rivals.map(({id:r,name,mech:m,line})=>({id:r,name,line,mech:mechs.find(x=>x.id===m).name,on:r===rival,beaten:beaten.includes(r)}))
+  const {mechs,guns,rivals}=known,mech=mechs.find(m=>m.id===id),{loadout,call}=fits[id],foe=rivals.find(r=>r.id===rival),worn=mech.wear(loadout),other=mechs.find(m=>m.id===foe.mech).wear(foe.loadout)
+  const sum=own=>{const {tonnes,limit,over,pace}=weigh(mech,own);return {tonnes,limit,over:over?tenth(tonnes-limit):0,speed:kmh(mech.chassis.boost*pace/weigh(mech,{}).pace),parts:SLOTS.map(slot=>({slot,mass:cargo({slot:own[slot]})})).filter(p=>p.mass)}}
+  const {speed,...weight}=sum(loadout),triggers={...TRIGGERS,...mech.armory.triggers}
+  const judged=({good,cost})=>{const lists=[['Good against','you',phrases(good,other,worn)],['Beaten by','foe',phrases(cost,other,worn)]],[pro,con]=lists.map(([,,all])=>all.some(p=>p.hit));return {lists,pro,con}}
+  const offer=(slot,item)=>{
+    const next=sum(tidy(mech,{...loadout,[slot]:item?.id??null})),on=(loadout[slot]??null)===(item?.id??null)
+    return {id:item?.id??null,name:item?.name??'Nothing',beside:item?item.mass+' t':'',on,weight:next,speed:next.speed,text:'',...item&&{text:item.text,...judged(item)}}
   }
+  const row=(slot,name,all,bare)=>({id:slot,name,value:ITEMS[loadout[slot]]?.name??null,mass:ITEMS[loadout[slot]]?.mass??0,fixed:null,input:INPUTS.find(i=>i.id===triggers[slot])?.id??null,
+    choices:[...bare?[offer(slot,null)]:[],...all.map(i=>offer(slot,i))]})
+  const rows=SLOTS.filter(s=>mech.armory.slots[s]).map(slot=>mech.armory.slots[slot].fixed
+    ?{...row(slot,NAMES[slot],[],false),fixed:`Only on ${mech.name.replace(/ \d+$/,'')}`,choices:[offer(slot,ITEMS[loadout[slot]])]}
+    :row(slot,NAMES[slot],choices(mech,slot),slot!=='right'))
+  const offered=callsOf(mech,won,known).map(g=>guns[g]).map(g=>({id:g.id,name:g.name,beside:g.home===null?'':'won',on:g.id===call,text:g.text,...judged(g)}))
+  // What a rival carries, and which of it is made for your mech.
+  const pilots=rivals.map(({id:r,name,mech:m,line,loadout:own})=>{
+    const his=mechs.find(x=>x.id===m).wear(own),gear=[...new Set(Object.values(his.loadout).filter(Boolean))].map(i=>({text:ITEMS[i].name,hit:phrases(ITEMS[i].good,worn,his).some(p=>p.hit)}))
+    return {id:r,name,beside:his.name,on:r===rival,beaten:beaten.includes(r),con:gear.some(g=>g.hit),text:line,lists:[['Carries','foe',gear]]}
+  })
+  return {mech:{id,name:mech.name,line:mech.blurb},foe:foe.name,weight,speed,rows:[...rows,
+    {id:'crane',name:'Crane brings',value:guns[call].name,mass:0,fixed:null,input:null,choices:offered},
+    {id:'rival',name:'Against',value:foe.name,mass:0,fixed:null,input:null,choices:pilots}]}
 }
