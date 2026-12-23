@@ -6,7 +6,8 @@ import { pick } from './mechs.mjs'
 // PARAM='{"fight":true}' shows the fight version. PARAM='{"pose":{"cues":{"strike.blade":-1}}}' poses it.
 // PARAM='{"support":["smoke","bricks"]}' puts those support systems on, and [{"id":"smoke","left":1}] shows what is left.
 // --gun=breach puts another gun in its hand.
-const {id,gun,rest}=pick(),kestrel=id==='kestrel'
+// --prop=rack shows the gun rack, and --prop=breach a gun on its own.
+const {id:mech,gun,prop,rest}=pick(),id=prop||mech,kestrel=id==='kestrel'
 const browser=await launch()
 const width=+(process.env.W||1100),height=+(process.env.H||1200)
 const page=await browser.newPage({viewport:{width,height}})
@@ -32,7 +33,7 @@ const frame=shot=>{
   return angle
 }
 try{
- await open(page,'?test&mech='+id+(gun?'&gun='+gun:'')+'&seed='+(process.env.SEED||7007),'inspectModel')
+ await open(page,'?test'+(prop?'&prop='+prop:'&mech='+id+(gun?'&gun='+gun:''))+'&seed='+(process.env.SEED||7007),'inspectModel')
  console.log(await page.evaluate(()=>{let g=document.querySelector('canvas').getContext('webgl2');return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}))
  mkdirSync(process.env.DIR||'checks',{recursive:true})
  for(let item of rest.length?rest:['main:final']){
