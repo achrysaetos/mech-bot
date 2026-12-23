@@ -347,6 +347,8 @@ export const cover=battle=>{
   }
 
   // ---- what a shot met ----
+  // Also for shots that bounce, see src/armory/items/grenades/bounce.js.
+  battle.met=met
   function met(at){
     if(at.y<.06)return {normal:[0,1,0]}
     let best={gap:1}
