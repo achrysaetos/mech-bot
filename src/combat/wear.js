@@ -10,13 +10,13 @@ const {min,max,exp,hypot}=Math,{clamp}=MathUtils,vector=(...v)=>new Vector3(...v
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 export const STAGES=['sound','worn','failing','dead'],STAGE=[.16,.5,.95]
 export const stageOf=wear=>STAGE.filter(s=>wear>=s).length
-const LEAK=[.12,.4]       // share of a shot that reaches the machinery through whole plate, and through plate that is about to go
+const LEAK=[.25,.6]       // share of a shot that reaches the machinery through whole plate, and through plate that is about to go
 const STOP=.2             // share of a shot that whole plate keeps from the structure of the zone
 const BARE=1.18           // and how much more a side without plate takes
-const REACH=.6            // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
+const REACH=1             // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
 export const DEEP=2.2     // and along it. The radiator and the thrusters are out of reach from the front
-const STRAY=.04           // the least that any machinery of the zone gets, for what flies about inside
-const STOUT=.75,HARD=[.18,.42] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
+const STRAY=.02           // the least that any machinery of the zone gets, for what flies about inside
+const STOUT=.6,HARD=[.13,.25] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
 const EARLY=.06           // wear that costs nothing
 const HALT=2.6,COUGH=1.6,OUT=.5 // a failing reactor cuts the thrusters after a burn of so many seconds, so many fewer when it is dead, and for so long
 const RELIGHT=1           // seconds after that in which they light again without the heat for it
@@ -27,8 +27,8 @@ const LENS=.4             // share of a beam that a dead lens loses
 const STICK=.08           // radians that a dead turret or shoulder lags before it breaks loose
 export const BEND=.038    // radians that a dead barrel points away from where it is aimed
 export const GIVE=.4      // how far a knee is gone when it starts to give way
-const HARD_STOP=.42,SHOVE=.5 // what makes it: a share of the way from walking to full thrust, or of the push that the mech can take. Both count times the wear
-const HOLDS=6             // seconds that it holds after that, whatever stops or shoves it
+const HARD_STOP=.5,SHOVE=.55 // what makes it: a share of the way from walking to full thrust, or of the push that the mech can take. Both count times the wear
+const HOLDS=8             // seconds that it holds after that, whatever stops or shoves it
 const UP=vector(0,1,0)
 
 // Damage that kills one piece of machinery, once it gets there.
@@ -133,18 +133,20 @@ export const wear=battle=>{
     const [leg,k]=knee(f)
     if(k>GIVE&&load*k>1&&!f.gave&&!f.owed&&!f.drive.staggered&&f.drive.altitude<=0&&(cause!=='shove'||f.drive.boost<.35))f.owed={leg,power:1+.7*(k-GIVE),cause}
   }
+  // Metres from a piece to the line of a shot. A barrel is as close as the nearest place on it.
+  const beside=(f,{joint,at:middle,along=[middle]},at,dir,size)=>min(...along.map(p=>{
+    const to=f.drive.locate(joint,p).sub(at),t=clamp(to.dot(dir),-.5*size,DEEP*size)
+    return to.addScaledVector(dir,-t).length()
+  }))
   // What came through goes to the machinery close to its line, most to the closest. Where there is none, it does next to nothing.
   function grind(f,z,at,dir,amount,by){
     const rows=Object.values(f.works).filter(w=>w.zone===z.name&&w.wear<1)
     if(!rows.length)return
     const size=f.mech.height/13.5,reach=REACH*size
-    const near=rows.map(w=>{
-      const to=f.drive.locate(w.spec.joint,w.spec.at).sub(at),t=clamp(to.dot(dir),-.5*size,DEEP*size)
-      return exp(-((to.addScaledVector(dir,-t).length()/reach)**2))+STRAY
-    }),total=max(1,near.reduce((a,b)=>a+b))
+    const near=rows.map(w=>exp(-((beside(f,w.spec,at,dir,size)/reach)**2))+STRAY),total=max(1,near.reduce((a,b)=>a+b))
     rows.forEach((w,i)=>{
       const part=amount*near[i]/total/health(f,w)
-      if(w.spec.kind==='barrel'&&!w.bent)w.bent=dent(f,w,dir)
+      if(w.spec.kind==='barrel'&&!w.bent&&w.wear+part>EARLY)w.bent=dent(f,w,dir)
       w.wear=min(1,w.wear+part);say(f,w,by,f.drive.locate(w.spec.joint,w.spec.at))
     })
     f.dirty=true

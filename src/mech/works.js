@@ -73,9 +73,10 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
     for(const side of split?['L','R']:[null]){
       const own=g.mounts.filter(m=>!side||(sideOf(mounts[m].at[0])??'L')===side),first=mounts[own[0]],key=id+(side?'.'+side:'')
       const shoots=g.weapons.some(w=>w.kind!=='missile'),joint=shoots?seat(first.joint):first.joint
-      const tip=vector(...middle(own.map(m=>mounts[m].at))),dir=vector(...first.dir),long=min(4,max(1.4,tip.clone().sub(vector(...joints[joint].at)).dot(dir)))
+      const tip=vector(...middle(own.map(m=>mounts[m].at))),dir=vector(...first.dir),long=min(9,max(1.4,tip.clone().sub(vector(...joints[joint].at)).dot(dir)))
       const back=share=>tip.clone().addScaledVector(dir,-share*long).toArray(),row={joint,zone:zones[id]?id:owner[first.part]??home(joint),mounts:own,weapons:g.weapons.map(w=>w.id),...side&&{side}}
-      if(shoots)put('barrel.'+key,{kind:'barrel',at:back(.3),...row,joint:first.joint})
+      // A barrel is hit anywhere along its length.
+      if(shoots)put('barrel.'+key,{kind:'barrel',at:back(.3),along:[0,.15,.3,.45,.6].map(back),...row,joint:first.joint})
       put('feed.'+key,{kind:'feed',at:back(.95),...row})
     }
   }
