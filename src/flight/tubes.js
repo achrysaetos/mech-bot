@@ -19,14 +19,24 @@ const {min,max}=Math,WIDTH=20,NAMES=['tail','head','tone','power','span']
 //              bright the middle of the light is, seen from the side. Then heat, and age in seconds
 // span         metres along the path at the tail and the head, a random number, and how ragged it is
 const shared=`
-uniform vec2 pixel;
 flat varying vec3 from,axis,sideA,sideB;
 flat varying vec2 thick,level;
 flat varying vec4 hue,facts,course;
 flat varying float run;
-varying vec3 ray;
+varying vec3 ray,nearby;
 `
-const vertex=NAMES.map(n=>'attribute vec4 '+n+';').join('\n')+shared+`
+const vertex='#define VERTEX\n'+worldGLSL+NAMES.map(n=>'attribute vec4 '+n+';').join('\n')+shared+`
+// Light from the lamps and the fires around, once for each end. The rocket's own flame lights its smoke.
+vec3 lamplight(vec3 at){
+  vec3 sum=vec3(0.),d;
+  for(int i=0;i<floodCount;i++)sum+=floodLight(i,at,d)*.35;
+  for(int i=0;i<poolCount;i++){
+    vec4 l=poolAt[i];d=l.xyz-at;
+    float far=dot(d,d),edge=max(0.,1.-far/(l.w*l.w));
+    sum+=poolColor[i]*edge*edge/max(far,60.)*.2;
+  }
+  return sum;
+}
 void main(){
   vec3 a=(viewMatrix*vec4(tail.xyz,1.)).xyz,b=(viewMatrix*vec4(head.xyz,1.)).xyz,line=b-a;
   run=max(length(line),.001);from=a;axis=line/run;
@@ -38,6 +48,7 @@ void main(){
   vec2 fine=max(vec2(-a.z,-b.z),.5)*pixel.y*1.1/projectionMatrix[1][1];
   thick=max(vec2(tail.w,head.w),fine);
   level=power.xy*vec2(tail.w,head.w)/thick;
+  nearby=tone.w==0.?lamplight(position.x>0.?head.xyz:tail.xyz):vec3(0.);
   hue=tone;facts=vec4(power.zw,span.w,0.);course=span;
   // The part in front of the eye, and a square around it on the screen.
   if(a.z>-.4&&b.z<-.4)a=mix(b,a,(-.4-b.z)/(a.z-b.z));
@@ -56,7 +67,7 @@ void main(){
   gl_Position.z=(projectionMatrix[2][2]*z+projectionMatrix[3][2])/-z*gl_Position.w;
 }`
 
-const fragment=worldGLSL+shared.replace('uniform vec2 pixel;','')+`
+const fragment=worldGLSL+shared+`
 uniform highp sampler3D gas;
 float erf(float x){float y=x*x;return sign(x)*sqrt(1.-exp(-y*(1.2732+.147*y)/(1.+.147*y)));}
 // The colour of glowing soot, from dark red through orange to nearly white.
@@ -150,13 +161,13 @@ void main(){
   vec3 toSun=vec3(dot(sun,sideA)*.15,dot(sun,sideB)*.15,dot(sun,axis)*.3/max(wide,.2)*wide)*.9;
   float shade=texture(gas,q+toSun).r*.6+m.b*.4;
   float thickness=1.-exp(-level_*.8),facing=dot(n_,sun);
-  float lit=mix(1.,clamp(.46+.62*facing+(lumps-shade)*2.6,.03,1.6),thickness);
+  float lit=mix(.8,clamp(.36+.62*facing+(lumps-shade)*2.6,.02,1.5),thickness);
   // Smoke between the eye and the light shines at its thin edges.
-  lit+=pow(max(dot(d,sun),0.),5.)*(1.6-1.3*cover);
+  lit+=pow(max(dot(d,sun),0.),5.)*(1.15-cover);
   float up=(back*n_).y*.5+.5;
   // Heat goes out at the edges first and lasts longest between the lumps. Hot smoke is still soot.
   float ember=heat*clamp(1.35-far*.4,0.,1.)*(.35+1.3*lumps);
-  vec3 color=hue.rgb*(1.-.7*min(ember,1.))*(keyColor*lit+mix(groundColor,skyColor,up)*(.65+.7*lumps));
+  vec3 color=hue.rgb*(1.-.7*min(ember,1.))*(keyColor*lit*keyReach(place)*keyOnce(place)+(mix(groundColor,skyColor,up)+nearby)*(.5+.8*lumps));
   color+=glowing(clamp(ember,0.,1.1))*16.;
   gl_FragColor=vec4(hazed(color,place)*cover,cover);
 }`

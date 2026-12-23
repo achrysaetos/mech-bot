@@ -15,7 +15,7 @@
 // sheds    a part that falls away at the muzzle, and how many
 // glow     light on everything near it: power and radius
 const HOT=[1,.4,.1],WHITE=[1,.72,.42],STEEL=[.13,.13,.135]
-const GREY=[.36,.36,.37],PALE=[.62,.61,.6],DARK=[.2,.19,.185]
+const GREY=[.36,.36,.37],PALE=[.52,.51,.5],DARK=[.2,.19,.185]
 
 export const ROUNDS={
   cannon:{body:'cannon',spin:40,every:2,tracer:{hue:HOT,power:34,width:.068,dull:.14},
@@ -31,13 +31,13 @@ export const ROUNDS={
     wake:{life:.5,width:.028,power:22},sheds:{body:'petal',count:3},glow:{power:160,radius:16}},
   bomb:{body:'bomb',spin:2,every:1,tracer:{hue:HOT,power:12,width:.07,dull:1},
     smoke:{from:.05,spread:.04,dense:.6,life:1.4,tone:GREY,ragged:.8,gap:2,curl:.25},ember:.05,glow:{power:22,radius:8}},
-  missile:{body:'missile',spin:.4,sway:[.16,1.4],motor:{length:2.6,width:.13,power:13,lights:.05,flow:5},
+  missile:{body:'missile',spin:.4,sway:[.16,1.4],motor:{length:2.6,width:.13,power:8,lights:.05,flow:5},
     smoke:{from:.17,spread:.2,dense:2.6,life:2.8,tone:PALE,ragged:1,gap:1.7,curl:.75},ember:.09,sheds:{body:'cap',count:1},glow:{power:150,radius:16}},
-  rocket:{body:'rocket',spin:7,sway:[.3,2.1],motor:{length:2.9,width:.135,power:14,lights:.035,flow:6},
+  rocket:{body:'rocket',spin:7,sway:[.3,2.1],motor:{length:2.9,width:.135,power:8,lights:.035,flow:6},
     smoke:{from:.17,spread:.22,dense:2.4,life:2.4,tone:[.5,.48,.46],ragged:1,gap:1.8,curl:.85},ember:.1,sheds:{body:'cap',count:1},glow:{power:150,radius:16}},
-  micro:{body:'micro',spin:3,sway:[.28,2.6],motor:{length:1.6,width:.075,power:13,lights:.04,flow:6},
+  micro:{body:'micro',spin:3,sway:[.28,2.6],motor:{length:1.6,width:.075,power:8,lights:.04,flow:6},
     smoke:{from:.08,spread:.075,dense:1.7,life:1.7,tone:PALE,ragged:1,gap:1.6,curl:.5},ember:.07,glow:{power:60,radius:11}},
-  siege:{body:'siege',spin:1.5,sway:[.12,.9],motor:{length:7,width:.34,power:18,lights:.06,flow:4},
+  siege:{body:'siege',spin:1.5,sway:[.12,.9],motor:{length:7,width:.34,power:11,lights:.06,flow:4},
     smoke:{from:.42,spread:.8,dense:4,life:4.5,tone:PALE,ragged:1,gap:2,curl:1.4},ember:.16,glow:{power:900,radius:30}},
   bolt:{every:1,tracer:{power:40,width:.2,dull:1},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:15,life:.13,glow:.5}},

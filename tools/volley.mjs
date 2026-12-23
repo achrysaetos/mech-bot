@@ -27,23 +27,31 @@ try{
   mkdirSync(out,{recursive:true})
   for(const job of jobs){
     const [mech,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),foe=mech==='kestrel'?'thunderhead':'kestrel'
-    await page.evaluate(async({mech,foe})=>{await arena.start({entries:[{id:mech},{id:foe}],seed:5});arena.suspend(true)},{mech,foe})
+    await page.evaluate(async({mech,foe,call})=>{await arena.start({entries:[{id:mech,call},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon})
     await page.evaluate(q=>{
       for(const id of ['arenaHud','arenaPad'])document.getElementById(id)?.style.setProperty('visibility','hidden')
       const {match}=arena,[me,foe]=match.battle.fighters,spec=me.mech.weapons[q.weapon],stage=window.stage={fired:null}
       if(!spec)throw Error('no weapon '+q.weapon+': '+Object.keys(me.mech.weapons))
       me.drive.pos.set(-q.range/2,0,q.Z);me.drive.yaw=Math.PI/2
       foe.drive.pos.set(q.range/2,0,q.Z);foe.drive.yaw=-Math.PI/2
-      let armed=false
+      let armed=false,taking=false
       match.pilots[1].step=()=>({})
       match.pilots[0].step=()=>{
         // Two weapons can share a trigger. Only the one in the picture may fire.
         for(const w of Object.values(me.weapons))if(w.id!==q.weapon)w.clock=9
-        return {aim:foe.centre.toArray(),target:1,[spec.slot]:armed&&(q.hold||stage.fired===null)}
+        return {aim:foe.centre.toArray(),target:1,swap:taking,[spec.slot]:armed&&(q.hold||stage.fired===null)}
       }
       const step=match.step.bind(match)
       match.step=i=>{const events=step(i);for(const e of events)if(e.who===0&&['fire','beam'].includes(e.type)&&stage.fired===null)stage.fired=match.battle.time;return events}
       while(match.phase==='ready')arena.advance(1/30)
+      // A gun of the crane is taken from a rack first.
+      const {battle}=match
+      if(me.mech.hand?.guns[q.weapon]&&me.hand.gun?.id!==q.weapon){
+        battle.racks.push(battle.rack({gun:q.weapon,at:[-q.range/2+1.5,q.Z+4.5]}));taking=true
+        for(let i=0;i<300&&me.hand.gun?.id!==q.weapon||me.swap;i++)arena.advance(1/30)
+        if(me.hand.gun?.id!==q.weapon)throw Error('did not take the '+q.weapon)
+        taking=false;battle.racks.splice(0)
+      }
       for(let i=0;i<60;i++)arena.advance(1/30)
       armed=true
       for(let i=0;i<400&&stage.fired===null;i++)arena.advance(1/240)

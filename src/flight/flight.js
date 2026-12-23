@@ -215,7 +215,7 @@ export function flight({root,pipeline,software}){
       const power=look.power*on*(look.held?.75+.25*sin(now*170)*sin(now*43):1)
       tubes.put(from.x,from.y,from.z,w,to.x,to.y,to.z,w,r,g,l,BEAM,power,power,0,0,0,far,b.seed,.62)
       tubes.put(from.x,from.y,from.z,w*3,to.x,to.y,to.z,w*3,r,g,l,BEAM,power*.03,power*.03,0,0,0,far,b.seed,0)
-      for(const [i,s] of [.12,.5,.88].entries())pipeline?.glow(p.copy(from).lerp(to,s),tone.setRGB(r,g,l),90*k*on,14)
+      for(const [i,s] of [.12,.5,.88].entries())pipeline?.glow(p.copy(from).lerp(to,s),tone.setRGB(r,g,l),45*k*on,14)
     }
     // The air on its path stays hot for a moment and breaks up.
     const rest=min(1,age/look.glow)

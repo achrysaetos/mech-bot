@@ -1,0 +1,63 @@
+// What flies must end where the battle says it ends, and leave nothing behind. No browser.
+import assert from 'node:assert/strict'
+import {Group, PerspectiveCamera} from 'three'
+import {Match} from '../src/arena/match.js'
+import {flight} from '../src/flight/flight.js'
+import {ROUNDS, roundOf} from '../src/flight/rounds.js'
+import {SMOKE} from '../src/flight/tubes.js'
+import {MODELS} from '../src/flight/models.js'
+import {loadMech, mechIds} from './mechs.mjs'
+
+const mechs=await Promise.all(mechIds().map(loadMech)),camera=new PerspectiveCamera(50,1.6,.1,900)
+camera.position.set(0,30,110);camera.lookAt(0,5,0);camera.updateMatrixWorld()
+const glows=[],pipeline={glow:(at,color,power,radius)=>glows.push([...at.toArray(),power,radius])}
+const pass=[]
+const check=(name,fn)=>{fn();pass.push(name)}
+
+for(const [name,round] of Object.entries(ROUNDS))check('round '+name,()=>{
+  for(const part of [round.body,round.sheds?.body])assert.ok(!part||MODELS[part],name+' needs the model '+part)
+  assert.ok(round.tracer||round.motor||round.beam,name+' would be invisible')
+})
+check('every weapon has a round',()=>{for(const m of mechs)for(const s of Object.values(m.weapons))assert.ok(ROUNDS[roundOf(s).name],s.name)})
+
+const smoking=(match,e)=>{const round=roundOf(match.battle.fighters[e.who].mech.weapons[e.weapon]);return round.smoke&&!round.motor}
+const reaches=({rows,count},at)=>{
+  for(let i=0;i<count*20;i+=20)for(const end of [i,i+4])if(rows[i+11]===SMOKE&&Math.hypot(rows[end]-at[0],rows[end+1]-at[1],rows[end+2]-at[2])<.02)return true
+  return false
+}
+// A fight of all five, seen at `rate` pictures a second.
+function fight(rate,seconds){
+  const layer=flight({root:new Group(),pipeline}),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.7}})),seed:4})
+  layer.reset(match)
+  const fired=new Map(),most={tubes:0,trails:0};let spent=0,pictures=0,ended=0
+  for(let tick=0;tick<120*seconds;tick++){
+    const ends=[]
+    for(const e of match.step()){
+      if(e.type==='fire')for(const id of e.shots??[e.shot])fired.set(id,e)
+      layer.event(e,match)
+      if(e.type==='impact'&&e.at[1]>.2&&smoking(match,e))ends.push(e.at)
+      if(e.type==='impact'||e.type==='fade')ended++
+    }
+    if(ends.length){layer.update(0,match);layer.face(camera);for(const at of ends)assert.ok(reaches(layer.tubes,at),'a trail stops short of the impact at '+at)}
+    if(tick%Math.round(120/rate))continue
+    const t=performance.now();layer.update(1/rate,match);layer.face(camera);spent+=performance.now()-t;pictures++
+    const {busy,tubes}=layer
+    assert.equal(busy.shots,match.battle.shots.filter(s=>fired.has(s.id)).length,'a shot is missing or never went away')
+    most.tubes=Math.max(most.tubes,busy.tubes);most.trails=Math.max(most.trails,busy.trails)
+    for(let i=0;i<tubes.count*20;i++)assert.ok(Number.isFinite(tubes.rows[i]),'a tube has no place')
+  }
+  return {match,layer,most,ended,ms:spent/pictures}
+}
+for(const rate of [60,12])check('a fight at '+rate+' pictures a second',()=>{
+  const {match,layer,most,ended,ms}=fight(rate,45)
+  assert.ok(ended>200,'only '+ended+' shots landed')
+  assert.ok(most.tubes<layer.tubes.most,'the pool of tubes ran out')
+  console.log(`${rate}/s: ${ended} shots landed, at most ${most.trails} trails and ${most.tubes} tubes, ${ms.toFixed(2)} ms a picture`)
+  // Ten quiet seconds: every pool is empty again.
+  match.battle.shots.length=0
+  for(let i=0;i<600;i++){match.battle.time+=1/60;layer.update(1/60,match)}
+  layer.face(camera)
+  assert.deepEqual(layer.busy,{shots:0,trails:0,tubes:0})
+})
+check('glow',()=>{assert.ok(glows.length>1000);assert.ok(glows.every(g=>g.every(Number.isFinite)))})
+console.log(pass.length+' checks passed')
