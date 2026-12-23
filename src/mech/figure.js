@@ -132,9 +132,9 @@ export class Figure{
       for(const s of SIDES){
         const sole=this.lowest(['ankle.'+s]),arm=this.lowest(['elbow.'+s]),upper=this.lowest(['shoulder.'+s])
         if(sole<-.004){foot[s].at.y-=sole;moved=1}
-        // A knee that turns through the floor goes round above it.
+        // A knee that turns through the floor goes round above it, but not over a hip that lies low itself.
         const knee=this.lowest(this.shins[s])+deep
-        if(knee<-.1&&pass<4){foot[s].knee.y+=min(1,-knee);moved=1}
+        if(knee<-.1&&pass<4&&this.world['hip.'+s].p.y<1.6){foot[s].knee.y+=min(1,-knee);moved=1}
         // An elbow in the floor points further up.
         if(upper<-.004){hand[s].elbow.y+=min(1,-upper);hand[s].at.y-=upper*.5;moved=1}
         if(arm<-.004){

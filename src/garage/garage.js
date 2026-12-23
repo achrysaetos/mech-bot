@@ -327,7 +327,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
       if(running){warm(root,paint);paint();classList.add('ready');suspend(paused)}
       await step('Raising the arena')
       await arena().raise();dress(running)
-      if(!running)pipeline.light()
+      if(!running&&!arena().running)pipeline.light()
     }
     for(const [i,c] of crew.entries()){
       await step('Finishing '+mechs[i].name)

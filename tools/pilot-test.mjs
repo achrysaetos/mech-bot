@@ -376,6 +376,14 @@ const tests={
       Object.defineProperty(p,'kit',{value:[]});assert.deepEqual(wants(),plans.map(()=>0),id+' without a gun')
     }
   },
+  'a Longreach without its rifle keeps moving'(){
+    let last=null,same=0
+    duel('longreach','kestrel',{seed:11,seconds:45,pilot:{skill:.65},before:({battle})=>battle.damage(battle.fighters[1],battle.fighters[0],'armR',1e5,'test',battle.fighters[0].centre,battle.fighters[0].centre.set(0,0,1)),each:({pilots:[p]})=>{
+      if(p.plan===last)return
+      last=p.plan;if(last?.id==='stalk'&&p.at.distanceTo(p.f.drive.pos)<2)same++
+    }})
+    assert.ok(same<3,'it chose the spot under its own feet '+same+' times')
+  },
   'it dodges, and then a second shot will find it'(){
     const dashes=[]
     duel('kestrel','thunderhead',{ground:open,pilot:{skill:.9},each:({battle,pilots:[p]})=>{if(p.dash&&p.dash!==dashes.at(-1)?.dash)dashes.push({dash:p.dash,time:battle.time})}})

@@ -2,7 +2,7 @@
 import {Vector3, Quaternion} from 'three'
 import {blank} from './figure.js'
 
-const {sin,cos,min,max,exp,hypot,atan2}=Math,WEAR=5,GIVE=1.5,HEAVE=4,RISE=.6
+const {sin,cos,min,max,exp,hypot,atan2}=Math,WEAR=5,GIVE=1.5,HEAVE=6,RISE=.6
 export const UP=new Vector3(0,1,0),SIDES=['L','R'],vector=(...v)=>new Vector3(...v)
 export const wrapped=a=>atan2(sin(a),cos(a))
 export function log(q,out=vector()){
