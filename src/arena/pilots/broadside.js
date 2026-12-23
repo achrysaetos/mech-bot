@@ -9,9 +9,9 @@ export const broadside={
   needs:['armR','armL','pods'],
   plans:{
     ...drills({near:35,cover:'Barrels are red. Wait for me.'}),
-    // Straight at you, both cannons running.
+    // Straight at you, both cannons running. Without them it is the pods.
     advance:{hold:[3.5,7],say:'Walking you down.',want:()=>.5,
-      orders:(s,p)=>({band:[14,30],pace:s.d>52?'run':'walk',care:.05,side:.05*p.book.side,fire:w=>rotary(w)||w.id==='breach'||w.id==='cutter',heat:88})},
+      orders:(s,p)=>({band:[14,30],pace:s.d>52?'run':'walk',care:.05,side:.05*p.book.side,fire:w=>!pods(w)&&!ripple(w)||!p.kit.some(rotary),heat:88})},
     // Rockets in small groups, beside you more than at you, while it closes the distance.
     pin:{hold:[2.5,5],say:'Keep your head down.',want:s=>s.seen&&s.d>40&&s.heat<60?.62:0,done:s=>s.d<32,
       orders:(s,p)=>({band:[22,40],pace:s.d>58?'run':'walk',care:.2,side:.2*p.book.side,fire:w=>pods(w)||rotary(w),heat:80})},
@@ -23,7 +23,7 @@ export const broadside={
     hold:{hold:[3,6],say:'I can wait.',want:(s,p)=>s.d>55&&p.plan?.id==='advance'?.6:0,done:s=>s.d<40,
       begin:(s,p)=>{p.at=p.seek(({at,walk,wall})=>(wall?.4:0)-at.length()/60-walk/30)},
       orders:(s,p)=>({at:p.at,pace:'walk',fire:w=>!rotary(w),heat:60})},
-    last:{hold:[5,10],say:'With me, then.',want:s=>s.health<.28?.9:0,
+    last:{own:true,hold:[5,10],say:'With me, then.',want:s=>s.health<.28?.9:0,
       orders:(s,p)=>({band:[7,16],pace:'run',care:0,side:0,heat:97})}
   }
 }

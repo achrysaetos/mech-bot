@@ -17,6 +17,8 @@ const THINK=12,LOOK=4                    // ticks between two thoughts, and betw
 const HOT=97
 const FADE=.8                            // seconds that a pilot trusts the course of a target it lost
 const RUMOUR=4                           // seconds until it hears roughly where a lost target went
+const GLANCE=.4                          // seconds out of sight after which it has to find the target again
+const CLOSE=8                            // metres to the closing ring at which it drops everything and walks in
 
 // A rack can come down inside a piece of cover, where nobody can get at it.
 const buried=({solids},{at:[x,z]})=>solids.some(s=>s.rack===undefined&&clearance(s,x,z)<0)
@@ -28,11 +30,11 @@ export class Autopilot{
     Object.assign(this,{match,battle,f,id,skill,seed:(seed*2654435761)>>>0})
     this.sway=mix(.12,.008,skill);this.react=mix(.6,.2,skill);this.book=playbook(f.mech)
     this.tick=id*5%THINK;this.core=max(...Object.values(f.zones).filter(z=>z.vital).map(z=>z.max))
-    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),y:0,seen:false,lost:0,met:false}
+    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),yaw:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
     this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={};this.pain=0
     this.way=0;this.gear=0;this.since=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
     this.pull={};this.gun=null;this.lead=0;this.mark=null;this.part=null
-    this.plan=null;this.at=null;this.news=null;this.orders={};this.noticed=0;this.vent=false;this.puff=0;this.press=0
+    this.plan=null;this.at=null;this.news=null;this.said=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.vent=false;this.puff=0;this.press=0
     for(let i=0;i<5;i++)this.random()
     this.side=this.random()<.5?1:-1
   }
@@ -57,12 +59,15 @@ export class Autopilot{
   charges(id){return this.f.system?.(id)?.left||0}
   // The gun that somebody else left it, and whether the arm is empty.
   get borrowed(){const {hand}=this.f;return hand?.gun&&hand.gun.id!==hand.home?hand.gun:null}
-  get bare(){const {hand}=this.f;return !!hand&&!hand.gun&&!this.f.swap}
+  get armed(){const {f}=this;return !!f.hand&&!f.zones[f.mech.hand.zone].lost}
+  get bare(){return this.armed&&!this.f.hand.gun&&!this.f.swap}
   eye(p,f=this.f){return vector(p.x,f.drive.altitude+f.mech.height*.7,p.z)}
 
   // ---- What it knows ----
   // Who to fight: whoever is quickest to bring down from here, weighed against old scores.
   choose(){
+    // Nobody looks round for another one with a big gun about to go off, or with a gun half in the hand.
+    if(this.foe?.alive&&(this.f.swap||this.charging))return
     const foes=this.battle.fighters.filter(e=>e.alive&&e.team!==this.f.team)
     let best=0,pick=null
     for(const e of foes){
@@ -76,17 +81,25 @@ export class Autopilot{
     }
     for(const k in this.grudge)this.grudge[k]*=.8
     if(pick===this.foe)return
-    this.foe=pick;this.part=null;this.plan=null
-    if(pick){Object.assign(this.mind,{seen:true,lost:0,met:false});this.mind.pos.copy(pick.drive.pos);this.watch(0);this.drift.copy(pick.drive.vel)}
+    this.foe=pick;this.part=null;this.noticed=this.spent=0;this.threat=1
+    if(!this.book.plans[this.plan?.id]?.own)this.plan=null
+    if(!pick)return
+    const {mind}=this,{pos}=pick.drive
+    Object.assign(mind,{lost:0,view:0,met:false,dug:false,yaw:bearing(pos,this.f.drive.pos)})
+    mind.pos.copy(pos);mind.vel.set(0,0,0);this.watch(0);this.drift.copy(mind.vel)
   }
   // Follow the target by eye. Out of sight, it only guesses on from where the target was last seen.
   watch(dt){
-    const {mind,foe,f,battle}=this,{pos,vel,altitude}=foe.drive
+    const {mind,foe,f,battle}=this,{pos,vel,yaw,altitude}=foe.drive
     if(this.tick%LOOK===0||!dt){
       const eye=this.eye(f.drive.pos)
       mind.seen=this.sees(eye,foe.centre)&&battle.sees(eye,foe)
     }
-    if(mind.seen){mind.pos.copy(pos);mind.vel.copy(vel);mind.y=altitude;mind.lost=0;mind.met=true;return}
+    if(mind.seen){
+      mind.view=mind.lost>GLANCE?0:mind.view+dt
+      mind.pos.copy(pos);mind.vel.copy(vel);Object.assign(mind,{yaw,y:altitude,lost:0,met:true,dug:foe.braceState?.level>.5})
+      return
+    }
     mind.lost+=dt;mind.y=0
     mind.pos.addScaledVector(mind.vel,dt);mind.vel.multiplyScalar(exp(-dt/FADE))
     // A machine this size is heard, more or less.
@@ -97,25 +110,33 @@ export class Autopilot{
     const {f,foe,mind}=this,{pos,yaw}=f.drive,d=flat(mind.pos,pos),to=bearing(pos,mind.pos)
     const weak=foe.overheated||foe.venting||foe.open||foe.stun>0||foe.swap||loaded(foe)<.35
     this.noticed=weak&&mind.seen?this.noticed+THINK*TIMESTEP:0
+    // It takes a moment to notice that the target has fired its guns empty.
+    const full=loaded(foe)
+    if(mind.seen){
+      this.spent=full<this.threat?this.spent+THINK*TIMESTEP:0
+      if(full>this.threat||this.spent>=this.react){this.threat=full;this.spent=0}
+    }
     const near=mind.pos.clone().sub(pos).setY(0),closing=d?f.drive.vel.clone().sub(mind.vel).dot(near)/d:0
     const heavy=this.kit.filter(w=>big(w.spec)),alpha=heavy.reduce((sum,w)=>sum+volley(w.spec),0)
     return this.s={
       d,to,soon:max(0,d-closing*1.2),                         // metres now, and in about a second
       seen:mind.seen,lost:mind.lost,met:mind.met,
       still:mind.vel.length()<2.5,
+      dug:mind.dug,                                           // it was in its stance when last seen
       open:this.noticed>=this.react,                          // the target cannot hit back just now, and it was noticed
-      behind:abs(wrap(bearing(mind.pos,pos)-foe.drive.yaw)),  // how far round the target I am: 0 in front, PI behind
+      behind:abs(wrap(bearing(mind.pos,pos)-mind.yaw)),  // how far round the target I am: 0 in front, PI behind
       beside:abs(wrap(to-yaw)),                               // how far off my own nose the target is
       there:this.at?flat(this.at,pos):Infinity,               // metres to the place that the plan chose
       heat:f.heat,hot:f.overheated,health:f.health,edge:f.health-foe.health,pain:this.pain,
       cool:!this.battle.glows?.(f)&&f.heat<40,                // smoke would hide it
-      threat:loaded(foe),                                     // how much of the target's firepower is ready
+      threat:this.threat,                                     // how much of the target's firepower is ready
       ready:alpha?heavy.reduce((sum,w)=>sum+(w.phase==='ready'&&!w.clock?volley(w.spec):0),0)/alpha:0
     }
   }
   // The rack worth walking to: what it holds, how far it is for me, and how much sooner I get there.
   rack(){
     const {f,mind,book,battle}=this,{hand}=f
+    if(!this.armed)return null
     let best=null
     for(const r of battle.racks||[]){
       const id=r.gun?.id??r.spare?.id,at=vector(r.at[0],0,r.at[1]),d=flat(at,f.drive.pos)
@@ -129,7 +150,7 @@ export class Autopilot{
   // The best place to stand. `rate` gets {at, d, walk, line, wall}: metres to the target and to me,
   // whether the target can be seen from there, and whether something solid covers the back.
   seek(rate){
-    const {mind,f,match}=this,{pos}=f.drive,limit=match.ring-f.mech.chassis.radius-2,foe=this.eye(mind.pos,this.foe)
+    const {mind,f,match}=this,{pos}=f.drive,limit=this.edge-2,foe=this.eye(mind.pos,this.foe)
     let best=-Infinity,pick=null
     for(const at of this.paths.places){
       if(hypot(at.x,at.z)>limit)continue
@@ -148,26 +169,27 @@ export class Autopilot{
   // Hold a plan until it is done or has run its time, then take the one that suits the moment.
   decide(s){
     const {plans}=this.book,{time}=this.battle,held=this.plan&&plans[this.plan.id],age=this.plan?time-this.plan.since:0
-    // Nobody gets up while the big gun is about to go off.
-    if(held&&this.kit.some(w=>big(w.spec)&&w.phase==='windup'))return
+    if(held&&this.charging)return
     const over=!held||age>this.plan.most||held.fail?.(s,this)||age>this.plan.least&&held.done?.(s,this)
     if(!over&&age<this.plan.least)return
     let best=-Infinity,pick=null
     for(const [id,plan] of Object.entries(plans)){
       const fresh=id!==this.plan?.id
-      const score=plan.want(s,this)*(1+this.normal()*mix(.3,.06,this.skill))*(fresh?1:over?.7:1.3)
+      // How it feels about each plan is settled once, or it would change its mind with every thought.
+      const mood=this.mood[id]??=1+this.normal()*mix(.3,.06,this.skill)
+      const score=plan.want(s,this)*mood*(fresh?1:over?.7:1.3)
       if(score>best){best=score;pick=id}
     }
     if(!over&&pick===this.plan.id)return
     this.adopt(pick,s)
   }
   adopt(id,s){
-    const plan=this.book.plans[id],[least,most]=plan.hold,again=this.plan?.id===id
+    const plan=this.book.plans[id],[least,most]=plan.hold,again=this.said===id
     this.at=null
     plan.begin?.(s,this)
     const say=typeof plan.say==='function'?plan.say(s,this):plan.say
     this.plan={id,say,since:this.battle.time,least,most:most*(1+this.normal()*.12)}
-    this.part=null
+    this.part=null;this.said=id;this.mood={}
     if(!again)this.news={plan:id,say}
   }
   // Which part of the target to shoot at: the core, or a limb worth more than the time it costs. Light
@@ -201,13 +223,26 @@ export class Autopilot{
     this.pain*=.965
     const s=this.survey()
     this.decide(s)
-    // All weapons share one aim point. It belongs to the best gun, and for a moment to a lobbed
-    // weapon that is ready, because that one has to aim much further ahead.
-    const lob=this.tick%240<100&&this.kit.find(w=>w.spec.lob&&s.d<w.spec.range&&(w.phase!=='ready'||!w.clock))
-    this.gun=lob||this.kit.map(w=>[volley(w.spec)*CHANCE[w.spec.kind](w.spec,s.d,this.foe.mech,this.sway)/(.25+w.clock),w]).sort((a,b)=>b[0]-a[0])[0]?.[1]||null
+    this.orders=this.flee(this.brief(s))
+    // All weapons share one aim point. It belongs to the best gun that the plan may use, and for a moment
+    // to a lobbed weapon that is ready, because that one has to aim much further ahead.
+    const {fire=()=>true}=this.orders,may=this.kit.filter(w=>fire(w,this)),kit=may.length?may:this.kit
+    const lob=this.tick%240<100&&kit.find(w=>w.spec.lob&&s.d<w.spec.range&&(w.phase!=='ready'||!w.clock))
+    this.gun=lob||kit.map(w=>[volley(w.spec)*CHANCE[w.spec.kind](w.spec,s.d,this.foe.mech,this.sway)/(.25+w.clock),w]).sort((a,b)=>b[0]-a[0])[0]?.[1]||null
     this.look()
-    this.orders=this.brief(s)
     steer(this,this.orders,s)
+  }
+  get charging(){return this.kit.some(w=>big(w.spec)&&w.phase==='windup')}
+  // Metres from the middle at which it can still stand. The ring that closes in overtime takes some more.
+  get edge(){
+    const {match,f}=this,{closing}=match.rules
+    return match.ring-f.mech.chassis.radius-(match.phase==='overtime'?CLOSE*match.ground.radius/closing:0)
+  }
+  // No plan is worth standing in the ring for.
+  flee(orders){
+    const {pos}=this.f.drive
+    if(this.match.phase!=='overtime'||hypot(pos.x,pos.z)<this.match.ring-this.f.mech.chassis.radius-CLOSE)return orders
+    return {...orders,at:null,pace:'run',brace:false,firm:false}
   }
   // How hot it thinks it is. A beginner misses part of the heat, and overheats.
   get warmth(){return this.f.heat-30*(1-this.skill)**2}
@@ -251,11 +286,13 @@ export class Autopilot{
     return Object.assign(input,this.pull,this.levers(orders,dash))
   }
   // Everything that is neither a foot nor a trigger: the stance, the vents, smoke, and a gun from a rack.
-  levers({brace=false,vent=false,smoke=false,swap=false},dash){
+  levers({brace=false,smoke=false,swap=false,blind=false,through=false},dash){
     const {f,battle,mind,plan}=this
-    // Open vents are an invitation, so it opens them where nobody is looking, and shuts them when somebody does.
+    // Open vents are an invitation, so it opens them where nobody is looking. Whoever comes after it finds
+    // them open for a moment.
     // A beginner thinks of it late.
-    this.vent=vent&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill))&&!mind.seen
+    const alone=this.vent?!mind.seen||mind.view<this.react*2:mind.lost>GLANCE
+    this.vent=!blind&&!through&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill))&&alone
     // One press for each plan.
     if(smoke&&this.puff!==plan.since&&this.charges('smoke')){this.puff=plan.since;this.press=battle.time+.1}
     return {brace:!!brace&&!dash,vent:this.vent,smoke:battle.time<this.press,swap:!!swap&&!f.swap&&!!battle.offer?.(f)}
@@ -265,7 +302,7 @@ export class Autopilot{
   trigger(far){
     const {f,foe,battle,mind}=this,{fire=()=>true,main=null,heat:cap=75,blind=false,reckless=false,through=false}=this.orders
     const pull=this.pull={primary:false,secondary:false,special:false}
-    if(f.overheated||this.vent||f.stun>0||!mind.seen&&!blind&&!through)return
+    if(f.overheated||this.vent||f.stun>0||!blind&&!through&&(!mind.seen||mind.view<this.react))return
     const {kit}=this,ready=kit.filter(w=>w.phase==='ready'&&w.clock===0)
     const thrift=w=>volley(w.spec)/max(1,w.spec.heat),best=max(0,...kit.map(thrift))
     const saved=main?max(0,...kit.map(w=>main(w,this)&&w.clock<1&&w.phase==='ready'?w.spec.heat:0)):0
@@ -290,7 +327,7 @@ export class Autopilot{
   }
   // It stands in its corner again, everybody has moved, and so has the cover.
   regroup(){
-    this.foe=this.plan=this.dash=this.mark=this.at=null;this.vent=this.hop=false;this.pull={}
+    this.foe=this.plan=this.said=this.dash=this.mark=this.at=null;this.vent=this.hop=false;this.pull={}
     this.gear=this.stuck=this.detour=this.nerve=this.pain=this.noticed=this.review=0
     this.drift.set(0,0,0)
   }

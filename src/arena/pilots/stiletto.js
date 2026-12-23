@@ -23,8 +23,8 @@ export const stiletto={
     // In and out. It leaves to the same side every time.
     away:{hold:[2,3.6],say:'Catch me.',want:(s,p)=>p.plan?.id==='dive'&&s.d<35?1.05:s.d<18&&s.threat>.6?.8:0,done:s=>s.d>48||s.lost>.8,
       begin:(s,p)=>{p.at=beside(p,s,p.book.side,55,.9)},
-      orders:(s,p)=>({at:p.at,pace:'run',fire:w=>!swarm(w),heat:80,vent:true,face:s.d>25?'way':undefined})},
-    last:{hold:[4,8],say:'One more pass.',want:s=>s.health<.25?.8:0,
+      orders:(s,p)=>({at:p.at,pace:'run',fire:w=>!swarm(w),heat:80,face:s.d>25?'way':undefined})},
+    last:{own:true,hold:[4,8],say:'One more pass.',want:s=>s.health<.25?.8:0,
       orders:(s,p)=>({band:[10,20],pace:'run',side:.7*p.book.side,care:.1,heat:95})}
   }
 }

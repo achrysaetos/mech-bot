@@ -22,7 +22,7 @@ const WINDOW=1.2,EVERY=.4                // seconds that the watcher looks back,
 // What a person who has understood the plan does about it. src/arena/README.md tells the player the same.
 const chase={band:[14,30],pace:'run',care:.1,heat:95},away=(near,far)=>({band:[near,far],pace:'run',care:.6,heat:85})
 const flank={begin:(s,p)=>beside(p,s,p.side||1,32),orders:(s,p)=>({at:p.read.at,pace:'run',heat:90})}
-const hide={begin:(s,p)=>shelter(p,30),orders:(s,p)=>({at:p.read.at,pace:'run',show:-1,heat:60,vent:true})}
+const hide={begin:(s,p)=>shelter(p,30),orders:(s,p)=>({at:p.read.at,pace:'run',show:-1,heat:60})}
 const run=orders=>({orders:()=>orders}),slip=(near,far)=>({orders:(s,p)=>({band:[near,far],pace:'run',side:.6*p.side,heat:75})})
 const rush=run(chase)
 const COMMON={cover:rush,fetch:rush,wall:flank,veil:slip(35,60),

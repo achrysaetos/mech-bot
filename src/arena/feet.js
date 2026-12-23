@@ -94,17 +94,17 @@ function strip({from,to,width},x,z){
   return hypot(x-from[0]-dx*u,z-from[1]-dz*u)-width/2
 }
 
-// The bearing of something heavy that is about to strike here, once there was time to notice it.
+// The way that something heavy flies which is about to strike here, once there was time to see it.
 function danger(p){
-  const {f,battle,react}=p,{pos,vel}=f.drive,size=girth(f.mech)
+  const {f,battle,react}=p,{pos,vel}=f.drive,size=girth(f.mech),eye=p.eye(pos)
   for(const s of battle.shots){
-    if(battle.fighters[s.who].team===f.team||!big(s.spec)||s.spec.range-s.left<react*s.spec.speed)continue
+    if(battle.fighters[s.who].team===f.team||!big(s.spec)||s.spec.range-s.left<react*s.spec.speed||!p.sees(eye,s.at))continue
     const away=s.at.clone().sub(pos).setY(0),rush=s.vel.clone().setY(0).sub(vel)
     const t=clamp(-away.dot(rush)/max(1,rush.lengthSq()),0,1.2),miss=away.addScaledVector(rush,t).length()
     if(t>.1&&miss<size+s.spec.splash*.8+.6)return atan2(s.vel.x,s.vel.z)
   }
   for(const e of battle.fighters){
-    if(!e.alive||e.team===f.team)continue
+    if(!e.alive||e.team===f.team||!(e===p.foe?p.mind.seen&&p.mind.view>react:p.sees(eye,e.centre)&&battle.sees(eye,e)))continue
     for(const w of guns(e)){
       if(w.phase!=='windup'||!big(w.spec)||w.clock>.3||w.spec.windup-w.clock<react)continue
       const {at,dir}=e.drive.bore(w.spec.mounts[0]),to=f.centre.sub(at),d=to.length()
@@ -122,10 +122,10 @@ export function dodge(p){
   const from=danger(p)
   if(from===null)return
   const free=side=>{
-    const way=from+side*PI/2,x=pos.x+sin(way)*9,z=pos.z+cos(way)*9
+    const way=from-side*PI/2,x=pos.x+sin(way)*9,z=pos.z+cos(way)*9
     return hypot(x,z)<p.match.ring-c.radius&&battle.solids.every(s=>clearance(s,x,z)>c.radius&&clearance(s,(x+pos.x)/2,(z+pos.z)/2)>c.radius)
   }
   const habit=p.random()<.75?p.book.side:-p.book.side,side=[habit,-habit].find(free)
   p.nerve=time+mix(4.5,2.6,p.skill)
-  if(side)p.dash={way:from+side*PI/2,until:time+DASH}
+  if(side)p.dash={way:from-side*PI/2,until:time+DASH}
 }

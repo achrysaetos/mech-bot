@@ -70,6 +70,8 @@ export function loaded(f,soon=1.3){
   let all=0,ready=0
   if(f.overheated||f.venting||f.open||f.swap&&f.swap.phase!=='wake')return 0
   for(const w of guns(f)){
+    // A gun that charges this long threatens nobody until it does.
+    if(w.phase!=='windup'&&w.spec.windup>=soon)continue
     const n=volley(w.spec)*(big(w.spec)?1:.5)
     all+=n
     if((w.phase==='ready'?w.clock+w.spec.windup:w.phase==='windup'?w.clock:w.spec.cooldown)<soon)ready+=n

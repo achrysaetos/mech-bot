@@ -33,7 +33,7 @@ export const thunderhead={
     shove:{hold:[2.4,4.5],say:'Get off me.',want:s=>min(s.d,s.soon+6)<25&&s.seen?.95:0,done:s=>s.d>40,
       orders:(s,p)=>({band:[40,70],pace:'run',care:.6,side:.15*p.book.side,heat:90})},
     // Nothing can get behind a machine with its back to a tower.
-    last:{hold:[6,14],say:'Come and get me.',want:s=>s.health<.3?.9:0,
+    last:{own:true,hold:[6,14],say:'Come and get me.',want:s=>s.health<.3?.9:0,
       begin:(s,p)=>{p.at=p.seek(({d,walk,line,wall})=>(wall?1:0)+(line?.3:0)-walk/22-max(0,30-d)/20)},
       orders:(s,p)=>({at:p.at,pace:s.there<4?'still':'run',brace:s.there<4,firm:s.there<4,main:howitzer,heat:96})}
   }

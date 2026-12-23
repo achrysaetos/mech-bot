@@ -6,6 +6,7 @@
 //   begin   chooses a place or a side, once
 //   done    true when the plan has served its purpose. It counts once the plan has lasted its least time
 //   fail    true when the plan makes no sense any more. It counts at once
+//   own     true when the plan is about the machine itself. It goes on when the pilot turns to another target
 //   orders  what the feet and the hands do meanwhile:
 //     at      go there and stay                pace    'still', 'walk' or 'run'
 //     band    [near, far] metres to the target side    circle: + to its own left, - to its right
@@ -15,7 +16,6 @@
 //     firm    does not dodge                   brace   takes the stance of its machine
 //     blind   shells a target it cannot see    face    'way' turns its back to run
 //     through shoots at a wall that breaks, to get at the target behind it
-//     vent    opens the vents where nobody looks
 //     smoke   lets one canister go             swap    takes the gun of a rack in reach
 //     reckless  fires a main gun even if it throws the mech on its back
 // A book also has `side`, the side it mostly dodges to and goes round you (+1 is its own left), `likes`,

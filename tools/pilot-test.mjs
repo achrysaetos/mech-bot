@@ -1,18 +1,21 @@
 // The rival pilots without a browser: what they know, how long they keep a plan, and whether they use
 // what lies around. tools/rivals.mjs measures how well a person could read them.
 import assert from 'node:assert/strict'
+import {Vector3} from 'three'
 import {crane} from '../src/arsenal/index.js'
 import {RACK} from '../src/combat/racks.js'
 import {solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
 import {grounds} from '../src/arena/grounds.js'
+import {dodge} from '../src/arena/feet.js'
+import {guns} from '../src/arena/gunnery.js'
 import {pathsIn} from '../src/arena/paths.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
-const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),guns=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
-const duel=(a,b,{seed=1,seconds=60,ground,pilot='player',before,each}={})=>{
-  const match=new Match({entries:[{mech:mechs[a],pilot:{skill:.65}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
+const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),racked=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
+const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each}={})=>{
+  const match=new Match({entries:[{mech:mechs[a],pilot:{skill}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
   before?.(match)
   while(match.phase!=='over'&&match.battle.time<seconds){events.push(...match.step());each?.(match)}
   return {match,events,me:match.pilots[0]}
@@ -27,17 +30,17 @@ const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
 
 const tests={
   'every plan can be told, wanted and carried out'(){
-    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','vent','smoke','swap','reckless'])
+    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless'])
     const books=[...Object.values(mechs),Object.create(mechs.kestrel,{id:{value:'stranger'}})]
     for(const mech of books){
       const book=playbook(mech),{plans,side,needs=[],likes={}}=book,most={}
       assert.ok(side===1||side===-1)
       for(const zone of needs)assert.ok(mech.zones[zone],`${mech.id} has no ${zone} to repair`)
-      for(const gun of Object.keys(likes))assert.ok(guns.includes(gun),`there is no ${gun} to like`)
+      for(const gun of Object.keys(likes))assert.ok(racked.includes(gun),`there is no ${gun} to like`)
       const match=new Match({entries:[{mech,pilot:{skill:.65}},{mech:mechs.longreach,pilot:'player'}],seed:3,ground:open}),p=match.pilots[0]
       p.book=book
       while(!p.plan)match.step()
-      const [gun]=guns,rack={id:gun,at:p.f.drive.pos.clone(),d:9,ahead:9,worth:1,score:1,own:false}
+      const [gun]=racked,rack={id:gun,at:p.f.drive.pos.clone(),d:9,ahead:9,worth:1,score:1,own:false}
       p.rack=()=>rack;p.wall=()=>1;p.charges=()=>1;Object.defineProperty(p,'borrowed',{value:{id:gun}})
       for(const [id,plan] of Object.entries(plans)){
         assert.ok(plan.hold[0]>=1.5&&plan.hold[1]>plan.hold[0],`${mech.id} ${id} is too short to read`)
@@ -75,9 +78,121 @@ const tests={
   'it fetches the gun from a rack and uses it'(){
     for(const id of ['kestrel','broadside']){
       if(!mechs[id].hand)continue
-      const {events}=duel(id,'longreach',{seconds:45,ground:open}),took=events.find(e=>e.type==='swap'&&e.who===0&&e.stage==='ready')
-      assert.ok(took,id+' never took a gun');assert.ok(events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time),id+' never fired it')
+      const used=[1,2,3,4].filter(seed=>{
+        const {events}=duel(id,'longreach',{seconds:32,ground:open,seed}),took=events.find(e=>e.type==='swap'&&e.who===0&&e.stage==='ready')
+        return took&&events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time)
+      })
+      assert.ok(used.length>=2,`${id} used a gun from a rack in ${used.length} of 4 fights`)
     }
+  },
+  'what it cannot see stays hidden from it'(){
+    const steel={at:[0,20],size:[60,30,4]}
+    // It saw a loaded mech walk behind steel. There the mech turns its back, fires itself empty, and charges.
+    const {me}=duel('kestrel','longreach',{seconds:8,ground:{...open,solids:[steel]},skill:1,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      if(phase!=='fight')return
+      p.foe&&(p.adopt('trade',p.survey()),p.plan.least=99);place(a,0,0)
+      if(battle.time<5)place(b,42,22,Math.atan2(-42,-22))
+      else if(battle.time<5.1)place(b,0,40,Math.PI)
+      else{
+        place(b,0,40,0)
+        for(const w of Object.values(b.weapons))w.clock=w.spec.cooldown
+        Object.assign(b.weapons.rail,{phase:'windup',clock:.2});assert.equal(p.dash,null,'it dodges a charge behind steel')
+      }
+    }})
+    const {behind,threat}=me.survey()
+    assert.ok(behind<1,'it knows that the hidden mech has turned round');assert.ok(threat>.9,'it knows that the hidden guns are empty: '+threat)
+  },
+  'it takes a moment to shoot at someone who comes out of cover'(){
+    const steel={at:[0,20],size:[60,30,4]},first=skill=>{
+      let out=0
+      const {events}=duel('kestrel','longreach',{seconds:11,ground:{...open,solids:[steel]},skill,before:({pilots:[p]})=>{
+        // It stands still and only has to shoot.
+        const {think}=p
+        p.think=()=>{think.call(p);p.gear=0}
+      },each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters
+        if(phase!=='fight')return
+        if(battle.time<4)place(a,0,0)
+        if(p.foe){p.adopt('trade',p.survey());p.plan.least=99}
+        battle.time<8?place(b,0,40,Math.PI):place(b,42,22,Math.PI);if(!out&&battle.time>=8)out=battle.time
+      }})
+      return events.find(e=>e.type==='fire'&&e.who===0&&e.time>out)?.time-out
+    }
+    const rookie=first(0),ace=first(1)
+    assert.ok(ace>.19&&ace<.6,'an ace needs '+ace);assert.ok(rookie>.59,'a rookie needs '+rookie)
+  },
+  'whoever comes after it finds its vents open'(){
+    const steel={at:[0,20],size:[60,30,4]}
+    let open=0
+    duel('kestrel','longreach',{seconds:9,ground:{...grounds[0],stages:null,solids:[steel]},each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      if(phase!=='fight')return
+      if(p.foe){p.adopt('cover',p.survey());p.plan.least=99}
+      place(a,0,0);battle.time<6?place(b,0,40,Math.PI):place(b,42,22,Math.PI)
+      if(battle.time<6)a.heat=80;else if(a.venting)open+=1/120
+    }})
+    assert.ok(open>.5&&open<1.5,`they stay open for ${open} s`)
+  },
+  'without its arm it leaves the racks alone'(){
+    const {events,me}=duel('kestrel','longreach',{seconds:22,ground:open,each:({battle})=>{
+      const [f]=battle.fighters,{zone}=f.mech.hand
+      if(battle.time>12&&!f.zones[zone].lost)battle.damage(f,f,zone,1e4,'test',f.centre,new Vector3(0,0,1))
+    }})
+    assert.ok(me.f.zones[me.f.mech.hand.zone].lost);assert.ok(me.battle.racks.length,'there is no rack')
+    assert.deepEqual(events.filter(e=>e.type==='plan'&&e.who===0&&e.time>12.5&&e.plan==='fetch'),[])
+  },
+  'without its cannons Broadside uses the pods'(){
+    const {events}=duel('broadside','kestrel',{seconds:26,ground:open,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      if(phase!=='fight')return
+      place(a,0,0);place(b,0,25,Math.PI);b.zones.core.hp=b.zones.core.max
+      for(const w of guns(a))if(w.spec.slot==='primary')w.disabled=true
+      if(p.foe){p.adopt('advance',p.survey());p.plan.least=99}
+    }})
+    assert.ok(events.some(e=>e.type==='fire'&&e.who===0))
+  },
+  'it walks in from the ring that closes'(){
+    const match=new Match({entries:[{mech:mechs.thunderhead,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],seed:2,ground:open,rules:{rounds:{duel:[4]}}}),[a,b]=match.battle.fighters
+    let burnt=0,late=0
+    while(match.phase!=='over'&&late<14){
+      const was=match.phase
+      for(const e of match.step())if(e.type==='hit'&&e.who===0&&e.weapon==='ring')burnt+=e.damage
+      if(match.phase!=='overtime'){place(b,0,-20);place(a,0,open.radius-6,Math.PI);continue}
+      late+=1/120;b.zones.core.hp=b.zones.core.max;a.zones.core.hp=a.zones.core.max
+      if(was==='overtime'&&match.pilots[0].plan&&late<2)match.pilots[0].adopt('dig',match.pilots[0].survey())
+    }
+    assert.ok(late>=14);assert.equal(burnt,0,'the ring burnt it for '+burnt)
+  },
+  'it dodges mostly to the side in its book'(){
+    for(const id of Object.keys(mechs)){
+      const match=new Match({entries:[{mech:mechs[id],pilot:{skill:1}},{mech:mechs.longreach,pilot:'player'}],seed:5,ground:open}),p=match.pilots[0],{battle}=match,[a,b]=battle.fighters
+      while(match.phase!=='fight')match.step()
+      place(a,0,0);place(b,0,60,Math.PI)
+      const {spec}=b.weapons.rail,v=new Vector3(0,0,-spec.speed),shot={who:1,spec,at:a.centre.setZ(40),vel:v,left:1}
+      let own=0
+      for(let i=0;i<200;i++){
+        battle.shots=[shot];p.dash=null;p.nerve=0;p.orders={};a.heat=0;dodge(p)
+        if(p.dash)own+=Math.sin(p.dash.way)*p.book.side>0
+      }
+      assert.ok(own>120&&own<180,`${id} dodges ${own} of 200 times to its side`)
+    }
+  },
+  'it aims with a gun that its plan may fire'(){
+    let wrong=0
+    duel('thunderhead','kestrel',{seconds:20,ground:open,pilot:{skill:.65},each:({pilots:[p]})=>{
+      if(p.gun&&p.orders.fire&&!p.orders.fire(p.gun,p)&&p.kit.some(w=>p.orders.fire(w,p)))wrong++
+    }})
+    assert.equal(wrong,0)
+  },
+  'in a crowd it keeps its head'(){
+    const match=new Match({mode:'brawl',entries:Object.values(mechs).map(mech=>({mech,pilot:{skill:.65}})),seed:7}),said={}
+    while(match.phase!=='over'&&match.battle.time<40)for(const e of match.step())if(e.type==='plan'){assert.notEqual(said[e.who],e.plan,`${match.battle.fighters[e.who].mech.id} says ${e.plan} twice`);said[e.who]=e.plan}
+    // Another target, out of sight: it knows nothing about its speed.
+    const p=match.pilots.find(p=>p?.f.alive&&p.foe?.alive),other=match.battle.fighters.find(f=>f.alive&&f!==p.f&&f!==p.foe)
+    if(!other)return
+    p.mind.vel.set(20,0,0);p.sees=()=>false;p.foe={alive:false};match.battle.fighters=[p.f,other];p.choose()
+    assert.equal(p.foe,other);assert.equal(p.mind.vel.length(),0)
   },
   'it can aim at every part of every mech'(){
     for(const foe of Object.keys(mechs))duel('kestrel',foe,{seconds:6,ground:open,each:({battle})=>{
@@ -87,7 +202,7 @@ const tests={
   'it does not jump or light its thrusters into an overheat'(){
     for(const way of ['jump','boost'])for(const [heat,may] of [[40,true],[95,false]]){
       let staged=false,did=false
-      duel('kestrel','longreach',{seconds:5,ground:open,before:({pilots:[p]})=>{p.skill=1},each:({battle:{fighters:[f]},pilots:[p]})=>{
+      duel('kestrel','longreach',{seconds:5,ground:open,skill:1,each:({battle:{fighters:[f]},pilots:[p]})=>{
         if(!p.foe)return
         did||=staged&&f.input[way];staged=true
         f.heat=heat;f.lit=false;f.drive.boost=0;p.think=()=>{};p.gear=2;p.hop=way==='jump'
@@ -148,4 +263,4 @@ const tests={
   }
 }
 const only=process.argv[2]
-for(const [name,test] of Object.entries(tests)){if(only&&!name.includes(only))continue;test();console.log('ok  ',name)}
+for(const [name,test] of Object.entries(tests)){if(only&&!only.split('|').some(part=>name.includes(part)))continue;test();console.log('ok  ',name)}
