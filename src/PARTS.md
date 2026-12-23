@@ -54,6 +54,7 @@ export const vents=battle=>{
 | Hook | When, and what it returns |
 | --- | --- |
 | `input(input,f)` | Before a mech obeys its pilot. Returns the input to use |
+| `pace(factor,f)` | How fast its legs carry and turn it. 1 is as fast as it can with what it has left. From about 1.6 its feet no longer follow |
 | `before(dt)` | Everyone has moved and is posed. No weapon has fired yet |
 | `ready(yes,f,w)` | A trigger is pulled and the weapon could fire. Return false to hold it back |
 | `warmth(amount,f)` | Heat that something makes. Return the heat to add |
