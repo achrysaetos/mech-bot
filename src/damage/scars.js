@@ -8,9 +8,10 @@ import * as T from 'three'
 const {min,max,floor,ceil,round}=Math
 export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5
 // The `wear` texture of a mech view. Row 0 has one texel per bone: char, flash, hot, and the part
-// that the bone belongs to. Row 1 has one per part: primer. The rows below hold the wounds.
+// that the bone belongs to. Row 1 has one per part: primer, lights out. The rows below hold the wounds.
 export const WIDE=128,ROWS=10,MOST=255
 const CELL=.3,GRID=.17
+const SOOT=190               // paint shows through the thickest soot, or every long fight would end in black
 
 const nothing=(format,type,internal)=>{
   const t=new T.Data3DTexture(new Uint8Array(4),1,1,1)
@@ -76,15 +77,21 @@ export class Scars{
     for(let z=lo[2];z<=hi[2];z++)for(let y=lo[1];y<=hi[1];y++)for(let x=lo[0];x<=hi[0];x++)fn((x+dims[0]*(y+dims[1]*z))*4,[x,y,z])
   }
   splat({at,wide,r,soot=0,strip=0}){
-    const R=wide??r*2,{data}=this.field.image
     if(!soot&&!strip)return
-    this.around(at,R+GRID,this.fd,this.fs,(i,cell)=>{
-      let d=0
-      for(let k=0;k<3;k++)d+=(this.low.getComponent(k)+(cell[k]+.5)*this.fs[k]-at[k])**2
-      const f=max(0,1-Math.sqrt(d)/(R+GRID*.5)),g=f*f*(3-2*f)
-      // Each layer covers a share of what is still clean.
-      data[i]+=round((255-data[i])*min(1,soot*g));data[i+1]+=round((255-data[i+1])*min(1,strip*g))
-    })
+    const R=(wide??r*2)+GRID*.5,{data}=this.field.image,{fd,fs}=this,low=this.low.toArray()
+    const lo=low.map((n,k)=>max(0,ceil((at[k]-R-n)/fs[k]-.5))),hi=low.map((n,k)=>min(fd[k]-1,floor((at[k]+R-n)/fs[k]-.5)))
+    const off=(k,i)=>(low[k]+(i+.5)*fs[k]-at[k])**2
+    for(let z=lo[2];z<=hi[2];z++)for(let y=lo[1];y<=hi[1];y++){
+      const flat=off(2,z)+off(1,y)
+      if(flat>R*R)continue
+      for(let x=lo[0],i=(lo[0]+fd[0]*(y+fd[1]*z))*4;x<=hi[0];x++,i+=4){
+        const f=1-Math.sqrt(flat+off(0,x))/R
+        if(f<=0)continue
+        const g=f*f*(3-2*f)
+        // Each layer covers a share of what is still clean.
+        if(data[i]<SOOT)data[i]+=round((SOOT-data[i])*min(1,soot*g));data[i+1]+=round((255-data[i+1])*min(1,strip*g))
+      }
+    }
   }
   // Take the marks off some parts and draw the others again.
   clear(parts){
@@ -117,9 +124,10 @@ export const fillGLSL=`
   vScar.x=texelFetch(wear,ivec2(int(skinIndex.x),0),0).w;
   vScar.y=texelFetch(wear,ivec2(int(vScar.x+.5),1),0).x;
   vScar.z=texelFetch(wear,ivec2(int(skinIndex.x),0),0).x;
-  vScar.w=0.;
+  vScar.w=texelFetch(wear,ivec2(int(vScar.x+.5),1),0).y;
 `
-// Fragment shader. Call scars() after the paint and its everyday wear, before the lights.
+// Fragment shader. Call scars() after the paint and its everyday wear, before the lights. `ember` is the
+// light that the surface gives off itself: marks put lamps out and hot metal adds to it.
 export const scarsGLSL=`
 varying vec4 vScar;
 uniform highp sampler2D wear;
@@ -132,7 +140,10 @@ vec4 scarGrain(sampler2D e,vec3 p,vec3 n){
   // A little blurred: paint comes off in flakes and not in dust.
   return texture2D(e,p.zy,1.6)*w.x+texture2D(e,p.xz,1.6)*w.y+texture2D(e,p.xy,1.6)*w.z;
 }
+// The light of hot steel, from yellow over red to nothing.
+vec3 hotSteel(float h){h=max(0.,h*1.3-.3);return vec3(3.4*h,1.15*h*h*h,.35*h*h*h*h*h);}
 void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout vec3 lip,inout vec3 ember,vec3 p,vec3 n,float cavity,sampler2D enamel){
+  ember*=1.-vScar.w;
   vec4 field=texture(scarField,(p-scarLow)/scarSpan);
   uvec4 near=texelFetch(scarCells,ivec3((p-scarLow)/scarSpan*vec3(textureSize(scarCells,0))),0);
   if(field.r+field.g+vScar.y+vScar.z<.004&&near==uvec4(0u))return;
@@ -140,7 +151,8 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   float big=(broad.r-.5)*2.2,fine=(small.r-.5)*2.2;
   // How far a point is into the bare steel, the primer, a hole and the soot.
   float peel=field.g*1.5-.62-big*.75-fine*.42;
-  float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.17,-.1,peel),hole=0.,burnt=0.,soot=field.r*(1.05+big*.8+fine*.35),fresh=0.;
+  float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.17,-.1,peel),hole=0.,burnt=0.,soot=field.r*(1.02+big*1.1+fine*.4),fresh=0.;
+  vec3 glow=vec3(0.);
   lip+=(small.yzw-vec3(.5,.5,0.))*.3*bare;
   for(int i=0;i<4;i++){
     int id=int(near[i]);
@@ -174,7 +186,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       bare=max(bare,scratch*.8);
       lip+=way*(-1.5*(1.-smoothstep(bite-.12,bite+.04,l))*smoothstep(.02,.14,l)+1.05*rim);
       soot=max(soot,(kind<.5?.45:.75)*exp(-raw*raw*1.7)*(.8+fine));
-      ember+=heat*heat*(1.-smoothstep(bite-.12,bite+.04,l))*vec3(3.4,.62,.06);
+      glow+=hotSteel(heat*(1.-smoothstep(bite-.14,bite+.1,l)));
     }else if(kind<2.5){
       // A beam: slag in the middle, a swollen rim, and paint boiled away to a brown edge.
       float slag=1.-smoothstep(.34,.46,l),rim=smoothstep(.3,.42,l)*(1.-smoothstep(.5,.66,l));
@@ -183,7 +195,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       bare=max(bare,rim);primer=max(primer,1.-smoothstep(.86,.98,l));
       lip+=way*(1.3*rim-1.1*slag*smoothstep(.02,.2,l))+(small.yzw-vec3(.5,.5,0.))*slag*.7;
       soot=max(soot,.85*exp(-raw*raw*1.1));
-      ember+=heat*heat*(slag+.35*rim)*mix(vec3(2.4,.3,.02),vec3(7.,2.2,.45),clamp(heat,0.,1.)*slag)*(.7+fine);
+      glow+=1.8*hotSteel(heat*(1.05-smoothstep(.05,.62,l+fine*.12)));
     }else if(kind<3.5){
       // Round a hole that is really there: torn, twisted steel.
       bare=max(bare,1.-smoothstep(.86,.95,l));primer=max(primer,1.-smoothstep(1.02,1.12,l));
@@ -191,14 +203,14 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       burnt=max(burnt,.55*(1.-smoothstep(.3,.75,l)));
       lip+=(small.yzw-vec3(.5,.5,0.))*.9*(1.-smoothstep(.7,1.,l));
       soot=max(soot,.8*exp(-raw*raw*.8)*(.75+fine*.8));
-      ember+=heat*heat*smoothstep(.3,.5,l)*(1.-smoothstep(.55,.74,l))*vec3(2.6,.42,.04)*(.7+fine);
+      glow+=hotSteel(heat*(smoothstep(.2,.45,l)-smoothstep(.5,.8,l+fine*.16)));
     }else if(kind<4.5){
       // A graze: a long bright scratch that is deepest where it starts.
       float cut=1.-smoothstep(.2,.32,l+.12*sin(along*40./r)*fine);
       fresh=max(fresh,cut);bare=max(bare,1.-smoothstep(.42,.52,l));primer=max(primer,1.-smoothstep(.62,.72,l));
       lip+=way*.8*(smoothstep(.22,.34,l)*(1.-smoothstep(.4,.6,l))-(1.-smoothstep(.1,.25,l)));
       soot=max(soot,.3*exp(-raw*raw*2.));
-      ember+=heat*heat*cut*vec3(3.,.6,.08);
+      glow+=hotSteel(heat*cut);
     }else{
       // A dent: the paint has cracked along the folds.
       float fold=smoothstep(.1,.04,abs(l-.92))+smoothstep(.08,.03,abs(l-.55));
@@ -206,6 +218,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
       soot=max(soot,.3*exp(-raw*raw));
     }
   }
+  ember=ember*(1.-max(hole,max(bare,.9*burnt)))+glow;
   // Paint, then primer, then steel, then what the fire did to all of them.
   if(vScar.y>0.){
     float seam=clamp(vScar.y,0.,1.);
@@ -218,9 +231,10 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   vec3 steel=mix(vec3(.27,.255,.24),vec3(.56,.545,.525),fresh)*(.86+.34*fine+.2*big);
   albedo=mix(albedo,steel,bare);metalness=mix(metalness,1.,bare);roughness=mix(roughness,mix(.47,.3,fresh)-small.w*.12,bare);
   albedo=mix(albedo,vec3(.045,.038,.034)*(1.+.5*fine),burnt);roughness=mix(roughness,.72,burnt);metalness*=1.-.45*burnt;
-  soot=clamp(max(soot,vScar.z*(.95+big*.5+fine*.25)),0.,1.);
+  soot=clamp(max(soot,vScar.z*(.95+big*.7+fine*.25)),0.,1.);
   soot*=1.-.45*fresh;
-  albedo=mix(albedo,vec3(.013,.0118,.011),soot*.93);roughness=mix(roughness,.93,soot);metalness*=1.-.88*soot;
+  // Smoke darkens what is under it, and dulls its shine. Thin soot is brown.
+  albedo*=exp(-soot*vec3(2.35,2.55,2.75));roughness=mix(roughness,.9,soot);metalness*=1.-.55*soot;
   albedo=mix(albedo,vec3(.004),hole);roughness=mix(roughness,1.,hole);metalness*=1.-hole;
 }
 `

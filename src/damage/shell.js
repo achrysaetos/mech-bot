@@ -31,13 +31,14 @@ class Room{
   get left(){return max(0,...this.free.map(f=>f[1]))}
 }
 
-// A cut polygon is a list of corners. A corner holds every number of its vertex, position first.
+// A cut polygon is a list of corners. A corner holds every number of its vertex, position first, and at
+// the end its place in the frame of the cut that is being made: x, y and height.
 const mixed=(u,v,t)=>{const out=new Float32Array(u.length);for(let i=0;i<out.length;i++)out[i]=u[i]+(v[i]-u[i])*t;return out}
 // Split a convex polygon by the sign of `side` at its corners: [where it is below zero, the rest].
+const d=new Float64Array(64)
 function split(poly,side){
-  const d=poly.map(side)
   let low=0,high=0
-  for(const n of d){if(n<-1e-5)low++;else if(n>1e-5)high++}
+  for(let i=0;i<poly.length;i++){const n=d[i]=side(poly[i]);if(n<-1e-5)low++;else if(n>1e-5)high++}
   if(!low)return [null,poly]
   if(!high)return [poly,null]
   const under=[],over=[]
@@ -83,10 +84,11 @@ export class Shell{
     const at=name==='index'?this.geometry.index:this.geometry.attributes[name],k=name==='index'?1:at.itemSize
     at.addUpdateRange(from*k,count*k);at.needsUpdate=true
   }
-  // Vertex <-> corner
-  load(i){
-    const out=new Float32Array(this.stride)
+  // Vertex -> corner
+  load(i,frame){
+    const out=new Float32Array(this.stride+3)
     for(const {array,size,at} of this.fields)for(let k=0;k<size;k++)out[at+k]=array[i*size+k]
+    if(frame)for(let k=0;k<3;k++)out[this.stride+k]=frame[k*4]*out[0]+frame[k*4+1]*out[1]+frame[k*4+2]*out[2]+frame[k*4+3]
     return out
   }
   each(id,fn){
@@ -209,8 +211,8 @@ export class Shell{
   carve(ids,{at,normal,rings,reach=.5,open=false,sides=14,random=Math.random,raw=null}){
     const u=V().crossVectors(abs(normal.y)<.9?V(0,1,0):V(1,0,0),normal).normalize(),v=V().crossVectors(normal,u)
     const K=sides+sides%2,turn=random()*PI,R=rings[0].r,flat=R*cos(PI/K)
-    const local=w=>{const x=w[0]-at.x,y=w[1]-at.y,z=w[2]-at.z;return [x*u.x+y*u.y+z*u.z,x*v.x+y*v.y+z*v.z,x*normal.x+y*normal.y+z*normal.z]}
-    const angle=k=>turn+2*PI*k/K,ways=Array.from({length:K},(_,k)=>[cos(angle(k)),sin(angle(k))])
+    const X=this.stride,Y=X+1,H=X+2,frame=framed(at,u,v,normal),{position}=this
+    const angle=k=>turn+2*PI*k/K,sides_=Array.from({length:K},(_,k)=>[cos(angle(k+.5)),sin(angle(k+.5))]),ways=Array.from({length:K},(_,k)=>[cos(angle(k)),sin(angle(k))])
     const net=rings.map((ring,j)=>ways.map(([x,y])=>{
       const r=ring.r*(j?1+(random()*2-1)*(ring.jag??.15):1),wild=j?1+(random()*2-1)*(ring.wild??.35):1
       return {x:x*r,y:y*r,h:(ring.h||0)*wild,out:(ring.out||0)*wild}
@@ -222,19 +224,61 @@ export class Shell{
       const r=(f.x*dy-f.y*dx)/den,t=abs(dx)>abs(dy)?(r*x-f.x)/dx:(r*y-f.y)/dy
       return [r,max(0,min(1,t))]
     }
-    const last=rings.length-1,result=[]
+    // Move a corner that lies in sector k between the rings j-1 and j.
+    const bend=(w,k,j,middle,usual)=>{
+      const w2=w.slice(),lx=w[X],ly=w[Y],lh=w[H],rho=Math.sqrt(lx*lx+ly*ly)
+      const x=rho>1e-6?lx/rho:1,y=rho>1e-6?ly/rho:0,[r0,t0]=meet(j-1,k,x,y),A=net[j-1][k],B=net[j-1][(k+1)%K]
+      let h=A.h+(B.h-A.h)*t0,push=A.out+(B.out-A.out)*t0
+      if(j<=last){
+        const [r1,t1]=meet(j,k,x,y),C=net[j][k],D=net[j][(k+1)%K],f=max(0,min(1,(r0-rho)/((r0-r1)||1)))
+        h+=(C.h+(D.h-C.h)*t1-h)*f;push+=(C.out+(D.out-C.out)*t1-push)*f
+        // The front and the back of a torn plate meet in one lip.
+        if(open&&middle&&j===last&&f>.999){
+          const m0=middle[k]??usual,m1=middle[(k+1)%K]??usual
+          h+=m0+(m1-m0)*t1-lh
+        }
+      }else{h*=max(0,min(1,rho/(r0||1)))*.25+.75;push*=min(1,rho/(r0||1))}
+      // Deep metal follows less.
+      if(!open)h*=max(0,min(1,(lh+reach)/(reach*.6)))
+      w2[0]+=normal.x*h+(u.x*x+v.x*y)*push;w2[1]+=normal.y*h+(u.y*x+v.y*y)*push;w2[2]+=normal.z*h+(u.z*x+v.z*y)*push
+      w2.edge=j===1&&rho>r0*.999
+      return w2
+    }
+    const sector=(x,y)=>((floor((atan2(y,x)-turn)/(2*PI/K))%K)+K)%K
+    // The ring that a place lies inside of, or 0 outside all of them.
+    const ring=(k,x,y)=>{const rho=Math.sqrt(x*x+y*y)||1e-6;let j=0;while(j<=last&&rho<=meet(j,k,x/rho,y/rho)[0])j++;return j}
+    const last=rings.length-1,small=(.3*R)**2,far2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2
+    const result=[],l=[[0,0,0],[0,0,0],[0,0,0]]
     for(const id of ids){
       if(this.owned[id].gone)continue
       const {box}=this.facts.pieces[id]
       if(box.distanceToPoint(at)>R)continue
       const kept=[],moved=[],dead=[],seam=Array.from({length:K},()=>[Infinity,-Infinity]),work=[]
       this.each(id,i=>{
-        const poly=[this.load(this.index[i]),this.load(this.index[i+1]),this.load(this.index[i+2])],l=poly.map(local)
-        if(l.every(w=>w[2]<-reach)||l.every(w=>w[2]>reach+.6))return
-        for(let k=0;k<K;k++){const x=cos(angle(k+.5)),y=sin(angle(k+.5));if(l.every(w=>w[0]*x+w[1]*y>flat))return}
+        // Most triangles of a piece are nowhere near: find that out from their positions alone.
+        for(let c=0;c<3;c++){
+          const o=this.index[i+c]*3,x=position[o],y=position[o+1],z=position[o+2]
+          for(let k=0;k<3;k++)l[c][k]=frame[k*4]*x+frame[k*4+1]*y+frame[k*4+2]*z+frame[k*4+3]
+        }
+        const [A,B,C]=l
+        if(A[2]<-reach&&B[2]<-reach&&C[2]<-reach||A[2]>reach+.6&&B[2]>reach+.6&&C[2]>reach+.6)return
+        for(const [x,y] of sides_)if(A[0]*x+A[1]*y>flat&&B[0]*x+B[1]*y>flat&&C[0]*x+C[1]*y>flat)return
+        // Fittings and metal that is broken up already move whole, or every blow would cut them finer.
+        if(far2(A,B)<small&&far2(B,C)<small&&far2(C,A)<small){
+          const mx=(A[0]+B[0]+C[0])/3,my=(A[1]+B[1]+C[1])/3,mid=ring(sector(mx,my),mx,my)
+          if(!mid)return
+          dead.push(i)
+          if(open&&mid>last)return
+          moved.push({j:mid,poly:[0,1,2].map(c=>{
+            const w=this.load(this.index[i+c],frame),k=sector(w[X],w[Y]),j=ring(k,w[X],w[Y])
+            return j&&w[H]>-reach?bend(w,k,j):w
+          })})
+          return
+        }
+        const poly=[this.load(this.index[i],frame),this.load(this.index[i+1],frame),this.load(this.index[i+2],frame)]
         if(open)for(let k=0;k<K;k++){
           // How high the front and the back of the plate are at each corner of the hole.
-          const {x,y}=net[last][k],[A,B,C]=l,den=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1])
+          const {x,y}=net[last][k],den=(B[1]-C[1])*(A[0]-C[0])+(C[0]-B[0])*(A[1]-C[1])
           if(abs(den)<1e-9)continue
           const m=((B[1]-C[1])*(x-C[0])+(C[0]-B[0])*(y-C[1]))/den,n=((C[1]-A[1])*(x-C[0])+(A[0]-C[0])*(y-C[1]))/den
           if(m<0||n<0||m+n>1)continue
@@ -247,11 +291,11 @@ export class Shell{
       for(const [i,whole] of work){
         const out=[]
         let poly=whole,deep
-        ;[deep,poly]=split(poly,w=>local(w)[2]+reach)
+        ;[deep,poly]=split(poly,w=>w[H]+reach)
         if(deep)out.push(deep)
         for(let k=0;k<K&&poly;k++){
-          const x=cos(angle(k+.5)),y=sin(angle(k+.5));let far
-          ;[poly,far]=split(poly,w=>{const l=local(w);return l[0]*x+l[1]*y-flat})
+          const [x,y]=sides_[k];let far
+          ;[poly,far]=split(poly,w=>w[X]*x+w[Y]*y-flat)
           if(far)out.push(far)
         }
         if(!poly)continue
@@ -259,38 +303,21 @@ export class Shell{
         let bits=[poly]
         for(let k=0;k<K/2;k++){
           const [x,y]=ways[k]
-          bits=bits.flatMap(bit=>split(bit,w=>{const l=local(w);return l[0]*y-l[1]*x}).filter(Boolean))
+          bits=bits.flatMap(bit=>split(bit,w=>w[X]*y-w[Y]*x).filter(Boolean))
         }
         for(let bit of bits){
           let x=0,y=0
-          for(const w of bit){const l=local(w);x+=l[0];y+=l[1]}
-          const k=((floor((atan2(y,x)-turn)/(2*PI/K))%K)+K)%K
+          for(const w of bit){x+=w[X];y+=w[Y]}
+          const k=sector(x,y)
           for(let j=1;j<=last+1&&bit;j++){
             let outer=bit,inner=null
             if(j<=last){
               const f=net[j][k],g=net[j][(k+1)%K],dx=g.x-f.x,dy=g.y-f.y
               // Positive on the side of the middle.
               const sign=f.x*dy-f.y*dx>0?1:-1
-              ;[outer,inner]=split(bit,w=>{const l=local(w);return sign*((f.x-l[0])*dy-(f.y-l[1])*dx)})
+              ;[outer,inner]=split(bit,w=>sign*((f.x-w[X])*dy-(f.y-w[Y])*dx))
             }else if(open)break
-            if(outer)moved.push({k,j,poly:outer.map(w=>{
-              const w2=w.slice(),[lx,ly,lh]=local(w),rho=hypot(lx,ly)
-              const x=rho>1e-6?lx/rho:1,y=rho>1e-6?ly/rho:0,[r0,t0]=meet(j-1,k,x,y),A=net[j-1][k],B=net[j-1][(k+1)%K]
-              let h=A.h+(B.h-A.h)*t0,push=A.out+(B.out-A.out)*t0
-              if(j<=last){
-                const [r1,t1]=meet(j,k,x,y),C=net[j][k],D=net[j][(k+1)%K],f=max(0,min(1,(r0-rho)/((r0-r1)||1)))
-                h+=(C.h+(D.h-C.h)*t1-h)*f;push+=(C.out+(D.out-C.out)*t1-push)*f
-                if(open&&j===last&&f>.999){
-                  const m0=middle[k]??usual,m1=middle[(k+1)%K]??usual
-                  h+=m0+(m1-m0)*t1-lh
-                }
-              }else{h*=max(0,min(1,rho/(r0||1)))*.25+.75;push*=min(1,rho/(r0||1))}
-              // Deep metal follows less.
-              if(!open)h*=max(0,min(1,(lh+reach)/(reach*.6)))
-              w2[0]+=normal.x*h+(u.x*x+v.x*y)*push;w2[1]+=normal.y*h+(u.y*x+v.y*y)*push;w2[2]+=normal.z*h+(u.z*x+v.z*y)*push
-              w2.edge=j===1&&f1(rho,r0);w2.lip=j>=last
-              return w2
-            })})
+            if(outer)moved.push({k,j,poly:outer.map(w=>bend(w,k,j,middle,usual))})
             bit=inner
           }
         }
@@ -301,7 +328,7 @@ export class Shell{
       result.push([id,dead,[...kept,...moved.map(m=>m.poly)]])
     }
     let done=0
-    for(const [id,dead,polys] of result)if(this.add(id,polys,this.boneOf(id))){dead.forEach(i=>this.kill(i));done++}
+    for(const [id,dead,polys] of result)if(this.add(id,polys,this.boneOf(id))){dead.forEach(i=>this.kill(i));this.owned[id].changed=true;done++}
     return done
   }
   // New normals for metal that has moved: smooth over gentle bends, sharp over folds. Corners that
@@ -311,7 +338,7 @@ export class Shell{
       a.fromArray(poly[0]);const n=V()
       for(let k=2;k<poly.length;k++)n.add(p.crossVectors(b.fromArray(poly[k-1]).sub(a),c.fromArray(poly[k]).sub(a)))
       return n
-    }),around=new Map(),key=w=>Math.round(w[0]*400)+','+Math.round(w[1]*400)+','+Math.round(w[2]*400)
+    }),around=new Map(),key=w=>((Math.round(w[0]*400)+16384)*32768+Math.round(w[1]*400)+16384)*32768+Math.round(w[2]*400)+16384
     polys.forEach((poly,i)=>{for(const w of poly){const k=key(w),l=around.get(k);l?l.push(i):around.set(k,[i])}})
     polys.forEach((poly,i)=>{
       const own=s.copy(faces[i]).normalize()
@@ -329,12 +356,12 @@ export class Shell{
   // points to goes to `bone`. The cut ends are closed. Returns the points along the cut.
   sever(ids,{at,axis,bone,ragged=.2,sides=10,random=Math.random,raw=null}){
     const u=V().crossVectors(abs(axis.y)<.9?V(0,1,0):V(1,0,0),axis).normalize(),v=V().crossVectors(axis,u),K=sides+sides%2,turn=random()*PI
-    const local=w=>{const x=w[0]-at.x,y=w[1]-at.y,z=w[2]-at.z;return [x*u.x+y*u.y+z*u.z,x*v.x+y*v.y+z*v.z,x*axis.x+y*axis.y+z*axis.z]}
+    const X=this.stride,Y=X+1,H=X+2,frame=framed(at,u,v,axis),of=(i,k)=>{const o=i*3,f=k*4;return frame[f]*this.position[o]+frame[f+1]*this.position[o+1]+frame[f+2]*this.position[o+2]+frame[f+3]}
     const ways=Array.from({length:K},(_,k)=>{const t=turn+2*PI*k/K;return [cos(t),sin(t),(random()*2-1)*ragged]}),peak=(random()*2-1)*ragged*.5
     // Height above the cut: one slanted plane in each sector, a metre out at the given heights.
-    const above=(l,k)=>{
-      const f=ways[k],g=ways[(k+1)%K],den=f[0]*g[1]-f[1]*g[0],m=(l[0]*g[1]-l[1]*g[0])/den,n=(f[0]*l[1]-f[1]*l[0])/den
-      return l[2]-peak-m*(f[2]-peak)-n*(g[2]-peak)
+    const above=(lx,ly,lh,k)=>{
+      const f=ways[k],g=ways[(k+1)%K],den=f[0]*g[1]-f[1]*g[0],m=(lx*g[1]-ly*g[0])/den,n=(f[0]*ly-f[1]*lx)/den
+      return lh-peak-m*(f[2]-peak)-n*(g[2]-peak)
     }
     const sector=(x,y)=>((floor((atan2(y,x)-turn)/(2*PI/K))%K)+K)%K,rim=[]
     for(const id of ids){
@@ -343,20 +370,20 @@ export class Shell{
       // Vertices are not shared between pieces, so each side can have its own.
       for(const [from,count] of this.owned[id].vertices){
         for(let i=from;i<from+count;i++){
-          const l=local([this.position[i*3],this.position[i*3+1],this.position[i*3+2]])
-          if(above(l,sector(l[0],l[1]))>0)this.bone[i*4]=bone
+          const x=of(i,0),y=of(i,1)
+          if(above(x,y,of(i,2),sector(x,y))>0)this.bone[i*4]=bone
         }
         this.touch('skinIndex',from,count);this.owned[id].changed=true
       }
       this.each(id,i=>{
         const on=[0,1,2].map(k=>this.bone[this.index[i+k]*4]===bone)
         if(on[0]===on[1]&&on[1]===on[2])return
-        let bits=[[0,1,2].map(k=>this.load(this.index[i+k]))]
-        for(let k=0;k<K/2;k++){const [x,y]=ways[k];bits=bits.flatMap(bit=>split(bit,w=>{const l=local(w);return l[0]*y-l[1]*x}).filter(Boolean))}
+        let bits=[[0,1,2].map(k=>this.load(this.index[i+k],frame))]
+        for(let k=0;k<K/2;k++){const [x,y]=ways[k];bits=bits.flatMap(bit=>split(bit,w=>w[X]*y-w[Y]*x).filter(Boolean))}
         for(const bit of bits){
           let x=0,y=0
-          for(const w of bit){const l=local(w);x+=l[0];y+=l[1]}
-          const k=sector(x,y),side=w=>above(local(w),k),[low,high]=split(bit,side)
+          for(const w of bit){x+=w[X];y+=w[Y]}
+          const k=sector(x,y),side=w=>above(w[X],w[Y],w[H],k),[low,high]=split(bit,side)
           if(low)near.push(low)
           if(high)far.push(high)
           if(low&&high){const cut=low.filter(w=>abs(side(w))<2e-4);if(cut.length>=2)caps.push([cut[0],cut[cut.length-1]])}
@@ -364,7 +391,7 @@ export class Shell{
         dead.push(i)
       })
       if(caps.length){
-        const core=new Float32Array(this.stride)
+        const core=new Float32Array(this.stride+3)
         for(const [x,y] of caps)for(let i=0;i<core.length;i++)core[i]+=(x[i]+y[i])/2/caps.length
         for(const [x,y] of caps)for(const [list,sign] of [[near,1],[far,-1]]){
           const tri=[core.slice(),x.slice(),y.slice()]
@@ -397,14 +424,7 @@ export class Shell{
     }
     return this.add(id,polys,bone)
   }
-  // The vertices that hang on a bone, for the outline of what comes off.
-  cloud(bones){
-    const on=new Set(bones),out=[],step=1
-    const seen=new Uint8Array(this.position.length/3)
-    for(const own of this.owned)if(!own.gone)for(const [from,count] of own.vertices)if(on.has(this.bone[from*4])||own.changed||true)
-      for(let i=from;i<from+count;i+=step)if(on.has(this.bone[i*4])&&!seen[i]){seen[i]=1;out.push(i)}
-    return out
-  }
   dispose(){this.geometry.dispose()}
 }
-const f1=(rho,r0)=>rho>r0*.999
+// Rows that turn a place into the frame of a cut.
+const framed=(at,...axes)=>axes.flatMap(n=>[n.x,n.y,n.z,-n.dot(at)])

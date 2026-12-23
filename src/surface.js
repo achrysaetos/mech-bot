@@ -138,9 +138,9 @@ export function surface(mat,controls,paint=true){
       vec3 lip=vec3(0.);
       worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,normalize(vehicleN),vRim,vWorn,cavity,max(0.,dot(normal,mat3(viewMatrix)*vec3(0.,1.,0.))),enamel);
       normal=normalize(normal+mat3(viewMatrix)*lip);`:'')+(wear?`
-      vec3 cut=vec3(0.),ember=vec3(0.);
-      scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,cut,ember,vehicleP,normalize(vehicleN),cavity,enamel);
-      normal=normalize(normal+restTurn*cut);totalEmissiveRadiance+=ember;`:'')+`
+      vec3 cut=vec3(0.);
+      scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,cut,totalEmissiveRadiance,vehicleP,normalize(vehicleN),cavity,enamel);
+      normal=normalize(normal+restTurn*cut);`:'')+`
     `).replace('#include <aomap_fragment>',`
       float vis=mix(1.,cavity,indirectAmount);
       reflectedLight.indirectDiffuse*=vis;

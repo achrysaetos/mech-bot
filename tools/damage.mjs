@@ -17,9 +17,14 @@ try{
     const V=arena.eye.camera.position.constructor
     window.lab={
       eye(yaw=30,pitch=8,distance=22,height=7,fov=36,who=0){
-        const {camera}=arena.eye,{pos,yaw:own,altitude}=arena.cast[who].body.fighter.drive,a=own+yaw*Math.PI/180,p=pitch*Math.PI/180
+        const {camera}=arena.eye,{fighter}=arena.cast[who].body,{pos,yaw:own,altitude}=fighter.drive,p=pitch*Math.PI/180,{battle}=arena.match
         const to=new V(pos.x,altitude+height,pos.z)
-        camera.position.set(Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p)).multiplyScalar(distance).add(to)
+        // Turn aside until no cover is in the way.
+        for(const more of [0,20,-20,40,-40,60,-60,90,-90,130,180]){
+          const a=own+(yaw+more)*Math.PI/180
+          camera.position.set(Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p)).multiplyScalar(distance).add(to)
+          if(Math.hypot(camera.position.x,camera.position.z)<battle.arena.radius&&arena.match.pilots.find(Boolean).sees(camera.position,to))break
+        }
         camera.fov=fov;camera.lookAt(to);camera.updateProjectionMatrix();arena.paint()
       },
       place(who,x,z,yaw){const {drive}=arena.cast[who].body.fighter;drive.pos.set(x,0,z);drive.yaw=yaw;arena.advance(1/60)},

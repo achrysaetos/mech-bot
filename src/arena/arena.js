@@ -79,7 +79,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match)
     for(const l of extras)l.reset?.(match,cast)
     if(running)enter()
-    for(const c of old){c.view.dispose();c.wake.dispose()}
+    for(const c of old){c.body.dispose();c.view.dispose();c.wake.dispose()}
   }
   // The first picture compiles the shaders, so it is drawn while the loading screen still covers it,
   // with the thruster flames that would come later.
@@ -97,7 +97,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
       for(const e of match.step(match.player<0?undefined:hands.input(match))){
-        for(const c of cast)c.body.event(e)
+        for(const c of cast)c.body.event(e,match)
         fx.event(e,match);eye.event(e,match);panel.event(e,match)
         for(const l of extras)l.event?.(e,match)
       }
