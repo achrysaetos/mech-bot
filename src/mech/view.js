@@ -4,12 +4,14 @@ import {climate} from './worn.js'
 
 const UP=new Vector3(0,1,0)
 const built=new Map()
-const fight=mech=>{
-  if(!built.has(mech))built.set(mech,compact(mech))
-  return built.get(mech)
+const light=(mech,level)=>{
+  const of=built.get(mech)||{}
+  built.set(mech,of)
+  return of[level]??=compact(mech,level)
 }
 
-// The visible body of one mech. detail 'full' is the inspection model, 'fight' is the light one.
+// The visible body of one mech. detail 'full' is the inspection model, 'fight' is for
+// up to four mechs and 'crowd' for more.
 // Add `root` to a scene, pass the view to pipeline.adopt(), and call apply(drive) after drive.pose().
 export class MechView{
   constructor(mech,{detail='fight'}={}){
@@ -25,7 +27,7 @@ export class MechView{
       for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
-    const {geometry,stats,centres}=fight(mech)
+    const {geometry,stats,centres}=light(mech,detail)
     this.stats=stats;this.centres=centres
     // One texel per part: how charred it is, and how brightly it flashes from a hit.
     this.wear=new DataTexture(new Float32Array(this.names.length*4),this.names.length,1,RGBAFormat,FloatType)

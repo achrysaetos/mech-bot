@@ -52,6 +52,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `mounts`, `weapons` | Where shots leave from and what they do. See [the combat interface](../combat/README.md) |
 | `zones`, `hit` | Changes to health and to the volumes that shots strike |
 | `glow` | One colour for eyes, lenses and lights |
+| `weather` | How worn the paint is. Without it a mech gets the usual amount. `{chips:1,dust:1,soot:1,grime:1}` run from 0 to 3, `reach` is how high the dust climbs in metres, `primer`, `steel` and `earth` are colours, and `parts:{shield:{chips:2}}` multiplies chips, dust or soot for single parts. [worn.js](../mech/worn.js) finds the edges, muzzles and corners by itself |
 | `finishes` | Paint. `{armor:[0x7f786f,.36,.487]}` is sRGB colour, metalness, roughness, and optionally emissive colour and strength. `light`, `armor` and `mid` are the three armour tones of [palette.js](../mech/palette.js), and `ivory` and `amber` are its markings. You can add your own names |
 | `chassis` | Speed, weight, turning and jump |
 | `jets` | Thruster flames that appear while boosting or climbing |
