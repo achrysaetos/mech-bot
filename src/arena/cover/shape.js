@@ -52,12 +52,13 @@ export class Lattice{
     for(let a=0;a<3;a++)bent[o+a]=.42*noise(x*.85+a*17,y*.85,z*.85,seed)+.2*noise(x*2.3,y*2.3+a*11,z*2.3,seed+7)
     return o
   }
-  // Fill the field from what is left of the blocks, 1 to 0. Only the surroundings of what has changed are done again.
-  fill(state){
+  // Fill the field from what is left of the blocks, 1 to 0, in short steps. Only the surroundings of what has changed are
+  // done again, or all of it if the last time was broken off.
+  *fill(state){
     const {field,cells,pitch,size,grid,per,seed}=this,[A,B,C]=grid,[u,v,w]=size.map((s,a)=>s/grid[a]),[W,H,D]=size
-    const count=A*B*C,left=new Float32Array(count),old=this.left,wild=new Uint8Array(count),dirty=new Uint8Array(count)
+    const count=A*B*C,left=new Float32Array(count),old=this.ready?this.left:null,wild=new Uint8Array(count),dirty=new Uint8Array(count)
     for(let n=0;n<count;n++)left[n]=state(n)
-    this.left=left;this.plain=true
+    this.left=left;this.plain=true;this.ready=false
     // Blocks beside a gap or badly hurt need a closer look. All others are plain.
     for(let k=0;k<C;k++)for(let j=0;j<B;j++)for(let i=0;i<A;i++){
       const n=i+A*(j+B*k)
@@ -76,10 +77,12 @@ export class Lattice{
       for(let c=z0;c<=z;c++)for(let b=y0;b<=y;b++)for(let a=x0;a<=x;a++)if(flags[a+A*(b+B*c)])return true
       return false
     }
+    let work=0
     for(let k=0;k<=cells[2];k++)for(let j=0;j<=cells[1];j++)for(let i=0;i<=cells[0];i++){
       const n=this.at(i,j,k)
       if(!near(i,j,k,dirty)){if(!old)field[n]=1;continue}
       if(!near(i,j,k,wild)){field[n]=1;continue}
+      if(++work%250===0)yield
       const x=i*pitch[0]-W/2,y=j*pitch[1],z=k*pitch[2]-D/2,o=this.bend(n,x,y,z),{bent}=this,qx=x+bent[o],qy=y+bent[o+1],qz=z+bent[o+2]
       const ci=clamp(floor((qx+W/2)/u),0,A-1),cj=clamp(floor(qy/v),0,B-1),ck=clamp(floor((qz+D/2)/w),0,C-1),solid=left[ci+A*(cj+B*ck)]>0
       // Metres to the nearest block of the other sort.
@@ -102,7 +105,7 @@ export class Lattice{
       }
       field[n]=clamp(f,-1,1)||1e-4
     }
-    return this
+    this.ready=true
   }
   // What is left at a point, without a step from block to block.
   hurt(x,y,z){
@@ -203,8 +206,9 @@ function side(out,lat,axis,way){
 const CORNER=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]],EDGES=[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]
 // What the break looks like from inside.
 function *torn(out,lat){
+  let drawn=out.count
   const {cells,pitch,size,field,seed}=lat,f=new Float32Array(8),off=CORNER.map(([a,b,c])=>lat.at(a,b,c)),[W,H,D]=size
-  for(let k=0;k<cells[2];k++)for(let j=0;j<cells[1];j++){if(j%8===7)yield;for(let i=0;i<cells[0];i++){
+  for(let k=0;k<cells[2];k++)for(let j=0;j<cells[1];j++){if(j%8===7||out.count-drawn>150){drawn=out.count;yield}for(let i=0;i<cells[0];i++){
     const o=lat.at(i,j,k)
     let code=0
     for(let n=0;n<8;n++){f[n]=field[o+off[n]];if(f[n]>0)code|=1<<n}
@@ -270,10 +274,12 @@ function *bars(out,lat){
   for(const way of [-1,1]){
     const z=way*(D/2-COVERING),face=[0,0,way]
     for(const x of lines(W,-W/2))follow([x,.05,z],[x,H-.15,z],face)
+    yield
     for(const y of lines(H-.3,.15))follow([-W/2+.15,y,z-way*.08],[W/2-.15,y,z-way*.08],face)
     const x=way*(W/2-COVERING),end=[way,0,0]
     yield
     for(const z of lines(D,-D/2))follow([x,.05,z],[x,H-.15,z],end)
+    yield
     if(form.ends!==false)for(const y of lines(H-.3,.15))follow([x-way*.08,y,-D/2+.15],[x-way*.08,y,D/2-.15],end)
   }
 }
@@ -334,7 +340,7 @@ export function build(...all){const job=draft(...all);for(;;){const {done,value}
 // the stretch without the end, `near` the one without the beginning, each as [start,count].
 export function *draft(piece,state,lat=new Lattice(piece),out=new Soup()){
   const {grid,size,form}=lat
-  out.count=0;lat.fill(state);yield
+  out.count=0;yield *lat.fill(state);yield
   const [A,B]=grid,left=(i,j,k)=>lat.left[i+A*(j+B*k)],rnd=dice(lat.seed),steel=[]
   form.fit({size,grid,lat,rnd,
     // Steel belongs to the block that holds it, and hangs crooked when that block is hurt.

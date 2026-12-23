@@ -168,12 +168,13 @@ export function pour(g,{count:n,position,home,normal,kind,mark,near,far},{size,g
 }
 // Shadow maps and pictures from afar get the plain version of the piece. In the lens of the game, its cut edges and bolts are
 // smaller than a pixel from there.
-const {PI,tan}=Math,AFAR=46,LENS=tan(PI/7.2),eye=new T.Vector3(),middle=new T.Vector3()
+const {PI,tan}=Math,LENS=tan(PI/7.2),eye=new T.Vector3(),middle=new T.Vector3()
+export const sight={plain:46}                     // metres, where the plain version begins
 export function twofold(mesh){
   mesh.onBeforeRender=(r,scene,camera,g)=>{
     if(!g.near)return
     const {center,radius}=g.boundingSphere||(g.computeBoundingSphere(),g.boundingSphere)
-    const far=camera.isOrthographicCamera||(eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(middle.copy(center).applyMatrix4(mesh.matrixWorld))-radius)*tan(camera.fov*PI/360)>AFAR*LENS
+    const far=camera.isOrthographicCamera||(eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(middle.copy(center).applyMatrix4(mesh.matrixWorld))-radius)*tan(camera.fov*PI/360)>sight.plain*LENS
     g.setDrawRange(...(far?g.far:g.near))
   }
   return mesh

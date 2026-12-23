@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {KINDS} from '../../combat/cover.js'
 import {Lattice, Soup, dice, draft, hash, noise, sheet, unwrap} from './shape.js'
-import {SLOTS, coverMaterial, pour, room, toGeometry, twofold, writeBlocks} from './material.js'
+import {SLOTS, coverMaterial, pour, room, sight, toGeometry, twofold, writeBlocks} from './material.js'
 import {PUFF} from '../gas.js'
 import {CHUNK, FLAKE, SHEET, WIRE, Rubble} from './rubble.js'
 import {BURN, DENT, STAR, Dents} from './dents.js'
@@ -388,7 +388,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       clock+=world
       if(clock>.5)while(warming.length)group.remove(warming.pop())
       if(battle.terrain!==terrain){terrain=battle.terrain;survey()}
-      follow()
+      follow();sight.plain=pipeline.quality.detail===0?16:46
       // A little of the new shapes for each picture. What falls comes first, then what it fell from, then what broke and
       // what rises. What was begun gets finished.
       const until=performance.now()+(software?1e3:[...queue].some(b=>rank(b)<2)?4:queue.size>6?2.5:1.3)
