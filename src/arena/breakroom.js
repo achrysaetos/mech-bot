@@ -3,7 +3,7 @@
 import {look, el, key, ticks} from '../ui/look.js'
 import {gone, gunsOf, returns} from './crew.js'
 import {chief} from './chief.js'
-import {partName, plain} from './names.js'
+import {partName, plain, repair} from './names.js'
 import {broken, condition, coreLevel, coreWord} from './condition.js'
 import {SYSTEMS} from '../combat/support.js'
 
@@ -108,14 +108,13 @@ const is=name=>/s$| and /.test(name)?'are':'is'
 const say=(node,text)=>{if(node.said!==text)node.textContent=node.said=text}
 
 // A job in words: as an order, while it goes on, and when it is done.
-const part=(f,j)=>partName(f.mech,j.zone).toLowerCase()
 // What a crew can load: every system that still has its box, and a gun from the crane.
 const stores=(f,{load})=>{
   const boxes=f.support.filter(s=>!s.lost).map(s=>system(s.id)),guns=load?[plain(f.mech.weapons[load].name)]:[]
   return list([...boxes.length>1&&boxes.length===f.support.length?['support systems']:boxes,...guns])
 }
 const WORDS={
-  patch:{order:(f,j)=>'Patch the '+part(f,j),doing:(f,j)=>'patching the '+part(f,j),done:(f,j)=>`The ${part(f,j)} ${is(part(f,j))} back in shape.`},
+  patch:Object.fromEntries(['order','doing','done'].map(form=>[form,(f,j)=>repair(f.mech,j)[form]])),
   rearm:{order:(f,j)=>j.load?'Load the systems and the gun':'Load the support systems',doing:(f,j)=>'loading the '+stores(f,j),done:(f,j)=>`The ${stores(f,j)} ${is(stores(f,j))} full again.`},
   refit:{order:(f,j)=>'Fit the '+system(j.take),doing:(f,j)=>'fitting the '+system(j.take),done:(f,j)=>`The ${system(j.take)} ${is(system(j.take))} on.`}
 }
@@ -130,11 +129,12 @@ const supply=(name,full,left)=>{
 // The three rows. `why` says why there is nothing to do, and `show` what a job changes.
 const KINDS=[
   {kind:'patch',name:'Patch',label:(j,f)=>partName(f.mech,j.zone),
-    why:f=>`Nothing is broken that a crew can weld.${coreLevel(f)?' The core cannot be patched.':''}`,
+    why:f=>`Nothing is failing, and no armour is open.${coreLevel(f)?' The frame of the core cannot be patched.':''}`,
     show(f,{zone}){
       const name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
       const gains=returns(f,zone)?[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]:[]
-      return [el('p',{},gone(f,zone)?'Shot off.':(condition(f,zone)||'Worn')+'.'),el('p',{},`Comes back as new${gains.length?', with '+list(gains):''}.`)]
+      return [el('p',{},gone(f,zone)?'Shot off.':(condition(f,zone)||'Worn')+'.'),
+        el('p',{},f.zones[zone].vital?'Gets new armour and new machinery. The frame stays as it is.':`Comes back as new${gains.length?', with '+list(gains):''}.`)]
     }},
   {kind:'rearm',name:'Re-arm',label:({load},f)=>load?'Systems and '+plain(f.mech.weapons[load].name):'Support systems',
     why:f=>f.support.length?'What is left of your support systems is full.':'This mech carries no support systems.',

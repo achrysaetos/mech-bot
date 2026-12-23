@@ -1,9 +1,9 @@
 // What damage is called: every piece of machinery at each stage, every armour plate, and the core. The display, the
 // calls about the rival and the break between the rounds all take their words from here. No browser.
-import {partName, plain} from './names.js'
+import {partName, plain, workName} from './names.js'
 import {SIDES} from '../mech/works.js'
 
-const {abs,min}=Math,HANDS={L:'left ',R:'right '},capital=s=>s[0].toUpperCase()+s.slice(1)
+const {abs,min}=Math,capital=s=>s[0].toUpperCase()+s.slice(1)
 // For each kind: its name, what the pilot is told once it is worn, failing and dead, and what a gunner on the other side
 // can see of it once it is failing and dead. In the last two, * is the name with its side.
 const WORKS={
@@ -33,16 +33,7 @@ export const coreWord=f=>f.alive?CORE[coreLevel(f)]:'gone'
 const listed=words=>words.length<2?words.join(''):words.slice(0,-1).join(', ')+' and '+words.at(-1)
 
 const row=({spec:{kind,weapons}},f)=>WORKS[kind==='feed'&&f.mech.weapons[weapons[0]].kind==='missile'?'tubes':kind]
-// Whether a joint is this one or hangs on it.
-const under=(mech,joint,top)=>{for(let j=joint;j;j=mech.joints[j].parent)if(j===top)return true;return false}
-// 'left knee', 'autocannon loader'. A turret goes by the gun on it, and only one of two guns alike has a side.
-export function workName(f,w){
-  const {kind,turns,at}=w.spec,side=w.spec.side??/\.([LR])$/.exec(turns)?.[1],{mech}=f,[name]=row(w,f),guns=Object.values(mech.weapons)
-  const gun=mech.weapons[w.id.split('.')[1]]??(kind==='motor'?guns.find(g=>g.mounts.some(m=>under(mech,mech.mounts[m].joint,turns))):null)
-  if(!gun)return (HANDS[side]??'')+name
-  const two=side||guns.some(g=>g!==gun&&plain(g.name)===plain(gun.name))
-  return ((two?HANDS[side??(at[0]>0?'L':'R')]:'')+plain(gun.name)+' '+name).trim()
-}
+const called=(f,w)=>workName(f.mech,w.id,row(w,f)[0])
 // The way that a bent barrel throws its shots.
 const aside=({bent})=>{const [x,y]=bent??[1,0];return abs(x)>=abs(y)?x>0?'left':'right':y>0?'high':'low'}
 const state=(w,f)=>row(w,f)[1][w.stage-1]
@@ -61,7 +52,7 @@ export function faults(f,zone=null){
     if(!z.vital&&z.hp<z.max*WEAK)list.push({id:z.name,zone:z.name,stage:2.6,text:name+' about to break',seen:name+' is about to break'})
     for(const w of f.inside(z.name)){
       if(!w.stage)continue
-      const name=capital(workName(f,w)),seen=row(w,f)[2][w.stage-2]
+      const name=capital(called(f,w)),seen=row(w,f)[2][w.stage-2]
       list.push({id:w.id,zone:z.name,stage:w.stage+.1*w.wear,text:name+' '+state(w,f)+(w.spec.kind==='barrel'&&w.stage>1?', shoots '+aside(w):''),seen:seen?.replace('*',name)})
     }
     for(const side of open(z)){const text=capital(plateName(f,z.name,side))+' gone';list.push({id:z.name+' '+side,zone:z.name,side,stage:z.vital?1.9:1.7,text,seen:text})}
@@ -73,7 +64,7 @@ export function faults(f,zone=null){
 // What does not work any more, by name: 'left knee, radiator, chest plate and 2 more', or 'nothing'. For the break and the result.
 export function broken(f,most=3){
   const gone=Object.values(f.zones).filter(z=>z.lost&&carried(f,z)&&!/^brick/.test(z.name)).map(z=>partName(f.mech,z.name).toLowerCase())
-  const works=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear).map(w=>workName(f,w))
+  const works=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear).map(w=>called(f,w))
   const plates=Object.values(f.zones).filter(z=>!z.lost&&carried(f,z)).flatMap(z=>open(z).map(side=>plateName(f,z.name,side)))
   const all=[...new Set([...gone,...works,...plates])],more=all.length-most
   return all.length?more>1?all.slice(0,most).join(', ')+' and '+more+' more':listed(all):'nothing'
@@ -99,6 +90,6 @@ export function news(e,f){
   if(e.type==='buckle')return {own:capital(knee()),seen:'Its '+knee()}
   if(e.type==='stutter')return {own:'Reactor cut out',seen:'Its thrusters cut out'}
   if(e.type==='jam')return {seen:`Its ${plain(f.mech.weapons[e.weapon].name)} is jammed`}
-  if(e.type==='fail'&&e.stage>1){const w=f.works[e.work],name=capital(workName(f,w));return {seen:row(w,f)[2][e.stage-2].replace('*',name)}}
+  if(e.type==='fail'&&e.stage>1){const w=f.works[e.work],name=capital(called(f,w));return {seen:row(w,f)[2][e.stage-2].replace('*',name)}}
   return null
 }

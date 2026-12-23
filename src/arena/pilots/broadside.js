@@ -1,5 +1,6 @@
 // Broadside 12 walks at you. The rotary cannons run while it leans in, and nothing you do to it makes it
-// step back. It is slow, it runs hot, and past 46 metres the cannons do not reach.
+// step back. It is slow, it runs hot, and past 46 metres the cannons do not reach. So it takes what carries
+// you away from it: thrusters and knees.
 import {ambush} from './ambush.js'
 import {drills, warned} from './drills.js'
 
@@ -9,10 +10,11 @@ export const broadside={
   called:ripple,
   likes:{breach:.7,cutter:.7,siege:.4},
   needs:['armR','armL','pods'],
+  hunts:{thruster:1.4,knee:1.4,hip:1.2},
   plans:{
     ...drills({near:35,cover:'Barrels are red. Wait for me.'}),
     // Straight at you, both cannons running, and rockets while you are too far away for them.
-    advance:{hold:[3.5,7],say:'Walking you down.',want:s=>s.open||s.threat<.4?.85:.5,
+    advance:{hold:[3.5,7],say:'Walking you down.',want:s=>s.open||s.threat<.4||s.lame>.4?.85:.5,
       orders:(s,p)=>({band:[20,36],pace:s.d>52?'run':'walk',care:.05,side:.05*p.book.side,fire:w=>!pods(w)||s.d>42||s.heat<45||!p.kit.some(rotary),heat:88})},
     // Rockets from behind something solid, until you are out of breath.
     corner:ambush({near:36,far:70,say:'Rockets from here.',main:pods,out:3,cap:74}),

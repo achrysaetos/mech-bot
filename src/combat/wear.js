@@ -12,16 +12,29 @@ export const stageOf=wear=>STAGE.filter(s=>wear>=s).length
 const LEAK=[.12,.4]       // share of a shot that reaches the machinery through whole plate, and through plate that is about to go
 const STOP=.35            // share of a shot that whole plate keeps from the structure of the zone
 const BARE=1.18           // and how much more a side without plate takes
-const REACH=.55,DEEP=3.2  // metres beside and along the line of a shot in which it finds machinery, for a mech of 13.5 m
+const REACH=.55           // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
+export const DEEP=2.2     // and along it. The radiator and the thrusters are out of reach from the front
 const STRAY=.07           // the least that any machinery of the zone gets, for what flies about inside
 const STOUT=1.15,HARD=[.23,.7] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
 const EARLY=.06           // wear that costs nothing
 const HALT=2.6,COUGH=1.6,OUT=.5 // a failing reactor cuts the thrusters after a burn of so many seconds, so many fewer when it is dead, and for so long
 const JAM=[0,0,1.6,2.4]   // seconds that a gun is stuck when a hit takes its loader to each stage
-const DUD=.75             // share of the rockets that a dead loader leaves in their tubes
+const SLOW=1.1            // how much longer a dead loader takes, as a share
+const DUD=.75             // share of the rockets that it leaves in their tubes
+const LENS=.4             // share of a beam that a dead lens loses
 export const BEND=.045    // radians that a dead barrel points away from where it is aimed
-const GIVE=.4             // how far a knee is gone when it starts to give way under a landing
+export const GIVE=.4      // how far a knee is gone when it starts to give way under a landing
 const UP=vector(0,1,0)
+
+// Damage that kills one piece of machinery, once it gets there.
+export const health=(f,w)=>f.zones[w.zone].max*clamp(STOUT/f.crowd[w.zone],...HARD)
+// Seconds that the thrusters burn before a failing reactor cuts them out.
+export const breath=f=>{const k=1-1/f.strain.heat;return k>.17?HALT-COUGH*clamp((k-.17)/.18,0,1):Infinity}
+// Turn a line of fire by radians to its left and up.
+export function bent(dir,[across,high]){
+  const left=vector().crossVectors(UP,dir).normalize()
+  return dir.addScaledVector(vector().crossVectors(dir,left),high).addScaledVector(left,across).normalize()
+}
 
 // What one piece of machinery costs, from 0 to 1, by its wear.
 export const loss=wear=>clamp((wear-EARLY)/(STAGE[2]-EARLY),0,1)
@@ -65,14 +78,20 @@ export function strain(f){
   return s
 }
 // What is wrong with a gun that fires from this mount: extra scatter in radians, which way and how far its
-// barrel is bent, how much longer it takes to load, and how far its loader is gone.
+// barrel is bent, how much longer it takes to load, how far barrel and loader are gone, and the share of its punch that is left.
 export function flaw(f,spec,mount=spec.mounts?.[0]){
-  const out={spread:0,bend:f.strain.bend[mount]??null,slow:1,feed:0,barrel:0},{k}=f.strain
+  const out={spread:0,bend:f.strain.bend[mount]??null,slow:1,feed:0,barrel:0,punch:1},{k}=f.strain,feeds=f.feeds[spec.id]??[]
   for(const w of f.guns[mount]??[]){
     const gone=k[w.id]??0
     if(w.spec.kind==='barrel'){out.barrel=gone;out.spread+=.01*gone}
-    else{out.feed=gone;out.slow+=1.1*gone}
+    else out.feed=gone
   }
+  // A gun with tubes on both sides of the body has two loaders, and waits for both.
+  const load=feeds.reduce((sum,w)=>sum+(k[w.id]??0),0)/(feeds.length||1)
+  out.slow+=SLOW*load
+  if(spec.kind==='missile')out.punch=1-DUD*load
+  // A beam from a lens that is cracked has lost its edge.
+  if(spec.kind==='beam')out.punch=1-LENS*out.barrel
   const side=f.armOf[mount]
   if(side)out.spread+=.02*(k['elbow.'+side]??0)
   if(spec.kind!=='missile')out.spread+=.012*(1-min(1,f.strain.sight))
@@ -100,13 +119,13 @@ export const wear=battle=>{
   function grind(f,z,at,dir,amount,by){
     const rows=Object.values(f.works).filter(w=>w.zone===z.name&&w.wear<1)
     if(!rows.length)return
-    const size=f.mech.height/13.5,reach=REACH*size,all=f.crowd[z.name]
+    const size=f.mech.height/13.5,reach=REACH*size
     const near=rows.map(w=>{
       const to=f.drive.locate(w.spec.joint,w.spec.at).sub(at),t=clamp(to.dot(dir),-.5*size,DEEP*size)
       return exp(-((to.addScaledVector(dir,-t).length()/reach)**2))+STRAY
     }),total=near.reduce((a,b)=>a+b)
     rows.forEach((w,i)=>{
-      const part=amount*near[i]/total/(z.max*clamp(STOUT/all,...HARD))
+      const part=amount*near[i]/total/health(f,w)
       if(w.spec.kind==='barrel'&&!w.bent)w.bent=dent(f,w,dir)
       w.wear=min(1,w.wear+part);say(f,w,by,f.drive.locate(w.spec.joint,w.spec.at))
     })
@@ -121,8 +140,7 @@ export const wear=battle=>{
   return {
     // A failing reactor cannot keep the thrusters lit for long.
     input(input,f){
-      const k=1-1/f.strain.heat
-      if(f.cough||k>.17&&input.boost&&f.burn>HALT-COUGH*clamp((k-.17)/.18,0,1)){
+      if(f.cough||input.boost&&f.burn>breath(f)){
         if(!f.cough){f.cough=OUT;f.burn=0;battle.emit('stutter',{who:f.id,at:round(f.middle)})}
         return {...input,boost:false}
       }
@@ -153,15 +171,12 @@ export const wear=battle=>{
     },
     line(dir,f,spec,mount){
       const {bend}=flaw(f,spec,mount)
-      if(!bend)return dir
-      const left=vector().crossVectors(UP,dir).normalize()
-      return dir.addScaledVector(vector().crossVectors(dir,left),bend[1]).addScaledVector(left,bend[0]).normalize()
+      return bend?bent(dir,bend):dir
     },
     spread:(radians,f,spec,mount)=>radians+flaw(f,spec,mount).spread,
     blow(amount,{by,who:e,zone:z,spec,side,at,dir}){
       if(!amount)return amount
-      // A beam from a lens that is cracked has lost its edge.
-      if(spec?.kind==='beam'&&by!==e)amount*=1-.4*flaw(by,spec).barrel
+      if(spec?.kind==='beam'&&by!==e)amount*=flaw(by,spec).punch
       if(z.lost)return amount
       const {plate}=z,full=e.mech.zones[z.name].plate
       let through=1

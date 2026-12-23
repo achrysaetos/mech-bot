@@ -2,8 +2,10 @@
 // something heavy comes in. `p` is the pilot of autopilot.js.
 import {Vector3} from 'three'
 import {wrap} from '../mech/drive.js'
+import {first} from '../combat/shapes.js'
 import {clearance} from './paths.js'
-import {STEP, BANDS, big, girth, guns, yields} from './gunnery.js'
+import {STEP, BANDS, big, cycle, girth, guns, volley, yields} from './gunnery.js'
+import {GIVE} from '../combat/wear.js'
 
 const {PI,min,max,abs,hypot,exp,sin,cos,atan2}=Math
 const clamp=(n,lo,hi)=>max(lo,min(hi,n)),mix=(a,b,u)=>a+(b-a)*u
@@ -11,21 +13,26 @@ const COMPASS=Array.from({length:16},(_,i)=>i*PI/8)
 const GEARS={still:0,walk:1,run:2}
 const SOON=.95                           // seconds ahead that it judges a course
 const DASH=.5                            // seconds of one dodge
+const LIMP=.72                           // share of its walking speed below which it no longer trusts its legs
+const HURRY=2.1                          // seconds that the thrusters have to save over walking before it lights them for a way
 export const bearing=(from,to)=>atan2(to.x-from.x,to.z-from.z)
 export const flat=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 
-// Where a mech is after `time` seconds when it goes for the velocity `want`. A heavy one needs a while.
-export function coast({pos,vel},{thrust=Infinity,boostThrust=thrust,brake=Infinity,walk},want,gear,time){
+// Metres per second that a mech walks and flies, with its legs and thrusters as they are now.
+export const pace=({mech:{chassis:c},strain,drive})=>({walk:c.walk*strain.speed*drive.limp.speed,run:c.boost*strain.boost*drive.limp.speed})
+// Where a mech is after `time` seconds when it goes for the velocity `want`. A heavy one needs a while, and one with bad ankles longer.
+export function coast({pos,vel,strain},{thrust=Infinity,boostThrust=thrust,brake=Infinity,walk},want,gear,time){
   const dv=want.clone().sub(vel).setY(0),speed=dv.length()
-  const push=gear===2?boostThrust:vel.length()>1.15*walk?brake:thrust,late=min(time,speed/push)
+  const push=gear===2?boostThrust:(vel.length()>1.15*walk?brake:thrust)*strain.grip,late=min(time,speed/push)
   return pos.clone().addScaledVector(vel,time).setY(0).addScaledVector(dv,speed?time-late+late*late*push/speed/2:0)
 }
 
 // Weigh 16 directions at two speeds, and standing still. It keeps a course for a while, so that a
 // person can read it.
-export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1,step=false},s){
-  const {f,foe,battle,match,mind}=p,{drive,mech}=f,{chassis:c}=mech,{pos}=drive,slow=drive.limp.speed
-  const fast=f.heat>86?min(1,GEARS[pace]):GEARS[pace],left=at?flat(at,pos):0
+export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,show=1,step=false},s){
+  const {f,foe,battle,match,mind}=p,{drive,mech}=f,{chassis:c}=mech,{pos}=drive,go=pace(f),{strain}=f
+  // With bad legs it flies where it would have walked.
+  const wish=f.heat>86?min(1,GEARS[gait]):gait==='walk'&&strain.speed<LIMP&&f.heat<55?2:GEARS[gait],fast=go.run>go.walk*1.05?wish:min(1,wish),left=at?flat(at,pos):0
   const mine=yields(f,foe,p.sway*1.4,true),theirs=yields(foe,f,.022,false),peak=max(1,...mine,...theirs)
   const value=Array.from(mine,(m,i)=>(m-care*theirs[i])/peak-.7*min(1.5,max(band[0]-i*STEP,i*STEP-band[1],0)/12))
   const contact=c.radius+foe.mech.chassis.radius
@@ -35,11 +42,11 @@ export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1,
   const goal=at||((show>0&&!s.seen||s.d>p.ideal+10)&&mind.pos)
   const lane=goal&&p.paths.next(pos,goal).at,along=lane&&bearing(pos,lane)
   // One step out of cover is a burst of the thrusters that ends where it should stand.
-  const skid=(drive.vel.length()**2)/2/(c.brake??Infinity),haste=step?left>skid+2.5:left>14
+  const skid=(drive.vel.length()**2)/2/((c.brake??Infinity)*strain.grip),haste=step?left>skid+2.5:left*(1/go.walk-1/go.run)>HURRY
   const others=battle.fighters.filter(e=>e.alive&&e!==f),edge=match.ring-c.radius
   const {solids}=battle,falling=battle.falling||[]
   const judge=(way,gear)=>{
-    const speed=gear===0?0:(gear===2?c.boost:c.walk)*slow
+    const speed=gear===0?0:gear===2?go.run:go.walk
     const stride=new Vector3(sin(way),0,cos(way)).multiplyScalar(speed*(gear===1?mix(1,c.strafe,abs(sin(way-drive.yaw))):1))
     const to=coast(drive,c,stride,gear,SOON),d=flat(to,mind.pos)
     let score=0
@@ -52,7 +59,8 @@ export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1,
       score+=p.sees(p.eye(to),p.eye(mind.pos,foe))?.22*show:-.25*show
       if(lane&&gear)score+=.45*cos(way-along)
       if(gear)score+=side*sin(way-s.to)*min(1,speed/8)*(d<p.ideal*1.6?1:.3)
-      if(gear===2)score-=.1+f.heat*.004
+      // Bad legs speak for the thrusters, bad thrusters for the legs.
+      if(gear===2)score-=.1+f.heat*.004+.35*(strain.speed-strain.boost)
     }
     const out=to.length()-edge+3
     if(out>0)score-=.25*out+(to.length()>pos.length()?.3:0)
@@ -81,16 +89,19 @@ export function steer(p,{at=null,pace='walk',band=[20,60],care=.5,side=0,show=1,
   let best=now
   const weigh=(way,gear)=>{const score=judge(way,gear)+(p.random()-.5)*mix(.2,.04,p.skill);if(score>best.score)best={score,way,gear}}
   weigh(p.way,0)
-  for(const way of COMPASS)for(let gear=1;gear<=(c.boost>c.walk*1.05?fast:min(1,fast));gear++)weigh(way,gear)
+  for(const way of COMPASS)for(let gear=1;gear<=fast;gear++)weigh(way,gear)
   const moving=drive.vel.length(),held=(f.braceState?.level||0)>.05||!!f.swap
-  p.stuck=p.gear&&f.stun<=0&&!f.open&&!held&&moving<c.walk*slow*.18?p.stuck+1:0
+  p.stuck=p.gear&&f.stun<=0&&!f.open&&!held&&moving<go.walk*.18?p.stuck+1:0
   if(p.stuck>9){p.stuck=0;p.detour=7;best={way:p.random()*PI*2,gear:1};p.side*=-1}
   if(best!==now){
     if(best.gear!==p.gear||abs(wrap(best.way-p.way))>.5)p.since=battle.time
     p.way=best.way;p.gear=best.gear
   }
-  p.hop=!!c.jump&&moving>3&&battle.fields.some(q=>q.team!==f.team&&flat(q.at,pos)<q.radius+c.radius+2.5)
+  p.hop=!!c.jump&&sure(f)&&moving>3&&battle.fields.some(q=>q.team!==f.team&&flat(q.at,pos)<q.radius+c.radius+2.5)
 }
+// Whether its knees would hold when it lands.
+const sure=({strain:{k}})=>max(k['knee.L']??0,k['knee.R']??0)<GIVE
+
 // Metres from a point to the ground that a falling piece will cover.
 function strip({from,to,width},x,z){
   const dx=to[0]-from[0],dz=to[1]-from[1],u=clamp(((x-from[0])*dx+(z-from[1])*dz)/max(1e-6,dx*dx+dz*dz),0,1)
@@ -132,4 +143,63 @@ export function dodge(p){
   const {home}=p.orders,habit=home?(sin(from-bearing(pos,home))>0?1:-1):p.random()<.75?p.book.side:-p.book.side,side=[habit,-habit].find(free)
   p.nerve=time+mix(4.5,2.6,p.skill)
   if(side)p.dash={way:from-side*PI/2,until:time+DASH}
+}
+
+// ---- How it stands ----
+const CANTS=[0,.5,-.5,.8,-.8,1.15,-1.15,1.5,-1.5,1.9,-1.9] // radians that its hips may look past the target
+const TWIST=.05                          // what each of those radians costs: it walks slower sideways
+const MINDS=[[/^leg/,.6],[/^arm/,.45],[/^head/,.3],[/./,.35]] // how much it minds a hole in a part. A hole in the core counts 1
+const FIRE=1.2                           // and what all its guns together are worth, for those that would not reach the target
+const ROUND=16                            // directions from which it checks what its shield covers
+// How far a gun swings to both sides of the hips. Missiles find the way by themselves.
+function swing({joints,mounts},{spec}){
+  if(spec.homing>=1)return [-PI,PI]
+  let lo=-spec.gimbal,hi=spec.gimbal
+  for(let n=mounts[spec.mounts[0]].joint;n;n=joints[n].parent){const [a,b]=joints[n].aim?.yaw??[0,0];lo+=a;hi+=b}
+  return [lo,hi]
+}
+// Which plate that is bolted on hangs before a part, seen from all round it: {zone:[name or null, ...]}, the first from
+// its front and then on to its left. A plate can hang anywhere, so the pilot looks at its own mech before the fight.
+export function shields(f){
+  const {volumes,drive}=f,plates=Object.values(f.mech.zones).filter(z=>z.bolted).map(z=>z.name),rows={}
+  if(plates.length)for(const zone of Object.keys(f.crowd)){
+    const works=f.inside(zone).map(w=>drive.locate(w.spec.joint,w.spec.at))
+    rows[zone]=Array.from({length:ROUND},(_,k)=>{
+      const way=drive.yaw+k*2*PI/ROUND,out=new Vector3(sin(way),0,cos(way)).multiplyScalar(7)
+      const met=works.map(at=>first(at.clone().add(out),out.clone().negate(),volumes,.1,1)?.zone)
+      return plates.find(name=>met.filter(zone=>zone===name).length>works.length/2)??null
+    })
+  }
+  return rows
+}
+// How far its hips look past the target, + to its own left, so that what lies open on it looks away. While its
+// guns load, it may turn further than they reach.
+export function guard(p,s){
+  const {f,skill}=p,{mech,zones}=f,[left,right]=mech.joints.chest?.aim?.yaw??[0,0]
+  const open=c=>{
+    let sum=0
+    for(const z of Object.values(zones)){
+      if(z.lost||!z.plate||f.stowed.has(z.name))continue
+      // The chest follows the target as far as it can, and what hangs on it goes along.
+      const off=f.upper.has(z.name)?c+clamp(-c,left,right):c,k=cos(off),side=k>.5?'front':k<-.5?'rear':'side'
+      const guarded=zones[p.shields[z.name]?.[(Math.round(-off/2/PI*ROUND)+ROUND)%ROUND]]
+      if(z.plate[side]>0||guarded&&!guarded.lost)continue
+      // Side on, the body hides the limb behind it.
+      const far=/^(arm|leg)/.test(z.name)&&(z.name.at(-1)==='L'?1:-1)*sin(off)>.85
+      sum+=(z.vital?1:MINDS.find(([name])=>name.test(z.name))[1])*(far?.4:1)
+    }
+    return sum
+  }
+  p.bared=min(1,open(p.cant))
+  if(!s.met||s.lost>2||f.overheated&&s.d>70)return 0
+  const kit=p.kit.map(w=>[w,volley(w.spec)/cycle(w.spec),...swing(mech,w)]),all=kit.reduce((sum,[,n])=>sum+n,0)||1,quiet=f.overheated||p.vent
+  let best=Infinity,pick=0
+  for(const c of CANTS){
+    let idle=0
+    // A gun that is still loading when the mech has turned there and back misses nothing.
+    if(!quiet)for(const [w,n,lo,hi] of kit){const over=max(-c-hi,c+lo);if(over>.1&&!(w.phase==='ready'&&w.clock>2*over/mech.chassis.turn+.5))idle+=n/all}
+    const cost=open(c)*mix(.2,1,skill)+idle*FIRE+abs(c)*TWIST-(c===p.cant?.12:0)
+    if(cost<best){best=cost;pick=c}
+  }
+  return pick
 }

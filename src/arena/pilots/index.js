@@ -6,6 +6,7 @@
 //   begin   chooses a place or a side, once
 //   done    true when the plan has served its purpose. It counts once the plan has lasted its least time
 //   fail    true when the plan makes no sense any more. It counts at once
+//   aim     the kinds of machinery that the plan is about, see mech/works.js. It shoots at those first
 //   own     true when the plan is about the machine itself. It goes on when the pilot turns to another target
 //   orders  what the feet and the hands do meanwhile:
 //     at      go there and stay                pace    'still', 'walk' or 'run'
@@ -21,8 +22,9 @@
 //     reckless  fires a main gun even if it throws the mech on its back
 //     call    its line on the radio announces the guns that the book lists as `called`, so it may fire them
 // A book also has `side`, the side it mostly dodges to and goes round you (+1 is its own left), `likes`,
-// how much it wants each of the crane's guns, `needs`, the parts its crew repairs first, and `called`, the
-// guns so big that no plan fires them without a call.
+// how much it wants each of the crane's guns, `needs`, the parts its crew repairs first, `called`, the
+// guns so big that no plan fires them without a call, and `hunts`, how much more than others it wants to break each
+// kind of machinery (../marks.js).
 // Each function gets the survey `s` of the fight and the pilot `p` (survey() and seek() in autopilot.js).
 import {anyone} from './anyone.js'
 import {broadside} from './broadside.js'

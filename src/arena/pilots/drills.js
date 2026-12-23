@@ -4,7 +4,9 @@
 import {Vector3} from 'three'
 import {big} from '../gunnery.js'
 import {den, refuge} from '../corners.js'
-import {flat} from '../feet.js'
+import {bearing, flat, pace} from '../feet.js'
+import {opening} from '../marks.js'
+import {partName} from '../names.js'
 
 const {abs,max,sin,cos,atan2,PI}=Math
 export const light=w=>!big(w.spec)
@@ -30,6 +32,18 @@ export const hide=(p,s,lair,near=30)=>{
   else if(!lair.at||!cover.length||s.seen&&flat(lair.at,pos)<3)Object.assign(lair,refuge(p,near))
   return {...lair.at?{at:lair.at,step:true}:{band:[s.d+12,s.d+40],side:.6*p.book.side},show:-1,pace:'run'}
 }
+// The rival has a hole in its armour on a side that looks away from here. It says so and comes round to it,
+// with cold guns on the way. Whoever hears that turns that side away.
+export const opened=want=>({
+  hold:[2.4,5],say:(s,p)=>`Your ${partName(p.foe.mech,p.hole.zone).toLowerCase()} is open.`,
+  want:(s,p)=>s.met&&s.lost<2&&s.d<75&&s.heat<60&&max(s.jets,s.legs)>.6&&opening(p)?.off>1?want:0,
+  begin:(s,p)=>{
+    const {mind}=p,{way}=p.hole=opening(p)
+    p.at=p.seek(({at,d,walk,line})=>(line?.6:0)-abs(turn(bearing(mind.pos,at)-way))-abs(d-p.ideal)/25-walk/80)
+  },
+  done:(s,p)=>s.there<3||!(opening(p)?.off>.5),
+  orders:(s,p)=>({at:p.at,pace:'run',heat:65})
+})
 // A point behind the target's back, or in front of it for a negative distance.
 export const behind=(p,d)=>{const {yaw}=p.mind;return new Vector3(p.mind.pos.x-sin(yaw)*d,0,p.mind.pos.z-cos(yaw)*d)}
 
@@ -42,7 +56,7 @@ const USE={
 export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='That will not save you.',fetch='That gun is mine.',veil='Smoke out.'}={})=>({
   // Too hot or hit too hard: out of sight, open the vents, come back cold. It shoots on the way. With the
   // target this close and just as quick there is no getting away, so it stays and fights.
-  cover:{own:true,hold:[1.8,4.5],say:cover,want:(s,p)=>s.hot?1:s.pain>.2||s.heat>hot?s.seen&&s.d<32&&p.f.mech.chassis.boost<p.foe.mech.chassis.boost*1.1?.45:.74:0,done:s=>s.heat<20&&s.pain<.08&&s.ready>.7,
+  cover:{own:true,hold:[1.8,4.5],say:cover,want:(s,p)=>s.hot?1:s.pain>.2-.08*s.bare||s.heat>hot*(.5+.5*p.cool)?s.seen&&s.d<32&&pace(p.f).run<pace(p.foe).run*1.1?.45:.74:0,done:s=>s.heat<20&&s.pain<.08&&s.ready>.7,
     begin:(s,p)=>{p.lair=refuge(p,near)},
     orders:(s,p)=>({...hide(p,s,p.lair,near),smoke:s.seen&&s.cool,fire:w=>s.seen||light(w),heat:s.seen?80:45})},
   // You hide behind something that breaks. It stands still and takes the wall away.

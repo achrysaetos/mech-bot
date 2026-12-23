@@ -1,6 +1,7 @@
 // What the crew chief says in a break: one thing that is true of the last round and that a pilot can use.
 // No browser. It reads the ledger and changes nothing.
-import {partName, plain} from './names.js'
+import {partName, plain, workName} from './names.js'
+import {flaw} from '../combat/wear.js'
 
 const SHARES=[[1/4,'a quarter'],[1/3,'a third'],[1/2,'half'],[2/3,'two thirds'],[3/4,'three quarters'],[1,'nearly all']]
 const share=n=>SHARES.reduce((a,b)=>Math.abs(b[0]-n)<Math.abs(a[0]-n)?b:a)[1]
@@ -66,6 +67,36 @@ function charge(foe){
   const s=foe.system('interceptor')
   return !s||s.lost?'It is gone now.':s.left?`It has ${s.left} round${s.left>1?'s':''} left.`:'It is empty unless their crew loads it.'
 }
+// What it means for a mech that a piece of machinery fails, and what to do about it: for the pilot of that mech,
+// and for the one who fights it.
+const FAILS={
+  hip:['You walk and turn slowly. Use your thrusters.','They walk and turn slowly. Get round them.'],
+  knee:['It gives way when you land, so stay on the ground.','They walk slowly, and it gives way when they land. You choose the distance.'],
+  ankle:['You need long to stop. Brake early.','They need long to stop. Change direction often.'],
+  shoulder:['That arm follows late. Let them come into your line.','That arm follows you late. Keep moving sideways.'],
+  elbow:['The guns on that arm shake. Go closer.','The guns on that arm shake. Stay further out.'],
+  motor:['It follows late. Let them come into your line.','It follows you late. Keep moving sideways.'],
+  feed:['It loads slowly, and one more bad hit jams it.','It loads slowly. Come out right after a shot.'],
+  reactor:['Your thrusters cut out on a long burn. Burn in short hops.','Their thrusters cut out on a long burn. Push when they stop.'],
+  cooling:['You cool slowly. Fire less, and vent early.','They cool slowly. Make them fire, then push.'],
+  thruster:['You pull to that side when you burn. Walk more.','They cannot run from you now.'],
+  gyro:['Big hits throw you off your feet. Keep something solid in front of you.','Big hits throw them off their feet.'],
+  optics:['Your missiles lock on late, and your guns spread. Go closer.','Their missiles lock on late, and their guns spread. Stay further out.']
+}
+// A bent barrel shoots to one side, and which one that is depends on who looks at it.
+function crooked(f,work,mine){
+  const {bend}=flaw(f,f.weapons[work.spec.weapons[0]].spec,work.spec.mounts[0]),[side]=bend??[0]
+  if(Math.abs(side)<.012)return mine?'It is bent. Go closer.':'It is bent. Stay further out.'
+  const left=side>0===mine
+  return mine?`It is bent and shoots to the ${left?'left':'right'}. Aim to the ${left?'right':'left'} of them.`:`It is bent and shoots to your ${left?'left':'right'}. Step to the other side.`
+}
+// The worst failure in a mech that is still there after the round.
+function failure(f,mine){
+  const [work]=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear)
+  if(!work)return
+  const {kind}=work.spec,tip=kind==='barrel'?crooked(f,work,mine):FAILS[kind][mine?0:1]
+  return {kind:mine?'broken':'failing',weight:(mine?.35:.3)+.3*work.wear,text:`${mine?'Your':'Their'} ${workName(f.mech,work.id)} is ${work.stage>2?'dead':'failing'}. ${tip}`}
+}
 // The part of the rival that is closest to breaking off, of those that its crew could patch.
 function weak({foe}){
   const {mech,hand}=foe,own=z=>!mech.hand||!(z.name in mech.hand.guns)||z.name===hand.gun?.id&&z.name===hand.home
@@ -85,7 +116,7 @@ function scene(ledger,who,round){
 }
 // `said` holds what the chief said in earlier breaks. It does not repeat itself, and it notices when a habit is gone.
 export function chief(ledger,who,said=[]){
-  const c=scene(ledger,who,ledger.now),facts=[...habits(c),gun(c),...aim(c),weak(c),heat(c),totals(c)].filter(Boolean)
+  const c=scene(ledger,who,ledger.now),facts=[...habits(c),gun(c),...aim(c),weak(c),failure(c.me,true),failure(c.foe,false),heat(c),totals(c)].filter(Boolean)
   const last=said.at(-1),habit=HABITS[last?.kind]
   if(habit&&c.taken>=60){
     const part=habit.of(c)

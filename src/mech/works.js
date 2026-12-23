@@ -7,8 +7,8 @@ const vector=(...v)=>new Vector3(...v),{abs,max,min}=Math
 export const SIDES=['front','side','rear','top']
 // What the kinds are called on the display.
 export const KINDS={
-  hip:'hip drive',knee:'knee',ankle:'ankle',shoulder:'shoulder drive',elbow:'elbow',
-  barrel:'barrel',feed:'loader',motor:'turret drive',
+  hip:'hip',knee:'knee',ankle:'ankle',shoulder:'shoulder',elbow:'elbow',
+  barrel:'barrel',feed:'loader',motor:'mount',
   reactor:'reactor',cooling:'radiator',thruster:'thruster',gyro:'gyro',optics:'sensors'
 }
 // Armour as a share of the health of its zone.

@@ -1,5 +1,6 @@
 // Longreach 44 kneels, shoots once and leaves. The shot is seldom wrong. The time to get to it is while
-// it runs to its next firing spot and while it gets back up from its knee.
+// it runs to its next firing spot and while it gets back up from its knee. Each shot is meant for one
+// thing: the gun that could answer, or the reactor.
 import {ambush} from './ambush.js'
 import {drills, light, warned} from './drills.js'
 
@@ -16,6 +17,7 @@ export const longreach={
   called:over,
   likes:{breach:.2,cutter:.1,siege:.3},
   needs:['rail','legL','legR'],
+  hunts:{barrel:1.4,feed:1.4,reactor:1.4},
   plans:{
     ...drills({near:50,cover:'Out of the glass.'}),
     // From one firing spot to the next, low and fast, with the light guns only. Without the rifle nothing else
@@ -26,12 +28,12 @@ export const longreach={
     // Out on one knee, one shot, and gone again while the rifle loads.
     corner:ambush({near:50,far:115,say:'One window, one shot.',main:w=>rail(w)&&!over(w),out:4,cap:60,brace:true,want:.84}),
     // On one knee. One breath, one shot, and a second one if nobody answers.
-    nest:{hold:[3.4,6.2],say:'Holding my breath.',want:(s,p)=>s.seen&&s.d>34&&(s.ready>0||p.plan?.id==='nest')&&s.heat<70&&(s.there<5||s.d>50)?.66:0,
+    nest:{hold:[3.4,6.2],say:'Holding my breath.',aim:['barrel','feed'],want:(s,p)=>s.seen&&s.d>34&&(s.ready>0||p.plan?.id==='nest')&&s.heat<70&&(s.there<5||s.d>50)?.66:0,
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.nestAt=p.at},
       fail:s=>s.soon<26||s.lost>2,done:s=>s.pain>.04,
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,main:rail,fire:warned(p,rail,1),heat:80})},
     // Everything into one round. It has to stand still for it for more than three seconds.
-    long:{hold:[3.8,6],say:'One round. Hold still.',want:(s,p)=>s.seen&&s.d>38&&s.heat<32&&p.kit.some(w=>over(w)&&!w.clock)&&(s.open||s.dug||p.mind.vel.length()<4)?.86:0,
+    long:{hold:[3.8,6],say:'One round. Hold still.',aim:['reactor'],want:(s,p)=>s.seen&&s.d>38&&s.heat<32&&p.kit.some(w=>over(w)&&!w.clock)&&(s.open||s.dug||p.mind.vel.length()<4)?.86:0,
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.nestAt=p.at},
       fail:s=>s.soon<22,done:s=>s.heat>55,
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,call:true,fire:w=>over(w)&&warned(p,over,1.9)(w),heat:99})},
