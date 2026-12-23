@@ -2,11 +2,11 @@
 // fight model and is then dented, holed, cut and taken apart piece by piece. Every change is made to
 // the real triangles, so shadows, depth and outlines follow by themselves, and every change can be
 // undone for a set of pieces.
-import {Vector3, BufferGeometry, BufferAttribute, DynamicDrawUsage} from 'three'
+import {Vector3, Triangle, BufferGeometry, BufferAttribute, DynamicDrawUsage} from 'three'
 
-const {min,max,hypot,cos,sin,atan2,PI,abs,floor}=Math
+const {min,max,hypot,cos,sin,atan2,PI,abs,floor,sqrt}=Math
 const V=(x=0,y=0,z=0)=>new Vector3(x,y,z)
-const a=V(),b=V(),c=V(),e1=V(),e2=V(),p=V(),q=V(),s=V()
+const a=V(),b=V(),c=V(),e1=V(),e2=V(),p=V(),q=V(),s=V(),side=new Triangle()
 
 // Free stretches of a buffer, first fit.
 class Room{
@@ -28,11 +28,13 @@ class Room{
     if(free[i+1]&&free[i][0]+free[i][1]===free[i+1][0]){free[i][1]+=free[i+1][1];free.splice(i+1,1)}
     if(i&&free[i-1][0]+free[i-1][1]===free[i][0]){free[i-1][1]+=free[i][1];free.splice(i,1)}
   }
-  get left(){return max(0,...this.free.map(f=>f[1]))}
+  // All of it, in one piece or not.
+  get left(){return this.free.reduce((sum,f)=>sum+f[1],0)}
 }
 
 // A cut polygon is a list of corners. A corner holds every number of its vertex, position first, and at
-// the end its place in the frame of the cut that is being made: x, y and height.
+// the end its place in the frame of the cut that is being made: x, y and height. The last number is 1 on
+// the rim of a dent, where the old direction of the surface stays.
 const mixed=(u,v,t)=>{const out=new Float32Array(u.length);for(let i=0;i<out.length;i++)out[i]=u[i]+(v[i]-u[i])*t;return out}
 // Split a convex polygon by the sign of `side` at its corners: [where it is below zero, the rest].
 const d=new Float64Array(64)
@@ -54,7 +56,7 @@ function split(poly,side){
 export class Shell{
   // `base` is what compact() returns, `facts` comes from survey(). `room` is the share of the model
   // that is kept free for new triangles.
-  constructor(view,base,facts,room=.7){
+  constructor(view,base,facts,room=.6){
     const {geometry}=base,count=geometry.attributes.position.count,size=geometry.index.count
     const moreV=Math.ceil(count*room),moreI=Math.ceil(size*room),own=new BufferGeometry()
     Object.assign(this,{view,base:geometry,facts,geometry:own,fields:[],stride:0,count,size})
@@ -74,21 +76,41 @@ export class Shell{
     own.boundingBox=geometry.boundingBox;own.boundingSphere=geometry.boundingSphere
     this.index=index;this.position=own.attributes.position.array;this.bone=own.attributes.skinIndex.array
     this.normalScale=this.fields[1].whole?127:1
-    this.vertices=new Room(count,moreV);this.triangles=new Room(size,moreI);this.used=size
+    this.vertices=new Room(count,moreV);this.triangles=new Room(size,moreI)
+    // Dents leave this much for what cannot wait: cut limbs, cables and stumps.
+    this.keep=[moreV*.15,moreI*.15];this.waste=0;this.stuck=false
     // The view leaves out the hidden guns at the start of the index.
-    const {start}=view.model.geometry.drawRange
-    own.setDrawRange(start,size-start)
-    // Which stretches of the buffers each piece owns now.
+    own.setDrawRange(view.model.geometry.drawRange.start,0);this.extend(size)
+    // Which stretches of the buffers each piece owns now: its own first, then what was added to it.
     this.owned=facts.pieces.map(p=>({indices:[p.indices.slice()],vertices:[p.vertices.slice()],changed:false,gone:false}))
+    // New things that no piece owns, such as cables.
+    this.grafts=new Set()
     view.model.geometry=own
   }
   touch(name,from,count){
     const at=name==='index'?this.geometry.index:this.geometry.attributes[name],k=name==='index'?1:at.itemSize
     at.addUpdateRange(from*k,count*k);at.needsUpdate=true
   }
+  // Draw up to here. The view decides where to start, because it leaves out guns that nobody holds.
+  extend(end){const {start}=this.geometry.drawRange;this.used=end;this.geometry.setDrawRange(start,end-start)}
+  // Once for each picture: a few larger uploads are quicker than hundreds of tiny ones.
+  flush(){
+    for(const at of [this.geometry.index,...Object.values(this.geometry.attributes)]){
+      const list=at.updateRanges
+      if(list.length<2)continue
+      list.sort((x,y)=>x.start-y.start)
+      let n=0
+      for(const r of list){
+        const last=list[n-1]
+        if(n&&r.start<=last.start+last.count+3000)last.count=max(last.count,r.start+r.count-last.start)
+        else list[n++]=r
+      }
+      list.length=n
+    }
+  }
   // Vertex -> corner
   load(i,frame){
-    const out=new Float32Array(this.stride+3)
+    const out=new Float32Array(this.stride+4)
     for(const {array,size,at} of this.fields)for(let k=0;k<size;k++)out[at+k]=array[i*size+k]
     if(frame)for(let k=0;k<3;k++)out[this.stride+k]=frame[k*4]*out[0]+frame[k*4+1]*out[1]+frame[k*4+2]*out[2]+frame[k*4+3]
     return out
@@ -97,31 +119,88 @@ export class Shell{
     const {index}=this
     for(const [from,size] of this.owned[id].indices)for(let i=from;i<from+size;i+=3)if(index[i]!==index[i+1])fn(i)
   }
-  kill(i){this.index[i]=this.index[i+1]=this.index[i+2]=0;this.touch('index',i,3)}
-  // Add polygons to a piece. False when there is no room left, and then nothing has changed.
-  add(id,polys,bone){
-    let nv=0,ni=0
-    for(const poly of polys){nv+=poly.length;ni+=(poly.length-2)*3}
-    if(!nv)return true
-    const v0=this.vertices.take(nv)
-    if(v0<0)return false
-    const i0=this.triangles.take(ni)
-    if(i0<0){this.vertices.give(v0,nv);return false}
-    let v=v0,i=i0
+  kill(i){if(i>=this.size)this.waste+=3;this.index[i]=this.index[i+1]=this.index[i+2]=0;this.touch('index',i,3)}
+  // Corners that are the same in every number become one vertex.
+  weld(polys){
+    const list=[],index=[],known=new Map(),{stride}=this
     for(const poly of polys){
-      poly.forEach((corner,k)=>{
-        for(const {array,size,at,whole} of this.fields)for(let j=0;j<size;j++)array[(v+k)*size+j]=whole?Math.round(corner[at+j]):corner[at+j]
-        this.bone[(v+k)*4]=bone
+      let first=0,last=0
+      poly.forEach((w,k)=>{
+        let h=0
+        for(let i=0;i<6;i++)h=Math.imul(h^Math.round(w[i]*4096),0x01000193)+i|0
+        let n=known.get(h)
+        if(n===undefined)known.set(h,n=list.push(w)-1)
+        else{
+          const v=list[n]
+          for(let i=0;i<stride;i++)if(v[i]!==w[i]){n=list.push(w)-1;break}
+        }
+        if(k>1)index.push(first,last,n);else if(!k)first=n
+        last=n
       })
-      for(let k=2;k<poly.length;k++){this.index[i++]=v;this.index[i++]=v+k-1;this.index[i++]=v+k}
-      v+=poly.length
     }
+    return {list,index}
+  }
+  // Add polygons to a piece or to a graft. False when there is no room left, and then nothing has
+  // changed. `keep` holds back some vertices and indices.
+  add(to,polys,bone,keep=[0,0]){
+    const {list,index}=this.weld(polys),nv=list.length,ni=index.length,own=typeof to==='number'?this.owned[to]:to
+    if(!ni)return true
+    const take=()=>{
+      if(this.vertices.left-nv<keep[0]||this.triangles.left-ni<keep[1])return null
+      const v=this.vertices.take(nv)
+      if(v<0)return null
+      const i=this.triangles.take(ni)
+      if(i<0){this.vertices.give(v,nv);return null}
+      return [v,i]
+    }
+    const got=take()
+    if(!got){this.stuck=true;return false}
+    const [v0,i0]=got
+    for(const {array,size,at,whole} of this.fields)for(let k=0;k<nv;k++){
+      const w=list[k],o=(v0+k)*size
+      for(let j=0;j<size;j++)array[o+j]=whole?Math.round(w[at+j]):w[at+j]
+    }
+    for(let k=0;k<nv;k++)this.bone[(v0+k)*4]=bone
+    for(let k=0;k<ni;k++)this.index[i0+k]=v0+index[k]
+    this.told(v0,nv,i0,ni)
+    own.vertices.push([v0,nv]);own.indices.push([i0,ni]);own.changed=true
+    return true
+  }
+  told(v0,nv,i0,ni){
     for(const f of this.fields)this.touch(f.name,v0,nv)
     this.touch('skinIndex',v0,nv);this.touch('skinWeight',v0,nv);this.touch('index',i0,ni)
-    const own=this.owned[id]
-    own.vertices.push([v0,nv]);own.indices.push([i0,ni]);own.changed=true
-    if(i0+ni>this.used){this.used=i0+ni;const {start}=this.geometry.drawRange;this.geometry.setDrawRange(start,this.used-start)}
-    return true
+    if(i0+ni>this.used)this.extend(i0+ni)
+  }
+  // Metal that was cut again leaves holes in the buffers. Before the room runs out, pack all that was
+  // added at the start of it. This moves triangles, so nothing may hold their places meanwhile.
+  tidy(){
+    const {left}=this.triangles,[,few]=this.keep
+    if(this.waste<few*.7||!this.stuck&&left>few*2&&this.vertices.left>this.keep[0]*2)return
+    this.waste=0;this.stuck=false
+    const {count,size,index,fields,bone}=this,more=bone.length/4-count,live=new Uint8Array(more),place=new Uint32Array(more),runs=[]
+    for(let i=size;i<this.used;i+=3)if(index[i]!==index[i+1])for(let k=0;k<3;k++)live[index[i+k]-count]=1
+    // Everything only ever moves down, so it can be done in place.
+    const added=list=>[...this.owned,...this.grafts].flatMap(own=>own[list]).filter(e=>e[0]>=(list==='vertices'?count:size)).sort((x,y)=>x[0]-y[0])
+    let v=count,n=size
+    for(const e of added('vertices')){
+      const start=v,end=e[0]+e[1]
+      for(let i=e[0],j;i<end;i=j){
+        while(i<end&&!live[i-count])i++
+        for(j=i;j<end&&live[j-count];j++)place[j-count]=v+j-i
+        if(j>i){runs.push(i,j,v);v+=j-i}
+      }
+      e[0]=start;e[1]=v-start
+    }
+    for(const {array,size:k} of [...fields,{array:bone,size:4}])for(let i=0;i<runs.length;i+=3)array.copyWithin(runs[i+2]*k,runs[i]*k,runs[i+1]*k)
+    for(const e of added('indices')){
+      const start=n
+      for(let i=e[0],end=i+e[1];i<end;i+=3)if(index[i]!==index[i+1]){for(let k=0;k<3;k++)index[n+k]=place[index[i+k]-count];n+=3}
+      e[0]=start;e[1]=n-start
+    }
+    index.fill(0,n,this.used)
+    this.vertices=new Room(v,count+more-v);this.triangles=new Room(n,index.length-n)
+    this.told(count,v-count,size,this.used-size)
+    this.extend(n)
   }
   // The bone that carries a piece.
   boneOf(id){return this.bone[this.facts.pieces[id].vertices[0]*4]}
@@ -136,7 +215,7 @@ export class Shell{
   drop(ids){
     for(const id of ids){
       const own=this.owned[id]
-      for(const [from,size] of own.indices){this.index.fill(0,from,from+size);this.touch('index',from,size)}
+      for(const [from,size] of own.indices){this.index.fill(0,from,from+size);this.touch('index',from,size);if(from>=this.size)this.waste+=size}
       own.gone=own.changed=true
     }
   }
@@ -193,14 +272,11 @@ export class Shell{
     for(const id of ids){
       if(this.owned[id].gone||this.facts.pieces[id].box.distanceToPoint(to)>=least)continue
       this.each(id,i=>{
-        // The middle of a triangle is near enough: this only decides where a mark goes.
         a.fromArray(this.position,this.index[i]*3);b.fromArray(this.position,this.index[i+1]*3);c.fromArray(this.position,this.index[i+2]*3)
         p.copy(a).add(b).add(c).divideScalar(3)
-        const d=min(p.distanceTo(to),a.distanceTo(to),b.distanceTo(to),c.distanceTo(to))
-        if(d<least){
-          const at=[a,b,c,p].reduce((x,y)=>y.distanceTo(to)<x.distanceTo(to)?y:x).clone()
-          least=d;found={t:d,piece:id,at,normal:V().crossVectors(e1.copy(b).sub(a),e2.copy(c).sub(a)).normalize()}
-        }
+        if(p.distanceTo(to)-sqrt(max(p.distanceToSquared(a),p.distanceToSquared(b),p.distanceToSquared(c)))>=least)return
+        const d=side.set(a,b,c).closestPointToPoint(to,p).distanceTo(to)
+        if(d<least){least=d;found={t:d,piece:id,at:p.clone(),normal:side.getNormal(V())}}
       })
     }
     return found
@@ -210,10 +286,11 @@ export class Shell{
   // the metal moves along the normal and away from the middle there, and how ragged that ring is.
   // Metal deeper than `reach` stays. With `open` the middle is torn out, and the edges of the front and
   // the back of the plate meet in one sharp lip.
-  carve(ids,{at,normal,rings,reach=.5,open=false,sides=14,random=Math.random,raw=null}){
+  *carve(ids,{at,normal,rings,reach=.5,open=false,sides=14,random=Math.random,raw=null}){
+    this.tidy()
     const u=V().crossVectors(abs(normal.y)<.9?V(0,1,0):V(1,0,0),normal).normalize(),v=V().crossVectors(normal,u)
     const K=sides+sides%2,turn=random()*PI,R=rings[0].r,flat=R*cos(PI/K)
-    const X=this.stride,Y=X+1,H=X+2,frame=framed(at,u,v,normal),{position}=this
+    const X=this.stride,Y=X+1,H=X+2,E=X+3,frame=framed(at,u,v,normal),{position}=this
     const angle=k=>turn+2*PI*k/K,sides_=Array.from({length:K},(_,k)=>[cos(angle(k+.5)),sin(angle(k+.5))]),ways=Array.from({length:K},(_,k)=>[cos(angle(k)),sin(angle(k))])
     const net=rings.map((ring,j)=>ways.map(([x,y])=>{
       const r=ring.r*(j?1+(random()*2-1)*(ring.jag??.15):1),wild=j?1+(random()*2-1)*(ring.wild??.35):1
@@ -243,14 +320,15 @@ export class Shell{
       // Deep metal follows less.
       if(!open)h*=max(0,min(1,(lh+reach)/(reach*.6)))
       w2[0]+=normal.x*h+(u.x*x+v.x*y)*push;w2[1]+=normal.y*h+(u.y*x+v.y*y)*push;w2[2]+=normal.z*h+(u.z*x+v.z*y)*push
-      w2.edge=j===1&&rho>r0*.999
+      w2[E]=j===1&&rho>r0*.999?1:0
       return w2
     }
     const sector=(x,y)=>((floor((atan2(y,x)-turn)/(2*PI/K))%K)+K)%K
     // The ring that a place lies inside of, or 0 outside all of them.
     const ring=(k,x,y)=>{const rho=Math.sqrt(x*x+y*y)||1e-6;let j=0;while(j<=last&&rho<=meet(j,k,x/rho,y/rho)[0])j++;return j}
     const last=rings.length-1,small=(.3*R)**2,far2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2
-    const result=[],l=[[0,0,0],[0,0,0],[0,0,0]]
+    let done=0
+    const l=[[0,0,0],[0,0,0],[0,0,0]]
     for(const id of ids){
       if(this.owned[id].gone)continue
       const {box}=this.facts.pieces[id]
@@ -290,7 +368,9 @@ export class Shell{
         work.push([i,poly])
       })
       const middle=seam.map(([lo,hi])=>hi>-Infinity?(lo+hi)/2:null),usual=middle.filter(n=>n!==null).reduce((x,y,_,l)=>x+y/l.length,0)
+      let turns=0
       for(const [i,whole] of work){
+        if(++turns%24===0)yield
         const out=[]
         let poly=whole,deep
         ;[deep,poly]=split(poly,w=>w[H]+reach)
@@ -325,17 +405,20 @@ export class Shell{
         }
       }
       if(!dead.length)continue
+      yield
       this.smooth(moved.map(m=>m.poly),open?.72:.45)
       if(raw)for(const {poly,j} of moved)if(j>=last)poly.forEach(raw)
-      result.push([id,dead,[...kept,...moved.map(m=>m.poly)]])
+      yield
+      // The plate may have been torn off meanwhile.
+      if(this.owned[id].gone||!this.add(id,[...kept,...moved.map(m=>m.poly)],this.boneOf(id),this.keep))continue
+      dead.forEach(i=>this.kill(i));this.owned[id].changed=true;done++
     }
-    let done=0
-    for(const [id,dead,polys] of result)if(this.add(id,polys,this.boneOf(id))){dead.forEach(i=>this.kill(i));this.owned[id].changed=true;done++}
     return done
   }
   // New normals for metal that has moved: smooth over gentle bends, sharp over folds. Corners that
   // sit on the outer edge of a dent keep the normal they had.
   smooth(polys,fold){
+    const E=this.stride+3
     const faces=polys.map(poly=>{
       a.fromArray(poly[0]);const n=V()
       for(let k=2;k<poly.length;k++)n.add(p.crossVectors(b.fromArray(poly[k-1]).sub(a),c.fromArray(poly[k]).sub(a)))
@@ -345,7 +428,7 @@ export class Shell{
     polys.forEach((poly,i)=>{
       const own=s.copy(faces[i]).normalize()
       for(const w of poly){
-        if(w.edge)continue
+        if(w[E])continue
         p.set(0,0,0)
         for(const j of around.get(key(w)))if(faces[j].dot(own)>=fold*faces[j].length())p.add(faces[j])
         if(p.lengthSq()<1e-16)p.copy(own)
@@ -356,7 +439,9 @@ export class Shell{
   }
   // Cut some pieces in two along a ragged surface across an axis. What lies on the side that the axis
   // points to goes to `bone`. The cut ends are closed. Returns the points along the cut.
-  sever(ids,{at,axis,bone,ragged=.2,sides=10,random=Math.random,raw=null}){
+  // It stops after each piece, because a whole arm at once would be felt.
+  *sever(ids,{at,axis,bone,ragged=.2,sides=10,random=Math.random,raw=null}){
+    this.tidy()
     const u=V().crossVectors(abs(axis.y)<.9?V(0,1,0):V(1,0,0),axis).normalize(),v=V().crossVectors(axis,u),K=sides+sides%2,turn=random()*PI
     const X=this.stride,Y=X+1,H=X+2,frame=framed(at,u,v,axis),of=(i,k)=>{const o=i*3,f=k*4;return frame[f]*this.position[o]+frame[f+1]*this.position[o+1]+frame[f+2]*this.position[o+2]+frame[f+3]}
     const ways=Array.from({length:K},(_,k)=>{const t=turn+2*PI*k/K;return [cos(t),sin(t),(random()*2-1)*ragged]}),peak=(random()*2-1)*ragged*.5
@@ -368,6 +453,11 @@ export class Shell{
     const sector=(x,y)=>((floor((atan2(y,x)-turn)/(2*PI/K))%K)+K)%K,rim=[]
     for(const id of ids){
       if(this.owned[id].gone)continue
+      // Most pieces lie wholly on one side. The slanted cut leaves its middle by so much at the most.
+      const {box}=this.facts.pieces[id],mid=box.getCenter(V()).sub(at),half=box.getSize(V()).multiplyScalar(.5),high=mid.dot(axis)
+      const tall=half.x*abs(axis.x)+half.y*abs(axis.y)+half.z*abs(axis.z),slack=ragged*(.5+1.6*(mid.addScaledVector(axis,-high).length()+half.length()))+.02
+      if(high+tall<-slack)continue
+      if(high-tall>slack){this.hang([id],bone);continue}
       const near=[],far=[],dead=[],home=this.boneOf(id),caps=[]
       // Vertices are not shared between pieces, so each side can have its own.
       for(const [from,count] of this.owned[id].vertices){
@@ -405,15 +495,18 @@ export class Shell{
         }
         rim.push(...caps.map(([x])=>V(x[0],x[1],x[2])))
       }
-      if(dead.length&&this.add(id,near,home)&&this.add(id,far,bone))dead.forEach(i=>this.kill(i))
+      // Triangles between the two ends must go, also when there is no room for their halves.
+      dead.forEach(i=>this.kill(i))
+      this.add(id,near,home);this.add(id,far,bone)
+      yield
     }
     return rim
   }
-  // New geometry on a bone: cables, bent struts, torn ends. It belongs to the piece `id` and goes
-  // away when that piece is restored. `soup` has positions and normals of triangles, `look` changes
-  // the corner that every vertex starts from.
-  graft(id,bone,{positions,normals},look){
-    const model=this.load(this.facts.pieces[id].vertices[0]),polys=[]
+  // New geometry on a bone: cables, bent struts, torn ends. Returns what owns it, for the next call with
+  // `more` and for prune(), or null without room. `soup` has positions and normals of triangles, `look`
+  // changes the corner that every vertex starts from, which is one of the piece `like`.
+  graft(like,bone,{positions,normals},look,more=null){
+    const model=this.load(this.facts.pieces[like].vertices[0]),polys=[]
     look?.(model)
     for(let i=0;i<positions.length;i+=9){
       const tri=[]
@@ -424,7 +517,15 @@ export class Shell{
       }
       polys.push(tri)
     }
-    return this.add(id,polys,bone)
+    const own=more??{indices:[],vertices:[]}
+    if(!this.add(own,polys,bone))return more
+    this.grafts.add(own)
+    return own
+  }
+  prune(graft){
+    if(!this.grafts.delete(graft))return
+    for(const [from,count] of graft.vertices)this.vertices.give(from,count)
+    for(const [from,size] of graft.indices){this.index.fill(0,from,from+size);this.touch('index',from,size);this.triangles.give(from,size)}
   }
   dispose(){this.geometry.dispose()}
 }

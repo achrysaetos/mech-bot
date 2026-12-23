@@ -10,7 +10,7 @@ import {Group} from 'three'
 
 // What the pictures of the arena need from a browser: the animated ones are left out.
 registerHooks({load:(url,context,next)=>url.endsWith('.avif')?{format:'module',shortCircuit:true,source:'export default ""'}:next(url,context)})
-const {armoury}=await import('../src/arena/armoury.js')
+const [{armoury},{fleet, SLING}]=await Promise.all(['armoury','place/moving'].map(f=>import(`../src/arena/${f}.js`)))
 
 const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>m.hand.guns[m.hand.home]
 const mechs=Object.fromEntries(all.map(m=>[m.id,m.refit([...Object.values(crane),...all.map(home)])]))
@@ -226,6 +226,18 @@ const tests={
     for(const load of [.6,2.2])assert.equal(show(b=>b.racks[0].load>load&&(b.lift(b.racks[0]),true),12).left,0,'the old gun stays behind')
     const back=show(b=>b.racks[0].left<2&&(b.lift(b.racks[0]),true),9,'falling')
     assert(back.jump<1,'a rack that is called back on its way down jumps '+back.jump.toFixed(1)+' m')
+  },
+  'the hook of a crane stays above a rack that has touched down'(){
+    for(const fps of [24,60,144]){
+      const {list,update}=fleet({steel:null,root:new Group()}),rack={at:[-20,30],yaw:0,phase:'called',left:RACK.called},next={called:'falling',falling:'ready'}
+      let low=Infinity
+      for(let i=0;i<15*fps;i++){
+        if(next[rack.phase]&&(rack.left-=1/fps)<=0)rack.left=RACK[rack.phase=next[rack.phase]]
+        update(1/fps,[rack])
+        if(rack.phase==='ready')low=Math.min(low,list.find(c=>c.rack===rack).hook.position.y)
+      }
+      assert(low>SLING-.3&&low<SLING+.5,`at ${fps} pictures a second it comes down to ${low.toFixed(1)} m`)
+    }
   },
   'the same swap gives the same fight'(){
     const run=()=>{const {events,battle}=fight(kestrel,thunderhead,{input:(b,i)=>({swap:true,primary:true,special:i%200<9}),reply:{primary:true,secondary:true},seconds:12,far:35});return JSON.stringify([events,battle.snapshot()])}

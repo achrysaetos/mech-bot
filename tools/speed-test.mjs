@@ -40,6 +40,14 @@ for(const [what,machine] of Object.entries({'a slow page':{full:8,page:24},'a 30
   const {seen}=play(machine),whole=seen.filter(s=>s.at===0).length/seen.length
   assert.ok(whole>.9,what+' keeps every pixel for '+whole+' of the time')
 }
+// A step up that comes late is taken back at once, and the next try comes later.
+{
+  const p=pacer(),until=(gap,test)=>{let n=0;for(;!test()&&n<9999;n++)p.frame(gap);return n}
+  p.set(steps);until(25,()=>p.at===LAST)
+  const waits=[]
+  for(let i=0;i<3;i++){waits.push(until(HZ60,()=>p.at<LAST));assert.ok(until(20,()=>p.at===LAST)<60,'a step up that is too much lasts less than a second')}
+  assert.ok(waits[1]>waits[0]*1.5&&waits[2]>waits[1]*1.5,'each failed try doubles the wait: '+waits)
+}
 for(const [id,{steps}] of Object.entries(LEVELS))assert.ok(steps.every((s,i)=>!i||cost(s)<cost(steps[i-1])*.99),id+' gets faster with every step')
 
 const names=Object.keys(LEVELS.medium).sort().join()

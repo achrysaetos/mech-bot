@@ -5,15 +5,15 @@ The game has to show 60 pictures a second in a duel on a MacBook Air with an App
 | File | What it does |
 | --- | --- |
 | [watch.js](watch.js) | What the page talks to. Picks the level of quality behind the loading screen, sets the picture size, and writes down how each fight ran |
-| [quality.js](quality.js) | The values of `pipeline.quality` for low, medium and high, and where fewer pixels come from |
-| [pacer.js](pacer.js) | Draws the solids with fewer pixels while pictures come late, and with more again once they are on time. It never goes under `least` of the level |
+| [quality.js](quality.js) | The values of `pipeline.quality` for low, medium and high, and the `steps` of each: the size of the smoothed picture and the share of its width that solids are drawn at |
+| [pacer.js](pacer.js) | Goes down the `steps` of the level while pictures come late, and up again once they are on time. The last step is the floor. The canvas always has the size of the screen |
 | [warm.js](warm.js) | Starts all shaders at once while the mechs are built, then draws everything once behind the loading screen, so that a fight compiles and uploads nothing |
 | [log.js](log.js) | How evenly the pictures of a fight came, and what happened before each late one |
 | [bench.js](bench.js), [meter.js](meter.js) | The speed test, only with `?verify` |
 
 ## See how fast it runs
 
-Press the key left of the 1 (`` ` ``) in a fight. A line at the top shows pictures a second, the time that the page works on each, the size of the canvas, the share of its width that solids are drawn at, and the level.
+Press the key left of the 1 (`` ` ``) in a fight. A line at the top shows pictures a second, the time that the page works on each, the size of the screen, how many million pixels the smoothed picture has, the share of its width that solids are drawn at, and the level.
 
 `arena.steady.fights` holds the last fights. If the page is an artifact that declares a database, each fight is also saved there under `speed/`. It is never sent anywhere else.
 

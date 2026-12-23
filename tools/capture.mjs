@@ -28,7 +28,7 @@ try{
  }
  writeFileSync(full?'checks/sequence.json':'checks/keyframes.json',JSON.stringify(output,null,1))
  if(!full){
-    await page.setViewportSize({width:1344,height:870});await page.goto(pageURL('?verify'+query))
+    await page.setViewportSize({width:1344,height:870});await page.goto(pageURL('?verify'+query+'#pilot'))
     await page.waitForSelector('body.ready')
     await page.screenshot({path:'checks/pilot.png'})
     await page.setViewportSize({width:393,height:852})
