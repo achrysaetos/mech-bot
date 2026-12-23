@@ -179,10 +179,10 @@ export class Overview extends Sight{
     // Another enemy is only taken when the hand has just gone there, not when he walks through the picture.
     const [x,y]=this.went??=[0,0];this.went=[x*.98,y*.98]
     if(part&&part.who!==this.lock&&!this.swing&&(!foe||hypot(x,y)>.02)){this.take(this.battle.fighters[part.who]);this.part=part}
-    // Beside the enemy the guns meet at its distance. With nobody there they shoot level, at the height of a
+    // Beside the enemy the guns meet at its distance, or on the floor in front of it. With nobody there they shoot level, at the height of a
     // mech's body over the point on the ground.
     const level=dir.y<0?(eye.y-f.drive.pos.y-f.mech.height*.45)/-dir.y:FAR
-    this.range=part||solid&&!foe?far:foe?this.depth:min(level,FAR)
+    this.range=part||solid&&!foe?far:foe?solid?this.depth:min(this.depth,far):min(level,FAR)
     this.goal.copy(eye).addScaledVector(dir,this.range)
     this.ground=part||solid||foe?null:min(far,FAR)
   }
