@@ -263,7 +263,7 @@ export function effects({software,pipeline}){
       if(!spec)return
       const s=heft(e.damage),body=spec.kind==='ram'||spec.shove>3?1.6:1
       // Away from the surface: back towards the gun and out from the middle of the mech.
-      if(e.surface)u.copy(e.surface.normal)
+      if(e.surface)u.fromArray(e.surface.normal)
       else{
         u.copy(c.f.drive.pos).sub(foe.drive.pos).setY(0).normalize()
         q.set(x-foe.drive.pos.x,0,z-foe.drive.pos.z).normalize()
