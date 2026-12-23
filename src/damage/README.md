@@ -23,7 +23,7 @@ Every hit leaves something behind, and it stays for the whole match. The rules k
 
 Nothing hangs in the air. A plate that goes takes along what only it held. A cable or a fire sits on the metal that is left behind it, and goes with that metal. What hangs on a lost arm goes with the arm.
 
-Cutting metal takes a few milliseconds, so big changes wait in `hull.tasks` and are spread over the next pictures.
+Cutting metal takes time, so it is spread over the next pictures, 3 to 4 ms in each. Tasks wait in `hull.tasks`, and one task may be a generator that stops now and then. An arm that comes off takes about five pictures: until then `body.leaving` holds its parts. `body.work()` finishes everything at once, as repairs and saving do. A plate can be torn off while it is being cut, so check that after each `yield`.
 
 ## Body
 

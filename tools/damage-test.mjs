@@ -20,6 +20,7 @@ function stage(match){
   })}
 }
 const sound=body=>{
+  body.work()
   const {hull,view,zones}=body,{shell,facts}=hull,{mech}=view
   if(!shell)return
   const total=view.names.length+view.spares.length,{index,position,bone,used}=shell
@@ -109,7 +110,7 @@ for(const b of bodies)for(const side of ['L','R']){
   for(const z of Object.keys(zones))b.mend(z)
   hull.leaks=[]
   for(const id of hull.ids(part).slice(0,12))hull.leak(part,hull.facts.pieces[id].box.getCenter(new Vector3()),up,'smoke',.5,{on:id})
-  b.event({type:'zone',who:b.fighter.id,by:null,zone:arm.name,sheds:true,at:[0,5,0]},match);b.update(1/60)
+  b.event({type:'zone',who:b.fighter.id,by:null,zone:arm.name,sheds:true,at:[0,5,0]},match);b.update(1/60);b.work()
   assert(arm.gone&&hull.leaks.some(l=>l.rides));sound(b)
 }
 for(const b of bodies){for(const z of Object.keys(b.zones))b.mend(z);whole(b);sound(b)}

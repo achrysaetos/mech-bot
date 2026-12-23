@@ -202,7 +202,7 @@ export class Piece{
 
 export class Body{
   constructor(fighter,view,wake,fx){
-    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,held:false,lights:1,posed:-1,at:V(),spare:V()})
+    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,held:false,jobs:[],leaving:new Set(),lights:1,posed:-1,at:V(),spare:V()})
     this.parts=anatomy(view)
     this.scale=sqrt(fighter.mech.height/13.5)
     this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
@@ -223,7 +223,7 @@ export class Body{
       if(gun&&gun!==zone.gun){if(!first)this.mend(id,0);zone.gun=gun}
       if(zone.stowed===away)continue
       zone.stowed=away
-      for(const {name} of zone.parts)if(!view.loose.has(name)){view.hide(name,away);view.cut(name)}
+      for(const {name} of zone.parts)if(!view.loose.has(name)&&!this.leaving.has(name)){view.hide(name,away);view.cut(name)}
     }
   }
   get core(){return Object.values(this.zones).find(z=>this.fighter.mech.zones[z.name].vital)}
@@ -297,27 +297,45 @@ export class Body{
     return Object.values(this.zones).filter(z=>!z.gone&&z!==arm&&z!==this.core&&z.parts.some(p=>hangs(mech.parts[p.name].joint)))
   }
   // A lost zone breaks off. An arm takes along what it carries, tears through between shoulder and elbow and
-  // leaves a stump, and its shoulder armour goes its own way.
+  // leaves a stump, and its shoulder armour goes its own way. All that cutting is spread over a few pictures.
   shed(zone,{by=null,power=1,dir=null}={}){
-    const {view,fighter,scale,hull}=this,{drive}=fighter,off=[zone,...this.carried(zone)],parts=off.flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
+    const {view,hull}=this,off=[zone,...this.carried(zone)],parts=off.flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
     if(!parts.length)return
     this.pose();view.mark({char:.3,flash:0},names);hull.dim(names,1)
     for(const z of off)z.gone=true
     for(const name of names)this.glow.delete(name)
+    for(const name of names)this.leaving.add(name)
+    this.jobs.push(this.part(parts,{away,power}))
+  }
+  *part(parts,{away,power}){
+    const {fighter:{drive},scale,hull}=this,names=parts.map(p=>p.name)
     hull.settle(names)
     const arm=names.find(n=>n.startsWith('upperarm')),pad=arm?parts.filter(p=>p.name.startsWith('pauldron')):[]
-    if(arm)hull.sever(arm);else hull.unplug(names)
-    const groups=arm?[pad,...clusters(parts.filter(p=>!pad.includes(p)))].filter(g=>g.length):clusters(parts)
+    if(arm)yield* hull.sever(arm);else hull.unplug(names)
+    yield
+    const groups=(arm?[pad,...clusters(parts.filter(p=>!pad.includes(p)))].filter(g=>g.length):clusters(parts)),shapes=new Map()
+    for(const {name} of parts){shapes.set(name,hull.outline(name));yield}
+    this.pose()
+    for(const name of names)this.leaving.delete(name)
     for(const group of groups){
-      const piece=this.release(group),out=piece.pos.clone().sub(drive.pos).setY(0)
+      const piece=this.release(group.map(({name})=>shapes.get(name))),out=piece.pos.clone().sub(drive.pos).setY(0)
       if(out.lengthSq()>.01)out.normalize()
       piece.v.copy(drive.vel).multiplyScalar(.8).addScaledVector(away,between(3,5.5)*scale*power).addScaledVector(out,between(1.6,3.4)*scale*power);piece.v.y=between(3,5.5)*scale*power
       piece.w.set(between(-1,1),between(-1,1),between(-1,1)).normalize().multiplyScalar(between(2.5,4.6)/sqrt(max(1,piece.reach)))
       piece.smoke=between(12,24)
     }
   }
-  release(group){
-    const {view}=this,piece=new Piece(view,group.map(({name})=>this.hull.outline(name)))
+  // Go on with what is being cut, for so many milliseconds. True when nothing is left.
+  work(limit=Infinity){
+    const start=performance.now(),{jobs}=this
+    while(jobs.length){
+      if(jobs[0].next().done)jobs.shift()
+      if(performance.now()-start>limit)break
+    }
+    return !jobs.length
+  }
+  release(shapes){
+    const {view}=this,piece=new Piece(view,shapes)
     // Loose parts leave the sphere that the camera culls the whole mech by.
     view.model.frustumCulled=false
     this.pieces.push(piece)
@@ -364,14 +382,14 @@ export class Body{
   mend(name,primer){
     const {view,hull}=this,zone=this.zones[name],names=zone.parts.map(p=>p.name),mine=new Set(names)
     // Metal that still waits to be cut belongs to the old part.
-    hull.work()
+    this.work();hull.work()
     for(const p of [...this.pieces])if(p.plate?mine.has(hull.plates[p.id].part):p.parts.some(q=>mine.has(q.name)))this.clear(p)
     for(const n of names){if(view.loose.has(n))view.retrieve(n);else if(zone.away)view.hide(n,false);if(zone.stowed)view.hide(n)}
     hull.mend(names,{primer})
     const {hand}=this.fighter
     Object.assign(zone,{gone:false,lost:false,away:false,char:0,gun:hand?.gun?.id===name?hand.gun:null})
   }
-  save(){return {hull:this.hull.save(),zones:Object.values(this.zones).map(({name,gone,lost,char})=>({name,gone:!!gone,lost:!!lost,char}))}}
+  save(){this.work();return {hull:this.hull.save(),zones:Object.values(this.zones).map(({name,gone,lost,char})=>({name,gone:!!gone,lost:!!lost,char}))}}
   load({hull,zones}){
     this.hull.load(hull)
     for(const {name,gone,lost,char} of zones){
@@ -442,7 +460,8 @@ export class Body{
     this.hands();view.apply(fighter.drive);wake.update(fighter.drive);this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
-    hull.update(dt,clock,fighter.drive)
+    // An arm that comes off goes before the smaller cuts.
+    hull.update(dt,clock,fighter.drive,this.work(4)?3:0)
     this.suffer(dt)
     for(const piece of [...this.pieces])this.move(piece,dt)
   }
@@ -504,7 +523,7 @@ export class Body{
       if(!fires.has(leak))fires.set(leak,Object.assign(fx.gas.hold(FLAME,{opacity:.92,turn:0}),{age:random()*9,lit:0}))
       const fire=fires.get(leak);fire.age+=dt;fire.lit+=dt
       const left=min(1,fire.lit*2.5,leak.left/3),size=(1.2+1.9*leak.level)*scale*(.5+.5*left)
-      hull.spot(leak,at,0).addScaledVector(hull.way(leak,spare),.12*size)
+      hull.spot(leak,at,0).addScaledVector(hull.way(leak,spare),.05*size)
       Object.assign(fire,{x:at.x,y:max(0,at.y-.12*size),z:at.z,size,left})
       lit.push(fire)
     }
@@ -534,5 +553,5 @@ export class Body{
       piece.place()
     }else if(piece.age<piece.smoke&&this.chance(2,dt))fx.burst('smoke',piece.spot(at),{size:min(1,.3+piece.reach*.14)})
   }
-  dispose(){for(const x of [...this.fires.values(),...this.lamps])x.over=true;this.fires.clear();this.hull.dispose()}
+  dispose(){this.jobs=[];for(const x of [...this.fires.values(),...this.lamps])x.over=true;this.fires.clear();this.hull.dispose()}
 }
