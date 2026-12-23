@@ -86,8 +86,8 @@ export default biped({
   zones:{lock:{hp:120,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
   jets:[-1,1].map(s=>({part:'back',at:[.476*s,6.692,-.974],dir:[0,-.992,-.404],radius:.22,length:3.4})),
-  // The heat of the shot leaves from under the five middle vanes of the cloak.
-  vents:FOLDS.slice(1,-1).map(({long},i)=>({part:'vane'+(i+1),at:[0,-.62*long,-.2],dir:[0,-.8,-.6]})),
+  // The heat of the shot rises off the five middle vanes of the cloak, whose outer faces look up when it is open.
+  vents:FOLDS.slice(1,-1).map(({long},i)=>({part:'vane'+(i+1),at:[0,-.5*long,.2],dir:[0,-.25,.97]})),
   pilot:{range:[45,85]},lamp:{at:[0,10.76,1.36],color:0x38d8ff,power:.11},
   weapons:{
     wrist:{name:'Wrist guns',kind:'shell',slot:'secondary',mount:'wrist',damage:3.9,burst:6,gap:.07,cooldown:.9,speed:160,range:60,spread:.02,heat:6,kick:.12},
