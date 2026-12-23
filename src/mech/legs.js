@@ -86,6 +86,8 @@ export class Legs{
     }
     if(this.gliding)for(const l of this.legs){l.sole.y=0}
     this.gliding=false
+    // Feet that are locked skid along with a body that is shoved.
+    if(stand.locked)for(const l of this.legs)if(l.id!==this.active?.id)l.sole.addScaledVector(drive.push,dt)
     const {beat}=this
     this.rest=Math.max(0,this.rest-dt)
     if(this.active||this.rest){beat.elapsed+=dt;drive.phase=PI*(Math.min(1,beat.elapsed/beat.total)+beat.id)}
