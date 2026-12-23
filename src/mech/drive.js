@@ -47,7 +47,7 @@ export class Drive{
     this.stand=new Brace(this)
     // Seconds stretch with the cube root of the weight, metres with the height of the hips.
     this.tempo=Math.cbrt(mech.chassis.mass||1);this.size=(mech.joints['hip.L']?.at[1]||5.498)/5.498
-    this.rig=new Rig(this);this.layers=stack(layers).map(make=>make(this))
+    this.rig=new Rig(this)
     this.still=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     const arms=['L','R'].filter(side=>['shoulder','elbow','wrist'].every(n=>mech.joints[n+'.'+side]))
     this.limbs=Object.fromEntries(arms.flatMap(side=>{
@@ -63,6 +63,7 @@ export class Drive{
       if(below.has(parent)||below.has(follow?.joint)||below.has(look)||below.has(mech.joints[look]?.parent))below.add(n)
     }
     this.early=mech.order.filter(n=>!below.has(n)&&!own.has(n));this.late=mech.order.filter(n=>below.has(n)&&!own.has(n))
+    this.layers=stack(layers).map(make=>make(this))
     this.reset()
   }
   reset({at=[0,0],yaw=0}={}){
