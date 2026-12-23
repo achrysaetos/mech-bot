@@ -84,6 +84,25 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 
 Kestrel deals about 55 damage a second to another Kestrel at 40 m with every trigger held, heat included, and its core has 420 health. Stay near that ratio. `npm run check -- <id>` prints what each weapon does.
 
+## Fire
+
+`rules:fire` on an item, from [fire.js](fire.js), adds burning fuel to a battle. The stream itself does no damage. Whatever burns does.
+
+- A gob that hits a mech leaves its `fuel`, in seconds, on that part. Up to 4 seconds fit on one part, so a sweep over several parts burns more than one spot. Each burning part takes `BURN` damage a second and heats the mech. Fire alone gets it to 80 of 100. Its own guns do the rest.
+- The wind of a dash or a jump blows the fuel off up to four times as fast.
+- A shield stops the gob, but part of the fuel splashes on to what is behind it.
+- A gob that meets a wall at an angle runs along it, and once more along the next one. On the floor it feeds a patch, a field of the kind `fire`. A patch burns the legs of whoever walks through it, also of the mech that laid it. Smoke does not stop it and a mech in the air does not feel it.
+- `fighter.fire` has the seconds of fuel on each burning zone, and `fighter.burning` is their sum.
+
+| Weapon field | Meaning |
+| --- | --- |
+| `round:'fuel'`, `fuel` | A shot of this shell is a gob with so many seconds of fuel. Its `damage` is `BURN` times `fuel`, for whoever counts |
+| `floor` | `[add,most]`: the seconds that a gob adds to the patch it lands on, and the most that a patch lasts |
+| `tank` | `{lasts,fills,least}`: seconds of spray until the pressure is gone, seconds until it is back, and the speed of the stream without it, as a share |
+| `spills` | `{count,speed,fuel,floor}`: a shell that bursts and throws so many gobs around |
+
+Signals for the model of a gun with a `tank`: `open.<weapon>` is the valve, `tray.<weapon>` the pressure that is used up and `lift.<weapon>` the heat of the nozzle.
+
 ## Recoil
 
 Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next shot of that size adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. A shot that needs the stance can share a mount with a plain one on another trigger. Then they are one barrel: it fires one of them at a time and reloads after every shot, so a rifle can't break the stance that its own charged shot waits for. The big shot takes its stance and winds up while the barrel reloads. In the air and on thrusters nothing holds a mech. A kick within the limit pushes it 2.2 times as far, one above the limit as far as on its feet, and it never stumbles.
@@ -188,8 +207,10 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one: `concrete`, `steel` or `glass` |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
-| `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
+| `field` | `field, kind, who, weapon, at, radius, life`: a mine, a pool or a patch of fire appeared |
 | `hit` | `who, by, weapon, struck, zone, side, damage, hp, at, dir`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost. `dir` is the way of the blow. `weapon` is not always a gun: `tower`, `slab` and `rack` fell on the mech, `ring` and `count` are rules of the match. The page adds `surface`, the real spot on the armour, see [damage](../damage/README.md) |
+| `splash` | `who, weapon, shot, at, struck, zone, dir, normal`: a gob of burning fuel hit the fighter `struck`, or a wall or the floor with this `normal`. One gob can do that three times |
+| `alight` | `who, by, weapon`: a mech that did not burn has caught fire |
 | `hinder` | `who, by, stun, slow` |
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |

@@ -6,7 +6,7 @@
     "build": "node tools/build.mjs",
     "page": "node tools/build.mjs --page",
     "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/feet-test.mjs && node tools/scans/marks-test.mjs && npm run test:battle && node tools/cover-test.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs && npm run test:frame && npm run test:arena && npm run test:garage && npm run test:damage && npm run test:sound && npm run test:speed",
-    "test:battle": "node tools/loadout-test.mjs && node tools/battle-test.mjs && node tools/wear-test.mjs && node tools/volley-test.mjs && node tools/swap-test.mjs && node tools/handling-test.mjs && node tools/falls-test.mjs",
+    "test:battle": "node tools/loadout-test.mjs && node tools/fire-test.mjs && node tools/battle-test.mjs && node tools/wear-test.mjs && node tools/volley-test.mjs && node tools/swap-test.mjs && node tools/handling-test.mjs && node tools/falls-test.mjs",
     "test:cover": "node tools/cover-test.mjs",
     "test:sound": "node tools/score-test.mjs && node tools/sound-test.mjs",
     "test:frame": "node tools/frame-test.mjs",
