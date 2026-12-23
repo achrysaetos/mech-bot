@@ -4,7 +4,7 @@ import {MechView} from '../mech/view.js'
 import {Drive} from '../mech/drive.js'
 import {defineMech} from '../mech/blueprint.js'
 import {palette} from '../mech/palette.js'
-import {mounted, paints} from './carry.js'
+import {mounted, paints, senses} from './carry.js'
 import {gunNamed} from './index.js'
 
 const O=[0,0,0],made=new WeakMap()
@@ -26,7 +26,7 @@ export function caseView(gun){
 function blueprint(gun,{joints,parts}){
   const {id}=gun
   return defineMech({id:'gun-'+id.toLowerCase(),name:gun.name,height:3,finishes:{...palette,...ARENA,...paints(gun)},
-    joints:{plate:{at:O},...joints},parts,mounts:{[id]:{part:id,at:[gun.muzzle].flat(2).slice(0,3)}},
+    joints:{plate:{at:O},...joints},parts,signals:senses(gun),mounts:{[id]:{part:id,at:[gun.muzzle].flat(2).slice(0,3)}},
     // Its frame is that of its plate, so dust that climbs from the floor would cover all of it.
     weather:{dust:.25},
     // Its only use is that the joints know the signals of the gun.
