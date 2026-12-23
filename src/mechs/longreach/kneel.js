@@ -33,6 +33,8 @@ export const kneeling={
   // The rails warm with every shot. The charge heats them before the shot, and they are the last to cool.
   rails:s=>Math.max(.45*(s['recoil.rail']||0),.55*s.charge,s.hot),
   radiators:s=>Math.max(.2*(s['recoil.rail']||0),.35*s.charge,.85*s.hot,.6*(s.vent||0)),
+  // It sits in its own steam while the cloak lets the heat out.
+  steam:s=>smoothstep(s.hot,.2,.7),
   // The kick of the charged shot is over long before the heat is.
   jolt:s=>Math.max(s.hot**9,.7*(s['recoil.rail']||0)),
   // The cloak: a third open for a plain shot, half open once the knee is down, wide open to charge and to cool.

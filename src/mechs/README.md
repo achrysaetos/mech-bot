@@ -57,6 +57,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `finishes` | Paint. `{armor:[0x7f786f,.36,.487]}` is sRGB colour, metalness, roughness, and optionally emissive colour and strength. `light`, `armor` and `mid` are the three armour tones of [palette.js](../mech/palette.js), and `ivory` and `amber` are its markings. You can add your own names |
 | `chassis` | Speed, weight, turning and jump |
 | `jets` | Thruster flames that appear while boosting or climbing |
+| `vents` | Where steam leaves the body, as a list of `{part,at,dir}`: when it overheats, when the pilot opens the vents, and for as long as a signal called `steam` is above 0 |
 | `cooling` | Heat lost per second. 20 by default. A mech overheats at 100 |
 | `pilot` | Advice for computer pilots: `{range:[near,far]}`, the distance in metres that the mech fights best at |
 | `marks` | Painted marks, see [Marks](#marks). Every mech gets some without asking |

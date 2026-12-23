@@ -130,6 +130,12 @@ export function defineMech(spec){
     return {joint:part.joint,at:place(part.frame,j.at),dir:direct(part.frame,j.dir||[0,0,-1]),radius:j.radius||.3,length:j.length||4}
   })
 
+  // Where steam and hot air leave the body.
+  const vents=(spec.vents||[]).map((v,i)=>{
+    const part=known(parts,v.part,'vent '+i)
+    return {joint:part.joint,at:place(part.frame,v.at),dir:direct(part.frame,v.dir||[0,0,-1])}
+  })
+
   const zones={},owner={}
   for(const [name,z] of Object.entries(spec.zones||{})){
     need(z.hp>0,'zone '+name+' needs hp')
@@ -220,6 +226,6 @@ export function defineMech(spec){
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,zones,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
+    mounts,weapons,jets,vents,zones,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
     hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{}})
 }
