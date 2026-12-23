@@ -2,7 +2,7 @@
 import {Vector3, Quaternion} from 'three'
 import {blank} from './figure.js'
 
-const {sin,cos,max,exp,hypot,atan2}=Math,WEAR=5,GIVE=1.5,RISE=.6
+const {sin,cos,min,max,exp,hypot,atan2}=Math,WEAR=5,GIVE=1.5,HEAVE=4,RISE=.6
 export const UP=new Vector3(0,1,0),SIDES=['L','R'],vector=(...v)=>new Vector3(...v)
 export const wrapped=a=>atan2(sin(a),cos(a))
 export function log(q,out=vector()){
@@ -106,7 +106,13 @@ export class Motion{
       hand.at.addScaledVector(m.at,left);hand.elbow.addScaledVector(m.elbow,left)
     }
     this.deep??=figure.depth(pose)
+    const height=pose.hips.at.y
     figure.settle(pose,this.deep*max(0,1-t/RISE))
+    // What the floor adds to the height of the hips comes and goes no faster than a body can.
+    const lift=pose.hips.at.y-height;this.lift??=lift
+    const step=lift-this.lift,most=HEAVE*dt
+    this.lift+=max(-most,min(most,step))
+    if(Math.abs(step)>most){pose.hips.at.y=height+this.lift;figure.solve(pose)}
     for(const s of SIDES){const m=moved[s],{at,elbow}=pose.hand[s];m.at.copy(at).sub(m.from).clampLength(0,GIVE);m.elbow.copy(elbow).sub(m.way).clampLength(0,1)}
     figure.steady(this.held??={},dt)
     return pose

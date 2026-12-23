@@ -46,6 +46,7 @@ export class Figure{
     this.between=Object.values(mech.joints).filter(j=>j.follow&&this.world[j.parent]&&this.world[j.follow.joint]).map(({name,parent,follow})=>({name,parent,to:follow.joint,by:follow.by}))
     for(const {name} of this.between){this.at[name]=at(name);this.world[name]={p:vector(),q:new Quaternion()}}
     this.bones=['knee.L','knee.R','hip.L','hip.R',...this.between.map(b=>b.name)]
+    this.shins=Object.fromEntries(SIDES.map(s=>[s,this.bones.filter(n=>n.endsWith(s)&&!n.startsWith('hip'))]))
     this.outline(new Set())
   }
   // The outermost points of what each joint carries, without the zones that broke off.
@@ -130,6 +131,9 @@ export class Figure{
       for(const s of SIDES){
         const sole=this.lowest(['ankle.'+s]),arm=this.lowest(['elbow.'+s]),upper=this.lowest(['shoulder.'+s])
         if(sole<-.004){foot[s].at.y-=sole;moved=1}
+        // A knee that turns through the floor goes round above it.
+        const knee=this.lowest(this.shins[s])+deep
+        if(knee<-.1&&pass<4){foot[s].knee.y+=min(1,-knee);moved=1}
         // An elbow in the floor points further up.
         if(upper<-.004){hand[s].elbow.y+=min(1,-upper);hand[s].at.y-=upper*.5;moved=1}
         if(arm<-.004){
@@ -158,7 +162,8 @@ export class Figure{
         if(far>1e-5)old.slerp(goals[i],min(1-Math.exp(-dt*FOLLOW),FASTEST*dt/far))
         this.place(n,this.parent[n]);q.copy(w[this.parent[n]].q).multiply(old)
         // The floor stops them at once.
-        if(p.y>0&&this.lowest([n])<-.004){q.premultiply(this.lifted(n,spin));this.local(n,old)}
+        for(let k=0;k<3&&p.y>0&&this.lowest([n])<-.004;k++)q.premultiply(this.lifted(n,spin))
+        this.local(n,old)
       }
       this.place('wrist.'+s,fore);w['wrist.'+s].q.copy(w[fore].q)
     }
