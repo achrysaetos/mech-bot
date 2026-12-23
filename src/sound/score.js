@@ -165,7 +165,7 @@ export class Score{
     this.bed('place.air',0);this.bed('place.murmur',this.held?-18:-3+9*mood,1+.08*mood)
     this.scenery()
     // The last three seconds before a round starts, and before its bell.
-    if(phase!=='over'){
+    if(phase!=='over'&&phase!=='bell'){
       const left=Math.ceil(clock-1e-6)
       if(left<this.count&&left<=3&&left>0)this.mixer.play('place.count')
       this.count=left
