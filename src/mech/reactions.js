@@ -55,7 +55,7 @@ export class Reactions{
   get tempo(){return this.drive.tempo*this.poise.tempo}
   // What the battle says, oldest first. The page or the rules read `told` and empty it.
   tell(type,detail={}){this.told.push({type,...detail})}
-  crash({at,speed,load,normal,...rest}){this.tell('crash',{...rest,at:at.map(round),speed:round(speed),load:round(load),normal:normal.map(round)})}
+  thud({at,speed,load,normal,...rest}){this.tell('thud',{...rest,at:at.map(round),speed:round(speed),load:round(load),normal:normal.map(round)})}
   // From the battle: {type:'push',joint,at,dir,power} for every blow, {type:'zone',zone,sheds} for a lost
   // part, and {type:'down'} when the mech is beaten.
   hear(e){
@@ -163,7 +163,7 @@ export class Reactions{
       if(name==='plant'){const {p}=figure.world['ankle.'+side];drive.landed.push({id:side,at:vector(p.x,drive.deck,p.z)})}
       else{
         const [joint,speed,load]=name==='knee'?['knee.'+side,4,.4]:name==='hand'?['wrist.'+side,5,.2]:['chest',3,.5]
-        this.crash({part:name==='knee'?'shin.'+side:name==='hand'?'fore.'+side:'chest',at:figure.world[joint].p.clone().setY(drive.deck).toArray(),speed,load,normal:[0,1,0]})
+        this.thud({part:name==='knee'?'shin.'+side:name==='hand'?'fore.'+side:'chest',at:figure.world[joint].p.clone().setY(drive.deck).toArray(),speed,load,normal:[0,1,0]})
       }
     }
     // The mech is where its hips are, less what the lean of the body adds.
@@ -192,7 +192,7 @@ export class Reactions{
     fall.step(dt,{solids:drive.world?.solids??[],limit:drive.world?.arena?.radius})
     for(const {body,at,speed,normal} of rag.strikes){
       const load=min(1,rag.by[body].mass/rag.mass*speed/2)
-      if(load>.03)this.crash({part:body,at,speed,load,normal})
+      if(load>.03)this.thud({part:body,at,speed,load,normal})
     }
     const {pelvis}=rag.by
     drive.pos.x=pelvis.x;drive.pos.z=pelvis.z
