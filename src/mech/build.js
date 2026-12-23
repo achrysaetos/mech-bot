@@ -2,7 +2,7 @@ import {Group, BufferGeometry, BufferAttribute, Float32BufferAttribute, Mesh, Me
 import {toTriangles} from '../../geometry-quality-kit/procedural-mesh.js'
 import {auditMeshData, auditTriangleSoup} from '../../geometry-quality-kit/mesh-topology-audit.js'
 import {Forge} from './forge.js'
-import {GLOW, PLAIN} from './palette.js'
+import {GLOW, plain} from './palette.js'
 
 export function design(mech,lite=false){
   const f=new Forge({mech,lite,parts:[]})
@@ -85,7 +85,7 @@ export function compact(mech,level='fight'){
   const looks=names.map(n=>{
     const [hex,metal,rough,glow=0,strength=0]=mech.finishes[n]
     const c=new Color(hex),e=new Color(glow)
-    const paint=PLAIN.includes(n)?0:1
+    const paint=plain(n)?0:1
     return {tint:[c.r,c.g,c.b],finish:[metal,rough,strength/GLOW,paint],glow:[e.r,e.g,e.b]}
   })
   const data={position:[],normal:[],bone:[],tint:[],finish:[],glow:[]},index=[],pieces=[],seen=new Map()
