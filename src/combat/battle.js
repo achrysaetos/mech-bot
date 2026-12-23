@@ -30,6 +30,8 @@ export class Battle{
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness))
     this.systems=systems.map(make=>make(this))
   }
+  // Other scenery from now on: the cover of the next round.
+  restage(solids){this.arena.solids=solids;this.solids=solids.map(solid);this.tell('restage',solids);this.emit('restage',{solids:solids.map(s=>s.id)})}
   // Call a hook on every system that has it.
   tell(hook,...args){for(const s of this.systems)s[hook]?.(...args)}
   // Let every system that has this hook change a value, one after the other.
@@ -169,7 +171,6 @@ export class Battle{
     const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.muzzle(mount)
     const dir=this.line(f,spec,at,barrel),shot=['shell','missile'].includes(spec.kind)?++this.count:null
     f.drive.cues['recoil.'+weapon]=1
-    if(spec.shove>0)this.shove(f,dir,-spec.shove*.5)
     this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir)})
     this.tell('fired',f,w,at,dir)
     if(spec.kind==='mine'){this.lay(f,spec,'mine',at,{radius:spec.trigger,left:spec.life,arm:spec.arm});return}
@@ -342,11 +343,13 @@ export class Battle{
   // Plain data for a scoreboard or a log.
   snapshot(){
     return {time:this.time,tick:this.tick,ended:this.ended,
-      fighters:this.fighters.map(f=>({id:f.id,team:f.team,mech:f.mech.id,name:f.name,alive:f.alive,health:f.health,stun:f.stun,slow:f.slow?.factor??1,heat:f.heat,overheated:f.overheated,away:[...f.away],
+      fighters:this.fighters.map(f=>({id:f.id,team:f.team,mech:f.mech.id,name:f.name,alive:f.alive,health:f.health,stun:f.stun,open:f.open,brace:f.braceState,slow:f.slow?.factor??1,heat:f.heat,overheated:f.overheated,away:[...f.away],
+        support:f.support.map(({id,left,full,lost,on})=>({id,left,full,lost,...on!==undefined&&{on}})),
         pos:round(f.drive.pos),yaw:f.drive.yaw,altitude:f.drive.altitude,speed:f.drive.vel.length(),status:f.drive.status,
         zones:Object.fromEntries(Object.values(f.zones).map(z=>[z.name,{hp:z.hp,max:z.max,lost:z.lost}])),
         weapons:Object.fromEntries(Object.values(f.weapons).map(w=>[w.id,{slot:w.spec.slot,phase:w.phase,wait:w.clock,disabled:w.disabled}]))})),
       shots:this.shots.map(s=>({id:s.id,who:s.who,weapon:s.weapon,kind:s.kind,at:round(s.at),vel:round(s.vel)})),
-      fields:this.fields.map(p=>({id:p.id,kind:p.kind,who:p.who,weapon:p.weapon,at:round(p.at),radius:p.radius,left:p.left,arm:p.arm}))}
+      fields:this.fields.map(p=>({id:p.id,kind:p.kind,who:p.who,weapon:p.weapon,at:round(p.at),radius:p.radius,left:p.left,arm:p.arm})),
+      clouds:(this.clouds||[]).map(c=>({id:c.id,who:c.who,at:round(c.at),radius:c.radius,left:c.left}))}
   }
 }

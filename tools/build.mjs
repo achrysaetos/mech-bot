@@ -40,8 +40,8 @@ if(!only){
       return {contents:outputFiles[0].text,loader:'text',watchFiles:Object.keys(metafile.inputs).map(f=>resolve(f))}
     })
   }}
-  const bundle=await build({entryPoints:['src/viewer.js'],write:false,minify:true,bundle:true,format:'iife',target:'es2022',plugins:[mechsPlugin,arena,worker]})
-  const html=readFileSync('src/page.html','utf8').replace('/* HUD */',()=>readFileSync('src/hud.css','utf8')).replace('</head>',()=> '<!-- Three.js\n'+readFileSync('node_modules/three/LICENSE','utf8')+'\n-->\n</head>')
+  const bundle=await build({entryPoints:['src/viewer.js'],write:false,minify:true,bundle:true,format:'iife',target:'es2022',loader:{'.woff2':'dataurl'},plugins:[mechsPlugin,arena,worker]})
+  const html=readFileSync('src/page.html','utf8').replace('/* HUD */',()=>readFileSync('src/hud.css','utf8')).replace('</head>',()=> '<!-- Three.js\n'+readFileSync('node_modules/three/LICENSE','utf8')+'\n\nBarlow Condensed\n'+readFileSync('src/ui/barlow-condensed-LICENSE.txt','utf8').replaceAll('--','==')+'\n-->\n</head>')
     .replace('<!--CODE-->',()=>bundle.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
   writeFileSync('index.html',html)
   if(!trial){

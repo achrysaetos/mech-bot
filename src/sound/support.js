@@ -5,9 +5,9 @@ import {clack, ram, slide, arcs} from './guns.js'
 const {exp,min,max,sin,PI}=Math
 
 export const SUPPORT={
-  // Three canisters leave, burst, and breathe out.
-  smoke:{db:-7,takes:2,make:rnd=>stack([...[0,.09,.18].map(at=>[stack([[ring(.4,[[190,.12,1],[385,.08,.5]],knock(rnd,.2)),0,1.4],[blast(rnd,{size:.9,crack:.3,boom:.4,seconds:.3}),0,.6]]),at,.8]),
-    ...[.42,.5,.6].map(at=>[blast(rnd,{size:1.3,crack:.5,boom:.6,seconds:.5}),at,.55]),[shape(band(white(rnd,1.9),t=>3800-1300*t,.6),t=>min(1,t/.12)*exp(-t/.5)),.45,.8]])},
+  // A canister leaves its tube, bursts, and breathes out.
+  smoke:{db:-7,takes:3,make:rnd=>stack([[ring(.4,[[190,.12,1],[385,.08,.5]],knock(rnd,.2)),0,1.4],[blast(rnd,{size:.9,crack:.3,boom:.4,seconds:.4}),0,.8],
+    [blast(rnd,{size:1.3,crack:.5,boom:.6,seconds:.5}),.4,.7],[shape(band(white(rnd,2.4),t=>3800-1300*t,.6),t=>min(1,t/.1)*exp(-t/.7)),.42,.9],[shape(band(pink(rnd,2.4),700,.6),t=>min(1,t/.1)*exp(-t/.5)),.42,1.2]])},
   // Explosive bolted to armour: no roll and no tail, only a slap.
   brick:{db:7,takes:3,make:rnd=>drive(stack([[blast(rnd,{size:2.4,crack:2,punch:1.5,boom:.5,seconds:.7,push:4}),0,1.2],[ring(.7,plate(rnd,{low:170,life:.35,count:24,bright:.8}),knock(rnd,.95)),0,.6]]),2)},
   // The little turret: a crack so short that it is nearly a click.
