@@ -45,6 +45,8 @@ async function boot(){
   const view=new MechView(mech,{detail:'full'}),shots=mech.shots||frames(view.stats)
   scene.add(view.root)
   const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
+  // Without a graphics card the page draws the plain picture. ?full draws everything, for pictures and tests.
+  if(software&&!params.has('full'))Object.assign(pipeline.quality,{scale:1,taa:false,ao:false,reflections:false,shafts:false,motionBlur:false,shadeTaps:4,shadowSize:1024,bloomLevels:4})
   pipeline.adopt(view);pipeline.stage(view)
   // The pilot or the arena, while one of them has the screen. Null in the inspector.
   let stage=null,pilot,arena,gallerySettings

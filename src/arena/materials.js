@@ -243,7 +243,7 @@ const floorGround=`
   vec4 past1=texture2D(past,p/span+.5);
   vec4 stain=texture(scanMap,vec3(p/23.,WEAR)),fine=texture(scanMap,vec3(p.yx/5.7+.31,WEAR));
   // Concrete is cast in bays of 6 m, steel lies in plates of 3 m. Each one is turned another way and has its own past.
-  float plate=PLATE,bayed=plate>.5?3.:6.;
+  float plate=PLATE,bayed=plate>.5?4.5:6.;
   vec2 cell=floor(p/bayed),inside=abs(p/bayed-cell-.5)*bayed;
   vec3 dice=fract(sin(vec3(dot(cell,vec2(12.71,31.17)),dot(cell,vec2(26.95,18.33)),dot(cell,vec2(41.92,37.19)))+plate)*4375.85453);
   int turn=int(dice.x*4.);
@@ -257,8 +257,8 @@ const floorGround=`
   vec3 ground=hue.rgb*near.r*2.*mix(.82,1.12,dice.z);
   ground*=mix(vec3(.5,.46,.42),vec3(.98,.96,.94),1.-grime*.85);
   // Rust creeps out of the joints between the plates, and dark water out of those in the concrete.
-  float creep=lip*smoothstep(.35,.7,fine.b+lip*.25);
-  ground=mix(ground,plate>.5?vec3(.13,.052,.022)*near.r*2.:ground*vec3(.42,.4,.38),creep*.8);
+  float creep=lip*smoothstep(.5,.85,fine.b*.7+stain.b*.6);
+  ground=mix(ground,plate>.5?vec3(.06,.03,.016)*near.r*2.:ground*vec3(.42,.4,.38),creep*.8);
   float roughs=plate>.5?.4+(near.g-.5)*.36+creep*.4:.82+(near.g-.5)*.28;
   float metals=plate*(1.-creep);
   // Paint, worn off where feet and skates have been.

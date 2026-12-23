@@ -157,7 +157,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(on){
       before={background:scene.background,fog:scene.fog}
       pipeline.pilot(true);classList.remove('light')
-      Object.assign(pipeline.settings,{mode:'final',occlusion:software?0:1,light:false,shadow:true,bloom:.42})
+      Object.assign(pipeline.settings,{mode:'final',occlusion:1,light:false,shadow:true,bloom:.42})
       if(match&&!loading)enter()
       else await start()
     }else{
