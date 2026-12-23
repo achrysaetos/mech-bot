@@ -117,7 +117,8 @@ export class Drive{
     this.time+=dt*this.power;this.tick++;this.landed=[]
     if(this.marks.length>32)this.marks.length=0
     this.down=damp(this.down,limp.fallen?1:0,3,dt)
-    this.servo(input.aim||null,dt)
+    // Guns that a fall has in its hands follow nothing, or they would swing out as far as they go once it lets go.
+    this.servo(this.reactions?.holds?null:input.aim||null,dt)
     const turn=input.steer||0,side=c.strafe?input.side||0:0
     const fw=input.forward||(input.boost&&!side?1:0)
     this.angular=damp(this.angular,turn*c.turn*limp.turn,c.grip,dt)
