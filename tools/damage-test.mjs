@@ -145,7 +145,7 @@ for(const b of bodies){for(const z of Object.keys(b.zones))b.mend(z);whole(b);so
     b.event({type:'breach',who:f.id,by:1-i,zone:core.name,side:'front',at:at.toArray(),dir:dir.toArray()},match);run(b,5)
     assert(before.front&&on('front').every(p=>!p.thin&&p.stage===2),'the plates in front are gone, or blown open where they carry the mech')
     // A plate that lay on one of these went with it.
-    for(const s of ['side','rear','top'])assert(on(s).length>=before[s]*.6,'the plates on the other sides are still there: '+s)
+    for(const s of ['side','rear','top'])assert(on(s).length>=before[s]*.5,'the plates on the other sides are still there: '+s)
     assert(hull.scars.list.every(w=>!w.sore),'machinery that is sound shows nothing')
     f.wound(Object.fromEntries(Object.keys(f.works).map(id=>[id,1])));battle.step(1/120);run(b,3)
     const works=Object.values(f.works).filter(w=>!f.stowed.has(w.zone))

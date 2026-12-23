@@ -19,7 +19,6 @@ const KIND={
   hip:{hole:.55,look:.2,oil:1},knee:{hole:.55,look:.2,oil:1},ankle:{hole:.42,look:.2,oil:.7},shoulder:{hole:.55,look:.2,oil:.9},elbow:{hole:.42,look:.2,oil:.7},motor:{hole:.45,look:.2,oil:.5},
   barrel:{},optics:{},gyro:{},thruster:{}
 }
-const SEARCH=1.5 // ms for that in one picture
 const LEG=/^(hip|knee|ankle)$/
 const GLARE=new Color(1,.8,.56)
 const at=V(),way=V(),go=V(),turned=V(),turn=new Quaternion(),home=new Quaternion()
@@ -49,25 +48,28 @@ export class Ailing{
     for(const s of this.sores.values())if(s.leak&&(s.leak.on!==s.on||!hull.leaks.includes(s.leak))||s.hose&&!hull.ropes.includes(s.hose))this.stale=true
     if(strain===this.seen&&!this.stale||hull.busy)return
     this.seen=strain;this.stale=false
-    const start=performance.now()
     for(const w of Object.values(works)){
-      // To look for the way out takes time. The rest follows in the next pictures.
-      if(performance.now()-start>SEARCH){this.stale=true;return}
       const zone=zones[w.zone],k=strain.k[w.id]??0
       let s=this.sores.get(w.id)
       if(!k||!zone||zone.gone||zone.stowed){if(s)this.heal(s);continue}
       if(!s)this.sores.set(w.id,s={w,kind:w.spec.kind,push:0,drip:0,hot:0,next:0,leak:null,mark:null,open:false})
       const {plate}=fighter.zones[w.zone],side=this.side(w),open=w.spec.kind==='barrel'?w.stage>0:!plate||plate[side]<=0
       s.k=k;s.stage=fighter.zones[w.zone].lost?DEAD:w.stage;s.gap=open?1:.35
-      if(!s.leak||!hull.leaks.includes(s.leak)||s.leak.on!==s.on||s.side!==side||s.open!==open)this.seat(s,side,open)
-      if(!s.leak||s.stage<FAILING)continue
-      const {part,on,at:root,normal}=s.leak
-      if(s.kind==='optics')hull.blind(w.zone)
-      // A hose has burst. It thrashes about while there is pressure in it, and then it hangs.
-      if(KIND[s.kind].oil&&!hull.ropes.includes(s.hose))s.hose=hull.rope(part,on,root,normal,1.8*this.body.scale,{on,r:.065})
-      // A dead reactor burns where it lies open.
-      if(s.kind==='reactor'&&s.stage===DEAD&&open&&!hull.leaks.includes(s.fire)&&fighter.alive)s.fire=Object.assign(hull.leak(part,root,normal,'fire',.5,{on}),{left:Infinity,stays:true})
+      const moved=s.side!==side||s.open!==open||s.leak&&(s.leak.on!==s.on||!hull.leaks.includes(s.leak))
+      if(moved)this.seat(s,side,open)
+      if(s.leak&&s.stage>=FAILING)this.ruin(s)
+      // To look for the way out takes time, so the others follow in the next pictures.
+      if(moved){this.stale=true;return}
     }
+  }
+  // What comes with it as soon as it fails.
+  ruin(s){
+    const {hull,fighter,scale}=this.body,{part,on,at:root,normal}=s.leak
+    if(s.kind==='optics')hull.blind(s.w.zone)
+    // A hose has burst. It thrashes about while there is pressure in it, and then it hangs.
+    if(KIND[s.kind].oil&&(s.hose===undefined||s.hose&&!hull.ropes.includes(s.hose)))s.hose=hull.rope(part,on,root,normal,1.8*scale,{on,r:.065,most:24})??null
+    // A dead reactor burns where it lies open.
+    if(s.kind==='reactor'&&s.stage===DEAD&&s.open&&!hull.leaks.includes(s.fire)&&fighter.alive)s.fire=Object.assign(hull.leak(part,root,normal,'fire',.5,{on}),{left:Infinity,stays:true})
   }
   heal(s){
     const {hull}=this.body
@@ -81,7 +83,7 @@ export class Ailing{
     const {body:{hull,scale}}=this,{spec}=s.w,m=hull.mouth(spec,side),{hole,look=0}=KIND[s.kind],r=hole??(s.kind==='barrel'?.3:0)
     hull.leaks=hull.leaks.filter(l=>l!==s.leak)
     if(s.mark)hull.scars.drop(s.mark)
-    Object.assign(s,{side,open,leak:null,mark:null,on:m?.piece})
+    Object.assign(s,{side,open,leak:null,mark:null,on:m?.piece,hose:s.hose??undefined})
     if(!m)return
     const normal=m.normal.clone().multiplyScalar(.6).add(m.out).normalize()
     hull.leaks.push(s.leak={part:m.part,on:m.piece,at:m.at,normal,kind:'work',level:1,left:Infinity,stays:true})

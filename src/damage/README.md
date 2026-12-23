@@ -30,7 +30,7 @@ Every hit leaves something behind, and it stays for the whole match. The rules c
 | Machinery | Worn | Failing | Dead |
 | --- | --- | --- | --- |
 | Joints and turret drives | Drips, and leaves a trail | The hose has burst: it whips and sprays whenever the joint works | No pressure left. Oil runs out, and the steel grinds and glows at every step |
-| Reactor | A dull glow. Lamps and eyes sag with it | They sag deeper, and go out when it stalls (`stutter`) | It burns in the open chest. This is the only smoke that a living mech makes |
+| Reactor | A dull glow. Lamps and eyes sag with it | They sag deeper, and go out when it stalls (`stutter`) | It burns in the open chest. This is the only steady smoke that a living mech makes |
 | Radiator | Steams when the mech is hot, drips coolant | More | More, and the fins glow |
 | Thruster | Shorter, redder flame | Sooty, with gaps | Coughs more than it burns |
 | Loader | Sparks when the gun fires | Smoulders after each shot. A jam sparks until the case falls out | Glows for seconds |

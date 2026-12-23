@@ -26,6 +26,7 @@ const WHOLE=0,BENT=1,HOLED=2,LOOSE=3,GONE=4
 const BITE=30          // damage that one shot needs to bend a plate by itself
 const DENTS=.25,HOLES=.55,HANGS=.85 // how much of the armour of a side is gone when its plates bend, tear open, and hang loose
 const CLOSE=1.3        // metres around the hit in which every plate flies off at once when a side breaks open
+const CABLES=12          // most torn cables that hang on a mech. The hoses of its joints come on top
 const BARE=/^(tube|barrel|brake|rail)|:barrel/
 const LENS=new Set(['signal','hot','glow','glass','lamp'])
 
@@ -186,7 +187,8 @@ export class Hull{
     const {root}=this.view,from=V().fromArray(at),way=V().fromArray(dir),flank=-Math.sign(way.clone().applyQuaternion(inverse.copy(root.quaternion).invert()).x)||1
     // The rules count both flanks as one side. Here the one that was hit goes first.
     if(side==='side')this.zones[zone].flank=flank
-    const own=this.zones[zone].plates.filter(p=>p.side===side&&!p.inner&&!BARE.test(p.part)&&p.stage<GONE&&!this.view.loose.has(p.part)&&!this.view.hidden.has(p.part)&&(side!=='side'||p.flank===flank))
+    const all=this.zones[zone].plates.filter(p=>p.side===side&&!p.inner&&!BARE.test(p.part)&&p.stage<GONE&&!this.view.loose.has(p.part)&&!this.view.hidden.has(p.part)),here=all.filter(p=>p.flank===flank)
+    const own=(side==='side'&&here.length?here:all)
       .map(p=>({p,far:this.out(p.part,p.centre,V()).distanceTo(from)})).sort((a,b)=>a.far-b.far)
     own.forEach(({p,far},i)=>this.later(function*(){
       const blow={at:this.face(p),normal:p.normal,dir:this.into(p.part,way,V(),false),damage:damage*(i?.6:1.2),burst:true}
@@ -310,7 +312,11 @@ export class Hull{
     for(const l of this.leaks)if(l.stays&&ids.includes(l.on)){const near=this.behind(l.part,l.at,Infinity);l.on=near?.piece;if(near)l.at.copy(near.at)}
     this.cut(x=>!x.stays&&ids.includes(x.on))
   }
-  hang(ids,bone){this.forget(ids);this.skin.hang(ids,bone);this.unhook(ids);this.cargo.set(bone-this.bones(),ids)}
+  hang(ids,bone){
+    this.forget(ids);this.skin.hang(ids,bone);this.unhook(ids);this.cargo.set(bone-this.bones(),ids)
+    // A plate that swung on one of these goes along with it.
+    for(const s of this.swings.filter(s=>!this.cargo.get(s.bone-this.bones()).length)){this.swings.splice(this.swings.indexOf(s),1);this.give(s.bone)}
+  }
   forget(ids){const own=new Set(ids);for(const [i,list] of this.cargo)if(list.some(id=>own.has(id)))this.cargo.set(i,list.filter(id=>!own.has(id)))}
   // Pieces that would hang in the air without these: what only they hold. A limb may come off at any time, so
   // what is not part of it must have a hold elsewhere.
@@ -422,10 +428,10 @@ export class Hull{
   }
   // `from` is the part that was torn off here, if it was one. Its repair takes the cable away.
   // `on` is the piece that holds it.
-  rope(part,piece,root,face,length,{from=null,on,r=between(.028,.05)}={}){
+  rope(part,piece,root,face,length,{from=null,on,r=between(.028,.05),most=CABLES}={}){
     // No more than hang free: not into the floor, and not a whole curtain.
     length=min(length,root.y*.75)
-    if(length<.35||this.ropes.length>=16)return
+    if(length<.35||this.ropes.length>=most)return
     const bone=this.bone(part)
     if(bone<0)return
     // Out of the hole, over its edge and down. The tip is bare copper.
@@ -586,7 +592,7 @@ export class Hull{
     const base=(part,stump)=>stump!==undefined?this.node(stump):view.node(part)
     for(const s of [...this.swings]){
       const from=base(s.part),node=this.node(s.bone)
-      if(view.loose.has(s.part)){continue}
+      if(view.loose.has(s.part)||!this.swings.includes(s))continue
       const hinge=this.out(s.part,s.hinge,V()),speed=s.was&&dt?hinge.clone().sub(s.was).divideScalar(dt):V()
       const pull=dt?speed.clone().sub(s.went).divideScalar(max(dt,1/120)).clampLength(0,60):V();s.went.copy(speed);s.was=hinge
       // Gravity and the jolts of the walk turn the plate about its hinge. It stops against the hull.
