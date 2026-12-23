@@ -12,6 +12,7 @@ import {director} from './director.js'
 import {player} from './player.js'
 import {hud} from './hud.js'
 import {governor} from './governor.js'
+import {bench} from '../speed/bench.js'
 import {layers} from './layers.js'
 
 const clamp=T.MathUtils.clamp,FEWEST=6,ASIDE=1000
@@ -166,6 +167,6 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     resize(){if(running&&paused&&!loading)paint()},
     get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},eye,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
-  if(new URLSearchParams(location.search).has('verify'))window.arena=mode
+  if(new URLSearchParams(location.search).has('verify')){window.arena=mode;window.speed=bench({mode,r,pipeline,canvas})}
   return mode
 }
