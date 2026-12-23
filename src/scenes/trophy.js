@@ -139,7 +139,7 @@ export function* trophy(s){
     let dropped=false
     yield* s.during(1.15,(k,t)=>{
       root.quaternion.copy(turn).multiply(more.setFromAxisAngle(SIDE,.05*exp(-6*t)*sin(42*t)))
-      if(t>.08&&!dropped){dropped=true;me.disarm(true)}
+      if(t>.08&&!dropped){dropped=true;me.disarm([-2.2,1.6,-6])}   // behind it, away from the lens
     })
     root.position.copy(at);root.quaternion.copy(turn)
     // The claws.

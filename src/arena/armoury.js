@@ -311,7 +311,7 @@ export const armoury=({root,fx,place,pipeline})=>{
       }else if(e.stage==='broken'&&s.gun)fx.burst('pop',s.gun.root.position,{size:3})
     }else if(e.type==='discard'){
       const p=V(),q=Q();plateOf(f,p,q)
-      toss(e.weapon,{shots:0},f,V(-3.6,2.4,1.2).applyQuaternion(q))
+      toss(e.weapon,{shots:0},f,e.push?V(...e.push):V(-3.6,2.4,1.2).applyQuaternion(q))
       fx.burst('steam',p,{size:.8});fx.burst('sparks',p,{size:1.4})
     }else if(e.type==='fire'&&f.mech.hand?.guns[e.weapon]?.casing){
       const gun=f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f),out=gun.after?.case?.[0][0]??.2

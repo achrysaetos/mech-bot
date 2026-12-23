@@ -4,6 +4,7 @@ import {Vector3, MathUtils} from 'three'
 import {TIMESTEP, wrap} from '../mech/drive.js'
 import {levels} from '../combat/hands.js'
 
+const UP=new Vector3(0,1,0)
 const {clamp}=MathUtils,{hypot,atan2,sin,cos,min,max}=Math
 const KESTREL=13.4887
 
@@ -55,10 +56,10 @@ export class Actor{
   }
   // Pull a trigger until its guns have started.
   pull(slot){this.pulled=slot;this.events.length=0}
-  // Let go of the gun on the right arm. With `fall` it drops to the floor, else it is just gone.
-  disarm(fall=false){
+  // Let go of the gun on the right arm. With `push`, a speed in the frame of the mech, it flies off and falls, else it is just gone.
+  disarm(push){
     const {fighter,match:{battle}}=this,at=fighter.hand?.gun&&this.drive.locate(this.mech.hand.joint,this.mech.hand.at).toArray(),gun=battle.disarm(fighter)
-    if(gun&&fall)this.emit('discard',{who:this.id,weapon:gun.id,at})
+    if(gun&&push)this.emit('discard',{who:this.id,weapon:gun.id,at,push:new Vector3(...push).applyAxisAngle(UP,this.drive.yaw).toArray()})
   }
   // The wreck loses the gun that belongs on its right arm.
   strip(){
