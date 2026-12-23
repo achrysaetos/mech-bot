@@ -46,7 +46,7 @@ There, open the page with `?verify#arena` and use the console:
 | `await speed.smooth()` | Every picture of a fight, and the moments that would stutter |
 | `speed.loading()` | How long each step of loading took |
 
-[tools/speed/boot.js](../../tools/speed/boot.js) runs any pushed commit in a blank page. That way a branch can be timed before it is merged.
+[tools/speed/boot.js](../../tools/speed/boot.js) runs any pushed commit in a blank page. That way a branch can be timed before it is merged. [tools/speed/mac.js](../../tools/speed/mac.js) holds the timings that were used for this game, and says at its top how to run them.
 
 ## Thinner mechs
 
