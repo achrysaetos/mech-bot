@@ -273,7 +273,8 @@ function join(parts) {
 }
 function recalcNormals(m, flip = false) {
   const edgeMap = /* @__PURE__ */ new Map();
-  const key = (a, b) => a < b ? a + "_" + b : b + "_" + a;
+  const count = m.verts.length;
+  const key = (a, b) => a < b ? a * count + b : b * count + a;
   m.faces.forEach((f, fi) => {
     for (let i = 0; i < f.length; i++) {
       const a = f[i];
