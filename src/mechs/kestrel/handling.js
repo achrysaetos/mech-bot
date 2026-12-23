@@ -21,16 +21,8 @@ export const handling={
   kick:{chest:[1.6,.42,1.4],hips:[1.1,.42,2,.5],head:.6},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{
-    // The spent slug goes out over the back of the forearm, and a flick of the wrist seats the next one.
-    pike:{reload:clip({keys:[
-      {t:0},{t:.3},
-      {t:.5,ease:'out','elbow.R':cant(.4),chest:[0,-.03,-.02]},
-      {t:.62,'elbow.R':cant(.44),chest:[0,-.03,-.02]},
-      {t:.78,ease:'in','elbow.R':cant(-.1),chest:[.02,.02,0]},
-      {t:1}
-    ]}),
     // It knocks the barrel against the rim of the shield, and the flick of the wrist throws the bad round out.
-    jam:clip({keys:[
+    pike:{jam:clip({keys:[
       {t:0},{t:.12,ease:'soft','shoulder.R':{kick:[0,-.05,0]},'elbow.R':{kick:[.14,-.08,0]},chest:[.03,-.08,0],neck:[.18,-.3,0],'shoulder.L':[-.2,-.1,0]},
       {t:.5,ease:'hit','shoulder.R':{kick:[0,.42,0]},'elbow.R':{kick:[.04,.92,0]},base:{move:[.1,-.16,.08]},chest:[.05,-.12,.03],neck:[.2,.12,0],'shoulder.L':[-.56,-.82,.05],'elbow.L':[-.1,-.3,0]},
       {t:.59,ease:'out','shoulder.R':{kick:[0,.32,0]},'elbow.R':{kick:[-.02,.68,-.1]},base:{move:[0,-.06,-.02]},chest:[-.02,-.1,0],neck:[.18,0,0],'shoulder.L':[-.42,-.5,0],'elbow.L':[0,-.15,0]},

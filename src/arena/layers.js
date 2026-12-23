@@ -7,6 +7,7 @@ import {support} from './support.js'
 import {armoury} from './armoury.js'
 import {sound} from '../sound/index.js'
 import {breakroom} from './breakroom.js'
+import {blasts} from './fx/blasts.js'
 
 export const layers=[
   breakable,
@@ -15,5 +16,6 @@ export const layers=[
   support,
   armoury,
   sound,
-  breakroom
+  breakroom,
+  blasts
 ]
