@@ -199,5 +199,14 @@ export function studio(r,scene,seed){
     r.setRenderTarget(null);r.render(finish,fullscreen)
     return geometry
   }
-  return {settings,draw,pilot,adopt,stage,shadow}
+  // The names that the other parts of the game build against. The passes behind them follow.
+  const quality={scale:1,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.5,shadowSize:2048,motionBlur:true,depthOfField:false,bloomLevels:6,detail:1}
+  // A light that dies away after `life` seconds, and one that lasts for this picture only.
+  function flash(at,color,power,life){}
+  function glow(at,color,power,radius){}
+  // Take the light of a place from now on: place.light and place.weather, read again for every picture.
+  function light(place,weather){}
+  // Something that stood still has moved. Draws its shadow and its reflection again.
+  function stale(){}
+  return {settings,quality,draw,pilot,adopt,stage,shadow,flash,glow,light,stale}
 }
