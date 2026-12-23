@@ -3,7 +3,7 @@
 // combat numbers decide, so a new gun needs no entry here.
 //
 // body     a model from models.js. `size` scales it for the hitting power of the gun
-// spin     turns a second about its own axis
+// spin     turns a second about its own axis. With 0 it flies level, and its marks stay upright
 // sway     how far it swings off its line, and how often a second. A rocket never flies quite straight
 // tracer   the burning pellet in its base: hue, power, width, and how wide and bright its tail is as a
 //          share of the head. Only one round in `every` carries one,
@@ -34,7 +34,7 @@ export const ROUNDS={
     wake:{life:.5,width:.028,power:22},sheds:{body:'petal',count:3},glow:{power:160,radius:16}},
   bomb:{body:'bomb',spin:2,every:1,tracer:{hue:RED,power:2.5,width:.03},
     smoke:{from:.05,spread:.04,dense:.1,life:.4,tone:GREY,ragged:.8,gap:2,curl:.25},glow:{power:3,radius:5}},
-  missile:{body:'missile',spin:.4,sway:[.16,1.4],motor:{length:2.6,width:.13,power:8,lights:.05,flow:28},
+  missile:{body:'missile',spin:0,sway:[.16,1.4],motor:{length:2.6,width:.13,power:8,lights:.05,flow:28},
     smoke:{from:.17,spread:.2,dense:4,life:2.8,tone:PALE,ragged:1,gap:1.7,curl:.75},ember:.06,glow:{power:150,radius:16}},
   rocket:{body:'rocket',spin:7,sway:[.3,2.1],motor:{length:2.9,width:.12,power:8,lights:.035,flow:34},
     smoke:{from:.17,spread:.22,dense:3.8,life:2.4,tone:[.5,.48,.46],ragged:1,gap:1.8,curl:.85},ember:.06,sheds:{body:'cap',count:1},glow:{power:150,radius:16}},
