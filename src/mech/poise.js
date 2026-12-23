@@ -43,7 +43,7 @@ const OWN={
     sink:{both:true,hold:1.1},
     death:{ahead:4},
     // It grinds on. The step hardly changes, the whole block drops, and the foot ploughs the floor.
-    limp:{sag:.85,heave:.2,swing:.5,spare:.5,drag:1.2}
+    limp:{sag:.75,heave:.2,swing:.5,spare:.5,drag:1.2}
   },
   // Tall and top heavy: it sways far, leans on its rifle, and folds up when it is done.
   longreach:{
