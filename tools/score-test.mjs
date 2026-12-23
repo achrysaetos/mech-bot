@@ -5,7 +5,7 @@ import {order, recipes} from '../src/sound/bake.js'
 import {Score} from '../src/sound/score.js'
 import {Match} from '../src/arena/match.js'
 import {sky} from '../src/arena/place/weather.js'
-import {loadMech} from './mechs.mjs'
+import {loadMech, mechIds} from './mechs.mjs'
 
 const broken=[];console.error=(...x)=>broken.push(x.map(String).join(' '))
 const calm=()=>({noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}})
@@ -75,6 +75,12 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
     if(!/end|fatal|aim|fire|grip|start/.test(stage))assert.ok(mixer.played.length>before,scene+' '+stage+' is silent')
   }
   assert.deepEqual(quiet,['kneel','aim','fire'])
+}
+
+// The first visit to the garage has no fight to take sounds from.
+{
+  const all=recipes(order([]))
+  for(const id of mechIds())for(const what of ['step','creak','wake','dead'])assert.ok(all[id+'.'+what],`no ${id}.${what} in the garage`)
 }
 
 // Every strike over the sea is one thunder, at any frame rate and in slow motion.

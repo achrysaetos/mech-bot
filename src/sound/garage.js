@@ -24,6 +24,8 @@ export function garage({bank,settle,mixer,still}){
     fit:({what})=>what==='rivals'?play('ui.pick'):play(what==='guns'?'place.hoist':'aid.claws',{gain:-6}),
     launch:()=>{play('place.siren',{gain:-6});play('place.gate',{when:.5})},
     prize:()=>{play('aid.claws',{gain:-2,when:3.4});play('place.hoist')},
+    power:({mech,on})=>play(mech+(on?'.wake':'.dead'),{gain:-4}),
+    servo:({mech,speed=1})=>play(mech+'.creak',{gain:-10+3*Math.min(2,speed),rate:.9+.15*Math.min(2,speed)}),
     ui:({kind})=>play({move:'ui.move',pick:'ui.pick',back:'ui.back'}[kind])
   }
   addEventListener('garage',({detail})=>MOMENTS[detail?.type]?.(detail))
