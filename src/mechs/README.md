@@ -59,6 +59,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `jets` | Thruster flames that appear while boosting or climbing |
 | `cooling` | Heat lost per second. 20 by default. A mech overheats at 100 |
 | `pilot` | Advice for computer pilots: `{range:[near,far]}`, the distance in metres that the mech fights best at |
+| `marks` | Painted marks, see [Marks](#marks). Every mech gets some without asking |
 | `lamp`, `shots` | Inspector details: an eye light `{at,color,power}` and camera presets |
 
 A blueprint that names a missing joint, region, part, mount or weapon is rejected, and the message says which one.
@@ -147,6 +148,16 @@ A [Forge](../mech/forge.js) draws closed solids. The first argument is a finish 
 Hubs, bolts, lenses, vents and marks face +z of the frame they are drawn in. Use `face` to put them on a side: `f.face([.95,0,0],'x').bolt(0,0,0)`.
 
 `f.joint('elbow.L')` is a joint's position in the current frame. `f.lite` is true when the fight version is being made. Forge already simplifies its own shapes then. Use `f.lite` to skip fittings that nobody can see from 25 m.
+
+### Marks
+Warnings, stencils, data plates, small numbers and the mech's emblem are pressed into flat, free plates by [marks.js](../mech/marks.js), about 50 on a mech, and the same ones whatever gun it holds. They are part of the paint: chips and dust lie over them, and they cost no draw call. You can steer them:
+
+```js
+marks:{amount:1,seed:3,emblem:'emblem-kestrel',
+  place:[{mark:'no-step',part:'chest',at:[1.2,9.8,1.9],facing:[0,0,1],size:1.4,tint:'white',turn:0}]}
+```
+
+`at` is a point near the plate in metres, in the pose the mech is drawn in, and `facing` the direction it looks. `size` is the width in metres. `tint` is `white`, `black`, `yellow`, `red`, `orange` or `grey`. `amount:0` leaves only what `place` names, and `marks:false` leaves the armour plain. The names are in [marks-sheet.js](../render/marks-sheet.js), and `checks/scans/` shows them after `node tools/scans/marks.mjs`. Keep large numbers and stripes in the drawing, with `code`, `slash` and `warning`. Marks keep clear of them.
 
 ## Weapons and other gear
 

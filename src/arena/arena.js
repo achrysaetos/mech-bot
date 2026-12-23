@@ -23,7 +23,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
   const front=glass()
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
+  let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,lapse=0,drawn=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
@@ -95,8 +95,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){
     const world=dt*eye.pace
-    drawn+=dt
     lapse+=world
+    drawn+=dt
     spare=Math.min(.1,spare+world)
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
@@ -109,7 +109,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const c of cast)c.body.update(world)
     fx.update(world,match)
     eye.update(dt,match,hands)
-    place.update(dt,match)
+    place.update(dt,match,world)
     for(const l of extras)l.update?.(world,match,dt)
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.

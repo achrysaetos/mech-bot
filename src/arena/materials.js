@@ -253,7 +253,7 @@ const floorGround=`
   float joint=bayed*.5-max(inside.x,inside.y)+(fine.b-.5)*.03,gap=clamp(1.-joint/max(.022,broad),0.,1.)*min(1.,.05/broad),lip=clamp(1.-joint/max(.14,broad),0.,1.)*min(1.,.3/broad);
   float grime=clamp(.5+(stain.b-.5)*1.5+(fine.b-.5)*.7,0.,1.);
   float soot=clamp(past1.r*1.3*(.6+.8*fine.b),0.,1.),scrape=past1.g*(.4+fine.g*2.),oil=smoothstep(.35,.9,past1.b+(fine.b-.5)*.7);
-  vec3 ground=hue.rgb*near.r*2.*mix(.82,1.12,dice.z);
+  vec3 ground=hue.rgb*near.r*2.*mix(.5,.74,dice.z);
   ground*=mix(vec3(.5,.46,.42),vec3(.98,.96,.94),1.-grime*.85);
   // Rust creeps out of the joints between the plates, and dark water out of those in the concrete.
   float creep=lip*smoothstep(.5,.85,fine.b*.7+stain.b*.6);
@@ -272,11 +272,12 @@ const floorGround=`
   vec2 slope=(.5-near.ba)*2.*(plate>.5?(dice.y<.42?1.:.2):.55)*spin*(1.-.7*oil);
   slope+=(dice.yz-.5)*.012;
   // Water gathers in the low places first: worn hollows, and along the joints.
-  float hollow=.55*stain.b+.3*(1.-hue.a)+.15*fine.b-.12*lip+WATER,pool1=0.;
+  float hollow=.74*stain.b+.12*(1.-hue.a)+.14*fine.b-.1*lip+WATER,pool1=0.,damp=0.;
   if(wetness>0.){
-    pool1=smoothstep(0.,.05,hollow-mix(.98,.5,wetness));
-    ground*=mix(1.,plate>.5?.8:.46,wetness*.95);
-    roughs=mix(roughs,plate>.5?.2:.34,wetness*.85);
+    float rise=hollow-mix(.98,.5,wetness);
+    pool1=smoothstep(0.,.03,rise);damp=smoothstep(-.16,0.,rise);
+    ground*=mix(1.,plate>.5?.75:mix(.5,.4,damp),wetness*.95);
+    roughs=mix(roughs,plate>.5?.2:mix(.4,.16,damp)+(near.g-.5)*.2,wetness*.9);slope*=1.-.6*damp*wetness;
     ground=mix(ground,ground*.55+vec3(.004,.0042,.004),pool1);
     roughs=mix(roughs,.045,pool1);metals*=1.-pool1;slope*=1.-pool1*.97;
     if(raining>0.&&broad<.25)slope+=drops(p)*(.12+.88*pool1)*.2*(1.-smoothstep(.06,.25,broad))*smoothstep(0.,.3,raining);
@@ -340,8 +341,7 @@ const steelGround=`
   diffuseColor.rgb=max(base,vec3(.002));
 `
 export function steelMaterial(u){
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1})
-  m.userData.peeps=true
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1});m.userData.peep=true
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans,peep)
     s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -355,7 +355,7 @@ export function steelMaterial(u){
       coat=finish;shine=glow*finish.z*8.;face=normal/grown;world1=normalize(mat3(stands)*(normal/(grown*grown)));
       local=position*grown+fract(stands[3].xzx*vec3(.0713,.0437,.0291))*vec3(11.,0.,11.);
       spot=(stands*vec4(position,1.)).xyz;`)
-    s.fragmentShader=shared+'varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+scansGLSL+peepGLSL+s.fragmentShader.replace('#include <color_fragment>','peepAt(spot);\n#include <color_fragment>\n'+steelGround)
+    s.fragmentShader=shared+'varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n#define PEEP_TURN turnBy\n'+peepGLSL+scansGLSL+s.fragmentShader.replace('#include <color_fragment>','peepAt(spot);\n#include <color_fragment>\n'+steelGround)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.16,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
       .replace('#include <normal_fragment_maps>','normal=normalize(normal+turned*(normalize(side+bump*(concrete>.5?.7:metalled>.5?.3:.12))-side));')
