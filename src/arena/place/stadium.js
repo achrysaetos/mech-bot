@@ -114,7 +114,7 @@ export function stand(k){
   // Lounges: two floors of glass behind a balcony, some of them lit.
   const [rl,yl]=LOWER.at(-1)
   wedge(k,'concrete',rl+1.26,160,floor-1,floor,{skip:'bos'})
-  wedge(k,'pale',153.4,160.8,30.5,31.05,{skip:'os'});wedge(k,'pale',153.4,160.9,34.6,35.2,{skip:'os'})
+  wedge(k,'pale',153.4,160.8,30.5,31.05,{skip:'os'});wedge(k,'pale',154,160.9,34.6,35.2,{skip:'os'})
   // The long band that carries the ribbon of lights.
   wedge(k,'iron',153.5,154.2,34,36.6,{skip:'os'})
   k.rail('galvan',[[-wide(153.6),31.05,153.6],[wide(153.6),31.05,153.6]],{every:2.2})
@@ -188,4 +188,4 @@ export function cheek(k){
   for(const r of [140,154,170,184])k.box('damp',[0,r<150?7:r<160?13:20,r],[1.5,r<150?14:r<160?26:40,1.2],{skip:'y-'})
 }
 export const parts={wall,frames,panes,stand,roof,rib,cheek}
-export const piece=name=>build(parts[name],name)
+export const piece=(name,fine)=>build(parts[name],name,fine)

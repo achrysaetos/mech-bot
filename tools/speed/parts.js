@@ -10,14 +10,14 @@
     'lamps':[[/if\(i>=poolCount\)break;/g,'break;']],
     'edge light':[['#ifdef LIT_KICK','#ifdef NEVER']],
     'surroundings':[['iblIrradiance+=PI*textureLod(envMap,faceN,ENVMAP_MAX_LOD).rgb*envMapIntensity;','iblIrradiance+=vec3(.3);'],['radiance+=textureLod(envMap,roomward(spotAt,bounce),roughnessToMip(material.roughness)).rgb*envMapIntensity;','radiance+=vec3(.3);']],
-    'mirror in wet floor':[['if(material.roughness<.36)seen=','if(false)seen=']],
+    'mirror in wet floor':[['if(material.roughness<dull)seen=','if(false)seen=']],
     'dark corners':[['vec2 corner=cornersAt(vViewPosition.z);','vec2 corner=vec2(1.);'],['float cavity=cornersAt(vViewPosition.z).x;','float cavity=1.;']],
     'marks on the floor':[['vec4 mark=',(s=>s.replace(/vec4 mark=[^;]+;/,'vec4 mark=vec4(0.);'))]],
     'damage on the floor':[['vec4 hit=scar(p);','vec4 hit=vec4(0.);']],
     'wear on mechs':[[/\n\s*worn\(diffuseColor[^;]+;/,'']],
     'damage on mechs':[[/\n\s*scars\(diffuseColor[^;]+;/,'']],
     'tilt on mechs':[[/normal=normalize\(normal\+tilted\([^;]+;/g,'']],
-    'all light':[['#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#define SKIP'],[/float keyFace=dot\(faceN,keyDir\),keyLit=0\.;/,'float keyFace=-1.,keyLit=0.;'],[/if\(i>=floodCount\)break;/g,'break;'],[/if\(i>=poolCount\)break;/g,'break;'],['#ifdef LIT_KICK','#ifdef NEVER'],['if(material.roughness<.36)seen=','if(false)seen=']],
+    'all light':[['#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#define SKIP'],[/float keyFace=dot\(faceN,keyDir\),keyLit=0\.;/,'float keyFace=-1.,keyLit=0.;'],[/if\(i>=floodCount\)break;/g,'break;'],[/if\(i>=poolCount\)break;/g,'break;'],['#ifdef LIT_KICK','#ifdef NEVER'],['if(material.roughness<dull)seen=','if(false)seen=']],
     'everything':[['void main() {','void main() {\nif(floodCount>=0){gl_FragColor=vec4(.2,.2,.2,1.);return;}']]
   }
   const mats=new Set();scene.traverse(o=>{for(const m of [o.material].flat())if(m?.userData?.lit)mats.add(m)})

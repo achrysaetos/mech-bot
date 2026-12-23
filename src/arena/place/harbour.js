@@ -4,6 +4,7 @@ import {build, D, O} from './kit.js'
 
 const lcg=seed=>()=>{seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
 export const SEA=-4
+const SIDES='x- x+ y- y+ z-'                       // all but the one that looks at the arena
 const BOXES=['blue','primer','red','orange','galvan','girder','white','steel']
 const container=(k,p,mat,turn=0,long=12.2)=>{
   const g=k.at(p,[0,turn,0]);g.box(mat,[0,1.3,0],[2.44,2.6,long],{bevel:.05,skip:'y-'})
@@ -51,7 +52,9 @@ export function quay(k){
     const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n,p=(t,r)=>[Math.sin(t)*r,y,Math.cos(t)*r],flat=t=>[Math.sin(t)/-Math.cos(t)*-edge,y,edge]
     k.face('asphalt',[p(a,126),flat(a),flat(b),p(b,126)])
   }
-  k.box('concrete',[0,(y+SEA-3)/2+.2,edge-1.2],[520,y-SEA+3.4,2.4],{bevel:.2,skip:'y-'})
+  // Behind the stands the ground runs on to both sides.
+  for(const s of [-1,1])k.at(O,O,[s,1,1]).face('asphalt',[[101,y,-79],[150,y,-60],[191,y,30],[330,y,30],[330,y,edge],[251,y,edge]])
+  k.box('concrete',[0,(y+SEA-3)/2+.2,edge-1.2],[660,y-SEA+3.4,2.4],{bevel:.2,skip:'y-'})
   for(let i=-9;i<=9;i++){k.lathe('iron',[i*15,y+.4,edge-1],[[.34,0],[.26,.5],[.5,.62],[.5,.82],[.1,.9]],10);k.box('rubber',[i*15+7,y-2.6,edge-2.7],[1.6,4.4,.8],{bevel:.15})}
   k.rail('yellow',[[-150,y,edge+1.4],[-24,y,edge+1.4]],{every:2.5});k.rail('yellow',[[24,y,edge+1.4],[150,y,edge+1.4]],{every:2.5})
   // What was laid and patched over the years: strips of concrete under the crane rails, slabs, repairs and paint.
@@ -62,6 +65,25 @@ export function quay(k){
   }
   for(let i=0;i<34;i++)flat(['damp','dark','concrete','dark'][i&3],(rand()-.5)*330,-163-rand()*20,5+rand()*16,4+rand()*9,0,.02+i*.0004)
   for(let i=-15;i<=15;i++){flat('white',i*11,-173,5,.2,0,.05);if(Math.abs(i)>2)flat('white',i*11,-166,.18,8,0,.05)}
+  // The yard between the wall and the cranes: a road along the wall, and slabs of concrete that sank and were cast anew.
+  const ring=(mat,r0,r1,a,b,up)=>{for(let t=a;t<b-1e-6;){const u=Math.min(b,t+4*D),q=(t,r)=>[Math.sin(t)*r,y+up,Math.cos(t)*r];k.face(mat,[q(t,r0),q(t,r1),q(u,r1),q(u,r0)]);t=u}}
+  const slab=9.4,gap=.14
+  for(let i=-19;i<=19;i++)for(let j=0;j<4;j++){
+    const x=i*slab,z=RAILS[0]+4+slab*(j+.5)
+    if(Math.hypot(x,z+slab/2)<140||z+slab/2>-Math.abs(x)*.8)continue
+    flat(['concrete','damp','concrete','concrete','dark','damp','concrete'][rand()*7|0],x,z,slab-gap,slab-gap,0,.012)
+    if(rand()<.3)flat('dark',x+(rand()-.5)*4,z+(rand()-.5)*4,1.5+rand()*4,1+rand()*3,0,.024)
+  }
+  ring('asphalt',128,139,a0,a1,.036);for(const r of [128.7,138.4])ring('yellow',r,r+.2,a0,a1,.05)
+  for(let a=a0;a<a1;a+=3.2*D)ring('white',133.4,133.6,a,a+1.5*D,.05)
+  // Bays for containers, and what lorries dripped and dragged where they turn.
+  for(const [x,z,t] of [[-70,-145,.46],[-98,-133,.66],[74,-143,-.48],[100,-131,-.66],[-46,-151,.3],[48,-150,-.32]]){
+    const g=k.at([x,y+.052,z],[0,t,0]);for(let i=-4;i<=4;i++)g.face('yellow',[[i*2.56-.09,0,7.4],[i*2.56+.09,0,7.4],[i*2.56+.09,0,-7.4],[i*2.56-.09,0,-7.4]])
+  }
+  for(let i=0;i<26;i++){
+    const x=(rand()-.5)*230,z=-142-rand()*18,long=9+rand()*22,turn=1.57+(rand()-.5)*.5
+    for(const s of [-1,1])flat('dark',x+Math.cos(turn)*s*.95,z-Math.sin(turn)*s*.95,.34,long,turn,.03+i*.0003)
+  }
   // Rows of containers, a hall, lamp posts and lorries.
   for(const [x,z,t,w,l,h] of [[-70,-145,.46,5,1,3],[-98,-133,.66,6,1,4],[74,-143,-.48,5,1,4],[100,-131,-.66,5,1,3],[-46,-151,.3,3,1,2],[48,-150,-.32,3,1,2],[-60,-173,1.57,3,2,2],[36,-173,1.57,2,2,3],[96,-172,1.57,3,3,3]])stack(k,[x,y,z],t,w,l,h,rand)
   hall(k,[-138,y,-150],.62,54,30,19)
@@ -85,7 +107,7 @@ const ship=(k,x,z,turn,s,rand)=>{
   const g=k.at([x,SEA,z],[0,turn,0],s),L=150,B=15
   g.prism('primer',[[-B,-L*.92],[B,-L*.92],[B,L*.55],[B*.6,L*.84],[0,L],[-B*.6,L*.84],[-B,L*.55]],'y',0,5);g.prism('blue',[[-B,-L*.92],[B,-L*.92],[B,L*.55],[B*.6,L*.84],[0,L+4],[-B*.6,L*.84],[-B,L*.55]],'y',5,15)
   g.box('white',[0,30,-L*.62],[26,30,13]);g.box('white',[0,47,-L*.62],[32,4,9]);g.box('primer',[0,40,-L*.74],[9,18,9]);for(let i=0;i<5;i++)g.box('warm',[0,20+i*5,-L*.62+6.6],[20,.8,.2])
-  for(let i=0;i<13;i++)for(let j=-2;j<=2;j++){const n=1+(rand()*5|0);for(let q=0;q<n;q++)g.box(BOXES[rand()*7|0],[j*5.6,17.6+q*5.2,-L*.44+i*14],[5.2,4.9,12.6],{skip:'y-'})}
+  for(let i=0;i<13;i++)for(let j=-2;j<=2;j++){const n=1+(rand()*5|0);for(let q=0;q<n;q++)g.box(BOXES[rand()*7|0],[j*5.6,17.6+q*5.2,-L*.44+i*14],[5.2,4.9,12.6],{skip:(q<n-1?'y- y+':'y-')+(Math.abs(j)<2?' x- x+':'')})}
   g.beam('white',[0,15,L*.8],[0,34,L*.8],.8);g.box('lamp',[0,34.6,L*.8],[1.2,1.2,1.2]);g.box('beacon',[0,58,-L*.62],[1,1,1]);g.beam('white',[0,49,-L*.62],[0,58,-L*.62],.8)
 }
 export function docks(k){
@@ -93,17 +115,17 @@ export function docks(k){
   // West: a container port. East: tanks, stacks and sheds. Between them the way out to the sea, where the sun is.
   k.box('concrete',[-760,SEA+1,-700],[900,6,420],{skip:'y-'});k.box('concrete',[820,SEA+1,-640],[980,6,400],{skip:'y-'})
   for(const [x,z,t,s] of [[-420,-520,0,1.1],[-500,-520,0,1.1],[-640,-520,0,1.1],[-720,-520,0,1.1],[-930,-540,0,1.1],[-340,-760,Math.PI/2,1.15],[-340,-860,Math.PI/2,1.15]])quayCrane(k,x,SEA+4,z,t,s)
-  for(let i=0;i<120;i++){const x=-1160+rand()*760,z=-880+rand()*290,h=(1+(rand()*4|0))*2.7;k.box(BOXES[rand()*BOXES.length|0],[x,SEA+4+h/2,z],[12.4,h,14+rand()*30],{skip:'y-'})}
+  for(let i=0;i<120;i++){const x=-1160+rand()*760,z=-880+rand()*290,h=(1+(rand()*4|0))*2.7;k.box(BOXES[rand()*BOXES.length|0],[x,SEA+4+h/2,z],[12.4,h,14+rand()*30],{skip:'y- z-'})}
   ship(k,-620,-455,Math.PI/2+.02,1,rand);ship(k,150,-1250,-1.9,1.15,rand)
   for(let i=0;i<16;i++){const x=430+(i%6)*66+rand()*16,z=-540-(i/6|0)*78,r=20+rand()*9,h=16+rand()*12;k.lathe(i%4?'white':'pale',[x,SEA+4,z],[[r,0],[r,h],[r*.5,h+r*.22],[.1,h+r*.28]],20);if(i%3===0)k.box('beacon',[x,SEA+6+h+r*.28,z],[.9,.9,.9])}
   for(const [x,z,h,r] of [[880,-560,150,7],[930,-590,120,6],[1010,-540,175,8],[1080,-620,95,9]]){k.lathe('pale',[x,SEA+4,z],[[r,0],[r*.62,h]],14);for(const f of [.7,.98])for(const t of [0,2,4])k.box('beacon',[x+Math.sin(t)*r*.8,SEA+4+h*f,z+Math.cos(t)*r*.8],[1.3,1.3,1.3]);k.lathe('red',[x,SEA+4+h*.86,z],[[r*.7,0],[r*.69,h*.05]],14)}
-  for(let i=0;i<26;i++){const x=880+rand()*380,z=-780+rand()*240,h=14+rand()*40;k.box(['girder','galvan','dark','concrete'][i%4],[x,SEA+4+h/2,z],[18+rand()*34,h,18+rand()*30],{skip:'y-'});for(let j=0;j<3;j++)k.box('lamp',[x+(rand()-.5)*20,SEA+6+h*rand(),z+18],[.8,.5,.4])}
+  for(let i=0;i<26;i++){const x=880+rand()*380,z=-780+rand()*240,h=14+rand()*40;k.box(['girder','galvan','dark','concrete'][i%4],[x,SEA+4+h/2,z],[18+rand()*34,h,18+rand()*30],{skip:'y- z-'});for(let j=0;j<3;j++)k.box('lamp',[x+(rand()-.5)*20,SEA+6+h*rand(),z+18],[.8,.5,.4],{skip:SIDES})}
   // The breakwater with its light, and a tug on the way in.
   for(let i=0;i<60;i++){const t=i/60,x=-260+t*170,z=-1700+t*30;k.box('damp',[x,SEA+1+rand(),z],[8+rand()*5,5+rand()*3,9+rand()*5],{turn:[rand()*.5,rand()*3,rand()*.5]})}
   k.lathe('white',[-92,SEA+4,-1668],[[4,0],[2.8,20],[3.6,20.4],[3.6,21.4]],14);k.lathe('red',[-92,SEA+25.4,-1668],[[2.2,0],[2.2,3.4],[.2,5.4]],12);k.box('lamp',[-92,SEA+27,-1665.6],[2,2,.4])
   const t=k.at([-40,SEA,-560],[0,2.4,0],1.4);t.prism('girder',[[-4,-11],[4,-11],[4,7],[0,13],[-4,7]],'y',0,3.4);t.box('white',[0,5.4,-1],[5,4,7]);t.box('white',[0,8.6,.5],[4,2.6,4]);t.box('warm',[0,8.9,2.6],[3.4,.9,.1]);t.tube('red',[0,9,-3],[0,13,-3],.8,8);t.box('beacon',[0,14,0],[.4,.4,.4])
   // The town behind the port.
-  for(let i=0;i<150;i++){const a=(-62+rand()*124)*D,r=2100+rand()*700,x=Math.sin(a)*r,z=-Math.cos(a)*r;if(Math.abs(x)<330)continue;const h=24+rand()**3*150,w=18+rand()*30;k.box(['dark','girder','concrete'][i%3],[x,SEA+h/2,z],[w,h,w],{skip:'y-'});for(let j=0;j<3;j++)k.box('warm',[x+(rand()-.5)*w*.8,SEA+h*(.2+.7*rand()),z+w/2+.4],[w*.16,1.8,.5],{skip:'z-'});if(h>110)k.box('beacon',[x,SEA+h+1.5,z],[2,3,2])}
+  for(let i=0;i<150;i++){const a=(-62+rand()*124)*D,r=2100+rand()*700,x=Math.sin(a)*r,z=-Math.cos(a)*r;if(Math.abs(x)<330)continue;const h=24+rand()**3*150,w=18+rand()*30;k.box(['dark','girder','concrete'][i%3],[x,SEA+h/2,z],[w,h,w],{skip:'y- z-'});for(let j=0;j<3;j++)k.box('warm',[x+(rand()-.5)*w*.8,SEA+h*(.2+.7*rand()),z+w/2+.4],[w*.16,1.8,.5],{skip:SIDES});if(h>110)k.box('beacon',[x,SEA+h+1.5,z],[2,3,2])}
 }
 // Ridges of hills on both sides of the way out, one behind the other.
 export function hills(k){
@@ -114,4 +136,4 @@ export function hills(k){
   }
 }
 export const parts={quay,docks,hills}
-export const piece=name=>build(parts[name],name)
+export const piece=(name,fine)=>build(parts[name],name,fine)
