@@ -95,6 +95,8 @@ function knee(motion,m,stand,{way,lie,bed,sit,T,down,hold,heaves=1,prop=null,gua
   const up=down==='L'?'R':'L',s=down==='L'?1:-1
   // A long gun stays on the floor in front, and that arm pushes on it from behind.
   const shove=(side,k)=>side===gun?{['hand.'+side]:[k*m.shoulder*1.25,1.1*m.size,m.girdle*.75+m.reach*.5],['elbow.'+side]:[k*.6,.35,-1],['plant.'+side]:[1,0,0]}:null
+  // On its back it keeps the gun in front of the body, and the other arm does the work.
+  const carry=(side,k,high,ahead)=>side===gun?{['hand.'+side]:[k*m.shoulder*1.3,high,ahead],['elbow.'+side]:[k*.7,-.35,-1],['plant.'+side]:[0,0,0]}:null
   let t=0,z=0
   if(way==='back'){
     const foot=m.l1*1.08
@@ -106,7 +108,7 @@ function knee(motion,m,stand,{way,lie,bed,sit,T,down,hold,heaves=1,prop=null,gua
       motion.at(t*.5+late,{['foot.'+side]:[k*m.foot,m.ankle+.7*m.size,foot+.35*m.l1]})
       motion.at(t+late,{['foot.'+side]:[k*m.foot,m.ankle,foot],['sole.'+side]:[0,k*.12,0],['knee.'+side]:[k*.1,.9,.6]},'hit')
       motion.mark(t+late,'plant',{side})
-      motion.at(t,{['hand.'+side]:[k*m.shoulder*1.4,.6*m.size,-m.girdle*.55],['elbow.'+side]:[k*.8,.2,-1],['plant.'+side]:[1,0,0]})
+      motion.at(t,carry(side,k,sit+.3*m.girdle,-.1*m.girdle)??{['hand.'+side]:[k*m.shoulder*1.4,.6*m.size,-m.girdle*.55],['elbow.'+side]:[k*.8,.2,-1],['plant.'+side]:[1,0,0]})
     })
     motion.at(t,{...bed,head:[.45,0,0]})
     if(heaves>1){
@@ -119,7 +121,7 @@ function knee(motion,m,stand,{way,lie,bed,sit,T,down,hold,heaves=1,prop=null,gua
     }
     // Up on the arms to sit.
     motion.at(t+.75*T,{hips:[0,sit*1.05,.12*m.l1],lean:[max(lie*.5,-.42),0,0],chest:[.55,s*.1,0],head:[.1,0,0]})
-    mirror((side,k)=>motion.at(t+.75*T,{['hand.'+side]:[k*m.shoulder*1.35,.6*m.size,-m.girdle*.62],['plant.'+side]:[1,0,0],['foot.'+side]:[k*m.foot,m.ankle,foot]}))
+    mirror((side,k)=>motion.at(t+.75*T,{...carry(side,k,sit+.5*m.girdle,.45*m.reach)??{['hand.'+side]:[k*m.shoulder*1.35,.6*m.size,-m.girdle*.62],['plant.'+side]:[1,0,0]},['foot.'+side]:[k*m.foot,m.ankle,foot]}))
     // Over the feet, and one leg folds away under the hips.
     motion.at(t+1.35*T,{hips:[0,m.kneel*1.04,z-.05*m.l1],lean:[.28,0,0],['foot.'+down]:[s*m.hip*1.2,m.ankle+.45*m.size,z-.1*m.l1],['sole.'+down]:[.8,0,0],['knee.'+down]:[s*.2,.1,1]})
     t+=1.7*T

@@ -19,12 +19,12 @@ try{
     await arena.start({seed,entries:ids.map((id,i)=>({id,pilot:i?{skill:.9}:'player'}))});arena.suspend(true);arena.place.show(round)
     const {hands,eye,match}=arena,{battle}=match,[me,foe]=battle.fighters,{input}=hands,{camera}=eye,{fx}=arena.cast[0].body,{gas,shimmer}=fx
     // Who made each cloud: the event or the kind of burst during which it was added.
-    const tags=new Map(),{event,burst}=fx,{add}=gas
+    const WIDTH=gas.rows.data.length/gas.most,tags=new Map(),{event,burst}=fx,{add}=gas
     let maker=''
     const as=(name,run)=>{const before=maker;maker=name;try{return run()}finally{maker=before}}
     fx.event=(e,m)=>as(e.type+(e.weapon===undefined?'':' '+(battle.fighters[e.type==='hit'?e.by:e.who]?.mech.weapons[e.weapon]?.kind??'')),()=>event(e,m))
     fx.burst=(kind,...rest)=>as('burst '+kind,()=>burst(kind,...rest))
-    gas.add=(...a)=>{add.apply(gas,a);const {data,count}=gas.rows;tags.set(data[(count-1)*24+19],maker||'other')}
+    gas.add=(...a)=>{add.apply(gas,a);const {data,count}=gas.rows;tags.set(data[(count-1)*WIDTH+19],maker||'other')}
     if(hands.view!=='high')hands.look()
     const Pilot=match.pilots[1].constructor,pilot=new Pilot(match,0,{seed:seed*31,skill:.9}),V=camera.position.constructor
     hands.input=m=>{
@@ -43,7 +43,7 @@ try{
       // Each cloud alone: what it takes from the rival, and how much of the screen it covers.
       const all=gas.rows,only={count:1,data:null}
       for(let k=0;k<all.count;k++){
-        const i=k*24;only.data=all.data.subarray(i,i+24);gas.rows=only
+        const i=k*WIDTH;only.data=all.data.subarray(i,i+WIDTH);gas.rows=only
         const h=gas.hides(p,foe.centre,tv),t=only.data[6]/only.data[7],far=Math.max(3,p.distanceTo(to.set(...only.data.subarray(0,3)))),b=blame[tags.get(all.data[i+19])]??=[0,0]
         b[0]+=h;b[1]+=t<0||t>.95?0:only.data[14]*(1-t)*Math.min(4,(only.data[8]*(1+only.data[21]*t)/far/tv)**2*.5)
       }

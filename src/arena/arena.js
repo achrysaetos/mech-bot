@@ -5,6 +5,7 @@ import {Wake} from '../mech/wake.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {hull} from '../mech/hull.js'
 import {Match} from './match.js'
+import {gunNamed} from '../arsenal/index.js'
 import {grounds} from './grounds.js'
 import {scenery} from './scenery.js'
 import {effects} from './effects.js'
@@ -17,16 +18,17 @@ import {watch} from '../speed/watch.js'
 import {bench} from '../speed/bench.js'
 import {launch, launched, warm} from '../speed/warm.js'
 import {layers} from './layers.js'
+import {stage} from '../scenes/stage.js'
 import {DUSK} from '../render/lights.js'
 
 const clamp=T.MathUtils.clamp,ASIDE=1000
-export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
+export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select('garage'),over,pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software})
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let raised=null,place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
+  let raised=null,place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
@@ -65,6 +67,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     place=scenery(grounds[0],{software});fx=effects({software,pipeline,weather:place.weather});root.add(place.root,fx.root)
     await fx.load(r);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv));fx.gas.sights=eye.sights
     extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
+    extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software,pipeline}))
     prepare()
   })()
   // setup: {entries:[{id, team?, pilot?}], seed?}. pilot is 'player' or Autopilot options.
@@ -72,7 +75,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(loading)return
     loading=true;setup=next
     await raise()
-    const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
+    const plan={entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id),loan:gunNamed(e.call,mechs)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)}
+    const fight=new Match(plan),first=next.entrance&&fight.mode==='duel'&&!scenes.calm()?new Match(plan):null
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
     const old=cast
     cast=[]
@@ -81,20 +85,37 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
       hull(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
-      cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
+      cast.push({view,wake})
       prepare()
     }
     await announce(eye,'Opening the gates')
     await launched(r)
     if(running)for(const {view} of cast)if(!stills.has(view.mech.id))still(view)
-    steady.close(match);match=fight;spare=0;loading=false
+    steady.close(match);loading=false
     for(const c of old)root.remove(c.view.root,c.wake.root)
-    fx.reset();eye.reset(match);hands.reset(match);panel.reset(match);front.reset(match)
-    steady.reset(match)
-    for(const l of extras)l.reset?.(match,cast)
+    mount(first??fight)
+    // The entrance is played in a match of its own, so the fight that follows starts untouched.
+    if(first)scenes.play('entrance',{entries:next.entries,short:next.short},()=>mount(fight))
     if(running)enter()
     for(const c of old){c.body.dispose();c.view.dispose();c.wake.dispose()}
   }
+  // Put a match on the page, with the mechs that stand there already.
+  function mount(next){
+    scenes.stop()
+    match=next;spare=0
+    // The bodies are made once, behind the loading screen. Nothing is damaged in an entrance.
+    cast=cast.map(({view,wake,body},i)=>{
+      const fighter=next.battle.fighters[i]
+      if(body)body.fighter=fighter
+      return {fighter,view,wake,body:body??new Body(fighter,view,wake,fx)}
+    })
+    fx.reset();eye.reset(match);hands.reset(match);panel.reset(match);front.reset(match);steady.reset(match)
+    // Whoever is beaten here goes down in the finish.
+    if(filmed()&&!scenes.calm())for(const f of match.battle.fighters)f.drive.spared=true
+    for(const l of extras)l.reset?.(match,cast)
+  }
+  // Whether this is a duel with an entrance and an ending.
+  const filmed=()=>match.mode==='duel'&&!!setup.entrance
   // Its light is a copy, so that the first real picture finds a new light and starts afresh.
   function prepare(){
     pipeline.light({...place.light||DUSK},place.weather)
@@ -116,7 +137,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     spare=Math.min(.1,spare+world)
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
-      for(const e of match.step(match.player<0?undefined:hands.input(match))){
+      const input=match.player<0?undefined:hands.input(match)
+      for(const e of scenes.on?scenes.step(input):[...match.step(input),...scenes.crews.said()]){
         for(const c of cast)c.body.event(e,match)
         fx.event(e,match);eye.event(e,match);panel.event(e,match);front.event(e)
         steady.event(e)
@@ -128,6 +150,13 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     eye.update(dt,match,hands)
     place.update(dt,match,world)
     for(const l of extras)l.update?.(world,match,dt)
+    if(!scenes.on&&match.phase==='over'&&!match.shown&&filmed())close()
+  }
+  // The end of a duel: the finishing blow, the rival's gun, and the winner behind the result.
+  function close(){
+    match.shown=true
+    const win=()=>scenes.play('victory')
+    scenes.calm()?win():scenes.play('finish',{},skipped=>skipped||!match.prize?win():scenes.play('trophy',{},win))
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
   function paint(sharp){
@@ -140,7 +169,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const l of extras)l.face?.(camera)
     pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})
     panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
-    front.update(drawn,{hands,camera,hidden:panel.clean});drawn=lapse=0
+    front.update(drawn,{hands,camera,hidden:panel.clean||scenes.on});drawn=lapse=0
   }
   function frame(now){
     request=0
@@ -168,14 +197,16 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(paused){hands.free();paint()}
     else request||=requestAnimationFrame(frame)
   }
-  async function switchOn(on){
+  // `next` starts that fight. Without it the last one goes on.
+  async function switchOn(on,next){
     running=on;root.visible=on
     if(on){
+      steady.resume()
       before={background:scene.background,fog:scene.fog}
       pipeline.pilot(true);classList.remove('light')
       Object.assign(pipeline.settings,{mode:'final',occlusion:1,light:false,shadow:true,bloom:.42})
-      if(match&&!loading)enter()
-      else await start()
+      if(match&&!loading&&!next)enter()
+      else await start(next)
     }else{
       cancelAnimationFrame(request);request=0
       eye.enable(false);hands.enable(false);panel.show(false);front.show(false);classList.add('ready')
@@ -186,7 +217,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   const mode={switchOn,suspend,raise,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
-    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,hands,steady,
+    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,hands,steady,get scenes(){return scenes},get scene(){return scenes?.state??null},skip:()=>scenes?.skip(),close,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
   if(new URLSearchParams(location.search).has('verify')){window.arena=mode;window.speed=bench({mode,r,pipeline,canvas})}
   return mode

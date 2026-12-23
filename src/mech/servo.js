@@ -12,7 +12,7 @@ const JUMP=.12   // radians in one tick from which a goal has jumped and is not 
 const GRIP=90    // how fast the motor gets to the speed it is asked for, 1/s
 const PARK=1.2   // seconds without a target after which a gun on the back goes to its rest
 const LEARN=9    // how fast it learns the speed of the target, 1/s
-const bearing=v=>[atan2(v.x,v.z),-asin(clamp(v.y,-1,1))]
+export const bearing=v=>[atan2(v.x,v.z),-asin(clamp(v.y,-1,1))]
 // Seconds to reach its top speed, how hard it follows a small error in 1/s, and how late it brakes: above 1 it
 // swims past the target and comes back.
 const FEEL={chest:[.16,13,1.1],shoulder:[.07,28,1.15],gear:[.06,30,1.1]}
@@ -27,7 +27,8 @@ export function servo(drive,target,dt){
     let yaw=-a.yaw,pitch=-a.pitch,swing=[0,0]
     if(spot){
       const {at,dir}=drive.muzzle(mount,true)
-      quat(0,drive.yaw,0,inverse).multiply(parent?(joints[parent].calm||joints[parent]).q:spare.identity()).invert()
+      // What a pose has turned the joint by is the body's doing as well.
+      quat(0,drive.yaw,0,inverse).multiply(parent?(joints[parent].calm||joints[parent]).q:spare.identity()).multiply(drive.rig.slots[name].over).invert()
       const {arc}=mech.mounts[mount],pivot=drive.locate(name,a.joint.at,new Vector3(),true),want=new Vector3(...spot).sub(pivot)
       // Nearer than the muzzle there is no line to follow. The barrel then only faces that way.
       if(want.length()>at.distanceTo(pivot)+1)want.add(pivot).sub(at)

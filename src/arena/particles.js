@@ -218,7 +218,7 @@ void main(){
   end(){this.sheet.end()}
 }
 
-// Marks that lie on the floor: scorch, and the light of a fire.
+// Marks that lie on the floor: scorch, and the light of a fire. They are drawn with the solids, so smoke and haze come over them.
 export const SCORCH=0,SHEEN=1
 export class Marks{
   constructor(scorches,rest){
@@ -244,7 +244,7 @@ void main(){
   if(r>1.)discard;
   if(mark.x>.5){
     float k=1.-r;
-    gl_FragColor=vec4(hue*k*k*(.5+k)*a*clearness(where),0.);
+    gl_FragColor=vec4(hue*k*k*(.5+k)*a*throughSmoke(where),0.);
     return;
   }
   // Soot in rays from the middle, with heat left in the cracks for a moment.
@@ -254,7 +254,7 @@ void main(){
   float soot=(1.-smoothstep(.12,1.,r+(n.r-.5)*.7-(ray-.5)*.55*r))*(.68+.32*grain)*a;
   vec3 c=vec3(.012,.011,.01)*keyColor+hue*soot*pow(texture2D(clouds,st*.8+seed).b,9.)*(1.-r)*5.;
   soot*=throughSmoke(where);
-  gl_FragColor=vec4(hazed(c,where)*soot,soot);
+  gl_FragColor=vec4(c*soot,soot);
 }`})
   }
   // `heat` is the glow that a scorch keeps for a moment, or the light of a fire.

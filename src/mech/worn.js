@@ -179,9 +179,11 @@ void worn(inout vec3 albedo,inout float roughness,inout float metalness,inout ve
   albedo=mix(albedo,earth*(.55+fine.b*.8+broad*.4),dusty);
   roughness=mix(roughness,.95,dusty);metalness*=1.-dusty;
   // The coat of paint has a thickness, so a chip has a lip. Too fine to see from far off.
-  float coat=-.0016*(under+bare)*(1.-smoothstep(.004,.02,pixel));
-  vec3 r1=cross(py,n),r2=cross(n,px);
-  float det=dot(px,r1);
-  if(abs(det)>1e-12)bump-=clamp((dFdx(coat)*r1+dFdy(coat)*r2)/det,-.6,.6);
+  float coat=-.0016*(under+bare),cx=dFdx(coat),cy=dFdy(coat);
+  if(pixel<.02&&cx*cx+cy*cy>0.){
+    vec3 r1=cross(py,n),r2=cross(n,px);
+    float det=dot(px,r1);
+    if(abs(det)>1e-12)bump-=clamp((cx*r1+cy*r2)*(1.-smoothstep(.004,.02,pixel))/det,-.6,.6);
+  }
 }
 `

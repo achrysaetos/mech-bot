@@ -74,7 +74,7 @@ export function slab(f,mat,outline,{t=.3,c=.1,back=.05,b=.012,under='gap'}={}){
   })
   let k=safe(p,c+b)-b
   if(k<.004){k=safe(p,c)*.6;b=k*.4}
-  if(under)f.plate(under,'z',insetPoly(p,safe(p,.05)),-t-back,-t+.05,.006)
+  if(under)f.plate(under,'z',insetPoly(p,safe(p,.05)),-t-back,-t+Math.min(.05,t*.6),.006)
   f.hull(mat,'z',[[-t,0,0,0,0,p],[-Math.min(c,t*.7)*.8,0,0,0,0,p],[0,0,0,0,0,insetPoly(p,k)]],sharp?0:b*.8)
   return f
 }
