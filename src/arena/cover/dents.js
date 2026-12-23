@@ -7,8 +7,9 @@ import {lit} from '../../render/lit.js'
 import {decal} from '../../render/layers.js'
 import {scans, scansGLSL} from '../../render/scans.js'
 
-const MOST=140,STARS=48,DEEP=1.45                    // marks on steel, on glass, and metres in front of and behind the hit
+const MOST=140,STARS=48,DEEP=1.45,FRONT=.45          // marks on steel, on glass, metres behind the hit, and in front of it where a mech can stand
 export const DENT=0,BURN=1,STAR=2
+const GONE=new T.Matrix4().makeScale(0,0,0)
 const paint=`
   // seed.x: which sort. y: how strong. z: a number of its own.
   float sort=seed.x,k=seed.y;vec2 st=flat2;vec3 on=normalize(vNormal);
@@ -17,7 +18,8 @@ const paint=`
     vec2 uv=gl_FragCoord.xy*pixel;float d=solidDepth(uv);vec3 back=vec3((uv*2.-1.)*lens*d,-d)-middle;
     on=solidNormal(uv);
     st=vec2(dot(back,along)/dot(along,along),dot(back,upward)/dot(upward,upward));
-    if(abs(dot(back,normalize(cross(along,upward))))>DEEP||dot(on,normalize(cross(along,upward)))<.25)discard;
+    vec3 out1=normalize(cross(along,upward));float off=dot(back,out1);
+    if(off<-DEEP||off>seed.w||dot(on,out1)<.25)discard;
     felt=-(back+middle);
   }
   float far=length(st),angle=atan(st.y,st.x);
@@ -83,16 +85,22 @@ export class Dents{
   sheet(root,shape,m,most){
     const marks=new T.InstancedBufferAttribute(new Float32Array(most*4),4),mesh=decal(new T.InstancedMesh(shape,lit(m),most))
     shape.setAttribute('mark',marks);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0;root.add(mesh)
-    return {mesh,marks,most,next:0}
+    return {mesh,marks,most,next:0,on:[]}
   }
   clear(){for(const s of [this.boxes,this.panes])s.mesh.count=s.next=0}
-  add(sort,at,normal,size,power=1){
+  // Only the marks on these solids stay.
+  keep(ids){
+    const {mesh,on}=this.boxes
+    for(let i=0;i<mesh.count;i++)if(!ids.has(on[i])){mesh.setMatrixAt(i,GONE);mesh.instanceMatrix.needsUpdate=true}
+  }
+  // `on` is the id of the solid. Mechs walk up to all of them but the wall, whose posts stand far out.
+  add(sort,at,normal,size,power=1,on='wall'){
     const sheet=sort===STAR?this.panes:this.boxes,{mesh,marks,most}=sheet,i=sheet.next++%most,n=new T.Vector3(...normal),up=new T.Vector3(0,1,0),x=new T.Vector3().crossVectors(up,n)
     if(x.lengthSq()<1e-4)x.set(1,0,0)
     x.normalize();up.crossVectors(n,x)
     const turn=Math.random()*6.283,c=Math.cos(turn),s=Math.sin(turn),u=x.clone().multiplyScalar(c).addScaledVector(up,s),v=up.clone().multiplyScalar(c).addScaledVector(x,-s)
     mesh.setMatrixAt(i,new T.Matrix4().makeBasis(u.multiplyScalar(size*2),v.multiplyScalar(size*2),n.multiplyScalar(sort===STAR?1:DEEP*2)).setPosition(...at))
-    marks.setXYZW(i,sort,power,Math.random(),0)
+    marks.setXYZW(i,sort,power,Math.random(),on==='wall'?DEEP:FRONT);sheet.on[i]=on
     mesh.count=Math.min(most,sheet.next);mesh.instanceMatrix.needsUpdate=marks.needsUpdate=true
   }
 }

@@ -151,11 +151,11 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
 | `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
-| `impact` | `who, weapon, at, splash, struck, normal, piece`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor |
+| `impact` | `who, weapon, at, splash, struck, normal, piece`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover or `'wall'` for the outer wall, and `material` is `concrete`, `steel` or `glass`. Both are missing on the floor |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
-| `hit` | `who, by, weapon, struck, zone, side, damage, hp, at`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost |
+| `hit` | `who, by, weapon, struck, zone, side, damage, hp, at`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost. `weapon` is not always a gun: `tower`, `slab` and `rack` fell on the mech, `ring` and `count` are rules of the match |
 | `hinder` | `who, by, stun, slow` |
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `down` | `who, by, at` |
@@ -173,7 +173,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
 | `bite` | `who, id, at`: a spade of leg `id` went into the floor |
 | `end` | `team`: the winner, or null for a draw |
-| `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
+| `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, from, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
 | `restage` | `solids`: the ids of the cover of the next round |
 
 Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.

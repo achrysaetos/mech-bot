@@ -48,7 +48,7 @@ export const MOMENTS={
   vent({who,open},{when}){this.say(open?'aid.open':'aid.shut',this.chest(this.actors[who].f),{when})},
 
   // ---- The other end ----
-  impact({at,splash,struck,weapon,material,piece},{when,spec}){
+  impact({at,splash,struck,weapon,material},{when,spec}){
     const damage=spec?.damage??20
     if(splash){
       const size=splash<3?'bang':splash<6?'burst':'boom',plasma=spec?.kind==='beam'
@@ -56,8 +56,7 @@ export const MOMENTS={
       if(splash>=6&&damage>30)this.mixer.duck(4,.35)
     }
     if(struck!==null)return
-    const steel=(material||this.match.battle.cover?.find(c=>c.id===piece)?.material)==='steel'
-    if(steel)this.say(damage<12?'hit.ping':'hit.hit',at,{when,gain:-2})
+    if(material==='steel'||material==='glass')this.say(damage<12?'hit.ping':'hit.hit',at,{when,gain:-2})
     else this.say(damage<16?'hit.dirt':'hit.rubble',at,{when,gain:clamp(3*log2(damage/(damage<16?5:40)),-6,4)})
   },
   hit({who,by,weapon,struck,zone,damage,at,field},{when,spec}){

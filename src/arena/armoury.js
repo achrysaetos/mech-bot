@@ -226,6 +226,7 @@ export const armoury=({root,fx,place,pipeline})=>{
   }
   function fall(g,dt){
     const {piece}=g
+    piece.rouse(match.battle.terrain)
     if(piece.asleep)return
     const steps=Math.ceil(dt*110)
     piece.quiet-=dt;piece.age+=dt

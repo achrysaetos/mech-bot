@@ -51,7 +51,9 @@ const ANSWERS={
 // The job that the chief of the crew would take, or null if none of them is worth it. `seen` is what Ledger.seen() returns. A pilot gets it
 // with two more fields: `chief`, this advice, and `answer`, the job that the other crew is doing already.
 export function advise(f,jobs,seen){
-  const total=Object.values(seen.taken).reduce((a,b)=>a+b,0)||1,against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(ANSWERS[id](seen.rival.weapons[w].spec)?n:0),0)/total
+  const total=Object.values(seen.taken).reduce((a,b)=>a+b,0)||1,guns=seen.rival.weapons
+  // A tower or a slab that came down did damage as well, and no system answers those.
+  const against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(guns[w]&&ANSWERS[id](guns[w].spec)?n:0),0)/total
   const rate={
     patch:({zone})=>worth(f,zone)*(gone(f,zone)?1:.45),
     rearm:()=>f.support.reduce((sum,s)=>sum+(1-s.left/s.full)*(.2+.4*against(s.id)),0),

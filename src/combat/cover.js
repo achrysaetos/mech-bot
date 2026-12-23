@@ -6,7 +6,7 @@ import {Vector3, Quaternion} from 'three'
 import {turned} from '../mech/drive.js'
 import {cast, solid} from './shapes.js'
 
-const {abs,cos,sin,min,max,round,floor,sqrt,hypot,PI}=Math,UP=new Vector3(0,1,0)
+const {abs,ceil,cos,sin,min,max,round,floor,sqrt,hypot,PI}=Math,UP=new Vector3(0,1,0)
 const clamp=(n,lo,hi)=>max(lo,min(hi,n)),tidy=v=>v.map(n=>round(n*1e3)/1e3)
 
 // block: about how big one is. hp: what it takes to break one, on the scale of a duel.
@@ -23,7 +23,7 @@ const LEE=.35            // share of a blast that reaches a block behind another
 const bite=({damage,breach=1,splash})=>damage*breach*(splash>3?1.5:1)     // what a shot does to concrete: big shells dig
 const RUIN=.12           // a piece with less than this left falls apart
 const FALL=20            // m/s²
-const TALL=1.5           // a part topples in one piece when it is this many times higher than its foot is deep
+const TALL=1.6           // a part topples in one piece when it is this many times higher than its foot is deep
 const HANG=.3            // seconds that loose blocks still hang on their steel before they fall
 const STUMP=2.4          // metres. Lower remains are trampled
 const RAM={from:8,force:.16,wait:.5,high:.9,press:11}   // metres per second. `press`: what thrusters are worth against a wall that already stopped the mech
@@ -78,13 +78,14 @@ function merge(piece,has){
 }
 // The solids of a piece: one box for each stretch without a gap that is equally deep all along.
 function stretches(piece){
-  const {grid,block,size,yaw}=piece,long=size[0]>=size[2]?0:2,wide=2-long,runs=[]
+  const {grid,block,size,yaw}=piece,long=size[0]>=size[2]?0:2,wide=2-long,runs=[],stump=top=>top*block[1]<=STUMP
   for(let n=0;n<grid[long];n++){
     let top=0,lo=Infinity,hi=0
     for(let j=0;j<grid[1];j++)for(let m=0;m<grid[wide];m++)if(long?piece.stands(m,j,n):piece.stands(n,j,m)){top=j+1;lo=min(lo,m);hi=max(hi,m+1)}
     const last=runs.at(-1)
     if(!top)continue
-    if(last?.to===n-1&&last.lo===lo&&last.hi===hi){last.to=n;last.top=max(last.top,top)}
+    // A low sill between two high parts is a way through, or a place to jump over.
+    if(last?.to===n-1&&last.lo===lo&&last.hi===hi&&abs(last.top-top)<2&&stump(last.top)===stump(top)){last.to=n;last.top=max(last.top,top)}
     else runs.push({from:n,to:n,top,lo,hi})
   }
   return runs.map(({from,to,top,lo,hi})=>{
@@ -146,13 +147,15 @@ function weak(piece){
     const high=load.top-(row+1)*v,mx=load.x/load.n,mz=load.z/load.n
     if(high<TALL*min(size[0],size[2]))return null
     if(!foot.n)return {row,axis:null}
+    // Nothing goes over a side that is longer than the part is high: a wall does not stand up on its end.
+    const may=([axis])=>size[axis]<=high
     // Signed room between the middle of the load and each edge of the foot.
-    const ways=[[2,-1,mz-foot.z0],[2,1,foot.z1-mz],[0,-1,mx-foot.x0],[0,1,foot.x1-mx]]
+    const ways=[[2,-1,mz-foot.z0],[2,1,foot.z1-mz],[0,-1,mx-foot.x0],[0,1,foot.x1-mx]].filter(may)
     const [axis,sign,room]=ways.reduce((x,y)=>y[2]<x[2]-1e-3?y:x)
     if(room<.1)return {row,axis,sign}
     // Too little is left to carry it. It goes over to the side where more is missing.
     if(foot.n<a*c*.34){
-      const lean=[[2,mz-foot.z/foot.n],[0,mx-foot.x/foot.n]].reduce((x,y)=>abs(y[1])>abs(x[1])?y:x)
+      const lean=[[2,mz-foot.z/foot.n],[0,mx-foot.x/foot.n]].filter(may).reduce((x,y)=>abs(y[1])>abs(x[1])?y:x)
       return abs(lean[1])>.05?{row,axis:lean[0],sign:Math.sign(lean[1])}:{row,axis:null}
     }
   }
@@ -161,7 +164,6 @@ function weak(piece){
 
 export const cover=battle=>{
   const {arena}=battle,{wall}=arena
-  let known=battle.solids
   const pieces=battle.cover=[],hits=[],drops=[]
   battle.falling=[];battle.sinking=[];battle.terrain=0
   const rammed=new Map(),speed=new Map()
@@ -181,7 +183,7 @@ export const cover=battle=>{
     piece.stamp++;list()
   }
   // Other systems keep their own boxes in the list, such as the racks of the crane.
-  function list(){battle.terrain++;known=battle.solids;known.splice(0,Infinity,...known.filter(s=>!s.piece),...pieces.flatMap(p=>p.solids))}
+  function list(){const all=battle.solids;battle.terrain++;all.splice(0,Infinity,...all.filter(s=>!s.piece),...pieces.flatMap(p=>p.solids))}
   function add(spec,options){
     const piece=new Piece(spec,options)
     piece.id??=pieces.length
@@ -241,7 +243,8 @@ export const cover=battle=>{
     // Without a foot at all it goes the way the last shot went.
     if(axis===null){
       const [x,,z]=piece.local({x:dir[0]+piece.x,y:0,z:dir[2]+piece.z})
-      axis=abs(x)>abs(z)?0:2;sign=Math.sign(axis?z:x)||1
+      axis=abs(x)>abs(z)?0:2;if(piece.size[axis]>piece.size[2-axis]&&piece.size[axis]>piece.size[1]-(row+1)*piece.block[1])axis=2-axis
+      sign=Math.sign(axis?z:x)||1
     }
     const {block,grid,size}=piece,hp=new Float32Array(piece.hp.length),cells=[]
     for(let n=0;n<hp.length;n++)if(piece.hp[n]>0&&piece.cell(n)[1]>row){hp[n]=piece.hp[n];piece.hp[n]=0;cells.push(n)}
@@ -303,7 +306,7 @@ export const cover=battle=>{
       if(next.hp[n]<=0||hypot(x,z)>arena.radius+4){next.hp[n]=0;gone.push(n)}
     }
     next.first=max(1,next.standing);next.by=by
-    const strip={piece:next.id,tower:true,to:tidy(fall.to),count:piece.hp.length,height:tidy([height])[0]}
+    const strip={piece:next.id,tower:true,from:tidy(fall.from),to:tidy(fall.to),count:piece.hp.length,height:tidy([height])[0]}
     pieces.push(next)
     tell('crash',next,[...next.hp.keys()],{...strip,blocks:gone})
     collapse(next,way)
@@ -353,18 +356,18 @@ export const cover=battle=>{
         if(n<0)continue
         const mid=s.piece.middle(n),off=p.map((c,i)=>(c-mid[i])/(s.piece.block[i]/2)),axis=off.reduce((a,c,i)=>abs(c)>abs(off[a])?i:a,0),out=[0,0,0]
         out[axis]=Math.sign(off[axis])||1
-        best={gap:s.piece.gap(n,p),piece:s.piece,cell:n,id:s.id,normal:s.piece.turn(out)}
+        best={gap:s.piece.gap(n,p),piece:s.piece,cell:n,id:s.id,normal:s.piece.turn(out),material:s.piece.material}
       }else{
         const x=at.x-s.x,z=at.z-s.z,flat=hypot(x,z)||1
         if(s.shape==='box'){
           const c=cos(s.yaw),n=sin(s.yaw),u=x*c-z*n,w=x*n+z*c,ways=[[abs(u)-s.half[0],[c*Math.sign(u),0,-n*Math.sign(u)]],[abs(w)-s.half[2],[n*Math.sign(w),0,c*Math.sign(w)]],[at.y-s.height,[0,1,0]]].sort((a,b)=>b[0]-a[0])
-          if(ways[0][0]<best.gap)best={gap:ways[0][0],id:s.id,normal:ways[0][1]}
-        }else if(max(flat-s.r,at.y-s.height)<best.gap)best={gap:max(flat-s.r,at.y-s.height),id:s.id,normal:at.y-s.height>flat-s.r?[0,1,0]:[x/flat,0,z/flat]}
+          if(ways[0][0]<best.gap)best={gap:ways[0][0],id:s.id,normal:ways[0][1],material:'steel'}
+        }else if(max(flat-s.r,at.y-s.height)<best.gap)best={gap:max(flat-s.r,at.y-s.height),id:s.id,normal:at.y-s.height>flat-s.r?[0,1,0]:[x/flat,0,z/flat],material:'steel'}
       }
     }
     if(best.normal)return best
     const r=hypot(at.x,at.z)
-    return wall&&r>wall.r-2?{normal:[-at.x/r,0,-at.z/r],id:'wall'}:{normal:[0,1,0]}
+    return wall&&r>wall.r-2?{normal:[-at.x/r,0,-at.z/r],id:'wall',material:at.y>wall.height?'glass':'steel'}:{normal:[0,1,0]}
   }
   function blast(at,spec,by,skip){
     const {splash}=spec,power=bite(spec)
@@ -427,7 +430,9 @@ export const cover=battle=>{
           if(hypot(max(q[0]-p[0],0,p[0]-q[0]-piece.block[0]),max(q[2]-p[2],0,p[2]-q[2]-piece.block[2]))<wide)return true
         }
       })
-      if(s.height<=STUMP&&piece.left<1){hurt(piece,cells(r+.8).map(m=>[m,Infinity]),{by:f.id,dir:piece.turn([-a/(gap||1),0,-b/(gap||1)]),cause:'trample'});continue}
+      // Only what is as low as this stretch: the wall beside it has to stop a mech that walks.
+      const low=m=>{const [i,,k]=piece.cell(m);for(let j=ceil(STUMP/piece.block[1]);j<piece.grid[1];j++)if(piece.stands(i,j,k))return false;return true}
+      if(s.height<=STUMP&&piece.left<1){hurt(piece,cells(r+.8).filter(low).map(m=>[m,Infinity]),{by:f.id,dir:piece.turn([-a/(gap||1),0,-b/(gap||1)]),cause:'trample'});continue}
       if(!speed.has(f)||gap<1e-6||(rammed.get(f)??-9)>battle.time-RAM.wait)continue
       const out=piece.turn([a/gap,0,b/gap]),onto=v=>-(v.x*out[0]+v.z*out[2])
       let was=speed.get(f),into=onto(was)
@@ -455,11 +460,14 @@ export const cover=battle=>{
   }
 
   // The cover of the next round. A piece that stays keeps its damage, the others sink or rise.
-  function restage(specs){
-    const next=new Map(specs.map((s,i)=>[s.id??i,s])),others=known.filter(s=>!s.piece&&!s.fixed)
+  function restage(specs,before){
+    const next=new Map(specs.map((s,i)=>[s.id??i,s])),others=before.filter(s=>!s.piece&&!s.fixed)
     battle.solids.splice(0,Infinity,...others,...specs.map(place).filter(Boolean))
+    // What is on its way down and does not belong to the next round never lands.
+    battle.falling=battle.falling.filter(f=>next.has(f.id)||(battle.sinking.push(Object.assign(f.body,{id:f.id+'-fall',lift:1})),false))
     for(const p of [...pieces])if(!next.has(p.fell?.piece??p.id)){battle.sinking.push(Object.assign(new Piece({...p},{grid:p.grid,hp:p.hp.slice(),fell:p.fell}),{lift:p.lift}));remove(p)}
     for(const [id,s] of next)if(KINDS[s.kind]&&!pieces.some(p=>p.id===id))add({...s,id},{lift:0})
+    for(const d of [...drops])if(!pieces.includes(d.piece))drops.splice(drops.indexOf(d),1)
     list()
   }
 
@@ -505,7 +513,7 @@ export const cover=battle=>{
     landed(f,spec,hit,at,dir){
       const spot=hit.who===null?met(at):null,e=battle.events.at(-1)
       if(spot||spec.splash)hits.push({by:f.id,spec,at:at.clone(),dir:dir.clone(),spot})
-      if(spot&&e?.type==='impact')Object.assign(e,{normal:tidy(spot.normal)},spot.id===undefined?null:{piece:spot.id})
+      if(spot&&e?.type==='impact')Object.assign(e,{normal:tidy(spot.normal)},spot.id===undefined?null:{piece:spot.id,material:spot.material})
     },
     after(dt){
       for(const h of hits.splice(0))resolve(h)

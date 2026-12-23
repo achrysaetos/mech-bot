@@ -134,8 +134,13 @@ export class Piece{
     w.multiplyScalar(exp(-2.6*dt))
     this.still=v.lengthSq()+w.lengthSq()*this.reach*this.reach*.2<.16?this.still+dt:0
     if((this.look-=dt)<=0){this.look=.12;if(this.probe(near))this.still=0}
-    if(this.still>.45){this.asleep=true;v.set(0,0,0);w.set(0,0,0)}
+    if(this.still>.45){this.asleep=true;this.leans=near.length>0;v.set(0,0,0);w.set(0,0,0)}
     return knock
+  }
+  // The cover that it came to rest on may have broken since.
+  rouse(terrain){
+    if(this.asleep&&this.leans&&terrain!==this.terrain){this.asleep=false;this.still=0}
+    this.terrain=terrain
   }
   // The outline is coarse. Now and then add the vertices that really are the lowest and the deepest in
   // cover in this pose, so that wreckage lies on its surface and not in the floor or in a wall.
@@ -384,7 +389,7 @@ export class Body{
   }
   move(piece,dt){
     const {fx,at,spare}=this,{battle}=fx.match
-    piece.age+=dt;piece.quiet-=dt
+    piece.age+=dt;piece.quiet-=dt;piece.rouse(battle.terrain)
     if(!piece.asleep){
       const steps=Math.ceil(dt*110)
       for(let i=0;i<steps&&!piece.asleep;i++){

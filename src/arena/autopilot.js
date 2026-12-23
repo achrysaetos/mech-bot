@@ -62,7 +62,6 @@ export class Autopilot{
     this.way=0;this.gear=0;this.flip=this.random()<.5?1:-1;this.stuck=0;this.detour=0;this.quiet=0;this.hop=false
     this.pull={};this.gun=null;this.lead=0;this.mark=null
     for(let i=0;i<5;i++)this.random()
-    this.paths=pathsIn(match.ground,battle.solids,f.mech.chassis.radius)
   }
   random(){
     this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0
@@ -70,6 +69,7 @@ export class Autopilot{
   }
   normal(){return (this.random()+this.random()+this.random()-1.5)*2}
   get kit(){return guns(this.f)}
+  get paths(){return pathsIn(this.battle,this.f.mech.chassis.radius)}
 
   // Damage per second that a fighter can expect to do at each distance, as a table of BANDS.
   // `now` leaves out weapons that will not be ready again soon.
@@ -318,8 +318,6 @@ export class Autopilot{
   job(jobs,seen){return seen.chief}
   // It stands in its corner again, everybody has moved, and so has the cover.
   regroup(){
-    const {match,battle,f}=this
-    this.paths=pathsIn(match.ground.stages?.[match.round-1]??match.ground,battle.solids,f.mech.chassis.radius)
     this.mark=null;this.quiet=this.stuck=this.detour=this.gear=0;this.hop=false;this.pull={}
     this.drift.set(0,0,0);this.review=0
   }
