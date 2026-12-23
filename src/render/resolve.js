@@ -48,14 +48,15 @@ void main(){
   }
   vec2 old=st-move;
   float speed=length(move*outSize);
-  if(fresh>.5||lost||any(greaterThan(abs(old-.5),vec2(.5)))){o=vec4(expand(max(toRGB(cur),0.)),1.);return;}
+  if(fresh>.5||lost||any(greaterThan(abs(old-.5),vec2(.5)))){o=vec4(expand(max(toRGB(cur),0.)),best);return;}
   vec3 spread=sqrt(max(square/9.-mean*mean,0.))*mix(1.35,1.,clamp(speed*.2,0.,1.));
   vec3 h=toY(before(old).rgb),a=max(mean-spread,lo),b=min(mean+spread,hi),half_=(b-a)*.5+1e-4,centre=(a+b)*.5;
   vec3 v=(h-centre)/half_;float out_=max(abs(v.x),max(abs(v.y),abs(v.z)));
   h=out_>1.?centre+(h-centre)/out_:h;
-  // Weight of the new picture: more where a sample fell close by, where air drifts past, and where things move.
-  float k=mix(.035,.11,best)+cover*.18+clamp(speed*.004,0.,.08);
-  o=vec4(expand(max(toRGB(mix(h,cur,clamp(k,.03,.6))),0.)),1.);
+  // Weight of the new picture. Alpha counts the samples that a pixel has seen, so a fresh one settles at once.
+  // More where air drifts past, and where things move.
+  float seen=min(texture(was,old).a,24.)+best,k=max(best/max(seen,.2),mix(.03,.075,best))+cover*.16+clamp(speed*.004,0.,.08);
+  o=vec4(expand(max(toRGB(mix(h,cur,clamp(k,.03,.9))),0.)),out_>1.?mix(seen,min(seen,3.),clamp(out_-1.,0.,1.)):seen);
 }`
 const halton=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r}
 export class Resolve{
