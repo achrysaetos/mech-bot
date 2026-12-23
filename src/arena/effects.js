@@ -95,7 +95,8 @@ export function effects({software,pipeline}){
   // --- small building blocks. x,y,z is where, a,b,c is the way it goes ---
   // `power` is the light on white paint one metre away.
   function light(x,y,z,tone,power,life){
-    pipeline?.flash([x,y,z],tone,power,life);gas.flash(x,y,z,tone,power,life)
+    gas.flash(x,y,z,tone,power,life)
+    if(pipeline?.flash)return pipeline.flash([x,y,z],tone,power,life)
     let i=0
     for(let k=1;k<3;k++)if(lamps[k].intensity<lamps[i].intensity)i=k
     if(lamps[i].intensity>power*PI)return
@@ -250,7 +251,7 @@ export function effects({software,pipeline}){
       if(!spec)return
       const s=heft(e.damage),body=spec.kind==='ram'||spec.shove>3?1.6:1
       // Away from the surface: back towards the gun and out from the middle of the mech.
-      if(e.surface)u.copy(e.surface.normal)
+      if(e.surface)u.fromArray(e.surface.normal)
       else{
         u.copy(c.f.drive.pos).sub(foe.drive.pos).setY(0).normalize()
         q.set(x-foe.drive.pos.x,0,z-foe.drive.pos.z).normalize()
