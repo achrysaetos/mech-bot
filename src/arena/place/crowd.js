@@ -1,7 +1,7 @@
 // Forty thousand people. Each row of a bay is one flat strip, and the shader decides for every seat who sits
 // there, what they wear and what they do: sit, stand, clap, throw up their arms and jump with the noise.
 import * as T from 'three'
-import {LOWER, UPPER, SLOT, HALF} from './stadium.js'
+import {LOWER, UPPER, LOUNGES, SLOT, HALF} from './stadium.js'
 import {world, worldGLSL} from '../../render/world.js'
 import {decal} from '../../render/layers.js'
 import {photograph, WHO, POSES, WIDE as PITCH, TALL} from './people.js'
@@ -15,10 +15,15 @@ export function crowd({bays,put,home}){
     position.push(x1,y,r,x0,y,r,x0,y+TALL,r,x1,y+TALL,r);for(const [x,v] of [[x1,0],[x0,0],[x0,1],[x1,1]])seat.push(-x/PITCH,v,row)
     index.push(o,o+1,o+2,o,o+2,o+3)
   }
-  const rows=[...LOWER.map((p,i)=>[p,i]),...UPPER.map((p,i)=>[p,i+LOWER.length])].reverse()
+  // The guests in the lounges stand behind the glass, and dark panes hide some of them. A few people stand in
+  // the corridor that leads to the seats.
+  const TIERS=LOWER.length+UPPER.length
+  const hall=[LOWER[9][0]+1.6,LOWER[5][1]-.82]
+  const rows=[...LOWER.map((p,i)=>[p,i]),[hall,TIERS+2],...LOUNGES.map(([y,,r],i)=>[[r+.3,y+.02],TIERS+i]),...UPPER.map((p,i)=>[p,i+LOWER.length])].reverse()
   for(const [[r,y],i] of rows){
     const z=r+.45,w=z*HALF-.95
-    if(i>=4&&i<=8){add(z,y,i,-w,-2.4);add(z,y,i,2.4,w)}else add(z,y,i,-w,w)
+    if(i===TIERS+2)add(z,y,i,-1.2,1.2)
+    else if(i>=4&&i<=8){add(z,y,i,-w,-2.4);add(z,y,i,2.4,w)}else add(z,y,i,-w,w)
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('seat',new T.Float32BufferAttribute(seat,3));g.setIndex(index)
@@ -41,7 +46,8 @@ export function crowd({bays,put,home}){
       float row=floor(id.z+.5),block=floor(bay+.5),col=floor(id.x+.5*mod(row,2.)),x=fract(id.x+.5*mod(row,2.))-.5;
       float n=col*1.37+row*57.31+block*311.7;
       vec4 d=dice(n),e=dice(n+7.7);
-      if(d.x>.94)discard;
+      bool guest=row>${TIERS-.5};
+      if(d.x>(guest?.36:.94))discard;
       float bearing=atan(where.x,where.z),r=length(where.xz);
       // How much this one is carried away: the mood of the place, a roar that runs outwards from what happened, and the wave.
       float dist=length(where.xz-burst.xy),since=burst.w-dist*.006-d.y*.35;
@@ -49,7 +55,7 @@ export function crowd({bays,put,home}){
       float run=bearing-wave;run=(fract(run*.1591549+.5)-.5)*6.2831853;
       float surf=exp(-run*run*26.)*step(-8.,wave);
       float hot=mood*.75+d.y*.5-.25+roar*1.25+surf*1.5;
-      float pose=hot<.32?0.:hot<.52?1.:hot<.86?2.:3.;
+      float pose=hot<.32&&!guest?0.:hot<.52?1.:hot<.86?2.:3.;
       // A jump: crouch, push off, fly, land. Time in the air follows from its height.
       float rate=1.35+.5*d.w,t=fract(time*rate+e.x+roar*.0),fly=clamp((t-.42)/.5,0.,1.),hop=pose>2.5?4.*fly*(1.-fly)*(.12+.2*e.y)*smoothstep(.8,1.2,hot):0.;
       float crouch=pose>2.5?(smoothstep(.1,.32,t)-smoothstep(.34,.44,t))*.09+smoothstep(.93,1.,t)*.05:0.;
@@ -76,7 +82,7 @@ export function crowd({bays,put,home}){
       vec3 coat=w<.3?vec3(.014,.016,.021):w<.48?vec3(.045,.046,.05):w<.6?vec3(.035,.055,.095):w<.71?vec3(.1,.085,.06):w<.79?vec3(.16,.16,.155):w<.86?vec3(.1,.024,.022):w<.93?vec3(.055,.062,.038):w<.965?vec3(.38,.37,.35):w<.985?vec3(.2,.125,.04):vec3(.25,.03,.027);
       float fan=smoothstep(.62,.86,abs(where.x)/r)*step(e.z,.42);
       coat=mix(coat,(where.x*home>0.?vec3(.02,.15,.16):vec3(.32,.075,.018))*(.45+.9*e.y),fan);
-      coat=mix(coat,e.y<.6?vec3(.036,.045,.062):e.y<.88?vec3(.07,.075,.075):vec3(.24,.19,.055),rainy*step(.45,e.x)*(1.-fan*.6));
+      coat=mix(coat,e.y<.6?vec3(.036,.045,.062):e.y<.88?vec3(.07,.075,.075):vec3(.24,.19,.055),guest?0.:rainy*step(.45,e.x)*(1.-fan*.6));
       vec3 skin=mix(vec3(.4,.23,.155),vec3(.085,.043,.028),e.w<.5?e.w*.7:e.w),dull=v>(pose<.5?1.06:1.46)?vec3(.075,.05,.036):e.x<.5?vec3(.03,.042,.07):vec3(.05,.046,.042);
       vec3 c=mix(mix(dull,coat,clamp(s.g,0.,1.)),skin,clamp(s.b,0.,1.))*s.r;
       // Light: the sky over the arena, the sun where the roof lets it in, the floodlights that miss the floor.
@@ -85,6 +91,7 @@ export function crowd({bays,put,home}){
       float sun=max(0.,dot(N,keyDir))*open;
       float deep=mix(.3,1.,smoothstep(.1,1.1,v))*(row<17.?1.:mix(1.,.62,(row-17.)/19.));
       vec3 light=(mix(groundColor*.6,skyColor,N.y*.4+.5)*(.6+.4*dot(N,-out_))+spill)*deep+(lamps*max(0.,dot(N,toward)+.12*(1.-length(toward)))+keyColor*sun)*mix(.35,1.,deep);
+      if(guest)light=vec3(.62,.38,.2)*(.3+.7*max(0.,N.y));
       vec3 col3=c*light;
       // Phones held up, and the flash of a camera now and then.
       vec2 hand=q-vec2(.1,pose<.5?1.0:pose>2.5?1.9:1.42);

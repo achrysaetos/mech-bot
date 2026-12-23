@@ -20,7 +20,9 @@ export const FINISH={
   lamp:[0xffe2bd,0,.4,0xffc98a,7],warm:[0xffd9a8,0,.5,0xffb56b,2.2],office:[0xdfe9f2,0,.5,0xbcd4ea,1.5],
   beacon:[0xff5a3a,0,.4,0xff1c08,7],green:[0xa8ffce,0,.4,0x35ff8a,4],flood:[0xf4f8ff,0,.3,0xe4eeff,8],
   // A wall that lamps shine on where no real light reaches.
-  lit:[0x9a9c9c,0,.9,0xb4c6d8,.55]
+  lit:[0x9a9c9c,0,.9,0xb4c6d8,.55],
+  // The same in a room with warm lamps, near them and away from them.
+  cosy:[0x9a7a58,0,.9,0xffa860,1.25],cosyB:[0x7a5a40,0,.9,0xff9450,.42]
 }
 const looks={}
 const lookOf=name=>looks[name]??=(()=>{

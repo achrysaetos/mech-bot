@@ -11,6 +11,8 @@ export const WALLS=ring.filter(i=>!GATES.some(g=>near(i,g,1)))     // slots with
 export const BAYS=WALLS.filter(i=>!near(i,24,7))                   // slots with stands. The south is open
 export const SOUTH=ring.filter(i=>near(i,24,7))
 // Two tiers of rows: radius and height of each tread.
+// The two floors of lounges: height of the floor, height of the room, radius of the glass.
+export const LOUNGES=[[26.6,3.9,156.4],[31.05,3.55,156.9]]
 export const LOWER=Array.from({length:17},(_,i)=>[130.6+i*1.26,12+i*.86]),UPPER=Array.from({length:19},(_,i)=>[161+i*1.3,36+i*.88])
 export const TIP=[150,62],MAST=[193,84]                            // edge of the roof, and the masts that hold it
 
@@ -89,6 +91,18 @@ function tier(k,rows,seat,skipFrom=99,skipTo=99){
   for(const s of [-1,1])for(let i=1;i<rows.length;i+=3){const [r,y]=rows[i],x=s*(wide(r)-.74);k.beam('yellow',[x,y+1,r],[x,y+1+dy*1.6,r+dr*1.6],.06).beam('yellow',[x,y,r],[x,y+1,r],.05,.05,{up:[0,0,1]})}
 }
 
+// A lit room behind the glass, 2.6 m deep: lamps under the ceiling, a bar, a screen or a sofa. The guests belong to the crowd.
+function lounge(k,a,b,y,h,r,n){
+  const back=r+2.6,mid=(a+b)/2,wall=(mat,y0,y1,x0=a,x1=b,z=back)=>k.face(mat,[[x1,y0,z],[x0,y0,z],[x0,y1,z],[x1,y1,z]])
+  wall('cosy',y+h*.52,y+h);wall('cosyB',y,y+h*.52)
+  k.face('cosyB',[[a,y+h,r],[a,y+h,back],[a,y,back],[a,y,r]]);k.face('cosyB',[[b,y+h,back],[b,y+h,r],[b,y,r],[b,y,back]])
+  k.face('cosyB',[[b,y+h,r],[b,y+h,back],[a,y+h,back],[a,y+h,r]]);k.face('dark',[[b,y+.02,back],[b,y+.02,r],[a,y+.02,r],[a,y+.02,back]])
+  for(const u of [.28,.72])k.box('warm',[a+(b-a)*u,y+h-.06,r+1.5],[.7,.08,.5],{skip:'y+'})
+  if(n%3===0){k.box('girder',[mid,y+.55,r+2],[(b-a)*.8,1.1,.5],{skip:'y-'});wall('warm',y+1.9,y+2,a+.4,b-.4,back-.03)}
+  else if(n%3===1)wall('office',y+1.5,y+2.5,mid-.9,mid+.9,back-.03)
+  else k.box('red',[mid,y+.45,r+2.1],[(b-a)*.6,.9,.8],{skip:'y-',bevel:.1})
+  if(n%2)k.box('pale',[mid,y+h-.35,r+.12],[b-a-.2,.7,.05])
+}
 export function stand(k){
   const floor=26.6
   // Walkway behind the wall, where crews and cameras stand.
@@ -105,9 +119,15 @@ export function stand(k){
     const [r,y]=LOWER[5],[q,z]=LOWER[9]
     for(const s of [-1,1])k.prism('concrete',[[r-.1,y-.9],[r-.1,y+2.7],[q+.6,z+1.5],[q+.6,z-.9]],'x',s*2.1-.14,s*2.1+.14)
     k.face('concrete',[[2.1,y-.86,r],[-2.1,y-.86,r],[-2.1,y-.86,q+.4],[2.1,y-.86,q+.4]])
-    k.face('dark',[[1.96,y-.86,q+.3],[-1.96,y-.86,q+.3],[-1.96,z+1.2,q+.3],[1.96,z+1.2,q+.3]])
+    const pane=(mat,x0,x1,y0,y1,at=q+.3)=>k.face(mat,[[x1,y0,at],[x0,y0,at],[x0,y1,at],[x1,y1,at]])
+    pane('dark',1.3,1.96,y-.86,z+1.2);pane('dark',-1.96,-1.3,y-.86,z+1.2);pane('dark',-1.3,1.3,y+1.6,z+1.2)
     k.box('concrete',[0,z+1.55,q+.1],[4.5,.5,1.1],{skip:'y-'})
-    k.face('warm',[[1.3,y-.8,q+.26],[-1.3,y-.8,q+.26],[-1.3,y+1.6,q+.26],[1.3,y+1.6,q+.26]])
+    // A corridor with lamps under its ceiling, 7 m long.
+    const end=q+7.3,low=y-.84,top=y+1.6
+    pane('cosy',-1.3,1.3,low,top,end);k.box('girder',[0,low+1,end-.05],[1.5,2,.08],{skip:'z+ y-'})
+    k.face('cosyB',[[-1.3,top,q+.3],[-1.3,top,end],[-1.3,low,end],[-1.3,low,q+.3]]);k.face('cosyB',[[1.3,top,end],[1.3,top,q+.3],[1.3,low,q+.3],[1.3,low,end]])
+    k.face('cosyB',[[1.3,top,q+.3],[1.3,top,end],[-1.3,top,end],[-1.3,top,q+.3]]);k.face('damp',[[1.3,low,end],[1.3,low,q+.3],[-1.3,low,q+.3],[-1.3,low,end]])
+    for(const u of [1.4,3.6,5.8])k.box('warm',[0,top-.06,q+u],[1.2,.08,.3],{skip:'y+'})
     k.box('lamp',[0,z+1.24,q-.1],[1.1,.07,.2])
     k.rail('yellow',[[-2.1,z+1.8,q+.5],[2.1,z+1.8,q+.5]],{every:1.4})
   }
@@ -119,14 +139,15 @@ export function stand(k){
   wedge(k,'iron',153.5,154.2,34,36.6,{skip:'os'})
   k.rail('galvan',[[-wide(153.6),31.05,153.6],[wide(153.6),31.05,153.6]],{every:2.2})
   k.rail('galvan',[[-wide(rl+1.4),floor,rl+1.4],[wide(rl+1.4),floor,rl+1.4]],{every:2.2})
-  for(const [y,h,r] of [[floor,3.9,156.4],[31.05,3.55,156.9]]){
+  for(const [y,h,r] of LOUNGES){
     const w=wide(r)-.4,count=9
-    k.face('dark',[[w+.4,y,r+.5],[-w-.4,y,r+.5],[-w-.4,y+h,r+.5],[w+.4,y+h,r+.5]])
     for(let i=0;i<count;i++){
-      const a=-w+i*2*w/count,b=a+2*w/count,lit=[2,3,6].includes((i+(y>30?4:0))%count)
-      k.face(lit?'warm':'glass',[[b-.06,y+.1,r],[a+.06,y+.1,r],[a+.06,y+h-.5,r],[b-.06,y+h-.5,r]])
+      const a=-w+i*2*w/count,b=a+2*w/count,n=[2,3,6].indexOf((i+(y>30?4:0))%count)
+      if(n<0){
+        k.face('dark',[[b,y,r+.4],[a,y,r+.4],[a,y+h,r+.4],[b,y+h,r+.4]])
+        k.face('glass',[[b-.06,y+.1,r],[a+.06,y+.1,r],[a+.06,y+h-.5,r],[b-.06,y+h-.5,r]])
+      }else lounge(k,a,b,y,h-.5,r,n+(y>30?3:0))
       k.box('iron',[a,y+h/2,r-.06],[.12,h,.2],{skip:'z+ y+ y-'})
-      if(lit)for(const u of [.3,.62])k.box('gap',[a+(b-a)*u,y+.95,r-.05],[.42,1.7,.06],{skip:'z+'})
     }
     k.box('iron',[0,y+h-.32,r-.08],[2*w+.4,.4,.24],{skip:'z+'})
   }
