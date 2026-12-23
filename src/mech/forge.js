@@ -21,7 +21,7 @@ const FASTENER=.55,FASTENERS=['seat','fastener']
 // kept, and `round` the number of sides by radius. Bevels are what catches the light, so the fight
 // version keeps them. The crowd version, for more than four mechs, has none.
 const LEVELS={
-  fight:{speck:.09,corner:.03,bevel:.007,bolt:.024,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?10:r<.4?14:r<.7?20:26},
+  fight:{speck:.09,corner:.03,bevel:.007,bolt:.033,ring:.2,round:r=>r<.05?6:r<.1?8:r<.2?10:r<.4?14:r<.7?20:26},
   crowd:{speck:.2,corner:.075,bevel:Infinity,bolt:.07,ring:Infinity,round:r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14}
 }
 // Edge facets up to this wide, in metres, are shaded as a rounded edge between two flat faces.
@@ -220,7 +220,7 @@ export class Forge{
     if(this.lite&&r*f.grow<this.level.bolt)return
     // The seat still reaches as deep as the full size would, so it meets plates that lie a little lower.
     const deep=r*.195;r*=FASTENER
-    if(!this.lite)f.disk('gap',[x,y,z+(r*.195-deep)/2],'z',r*1.34,r*.195+deep,r*.12,this.lite?8:12,'seat')
+    if(!this.lite)f.disk('gap',[x,y,z+(r*.195-deep)/2],'z',r*1.34,r*.195+deep,r*.12,12,'seat')
     f.disk(mat,[x,y,z+r*.22],'z',r,r*.47,r*.09,6,'fastener')
     if(r>.033)f.disk('dark',[x,y,z+r*.455],'z',r*.49,r*.13,r*.022,6,'socket')
   }

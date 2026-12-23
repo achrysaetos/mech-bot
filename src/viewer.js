@@ -1,20 +1,25 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mechs as roster } from 'mechs'
-import {carrying} from './arsenal/index.js'
+import {carrying, gunNamed} from './arsenal/index.js'
+import {gunMech} from './arsenal/view.js'
+import {stand} from './arsenal/stand.js'
 import { createArena } from 'arena'
 import { MechView } from './mech/view.js'
 import { createPilot } from './pilot.js'
 import { inspector } from './lab.js'
 import { studio } from './studio.js'
 import './render/scans/sheets.js'
+import {scansReady} from './render/scans.js'
 
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const params=new URLSearchParams(location.search)
 const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
 // ?gun=breach puts that gun in the hand of the mech.
-const mechs=params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):roster
+// ?prop=rack shows the gun rack, and ?prop=breach that gun on its own.
+const prop=params.get('prop')
+const mechs=prop?[prop==='rack'?stand:gunMech(gunNamed(prop,roster))]:params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):roster
 const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]
 const file=mech.name.trim().replace(/\W+/g,'-')
 // Framing for a mech without camera presets of its own: the box around its geometry for the whole mech,
@@ -44,6 +49,8 @@ async function boot(){
   const view=new MechView(mech,{detail:'full'}),shots=mech.shots||frames(view.stats)
   scene.add(view.root)
   const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
+  // Without a graphics card the page draws the plain picture. ?full draws everything, for pictures and tests.
+  if(software&&!params.has('full'))Object.assign(pipeline.quality,{scale:1,taa:false,ao:false,reflections:false,shafts:false,motionBlur:false,shadeTaps:4,shadowSize:1024,bloomLevels:4})
   pipeline.adopt(view);pipeline.stage(view)
   // The pilot or the arena, while one of them has the screen. Null in the inspector.
   let stage=null,pilot,arena,gallerySettings
@@ -205,7 +212,7 @@ async function boot(){
   document.body.classList.add('ready')
   select(location.hash==='#arena'&&createArena?'arena':(record||location.hash!=='#gallery')&&'pilot')
   if(record)document.body.classList.add('test','clean')
-  if(params.has('verify'))window.pilotState=()=>pilot?.state()
+  if(params.has('verify'))Object.assign(window,{pilotState:()=>pilot?.state(),pipeline,scansReady})
 }
 boot().catch(e=>{
   console.error(e.stack)

@@ -10,7 +10,7 @@ const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite'
 // A thick plate folded along a grid of points on its outer face. Rows run from the top edge down. Along a row the points
 // go from the front round to the back, or to +x on a plate that faces forward. Every fold and edge gets a thin facet that
 // catches the light. c is the chamfer, t the thickness, and well sinks a bed for a panel into the facet well.at.
-function bent(f,mat,rows,{t=.11,c=.045,b=.011,well}={}){
+export function bent(f,mat,rows,{t=.11,c=.045,b=.011,well}={}){
   const fold=.013,soft=!f.lite,sub=(a,b)=>shift(a,b,-1),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>a.map(n=>n/Math.hypot(...a))
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],turn=g=>g[0].map((_,j)=>g.map(r=>r[j]))
   const split=line=>line.flatMap((p,i)=>i&&i<line.length-1?[line[i-1],line[i+1]].map(q=>mix(p,q,Math.min(.25,fold/Math.hypot(...sub(p,q))))):[p])
@@ -73,12 +73,12 @@ function bent(f,mat,rows,{t=.11,c=.045,b=.011,well}={}){
 }
 
 // A pivot cover, much lighter than a hub.
-const boss=(f,r)=>{
+export const boss=(f,r)=>{
   f.disk(D,O,'z',r,r*.6,r*.1,24);f.disk('bronze',[0,0,r*.33],'z',r*.76,r*.12,r*.04,24)
   f.disk(M,[0,0,r*.4],'z',r*.6,r*.14,r*.05,20);f.disk('nickel',[0,0,r*.5],'z',r*.3,r*.12,r*.04,6)
 }
 // A slim ram for the gaps between plates.
-const jack=(f,p,q,r)=>{
+export const jack=(f,p,q,r)=>{
   for(const [m,a,b,k] of [['chrome',.45,.97,.7],['bronze',.02,.55,1],['nickel',.5,.58,1.2],[D,0,.12,1.25],[D,.88,1,1.2]])f.link(m,mix(p,q,a),mix(p,q,b),r*k,r*.12,12)
 }
 // Dressing of the shoulder drum: a stepped collar towards the chest, and a clamp round the middle with two bolted lugs.
@@ -164,6 +164,9 @@ export function plateL(f){
 export function plateR(f){
   f.disk(F,[-.1,0,0],'x',.5,.9,.03,36);collar(f.at(O,[0,0,.24]),-.46,.67);clamp(f,.12)
   f.hull(D,'z',[[-.95,.3,.4,.5,.26,.08],[-.5,.2,.26,.86,.46,.16],[.4,.2,.12,.86,.4,.16],[1.02,.32,.04,.4,.2,.07]],.02)
+  // Bracket of the pocket that takes the butt of the gun.
+  for(const z of [-.74,-.4])f.hull(G,'x',[[.7,z,.24,.1,.36,.03],[1.12,z,.22,.1,.32,.03],[1.24,z,.2,.09,.26,.03]],.014)
+  f.disk(D,[1.2,.2,-.57],'x',.1,.24,.012,20)
   // Recoil buffer.
   for(const x of [.1,.52])f.ram([x,.2,-.5],[x,.34,-1.5],.1)
   f.hull(G,'z',[[-1.74,.31,.4,.56,.2,.05],[-1.62,.31,.38,.72,.3,.07],[-1.44,.31,.36,.7,.3,.07]],.016)
@@ -204,54 +207,56 @@ export function plateR(f){
   f.face([.32,.04,1.02],'z').grille(O,.3,.13,3,M,.05)
 }
 
+// Elbow spur: a flat blade swept back past the joint, on two rams, with a dark strake let through it.
+export function spur(f){
+  const blade=(y,w,z0,z1)=>[y,0,0,0,0,[[-w,z0-.03],[-w*.55,z0],[w*.55,z0],[w,z0-.03],[w,z1+w*1.1],[w*.3,z1],[-w*.3,z1],[-w,z1+w*1.1]]]
+  f.hull(G,'y',[blade(-.94,.13,-.3,-.56),blade(-.7,.2,-.3,-.68),blade(-.34,.21,-.3,-.8)],.014,14)
+  f.hull(G,'y',[blade(-.2,.05,-.5,-.78),blade(.1,.055,-.5,-.985),blade(.55,.045,-.7,-1.045),blade(1.04,.03,-.96,-1.1)],.008,14)
+  f.hull(L,'y',[blade(-.3,.24,-.32,-.84),blade(.1,.22,-.36,-.94),blade(.55,.15,-.56,-1),blade(1,.05,-.9,-1.06)],.014,14)
+  f.hull(A,'y',[[-.12,0,-.56,.484,.1,.02],[.1,0,-.61,.462,.17,.02],[.55,0,-.76,.322,.1,.02]],.008,14)
+  for(const x of [-.11,.11])f.ram([x,-1.62,-.36],[x,-.8,-.56],.055)
+}
+
 // Elbow at the origin, wrist at -y. The hard ridge of the forearm faces +z.
 export function forearm(f,s,Ln){
-  const q=f.at(O,O,[1,Ln/1.93,1]),R=s<0
-  // The arm on the rifle side has a flat inside, so that it clears the receiver.
-  const wide=x=>R&&x<0?x*.62:x,row=pts=>pts.map(([x,y,z])=>[wide(x),y,z]),flat=p=>p.map(([x,z])=>[wide(x),z])
+  const q=f.at(O,O,[1,Ln/1.93,1])
   q.hull(F,'y',[[-1.82,0,0,.42,.44,.1],[-1.6,0,0,.5,.54,.12],[-.4,0,0,.58,.66,.15],[-.02,0,0,.5,.56,.13]],.02)
-  const core=new Shell('y',[[-1.6,flat(ridge(.36,-.36,.42,.12))],[-1.2,flat(ridge(.41,-.44,.46,.17))],[-.6,flat(ridge(.48,-.5,.52,.22))],[-.1,flat(ridge(.4,-.4,.4,.14))]])
+  const core=new Shell('y',[[-1.6,ridge(.36,-.36,.42,.12)],[-1.2,ridge(.41,-.44,.46,.17)],[-.6,ridge(.48,-.5,.52,.22)],[-.1,ridge(.4,-.4,.4,.14)]])
   core.piece(q,G,-1.6,-.1,{bevel:.02})
   // Side plates, set back from the front plate. A ram or a cable runs in the channel between them.
   const [inner,outer]=[-1,1].map(k=>{
-    const a=k<0?q.flip(-1):q,w=k<0&&R?.62:1,g=pts=>pts.map(([x,y,z])=>[x*w,y,z])
-    if(k<0===R)a.hose('rubber',g([[.44,-.2,.17],[.53,-.45,.17],[.55,-.75,.17],[.5,-1.15,.13],[.42,-1.42,.12]]),.035)
-    else jack(a,...g([[.5,-1.4,.12],[.545,-.36,.16]]),.042)
-    return bent(a,A,[g([[.52,-.18,.08],[.56,-.02,-.26],[.45,.04,-.44]]),g([[.6,-.66,.09],[.65,-.62,-.35],[.51,-.58,-.56]]),g([[.49,-1.4,.06],[.5,-1.5,-.26],[.4,-1.4,-.43]])],
+    const a=k<0?q.flip(-1):q
+    if(k>0)a.hose('rubber',[[.44,-.2,.17],[.53,-.45,.17],[.55,-.75,.17],[.5,-1.15,.13],[.42,-1.42,.12]],.035)
+    else jack(a,[.5,-1.4,.12],[.545,-.36,.16],.042)
+    return bent(a,A,[[[.52,-.18,.08],[.56,-.02,-.26],[.45,.04,-.44]],[[.6,-.66,.09],[.65,-.62,-.35],[.51,-.58,-.56]],[[.49,-1.4,.06],[.5,-1.5,-.26],[.4,-1.4,-.43]]],
       {t:.08,c:.03,well:k>0&&{at:[1,0],edge:.06,cut:.07,deep:.025}})
   })
   // Wrist plate, tucked under the point of the front plate.
   const wrist=bent(q,A,[
-    row([[-.45,-1.1,.12],[-.27,-1.16,.38],[0,-1.2,.51],[.27,-1.16,.38],[.45,-1.1,.12]]),
-    row([[-.42,-1.46,.08],[-.25,-1.56,.37],[0,-1.61,.49],[.25,-1.56,.37],[.42,-1.46,.08]])],{t:.07,c:.03})
+    [[-.45,-1.1,.12],[-.27,-1.16,.38],[0,-1.2,.51],[.27,-1.16,.38],[.45,-1.1,.12]],
+    [[-.42,-1.46,.08],[-.25,-1.56,.37],[0,-1.61,.49],[.25,-1.56,.37],[.42,-1.46,.08]]],{t:.07,c:.03})
   // Front plate, folded over the ridge and ending in a point.
   const front=bent(q,L,[
-    row([[-.5,-.24,.2],[-.31,-.14,.5],[0,-.1,.6],[.31,-.14,.5],[.5,-.24,.2]]),
-    row([[-.6,-.66,.23],[-.37,-.58,.63],[0,-.54,.79],[.37,-.58,.63],[.6,-.66,.23]]),
-    row([[-.5,-1.02,.2],[-.32,-1.12,.54],[0,-1.2,.69],[.32,-1.12,.54],[.5,-1.02,.2]]),
-    row([[-.43,-1.12,.2],[-.23,-1.32,.48],[0,-1.42,.6],[.23,-1.32,.48],[.43,-1.12,.2]])],{t:.09,c:.04,well:{at:[1,2],edge:.05,cut:.07,deep:.03}})
-  // Elbow spur: a flat blade swept back past the joint, on two rams, with a dark strake let through it.
-  const blade=(y,w,z0,z1)=>[y,wide(0),0,0,0,[[-w,z0-.03],[-w*.55,z0],[w*.55,z0],[w,z0-.03],[w,z1+w*1.1],[w*.3,z1],[-w*.3,z1],[-w,z1+w*1.1]]]
-  q.hull(G,'y',[blade(-.94,.13,-.3,-.56),blade(-.7,.2,-.3,-.68),blade(-.34,.21,-.3,-.8)],.014,14)
-  q.hull(G,'y',[blade(-.2,.05,-.5,-.78),blade(.1,.055,-.5,-.985),blade(.55,.045,-.7,-1.045),blade(1.04,.03,-.96,-1.1)],.008,14)
-  q.hull(L,'y',[blade(-.3,.24,-.32,-.84),blade(.1,.22,-.36,-.94),blade(.55,.15,-.56,-1),blade(1,.05,-.9,-1.06)],.014,14)
-  q.hull(A,'y',[[-.12,0,-.56,.484,.1,.02],[.1,0,-.61,.462,.17,.02],[.55,0,-.76,.322,.1,.02]],.008,14)
-  for(const x of [-.11,.11])q.ram([x,-1.62,-.36],[x,-.8,-.56],.055)
+    [[-.5,-.24,.2],[-.31,-.14,.5],[0,-.1,.6],[.31,-.14,.5],[.5,-.24,.2]],
+    [[-.6,-.66,.23],[-.37,-.58,.63],[0,-.54,.79],[.37,-.58,.63],[.6,-.66,.23]],
+    [[-.5,-1.02,.2],[-.32,-1.12,.54],[0,-1.2,.69],[.32,-1.12,.54],[.5,-1.02,.2]],
+    [[-.43,-1.12,.2],[-.23,-1.32,.48],[0,-1.42,.6],[.23,-1.32,.48],[.43,-1.12,.2]]],{t:.09,c:.04,well:{at:[1,2],edge:.05,cut:.07,deep:.03}})
+  spur(q)
   // Wrist collar.
-  const cuff=new Shell('y',[[-1.86,flat(oct(.3,.32,-.28,.1))],[-1.6,flat(oct(.36,.4,-.34,.12))]])
-  cuff.piece(q,W,-1.74,-1.65,{bevel:.014});q.hull(G,'y',[[-1.84,wide(0),0,.3,.44,.08],[-1.72,wide(0),0,.34,.5,.09]],.014)
+  const cuff=new Shell('y',[[-1.86,oct(.3,.32,-.28,.1)],[-1.6,oct(.36,.4,-.34,.12)]])
+  cuff.piece(q,W,-1.74,-1.65,{bevel:.014});q.hull(G,'y',[[-1.84,0,0,.3,.44,.08],[-1.72,0,0,.34,.5,.09]],.014)
   if(f.lite){front.on(1,2).plate(A,'z',shape(.2,.42,.06),-.03,.012);return}
   if(front.bed){const {f:p,poly}=front.bed;p.plate(A,'z',insetPoly(poly,.012),-.02,.012,.006);p.grille([0,.04,.012],.12,.22,4,M,.03)}
-  front.on(1,1,0,.3).bolt(0,0,0,.02);front.on(1,1,0,-.38).bolt(0,0,0,.02);if(!R)front.on(1,1,.1,.02,.004).warning(O,.8)
+  front.on(1,1,0,.3).bolt(0,0,0,.02);front.on(1,1,0,-.38).bolt(0,0,0,.02);front.on(1,1,.1,.02,.004).warning(O,.8)
   for(const j of [1,2])wrist.on(0,j,0,-.24).bolt(0,0,0,.02)
   if(outer.bed){const {f:p,poly}=outer.bed;p.plate(G,'z',insetPoly(poly,.012),-.02,.01,.006);p.slash(-.035,.14,.01,.026,.1,'ivory',3);p.grille([0,-.1,.01],.17,.22,3,M,.035)}
   for(const u of [-.3,.3])outer.on(0,0,u,.2).bolt(0,0,0,.02)
-  if(!R)inner.on(0,0).bolt(0,0,0,.02)
+  inner.on(0,0).bolt(0,0,0,.02)
   q.hose('rubber',[[.3,-1.3,-.36],[.33,-1.56,-.38],[.24,-1.74,-.3],[.12,-1.86,-.2]],.036).hose('bronze',[[-.2,-1.3,-.4],[-.24,-1.56,-.4],[-.18,-1.74,-.3],[-.06,-1.86,-.2]],.03)
 }
 
 // One finger: pts are its joints seen along the hinge, which is z. It curls away from the armoured side, +x or -x.
-function finger(g,pts,z,w,k=1,th=.13){
+export function finger(g,pts,z,w,k=1,th=.13){
   for(let i=0;i<pts.length-1;i++){
     const [p,q]=[pts[i],pts[i+1]],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy),end=i===pts.length-2
     const a=g.at([p[0],p[1],z],[0,0,Math.atan2(dx,-dy)]).flip(k),r=1-.06*i
@@ -263,7 +268,7 @@ function finger(g,pts,z,w,k=1,th=.13){
 }
 // Palm and wrist. The back of the hand is +x, the fingers point down and the index side is +z. n is the length to the
 // knuckles. The hinge sits in a fork that comes down the line of the forearm, from the elbow at e.
-function palm(h,n,e){
+export function palm(h,n,e){
   h.disk(F,O,'x',.17,.32,.02);h.disk('bronze',O,'x',.13,.37,.012)
   const fork=h.at(O,[Math.atan2(e[2],e[1]),0,0])
   for(const k of [-1,1]){
@@ -280,25 +285,11 @@ function palm(h,n,e){
   h.hull(A,'z',[[-.31,.05,-n,.17,.13,.04],[-.12,.085,-n-.01,.2,.17,.05],[.12,.085,-n-.01,.2,.17,.05],[.31,.05,-n,.17,.13,.04]],.012,14)
   if(!h.lite){back.on(0,1,0,-.1).slash(-.03,0,0,.02,.07,'ivory',3);for(const u of [-.3,.3])back.on(1,1,u,-.1).bolt(0,0,0,.016)}
 }
-export function hand(f,s){
-  if(s>0){
-    // Left: relaxed, half closed.
-    palm(f,.66,f.joint('elbow.L'))
-    ;[[.225,.0,.0],[.075,.03,-.02],[-.075,.05,-.02],[-.225,.09,.03]].forEach(([z,c,up])=>finger(f,[[.02,-.68+up*.6],[-.01-c*.4,-.97+up],[-.17-c,-1.16+up],[-.34-c,-1.13+up*1.4]],z,.135))
-    finger(f.at([-.06,-.26,.3],[.25,-.9,-.1]),[[0,0],[.05,-.28],[0,-.5],[-.06,-.68]],0,.16,1,.15)
-    return
-  }
-  // Right: closed round the pistol grip. Drawn in the rifle's frame, with x to the outside, so it follows the rifle.
-  const r=f.part('rifle').with({unit:f.unit}).flip(-1),wrist=r.joint('wrist.R'),knuckle=[.33,-.33,.06]
-  const y=V(shift(wrist,knuckle,-1)).normalize(),z=new Vector3(0,1,0).addScaledVector(y,-y.y).normalize(),x=new Vector3().crossVectors(y,z)
-  const h=r.at(wrist,new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x,y,z)))
-  palm(h,Math.hypot(...shift(wrist,knuckle,-1)),h.joint('elbow.R'))
-  // The ball of the hand fills the space up to the side of the grip.
-  r.hull(D,'y',[[-.56,.27,-.08,.36,.24,.07],[-.3,.29,-.1,.4,.3,.08],[-.13,.27,-.1,.36,.24,.07]],.014)
-  const g=r.at(O,[-Math.PI/2,0,0])
-  for(const y of [-.27,-.4,-.53])finger(g,[[.33,-.06],[.2,-.32],[-.16,-.32],[-.21,-.05]],y,.125)
-  finger(g,[[.33,-.08],[.24,-.36],[.2,-.6],[.17,-.8]],-.12,.13)
-  finger(g,[[.5,.3],[.12,.29],[-.17,.26],[-.215,.02]],-.115,.15,-1,.15)
+// The left hand: relaxed, half closed.
+export function hand(f){
+  palm(f,.66,f.joint('elbow.L'))
+  ;[[.225,.0,.0],[.075,.03,-.02],[-.075,.05,-.02],[-.225,.09,.03]].forEach(([z,c,up])=>finger(f,[[.02,-.68+up*.6],[-.01-c*.4,-.97+up],[-.17-c,-1.16+up],[-.34-c,-1.13+up*1.4]],z,.135))
+  finger(f.at([-.06,-.26,.3],[.25,-.9,-.1]),[[0,0],[.05,-.28],[0,-.5],[-.06,-.68]],0,.16,1,.15)
 }
 
 // Twin guns on the outside of the left forearm. The elbow is the origin and the muzzles point along -y.
