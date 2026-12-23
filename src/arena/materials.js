@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {lit} from '../render/lit.js'
 import {scans, scansGLSL} from '../render/scans.js'
+import {scars, scarGLSL} from './cover/scars.js'
 
 const TAU=2*Math.PI,SPAN=176                   // metres that the map of old damage covers
 const HAZE=new T.Color(0x101923),NEAR=80,FAR=400,tone=HAZE.toArray().map(n=>n.toFixed(5)).join()
@@ -270,6 +271,21 @@ const floorGround=`
   ground*=1.-gap*.9;roughs=mix(roughs,1.,gap);
   vec2 slope=(.5-near.ba)*2.*(plate>.5?(dice.y<.42?1.:.2):.55)*spin*(1.-.7*oil);
   slope+=(dice.yz-.5)*.012;
+  // What this fight has done to it: craters down to the fresh concrete, dents in steel, scrapes, dust and soot.
+  vec4 hit=scar(p);
+  if(max(max(hit.r,hit.g),max(hit.b,hit.a))>.004){
+    vec4 raw=textureGrad(scanMap,vec3(p/2.1,RUBBLE),dx/2.1,dy/2.1);
+    float pit=smoothstep(.1,.32,hit.r+(raw.r-.5)*.3*step(.03,hit.r))*(1.-plate);
+    ground=mix(ground,vec3(.2,.197,.19)*raw.r*2.*(1.-.5*smoothstep(.45,1.,hit.r)),pit);
+    ground=mix(ground,vec3(.17,.165,.16)*near.r*2.,plate*smoothstep(.2,.5,hit.r)*.7);
+    ground+=vec3(.09,.088,.085)*hit.a*(.4+near.r);
+    float lies=clamp(hit.b*(.35+1.1*fine.b)*(1.-.75*wetness),0.,.85);
+    ground=mix(ground,vec3(.215,.205,.19)*(.7+.6*raw.r),lies);
+    float burnt1=clamp(hit.g*(.75+.6*fine.b),0.,.95);
+    ground=mix(ground,ground*.1+.003,burnt1);
+    roughs=mix(roughs,.94,max(max(pit,lies),burnt1));metals*=1.-max(max(pit,lies),burnt1);
+    slope=mix(slope,(.5-raw.ba)*2.6,pit)+scarBump(p).xz*1.5;
+  }
   // Water gathers in the low places first: worn hollows, and along the joints.
   float hollow=.55*stain.b+.3*(1.-hue.a)+.15*fine.b-.12*lip+WATER,pool1=0.;
   if(wetness>0.){
@@ -297,9 +313,9 @@ const floorGlow=`
 export function floorMaterial(u,{marks=oldMarks,call='marks(p/unit,past1.a*2.55,fine.b)',plate='step(r,23.*unit)',water='0.'}={}){
   const m=new T.MeshStandardMaterial({roughness:1,metalness:1})
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,u,scans)
+    Object.assign(s.uniforms,u,scans,scars)
     s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xz;')
-    s.fragmentShader=shared+'uniform sampler2D past;uniform float span,unit;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+marks+mirror+rain+
+    s.fragmentShader=shared+'uniform sampler2D past;uniform float span,unit;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
       s.fragmentShader.replace('#include <color_fragment>',floorGround.replace('MARKS',call).replace('PLATE',plate).replace('WATER',water))
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.04,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')

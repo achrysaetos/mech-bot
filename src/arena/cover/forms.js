@@ -3,7 +3,7 @@
 // edge of the box, because that is where shots stop. fit() hangs every fitting on one block, and it goes with it.
 const {abs,min,max,PI}=Math
 const PAINTED=2,STEEL=3,LAMP=5,GLASS=6
-export const OCHRE=1,SLATE=2,PALE=3,OXIDE=4
+export const OCHRE=1,SLATE=2,PALE=3,OXIDE=4,TANK=5
 const ramp=(...at)=>t=>{let i=1;while(i<at.length-1&&t>at[i][0])i++;const [a,x]=at[i-1],[b,y]=at[i];return x+(y-x)*max(0,min(1,(t-a)/(b-a)))}
 const each=(n,f)=>{for(let i=0;i<n;i++)f(i)}
 

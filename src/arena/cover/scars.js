@@ -40,10 +40,11 @@ void main(){
     c.b=.7*smoothstep(1.,.45,r)*fbm(q*1.7)*(1.-soot);
   }else if(sort<1.5){
     // An explosion: a shallow bowl, soot thrown out in rays, splinter marks.
-    float ray=.55*fbm(vec2(a*3.2+seed*7.,r*1.2+seed*13.))+.45*n2(vec2(a*11.,seed*23.));
-    c.r=k*smoothstep(.36+.12*(fbm(q)-.5),.08,r)+k*.6*step(.8,n2(vec2(a*21.+seed*3.,r*9.-seed*40.)))*smoothstep(.95,.35,r);
-    c.g=soot*smoothstep(.55+.75*ray,.05,r)*(.75+.5*fbm(q*1.4));
-    c.b=.55*smoothstep(.95,.5,r)*smoothstep(.3,.55,r)*fbm(q*2.);
+    float ray=.7*fbm(vec2(a*2.4+seed*7.,r*1.2+seed*13.))+.3*n2(vec2(a*8.,seed*23.));
+    float bowl=.3+.16*(fbm(vec2(a*1.4+seed*9.,seed*21.))-.5);
+    c.r=k*(.55*smoothstep(bowl,bowl*.2,r)+.45*smoothstep(bowl*1.1,bowl*.9,r)*n2(q*2.6))+k*.5*smoothstep(.76,.84,n2(q*3.4))*smoothstep(.8,.3,r);
+    c.g=soot*.85*smoothstep(.4+.7*ray,.1,r)*(.6+.55*fbm(q*1.4))*(1.-.55*smoothstep(bowl,bowl*.4,r));
+    c.b=.6*smoothstep(1.,.45,r)*smoothstep(.2,.5,r)*fbm(q*2.);
   }else if(sort<2.5){
     // Something heavy slid here. Long lines along x.
     float line=n2(vec2(st.x*.8+seed*9.,st.y*14.+seed*50.))*.6+n2(vec2(st.x*2.,st.y*37.))*.4,ends=smoothstep(1.,.6,abs(st.x))*smoothstep(1.,.75,abs(st.y));

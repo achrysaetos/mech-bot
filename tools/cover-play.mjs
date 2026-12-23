@@ -5,14 +5,22 @@ import {launch, pageURL} from './browser.mjs'
 // Films cover that breaks, in the real arena of the last `npm run page`. Pictures land in checks/play/.
 //   node tools/cover-play.mjs tower wall     these plays. `list` prints them all
 //   --frames=12     pictures in the strip      --size=960x540    --video    an mp4 as well, 30 pictures a second
+//   --from=2 --to=4  only this part of it
 //   --at=1.2,2.5    big single pictures at these seconds instead, --size=1600x900
 // shots: [seconds, weapon, from, to]. The gunner is fighter 0 or 1, by whose weapon it is.
-const every=(from,to,gap,f)=>Array.from({length:Math.round((to-from)/gap)},(_,i)=>f(from+i*gap,i))
+const every=(from,to,gap,f)=>Array.from({length:Math.ceil((to-from)/gap)},(_,i)=>f(from+i*gap,i))
 const PLAYS={
   // The big wall in the south: a rifle opens a hole, howitzers take the foot away and the top comes down.
   wall:{seconds:6,eye:[-17,7,-44],look:[1,4,-66],fov:46,shots:[...every(.3,2.2,.24,(t,i)=>[t,'rail',[-8,9,-20],[-4+(i%3)*1.6,3+(i%2)*1.6,-63.5]]),...every(2.4,4.4,.33,(t,i)=>[t,'howitzer',[6,9,-20],[3+(i%3)*2.4,1.2,-63.5]])]},
   tower:{seconds:7,eye:[-14,6,46],look:[10,7,68],fov:52,shots:every(.3,2.6,.3,(t,i)=>[t,'howitzer',[2,9,40],[11+(i%3)*2,1.4+(i%2)*1.2,66.5]])}
 }
+Object.assign(PLAYS,{
+  // Marks on what never breaks, and on the floor.
+  marks:{seconds:4,eye:[34,9,40],look:[50,6,56],fov:55,shots:[...every(.1,2,.2,(t,i)=>[t,i%3?'rail':'howitzer',[20,8,20],[46+(i%4)*2.5,3+(i*5)%9,50.6]]),...every(.2,2.2,.2,(t,i)=>[t,i%2?'howitzer':'rail',[30,20,30],[30+(i*7)%12,0,48+(i*5)%9]])]},
+  edge:{seconds:4,eye:[96,7,30],look:[118,7,34],fov:55,shots:every(.1,3,.2,(t,i)=>[t,i%3===1?'howitzer':'rail',[60,8,20],[122,2+(i*7)%12,24+(i*5)%22]])},
+  silo:{seconds:1,eye:[30,4,34],look:[50,13,56],fov:60,shots:[]},
+  above:{...PLAYS.wall,eye:[-6,26,-44],look:[2,0,-62]}
+})
 const args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v='1']=a.slice(2).split('=');return [k,v]}))
 const names=args.filter(a=>!a.startsWith('--')),big=flags.at?.split(',').map(Number)
 if(names[0]==='list'){console.log(Object.keys(PLAYS).join(' '));process.exit()}
@@ -49,12 +57,13 @@ async function film(name){
     for(const at of big){
       const steps=Math.round((at-t)*fps);t=at
       await page.evaluate(n=>{for(let i=0;i<n;i++)arena.advance(1/30)},steps)
-      save(`${dir}-${at}.jpg`,await page.evaluate(()=>snap(24)));console.log(`${dir}-${at}.jpg`)
+      save(`${dir}-${at}.jpg`,await page.evaluate(()=>snap(14)));console.log(`${dir}-${at}.jpg`)
     }
   }else{
-    const count=flags.video?play.seconds*fps:+(flags.frames||12),gap=play.seconds*fps/count
+    const from=+(flags.from||0),length=+(flags.to||play.seconds)-from,count=flags.video?Math.round(length*fps):+(flags.frames||12),gap=length*fps/count
+    await page.evaluate(n=>{for(let i=0;i<n;i++)arena.advance(1/30)},Math.round(from*fps))
     rmSync(dir,{recursive:true,force:true});mkdirSync(dir,{recursive:true})
-    for(let i=0;i<count;i++)save(`${dir}/${String(i).padStart(4,'0')}.jpg`,await page.evaluate(([n,k])=>{for(let i=0;i<n;i++)arena.advance(1/30);return snap(k)},[Math.round(gap),flags.video?1:8]))
+    for(let i=0;i<count;i++)save(`${dir}/${String(i).padStart(4,'0')}.jpg`,await page.evaluate(([n,k])=>{for(let i=0;i<n;i++)arena.advance(1/30);return snap(k)},[Math.round(gap),flags.video?1:4]))
     run('-i',`${dir}/%04d.jpg`,'-vf',`select='not(mod(n\\,${Math.max(1,Math.floor(count/12))}))',scale=640:-1,tile=3x4`,'-frames:v','1','-q:v','3',dir+'.jpg');console.log(dir+'.jpg')
     if(flags.video){run('-framerate',''+fps,'-i',`${dir}/%04d.jpg`,'-c:v','libx264','-pix_fmt','yuv420p','-crf','19','-preset','fast','-movflags','+faststart',dir+'.mp4');console.log(dir+'.mp4')}
   }

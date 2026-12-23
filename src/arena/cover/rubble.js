@@ -5,7 +5,7 @@ import {scans, scansGLSL} from '../../render/scans.js'
 import {lit} from '../../render/lit.js'
 import {dice, noise} from './shape.js'
 
-const {min,max,floor,sqrt,hypot,random}=Math
+const {min,max,floor,round,sqrt,hypot,random}=Math
 const G=20,HIGH=1.05,WIDE=256                     // fall as fast as in the rules, height of the heaps, metres of floor
 export const CHUNK=0,FLAKE=1,WIRE=2,SHEET=3
 const ROOM=[420,240,90,80]
@@ -107,6 +107,10 @@ export class Rubble{
   clear(){for(const s of this.sorts){s.count=s.next=0;s.mesh.count=0}this.heap.fill(0);this.live=0}
   // How high the rubble lies at a point.
   high(x,z){const i=floor(x+WIDE/2),j=floor(z+WIDE/2);return i<0||j<0||i>=WIDE||j>=WIDE?0:this.heap[i+WIDE*j]}
+  pile(x,z,r,half){
+    const n=max(1,round(r)),share=min(1,.8*r*r/(n*n)),x0=floor(x+WIDE/2-(n-1)/2),z0=floor(z+WIDE/2-(n-1)/2)
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){const o=x0+i+WIDE*(z0+j);if(o>=0&&o<this.heap.length)this.heap[o]=min(HIGH-.45,this.heap[o]+half*1.1*share)}
+  }
   // Throw one piece. When a pool is full the oldest one goes.
   add(sort,x,y,z,vx,vy,vz,r,spin=6,base=0){
     const s=this.sorts[sort],i=s.count<s.most?s.count++:s.next++%s.most,q=new T.Quaternion(random()-.5,random()-.5,random()-.5,random()-.5).normalize()
@@ -141,9 +145,8 @@ export class Rubble{
           const k=.75/max(.15,r[i]*.5);w[a]=w[a]*.35+v[a+2]*k*.65;w[a+2]=w[a+2]*.35-v[a]*k*.65;w[a+1]*=.6
           if(hypot(v[a],v[a+2])<.55&&v[a+1]===0){
             awake[i]=0
-            const x=floor(at[a]+WIDE/2),z=floor(at[a+2]+WIDE/2),o=x+WIDE*z
             // Lumps raise the ground for those that come later, up to the height that a mech wades through.
-            if(sort<2&&o>=0&&o<this.heap.length&&s.floor[i]<.1)this.heap[o]=min(HIGH-.3,this.heap[o]+r[i]**3*(sort?.22:.42))
+            if(sort<2&&s.floor[i]<.1)this.pile(at[a],at[a+2],r[i],half)
             // Flat ones lie flat.
             if(sort===1||sort===3)level(q,b,.82)
           }

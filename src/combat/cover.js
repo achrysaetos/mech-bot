@@ -247,12 +247,20 @@ export const cover=battle=>{
     const height=top-low,out=[0,0,0];out[axis]=sign
     const way=piece.turn(out),edge=out.map(n=>n*size[axis]/2),from=piece.world(edge),to=from.map((n,i)=>n+way[i]*height)
     const fall={id:piece.id,piece,body,row,axis,sign,low,height,way,edge,angle:.05,spin:0,width:size[2-axis],from:[from[0],from[2]],to:[to[0],to[2]],left:0,by:piece.by}
+    // Its weight crushes what is left of the row under it. It drops by that much, slams down on the rest and goes over.
+    const crushed=[...piece.hp.keys()].filter(n=>piece.hp[n]>0&&piece.cell(n)[1]===row)
+    for(const n of crushed)piece.hp[n]=0
+    Object.assign(fall,{seat:row*block[1]+.35,sink:0,thud:sqrt(2*(block[1]-.35)/FALL)})
     const trial={...fall}
     while(trial.angle<PI/2){swing(trial,1/120);fall.left+=1/120}
     battle.falling.push(fall)
-    tell('topple',piece,cells,{to:tidy(fall.to),height:tidy([height])[0],left:tidy([fall.left])[0]})
+    tell('topple',piece,cells,{to:tidy(fall.to),height:tidy([height])[0],left:tidy([fall.left])[0],thud:tidy([fall.thud])[0]})
+    if(crushed.length)tell('crumble',piece,crushed,{dir:[0,-1,0],cause:'crash'})
   }
-  const swing=(fall,dt)=>{fall.spin+=1.5*FALL/fall.height*sin(fall.angle)*dt;fall.angle+=fall.spin*dt}
+  const swing=(fall,dt)=>{
+    fall.spin+=1.5*FALL/fall.height*sin(fall.angle)*dt;fall.angle+=fall.spin*dt
+    if(fall.low>fall.seat){fall.sink+=FALL*dt;fall.low=max(fall.seat,fall.low-fall.sink*dt)}
+  }
   // The falling body as a tilted box, for shots.
   function tilted({body,axis,sign,low,height,edge,angle,width}){
     const half=[0,0,0],mid=[0,0,0],lean=min(angle,PI/2),s=sin(lean),c=cos(lean),deep=body.size[axis]/2

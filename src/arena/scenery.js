@@ -59,9 +59,9 @@ export function scenery(real,{software=false}={}){
   const disc=new T.CircleGeometry(95,128);disc.rotateX(-Math.PI/2)
   const floor=new T.Mesh(disc,floorMaterial({...u,ring:{get value(){return u.ring.value*S}}}));floor.receiveShadow=true;floor.renderOrder=1;root.add(floor)     // after everything that stands on it, so little of it is drawn twice
 
-  // Cover that breaks is drawn in cover/. Kinds without a drawing of their own yet borrow another one, stretched.
-  const LIKE={silo:['pylon',[1.35,25/15,2.1]],dome:['dome',[9/7,8.4/7,9/7]]}
-  for(const kind of new Set(real.solids.map(s=>s.kind)))if(!KINDS[kind])put(cast(LIKE[kind]?.[0]??kind),steel,real.solids.filter(s=>s.kind===kind).map(s=>[[s.at[0],0,s.at[1]],s.yaw||0,LIKE[kind]?.[1]]),{shadow:true,into:top})
+  // Cover that breaks and the silos are drawn in cover/. The dome borrows the old one, stretched.
+  const LIKE={dome:['dome',[9/7,8.4/7,9/7]]}
+  for(const kind of new Set(real.solids.map(s=>s.kind)))if(!KINDS[kind]&&kind!=='silo')put(cast(LIKE[kind]?.[0]??kind),steel,real.solids.filter(s=>s.kind===kind).map(s=>[[s.at[0],0,s.at[1]],s.yaw||0,LIKE[kind]?.[1]]),{shadow:true,into:top})
   const slots=Array.from({length:36},(_,i)=>i),O=[0,0,0],turned=list=>list.map(i=>[O,i*SLOT])
   const seats=slots.filter(i=>!nearGate(i)),towers=slots.filter(i=>i%6===3)
   put(cast('wall'),steel,turned(seats));put(cast('stand'),steel,turned(seats));put(cast('hall'),steel,turned(slots))

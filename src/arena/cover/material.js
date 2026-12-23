@@ -109,13 +109,14 @@ const PAINT=`
     }
   }else if(type<3.5){
     vec4 metalScan=scanBox(STEEL,vHome/1.6+tone*5.,N,bump),rust=vec4(scanColor(RUST,q/2.+tone).rgb*scan(RUST,q/2.+tone).r*2.,1.);
-    float edge=smoothstep(.985,.94,max(W.x,max(W.y,W.z))),lost=0.;
-    vec3 bare=scanColor(STEEL,q/1.6).rgb*metalScan.r*2.*vec3(.62,.65,.7);
+    float edge=tint==5.?0.:smoothstep(.985,.94,max(W.x,max(W.y,W.z))),lost=0.;
+    vec3 bare=scanColor(STEEL,q/1.6).rgb*metalScan.r*2.*vec3(.4,.41,.43);
     rough=.4+(metalScan.g-.5)*.34;metal=1.;hue=bare;bend=bump*.18;
     if(type<2.5){
       vec4 lay=scanBox(PAINT,vHome/1.4+tone*3.,N,bump);
-      vec3 coat=tint==1.?vec3(.56,.245,.028):tint==2.?vec3(.05,.062,.075):tint==3.?vec3(.25,.275,.285):vec3(.26,.055,.03);
-      lost=scanChips(wear.r+edge*.16,.035+.5*edge+.45*smoothstep(.15,.9,hurt)+.7*smoothstep(.1,.5,hit.r)+.1*foot);
+      vec3 coat=tint==1.?vec3(.56,.245,.028):tint==2.?vec3(.05,.062,.075):tint==3.?vec3(.25,.275,.285):tint==4.?vec3(.26,.055,.03):vec3(.33,.34,.325);
+      if(tint==5.&&W.z>.35){vec2 g=(vec2(vHome.x*sign(N.z),vHome.y)-vec2(0.,14.6))/vec2(4.6,6.2);coat=mix(coat,vec3(.03,.034,.04),max(digit(g+vec2(.5,0.),0.),digit(g-vec2(.5,0.),1.+step(0.,vWorld.x))));}
+      lost=scanChips(wear.r+edge*.16,.02+.5*edge+.4*smoothstep(.2,.9,hurt)+.7*smoothstep(.1,.5,hit.r)+.1*foot);
       float run=smoothstep(.5,.85,scan(WEAR,vec2(q.x/1.9+tone,q.y/9.)).a)*(1.-W.y);
       coat*=(.82+.36*tone)*(.55+.9*lay.r)*(1.-.34*run)*(.86+.28*large.b)*(1.-.4*foot);
       coat=mix(coat,coat*vec3(1.1,.72,.5),.5*run*wear.b);
@@ -128,8 +129,8 @@ const PAINT=`
     bend+=(U*dent.x+V*dent.y)*2.6;
   }else if(type<4.5){
     // Reinforcement: ribbed, rusty, scraped bright where it tore.
-    float rib=.5+.5*sin((vHome.x+vHome.y*1.3+vHome.z)*70.);
-    hue=mix(vec3(.115,.056,.032),vec3(.2,.105,.055),wear.b)*(.7+.5*rib);rough=.78;metal=.35;
+    float rib=.5+.5*sin((vHome.x+vHome.y*1.3+vHome.z)*150.);
+    hue=mix(vec3(.1,.05,.03),vec3(.19,.098,.052),wear.b)*(.9+.2*rib);rough=.78;metal=.35;
   }else{
     float on=power*step(hurt,.42+.3*tone)*(1.-step(.02,hurt)*.6*step(.55,fract(sin(floor(beat*14.+tone*40.)*12.98)*4375.5)));
     float lens=.65+.35*scan(STEEL,q).r;

@@ -6,6 +6,8 @@ import {KINDS} from '../../combat/cover.js'
 import {Lattice, build, dice, hash, noise, sheet, unwrap} from './shape.js'
 import {SLOTS, coverMaterial, toGeometry, writeBlocks} from './material.js'
 import {CHUNK, FLAKE, SHEET, WIRE, Rubble} from './rubble.js'
+import {BURN, DENT, STAR, Dents} from './dents.js'
+import {silo} from './silo.js'
 import {BLAST, CRUSH, DUST, POCK, SCRAPE, coverMark, coverSheet, floorMark, floorSheet, flushScars, tiles} from './scars.js'
 
 const {abs,cos,sin,exp,floor,hypot,max,min,round,sqrt,sign,PI,random}=Math,G=20
@@ -20,12 +22,17 @@ const spin=(axis,a)=>turnBy.makeRotationAxis(axis,a)
 
 export const breakable=({root,fx,ground,pipeline,r,software})=>{
   const group=new T.Group();group.name='cover';root.add(group)
-  const material=coverMaterial({get value(){return coverSheet.target.texture}}),rubble=new Rubble(group)
+  const material=coverMaterial({get value(){return coverSheet.target.texture}}),rubble=new Rubble(group),dents=new Dents(group)
   const pieces=ground.pieces.filter(p=>KINDS[p.kind]),tile=tiles(pieces.map(p=>({id:p.id,span:sheet(p.size)})))
   // Towers and walls carry a number. It follows their place in the plan.
   const number=new Map(pieces.map((p,i)=>[p.id,p.kind==='pylon'?1+pieces.filter((o,k)=>o.kind==='pylon'&&k<i).length%9:11+i])),lattices=new Map()
   const bodies=new Set(),slots=[],queue=new Set(),pending=[]
   let match=null,battle=null,cast=[],age=0,stale=0,terrain=-1,clock=0
+  // The silos stand for the whole match. They use the last slot, whose blocks are always whole.
+  ground.pieces.filter(p=>p.kind==='silo').forEach(({at:[x,z],...size},i)=>{
+    const mesh=new T.Mesh(toGeometry(silo(size,i+1),{size:[2*size.r,size.height,2*size.r],grid:[1,1,1]},SLOTS-1,null),material)
+    mesh.position.set(x,0,z);mesh.rotation.y=x>0?-PI/2-.4:PI/2+.4;mesh.castShadow=mesh.receiveShadow=true;mesh.userData.still=true;group.add(mesh)
+  })
   // Which piece covers a square metre, for rubble that lands on it.
   const plan=new Uint8Array(256*256),standing=[null]
 
@@ -96,7 +103,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       if(far>1e-6)matrix.multiply(spin(v.set(z,0,-x).divideScalar(far),far))
       if(fall){
         const {axis,sign:way,edge,low}=fall
-        matrix.multiply(shift.makeTranslation(edge[0],low*cos(angle),edge[2])).multiply(spin(axis?X:Z,axis?way*angle:-way*angle)).multiply(shift.makeTranslation(-edge[0],-low,-edge[2]))
+        matrix.multiply(shift.makeTranslation(edge[0],(fall.now??low)*cos(angle),edge[2])).multiply(spin(axis?X:Z,axis?way*angle:-way*angle)).multiply(shift.makeTranslation(-edge[0],-low,-edge[2]))
       }
       if(tilt)matrix.multiply(shift.makeTranslation(...tilt.at)).multiply(spin(tilt.axis,tilt.angle)).multiply(shift.makeTranslation(-tilt.at[0],-tilt.at[1],-tilt.at[2]))
       this.mesh.matrixWorldNeedsUpdate=true
@@ -222,6 +229,11 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       const [a,b,c]=e.normal
       for(let i=floor(1+power*1.6+random());i>0;i--)rubble.add(random()<.6?FLAKE:CHUNK,e.at[0]+a*.3,max(.2,e.at[1]),e.at[2]+c*.3,(a+between(-.8,.8))*between(3,9),(b+between(0,.9))*between(2,7),(c+between(-.8,.8))*between(3,9),between(.12,.3+.16*power),14)
     }
+    else{
+      // Steel and glass that never break. The glass of the wall begins above its armour.
+      const {wall}=ground,glass=e.piece==='wall'&&e.at[1]>wall.height
+      dents.add(glass?STAR:e.splash?BURN:DENT,e.at,e.normal,glass?wide*1.3:wide*1.2,min(1,.5+.3*power))
+    }
     // An explosion close to the floor marks it as well.
     if(e.splash&&e.piece!==undefined&&e.at[1]<e.splash*.7)floorMark(BLAST,e.at[0]+e.normal[0]*.6,e.at[2]+e.normal[2]*.6,wide,{power:.3,soot:.7})
   }
@@ -330,8 +342,8 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     reset(next,all){
       match=next;battle=next.battle;cast=all;clock=0;terrain=-1
       for(const b of [...bodies])b.remove()
-      slots.length=0;for(let i=SLOTS-1;i>=0;i--)slots.push(i)
-      queue.clear();rubble.clear();floorSheet.clear();coverSheet.clear()
+      slots.length=0;for(let i=SLOTS-2;i>=0;i--)slots.push(i)
+      queue.clear();rubble.clear();dents.clear();floorSheet.clear();coverSheet.clear()
       follow();for(const b of [...queue])b.draw()
       for(const b of bodies)place(b,0)
       pipeline.stale()
@@ -362,7 +374,8 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       if(b.age>b.left+1)b.remove()
     }else if(b.rule){
       // On its way over. It starts from the lean that it had.
-      const a=b.rule.angle,k=exp(-b.age/.35);b.angle=max(0,a-.05*k)
+      const a=b.rule.angle,k=exp(-b.age/.5),was=b.fall.now??b.fall.low;b.angle=max(0,a-.05*k);b.fall.now=b.rule.low
+      if(was>b.rule.seat&&b.rule.low<=b.rule.seat)thud(b)
       b.lean.x*=exp(-dt*5);b.lean.z*=exp(-dt*5)
       const quake=.006*exp(-b.age*1.2);b.jolt.x+=quake*between(-1,1);b.jolt.z+=quake*between(-1,1)
       b.pose({angle:b.angle,fall:b.fall});moving=true
@@ -403,6 +416,17 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     if(b.creep<=0){b.creep=between(.12,.4);const k=min(1,between(.18,.4)+.0008/far);b.jolt.vx+=gx*k*3;b.jolt.vz+=gz*k*3;b.step={x:gx*k,z:gz*k}}
     const s=b.step??{x:0,z:0};lean.x+=s.x*.16;lean.z+=s.z*.16;s.x*=.84;s.z*=.84
     return true
+  }
+  // It slams down on what is left of its foot: dust shoots out all round, and it stands there for one more moment.
+  function thud(b){
+    const {shape:s}=b,[W,,D]=s.size
+    b.jolt.vx+=between(-.12,.12);b.jolt.vz+=between(-.12,.12)
+    for(let i=0;i<16;i++){
+      const a=i/16*2*PI,x=cos(a)*W*.55,z=sin(a)*D*.6,[X,,Z]=s.world([x,0,z]),dx=X-s.x,dz=Z-s.z,k=between(4,11)/hypot(dx,dz)
+      rubble.add(random()<.55?CHUNK:FLAKE,X,between(.4,b.rule.seat+1),Z,dx*k,between(1,4),dz*k,between(.25,.85),9)
+      if(i%2)puff([X,b.rule.seat+.5,Z],1.8)
+    }
+    dust([s.x,0,s.z],2.4);floorMark(CRUSH,s.x,s.z,hypot(W,D)*.62,{power:.7});floorMark(DUST,s.x,s.z,hypot(W,D)*1.1,{power:.9})
   }
   // The lamps of a tower that falls stutter and die.
   function flicker(b){
