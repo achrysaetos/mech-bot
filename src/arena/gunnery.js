@@ -2,6 +2,7 @@
 // another at each distance, and whether the trigger is worth pulling now.
 import {Vector3} from 'three'
 import {loft} from '../mech/drive.js'
+import {pull} from '../combat/recoil.js'
 
 const {PI,min,max,hypot,exp,sqrt,sin}=Math
 const clamp=(n,lo,hi)=>max(lo,min(hi,n)),vector=(...v)=>new Vector3(...v)
@@ -120,13 +121,9 @@ export const WORTH={
     return false
   }
 }
-// Whether the guns that one trigger fires would throw the shooter on its back, although its stance could
-// hold them. Shots that are heavy for how it stands now add up. A gun with its own `brace` takes the
-// stance first.
+// Whether the guns that one trigger fires, with those that are going off already, would throw the shooter
+// on its back. One that no stance of its body can hold is worth the fall.
 export function topples(f,group){
-  const {standing=Infinity,now=Infinity}=f.kick||{},{brace}=f.mech,full=standing*(brace?.start==='hold'?brace.limit:1)
-  const limit=group.some(w=>w.spec.brace)?full:now,most=max(...group.map(w=>w.spec.impulse||0))
-  const heavy=list=>list.reduce((sum,{spec:{impulse=0}})=>impulse>.4*limit?sum+impulse:sum,0)
-  const due=heavy(guns(f).filter(w=>w.phase==='windup'||w.phase==='firing')),own=heavy(group)
-  return most<=full&&(own?own+due+(f.recoil?.load||0):most)>limit
+  const {brace}=f.mech,full=(f.kick?.standing??Infinity)*(brace?.start==='hold'?brace.limit:1)
+  return group.every(w=>(w.spec.impulse||0)<=full)&&pull(f,[...new Set([...group,...guns(f).filter(w=>w.phase!=='ready')])])>1
 }
