@@ -10,21 +10,22 @@ const clamp=(n,lo,hi)=>max(lo,min(hi,n)),tidy=v=>v.map(n=>round(n*1e3)/1e3)
 
 // block: about how big one is. hp: what it takes to break one, on the scale of a duel.
 export const KINDS={
-  rampart:{material:'concrete',block:[2,1.9,2.5],hp:64},
-  bulwark:{material:'concrete',block:[1.85,1.6,2],hp:52},
-  barrier:{material:'concrete',block:[1.9,1.7,1.7],hp:40},
-  pylon:{material:'concrete',block:[2,1.9,2.5],hp:72}
+  rampart:{material:'concrete',block:[2,1.9,2.5],hp:48},
+  bulwark:{material:'concrete',block:[1.85,1.6,2],hp:40},
+  barrier:{material:'concrete',block:[1.9,1.7,1.7],hp:32},
+  pylon:{material:'concrete',block:[2,1.9,2.5],hp:56}
 }
 const REACH=1            // blocks that may hang beside one with something under it
 const THROUGH=.6         // share of the rest of a blow that goes on into the block behind
 const BURST=.25          // share of it that tears at each block beside the broken one
 const LEE=.35            // share of a blast that reaches a block behind another
+const bite=({damage,breach=1,splash})=>damage*breach*(splash>3?1.5:1)     // what a shot does to concrete: big shells dig
 const RUIN=.12           // a piece with less than this left falls apart
 const FALL=20            // m/s²
 const TALL=1.5           // a part topples in one piece when it is this many times higher than its foot is deep
 const HANG=.3            // seconds that loose blocks still hang on their steel before they fall
 const STUMP=2.4          // metres. Lower remains are trampled
-const RAM={from:8,force:.2,wait:.5,high:.9}
+const RAM={from:8,force:.16,wait:.5,high:.9}
 const TOWER={damage:80,parts:3,stun:1.4,shove:4},SLAB={damage:18,most:70,reach:1}
 const RISE=6             // seconds for new cover to come up and old cover to go down
 
@@ -365,7 +366,7 @@ export const cover=battle=>{
     return wall&&r>wall.r-2?{normal:[-at.x/r,0,-at.z/r],id:'wall'}:{normal:[0,1,0]}
   }
   function blast(at,spec,by,skip){
-    const {splash,damage,breach=1}=spec
+    const {splash}=spec,power=bite(spec)
     for(const piece of [...pieces]){
       const p=piece.local(at)
       if(hypot(max(0,abs(p[0])-piece.size[0]/2),max(0,abs(p[2])-piece.size[2]/2))>splash)continue
@@ -375,7 +376,7 @@ export const cover=battle=>{
         if(near>=splash)return
         const mid=piece.middle(n),off=p.map((c,i)=>(c-mid[i])/piece.block[i]),axis=off.reduce((a,c,i)=>abs(c)>abs(off[a])?i:a,0),next=piece.cell(n)
         next[axis]+=Math.sign(off[axis])
-        list.push([n,damage*breach*(1-near/splash)*(piece.stands(...next)?LEE:1)])
+        list.push([n,power*(1-near/splash)*(piece.stands(...next)?LEE:1)])
       })
       if(!list.length)continue
       const mid=piece.middle(piece.nearest(p)),out=new Vector3(...piece.turn(p.map((c,i)=>c-mid[i]))).normalize()
@@ -383,7 +384,7 @@ export const cover=battle=>{
     }
   }
   function resolve({by,spec,at,dir,spot}){
-    const power=spec.damage*(spec.breach??1)
+    const power=bite(spec)
     if(spot?.piece&&pieces.includes(spot.piece)){
       const {piece}=spot,list=[],p=piece.local(at),d=piece.local({x:dir.x+piece.x,y:dir.y,z:dir.z+piece.z})
       let rest=power,n=spot.cell
