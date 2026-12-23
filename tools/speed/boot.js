@@ -8,12 +8,22 @@
     return answer.text()
   }
   const blob=code=>URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
+  // Fonts, pictures and sounds: what tools/build.mjs makes of each kind of file.
+  const loaders=Object.fromEntries([...(await text('tools/build.mjs')).matchAll(/'(\.\w+)':'(\w+)'/g)].map(m=>[m[1],m[2]]))
+  const asset=async(path,kind)=>{
+    const answer=await fetch(raw+'/'+path)
+    if(!answer.ok)throw Error(path+' '+answer.status)
+    if(kind==='text')return blob('export default '+JSON.stringify(await answer.text()))
+    const url=URL.createObjectURL(await answer.blob())
+    return blob(kind==='binary'?`export default new Uint8Array(await (await fetch('${url}')).arrayBuffer())`:`export default '${url}'`)
+  }
   const imports={three:three+'build/three.module.js','three/addons/':three+'examples/jsm/'},seen=new Set(),loads=[]
   // Every file gets a name in the import map, because a blob has no folder to import from.
   const part=path=>{
     if(!seen.has(path)){
       seen.add(path)
-      loads.push(text(path).then(code=>{
+      const kind=loaders[path.match(/\.\w+$/)[0]]
+      loads.push(kind?asset(path,kind).then(url=>{imports['game/'+path]=url}):text(path).then(code=>{
         code=code.replace(/((?:from|import)\s*)(['"])(\.[^'"]+)\2/g,(_,word,q,near)=>word+q+part(new URL(near,'http://x/'+path).pathname.slice(1))+q)
         imports['game/'+path]=blob(code+'\n//# sourceURL='+path)
       }))
