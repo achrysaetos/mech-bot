@@ -47,7 +47,7 @@ export default biped({
   glow:0xc8f030,
   finishes:{
     lamp:[0xfff0d2,.05,.2,0xffdca8,7],ember:[0x2a0f06,.3,.6,0xff5a18,2.6],steel:[0x8d8c88,.9,.24],
-    light:[0x675d47,.22,.6],armor:[0x423a2e,.28,.58],ivory:[0xa89e85,.1,.62],
+    light:[0x675d47,.22,.6],faded:[0x73694f,.2,.66],shade:[0x574f3f,.24,.6],armor:[0x423a2e,.28,.58],ivory:[0xa89e85,.1,.62],
     mid:[0x55514a,.5,.46],frame:[0x3f3d3c,.62,.42],graphite:[0x35342f,.5,.46],dark:[0x292724,.53,.44],
     brass:[0xa87f3c,.82,.33],warhead:[0x6b2614,.3,.42],amber:[0xc8842c,.2,.4],bore:[0x040405,.1,.95]
   },

@@ -2,7 +2,7 @@
 import {O, PI, shape} from '../../mech/forge.js'
 import {slab, mirrorX, fit} from '../../mech/plating.js'
 import {nozzle} from '../../mech/fittings.js'
-import {pins, eye, tray, lamp, rungs, grab, seam} from './kit.js'
+import {pins, eye, tray, lamp, rungs, grab, seam, patch} from './kit.js'
 
 // Bricks of reactive armour go on these four places. A frame's z axis points out of the armour.
 export const BRICKS=[1,-1].flatMap(k=>[{at:[k*1.86,7.72,1.2],turn:[-.3,k*.92,k*.06],on:[-.02*k,.2,.055]},{at:[0,6.79,1.84],turn:[.52,0,0],on:[k*.44,.02,.055]}])
@@ -18,6 +18,7 @@ export function chest(f){
   pins(u,[[-.29,.42],[.29,.42],[-.28,-.36],[.28,-.36]],.036,.022)
   u.code(.9,.16,0,.34,'ivory','60')
   seam(u,[.5,.7],[.5,.3],[.56,.2],[.56,-.62]);seam(u,[-.5,.7],[-.5,-.62]);seam(u,[.56,-.3],[1.32,-.3]);seam(u,[-1.4,-.3],[-.5,-.3])
+  patch(u,.62,-.5,1.0,-.36,'shade');patch(u,.6,.44,1.02,.6);patch(u,-1.0,-.5,-.56,-.36)
   // Socket of the machine gun.
   u.disk('dark',[-.86,.04,.0],'z',.36,.1,.02,36);u.hoop('graphite',[-.86,.04,.05],'z',.39,.262,.13,.03,36);u.hoop('nickel',[-.86,.04,.115],'z',.3,.262,.03,.008,36)
   for(let i=0;i<8;i++)u.bolt(-.86+.335*Math.cos(i*PI/4+.39),.04+.335*Math.sin(i*PI/4+.39),.115,.02)
