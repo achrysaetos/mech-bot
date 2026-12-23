@@ -95,7 +95,7 @@ float glyph(vec2 p,float n,float f){
 // Steps along the mirrored ray until it passes behind a solid, then takes the colour from the last picture.
 export const mirror=`
 uniform sampler2D mirrored;uniform mat4 wasView;
-vec2 seenAt(vec3 v){return .5+.5*v.xy/(-v.z*lens);}
+vec2 seenAt(vec3 v){return .5+.5*(v.xy/(-v.z*lens)-aside);}
 vec4 mirrorAt(vec3 at,vec3 d,float blur){
   vec3 v=(viewMatrix*vec4(at,1.)).xyz,u=(viewMatrix*vec4(d,0.)).xyz;
   float t=.5+.5*dither(gl_FragCoord.xy+turnBy),before=0.;
