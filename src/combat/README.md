@@ -129,8 +129,8 @@ A mech carries two of three systems as boxes on its body. The rules are in [supp
 | Id | Charges | What it does |
 | --- | --- | --- |
 | `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
-| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It takes one round of a `big` gun, or one explosion of 30 damage or more. Light fire and small rockets only take its few health points |
-| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
+| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It stops 200 damage at most, after the armour of the core. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on the core within 2.4 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
+| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Whatever flies within 6 m of the one that it hits goes down with it. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
 
 A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
 
@@ -166,7 +166,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `vent` | `who, open`: the heat vents open or shut |
 | `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
 | `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
-| `intercept` | `who, by, shot, from, at, left`: the interceptor of `who` hit a shot of `by`. The `fade` of that shot follows |
+| `intercept` | `who, by, shot, also, from, at, left`: the interceptor of `who` hit a shot of `by`. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
 | `empty` | `who, system`: the last charge is used |
 | `guard` | `who, on`: the interceptor was switched |
 | `step` | `who, leg, at`: a foot came down |

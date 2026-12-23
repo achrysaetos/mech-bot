@@ -15,7 +15,7 @@ export function glass(){
   canvas.id='arenaGlass';canvas.setAttribute('aria-hidden','true')
   canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none'
   document.body.append(canvas)
-  let width=0,height=0,S=1,match=null,shown=false,dirty=false,scale=1,eyeScale=1
+  let width=0,height=0,S=1,words=0,match=null,shown=false,dirty=false,scale=1,eyeScale=1
   let part=null,partFor=0,wide=0,struck=0,kill=0,blind=0
   const blows=new Map()
 
@@ -40,10 +40,9 @@ export function glass(){
     c.globalAlpha=alpha;c.fillStyle=color;c.fillText(words,x,y);c.globalAlpha=1
   }
 
-  // The mechs of both sides stand higher on an upright phone.
-  const tallScreen=()=>width<600&&height>width
-
   // ---- The part under the crosshair ----
+  // Its name stays below the words at the top.
+  const nameAt=sight=>max(sight.y,words+6+87*S)
   function aimed(sight,dt){
     const now=sight.part&&sight.part.who+sight.part.zone
     if(now!==part){part=now;partFor=0}
@@ -56,7 +55,7 @@ export function glass(){
     c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath()
     c.globalAlpha=.07*show;c.fillStyle=FOE;c.fill();line(FOE,1.5,.85*show)
     // A leader to the name, on the side that has room.
-    const cx=sight.x,cy=max(sight.y,(tallScreen()?362:190)*S),left=cx>width-270*S,x=left?cx-262*S:cx+152*S,y=cy-78*S
+    const cx=sight.x,cy=nameAt(sight),left=cx>width-270*S,x=left?cx-262*S:cx+152*S,y=cy-78*S
     c.beginPath();c.moveTo(cx+(left?-30:30)*S,sight.y-22*S);c.lineTo(left?x+116*S:x-6*S,y);c.lineTo(left?x+106*S:x+4*S,y);line(INK,1,.55*show)
     const plan=e.mech.zones[zone.name],guns=plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id)
     const life=zone.hp/zone.max
@@ -136,7 +135,8 @@ export function glass(){
   // Which way something is, as an angle on the screen: up is ahead.
   const bearing=(sight,p)=>{const {x,z}=sight.rig.view==='high'?sight.f.drive.pos:sight.eye,dx=p.x-x,dz=p.z-z;return -(atan2(dx,dz)-sight.yaw)-PI/2}
   function danger(f,sight,dt){
-    const x=width/2,y=height/2,r=min(width,height)*.36
+    // From above it lies around the own mech, at the shoulder around the middle, and always below the words.
+    const r=min(width,height)*.28,from=sight.rig.view==='high'?project(at.copy(f.centre)):{x:width/2,y:height/2},x=from.x,y=max(from.y,words+34*S+r)
     for(const [by,b] of blows){
       if((b.left-=dt)<=0){blows.delete(by);continue}
       b.damage*=exp(-dt*2.5)
@@ -173,8 +173,8 @@ export function glass(){
   // ---- Guns that the crane brings ----
   function drops(f,sight,keys){
     // Nothing is written over the player's own mech, nor one name over the other: a marker steps aside.
-    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=tallScreen()?200:max(height*.17,80+24*S),low=height*.7
-    const taken=sight.part?[[sight.x+(sight.x>width-270*S?-206:208)*S,max(sight.y,(tallScreen()?362:190)*S)-63*S]]:[]
+    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=max(height*.17,words+30*S),low=height*.7
+    const taken=sight.part?[[sight.x+(sight.x>width-270*S?-206:208)*S,nameAt(sight)-63*S]]:[]
     const free=(x,y)=>!(abs(x-midX)<tall*.75&&abs(y-midY)<tall)&&taken.every(([u,v])=>abs(x-u)>92*S||abs(y-v)>50*S)
     for(const r of match.battle.racks??[]){
       if(!r.gun||r.phase==='leaving'||r.taker!==null&&r.taker!==f.id)continue
@@ -199,7 +199,7 @@ export function glass(){
   }
 
   function clear(){if(dirty)c.clearRect(0,0,width,height);dirty=false}
-  function update(dt,{hands,camera,hidden}){
+  function update(dt,{hands,camera,hidden,floor}){
     const {sight}=hands,f=match?.battle.fighters[match.player]
     if(!shown||hidden||!sight||!f?.alive||match.phase==='over'||match.phase==='break'){clear();return}
     const ratio=min(2,devicePixelRatio||1)
@@ -207,7 +207,7 @@ export function glass(){
       width=innerWidth;height=innerHeight;scale=ratio;canvas.width=round(width*ratio);canvas.height=round(height*ratio)
       S=clamp(min(width*.85,height)/760,.72,1.6)
     }
-    c.setTransform(scale,0,0,scale,0,0);dirty=true;c.clearRect(0,0,width,height)
+    words=floor;c.setTransform(scale,0,0,scale,0,0);dirty=true;c.clearRect(0,0,width,height)
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     eyeScale=camera.projectionMatrix.elements[5]*height/2
     struck=max(0,struck-dt);kill=max(0,kill-dt)

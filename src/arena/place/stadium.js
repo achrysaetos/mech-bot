@@ -10,9 +10,9 @@ export const ring=Array.from({length:SLOTS},(_,i)=>i)
 export const WALLS=ring.filter(i=>!GATES.some(g=>near(i,g,1)))     // slots with a wall
 export const BAYS=WALLS.filter(i=>!near(i,24,7))                   // slots with stands. The south is open
 export const SOUTH=ring.filter(i=>near(i,24,7))
-// Two tiers of rows: radius and height of each tread.
 // The two floors of lounges: height of the floor, height of the room, radius of the glass.
 export const LOUNGES=[[26.6,3.9,156.4],[31.05,3.55,156.9]]
+// Two tiers of rows: radius and height of each tread.
 export const LOWER=Array.from({length:17},(_,i)=>[130.6+i*1.26,12+i*.86]),UPPER=Array.from({length:19},(_,i)=>[161+i*1.3,36+i*.88])
 export const TIP=[150,62],MAST=[193,84]                            // edge of the roof, and the masts that hold it
 
@@ -91,7 +91,8 @@ function tier(k,rows,seat,skipFrom=99,skipTo=99){
   for(const s of [-1,1])for(let i=1;i<rows.length;i+=3){const [r,y]=rows[i],x=s*(wide(r)-.74);k.beam('yellow',[x,y+1,r],[x,y+1+dy*1.6,r+dr*1.6],.06).beam('yellow',[x,y,r],[x,y+1,r],.05,.05,{up:[0,0,1]})}
 }
 
-// A lit room behind the glass, 2.6 m deep: lamps under the ceiling, a bar, a screen or a sofa. The guests belong to the crowd.
+// A lit room, 2.6 m deep and open to the front, because nothing here is clear glass: lamps under the ceiling, a bar,
+// a screen or a sofa. The guests belong to the crowd.
 function lounge(k,a,b,y,h,r,n){
   const back=r+2.6,mid=(a+b)/2,wall=(mat,y0,y1,x0=a,x1=b,z=back)=>k.face(mat,[[x1,y0,z],[x0,y0,z],[x0,y1,z],[x1,y1,z]])
   wall('cosy',y+h*.52,y+h);wall('cosyB',y,y+h*.52)
@@ -140,13 +141,15 @@ export function stand(k){
   k.rail('galvan',[[-wide(153.6),31.05,153.6],[wide(153.6),31.05,153.6]],{every:2.2})
   k.rail('galvan',[[-wide(rl+1.4),floor,rl+1.4],[wide(rl+1.4),floor,rl+1.4]],{every:2.2})
   for(const [y,h,r] of LOUNGES){
-    const w=wide(r)-.4,count=9
+    const w=wide(r)-.4,count=9,dark=(a,b,y0=y)=>k.face('dark',[[b,y0,r+.4],[a,y0,r+.4],[a,y+h,r+.4],[b,y+h,r+.4]])
+    // Seen from the side, the pillars do not hide where two bays meet.
+    const edge=wide(r+.4);dark(-edge,-w);dark(w,edge)
     for(let i=0;i<count;i++){
       const a=-w+i*2*w/count,b=a+2*w/count,n=[2,3,6].indexOf((i+(y>30?4:0))%count)
       if(n<0){
-        k.face('dark',[[b,y,r+.4],[a,y,r+.4],[a,y+h,r+.4],[b,y+h,r+.4]])
+        dark(a,b)
         k.face('glass',[[b-.06,y+.1,r],[a+.06,y+.1,r],[a+.06,y+h-.5,r],[b-.06,y+h-.5,r]])
-      }else lounge(k,a,b,y,h-.5,r,n+(y>30?3:0))
+      }else{lounge(k,a,b,y,h-.5,r,n+(y>30?3:0));dark(a,b,y+h-.5)}
       k.box('iron',[a,y+h/2,r-.06],[.12,h,.2],{skip:'z+ y+ y-'})
     }
     k.box('iron',[0,y+h-.32,r-.08],[2*w+.4,.4,.24],{skip:'z+'})

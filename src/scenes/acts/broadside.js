@@ -2,13 +2,13 @@
 import {clip} from '../../mech/clip.js'
 
 export const lean=clip({keys:[{t:0},
-  {t:.4,ease:'soft',base:{move:[0,-.9,.5],turn:[.14,0,0]},chest:[.08,0,0],head:[-.1,0,0]},
-  {t:8,ease:'hold',base:{move:[0,-.9,.5],turn:[.14,0,0]},chest:[.08,0,0],head:[-.1,0,0]},
+  {t:.4,ease:'soft',base:{move:[0,-.9,.5],turn:[.14,0,0]},chest:[.08,0,0],neck:[-.1,0,0]},
+  {t:8,ease:'hold',base:{move:[0,-.9,.5],turn:[.14,0,0]},chest:[.08,0,0],neck:[-.1,0,0]},
   {t:8.8}
 ]})
 export const proud=clip({keys:[{t:0},
-  {t:1.2,ease:'soft',base:{turn:[-.05,0,0]},chest:[-.08,0,0],head:[-.04,-.12,0],hand:{L:{at:[5.6,5.4,1]},R:{at:[-5.6,5.4,1]}}},
-  {t:60,ease:'hold',base:{turn:[-.05,0,0]},chest:[-.08,0,0],head:[-.04,-.12,0],hand:{L:{at:[5.6,5.4,1]},R:{at:[-5.6,5.4,1]}}}
+  {t:1.2,ease:'soft',base:{turn:[-.05,0,0]},chest:[-.08,0,0],neck:[-.04,-.12,0],hand:{L:{at:[5.6,5.4,1]},R:{at:[-5.6,5.4,1]}}},
+  {t:60,ease:'hold',base:{turn:[-.05,0,0]},chest:[-.08,0,0],neck:[-.04,-.12,0],hand:{L:{at:[5.6,5.4,1]},R:{at:[-5.6,5.4,1]}}}
 ]})
 
 const DEEP=13.6    // metres of shaft under its corner

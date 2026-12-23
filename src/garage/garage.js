@@ -11,6 +11,7 @@ import {life} from './life.js'
 import {menu} from './menu.js'
 import {watch} from '../speed/watch.js'
 import {launch as compile, launched, warm} from '../speed/warm.js'
+import {thinner} from '../speed/thin.js'
 
 export const TITLE='The Crucible'
 const {clamp,damp,lerp}=T.MathUtils,D=Math.PI/180,V=(...a)=>new T.Vector3(...a)
@@ -22,7 +23,7 @@ const tell=(type,detail={})=>dispatchEvent(new CustomEvent('garage',{detail:{typ
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 
 export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,arena}){
-  const steady=watch({r,pipeline,canvas,software,key:false}),pulse={phase:'garage',battle:{time:0}}
+  const steady=watch({r,pipeline,canvas,software,key:false}),thin=thinner(),pulse={phase:'garage',battle:{time:0}}
   const mechs=lineUp(all),known={mechs,guns:stock(mechs),systems:SYSTEMS,rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
   const root=new T.Group();root.name='garage';root.visible=false;scene.add(root)
   const lens=new T.PerspectiveCamera(50,1,.12,220),{classList}=document.body
@@ -102,7 +103,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
       if(what==='guns')hang()
       tell('fit',{what,id});screens.show('fit',now())
     },
-    launch,rematch(){screens.show(null);tell('ui',{kind:'pick'});select('arena',setupOf(book.state,known))},
+    launch,rematch(){screens.show(null);tell('ui',{kind:'pick'});select('arena',again)},
     garage(){select('garage')}
   }})
   const ready=()=>crew.length===mechs.length&&crew.every(c=>c.fine)
@@ -122,6 +123,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
       me.at=[x,z];Object.assign(me,aim(V(x,EYE,z),V(b.at[0],7,b.at[1])))
     }else{me.at=[...START.at];Object.assign(me,aim(V(START.at[0],EYE,START.at[1]),V(...START.look)))}
     me.goal=null;me.near=null;me.pace=0
+    for(const id of book.state.won)place.guns.add(id)
     prize=null;place.guns.hang(null);enter('walk',phase==='title'?2.6:1.6);mechs.forEach((_,i)=>mood(i));screens.show('walk',{})
   }
   let wish=null
@@ -146,14 +148,16 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     classList.remove('ready');select('arena',setupOf(book.state,known))
   }
   const leave=go=>{tell('ui',{kind:'pick'});go()}
-  let prize=null,shown=null
+  // The gun that the wall gets on your next visit, and the fight that a rematch repeats.
+  let prize=null,shown=null,again=null
   // The fight is over and the arena still shows it. The words come up over that picture.
   function over(match){
     const {winner,player,tally}=match,{fighters}=match.battle
     if(player<0||fighters.length!==2)return false
     const me=fighters[player],other=fighters[1-player],won=winner===null?null:winner===me.team,mine=tally[player],theirs=tally[1-player]
     const rival=RIVALS.find(q=>q.id===match.entries[1-player].rival),gun=book.settle({won,rival:rival?.id,prize:match.prize?.weapon})
-    prize=gun
+    prize=gun??prize
+    again={entrance:!!match.entries[1-player].rival,entries:match.entries.map(({mech,loan,...e})=>e)}
     const share=t=>t.fired?Math.round(t.landed/t.fired*100)+'%':'0%'
     screens.show('result',{won,title:won===null?'Draw':won?'You won':'You lost',rival:rival?.name??other.mech.name,mech:other.mech.name,seconds:Math.round(match.battle.time-match.clock),
       line:won===null?'Nobody is left standing.':won?(rival?.name??'Your rival')+' is down.':(rival?.name??'Your rival')+' is still standing.',
@@ -233,7 +237,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
     if(!running){if(screens.screen==='result'&&!e.repeat&&screens.key(e)){e.preventDefault();e.stopImmediatePropagation()}return}
     if(!e.repeat&&screens.key(e)){e.preventDefault();e.stopImmediatePropagation();return}
-    if(phase==='launch'&&!e.repeat&&since>.6){away();return}
+    if(phase==='launch'&&!e.repeat&&since>.6&&e.code!=='KeyM'){away();return}
     if(phase!=='walk')return
     if(+e.key>=1&&+e.key<=mechs.length){const b=BERTHS[+e.key-1],[x,,z]=beside(b,-2,0,12.5);me.goal={at:[x,z],look:V(b.at[0],7,b.at[1])};return}
     keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault()
@@ -285,13 +289,16 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     lens.updateProjectionMatrix();lens.updateMatrixWorld()
     // The sharp shadows lie around what the camera looks at.
     eyeOn.copy(lens.position).addScaledVector(lens.getWorldDirection(hit),14)
-    pipeline.shadow(eyeOn,24);pipeline.draw(lens,null,{lapse});lapse=0
+    pipeline.shadow(eyeOn,24);thin.during(lens,steady.rows(w,h),()=>pipeline.draw(lens,null,{lapse}));lapse=0
   }
   function frame(now){
     request=0
     if(!running||paused)return
-    const dt=last?clamp((now-last)/1000,0,.1):0
-    pulse.battle.time=clock;steady.start(last&&now-last,pulse);last=now;lens.aspect=innerWidth/innerHeight
+    const gap=last&&now-last,dt=clamp(gap/1000,0,.1)
+    // The title only creeps along. An M1 can't draw it 60 times a second, but evenly at 30 with every pixel.
+    steady.rest(phase==='title')
+    if(!steady.due(gap)){request=requestAnimationFrame(frame);return}
+    pulse.battle.time=clock;steady.start(gap,pulse);last=now;lens.aspect=innerWidth/innerHeight
     advance(dt)
     if(!running)return
     paint();steady.end(pulse);request=requestAnimationFrame(frame)
@@ -307,24 +314,25 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   async function build(){
     await step('Opening the hangar',30)
     place=hangar({software,known,adopt:view=>pipeline.adopt(view)});blocks=[...BLOCKS,...place.blocks]
-    root.add(place.root,place.air)
+    root.add(place.root,place.air);await thin.ready
     for(const [i,mech] of mechs.entries()){
       await step('Building '+mech.name)
       const view=new MechView(mech,{detail:i?'crowd':'fight'}),b=BERTHS[i]
-      pipeline.adopt(view);root.add(view.root)
+      thin.prepare(view);pipeline.adopt(view);root.add(view.root)
       crew.push({view,life:life(view,b),box:new T.Box3(V(b.at[0]-5.5,0,b.at[1]-5.5),V(b.at[0]+5.5,mech.height,b.at[1]+5.5))})
-      wear(i);crew[i].life.update(0);place.berth(i,'idle');tell('lamp',{at:beside(b,0,20,12)})
+      thin.reset(crew);wear(i);crew[i].life.update(0);place.berth(i,'idle');tell('lamp',{at:beside(b,0,20,12)})
       if(i)continue
       if(running){dress(true);place.update(0,lens);film(0);compile(r,root,paint)}
       await launched(r)
       if(running){warm(root,paint);paint();classList.add('ready');suspend(paused)}
       await step('Raising the arena')
       await arena().raise();dress(running)
+      if(!running&&!arena().running)pipeline.light()
     }
     for(const [i,c] of crew.entries()){
       await step('Finishing '+mechs[i].name)
       // Drawn once, so that it is on the card before somebody comes near.
-      c.view.refine(i?'fight':'crowd');if(running&&!software)paint()
+      c.view.refine(i?'fight':'crowd');thin.prepare(c.view);if(running&&!software)paint()
       c.fine=true
     }
     for(const id of [...Object.values(known.guns).filter(g=>!g.home).map(g=>g.id),...book.state.won]){
@@ -333,7 +341,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     cast(false)
     // The shaders of the arena are still being made. The test would measure them too.
     await launched(r)
-    if(running)steady.settle(paint)
+    if(running){thin.warm(paint);steady.settle(paint)}
     built=true;screens.loading('');performance.mark('load ready');tell('built')
   }
   function dress(on){
@@ -348,7 +356,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     running=on;classList.toggle('inGarage',on)
     if(!on){
       cancelAnimationFrame(request);request=0;keys.clear();drag=null
-      dress(false);screens.show(null);tell('leave');return
+      dress(false);pipeline.pilot(false);screens.show(null);tell('leave');return
     }
     pipeline.pilot(true);tell('enter')
     if(!building){
@@ -358,6 +366,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     dress(true);place.door(0);for(const c of crew)c.life.home()
     since=0;blend=1
     place.guns.home()
+    for(const id of book.state.won)if(id!==prize)place.guns.add(id)
     if(prize){shown=null;enter('prize',0);screens.show('prize',known.guns[prize]);tell('prize',{gun:prize})}
     else if(next==='title'){enter('title',0);screens.show('title')}
     else{phase='walk';fit(index());blend=1}
@@ -367,7 +376,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     film(0);classList.add('ready');suspend(false)
   }
   const mode={scene:root,switchOn,suspend,over,resize(){if(running&&paused&&ready())paint()},
-    get running(){return running},get paused(){return paused},book,screens,me,advance,paint,
+    get running(){return running},get paused(){return paused},book,screens,me,thin,advance,paint,
     state:()=>({running,phase,since,screen:screens.screen,built,at:[...me.at],yaw:me.yaw,near:me.near,...book.state}),
     // For the tools: put the camera of a phase up at once.
     pose(name,set){Object.assign(me,set);if(name==='fit')fit(set?.mech??index());else{place.guns.home();enter(name,0);mechs.forEach((_,i)=>mood(i))}blend=1;advance(0);paint()}}

@@ -346,10 +346,11 @@ export class Battle{
   }
   damage(f,e,struck,amount,weapon,at,dir,source={},spec=null){
     if(!e.alive)return
-    let z=e.zones[struck]
-    const {armor}=e.mech.zones[struck],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
+    const zone=this.ask('zone',struck,{who:e,spec,amount})
+    let z=e.zones[zone]
+    const {armor}=e.mech.zones[zone],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
     const side=dir.y<-.7?'top':facing>.5?'front':facing<-.5?'rear':'side'
-    amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,spec,weapon,side,at,dir,source})
+    amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source})
     if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
     z.hp=Math.max(0,z.hp-amount)

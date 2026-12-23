@@ -21,6 +21,7 @@ const css=`
 .sc-act.on{opacity:1}
 #scene .sc-black{position:absolute;inset:0;background:#000;opacity:0}
 body.scene #arenaHud,body.scene #arenaPad{visibility:hidden}
+body.scene #arenaHud>.ar-paused,body.scene-victory #arenaHud>:is(.ar-rack,.ar-reopen,.ar-restore){visibility:visible}
 `
 
 export function card({skip}){
@@ -30,9 +31,10 @@ export function card({skip}){
   let on=null
   const pass=e=>{
     // The keys belong to the result once the victory has begun.
-    if(!on||on==='victory'||e.repeat)return
+    if(!on||on==='victory'||e.repeat||document.querySelector('dialog[open]'))return
     if(e.type==='keydown'&&!['Space','Enter','Escape'].includes(e.code))return
-    if(e.type==='pointerdown'&&!(e.target instanceof HTMLCanvasElement&&e.pointerType!=='mouse'))return
+    // While the finishing blow waits for the trigger, a finger on the picture is the trigger.
+    if(e.type==='pointerdown'&&!(e.target instanceof HTMLCanvasElement&&e.pointerType!=='mouse'&&!act.classList.contains('on')))return
     e.preventDefault();e.stopImmediatePropagation();skip()
   }
   addEventListener('keydown',pass,true);addEventListener('pointerdown',pass,true)

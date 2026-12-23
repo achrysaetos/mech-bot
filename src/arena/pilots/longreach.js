@@ -17,9 +17,10 @@ export const longreach={
   needs:['rail','legL','legR'],
   plans:{
     ...drills({near:50,cover:'Out of the glass.'}),
-    // From one firing spot to the next, low and fast, with the light guns only.
+    // From one firing spot to the next, low and fast, with the light guns only. Without the rifle nothing else
+    // marks a spot as used, and it would choose the one that it stands on.
     stalk:{hold:[2,6],say:'Changing windows.',want:()=>.5,
-      begin:spot,done:s=>s.there<4,
+      begin:(s,p)=>{spot(s,p);if(!p.kit.some(rail))p.nestAt=p.at},done:s=>s.there<4,
       orders:(s,p)=>({at:p.at,pace:s.there>14?'run':'walk',fire:light,heat:50})},
     // Out on one knee, one shot, and gone again while the rifle loads.
     corner:ambush({near:50,far:115,say:'One window, one shot.',main:w=>rail(w)&&!over(w),out:4,cap:60,brace:true,want:.84}),

@@ -11,6 +11,7 @@ import {Match} from '../src/arena/match.js'
 import {grounds} from '../src/arena/grounds.js'
 import {dodge} from '../src/arena/feet.js'
 import {guns} from '../src/arena/gunnery.js'
+import {jobsFor} from '../src/arena/crew.js'
 import {pathsIn} from '../src/arena/paths.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {mechIds, loadMech} from './mechs.mjs'
@@ -289,6 +290,31 @@ const tests={
     if(!thunder?.brace)return
     const {events}=duel('thunderhead','kestrel',{seconds:50,ground:open,pilot:{skill:.65}})
     assert.deepEqual(events.filter(e=>e.type==='recoil'&&e.who===0&&e.thrown&&/howitzer/.test(e.weapon)),[])
+  },
+  'its crew hangs the gun back that it needs most'(){
+    for(const id of ['kestrel','thunderhead','longreach']){
+      const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{f}=p,{zone,home}=f.mech.hand
+      f.hand.gun=null
+      const jobs=jobsFor(f),job=p.job(jobs,{chief:null})
+      assert.ok(job&&[zone,home].includes(job.zone),`${id} leaves its ${home} on the floor for ${job?.id}`)
+    }
+  },
+  'it steps out only for a gun that it has'(){
+    for(const [id,plans] of Object.entries({kestrel:['corner'],longreach:['corner'],thunderhead:['corner','shell'],broadside:['corner']})){
+      const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open})
+      const s={calm:0,hid:true,lost:1.5,met:true,camps:2,heat:0,d:60,pain:0,seen:false},wants=()=>plans.map(plan=>p.book.plans[plan].want(s,p))
+      p.post=()=>({hide:p.f.drive.pos.clone(),out:p.f.drive.pos.clone(),cover:'x',side:1});p.wall=()=>null
+      assert.ok(wants().every(n=>n>0),id+' with its guns wants '+wants())
+      Object.defineProperty(p,'kit',{value:[]});assert.deepEqual(wants(),plans.map(()=>0),id+' without a gun')
+    }
+  },
+  'a Longreach without its rifle keeps moving'(){
+    let last=null,same=0
+    duel('longreach','kestrel',{seed:11,seconds:45,pilot:{skill:.65},before:({battle})=>battle.damage(battle.fighters[1],battle.fighters[0],'armR',1e5,'test',battle.fighters[0].centre,battle.fighters[0].centre.set(0,0,1)),each:({pilots:[p]})=>{
+      if(p.plan===last)return
+      last=p.plan;if(last?.id==='stalk'&&p.at.distanceTo(p.f.drive.pos)<2)same++
+    }})
+    assert.ok(same<3,'it chose the spot under its own feet '+same+' times')
   },
   'it dodges, and then a second shot will find it'(){
     const dashes=[]

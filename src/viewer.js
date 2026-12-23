@@ -144,7 +144,8 @@ async function boot(){
   const stages={
     garage:()=>garage??=createGarage({scene,r,canvas,pipeline,software,select,mechs,arena:()=>stages.arena()}),
     pilot:()=>pilot??=createPilot({view:model(),scene,r,canvas,pipeline,software,select,record}),
-    arena:()=>arena??=createArena({scene,r,canvas,pipeline,software,select,mechs,over:match=>stages.garage().over(match)})
+    // The garage comes first, so that its result hears a key before the arena behind it does.
+    arena:()=>{const {over}=stages.garage();return arena??=createArena({scene,r,canvas,pipeline,software,select,mechs,over})}
   }
   // 'garage', 'pilot', 'arena', or false for the inspector. `setup` is what the next one starts with.
   function select(name,setup){

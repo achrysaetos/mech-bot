@@ -115,7 +115,7 @@ export class Fighter{
   }
   // What the pilot asks for, within what the mech can do.
   obey(input){
-    if(!this.alive||this.stun>0){this.input={...IDLE,brace:!!this.alive&&this.input.brace};return}
+    if(!this.alive||this.stun>0){this.input={...IDLE,brace:!!this.alive&&!this.drive.fallen&&this.input.brace};return}
     const i={...IDLE,...input},axis=n=>Number.isFinite(n)?clamp(n,-1,1):0
     if(i.aim&&!i.aim.every(Number.isFinite))i.aim=null
     if(Object.values(this.weapons).some(w=>w.spec.kind==='slam'&&w.phase==='windup'))i.jump=false

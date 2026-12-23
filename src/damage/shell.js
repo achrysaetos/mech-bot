@@ -210,6 +210,8 @@ export class Shell{
       for(let i=from;i<from+count;i++)this.bone[i*4]=bone
       this.touch('skinIndex',from,count);this.owned[id].changed=true
     }
+    // The thinner bodies are put together again when the index changes.
+    for(const id of ids)this.touch('index',...this.owned[id].indices[0])
   }
   // Take pieces away for good (until they are restored).
   drop(ids){

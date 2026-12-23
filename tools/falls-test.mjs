@@ -4,6 +4,8 @@ import {Vector3} from 'three'
 import {Drive} from '../src/mech/drive.js'
 import {Figure, blank} from '../src/mech/figure.js'
 import {hull} from '../src/mech/hull.js'
+import {Motion} from '../src/mech/motion.js'
+import {kneeling, measure} from '../src/mech/rise.js'
 import {Battle} from '../src/combat/battle.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
@@ -38,6 +40,12 @@ for(const mech of mechs){
     assert(r.fastest<24,named(mech.id,name,'never jumps',r.fastest))
     assert(r.lowest>-.4,named(mech.id,name,'stays out of the floor',r.lowest))
   }
+  {
+    const {figure,stand}=new Drive(mech).reactions,motion=new Motion(figure,{at:new Vector3(),yaw:0})
+    motion.at(0,kneeling(measure(figure,stand))).sample(0)
+    const knee=figure.lowest(['knee.R',...figure.between.filter(b=>b.to==='knee.R').map(b=>b.name)])
+    assert(Math.abs(knee)<.05,named(mech.id,'kneels with its knee',knee.toFixed(2),'m from the floor'))
+  }
   const step=play(mech,once({...ways.back,power:1.3}),5)
   ends('stumble',step);assert.deepEqual(step.types,['stagger'],named(mech.id,'only stumbles'))
   assert(step.hips.at(-1).z<-.4,named(mech.id,'is carried along by the push'))
@@ -55,6 +63,16 @@ for(const mech of mechs){
     assert.equal(dead.types.at(-1),'settled',named(mech.id,'comes to rest when beaten from the',way))
     assert(!dead.types.includes('rise'),named(mech.id,'stays down'));assert.equal(dead.drive.fallen,Infinity)
     assert(dead.hips.at(-1).y<tall*.8,named(mech.id,'is down'));assert(dead.hips.at(-1).distanceTo(dead.hips.at(-120))<.01,named(mech.id,'lies still'))
+  }
+  // Getting up after a fall to the front or half to the side, no knee flips over its hip from one tick to the next.
+  for(const turn of [30,60,-30,-60,-120]){
+    const last={};let far=0
+    play(mech,(d,i)=>{
+      if(i===HIT)d.stagger({x:Math.sin(turn*Math.PI/180),z:Math.cos(turn*Math.PI/180),power:3,down:true,flat:true})
+      const rises=i>HIT&&d.reactions.act?.kind!=='fall'
+      for(const s of ['knee.L','knee.R']){const at=rises?d.locate(s,mech.joints[s].at):null;if(at&&last[s])far=Math.max(far,at.distanceTo(last[s]));last[s]=at}
+    },13)
+    assert(far<1.4,named(mech.id,'flips a knee by',far.toFixed(1),'m in one tick after a fall at',turn,'degrees'))
   }
   const spared=play(mech,(d,i)=>{if(i===HIT){d.spared=true;d.hear({type:'down'});d.topple({...ways.front,style:'kneel'})}},14)
   assert(!spared.types.includes('settled')&&spared.hips.at(-1).y>tall*.3,named(mech.id,'waits on its knee for the finishing blow'))

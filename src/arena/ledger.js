@@ -35,8 +35,10 @@ export class Ledger{
       const shot=now.shots.findLast(s=>s.who===e.by&&(e.shot?s.ids.includes(e.shot):s.weapon===e.weapon))
       if(shot)shot.landed=true
     }else if(e.type==='intercept'){
-      const shot=now.shots.findLast(s=>s.who===e.by&&s.ids.includes(e.shot))
-      if(shot)shot.stopped=true
+      for(const id of [e.shot,...(e.also??[]).map(o=>o.shot)]){
+        const shot=now.shots.findLast(s=>s.who===e.by&&s.ids.includes(id))
+        if(shot)shot.stopped=true
+      }
     }
   }
   // Damage of the last round that one mech took, added up by a field of the hits.

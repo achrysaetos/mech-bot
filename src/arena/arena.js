@@ -17,6 +17,7 @@ import {glass} from './glass.js'
 import {watch} from '../speed/watch.js'
 import {bench} from '../speed/bench.js'
 import {launch, launched, warm} from '../speed/warm.js'
+import {thinner} from '../speed/thin.js'
 import {layers} from './layers.js'
 import {stage} from '../scenes/stage.js'
 import {DUSK} from '../render/lights.js'
@@ -26,7 +27,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
   const panel=hud({mechs,stills,actions:{start,leave:()=>select('garage'),over,pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
-  const front=glass(),steady=watch({r,pipeline,canvas,software})
+  const front=glass(),steady=watch({r,pipeline,canvas,software}),thin=thinner()
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let raised=null,place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
 
@@ -65,7 +66,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
   const raise=()=>raised??=(async()=>{
     await announce(root,'Raising the arena')
     place=scenery(grounds[0],{software});fx=effects({software,pipeline,weather:place.weather});root.add(place.root,fx.root)
-    await fx.load(r);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv));fx.gas.sights=eye.sights
+    await Promise.all([fx.load(r),thin.ready]);eye.through((from,to,tv)=>fx.gas.hides(from,to,tv));fx.gas.sights=eye.sights
     extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
     extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software,pipeline}))
     prepare()
@@ -83,7 +84,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     for(const f of fight.battle.fighters){
       await announce(f.mech,'Building '+f.mech.name)
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
-      hull(f.mech)
+      hull(f.mech);thin.prepare(view)
       pipeline.adopt(view);root.add(view.root,wake.root)
       cast.push({view,wake})
       prepare()
@@ -110,6 +111,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
       return {fighter,view,wake,body:body??new Body(fighter,view,wake,fx)}
     })
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match);front.reset(match);steady.reset(match)
+    thin.reset(cast.map(({view,body})=>({view,skin:()=>body.hull.shell})))
     // Whoever is beaten here goes down in the finish.
     if(filmed()&&!scenes.calm())for(const f of match.battle.fighters)f.drive.spared=true
     for(const l of extras)l.reset?.(match,cast)
@@ -128,7 +130,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     pipeline.light(place.light||DUSK,place.weather)
     eye.enable(true);hands.enable(true);panel.show(true);front.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
-    warm(root,paint);paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
+    warm(root,paint);thin.warm(paint);paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
   }
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){
@@ -138,7 +140,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
       const input=match.player<0?undefined:hands.input(match)
-      for(const e of scenes.on?scenes.step(input):[...match.step(input),...scenes.crews.said()]){
+      for(const e of scenes.on?scenes.step(hands.trigger()):[...match.step(input),...scenes.crews.said()]){
         for(const c of cast)c.body.event(e,match)
         fx.event(e,match);eye.event(e,match);panel.event(e,match);front.event(e)
         steady.event(e)
@@ -167,9 +169,9 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera.updateMatrixWorld()
     fx.face(camera)
     for(const l of extras)l.face?.(camera)
-    pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})
+    pipeline.shadow(eye.focus,eye.span,190);thin.during(camera,steady.rows(w,h),()=>pipeline.draw(camera,fx.root,{lapse,pace:eye.pace}))
     panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
-    front.update(drawn,{hands,camera,hidden:panel.clean||scenes.on});drawn=lapse=0
+    front.update(drawn,{hands,camera,hidden:panel.clean||scenes.on,floor:panel.words});drawn=lapse=0
   }
   function frame(now){
     request=0
@@ -217,7 +219,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
   }
   const mode={switchOn,suspend,raise,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
-    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,hands,steady,get scenes(){return scenes},get scene(){return scenes?.state??null},skip:()=>scenes?.skip(),close,
+    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},get place(){return place},eye,hands,steady,thin,get scenes(){return scenes},get scene(){return scenes?.state??null},skip:()=>scenes?.skip(),close,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
   if(new URLSearchParams(location.search).has('verify')){window.arena=mode;window.speed=bench({mode,r,pipeline,canvas})}
   return mode

@@ -7,13 +7,16 @@ import {cast} from './shapes.js'
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,TAU=Math.PI*2
 export const SYSTEMS={
   smoke:{name:'Smoke canisters',full:3,text:'Each canister hides you for nine seconds, as long as your machine runs cool.'},
-  bricks:{name:'Reactive bricks',full:4,text:'Each brick blows outward and eats one big shot. Light guns knock them off.'},
-  interceptor:{name:'Interceptor',full:8,text:'Shoots down rockets, missiles and shells. A big salvo empties it.'}
+  bricks:{name:'Reactive bricks',full:4,text:'Each brick blows outward and eats one big shot or one volley of rockets. Light guns knock them off.'},
+  interceptor:{name:'Interceptor',full:8,text:'Shoots down rockets, missiles and shells. One round takes those that fly close together. A big salvo empties it.'}
 }
 export const CLOUD={radius:14,life:9,form:.45,fade:2,high:5}
 const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
-const BIG=30,LEAK=.15              // damage that sets off a brick (half is enough for one heavy round), and the share that goes on into the hull
+const BIG=30,SPARK=5               // damage that makes a shot big, and that sets off a brick when it explodes
+const LEAK=.15,MOST=200            // the share of it that goes on into the hull, and the most that a brick can stop
+const COVER=2.4,HOLD=1             // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
+const BURST=6                      // metres around a stopped shot in which the rest of its volley goes down too
 const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
 const SLEW=14,SERVO=44,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
 const LATE=.07,LAST=.03            // seconds it needs to settle on a new threat, and before a shot passes to hit it at all
@@ -25,8 +28,12 @@ const spent=(battle,f,s)=>{if(!s.left)battle.emit('empty',{who:f.id,system:s.id}
 export const bricksOf=mech=>Object.keys(mech.zones).filter(n=>/^brick\d+$/.test(n))
 // Zones that a system stands on. A box has one, the bricks have one each.
 export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):[id]
+// Where a part hangs: the joint, and the place in its frame.
+const placeOf=(mech,zone)=>{const {joint,at}=mech.hit.find(v=>v.zone===zone);return [joint,at]}
 // What a shot counts as. A blueprint can say so itself with `family`.
 export const family=s=>s.family||(s.kind==='missile'||s.kind==='shell'&&s.splash>0?'explosive':s.damage>=BIG?'big':'stream')
+// What sets off a brick: anything that explodes, and one big shot (half of that is enough for one heavy round).
+const heavy=(s,damage)=>{const kind=s&&family(s);return kind==='explosive'&&damage>=SPARK||kind==='big'&&damage>=BIG/2}
 // The siege tube's rocket wears a steel nose that these small rounds bounce off.
 const catchable=s=>!s.armoured&&['missile','shell'].includes(s.kind)&&!s.throws&&!s.returns&&family(s)==='explosive'
 
@@ -134,9 +141,13 @@ function guard(battle,f,s,dt){
   cues['guard.recoil']=Math.max(0,(cues['guard.recoil']||0)-dt/.1)
   // Close to straight up, a wide turn is a small angle.
   if(!next||s.clock||Math.max(Math.abs(off)*Math.cos(pitch),Math.abs(tip))>ALIGNED||next.at.distanceTo(from)>REACH)return
-  next.spent=true;s.rounds--;s.clock=BEAT;cues['guard.recoil']=1
-  battle.emit('intercept',{who:f.id,by:next.who,shot:next.id,from:flat(from),at:flat(next.at),left:s.left})
-  battle.emit('fade',{shot:next.id,at:flat(next.at)})
+  s.rounds--;s.clock=BEAT;cues['guard.recoil']=1
+  // The burst takes the rest of a tight volley along.
+  next.spent=true
+  const also=battle.shots.filter(o=>!o.spent&&!o.back&&catchable(o.spec)&&o.who===next.who&&o.at.distanceTo(next.at)<BURST)
+  for(const o of also)o.spent=true
+  battle.emit('intercept',{who:f.id,by:next.who,shot:next.id,also:also.map(o=>({shot:o.id,at:flat(o.at)})),from:flat(from),at:flat(next.at),left:s.left})
+  for(const o of [next,...also])battle.emit('fade',{shot:o.id,at:flat(o.at)})
   spent(battle,f,s)
 }
 
@@ -167,17 +178,27 @@ export const support=battle=>{
         }
       }
     },
-    // One big blow sets a brick off. It is gone then, and most of the blow with it.
-    blow(amount,{by,who,zone,spec,at,source}){
-      if(!/^brick\d+$/.test(zone.name)||zone.lost||!spec)return amount
-      const kind=family(spec)
-      if(kind==='stream'||amount<(kind==='big'?BIG/2:BIG))return amount
-      Object.assign(zone,{hp:0,lost:true});who.touch()
+    // Whatever sets a brick off is a blow on the hull behind it. Light fire only knocks the brick itself about.
+    zone:(name,{who,spec,amount})=>/^brick\d+$/.test(name)&&heavy(spec,amount)?Object.values(who.zones).find(z=>z.vital).name:name,
+    // A brick on the spot or next to it goes off then, and takes most of the blow with it. Its blast has a second left
+    // for the rest of a volley, up to what one brick can stop.
+    blow(amount,{by,who,zone,struck,spec,side,at,source}){
       const s=who.system('bricks')
-      battle.emit('brick',{who:who.id,by:by.id,...source,zone:zone.name,at:flat(at),left:s.left})
-      spent(battle,who,s)
-      // The battle passes half of a blow on a lost zone to the core.
-      return amount*LEAK*2
+      if(!s||!zone.vital||!heavy(spec,amount/(who.mech.zones[zone.name].armor[side]||1)))return amount
+      s.blasts=(s.blasts??[]).filter(b=>battle.time-b.time<HOLD)
+      let blast=s.blasts.find(b=>b.left>=amount*(1-LEAK)&&at.distanceTo(who.drive.locate(...b.place))<COVER)
+      if(!blast){
+        const far=v=>v.zone===struck?0:v.at.distanceTo(at)
+        const [near]=who.volumes.filter(v=>/^brick\d+$/.test(v.zone)&&far(v)<COVER).sort((a,b)=>far(a)-far(b))
+        if(!near)return amount
+        Object.assign(who.zones[near.zone],{hp:0,lost:true});who.touch()
+        s.blasts.push(blast={time:battle.time,place:placeOf(who.mech,near.zone),left:MOST})
+        battle.emit('brick',{who:who.id,by:by.id,...source,zone:near.zone,at:flat(near.zone===struck?at:near.at),left:s.left})
+        spent(battle,who,s)
+      }
+      const stopped=Math.min(amount*(1-LEAK),blast.left)
+      blast.left-=stopped
+      return amount-stopped
     },
     after(dt){
       for(const c of battle.clouds){

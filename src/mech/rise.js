@@ -26,10 +26,10 @@ function take(figure,stand){
   const bulk=max(...figure.points['knee.L'].map(p=>p.z),.5)
   const m={l1,l2,reach,hip:at['hip.L'].x,foot:at['ankle.L'].x,ankle:at['ankle.L'].y,shoulder:at['shoulder.L'].x,neck:at.neck.y-figure.middle.y,girdle:at['shoulder.L'].y-figure.middle.y,
     kneel:l1*.96+min(1.15,bulk*.9),tall:stand.hips.at.y,size:figure.middle.y/5.5}
-  // Lower the kneeling pose until its knee touches. The knee plate of each mech is another size.
+  // Lower or raise the kneeling pose until its knee touches. The knee plate of each mech is another size.
   for(let i=0;i<4;i++){
     const pose=new Motion(figure,{at:vector(),yaw:0}).at(0,kneeling(m)).sample(0)
-    m.kneel+=pose.hips.at.y-m.kneel-max(0,figure.lowest(['knee.R',...figure.between.filter(b=>b.to==='knee.R').map(b=>b.name)]))
+    m.kneel+=pose.hips.at.y-m.kneel-figure.lowest(['knee.R',...figure.between.filter(b=>b.to==='knee.R').map(b=>b.name)])
   }
   return m
 }
@@ -132,7 +132,7 @@ function knee(motion,m,stand,{way,lie,bed,sit,T,down,hold,heaves=1,prop=null,gua
     t=.6*T
     mirror((side,k)=>{
       motion.at(t,shove(side,k)??{['hand.'+side]:[k*m.shoulder*1.35,.6*m.size,m.girdle*.72],['elbow.'+side]:[k*.75,.9,-.45],['plant.'+side]:[1,0,0]})
-      motion.at(t*1.4,{['foot.'+side]:[k*m.foot*.8,m.ankle*1.25,-(m.l1+m.l2)*.82],['sole.'+side]:[1.2,0,0],['knee.'+side]:[k*.15,-1,.35]})
+      motion.at(t*1.4,{['foot.'+side]:[k*m.foot*.8,m.ankle*1.25,-(m.l1+m.l2)*.97],['sole.'+side]:[1.2,0,0],['knee.'+side]:[k*.15,-1,.35]})
     })
     motion.at(t,{...bed,head:[-.35,0,0]})
     if(heaves>1){
@@ -145,7 +145,7 @@ function knee(motion,m,stand,{way,lie,bed,sit,T,down,hold,heaves=1,prop=null,gua
     // Push the chest off the floor, then the knees come under.
     t+=.8*T
     motion.at(t,{hips:[0,max(sit,.5*m.kneel),-.1*m.l1],lean:[min(.92,lie*.8),0,0],chest:[-.05,0,0],head:[-.4,0,0]})
-    mirror((side,k)=>motion.at(t,shove(side,k)??{['hand.'+side]:[k*m.shoulder*1.25,.6*m.size,m.girdle*.78],['plant.'+side]:[1,0,0],['elbow.'+side]:[k*.8,.3,-.6]}))
+    mirror((side,k)=>motion.at(t,shove(side,k)??{['hand.'+side]:[k*m.shoulder*1.25,.6*m.size,m.girdle*.78],['plant.'+side]:[1,0,0],['elbow.'+side]:[k*.8,.3,-.6],['foot.'+side]:[k*m.foot*.8,m.ankle*1.25,-(m.l1+m.l2)*.97]}))
     z=.05*m.l1
     motion.at(t+.45*T,{hips:[0,m.kneel*1.02,z-.1*m.l1],lean:[.6,0,0],['foot.'+up]:[-s*m.foot*1.15,m.ankle+.6*m.size,z-.1*m.l1],['sole.'+up]:[.35,0,0],['knee.'+up]:[-s*.35,.1,1]})
     t+=.85*T

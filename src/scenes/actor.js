@@ -127,6 +127,7 @@ export class Actor{
   spare(){
     const {glow}=this.body
     this.ready();this.fighter.alive=true;this.drive.spared=true;this.body.hold()
+    const guard=this.fighter.system('interceptor');if(guard)guard.on=false   // it must not shoot down the last volley
     for(const [name,level] of glow)glow.set(name,min(level,.012))
   }
   // Down on a knee, where it waits for the end. One that lies there already stays as it is.

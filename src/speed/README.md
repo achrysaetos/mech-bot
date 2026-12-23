@@ -7,6 +7,8 @@ The game has to show 60 pictures a second in a duel on a MacBook Air with an App
 | [watch.js](watch.js) | What the page talks to. Picks the level of quality behind the loading screen, sets the picture size, and writes down how each fight ran |
 | [quality.js](quality.js) | The values of `pipeline.quality` for low, medium and high, and the `steps` of each: the size of the smoothed picture and the share of its width that solids are drawn at |
 | [pacer.js](pacer.js) | Goes down the `steps` of the level while pictures come late, and up again once they are on time. The last step is the floor. The canvas always has the size of the screen |
+| [thin.js](thin.js) | Draws a mech with fewer triangles while it is far away: `prepare(view)` where it is built, `reset(cast)`, and `during(camera,rows,draw)` round the picture |
+| [carve.js](carve.js) | Makes these thinner bodies from the fight model, which takes .3 s for each mech on an M1 |
 | [warm.js](warm.js) | Starts all shaders at once while the mechs are built, then draws everything once behind the loading screen, so that a fight compiles and uploads nothing |
 | [log.js](log.js) | How evenly the pictures of a fight came, and what happened before each late one |
 | [bench.js](bench.js), [meter.js](meter.js) | The speed test, only with `?verify` |
@@ -17,12 +19,16 @@ Press the key left of the 1 (`` ` ``) in a fight. A line at the top shows pictur
 
 `arena.steady.fights` holds the last fights. If the page is an artifact that declares a database, each fight is also saved there under `speed/`. It is never sent anywhere else.
 
+## A picture that hardly moves
+
+`steady.rest(true)` draws it 30 times a second with the pixels that this leaves time for, and `steady.due(gap)` says when the next one is due. The title of the garage uses it. A machine that can draw every pixel 60 times a second goes on doing so.
+
 ## Check a change
 
 ```sh
 npm run speed                              # counts against the budget, in any browser
 npm run speed -- --mechs=longreach,stiletto
-npm run test:speed                         # the pacer, without a browser
+npm run test:speed                         # the pacer and the thinner mechs, without a browser
 ```
 
 `npm run speed` plays a whole duel and fails when a limit is passed: 600,000 triangles or 100 draw calls in the busiest pass, 400 MB on the card, a 10 MB page, or any shader, geometry or texture made during the fight. These counts are right on every machine. Times are only true on a real graphics card.
@@ -41,6 +47,15 @@ There, open the page with `?verify#arena` and use the console:
 | `speed.loading()` | How long each step of loading took |
 
 [tools/speed/boot.js](../../tools/speed/boot.js) runs any pushed commit in a blank page. That way a branch can be timed before it is merged.
+
+## Thinner mechs
+
+A fight model has 84,000 to 137,000 triangles, several for each pixel from the raised camera. There are three thinner bodies, whose surface is off by up to 1.5, 3 and 6 cm. They have about 65%, 50% and 33% of the triangles. A mech wears one of them as soon as its error is no wider than a pixel of the solids, so the change can't be seen. On an M1 this saves about 1 ms of a picture.
+
+- Painted signs and lamps keep all their triangles. A piece shorter than twice the error is left out.
+- The bodies are only another index on the buffers of the fight model. New corners, where a side needs a normal or a distance to a worn edge (`rim`) of its own, go to the end of the buffers. So `prepare()` has to run before a `Shell` copies them.
+- A piece that is dented, cut or gone is drawn from the `Shell`, with every triangle.
+- Shadows and the depth pass use the same body as the picture.
 
 ## Rules for the other parts
 
