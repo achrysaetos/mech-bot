@@ -137,7 +137,7 @@ void main(){
 const target=(w,h,type=HalfFloatType,filter=LinearFilter)=>new WebGLRenderTarget(w,h,{type,format:RGBAFormat,depthBuffer:false,magFilter:filter,minFilter:filter})
 export class Lens{
   constructor(shared){
-    this.move=new Pass('motion blur',{...world,now:{value:null},raw:{value:null},thin:{value:null},inSize:{value:[1,1]},jitter:{value:null},airy:{value:0},warps:{value:null},outSize:{value:[1,1]},blur:{value:0},warped:{value:0},wasView:shared.wasView,eyeTurn:shared.eyeTurn},worldGLSL+MOVE)
+    this.move=new Pass('motion blur',{...world,now:{value:null},raw:{value:null},thin:{value:null},inSize:{value:[1,1]},jitter:{value:[0,0]},airy:{value:0},warps:{value:null},outSize:{value:[1,1]},blur:{value:0},warped:{value:0},wasView:shared.wasView,eyeTurn:shared.eyeTurn},worldGLSL+MOVE)
     this.down=new Pass('bloom down',{from:{value:null},texel:{value:[0,0]},first:{value:0}},DOWN)
     this.up=new Pass('bloom up',{from:{value:null},texel:{value:[0,0]},weight:{value:1}},UP,{transparent:true,blending:AdditiveBlending})
     this.meter=new Pass('meter',{from:{value:null},was:{value:null},quick:{value:1}},METER)
