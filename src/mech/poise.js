@@ -12,7 +12,7 @@
 //   limp     its way with bad legs: how far it `sag`s onto one, how far it is `heave`d up over the good one and
 //            throws its trunk over it in a `swing`, how much it `spare`s the bad one in time and weight, how much
 //            of the foot it lets `drag`, and how far it is `hurt` into a hunch when it is nearly beaten. `guard`
-//            is where its arms go as it sinks
+//            is where its arms are held with bad legs
 const COMMON={
   tempo:1,
   reel:{hz:1.5,loose:1},
@@ -31,7 +31,7 @@ const OWN={
     rise:{guard:'L',prop:'R',gun:'R',hold:.35},
     sink:{down:'R',hand:'R',guard:'L',hold:.9},
     death:{ahead:.3,aside:2.5},
-    // The lower it sinks, the more it hides behind the shield.
+    // The worse its legs, the more it hides behind the shield.
     limp:{guard:{'shoulder.L':[-.32,-.3,0],'elbow.L':[-.4,-.25,0]}}
   },
   // A gun carriage: every step is a stomp, nothing about it is quick, and the first try fails.

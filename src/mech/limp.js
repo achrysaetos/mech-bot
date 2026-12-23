@@ -20,7 +20,7 @@ const SHAKE=[6.3,.016] // how fast a dead knee trembles, in Hz, and how far the 
 const FLING=.3         // hips turned to throw a leg forward that its own drive no longer lifts
 const WADDLE=.2        // chest over a hip that carries the weight
 const WADE=.55         // hips down when both legs are bad
-const GUARD=.8         // metres down at which an arm is all the way in its `guard`
+const GUARD=.4         // metres that an arm in its `guard` has already come up
 const LIST=.08,FALL=.125 // a body without a gyro always leans a little, and falls this much further before it notices
 const STEP=.5          // metres that its feet come out to catch it
 const SLUMP=[.17,.5]   // chest down for good with a dead reactor, and while its power is gone
@@ -49,7 +49,7 @@ export function weak({strain:{k}}){
 export function limp(drive){
   // Only for the skeleton that biped() makes.
   if(!drive.walker||!['base','waist','chest','neck','shoulder.L','elbow.L','shoulder.R','elbow.R'].every(n=>drive.rig.has(n)))return {}
-  const {tempo,size,walker,mech}=drive,way=poiseOf(mech).limp,guard=Object.entries(way.guard)
+  const {tempo,size,walker,mech}=drive,way=poiseOf(mech).limp,guard=Object.entries(way.guard),braced=Object.fromEntries(SIDES.map(s=>[s,way.guard['shoulder.'+s]?GUARD:0]))
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
   const sag={L:new Spring(),R:new Spring()},stiff=2*PI*2.1/tempo
   // heave   up over the good leg, to the left and to the right     tip     the chest comes after the hips
@@ -131,7 +131,7 @@ export function limp(drive){
     }
     heave.step(up,dt);tip.step(sag.L.at-sag.R.at,dt);rush.step(.16*size*ahead,dt);fling.step(throws,dt);over.step(lean,dt)
     wade.step(WADE*way.sag*felt(both)*ground,dt)
-    for(const s of SIDES)ails.low[s]=wade.at+(.72*(sag.L.at+sag.R.at)+2.6*TILT[0]*SIDE[s]*(sag.L.at-sag.R.at))/size
+    for(const s of SIDES)ails.low[s]=wade.at+(.72*(sag.L.at+sag.R.at)+2.6*TILT[0]*SIDE[s]*(sag.L.at-sag.R.at))/size-braced[s]*max(now.sore.L,now.sore.R)
     // A landing drives a bad knee in, the harder the fall.
     if(altitude>0)now.air=drive.vy
     else if(now.air<0){for(const s of SIDES)sag[s].kick(-.42*now.air*felt(leg[s].knee));now.air=0}
@@ -171,7 +171,8 @@ export function limp(drive){
         rig.turn('chest',.05*abs(fling.at),-.75*FLING*fling.at,-1.3*WADDLE*over.at);rig.turn('neck',0,-.2*FLING*fling.at,.7*WADDLE*over.at)
       }
       if(wade.at>1e-4){const w=wade.at;rig.move('base',0,-size*w,-.1*size*w);rig.turn('chest',.5*w,0,0);rig.turn('neck',-.42*w,0,0)}
-      for(const [n,row] of guard){const w=min(1,max(0,ails.low[n.slice(-1)])/GUARD);if(w)rig.turn(n,...row.map(a=>a*w))}
+      // Held there all the time, and not only when the hips are down: an arm this heavy does not flap.
+      const w=max(now.sore.L,now.sore.R);if(w)for(const [n,row] of guard)rig.turn(n,...row.map(a=>a*w))
       const g=max(felt(now.gyro),.9*abs(now.jet))
       if(g>1e-4){
         const list=LIST*felt(now.gyro)*(1-boost)+HANG*now.jet,roll=list+FALL*g*now.x,pitch=.7*FALL*g*now.z

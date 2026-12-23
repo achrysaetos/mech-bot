@@ -76,6 +76,7 @@ const tests={
         const at=hip(d,'L'),v=last===null?null:at-last
         if(fast!==null)jerk=Math.max(jerk,Math.abs(v-fast)*TICK)
         fast=v;last=at
+        for(const n in d.joints)assert.ok(Number.isFinite(d.joints[n].p.y),m.id+' '+works+' at '+wear+' loses its '+n)
       })
       const what=m.id+' '+works+' at '+wear
       smooth(run,what)
