@@ -21,8 +21,8 @@ import {DUSK} from '../render/lights.js'
 const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
-  const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)suspend(true)}}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
+  const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},follow:id=>{eye.follow(id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software})
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let raised=null,place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
@@ -143,13 +143,14 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   function frame(now){
     request=0
     if(!running||loading)return
+    // Asked for first, so that a mistake in one picture does not stop the fight for good.
+    if(!paused||now<awake)request=requestAnimationFrame(frame)
     const gone=last?clamp((now-last)/1000,0,.1):0
     if(paused)eye.update(gone,match,hands)
     else{steady.start(last&&now-last,match);advance(gone)}
     last=now
     paint()
     if(!paused)steady.end(match)
-    if(!paused||now<awake)request=requestAnimationFrame(frame)
   }
   // While the fight is paused the camera still follows the hand, and rests when the hand does.
   function look(){
@@ -162,7 +163,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     paused=value;last=0
     for(const l of extras)l.enable?.(running&&!paused)
     if(!running||loading)return
-    if(paused)paint()
+    if(paused){hands.free();paint()}
     else request||=requestAnimationFrame(frame)
   }
   async function switchOn(on){
