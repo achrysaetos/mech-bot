@@ -36,6 +36,7 @@ export class Lights{
     // Lightning lights the clouds, and the clouds light everything.
     const bolt=spare.setRGB(.8,.9,1.15).multiplyScalar(storm*1.6)
     tint(sky.horizon,u.skyColor.value).lerp(tint(sky.zenith,new Color()),.5).multiplyScalar(sky.power??1).add(bolt)
+    if(place.kick)tint(place.kick.color,u.kick.value).multiplyScalar(place.kick.power);else u.kick.value.setRGB(0,0,0)
     tint(sky.ground,u.groundColor.value).multiplyScalar(sky.power??1)
     tint(haze.color,u.hazeColor.value).add(bolt.multiplyScalar(.35))
     u.hazeSun.value.copy(u.keyColor.value).multiplyScalar(haze.sun??.3)

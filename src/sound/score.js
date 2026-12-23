@@ -28,8 +28,8 @@ export class Score{
   quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
-    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),venting:false,hot:false}))
-    this.count=Math.ceil(match.clock)
+    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),venting:false,hot:false}))
+    this.count=Math.ceil(match.clock)+1
   }
   stop(){
     for(const a of this.actors){for(const l of [...Object.values(a.loops),a.ray])l?.end();a.loops={};a.ray=null}
@@ -42,7 +42,8 @@ export class Score{
   // Events come in before the picture moves on. They are played together with it, each at its own moment.
   // `last` and `spec` have to be read now, because the fight goes on.
   event(e){
-    const w=e.weapon&&e.who!==undefined&&this.actors[e.who]?.f.weapons[e.weapon]
+    // In a hit, `who` is the one that was struck. The gun belongs to the other.
+    const w=e.weapon&&this.actors[e.type==='hit'?e.by:e.who]?.f.weapons[e.weapon]
     this.queue.push({e,spec:w?.spec,last:e.type==='fire'&&!!w&&w.left<=0})
   }
   update(world,match,dt){
@@ -114,7 +115,8 @@ export class Score{
       if(on)a.ray?.set({at:a.beam.at,time:.02,behind:veil})
       else{a.ray?.end(.03);this.say(a.beam.name+'.after',a.beam.at,{gain:own?3:0});a.ray=a.beam=null}
     }
-    if(!f.alive&&a.charging){mixer.cut(a.charging);a.charging=null}
+    // A stun, a lost gun or the bell stops a charge. `fire` takes it off the list, so that it rings out.
+    for(const [weapon,voice] of a.charging)if(f.weapons[weapon]?.phase!=='windup'){mixer.cut(voice);a.charging.delete(weapon)}
     if(own)for(const w of a.armed)if(!f.weapons[w]||f.weapons[w].disabled)a.armed.delete(w)
       else if(f.weapons[w].phase==='ready'&&!f.weapons[w].clock){a.armed.delete(w);this.tell('pit.ready')}
   }
@@ -163,7 +165,7 @@ export class Score{
     if(this.thrill>.75&&this.clock-this.cheered>5){this.crowd('cheer',.3);this.thrill*=.7}
     const mood=min(1,max(this.thrill,this.place.crowd?.mood??0))
     this.bed('place.air',0);this.bed('place.murmur',this.held?-18:-3+9*mood,1+.08*mood)
-    this.scenery()
+    this.scenery(dt)
     // The last three seconds before a round starts, and before its bell.
     if(phase!=='over'&&phase!=='bell'){
       const left=Math.ceil(clock-1e-6)
@@ -178,7 +180,7 @@ export class Score{
   }
 
   // Machines of the arena, and the weather over it. scenery.js moves their levels.
-  scenery(){
+  scenery(dt){
     const {noises=[],weather}=this.place,wet=weather?.rain??0,wind=hypot(...[weather?.wind??.12].flat())
     for(const {id,kind,at,level} of noises){
       const name='place.'+kind,key=name+id,sound=this.mixer.stock.get(name)
@@ -190,14 +192,17 @@ export class Score{
     this.bed('place.rain',wet>.02?louder(wet):-60);this.bed('place.wind',-6+louder(max(.02,wind))/2)
     // Light first, then the sound: the strike is a few hundred metres away.
     const flash=weather?.flash??0
-    if(flash>.8&&this.bolt<=.8)this.mixer.play('place.thunder',{when:between(.5,1.8),gain:between(-5,1),rate:between(.85,1.1)})
-    this.bolt=flash
+    // One strike flickers up to four times. A weak one is far away.
+    if(flash>.12){
+      if(this.bolt<=0)this.mixer.play('place.thunder',{when:between(.4,1)+1.6*(1-min(1,flash)),gain:-7+7*min(1,flash)+between(-1,1),rate:between(.85,1.1)})
+      this.bolt=2
+    }else this.bolt-=dt
   }
 
   // ---- What the pilot hears ----
   cockpit(match,dt){
     const me=this.mine
-    if(!me||!me.f.alive||match.phase==='over'||match.phase==='ready')return
+    if(!me||!me.f.alive||['ready','break','over'].includes(match.phase))return
     const {f}=me,{battle}=match,{clock}=this,tell=name=>this.tell(name)
     let near=Infinity
     for(const s of battle.shots)if(s.target===f.id&&!s.back)near=min(near,s.at.distanceTo(f.centre))

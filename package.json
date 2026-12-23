@@ -5,10 +5,10 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "page": "node tools/build.mjs --page",
-    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/scans/marks-test.mjs && npm run test:battle && node tools/cover-test.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs && npm run test:frame && npm run test:arena && npm run test:damage && npm run test:sound && npm run test:speed",
-    "test:battle": "node tools/battle-test.mjs && node tools/volley-test.mjs && node tools/swap-test.mjs && node tools/falls-test.mjs",
+    "test": "node geometry-quality-kit/selftest.js && node tools/gait.mjs && node tools/scans/marks-test.mjs && npm run test:battle && node tools/cover-test.mjs && node tools/handling-test.mjs && node tools/falls-test.mjs && node tools/control-test.mjs && node tools/ui.mjs && node tools/flight-test.mjs && npm run test:frame && npm run test:arena && npm run test:damage && npm run test:sound && npm run test:speed",
+    "test:battle": "node tools/battle-test.mjs && node tools/volley-test.mjs && node tools/swap-test.mjs && node tools/handling-test.mjs && node tools/falls-test.mjs",
     "test:cover": "node tools/cover-test.mjs",
-    "test:sound": "node tools/sound-test.mjs",
+    "test:sound": "node tools/score-test.mjs && node tools/sound-test.mjs",
     "test:frame": "node tools/frame-test.mjs",
     "test:damage": "node tools/damage-test.mjs 5 && node tools/damage-test.mjs 8 stiletto,longreach && node tools/damage-test.mjs 9 broadside,kestrel",
     "test:arena": "node tools/match-test.mjs && node tools/arena-test.mjs && node tools/sight-test.mjs && node tools/arena-ui.mjs && node tools/match-ui.mjs && node tools/camera-test.mjs && node tools/scene-test.mjs",

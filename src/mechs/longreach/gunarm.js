@@ -59,7 +59,7 @@ function band(f){
   f.hull(D,'x',[[outer-.12,0,-SEAT,.8,.98,.1],[outer-.02,0,-SEAT,.8,.98,.1],[outer,0,-SEAT,.77,.95,.09]],.012)
   if(f.lite)return
   for(const y of [-SEAT-.4,-SEAT+.4])for(const z of [-.3,.3])f.face([outer,y,z],'x').bolt(0,0,0,.026)
-  f.face([-.535,-SEAT,0],'x',-1).code(0,0,0,.16,'ivory','02')
+  f.face([-.535,-SEAT,0],'x',-1).flip(-1).code(0,0,0,.16,'ivory','02')
 }
 
 // The elbow housing, square to the gun, where coolant and power come out.

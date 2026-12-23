@@ -26,11 +26,17 @@ export class Ledger{
     const {now,battle:{fighters}}=this
     if(e.type==='fire'){
       const f=fighters[e.who],foe=fighters.find(g=>g.team!==f.team&&g.alive)
-      now.shots.push({who:e.who,weapon:e.weapon,shot:e.shot,landed:false,far:foe?foe.drive.pos.distanceTo(f.drive.pos):null})
+      // Everything that one pull of the trigger of a gun with counted shots sends out is one shot, and so is every load of pellets.
+      const ids=e.shots??[e.shot],pull=f.weapons[e.weapon].shots??null,last=now.shots.findLast(s=>s.who===e.who&&s.weapon===e.weapon)
+      if(pull!==null&&last?.pull===pull)last.ids.push(...ids)
+      else now.shots.push({who:e.who,weapon:e.weapon,ids,pull,landed:false,stopped:false,far:foe?foe.drive.pos.distanceTo(f.drive.pos):null})
     }else if(e.type==='hit'&&e.by!==e.who){
       now.hits.push({who:e.who,by:e.by,weapon:e.weapon,zone:e.zone,side:e.side,damage:e.damage,...this.was[e.who]})
-      const shot=now.shots.findLast(s=>s.who===e.by&&(e.shot?s.shot===e.shot:s.weapon===e.weapon))
+      const shot=now.shots.findLast(s=>s.who===e.by&&(e.shot?s.ids.includes(e.shot):s.weapon===e.weapon))
       if(shot)shot.landed=true
+    }else if(e.type==='intercept'){
+      const shot=now.shots.findLast(s=>s.who===e.by&&s.ids.includes(e.shot))
+      if(shot)shot.stopped=true
     }
   }
   // Damage of the last round that one mech took, added up by a field of the hits.

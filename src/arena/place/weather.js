@@ -12,20 +12,24 @@ export const MOODS=[
   {name:'dusk',key:{dir:toward(184,16.6),color:[1,.66,.39],power:4.2,size:.0095},
     sky:{zenith:[.062,.11,.2],horizon:[.36,.31,.27],ground:[.05,.045,.04],power:1,clouds:.62},
     haze:{color:[.068,.07,.077],density:.0022,floor:26,sun:.16,high:.00018},exposure:.95,adapt:.3,floods:0,tone:[1,.93,.82],
-    weather:{wet:.42,rain:0,wind:[2.5,4.5],gust:.35,heat:0},spill:[.02,.02,.02],phones:.03},
+    weather:{wet:.42,rain:0,wind:[2.5,4.5],gust:.35,heat:0},spill:[.02,.02,.02],phones:.03,
+    kick:{color:[.62,.78,1],power:.5},grade:{contrast:1.2,saturation:1.16,warm:[1.03,1,.95],cool:[.93,.99,1.09]}},
   {name:'storm',key:{dir:toward(203,52),color:[.7,.86,1],power:.55,size:.09},
     sky:{zenith:[.035,.05,.066],horizon:[.1,.135,.16],ground:[.012,.016,.019],power:1,clouds:.97},
     haze:{color:[.03,.042,.052],density:.0042,floor:46,sun:.2,high:.0006},exposure:1.05,adapt:.22,floods:5200,tone:[.82,.93,1],
-    weather:{wet:1,rain:1,wind:[7,11],gust:.6,heat:0},spill:[.01,.013,.016],phones:.08},
+    weather:{wet:1,rain:1,wind:[7,11],gust:.6,heat:0},spill:[.01,.013,.016],phones:.08,
+    kick:{color:[.6,.82,1],power:1.3},grade:{contrast:1.22,saturation:1.3,warm:[1,1.01,1],cool:[.84,1,1.15]}},
   {name:'night',key:{dir:toward(32,30),color:[.75,.87,1],power:.5,size:.02},
     sky:{zenith:[.004,.0065,.012],horizon:[.03,.024,.024],ground:[.009,.008,.008],power:1,clouds:.6},
     haze:{color:[.007,.0068,.008],density:.004,floor:38,sun:.1,high:.0004},exposure:1.25,adapt:.18,floods:7500,tone:[.84,.93,1],
-    weather:{wet:.7,rain:0,wind:[1.5,3],gust:.3,heat:1},spill:[.006,.008,.011],phones:.16}
+    weather:{wet:.7,rain:0,wind:[1.5,3],gust:.3,heat:1},spill:[.006,.008,.011],phones:.16,
+    kick:{color:[.62,.8,1],power:1.1},grade:{contrast:1.22,saturation:1.24,warm:[1.04,1,.94],cool:[.84,.97,1.2]}}
 ]
 const mix=(a,b,t)=>a+(b-a)*t,ease=t=>t*t*(3-2*t),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export function sky({root,far,software}){
   const masts=MASTS.map((a,i)=>({at:[Math.sin(a)*(HEAD.r-1),HEAD.y,Math.cos(a)*(HEAD.r-1)],to:[Math.sin(a)*-AIM*.4,0,Math.cos(a)*-AIM*.4],color:[1,1,1],power:0,angle:.36,shaft:true,own:.86+.28*((i*.37)%1)}))
-  const light={key:{dir:[0,1,0],color:[1,1,1],power:1,size:.01},sky:{zenith:[0,0,0],horizon:[0,0,0],ground:[0,0,0],power:1,clouds:.5},haze:{color:[0,0,0],density:0,floor:30,sun:.3,high:0},floods:[],lamps:[],exposure:1,adapt:.3,room:150}
+  const light={key:{dir:[0,1,0],color:[1,1,1],power:1,size:.01},sky:{zenith:[0,0,0],horizon:[0,0,0],ground:[0,0,0],power:1,clouds:.5},haze:{color:[0,0,0],density:0,floor:30,sun:.3,high:0},floods:[],lamps:[],exposure:1,adapt:.3,room:150,
+    kick:{color:[1,1,1],power:0},grade:{contrast:1,saturation:1,warm:[1,1,1],cool:[1,1,1]}}
   const weather={wet:0,rain:0,wind:[0,0],flash:0,heat:0},mood={spill:[0,0,0],phones:0,floods:0}
   let from=MOODS[0],to=MOODS[0],t=1,span=1,clock=0,strike=4,bolt=null
   const rand=lcg(8086)
@@ -38,6 +42,8 @@ export function sky({root,far,software}){
     if(from===MOODS[0]&&first&&from!==to){const s=toward(184,16.6*mix(1,.35,k*2));key.dir.splice(0,3,...s)}
     lerp(light.sky.zenith,from.sky.zenith,to.sky.zenith,k);lerp(light.sky.horizon,from.sky.horizon,to.sky.horizon,k);lerp(light.sky.ground,from.sky.ground,to.sky.ground,k);light.sky.clouds=mix(from.sky.clouds,to.sky.clouds,k)
     lerp(light.haze.color,from.haze.color,to.haze.color,k);lerp(light.haze,from.haze,to.haze,k)
+    lerp(light.kick.color,from.kick.color,to.kick.color,k);lerp(light.kick,from.kick,to.kick,k)
+    lerp(light.grade,from.grade,to.grade,k);lerp(light.grade.warm,from.grade.warm,to.grade.warm,k);lerp(light.grade.cool,from.grade.cool,to.grade.cool,k)
     light.exposure=mix(from.exposure,to.exposure,k);light.adapt=mix(from.adapt,to.adapt,k);lerp(mood.spill,from.spill,to.spill,k);mood.phones=mix(from.phones,to.phones,k)
     // Lamps of this size do not fade. They strike one after the other and flicker until they are hot.
     mood.floods=0
@@ -116,7 +122,8 @@ function falling(software){
       float tall=sheet?2.6+1.6*own:.5+.35*own;
       vec3 a=p,b=p-v/length(v)*tall,mid=(a+b)*.5,look=mid-eyeAt;float far=length(look);
       vec3 side=normalize(cross(b-a,look));
-      float px=2.*lens.y*far*pixel.y,w=max(sheet?.014:.0042,px*.5),thin=(sheet?.014:.0042)/w;
+      // Never thinner than two pixels, with a soft edge, so that a slanted streak has no steps.
+      float px=2.*lens.y*far*pixel.y,w=max(sheet?.014:.0042,px),thin=(sheet?.014:.0042)/w;
       vec3 at=mix(a,b,position.y)+side*position.x*w;
       vec4 e=viewMatrix*vec4(at,1.);gl_Position=projectionMatrix*e;
       // A drop shows the sky behind it, and lights up against the lamps.
@@ -124,10 +131,10 @@ function falling(software){
       for(int i=0;i<floodCount;i++)l+=floodLight(i,mid,d)*(.35+3.*pow(max(dot(look/far,d),0.),5.));
       for(int i=0;i<poolCount;i++)l+=poolLight(i,mid,d)*.5;
       l*=.4;
-      float a1=(sheet?.3:.36)*pow(thin,.75)*smoothstep(2.,5.,far)*(sheet?smoothstep(14.,26.,far)*(1.-smoothstep(48.,60.,far)):1.-smoothstep(11.,15.,far))*step(0.,p.y);
+      float a1=(sheet?.28:.33)*pow(thin,.75)*smoothstep(2.,5.,far)*(sheet?smoothstep(14.,26.,far)*(1.-smoothstep(48.,60.,far)):1.-smoothstep(11.,15.,far))*step(0.,p.y);
       c=vec4(l*1.25,a1*clearness(mid));across=position.x;where=e.xyz;
     }`,fragmentShader:'varying vec4 c;varying float across;varying vec3 where;\n'+worldGLSL+`
-    void main(){float a=c.a*(1.-across*across*.7)*soften(-where.z,.4);gl_FragColor=vec4(c.rgb*a,a);}`})
+    void main(){float a=c.a*(1.-abs(across))*soften(-where.z,.4);gl_FragColor=vec4(c.rgb*a,a);}`})
   const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=40
   return {mesh,update(dt,{rain,wind}){
     const {value:d}=u.drift;d.x=(d.x+wind[0]*dt)%72000;d.y=(d.y+dt)%7200;d.z=(d.z+wind[1]*dt)%72000

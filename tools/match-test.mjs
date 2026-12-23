@@ -18,7 +18,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   run(m,420,events=>events.forEach(e=>e.type==='phase'&&phases.push([e.phase,e.round])))
   assert.deepEqual(phases,[['fight',1],['bell',1],['break',2],['fight',2],['bell',2],['break',3],['fight',3],['overtime',3],['over',3]])
   assert.ok(m.fought<60+60+RULES.patience+RULES.warning+RULES.closing+1,'the third round ends even if nobody fights')
-  assert.equal(new Match({entries:[0,1,2].map(()=>({mech:kestrel}))}).rounds,1,'a brawl has one round')
+  for(const rules of [{},{rounds:{brawl:[15,15]}}])assert.equal(new Match({entries:[0,1,2].map(()=>({mech:kestrel})),rules}).rounds,1,'a brawl has one round')
 }
 {
   // Damage stays, and one job each: the healthier mech chooses first.
@@ -39,7 +39,9 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.equal(m.choose(0,'patch:core'),false)
   assert.ok(m.choose(0,'patch:legL'));assert.equal(m.choose(0,'patch:armR'),false,'one job only')
   assert.equal(a.zones.legL.lost,true,'the work takes its time')
-  until(m,'fight')
+  const told=[]
+  until(m,'fight',events=>events.forEach(e=>e.type==='crew'&&told.push([e.who,e.stage,e.zone])))
+  assert.deepEqual(told,[[0,'start','legL'],[0,'done','legL']],'a job that is chosen between two ticks is told too')
   assert.equal(a.zones.core.hp,core,'the core stays as it was')
   assert.equal(a.zones.legL.hp,a.zones.legL.max*BREAK.share)
   assert.ok(!a.zones.legL.lost&&a.wounds.speed===1&&a.wounds.jump,'it walks and jumps again')
@@ -123,10 +125,49 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.equal(m.prize?.weapon,'pike')
 }
 {
-  // No crew can refill a box that was shot off, so its chief hangs up another system.
-  const m=until(hands(),'fight'),{support}=m.battle.fighters[0]
-  hurt(m,0,support[1].id,1e4);support[0].rounds--
-  until(m,'break');assert.equal(crewOf(m,0).chief.id,'refit:'+support[1].id)
+  // But not when the other mech has shot it to pieces in the rack.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,{battle}=m,rack=battle.rack({at:[-6,2],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(0,0,0);a.drive.yaw=0;b.drive.pos.set(0,0,80)
+  m.pilots[0]={step:()=>({swap:true}),kit:[1]}
+  for(let i=0;i<120*6;i++)m.step()
+  assert.equal(rack.gun?.id,'pike');rack.gun.hp=1
+  m.pilots[0]={step:()=>({}),kit:[1]};b.drive.pos.set(rack.at[0]-25,0,rack.at[1]);b.drive.yaw=Math.PI/2
+  for(let i=0;i<120*6&&rack.gun;i++)m.step({primary:true,aim:[rack.at[0],3.1,rack.at[1]]})
+  assert.equal(rack.gun,null,'the pike in the rack is gone')
+  hurt(m,0,'core',1e5);until(m,'over');assert.equal(m.prize,null)
+}
+{
+  // An arm that is nearly gone and has lost its gun: one job for both.
+  const m=until(hands(),'fight'),[a]=m.battle.fighters
+  hurt(m,0,'pike',1e5);hurt(m,0,'armR',a.zones.armR.max*.8);m.step();assert.equal(a.hand.gun,null)
+  until(m,'break');assert.deepEqual([crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),crewOf(m,0).chief.id],[['patch:armR'],'patch:armR'])
+  until(m,'fight');assert.ok([a.zones.armR,a.zones.pike].every(z=>!z.lost&&z.hp===z.max*BREAK.share));assert.equal(a.hand.gun.id,'pike')
+}
+{
+  // Nobody can load a box that was shot off, so the chief sends the crew to something that helps.
+  const advice=(...more)=>{
+    const m=until(hands(),'fight'),[a]=m.battle.fighters,[box,other]=a.support
+    hurt(m,0,box.id,1e5);other.rounds=other.full-1
+    for(const zone of more)hurt(m,0,zone,1e5)
+    m.step();assert.ok(box.lost);until(m,'break')
+    return [crewOf(m,0).chief.id,box.id]
+  }
+  const [job,box]=advice();assert.equal(job,'refit:'+box)
+  assert.equal(advice('legL')[0],'patch:legL')
+}
+{
+  // Eight pellets from one shot of the breach cannon are one hit, for the result and for the chief.
+  const m=until(new Match({entries:[{mech:thunderhead,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}}),'fight'),{battle}=m,[a,b]=battle.fighters
+  battle.racks.push(battle.rack({at:[-6,2],gun:'breach'}));a.drive.pos.set(0,0,0);a.drive.yaw=0;b.drive.pos.set(0,0,20)
+  let on={swap:true};m.pilots[0]={step:()=>on,kit:[1]}
+  for(let i=0;i<120*4;i++)m.step()
+  assert.equal(a.hand.gun.id,'breach')
+  const full=a.hand.gun.shots,{slot}=a.weapons.breach.spec;let blasts=0
+  on={[slot]:true,aim:b.centre.toArray()}
+  for(let i=0;i<120*9;i++){b.drive.pos.set(0,0,20);m.step();blasts+=m.events.filter(e=>e.type==='fire'&&e.weapon==='breach').length}
+  const pulls=full-(a.hand.gun?.shots??0),shots=m.ledger.now.shots.filter(s=>s.weapon==='breach')
+  assert.ok(pulls>1&&blasts>=pulls);assert.equal(shots.length,pulls,'the chief counts what the pilot counts');assert.ok(shots.every(s=>s.landed))
+  assert.ok(m.tally[0].landed<=m.tally[0].fired)
 }
 {
   // Support systems keep what they had left. Full ones need no crew, and the one left behind can be fitted.
@@ -175,7 +216,16 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.equal(hear(),'Better. You took only 2% of your damage while you were venting this time.')
   // Standing still is no news when it cost no more than its share of the time.
   said.length=0;round([100,{still:true,weapon:'pike'}],[100],[100,{weapon:'rack'}]);assert.equal(hear(),'You dealt 0 and took 300.')
-  round();assert.equal(hear(),'Nobody landed a shot. Get closer.')
+  // It is no better either, when it only stopped being news.
+  said.length=0;said.push({kind:'still',part:.8});round([100,{still:true,weapon:'pike'}],[100,{still:true,weapon:'rack'}],[160],[50,{weapon:'pike'}],[50,{weapon:'rack'}]);ledger.now.still[0]=50;assert.equal(hear(),'You dealt 0 and took 460.')
+  said.length=0;round([100,{why:'rising',weapon:'pike'}],[100]);assert.equal(hear(),'You took half of your damage while you were getting out of your stance. Leave it behind cover.')
+  round([100,{why:'thrown',weapon:'pike'}],[100]);assert.equal(hear(),'You took half of your damage while the kick of your own gun had you off balance. Take your stance before you fire it.')
+  // Shots that the interceptor caught are no misses.
+  said.length=0;round();const shoot=(shot,far)=>ledger.record({type:'fire',who:0,weapon:'rack',shot,far})
+  for(let i=1;i<=10;i++)shoot(i)
+  for(let i=1;i<=5;i++)ledger.record({type:'intercept',who:1,by:0,shot:i})
+  assert.match(hear(),/^Their interceptor shot down 5 of the 10 shots from your cassette rack\. It has \d rounds left\.$/)
+  said.length=0;round();assert.equal(hear(),'Nobody landed a shot. Get closer.')
   assert.ok(a.alive)
 }
 {
