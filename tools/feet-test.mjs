@@ -1,9 +1,11 @@
-// Feet move, they never jump: a change of mind, a stance, a hit or another mech in the way must not
-// carry a foot off in one tick, nor leave it behind. Run on every mech, with a stance of its own or a borrowed one.
+// Feet move, they never jump: a change of mind, a stance, a hit, another mech in the way or worn machinery must
+// not carry a foot off in one tick, nor leave it behind. Run on every mech, with a stance of its own or a borrowed one.
+// node tools/feet-test.mjs [words of a test]
 import assert from 'node:assert/strict'
 import {Battle} from '../src/combat/battle.js'
 import {Drive, SKID, turned} from '../src/mech/drive.js'
 import {loadMech, mechIds} from './mechs.mjs'
+import {wound} from './motion/wound.mjs'
 
 // Metres an ankle may move in one tick, seen from the mech, and how far the legs may pull the hips down, as a
 // share of their height.
@@ -28,12 +30,70 @@ function drive(mech,seconds,input,act){
   for(let i=0;i<seconds*TICK;i++){act?.(d,i);d.step(input(i/TICK));d.pose();w.see()}
   return {w,d}
 }
+const size=mech=>(mech.joints['hip.L'].at[1])/5.5
 const smooth=({w},what)=>{assert.ok(w.jump<JUMP,what+': a foot jumps '+w.jump.toFixed(2)+' m');assert.ok(w.drop<PULL,what+': the legs pull the hips down '+Math.round(w.drop*100)+'%')}
 // Moments of a stride at which something happens.
 const moments=[...Array(9)].map((_,i)=>2+i*.17)
 const shove=(at,far)=>(d,i)=>{if(i===Math.round(at*TICK))d.push.x+=far*SKID}
 
+// A walk with worn machinery. `see` gets every tick from the third second on.
+const STAGES=[0,.3,.6,1]
+function march(mech,wear,seconds,input,see){
+  return drive(mech,seconds,input,(d,i)=>{if(!i)wound(d,wear);if(i>3*TICK)see?.(d,i)})
+}
+const hip=(d,s)=>d.joints['hip.'+s].p.y,across={L:'R',R:'L'}
+
 const tests={
+  'on a worn knee: the hips dip on its side in every step, deeper the more it is worn'(m){
+    for(const side of ['L','R']){
+      let sound=0,before=null
+      for(const wear of STAGES){
+        // How high the hip of this side rides, on average, each time that its leg carries the mech alone.
+        const rides=[];let sum=0,n=0
+        march(m,{['knee.'+side]:wear},11,()=>({forward:1}),d=>{
+          const {active,legs}=d.walker,alone=active&&legs[active.id].id!==side
+          if(alone){sum+=hip(d,side);n++}else if(n){rides.push(sum/n);sum=n=0}
+        })
+        const now=rides.slice(1).reduce((a,b)=>a+b)/(rides.length-1),what=m.id+' '+side+' at '+wear
+        assert.ok(rides.length>3,what+' walks')
+        if(!wear)sound=now
+        else{
+          assert.ok(rides.slice(1).every(y=>sound-y>.3*wear*size(m)),what+' dips '+rides.slice(1).map(y=>(sound-y).toFixed(2))+' m')
+          assert.ok(before-now>.05*size(m),what+' dips only '+(before-now).toFixed(2)+' m further than before')
+        }
+        before=now
+      }
+      assert.ok(sound-before<1.5*size(m),m.id+' '+side+' sinks '+(sound-before).toFixed(2)+' m onto a dead knee')
+    }
+  },
+  'whatever is worn, no foot jumps and nothing jerks'(m){
+    const go=t=>t<3?{forward:1}:t<4.2?{}:t<6?{side:1}:t<7?{forward:-1}:t<8?{forward:1,steer:1}:{}
+    const sets=side=>[['knee'],['hip'],['ankle'],['knee','hip','ankle']].map(kinds=>kinds.map(k=>k+'.'+side)).concat([['knee.L','knee.R','hip.L','hip.R'],['gyro','knee.'+side]])
+    let usual=0
+    for(const [i,wear] of STAGES.entries())for(const works of wear?sets(i%2?'L':'R'):[[]]){
+      let last=null,fast=null,jerk=0
+      const run=march(m,Object.fromEntries(works.map(id=>[id,wear])),9.5,go,d=>{
+        const at=hip(d,'L'),v=last===null?null:at-last
+        if(fast!==null)jerk=Math.max(jerk,Math.abs(v-fast)*TICK)
+        fast=v;last=at
+      })
+      const what=m.id+' '+works+' at '+wear
+      smooth(run,what)
+      if(!wear)usual=jerk
+      assert.ok(jerk<1.4*usual+.5,what+': the hips change their speed by '+jerk.toFixed(1)+' m/s in a tick, walking whole by '+usual.toFixed(1))
+    }
+  },
+  'standing still it rests on the good leg, with the bad knee bent, and a mended leg leaves no trace'(m){
+    const rest=drive(m,9,()=>({})).d
+    for(const side of ['L','R']){
+      const {d}=drive(m,5,()=>({}),(d,i)=>{if(!i)wound(d,{['knee.'+side]:.7})}),{legs}=d.walker
+      const load=s=>legs.find(l=>l.id===s).load
+      assert.ok(load(across[side])>load(side)+.4,m.id+' puts its weight on the bad '+side)
+      assert.ok(hip(d,across[side])-hip(d,side)>.04*size(m),m.id+' '+side+': the hips are level')
+      wound(d);for(let i=0;i<9*TICK;i++){d.step({});d.pose()}
+      assert.ok(d.ails.leg[side].knee<.001&&Math.abs(hip(d,side)-hip(rest,side))<.12*size(m),m.id+' still limps')
+    }
+  },
   'when the pilot lets go, turns back or steps aside'(m){
     for(const t of moments)for(const to of [{},{forward:-1},{side:1}])smooth(drive(m,t+1.2,s=>s<t?{forward:1}:to),m.id+' '+JSON.stringify(to))
   },
@@ -74,8 +134,8 @@ const tests={
   }
 }
 const mechs=await Promise.all(mechIds().map(loadMech)),other=mechs.find(m=>m.id==='kestrel')
-let failed=0
-for(const [name,test] of Object.entries(tests))for(const m of mechs){
+const only=process.argv.slice(2).join(' ');let failed=0
+for(const [name,test] of Object.entries(tests))if(name.includes(only))for(const m of mechs){
   try{test(m,other);console.log('ok  ',m.id,name)}catch(e){failed++;console.log('FAIL',m.id,name+'\n    ',e.message)}
 }
 process.exitCode=failed?1:0

@@ -120,7 +120,7 @@ export function carriage(drive){
     lead/=size
     Object.assign(goals,{
       // Less in a side step, or the leg behind couldn't reach the floor.
-      x:man.over*x*(1-.8*move*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
+      x:man.over*x*(1-.8*Math.min(1,4*move)*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
       list:man.list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
       pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace*Math.min(1,drive.vel.length()/mech.chassis.walk):man.push*(1-fly))*surge+fly*(.08-.17*rise),
       roll:-(.16*boost*drive.strafe+.05*slew+.055*angular*forward*(1+2*boost)),
@@ -159,7 +159,7 @@ export function carriage(drive){
       // handling.js holds the whole body in a stance. One that it moves in comes too fast for the guns to follow.
       own=damp(own,(1-drive.stand.eased)**2,drive.stand.spec?.speed?8:40,dt)
       // One arm answers later than the other.
-      low=low.map((n,i)=>damp(n,-(body.heave.at+(walker?.drop||0))/size,[16,9][i],dt))
+      low=low.map((n,i)=>damp(n,drive.ails.low['LR'[i]]-(body.heave.at+(walker?.drop||0))/size,[16,9][i],dt))
       quiet=damp(quiet,drive.cues.swap||drive.move>.05||drive.boost>.05||drive.fly>.05||input.steer?0:1,1.4,dt)
     },
     pose(rig,s){

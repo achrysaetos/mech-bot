@@ -26,7 +26,10 @@ export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,tw
   const pace=(.3+.05*min(3,far/count/size))*tempo*quick
   let t=0,foot=first
   const from={L:motion.inside(pose.foot.L.at),R:motion.inside(pose.foot.R.at)},hips=(share,y,t,ease)=>motion.key('hips',t,stand.hips.at.clone().add(vector(x*far*share,y*size,z*far*share)),ease)
-  hips(.12,-.05,.12*tempo);motion.at(.14*tempo,{lean:lean(x,z,.13*p,twist*.4),chest:lean(x,z,.2*p,twist),head:lean(x,z,-.16*p,-twist*.5)})
+  // A bad knee folds first, and the whole body comes down on that side before the good foot can catch it.
+  if(lame){hips(.16,-.36*low,.24*tempo);motion.at(.24*tempo,{['knee.'+lame]:vector(lame==='L'?-.55:.55,-.1,1).normalize()})}
+  else hips(.12,-.05,.12*tempo)
+  motion.at(.14*tempo,{lean:lean(x,z,.13*p,twist*.4),chest:lean(x,z,.2*p,twist),head:lean(x,z,-.16*p,-twist*.5)})
   const swing=(s,share,long,wide)=>{
     const to=goal(s,share).add(vector(x*wide,0,z*wide)),mid=from[s].clone().lerp(to,.55).setY(m.ankle+(.35+.2*hypot(to.x-from[s].x,to.z-from[s].z)/size)*size*lift)
     motion.at(t,{['foot.'+s]:from[s].clone(),['sole.'+s]:[0,0,0],['knee.'+s]:stand.foot[s].knee.clone()},'soft')

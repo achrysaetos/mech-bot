@@ -249,7 +249,7 @@ export class Drive{
     if(rig.grounded){
       // Lift the whole body out of the floor, which bends the legs less. The steel reaches up to 2 mm past the
       // points that stand for it.
-      const sunk=rig.sunk+.002
+      const deep=rig.sunk+.002,soft=rig.cushion,sunk=soft>.001?soft*Math.log(1+Math.exp(Math.min(40,deep/soft))):deep
       if(sunk>.001){this.heave(sunk);this.settle(s)}
     }
     if(rig.knee.part){

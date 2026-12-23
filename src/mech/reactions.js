@@ -163,9 +163,9 @@ export class Reactions{
   }
   // A leg that is not lifted any more is pulled along, and its toes scrape over the floor.
   drag(){
-    const {drive,toes}=this,{walker}=drive,step=!this.act&&drive.altitude<=0&&walker?.active,moving=step&&walker.legs[step.id].id
+    const {drive,toes}=this,{walker}=drive,step=!this.act&&drive.altitude<=0&&walker&&!walker.gliding,moving=step&&walker.active&&walker.legs[walker.active.id].id
     SIDES.forEach((s,i)=>{
-      const toe=toes[i],on=moving===s&&drive.ails.leg[s].drag>.5
+      const toe=toes[i],on=moving===s&&drive.ails.leg[s].drag>.5||step&&walker.leg(s).slides
       if(on||toe.on){
         const {x,z}=walker.leg(s).sole,far=hypot(x-toe.at.x,z-toe.at.z)
         if(toe.on&&far>(on?SCRAPE:.1))this.tell('scrape',{leg:s,at:[x,drive.deck,z].map(round),from:[toe.at.x,drive.deck,toe.at.z].map(round)})

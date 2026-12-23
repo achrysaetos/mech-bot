@@ -11,7 +11,7 @@
 //            to its left it goes than the last shot pushed
 //   limp     its way with bad legs: how far it `sag`s onto one, how far it is `heave`d up over the good one, how
 //            much it `spare`s the bad one in time and weight, how much of the foot it lets `drag`, and how far
-//            it is `hurt` into a hunch when it is nearly beaten
+//            it is `hurt` into a hunch when it is nearly beaten. `guard` is where its arms go as it sinks
 const COMMON={
   tempo:1,
   reel:{hz:1.5,loose:1},
@@ -21,7 +21,7 @@ const COMMON={
   fall:{stiff:1},
   death:{style:'kneel',ahead:1.6,aside:0},
   rise:{style:'knee',wait:1.1,seconds:3.9,hold:.25},
-  limp:{sag:1,heave:1,spare:1,drag:1,hurt:1}
+  limp:{sag:1,heave:1,spare:1,drag:1,hurt:1,guard:{}}
 }
 const OWN={
   // A duellist: always gets the shield between itself and the shot, props itself on the pike.
@@ -29,7 +29,9 @@ const OWN={
     knee:{guard:'L',hold:.4},
     rise:{guard:'L',prop:'R',gun:'R',hold:.35},
     sink:{down:'R',hand:'R',guard:'L',hold:.9},
-    death:{ahead:.3,aside:2.5}
+    death:{ahead:.3,aside:2.5},
+    // The lower it sinks, the more it hides behind the shield.
+    limp:{guard:{'shoulder.L':[-.32,-.3,0],'elbow.L':[-.4,-.25,0]}}
   },
   // A gun carriage: every step is a stomp, nothing about it is quick, and the first try fails.
   thunderhead:{
@@ -40,7 +42,7 @@ const OWN={
     sink:{both:true,hold:1.1},
     death:{ahead:4},
     // It grinds on. The step hardly changes, the whole block drops, and the foot ploughs the floor.
-    limp:{sag:1.15,heave:.2,spare:.5,drag:1.2}
+    limp:{sag:.85,heave:.2,spare:.5,drag:1.2}
   },
   // Tall and top heavy: it sways far, leans on its rifle, and folds up when it is done.
   longreach:{
@@ -68,7 +70,7 @@ const OWN={
     rise:{style:'kip',wait:.7,seconds:1.6,hold:.1},
     death:{style:'skid',ahead:0},
     // It hops on the good leg, holds the other one up and hardly sets it down.
-    limp:{sag:.6,heave:1.7,spare:1.4,drag:-1,hurt:.8}
+    limp:{sag:.9,heave:1.7,spare:1.4,drag:-1,hurt:.8}
   }
 }
 export const poiseOf=mech=>{
