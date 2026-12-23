@@ -47,23 +47,23 @@ export function vane(f,i){
   const main=barbed(cut(cut(inner,1,-.22*h,-1),1,low,1),.16),top=barbed(cut(inner,1,-.3*h,1),.14)
   if(!f.lite)for(const [p,z,d] of [[main,.06,.03],[top,.1,.042]])q.plate('gap','z',insetPoly(p,d),z-.05,z+.004,.004)
   blade(q,L,main,.06,.022,.06);blade(q,L,top,.1,.024,.066)
-  // A dark keel on the upper plate runs into a pale quill on the lower one, which points at the light.
+  // A dark keel on the upper plate runs into a pale quill on the lower one, which points at the tip.
   q.hull(A,'y',[[-.3*h-.04,0,.182,.08,.05,.016],[-.24,0,.182,.03,.04,.009]],.007)
   q.hull(W,'y',[[low+.03,mid*.2,.135,.016,.035,.005],[-.3*h-.08,0,.14,.034,.05,.01]],.005)
-  // Lower third: two slim plates with the light of the core between them.
+  // Lower third: two slim plates with the hot core between them.
   const tail=cut(inner,1,low+.1,-1)
   for(const s of [-1,1])blade(t,A,cut(tail,0,mid+s*.026,s),.014,.016,.026,{cx:mid+s*.04,k:.3})
-  t.pad('glow',[mid,low-.46,.03],.03,.5,.04,.01,.003)
-  // Radiator comb on the inner face: swept fins between a spar and a rim, open at the edges.
-  t.pad('glow',[mid,low-.38,-.09],.014,.24,.05,.004,.002)
-  if(f.lite)fin(q,G,[-w*.8,-h*.46],[w*.8,-h*.46],-.075,.004,h*.7)
+  t.pad('ember',[mid,low-.46,.03],.03,.5,.04,.01,.003)
+  // Radiator comb on the inner face: swept fins between a spar and a rim, open at the edges. They carry the heat of the
+  // shot, so they glow when the cloak is open.
+  if(f.lite)fin(q,'ember',[-w*.8,-h*.46],[w*.8,-h*.46],-.075,.004,h*.7)
   else{
     q.border(G,upper,-.105,-.08,.03,.006);t.border(G,cut(form,1,low-.015,-1),-.103,-.078,.03,.006)
     q.hull(D,'y',[[low,mid*.5,-.045,.11,.11,.03],[-.3,0,-.045,.14,.13,.04]],.01);t.hull(D,'y',[[-h*.95,lean*.8,-.03,.07,.08,.02],[low+.03,mid*.5,-.045,.1,.1,.03]],.01)
     // Each fin slopes by .45 and ends just inside the outline.
     for(let y=-.5;y>-h*.9;y-=.062)for(const s of [-1,1]){
       const x=Math.min(...form.map((a,k)=>{const b=form[(k+1)%form.length],n=[b[1]-a[1],a[0]-b[0]],d=s*n[0]-.45*n[1];return d<0?(n[0]*a[0]+n[1]*(a[1]-y))/d:9}))-.024
-      if(x>.09)fin(y>low?q:t,M,[s*.03,y],[s*x,y-.45*x],-.085,.004,.018)
+      if(x>.09)fin(y>low?q:t,'ember',[s*.03,y],[s*x,y-.45*x],-.085,.004,.018)
     }
   }
   // A slim vent sits on the outer slope, and the middle vane carries the number.
@@ -122,7 +122,7 @@ function capacitors(f){
   for(const [y,w] of [[8.66,1.12],[9.8,1.24]])f.plate(G,'y',mirrorX([[w/2,-.95],[w/2,-1.2],[.24,-1.44]]),y-.05,y+.05,.014)
   for(const [x,z,y0,y1,r] of [[0,-1.25,8.42,10.02,.165],[-.41,-1.14,8.55,9.92,.135],[.41,-1.14,8.55,9.92,.135]]){
     const c=f.at([x,0,z]),n=Math.round((y1-y0-.62)/.056),a=y0+.3
-    c.disk(D,[0,(y0+y1)/2,0],'y',r*.8,y1-y0,.02,24);c.hoop('glow',[0,a+n*.028,0],'y',r*1.05,r*.8,.03,.004,28)
+    c.disk(D,[0,(y0+y1)/2,0],'y',r*.8,y1-y0,.02,24);c.hoop('ember',[0,a+n*.028,0],'y',r*1.05,r*.8,.03,.004,28)
     if(f.lite){c.disk('bronze',[0,a+n*.028,0],'y',r,n*.056,.01);continue}
     c.turn('bronze',O,'y',Array.from({length:2*n+1},(_,i)=>[i%2?r:r*.88,a+i*.028]),20)
     for(const y of [a-.035,a+n*.056+.035])c.disk('nickel',[0,y,0],'y',r*1.1,.03,.008,28)

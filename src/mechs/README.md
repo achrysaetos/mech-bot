@@ -226,6 +226,8 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
 
+`heats:{part:signal}` makes the metal of a part glow with heat: 0 is cold, .3 dull red, .7 orange, 1 nearly white. Every bare metal does it, the finish `ember` most of all. Use that one for coils, vents and barrels.
+
 ## Movement
 
 `chassis` starts from Kestrel's numbers. Give only what differs.

@@ -175,7 +175,7 @@ export class Drive{
     if(parent)out.q.premultiply(parent.q)
   }
   pose(){
-    const s=this.signals()
+    const s=this.levels=this.signals()
     for(const n of this.early)this.solve(n,s)
     this.walker?.pose(s)
     for(const n of this.late)this.solve(n,s)

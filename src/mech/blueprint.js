@@ -180,10 +180,12 @@ export function defineMech(spec){
       return {id,joints:chain,sole,trail:gains(slide,'leg '+id+' trail'),tilt:gains({x:tilt},'leg '+id+' tilt')}
     })
   }
+  const heats=Object.entries(spec.heats||{})
+  for(const [part,signal] of heats){known(parts,part,'heats');need(allowed.has(signal),'heats of '+part+' uses unknown signal '+signal)}
   const {range}=spec.pilot||{}
   if(spec.pilot)need(range?.length===2&&range[0]>=0&&range[1]>range[0],'pilot.range needs [near,far] in metres')
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,zones,hit,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null})
+    mounts,weapons,jets,zones,hit,heats,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null})
 }

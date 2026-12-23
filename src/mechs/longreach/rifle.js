@@ -1,5 +1,6 @@
-// The rail rifle, 13.8 m long. The grip is at the origin, +z runs to the muzzle and -x is the outside.
-// Everything is drawn around the bore, half a metre above the grip.
+// The rail rifle, 13.8 m long, as a gun that any mech can lock to its right forearm. The format and the frame are those of
+// src/arsenal: the origin is the locking plate, +z runs to the muzzle and +x points at the forearm.
+// Everything is drawn around the bore, outside and above the plate.
 import {O, mix, shape} from '../../mech/forge.js'
 import {Shell, slab, fit} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
@@ -27,9 +28,49 @@ const read=(rows,z)=>{
   return mix(rows[i],rows[i+1],(z-rows[i][0])/(rows[i+1][0]-rows[i][0]))
 }
 
-export function rifle(f){
-  const r=f.at([0,.5,0])
-  stock(r);receiver(r);magazine(r);coils(r);rails(r);muzzle(r);scope(r);bipod(r)
+const BORE=[-.72,.42,0]
+export default {
+  id:'rail',name:'Rail rifle',family:'big',shots:null,kick:40,hp:260,
+  finishes:{},
+  weapon:{kind:'shell',damage:145,cooldown:2.6,windup:.6,speed:320,range:200,heat:26,spread:.001,shove:.6,radius:.3,slow:{factor:.6,time:1.4},kick:.55},
+  muzzle:[BORE[0],BORE[1],10.2],
+  // The rails run back into the coils with each shot, against the two cylinders under them.
+  joints:{barrel:{at:[BORE[0],BORE[1],3],move:{z:{recoil:-.36}}}},
+  parts:{
+    body:{draw(f,fit){const r=f.at(BORE);stock(r);receiver(r);magazine(r);coils(r);scope(r);cylinders(r);coupling(f,fit)},
+      hit:[{box:[[-.72,.46,-1.05],[.8,1.1,2.7]]},{box:[[-.79,.35,1.7],[1.26,1.45,2.8]]},{box:[[-.72,.12,-2.95],[.3,1.25,1.3]]},{capsule:[[-.72,1.42,.45],[-.72,1.42,2.8]],r:.25}]},
+    barrel:{joint:'barrel',draw(f){const r=f.at(BORE);rails(r);muzzle(r)},hit:[{capsule:[[-.72,.42,3.4],[-.72,.42,9.75]],r:.44}]}
+  }
+}
+
+// What meets the arm: the shoe that the claws bite, the handle and the feed. Without an arm the gun lies in a rack, and the
+// handle and the hoses stay folded against it.
+function coupling(f,fit){
+  steel(f,F,'x',[[-.2,0,0,.9,.68,.1],[-.02,0,0,.9,.68,.1],[0,0,0,.84,.62,.09]],.012)
+  steel(f,D,'x',[[-.62,.0,.1,1.3,.8,.16],[-.3,0,.06,1.1,.74,.14],[-.18,0,0,.8,.6,.12]],.02)
+  if(!f.lite)for(const y of [-.24,.24])for(const z of [-.36,.36])f.face([-.19,y,z],'x').bolt(0,0,0,.03)
+  const [x,y,z]=fit?.grip||[-.1,.06,1.24]
+  if(fit){
+    // An arm reaches over the fist and carries an upright bar.
+    steel(f,G,'x',[[-.42,z,y+.5,.34,.3,.07],[-.16,z,y+.46,.24,.2,.05],[x+.02,z,y+.42,.2,.16,.04],[x+.13,z,y+.41,.13,.12,.03]],.012)
+    f.disk('rubber',[x,y,z],'y',.08,.6,.012,18);f.disk(F,[x,y-.31,z],'y',.1,.05,.01,18);f.disk(F,[x,y+.32,z],'y',.1,.06,.01,18)
+    if(!f.lite)for(let i=0;i<6;i++)f.disk(D,[x,y-.22+i*.09,z],'y',.088,.022,.006,18)
+  }else f.disk('rubber',[x-.14,y,z],'z',.08,.6,.012,18)
+  // Coolant in, coolant out, and the power line, from the elbow to the rear housing.
+  const [u,v,w]=fit?.feed||[-.22,.2,-1.5],port=[-.38,.3,-1.32]
+  steel(f,D,'x',[[-.44,port[2],port[1],.62,.42,.08],[-.34,port[2],port[1],.56,.36,.07]],.012)
+  for(const [k,m,r] of [[-1,'rubber',.075],[0,'bronze',.05],[1,'rubber',.075]]){
+    const q=[port[0]+.03,port[1],port[2]+k*.18],e=[u-.02,v+(k?0:.1),w+k*.09]
+    f.hose(m,[e,[e[0]-.16,e[1]+.02,e[2]],[q[0]+.2,mix([e[1]],[q[1]],.6)[0]-.04,q[2]-.04],q],r)
+    f.disk('nickel',[q[0]+.02,q[1],q[2]],'x',r*1.35,.05,.008,18)
+  }
+}
+// The cylinders that stop the rails. Their rods are drawn with the rails.
+const PULL=[[-.2,-.7,3.0],[-.2,-.7,5.62]]
+const pull=k=>PULL.map(([x,y,z])=>[k*x,y,z])
+function cylinders(r){
+  steel(r,D,'z',[[2.86,0,-.66,.62,.2,.05],[3.12,0,-.7,.62,.24,.06],[3.24,0,-.7,.56,.2,.05]],.014)
+  for(const k of [-1,1])r.barrel(...pull(k),.1)
 }
 
 // Skeleton stock: two swept beams with a hole between them, a cheek rest and a ribbed shoulder pad.
@@ -48,7 +89,7 @@ function stock(r){
   }
 }
 
-// Rear housing, lower receiver with the grip, a low waist where the forearm passes, and the breech housing.
+// Rear housing, lower receiver, the waist that the locking plate holds, and the breech housing.
 function receiver(r){
   // Chassis that shows in every seam.
   r.hull(G,'z',[[-2.3,0,0,.36,.44,.1],[-1.9,0,-.02,.5,.6,.13],[-1.05,0,-.06,.52,.62,.13]],.016)
@@ -63,17 +104,13 @@ function receiver(r){
     vent(h.on(r,k,-2.1,.5),O,.26,.26,3,F,.04)
   }
   const t=h.on(r,UP,-1.62,.5);t.pad(D,[0,0,.01],.16,.5,.05,.04,.01);t.pad('gap',[0,0,.036],.07,.36,.012,.02,.003)
-  // Lower receiver, long and swept, with the grip and the trigger guard.
+  // Lower receiver, long and swept.
   const b=shell([[-1.2,.2,-.44,-.24,.06,.06],[-.7,.24,-.56,-.2,.08,.08],[.78,.28,-.58,-.2,.08,.08],[.98,.36,-.84,-.24,.08,.12],[1.6,.36,-.82,-.24,.08,.12],[1.84,.28,-.68,-.3,.07,.1]])
   b.piece(r,A,-1.2,.76,{bevel:.018}).piece(r,A,.8,1.84,{bevel:.02})
-  r.hull('rubber','y',[[-1.12,0,.01,.24,.36,.06],[-.58,0,.01,.24,.36,.06]],.012)
-  r.hull(D,'y',[[-1.2,0,.03,.22,.36,.06],[-1.11,0,.02,.27,.42,.07]],.01)
-  if(!r.lite)for(let i=0;i<5;i++)r.pad(D,[0,-1.04+i*.09,.01],.25,.03,.375,.011,.004)
-  r.hull(D,'z',[[.1,0,-1.165,.13,.075,.022],[.5,0,-1.15,.13,.075,.022],[.69,0,-1.0,.13,.09,.022]],.008)
-  r.hull(D,'y',[[-1.05,0,.655,.13,.08,.022],[-.54,0,.74,.15,.14,.022]],.008)
-  r.hull('nickel','y',[[-.86,0,.5,.05,.04,.012],[-.7,0,.46,.06,.06,.015],[-.56,0,.47,.07,.08,.02]],.006)
-  // Recoil rod in the open waist, between the rear housing and the breech.
-  r.link('chrome',[0,.08,-1.1],[0,.08,.1],.06,.006,16);for(const z of [-.72,-.3])r.disk('bronze',[0,.08,z],'z',.085,.12,.012,16)
+  // The waist over the locking plate, with the recoil rod in a trough along its top.
+  const w=shell([[-1.0,.29,-.36,.2,.08,.1],[-.8,.34,-.44,.22,.09,.12],[.3,.36,-.46,.26,.09,.12],[.5,.33,-.4,.26,.08,.1]])
+  w.piece(r,G,-1.0,.5,{bevel:.016});r.hull('gap','z',[[-.9,0,.235,.16,.06,.01],[.34,0,.27,.16,.06,.01]],0)
+  r.link('chrome',[0,.28,-1.1],[0,.3,.4],.055,.006,16);for(const z of [-.72,-.3,.1])r.disk('bronze',[0,.285,z],'z',.08,.12,.012,16)
   // Outer cheek plate over the waist, with the ejection port and the number.
   const c=r.face([-.4,0,0],'x',-1);slab(c,L,[[-1.02,-.24],[-.84,-.42],[.3,-.42],[.46,-.28],[.46,.3],[.3,.35],[-.92,.12],[-1.02,.02]],{t:.15,c:.05})
   c.code(-.62,-.1,0,.18,'ivory','44');pin(c,[[-.9,-.18],[-.88,.04],[.3,-.33]],0,.02)
@@ -81,9 +118,9 @@ function receiver(r){
   c.pad(M,[.03,-.02,.012],.32,.15,.03,.03,.008);c.disk('nickel',[.24,-.02,.0],'x',.05,.1,.008,16)
   for(let i=0;i<3;i++)c.at([-.07+i*.05,-.02,.026],[0,0,-.3]).pad('gap',O,.016,.1,.006,.004,.001)
   pivot(c.at([-.3,-.28,0]),.055);c.ticks([-.17,-.25,0],.1)
-  // Inner cheek plate, shorter, with a vent.
-  const e=r.face([.4,0,0],'x').flip(-1);slab(e,L,[[-.88,-.12],[-.76,-.24],[.16,-.24],[.3,-.1],[.3,.24],[.2,.3],[-.74,.16],[-.88,.06]],{t:.15,c:.05})
-  vent(e,[-.44,-.04,0],.42,.17,3,M,.04);pin(e,[[-.76,-.04],[.21,-.12],[.21,.2]],0,.02);e.flip(-1).warning([.03,.02,.002],1)
+  // Inner cheek plate, above the claws.
+  const e=r.face([.37,0,0],'x').flip(-1);slab(e,L,[[-.88,-.02],[-.8,-.08],[.2,-.08],[.3,.02],[.3,.24],[.2,.3],[-.74,.18],[-.88,.1]],{t:.09,c:.03})
+  pin(e,[[-.76,.05],[.21,.02],[.21,.2]],0,.02);e.flip(-1).warning([.3,.06,.002],1)
   // Breech block and breech housing: a blue hood that steps over a dark front plate.
   r.hull(D,'z',[[.16,0,.04,.34,.36,.08],[.46,0,.05,.5,.56,.1]],.018);pivot(r.face([0,.08,.16],'z',-1),.13)
   const n=shell([[.38,.35,-.2,.4,.15,.06],[.64,.46,-.3,.58,.2,.08],[1.26,.46,-.3,.57,.2,.08],[1.76,.4,-.28,.5,.17,.07]])
@@ -158,9 +195,10 @@ function rails(r){
     q.hull('bronze','z',[[3.02,0,.135,.22,.024,.006],[9.2,0,.135,.14,.024,.006]],.004)
     steel(q,G,'z',[[3.02,0,.37,.58,.44,.1],[3.22,0,.36,.52,.4,.1]],.016)
   }
-  // The light runs through the open gap in one line, held at the clamps.
-  r.hull('glow','z',[[3.04,0,0,.046,.066,.012],[9.96,0,0,.03,.042,.009]],.003)
-  if(!r.lite)for(const z of CLAMP)for(const k of [-1,1])r.pad(D,[0,k*.08,z],.05,.1,.05,.01,.003)
+  // The dart rides on two hot liners in the open gap. Only the far end is ever lit.
+  for(const k of [-1,1])r.hull('ember','z',[[2.6,0,k*.1,.17,.045,.01],[9.3,0,k*.1,.11,.04,.008]],.004)
+  r.hull('glow','z',[[9.34,0,0,.03,.04,.009],[9.96,0,0,.024,.034,.008]],.003)
+  for(const k of [-1,1])r.rod(...pull(k),.1);steel(r,G,'z',[[5.5,0,-.66,.56,.2,.05],[5.72,0,-.66,.56,.2,.05]],.012)
   // Heat shields: three slotted cowls, each a step smaller, whose lower edge sweeps up towards the muzzle.
   for(let i=0;i<3;i++){
     const a=CLAMP[i]+.12,b=CLAMP[i+1]+.08,row=(z,g,low)=>{const [,w,t]=read(COWL,z);return [z,w-g,low,t-g,.12-.02*i,.03]}
@@ -245,17 +283,4 @@ function scope(r){
   const e=r.at([.34,.92,1.62]);e.hull(L,'z',[[-.34,0,0,.13,.16,.04],[-.24,0,0,.18,.22,.05],[.2,0,0,.18,.22,.05],[.24,0,0,.16,.2,.05]],.012);r.pad(D,[.2,.92,1.56],.18,.1,.2,.02,.006)
   e.hoop(D,[0,.03,.27],'z',.068,.048,.1,.006,20);e.disk('glass',[0,.03,.25],'z',.05,.04,.008,18);e.disk('nickel',[0,-.065,.245],'z',.028,.03,.005,12)
   if(!r.lite)r.hose('rubber',[[.34,.92,1.32],[.36,.9,1.16],[.42,.79,1.09],[.43,.64,1.18],[.35,.46,1.34]],.022)
-}
-
-// Bipod folded back under the rails: flat upper legs, chrome tubes and rubber feet, held by a latch.
-function bipod(r){
-  steel(r,D,'z',[[3.3,0,-.6,.3,.14,.04],[3.42,0,-.645,.34,.2,.05],[3.7,0,-.635,.34,.2,.05],[4.0,0,-.55,.26,.12,.04]],.014)
-  steel(r,D,'z',[[5.02,0,-.54,.16,.22,.04],[5.12,0,-.56,.21,.25,.04],[5.26,0,-.56,.21,.25,.04]],.012)
-  r.disk('nickel',[0,-.63,5.19],'x',.028,.46,.005,12)
-  for(const s of [-1,1]){
-    steel(r,G,'z',[[3.36,s*.22,-.665,.1,.16,.04],[3.5,s*.22,-.675,.115,.22,.04],[3.72,s*.22,-.675,.115,.2,.04],[3.96,s*.21,-.66,.095,.14,.03],[5.3,s*.165,-.63,.09,.13,.026]],.012)
-    pivot(r.face([s*.278,-.675,3.6],'x',s),.082)
-    r.link('chrome',[s*.165,-.63,5.24],[s*.14,-.6,6.5],.036);r.disk(D,[s*.164,-.628,5.34],'z',.058,.09,.01,16)
-    steel(r,D,'z',[[6.32,s*.142,-.604,.1,.115,.025],[6.52,s*.14,-.6,.1,.125,.025]],.01);r.hull('rubber','z',[[6.5,s*.14,-.606,.125,.15,.04],[6.76,s*.134,-.57,.09,.08,.025]],.012)
-  }
 }
