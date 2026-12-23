@@ -80,7 +80,7 @@ export function studio(r,scene,seed){
   function pilot(active){
     driving=active;frame.light(active?HALL:STAGE);frame.shadows.aim({x:0,z:0},active?11.5:8)
   }
-  const settings={mode:'final',light:false,bloom:.32,occlusion:1,shadow:true}
+  const settings={mode:'final',light:false,bloom:.32,occlusion:1,shadow:true,cutout:false}
   // `lapse` is the time that has passed in the fight since the last picture, and `pace` how fast it runs.
   function draw(camera,deck=null,{lapse,pace=1}={}){
     const {mode,light,bloom,occlusion,shadow,cutout}=settings,channel={ao:1,roughness:2,paint:3,albedo:4,emission:5}[mode]||0
@@ -93,7 +93,7 @@ export function studio(r,scene,seed){
     })
   }
   return {settings,draw,pilot,adopt,stage,
-    quality:frame.quality,
+    quality:frame.quality,frame,
     // Fit the sharp shadows around a point on the floor.
     shadow:(centre,span)=>frame.shadows.aim(centre,span),
     // A light that dies away after `life` seconds, and one that lasts for this picture only.

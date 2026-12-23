@@ -7,6 +7,7 @@ import { createPilot } from './pilot.js'
 import { inspector } from './lab.js'
 import { studio } from './studio.js'
 import './render/scans/sheets.js'
+import {scansReady} from './render/scans.js'
 
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const params=new URLSearchParams(location.search)
@@ -202,7 +203,7 @@ async function boot(){
   document.body.classList.add('ready')
   select(location.hash==='#arena'&&createArena?'arena':(record||location.hash!=='#gallery')&&'pilot')
   if(record)document.body.classList.add('test','clean')
-  if(params.has('verify'))window.pilotState=()=>pilot?.state()
+  if(params.has('verify'))Object.assign(window,{pilotState:()=>pilot?.state(),pipeline,scansReady})
 }
 boot().catch(e=>{
   console.error(e.stack)
