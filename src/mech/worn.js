@@ -27,7 +27,7 @@ export function climate(mech){
 }
 // A gun from another mech brings its own colours along, as in 'autocannon/dark'.
 const usual=finish=>finish.split('/').pop()
-export const kind=(finish,[,,,glow])=>glow||plain(finish)||BARE.includes(usual(finish))?0:METAL.includes(usual(finish))?.5:1
+export const kind=(finish,[,metalness,,glow])=>glow||plain(finish)||BARE.includes(usual(finish))?0:METAL.includes(usual(finish))||metalness>=.75?.5:1
 
 // For every corner of every triangle of a piece, in the order of toTriangles(): how far it is from
 // the four nearest sharp outside edges of its face. Those distances are linear over the triangle, so

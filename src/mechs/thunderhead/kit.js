@@ -26,6 +26,12 @@ export function seam(f,...points){
     f.plate('gap','z',[[a[0]-n[0],a[1]-n[1]],[b[0]-n[0],b[1]-n[1]],[b[0]+n[0],b[1]+n[1]],[a[0]+n[0],a[1]+n[1]]],-.004-z,z,.0004,'seam')
   }
 }
+// A plate from another batch of paint, let into a skin from corner to corner, with a dark joint round it.
+export function patch(f,x0,y0,x1,y1,mat='faded',c=.05){
+  if(f.crowd)return
+  const outline=d=>[[x0-d,y0-d],[x0-d,y1+d-c],[x0-d+c,y1+d],[x1+d,y1+d],[x1+d,y0-d+c],[x1+d-c,y0-d]]
+  f.plate('gap','z',outline(.012),-.0285,.0036,.0004,'seam');f.plate(mat,'z',outline(0),-.0235,.013,.006)
+}
 // A lifting eye welded to a deck.
 export function eye(f,k=1){
   if(f.crowd)return
