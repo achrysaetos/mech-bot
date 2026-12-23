@@ -63,7 +63,7 @@ export const right={
     draw(f,hold){
       const g=f.at(AT);body(g,-1)
       // Shoe that the claws close over, and the bracket from it to the receiver.
-      f.pad(M,[-.1,0,0],.2,.66,.88,.05,.016);f.pad(E,[-.012,0,0],.024,.5,.7,.04,.006)
+      f.pad(M,[-.1,0,0],.2,.66,.88,.05,.016);
       f.hull(G,'x',[[-.36,0,.0,.62,.5,.1],[-.19,0,0,.74,.56,.12]],.018)
       for(const y of [-.24,.24])f.link('nickel',[-.2,y,-.34],[-.2,y,.34],.03)
       for(const z of [-.52,.5])f.at([-.3,.02,z]).pad(F,O,.2,.3,.12,.03,.01)

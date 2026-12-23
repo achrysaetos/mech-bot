@@ -41,7 +41,7 @@ export function jack(f,p,q,r=.05,side='x'){
   const way=less(q,p),n=Math.hypot(...way),u=way.map(v=>v/n)
   for(const [at,k] of [[p,1],[q,-1]]){
     f.disk('nickel',at,side,r*.62,r*3.5,.006,14);f.disk(D,at,side,r*1.25,r*1.5,.008,18)
-    f.disk(F,at.map((v,i)=>v+u[i]*r*.2*k),side,r*1.05,r*2.6,.008,18)
+    f.disk(F,at.map((v,i)=>v+u[i]*r*.12*k),side,r*1.05,r*2.6,.008,18)
   }
   // Fluid lines along the barrel.
   const off=side==='x'?[0,0,1]:[1,0,0],a=p.map((v,i)=>v+u[i]*n*.1+off[i]*r*1.35),b=p.map((v,i)=>v+u[i]*n*.46+off[i]*r*1.35)
@@ -71,7 +71,7 @@ export function seam(f,a,b,{w=.014,bolts=0,side=1,z=0}={}){
 }
 // Row of knife-edged louvres in a frame, standing on a plate that faces +z. ajar tilts them.
 export function louvre(f,w,h,n,{ajar=.5,mat=G,rim=M,depth=.07}={}){
-  f.plate('gap','z',shape(w-.02,h-.02,.03),-.012,.003,.002,'duct')
+  f.plate('gap','z',shape(w-.02,h-.02,.045),-.016,.003,.002,'duct')
   f.border(rim,shape(w,h,.05),-.012,depth*.72,.03,.006)
   if(f.lite)n=Math.min(n,Math.max(2,Math.round(h/.2)))
   const pitch=(h-.08)/n,slat=[[-.024,-pitch*.1],[.0,-pitch*.5],[.012,-pitch*.48],[.014,.0],[.004,pitch*.4],[-.02,pitch*.36]]

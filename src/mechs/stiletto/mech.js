@@ -87,11 +87,11 @@ export default biped({
     vents:(s,d)=>d.vent||0
   },
   joints:{
-    base:{turn:{x:{skid:-.12,surge:.06},z:{bend:-.16,slip:-.06}}},
-    chest:{turn:{x:{dash:.18,skid:.1},z:{strafe:-.07,bend:-.08}}},
-    neck:{turn:{x:{dash:-.16},z:{bend:.16,slip:.05}}},
+    base:{move:{y:{skid:-.9}},turn:{x:{dash:.2,skid:-.16,surge:.06},z:{bend:-.18,slip:-.14}}},
+    chest:{turn:{x:{dash:.16,skid:.12},z:{strafe:-.05,bend:-.08,slip:.05}}},
+    neck:{turn:{x:{dash:-.32},z:{bend:.2,slip:.08}}},
     ...both((k,s)=>({
-      ['shoulder.'+k]:{turn:{x:{dash:-.18}}},
+      ['shoulder.'+k]:{turn:{x:{dash:-.36}}},
       // The pods tip back in a dash, and lean against the way it wants to go.
       ['pod.'+k]:{parent:'chest',at:root(s),turn:{x:{boost:.3,land:.12},z:{boost:-.08*s,fly:-.1*s,idle:-.012*s}}},
       // Raised blades spread, and turn flat into the wind to slow it down.
@@ -107,7 +107,7 @@ export default biped({
   // One leg trails far back. The feet swing out to the side that it slides from.
   chassis:{
     walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:9.8,windup:.16},
-    trail:{L:{x:{slip:-.7,bend:-.35},y:{dash:.35},z:{dash:-1.1},tilt:{dash:.35}},R:{x:{slip:-.7,bend:-.35},y:{dash:1.15},z:{dash:-1.7},tilt:{dash:.8}}}
+    trail:{L:{x:{slip:-1.1,bend:-.5,skid:.35},y:{dash:.3},z:{dash:-1.2,skid:1.1},tilt:{dash:.4}},R:{x:{slip:-1.1,bend:-.5,skid:-.35},y:{dash:1.2,slip:.4},z:{dash:-1.65,skid:-.5},tilt:{dash:.8}}}
   },
   jets:['L','R'].flatMap(k=>[
     {part:'pod.'+k,at:offset(NOZZLE.at,exhaust.map(n=>n*.4)),dir:exhaust,radius:.3,length:4.6},

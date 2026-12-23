@@ -18,9 +18,9 @@ export function inspector({r,scene,pipeline,view,shots,setLook,render,camera}){
     const shown=fight?light:view
     shown.restore()
     if(pose){
-      // {input,seconds} drives the mech first. {cues} sets attack signals, such as strike.blade.
+      // {input,seconds} drives the mech first, or {steps:[[seconds,input],...]}. {cues} sets attack signals, such as strike.blade.
       const drive=new Drive(view.mech)
-      for(let i=0;i<(pose.seconds||0)/TIMESTEP;i++){drive.step(pose.input||{});drive.pose()}
+      for(const [seconds,input={}] of pose.steps||[[pose.seconds||0,pose.input]])for(let i=0;i<seconds/TIMESTEP;i++){drive.step(input);drive.pose()}
       Object.assign(drive.cues,pose.cues);drive.pose();shown.apply(drive,{world:false})
     }
     r.shadowMap.needsUpdate=true
