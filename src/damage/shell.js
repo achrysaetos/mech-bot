@@ -75,7 +75,9 @@ export class Shell{
     this.index=index;this.position=own.attributes.position.array;this.bone=own.attributes.skinIndex.array
     this.normalScale=this.fields[1].whole?127:1
     this.vertices=new Room(count,moreV);this.triangles=new Room(size,moreI);this.used=size
-    own.setDrawRange(0,size)
+    // The view leaves out the hidden guns at the start of the index.
+    const {start}=view.model.geometry.drawRange
+    own.setDrawRange(start,size-start)
     // Which stretches of the buffers each piece owns now.
     this.owned=facts.pieces.map(p=>({indices:[p.indices.slice()],vertices:[p.vertices.slice()],changed:false,gone:false}))
     view.model.geometry=own
@@ -118,7 +120,7 @@ export class Shell{
     this.touch('skinIndex',v0,nv);this.touch('skinWeight',v0,nv);this.touch('index',i0,ni)
     const own=this.owned[id]
     own.vertices.push([v0,nv]);own.indices.push([i0,ni]);own.changed=true
-    if(i0+ni>this.used){this.used=i0+ni;this.geometry.setDrawRange(0,this.used)}
+    if(i0+ni>this.used){this.used=i0+ni;const {start}=this.geometry.drawRange;this.geometry.setDrawRange(start,this.used-start)}
     return true
   }
   // The bone that carries a piece.

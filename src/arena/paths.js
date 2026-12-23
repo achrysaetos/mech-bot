@@ -1,8 +1,7 @@
 // Ways round the scenery for one size of mech: the corners of every solid, and the shortest
-// walk between any two of them, worked out once for the whole cover. What has broken since only opens the
-// straight way.
+// walk between any two of them. All of it is worked out again when the scenery changes.
 import {Vector3} from 'three'
-import {cast, solid} from '../combat/shapes.js'
+import {cast} from '../combat/shapes.js'
 
 const {PI,hypot,cos,sin,max,min}=Math
 const MARGIN=1.1
@@ -35,17 +34,29 @@ class Paths{
       return [[u,v],[u,-v],[-u,v],[-u,-v]].map(([a,b])=>new Vector3(s.x+a*c+b*n,1,s.z-a*n+b*c))
     }).filter(p=>hypot(p.x,p.z)<limit-radius&&solids.every(s=>clearance(s,p.x,p.z)>radius+.3))
     const {nodes}=this,n=nodes.length
-    this.far=nodes.map((a,i)=>Float64Array.from(nodes,(b,j)=>i===j?0:this.open(a,b)?a.distanceTo(b):Infinity))
-    for(let k=0;k<n;k++)for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-      const d=this.far[i][k]+this.far[k][j]
-      if(d<this.far[i][j])this.far[i][j]=d
+    // Where a pilot might take a stand: at those corners, or on the open floor between them.
+    this.places=[...nodes]
+    for(let r=12;r<limit-radius-3;r+=11)for(let i=0,all=Math.round(r*PI*2/13);i<all;i++){
+      const x=sin(i/all*PI*2)*r,z=cos(i/all*PI*2)*r
+      if(solids.every(s=>clearance(s,x,z)>radius+1))this.places.push(new Vector3(x,1,z))
+    }
+    const far=this.far=nodes.map(()=>new Float64Array(n))
+    for(let i=0;i<n;i++)for(let j=0;j<i;j++)far[i][j]=far[j][i]=this.open(nodes[i],nodes[j])?nodes[i].distanceTo(nodes[j]):Infinity
+    for(let k=0;k<n;k++)for(let i=0;i<n;i++){
+      const via=far[i][k],from=far[i],to=far[k]
+      if(via<Infinity)for(let j=0;j<n;j++)if(via+to[j]<from[j])from[j]=via+to[j]
     }
   }
-  // Can this mech walk straight from a to b? An end that touches a wall does not count as blocked.
+  // Can this mech walk straight from a to b? An end that touches a wall does not count as blocked, and
+  // a place inside a solid, such as a gun rack, counts as reached at its side.
   open(a,b){
-    const from=new Vector3(a.x,1,a.z),step=new Vector3(b.x-a.x,0,b.z-a.z),{solids,radius}=this
+    const from=new Vector3(a.x,1,a.z),step=new Vector3(b.x-a.x,0,b.z-a.z),{solids,radius}=this,{x:u,z:w}=step,long=u*u+w*w||1
     for(const s of solids){
-      const wide=min(radius+.2,max(0,min(room(s,a.x,a.z),room(s,b.x,b.z))-.05))
+      // Most of them are nowhere near the line, and this is asked thousands of times for each new map.
+      const p=s.x-a.x,q=s.z-a.z,t=max(0,min(1,(p*u+q*w)/long)),slack=radius+.3,far=s.half?hypot(s.half[0]+slack,s.half[2]+slack):s.r+slack
+      if((p-u*t)**2+(q-w*t)**2>far*far)continue
+      const near=min(room(s,a.x,a.z),room(s,b.x,b.z)),wide=min(radius+.2,max(0,near-.05))
+      if(near<0)continue
       if(cast(from,step,s,wide,1)<1)return false
     }
     return true
@@ -65,13 +76,21 @@ class Paths{
   }
 }
 
-// Mechs of about the same size share one map, and so do all matches on the same ground. The solids are
-// those of this battle, because its cover breaks.
-const maps=new WeakMap()
-export function pathsIn(ground,solids,radius){
-  const size=Math.ceil(radius)
-  if(!maps.has(ground))maps.set(ground,new Map())
-  const known=maps.get(ground)
-  if(!known.has(size))known.set(size,new Paths(ground.solids.map(solid),size,ground.radius))
-  return Object.assign(Object.create(known.get(size)),{solids})
+// Mechs of about the same size share one map, and so do all fights between the same solids.
+const RENEW=1.5                          // seconds between two new maps while cover is falling apart
+const maps=new Map(),latest=new WeakMap()
+export function pathsIn(battle,radius){
+  const {solids,terrain,time}=battle,size=Math.ceil(radius)
+  let now=latest.get(battle)
+  if(!now||now.solids!==solids||now.count!==solids.length||now.terrain!==terrain&&time-now.time>RENEW){
+    now={solids,terrain,time,count:solids.length,key:battle.arena.radius+solids.map(s=>[s.x,s.z,s.yaw,s.r??s.half].join()).join(';')}
+    latest.set(battle,now)
+  }
+  const key=size+'|'+now.key
+  if(!maps.has(key)){
+    if(maps.size>24)maps.delete(maps.keys().next().value)
+    // Copies, because cover changes its boxes when it breaks. A hole in a wall is no way through for a mech.
+    maps.set(key,new Paths(solids.map(s=>({...s,boxes:null})),size,battle.arena.radius))
+  }
+  return maps.get(key)
 }

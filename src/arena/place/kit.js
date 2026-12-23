@@ -16,7 +16,9 @@ export const FINISH={
   glass:[0x0c1216,.2,.12],gap:[0x050607,0,.95],
   // Small and very bright. The graphics decide how bright.
   lamp:[0xffe2bd,0,.4,0xffc98a,7],warm:[0xffd9a8,0,.5,0xffb56b,2.2],office:[0xdfe9f2,0,.5,0xbcd4ea,1.5],
-  beacon:[0xff5a3a,0,.4,0xff1c08,7],green:[0xa8ffce,0,.4,0x35ff8a,4],flood:[0xf4f8ff,0,.3,0xe4eeff,8]
+  beacon:[0xff5a3a,0,.4,0xff1c08,7],green:[0xa8ffce,0,.4,0x35ff8a,4],flood:[0xf4f8ff,0,.3,0xe4eeff,8],
+  // A wall that lamps shine on where no real light reaches.
+  lit:[0x9a9c9c,0,.9,0xb4c6d8,.55]
 }
 const looks={}
 const lookOf=name=>looks[name]??=(()=>{
@@ -55,7 +57,7 @@ class Kit{
   }
   // A box around p. `bevel` cuts its edges. `skip` leaves out sides nobody sees, such as 'y-' or 'z+ y-'.
   box(mat,p,size,{turn,bevel=0,skip=''}={}){
-    if(turn)return this.at(p,turn).box(mat,O,size,{bevel,skip})
+    if(turn){this.at(p,turn).box(mat,O,size,{bevel,skip});return this}
     const [w,h,d]=size.map(s=>s/2),[x,y,z]=p,b=Math.min(bevel,w*.9,h*.9,d*.9),half=[w,h,d]
     const at=(a,s,b1,s1,b2,s2)=>{const q=[0,0,0];q[a]=s*half[a];q[(a+1)%3]=s1*(half[(a+1)%3]-b1);q[(a+2)%3]=s2*(half[(a+2)%3]-b2);return [q[0]+x,q[1]+y,q[2]+z]}
     for(let a=0;a<3;a++)for(const s of [-1,1]){
@@ -88,7 +90,8 @@ class Kit{
     if(side.lengthSq()<1e-6)side.copy(X)
     side.normalize();const top=new Vector3().crossVectors(e1,side)
     const q1=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(side,top,e1))
-    return this.at([(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2],q1).box(mat,O,[w,h,long],{bevel,skip})
+    this.at([(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2],q1).box(mat,O,[w,h,long],{bevel,skip})
+    return this
   }
   // A round bar or pipe from p to q, without ends unless `cap`.
   tube(mat,p,q,r=.1,sides=6,{cap=false,r2=r}={}){

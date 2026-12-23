@@ -61,11 +61,12 @@ try{
     // The same name for a pilot, who then wins with the last blow.
     await duel('player',{skill:.1});run(5);eye.follow(1);arena.advance(1/60)
     // Up to the high view in one move.
-    const {frame,sight}=arena.hands,{height}=arena.match.battle.fighters[0].mech
-    arena.hands.frame=(ratio,wide)=>sight.rig={view:'high',reach:height*2.5+wide*2,aside:0,rise:height*.86,over:height*.9,fov:42,tilt:-.52,wall:28}
+    const {hands}=arena,{height}=arena.match.battle.fighters[0].mech
+    if(hands.view==='high')hands.look()
+    run(1);hands.look()
     const way=[camera.position.y];let rush=0
-    for(let i=0;i<60;i++){sight.pitch=-.52;arena.advance(1/60);const {y}=camera.position;rush=Math.max(rush,Math.abs(y-way.at(-1)));way.push(y)}
-    const lift={rush,from:way[0],to:way.at(-1),early:way[6]};arena.hands.frame=frame;run(1)
+    for(let i=0;i<60;i++){arena.advance(1/60);const {y}=camera.position;rush=Math.max(rush,Math.abs(y-way.at(-1)));way.push(y)}
+    const lift={rush,from:way[0],to:way.at(-1),early:way[6]};hands.look();run(1)
     const pilot=[eye.kind,eye.watch],{battle}=arena.match,[me,foe]=battle.fighters
     // The rival stands in the clear, a little beside the player's mech.
     const {eye:lens}=arena.hands.sight,yaw=arena.hands.sight.yaw-.2

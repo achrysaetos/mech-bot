@@ -1,10 +1,12 @@
 // What the player's display says about a mech, worked out from the state of the battle.
 import {Vector3} from 'three'
 import {loft} from '../mech/drive.js'
+import {pull} from '../combat/recoil.js'
+import {RACK} from '../combat/racks.js'
 import {flown} from './sight.js'
 
 const {max,min,hypot,tan}=Math
-export const SLOTS=[['primary','LMB'],['secondary','RMB'],['special','Q']]
+export const SLOTS=[['primary','LMB'],['secondary','RMB'],['special','F']]
 export const HOT=100,COOLED=40,CRACK=15
 const GUNS=['shell','beam','missile']
 
@@ -31,8 +33,19 @@ export function triggers(f){
     const state=!live.length?'lost':!armed.length?'empty':busy?'wind':f.overheated||f.venting?'hot':next.clock?'load':'ready'
     const full=busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=busy?busy.phase==='windup'?busy.clock:0:next?.clock??0
     return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),
-      throws:!!f.kick&&armed.reduce((sum,w)=>sum+(w.spec.impulse??0),0)>f.kick.now}]
+      throws:pull(f,armed)>1}]
   })
+}
+// Seconds until a rack that is on its way stands on the floor.
+export const landing=r=>r.phase==='called'?r.left+RACK.falling:r.phase==='falling'?r.left:0
+// A mech without a weapon that works is counted out: the seconds it has left, and the gun that would save it.
+// Null while it is armed. `own` is its own gun on the way, and until that lies there nobody counts.
+export function unarmed(match,f){
+  const {battle,phase}=match,spent=match.tally[f.id].unarmed
+  if(!f.alive||f.swap||phase!=='fight'&&phase!=='overtime'||!spent&&Object.values(f.weapons).some(w=>!w.disabled))return null
+  const arm=f.hand&&f.zones[f.mech.hand.zone],fits=!arm||arm.lost?[]:battle.racks.filter(r=>r.gun&&f.weapons[r.gun.id]&&r.taker===null&&r.phase!=='leaving')
+  const far=r=>hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z),own=fits.find(r=>r.gun===f.hand.own&&landing(r))
+  return {left:max(0,match.rules.count-spent),own,rack:own??fits.filter(r=>!landing(r)).sort((a,b)=>far(a)-far(b))[0]??null}
 }
 // Where the gun in use would hit now, relative to the crosshair, and the radius of its circle in
 // metres there. `reach` says whether the shot carries that far.

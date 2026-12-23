@@ -126,6 +126,7 @@ export class Match{
     const {battle,ground}=this,stage=ground.stages?.[this.round-1]
     battle.fighters.forEach(battle.settle)
     battle.racks.forEach(battle.lift)
+    battle.fighters.forEach(battle.rehang)
     battle.clear();battle.clouds.length=0
     if(stage)battle.restage(stage.solids)
     for(const f of battle.fighters){
@@ -140,7 +141,9 @@ export class Match{
     const {battle}=this
     for(const f of battle.fighters){
       const pilot=this.pilots[f.id],armed=pilot?pilot.kit.length:Object.values(f.weapons).some(w=>!w.disabled),mine=this.tally[f.id]
-      mine.unarmed=armed?0:mine.unarmed+dt
+      // The clock stands still while its crew is bringing its gun, and while it takes one.
+      const helped=f.swap||f.hand&&battle.racks.some(r=>r.gun===f.hand.own&&(r.phase==='called'||r.phase==='falling'))
+      mine.unarmed=armed?0:mine.unarmed+(helped?0:dt)
       if(f.alive&&mine.unarmed>=this.rules.count)this.finish(f,'count',Infinity)
     }
   }
@@ -172,6 +175,7 @@ export class Match{
       return
     }
     if(e.type==='hit'){
+      tally[e.who].blow=e.weapon
       if(own)return
       by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
       // A pool that burns was not aimed.
@@ -181,7 +185,7 @@ export class Match{
       const mine=tally[e.who],{last}=mine
       // The ring only finishes what an enemy started, so a recent attacker still gets the credit.
       const credit=own?last&&e.time-last.time<CREDIT?last.by:null:e.by
-      if(own){e.by=credit;e.ring=mine.unarmed<this.rules.count;e.unarmed=!e.ring}
+      if(own)Object.assign(e,{by:credit,ring:mine.blow==='ring',unarmed:mine.blow==='count',buried:['tower','slab','rack'].includes(mine.blow)})
       mine.downAt=e.time;this.fallen.push(e.who)
       if(credit!==null)tally[credit].downs++
     }

@@ -24,7 +24,7 @@ Entries without a `team` fight everyone else. Two entries make a duel. `skill` r
 | `bell` | Seconds between the end of a round and the break. Triggers are dead, shots in the air still count |
 | `patience`, `warning` | A round without a clock that lasts this long gets a clock of `warning` seconds, and then the ring |
 | `closing`, `burn` | Seconds until the ring is shut, and the damage outside it |
-| `count` | Seconds until a mech without a working weapon is out |
+| `count` | Seconds until a mech without a working weapon is out. The clock stands still while its crew is bringing its own gun and while it takes a gun |
 
 ## Three rounds
 
@@ -44,7 +44,7 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 
 | Job | Effect |
 | --- | --- |
-| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back |
+| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back, whole if the crane took it along |
 | `{id:'rearm',kind:'rearm'}` | Both support systems are full again |
 | `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
 
@@ -87,6 +87,26 @@ npm run arena -- duel 4 --toughness=3         # with other health
 
 The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for even duels that mostly reach the second or the third round, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
 
+## The place
+
+`scenery(ground)` in [scenery.js](scenery.js) puts the arena together and moves it. Units are metres, +Z is north, and bearings go from +Z towards +X. The south end is open to the harbour.
+
+| File in [place/](place/) | Draws |
+| --- | --- |
+| `kit.js` | Nothing itself. The drawing board that the others use: boxes, beams, tubes, girders, railings |
+| `stadium.js`, `gates.js`, `floor.js` | Wall, stands and roof, the three gates with their doors and tunnels, the floor with its paint, pits and lifts |
+| `crowd.js`, `flags.js`, `signs.js` | Who sits there, what they wave, and the big screens |
+| `cranes.js`, `moving.js` | The floodlight masts and both cranes, and how the cranes swing |
+| `harbour.js`, `gulls.js`, `heli.js` | The quay, the ship and the hills, the birds, and the helicopter with the searchlight |
+| `weather.js` | Sun, storm and night (`MOODS`), and the change from one to the next. Rain and lightning |
+| `heart.js`, `fire.js`, `vents.js` | The open reactor of the last round, the ring of fire, and steam |
+
+- Each round has its own weather and cover. `place.show(n)` shows those of round `n` at once.
+- `place.light` and `place.weather` are plain numbers for the renderer, new in every picture.
+- A shader that moves its corners by itself, like that of the flags, needs `decal(mesh)`. Otherwise the depth picture shows it where it does not stand.
+- Whatever appears later in a fight hangs under `place.root` from the start, hidden. [speed/warm.js](../speed/warm.js) then makes it ready behind the loading screen.
+- A floodlight costs time on every surface. Do not add one without taking one away.
+
 ## Files
 
 | File | Purpose |
@@ -96,7 +116,9 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
 | [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
-| [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
+| [scenery.js](scenery.js), [place/](place/) | The arena itself. See below |
+| [materials.js](materials.js) | The steel, the concrete and the floor that the place is made of |
+| [cover.js](cover.js), [cover/](cover/README.md) | The dome of the reactor. All other cover is in [cover/](cover/README.md), and the cover that breaks |
 | [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
 | [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
 | [director.js](director.js) | The camera |

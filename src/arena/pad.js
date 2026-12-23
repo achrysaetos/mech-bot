@@ -30,6 +30,7 @@ const css=`
 .ap-right [data-of=primary]{--s:78px}
 .ap-small{right:max(14px,env(safe-area-inset-right));bottom:calc(var(--b) + 176px)!important;display:flex;gap:10px;justify-content:flex-end}
 #arenaPad .ap-small button{--s:44px}
+/* Shots that are left in a gun from the crane. */
 #arenaPad b{position:absolute;right:-2px;top:-3px;font:600 13px/16px "Barlow Condensed",Arial Narrow,sans-serif;min-width:16px;text-align:center;background:var(--ink);color:#0b0e10}
 @media(max-height:520px){.ap-stick{width:120px;height:120px}.ap-small{right:calc(max(14px,env(safe-area-inset-right)) + 214px);bottom:var(--b)!important}}`
 const glyph=name=>{const box=el('div');box.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]??ICONS.shell}"/></svg>`;return box.firstChild}
@@ -70,9 +71,9 @@ export function pad({tap}){
     build(f){
       nodes={}
       const {chassis:c}=f.mech,kind=slot=>Object.values(f.weapons).find(w=>w.spec.slot===slot&&w.held!==false)?.spec
-      const gun=(slot,code)=>{const s=kind(slot);return s?[button(slot,s.name||slot,code,s.kind)]:[]}
+      const gun=(slot,code)=>{const s=kind(slot);if(!s)return [];const node=button(slot,s.name||slot,code,s.kind);node.append(el('b',{hidden:true}));return [node]}
       right.replaceChildren(...gun('special','KeyL'),...c.jump?[button('jump','Jump','Space')]:[],...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...gun('secondary','KeyK'),...gun('primary','KeyJ'))
-      small.replaceChildren(button('swap','Take the gun','KeyE'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
+      small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
     },
     draw(f,{offer,many}){
       for(const slot of ['primary','secondary','special']){
@@ -82,6 +83,11 @@ export function pad({tap}){
         const state=!first?'lost':live.some(w=>w.phase!=='ready')?'busy':first.clock||f.overheated||f.venting?'wait':'ready'
         if(node.dataset.state!==state)node.dataset.state=state
         node.style.setProperty('--gone',first?round(min(1,first.clock/first.spec.cooldown)*100):100)
+        // The gun on the trigger may have come from the crane.
+        const {spec}=first??{}
+        if(spec&&node.spec!==spec){node.spec=spec;node.ariaLabel=node.title=spec.name||slot;node.children[1].replaceWith(glyph(spec.kind))}
+        const left=first?.shots??null,count=node.lastChild
+        if(count.left!==left){count.left=left;count.hidden=left===null;count.textContent=left??''}
       }
       const put=(name,on,state='ready',gone=0)=>{
         const node=nodes[name]

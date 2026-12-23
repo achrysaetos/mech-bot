@@ -2,20 +2,23 @@
 import assert from 'node:assert/strict'
 import {Match} from '../src/arena/match.js'
 import {Sight, heading} from '../src/arena/sight.js'
+import {Overview} from '../src/arena/overview.js'
 import {rig} from '../src/arena/shoulder.js'
-import {impact} from '../src/arena/readout.js'
+import {impact, triggers, unarmed} from '../src/arena/readout.js'
+import {crane} from '../src/arsenal/index.js'
+import {Battle} from '../src/combat/battle.js'
 import {solid} from '../src/combat/shapes.js'
 import {TIMESTEP} from '../src/mech/drive.js'
 import {loadMech} from './mechs.mjs'
 
 const kestrel=await loadMech('kestrel'),thunderhead=await loadMech('thunderhead'),deg=Math.PI/180
-function stand(far=40,mech=kestrel){
+function stand(far=40,mech=kestrel,view='shoulder'){
   const {battle}=new Match({entries:[{mech,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:1})
   battle.solids.length=0
   const [f,foe]=battle.fighters
   f.drive.pos.set(0,0,-far/2);f.drive.yaw=0;foe.drive.pos.set(0,0,far/2);foe.drive.yaw=Math.PI
   for(let i=0;i<120;i++)battle.step([{},{}])     // until both hold their guns up
-  const sight=new Sight(battle,f,rig(mech))
+  const sight=new (view==='high'?Overview:Sight)(battle,f,rig(mech,16/9,undefined,view))
   sight.take(foe,true)
   const go=(seconds,reply,hand=()=>{})=>{for(let i=0;i<seconds/TIMESTEP;i++){battle.step([{},reply]);hand();sight.track(TIMESTEP,Object.values(f.weapons).find(w=>w.spec.kind==='shell'))}}
   return {battle,f,foe,sight,go}
@@ -51,7 +54,7 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
 { // A tap goes to the very part, although the eye swings round as the view turns. Once the part is gone, it is let go.
   const {sight,foe,go,battle,f}=stand(),at=sight.where(foe,'legR'),to=at.clone().sub(sight.eye)
   const fwd=heading(sight.yaw,sight.pitch),right=fwd.clone().cross({x:0,y:1,z:0}).normalize(),up=right.clone().cross(fwd),deep=to.dot(fwd)
-  sight.tap(...sight.angles(to.dot(right)/deep,to.dot(up)/deep));go(1,{})
+  sight.tap(to.dot(right)/deep,to.dot(up)/deep);go(1,{})
   assert.equal(sight.hold,'legR');assert.equal(sight.part?.zone,'legR')
   sight.hold='pike';battle.damage(f,foe,'pike',1e4,'test',foe.centre,foe.centre.set(0,0,1));go(.2,{})
   assert.equal(sight.hold,null,'it still holds on to a part that broke off')
@@ -80,5 +83,63 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
     go(.1,{})
     assert.equal(impact(battle,f,sight,f.weapons.mortars).reach,reach,far+' m')
   }
+}
+{ // From above the crosshair moves and the view does not. It stays on the part it was put on while the enemy walks.
+  const {sight,foe,go}=stand(50,kestrel,'high'),{yaw}=sight
+  go(1,{});const [x,y]=sight.onto(sight.where(foe,'armL')),[u,v]=sight.cross
+  sight.move(x-u,y-v);sight.track(TIMESTEP);assert.equal(sight.part?.zone,'armL')
+  go(2,{side:.6});assert.ok(sight.off(sight.where(foe,'armL'))<1.6*deg,'the crosshair loses a walking enemy');assert.equal(sight.yaw,yaw)
+  // Turning the view keeps the enemy under it, until the enemy leaves the picture.
+  for(let i=0;i<30;i++){sight.turn(.01);sight.track(TIMESTEP)}
+  assert.equal(sight.lock,foe.id);assert.ok(sight.off(foe.centre)<4*deg)
+  for(let i=0;i<120;i++){sight.turn(.015);sight.track(TIMESTEP)}
+  assert.equal(sight.lock,null);sight.next();go(.6,{});assert.equal(sight.lock,foe.id)
+  assert.ok(Math.abs(sight.yaw-sight.toward(foe.centre))<2*deg)
+}
+{ // An enemy far ahead stands in the picture below the clock, and the player's mech in the lower half of it.
+  for(const [far,mech] of [[176,kestrel],[176,thunderhead],[90,kestrel],[30,thunderhead]]){
+    const {sight,foe,f,go}=stand(far,mech,'high'),tall=Math.tan(sight.rig.fov*deg/2)
+    go(3,{});const top=sight.onto(foe.centre.clone().setY(foe.mech.height))[1]/tall,own=sight.onto(f.drive.pos.clone().setY(mech.height*.5))[1]/tall
+    assert.ok(top<.7&&top>-.1,far+' m: the enemy ends at '+top.toFixed(2));assert.ok(own<0&&own>-.75,far+' m: the mech stands at '+own.toFixed(2))
+  }
+}
+{ // Beside everybody the guns shoot level, and a wall in the way of the gun is told although the eye looks over it.
+  const {sight,f,foe,battle,go}=stand(60,kestrel,'high')
+  sight.put(-.4,0);sight.lock=null;go(.1,{});assert.equal(sight.lock,null);assert.ok(Math.abs(sight.goal.y-kestrel.height*.45)<1.5)
+  sight.take(foe,true);go(.5,{});assert.ok(!sight.blocked)
+  battle.solids.push(solid({at:[0,0],size:[20,9,4]}));go(.5,{});assert.ok(sight.blocked,'the gun shoots through a wall');assert.equal(sight.lock,foe.id)
+}
+{ // A tap holds the part, and a view that follows by itself finds an enemy behind the mech.
+  const {sight,foe,f,go}=stand(50,kestrel,'high')
+  go(.5,{});const shin=foe.volumes.filter(v=>v.zone==='legR').map(v=>v.a??v.at).sort((a,b)=>a.y-b.y)[0];sight.tap(...sight.onto(shin));go(1,{side:.5});assert.equal(sight.hold,'legR');assert.equal(sight.part?.zone,'legR')
+  sight.yaw+=Math.PI;sight.lock=null;sight.settle()
+  for(let i=0;i<360;i++){sight.tend(TIMESTEP);sight.track(TIMESTEP)}
+  assert.equal(sight.lock,foe.id);assert.ok(Math.abs(sight.onto(foe.centre)[0])<.4)
+}
+{ // The warning before a gun that kicks its mech over counts every shot of one pull.
+  const mechs=[kestrel,thunderhead].map(m=>m.refit(Object.values(crane))),warned=new Set()
+  for(const mech of mechs)for(const gun of [null,'breach','cutter'])for(const slot of ['primary','secondary','special'])for(const brace of [false,true]){
+    const battle=new Battle({fighters:[{mech},{mech,at:[0,60],yaw:Math.PI}],toughness:50}),[f]=battle.fighters
+    if(gun){battle.racks.push(battle.rack({at:[-6,2],gun}));for(let i=0;i<600;i++)battle.step([{swap:i<5},{}]);assert.equal(f.hand.gun?.id,gun)}
+    for(let i=0;i<360;i++)battle.step([{brace},{}])
+    const row=triggers(f).find(t=>t.slot===slot),name=[mech.id,gun,slot,brace].join(' ')
+    let thrown=0
+    for(let i=0;i<360;i++)for(const e of battle.step([{brace,[slot]:i<4},{}]))if(e.type==='recoil'&&!e.who)thrown=Math.max(thrown,e.thrown)
+    assert.equal(row.throws,thrown>0,name+' is thrown '+thrown+' m')
+    if(thrown)warned.add(gun)
+  }
+  assert.ok(warned.has('breach'),'the breach cannon throws nobody')
+}
+{ // Without a weapon a mech is counted out, and the display knows the gun that would save it.
+  const match=new Match({entries:[{mech:kestrel,pilot:'player'},{mech:thunderhead,pilot:'player'}],seed:1}),{battle}=match,[f,foe]=battle.fighters
+  while(match.phase!=='fight')match.step()
+  assert.equal(unarmed(match,f),null)
+  for(const w of Object.values(f.weapons))w.disabled=true
+  for(let i=0;i<360;i++)match.step()
+  assert.equal(match.tally[f.id].unarmed>2.9&&unarmed(match,f).rack,null);assert.equal(unarmed(match,foe),null)
+  assert.ok(Math.abs(unarmed(match,f).left-(match.rules.count-3))<.1)
+  const rack=battle.rack({at:[f.drive.pos.x+5,f.drive.pos.z],gun:f.hand.home});battle.racks=[rack]
+  assert.equal(unarmed(match,f).rack,rack)
+  f.zones[f.mech.hand.zone].lost=true;assert.equal(unarmed(match,f).rack,null,'it sends a mech without an arm to a gun')
 }
 console.log('The sight holds a chosen part, lets go, turns to the next enemy, leads, and steers the legs')

@@ -1,6 +1,6 @@
 // The sky: a gradient, clouds in two layers that the sun lights from its side, and the glow around it.
 // It is drawn behind everything, and once into the picture that the reflections come from.
-import {BackSide, BoxGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, UnsignedByteType} from 'three'
+import {BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, RepeatWrapping, RGBAFormat, ShaderMaterial, UnsignedByteType} from 'three'
 import {world, worldGLSL} from './world.js'
 import {far} from './layers.js'
 
@@ -27,8 +27,10 @@ function billows(size=256){
 }
 export function sky(){
   const uniforms={...world,billows:{value:billows()},zenith:{value:null},horizon:{value:null},ground:{value:null},clouds:{value:.5},disc:{value:1},storm:{value:0}}
-  const mesh=new Mesh(new BoxGeometry(2,2,2),new ShaderMaterial({name:'sky',uniforms,side:BackSide,depthWrite:false,
-    vertexShader:'varying vec3 dir;void main(){dir=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}',
+  const mesh=new Mesh(new BufferGeometry().setAttribute('position',new Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3)),new ShaderMaterial({name:'sky',uniforms,side:DoubleSide,depthWrite:false,
+    // One triangle over the whole picture. A box around the eye has sides that pass through the plane of the eye,
+    // where rounding pulled the sky in front of the scenery at some angles.
+    vertexShader:'varying vec3 dir;void main(){mat4 p=projectionMatrix;dir=vec3((position.x+p[2][0])/p[0][0],(position.y+p[2][1])/p[1][1],-1.)*mat3(viewMatrix);gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader:worldGLSL+`
 varying vec3 dir;uniform sampler2D billows;uniform vec3 zenith,horizon,ground;uniform float clouds,disc,storm;
 float bank(vec2 p,float cover){
