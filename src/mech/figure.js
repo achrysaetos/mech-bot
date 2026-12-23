@@ -13,7 +13,8 @@ import {anatomy, BODIES} from './ragdoll.js'
 const MAIN=[...BODIES.map(([body,name,p])=>({name,body,parent:p&&BODIES.find(b=>b[0]===p)[1]})),...['L','R'].map(s=>({name:'wrist.'+s,body:null,parent:'elbow.'+s}))]
 const vector=(...v)=>new Vector3(...v),SIDES=['L','R'],{min,max,sqrt}=Math
 const TRUNK=['waist','chest','neck']
-const FOLLOW=26,FASTEST=11 // how closely an arm follows, and radians a second
+const NONE=new Quaternion()
+const FOLLOW=26,FASTEST=3.7,LIFT=4 // how closely an arm follows, how fast it turns in radians a second for 40 tonnes, and how fast the floor lifts it
 const line=vector(),axis=vector(),across=vector(),joint=vector(),spare=vector(),turn=new Quaternion(),spin=new Quaternion(),frame=new Matrix4()
 // The turn that has `along` as its y axis and `hinge` as its x axis.
 function facing(along,hinge,out){
@@ -154,15 +155,18 @@ export class Figure{
   // Arms have weight: they come after their goals, and no faster than a motor could turn them. `held` keeps
   // the turns of the last tick.
   steady(held,dt){
-    const {world:w}=this
+    const {world:w}=this,most=FASTEST*dt/Math.cbrt(this.mech.chassis?.mass||1)
     for(const s of SIDES){
       const upper='shoulder.'+s,fore='elbow.'+s,goals=[upper,fore].map(n=>this.local(n))
       for(const [i,n] of [upper,fore].entries()){
         const old=held[n]??=goals[i].clone(),far=old.angleTo(goals[i]),{p,q}=w[n]
-        if(far>1e-5)old.slerp(goals[i],min(1-Math.exp(-dt*FOLLOW),FASTEST*dt/far))
+        if(far>1e-5)old.slerp(goals[i],min(1-Math.exp(-dt*FOLLOW),most/far))
         this.place(n,this.parent[n]);q.copy(w[this.parent[n]].q).multiply(old)
-        // The floor stops them at once.
-        for(let k=0;k<3&&p.y>0&&this.lowest([n])<-.004;k++)q.premultiply(this.lifted(n,spin))
+        // The floor pushes them up.
+        for(let k=0;k<3&&p.y>0&&this.lowest([n])<-.004;k++){
+          const up=this.lifted(n,spin),turn=NONE.angleTo(up)
+          q.premultiply(turn>LIFT*dt?up.slerp(NONE,1-LIFT*dt/turn):up)
+        }
         this.local(n,old)
       }
       this.place('wrist.'+s,fore);w['wrist.'+s].q.copy(w[fore].q)
@@ -190,6 +194,8 @@ export class Figure{
     for(const s of SIDES){
       pose.foot[s].at.copy(j['ankle.'+s].at);pose.foot[s].turn.copy(j['ankle.'+s].turn);way(this.legs[s],pose.foot[s].knee)
       pose.hand[s].at.copy(j['wrist.'+s].at);way(this.arms[s],pose.hand[s].elbow)
+      // How the arm is really turned: it can lie twisted in a way that no reach would give.
+      for(const n of ['shoulder.'+s,'elbow.'+s])(pose.arms??={})[n]=j[this.parent[n]].turn.clone().invert().multiply(j[n].turn)
     }
     return pose
   }

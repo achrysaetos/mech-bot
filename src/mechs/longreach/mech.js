@@ -91,6 +91,7 @@ export default biped({
   pilot:{range:[45,85]},lamp:{at:[0,10.76,1.36],color:0x38d8ff,power:.11},
   weapons:{
     wrist:{name:'Wrist guns',kind:'shell',slot:'secondary',mount:'wrist',damage:3.9,burst:6,gap:.07,cooldown:.9,speed:160,range:60,spread:.02,heat:6,kick:.12},
-    overcharge:{name:'Overcharge',kind:'shell',slot:'special',mount:'gun',damage:194,cooldown:14,windup:1.5,brace:1.6,impulse:52,speed:420,range:220,heat:60,shove:.8,radius:.3,kick:2.6}
+    // It costs two shots of the rifle and 3.4 s without a step, so it has to hurt more than those two.
+    overcharge:{name:'Overcharge',kind:'shell',slot:'special',mount:'gun',damage:350,cooldown:14,windup:1.5,brace:1.6,impulse:52,speed:420,range:220,heat:60,shove:.8,radius:.3,kick:2.6}
   }
 })
