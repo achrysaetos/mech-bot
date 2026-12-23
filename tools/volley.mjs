@@ -1,12 +1,14 @@
 // Pictures of a weapon in flight, on a fixed lane of the real arena, at the full quality of the page.
 //   npm run page && node tools/volley.mjs "<mech> <weapon> <view> <seconds,seconds>" ["..."] [--range=50] [--size=1280x720] [--slow] [--out=checks/volley] [--lane=24] [--cost]
+// <mech> may say what it carries: "stiletto+left:grenades grenadesL side .1,.4".
 // view: side, chase, incoming, muzzle, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
-// first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
+// first shot. `hold` as a fifth word keeps the trigger down. `--aim=x,y,z` shoots at a place instead of the enemy. `--slow` shows the slow motion of a knockout.
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
+import {read} from '../src/armory/loadout.js'
 
 const words=process.argv.slice(2),jobs=words.filter(a=>!a.startsWith('--')),flags=Object.fromEntries(words.filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
-const {out='checks/volley'}=flags,range=+(flags.range??50),Z=+(flags.lane??24),slow='slow' in flags?.25:1,[W,H]=(flags.size??'1280x720').split('x').map(Number)
+const {out='checks/volley'}=flags,range=+(flags.range??50),Z=+(flags.lane??24),slow='slow' in flags?.25:1,aim=flags.aim?.split(',').map(Number),[W,H]=(flags.size??'1280x720').split('x').map(Number)
 if(!jobs.length)throw Error('Say what to fire, for example "kestrel rack side .35,1"')
 
 const browser=await launch()
@@ -26,8 +28,8 @@ try{
   await page.evaluate(()=>{arena.suspend(true);arena.steady.hold('high')})
   mkdirSync(out,{recursive:true})
   for(const job of jobs){
-    const [mech,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),foe=mech==='kestrel'?'thunderhead':'kestrel'
-    await page.evaluate(async({mech,foe,call})=>{await arena.start({entries:[{id:mech,call},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon})
+    const [who,weapon,view='side',seconds='.05,.2,.6',hold]=job.split(' '),[mech,wear]=who.split('+'),foe=mech==='kestrel'?'thunderhead':'kestrel'
+    await page.evaluate(async({mech,foe,call,loadout})=>{await arena.start({entries:[{id:mech,call,loadout},{id:foe}],seed:5});arena.suspend(true)},{mech,foe,call:weapon,loadout:wear&&read(wear)})
     await page.evaluate(q=>{
       for(const id of ['arenaHud','arenaPad'])document.getElementById(id)?.style.setProperty('visibility','hidden')
       const {match}=arena,[me,foe]=match.battle.fighters,spec=me.mech.weapons[q.weapon],stage=window.stage={fired:null}
@@ -39,7 +41,7 @@ try{
       match.pilots[0].step=()=>{
         // Two weapons can share a trigger. Only the one in the picture may fire.
         for(const w of Object.values(me.weapons))if(w.id!==q.weapon)w.clock=9
-        return {aim:foe.centre.toArray(),target:1,swap:taking,[spec.slot]:armed&&(q.hold||stage.fired===null)}
+        return {...q.aim?{aim:q.aim}:{aim:foe.centre.toArray(),target:1},swap:taking,[spec.slot]:armed&&(q.hold||stage.fired===null)}
       }
       const step=match.step.bind(match)
       match.step=i=>{const events=step(i);for(const e of events)if(e.who===0&&['fire','beam'].includes(e.type)&&stage.fired===null)stage.fired=match.battle.time;return events}
@@ -55,7 +57,7 @@ try{
       for(let i=0;i<60;i++)arena.advance(1/30)
       armed=true
       for(let i=0;i<400&&stage.fired===null;i++)arena.advance(1/240)
-    },{weapon,range,Z,hold:!!hold})
+    },{weapon,range,Z,aim,hold:!!hold})
     for(const [i,t] of seconds.split(',').map(Number).entries()){
       const shot=await page.evaluate(q=>{
         const {match,eye}=arena,{stage}=window,c=eye.camera,{Z}=q,mid=[0,8,Z],a=q.range/2,want=stage.fired+q.t
