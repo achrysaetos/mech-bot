@@ -19,6 +19,7 @@ const LOOSE={
   pauldron:{hz:3.1,damp:.2,share:.3,most:.11,steady:1},
   gear:{hz:3.6,damp:.17,share:.22,most:.09,steady:.25}
 }
+const LIMBS={neck:1,shoulder:1,elbow:1}
 const force=vector(),lag=vector(),now=vector(),axis=vector(),facing=new Quaternion(),frame=new Quaternion(),change=new Quaternion()
 
 // The middle of what hangs from a joint, seen from the joint.
@@ -39,11 +40,12 @@ export function follow(drive){
   const hangs=Object.values(mech.joints).filter(j=>j.parent&&!j.look&&!j.follow&&!j.spin).flatMap(j=>{
     const kind=rig.groups.gear.includes(j.name)?'gear':j.name.split('.')[0]
     // What a foot carries is stood on, so it cannot swing.
-    if(!LOOSE[kind]||j.parent.startsWith('ankle'))return []
+    // The barrels of a gun are stiff, or a long muzzle would swing through the floor.
+    if(!LOOSE[kind]||j.parent.startsWith('ankle')||j.name.includes(':'))return []
     const set={...LOOSE[kind],...own[kind],...own[j.name]}
     // The forearm points the gun together with the shoulder above it.
     const aims=!!(j.aim||(kind==='elbow'&&mech.joints[j.parent].aim))
-    return set.share?[{joint:j,set,aims,firm:firm.has(j.name),springs:AXES.map(()=>new Spring({hz:set.hz/tempo,damp:set.damp}))}]:[]
+    return set.share?[{joint:j,set,aims,firm:firm.has(j.name),limb:kind in LIMBS,springs:AXES.map(()=>new Spring({hz:set.hz/tempo,damp:set.damp}))}]:[]
   })
   const track=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),v:vector(),dv:vector()}]))
   const spins=Object.fromEntries([...new Set(hangs.map(h=>h.joint.parent))].map(n=>[n,{q:new Quaternion(),w:vector(),dw:vector()}]))
@@ -87,8 +89,8 @@ export function follow(drive){
     step(dt){for(const h of hangs)for(const s of h.springs)s.step(0,dt)},
     pose(rig){
       const free=1-drive.stand.eased
-      for(const {joint,set,aims,firm,springs} of hangs){
-        const w=(aims?1+(set.steady-1)*drive.aiming:1)*(firm?free:1),[x,y,z]=springs.map(s=>w*set.most*Math.tanh(s.at/set.most))
+      for(const {joint,set,aims,firm,limb,springs} of hangs){
+        const w=(limb?rig.swing:1)*(aims?1+(set.steady-1)*drive.aiming:1)*(firm?free:1),[x,y,z]=springs.map(s=>w*set.most*Math.tanh(s.at/set.most))
         // The aim must not chase what swings by itself: two springs after each other never rest.
         if(x||y||z)rig.kick(joint.name,x,y,z)
       }

@@ -188,4 +188,4 @@ export function cheek(k){
   for(const r of [140,154,170,184])k.box('damp',[0,r<150?7:r<160?13:20,r],[1.5,r<150?14:r<160?26:40,1.2],{skip:'y-'})
 }
 export const parts={wall,frames,panes,stand,roof,rib,cheek}
-export const piece=name=>build(parts[name])
+export const piece=name=>build(parts[name],name)

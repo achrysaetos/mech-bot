@@ -54,7 +54,7 @@ export class Rig{
     }
     const {foot,hand}=this.goals
     foot.L.w=foot.R.w=hand.L.w=hand.R.w=this.body.w=this.loose.L=this.loose.R=0
-    this.grounded=false;this.knee.part=null;this.share=1
+    this.grounded=false;this.knee.part=null;this.share=this.swing=1
   }
   // Let every layer write. `layers` run from the bottom of the stack to the top.
   write(layers,s){
@@ -171,6 +171,8 @@ export class Rig{
   // A part that the body kneels on. It never sinks into the floor, and with a full share it never leaves it
   // either: the hips ride up and down over it, however hard the rest of the body is thrown about.
   kneel(part,w=1){this.knee.part=part;this.knee.w=clamp(w*this.share,0,1)}
+  // The arms and the head already move by their own weight, so `follow` leaves them alone by the share w.
+  bare(w=1){this.swing*=1-clamp(w*this.share,0,1)}
   // A smooth value from -1 to 1 for each channel, which wanders at about `hz` turns a second.
   noise(k,hz=.5){
     const t=this.drive.time*hz*2*Math.PI,a=k*12.9898

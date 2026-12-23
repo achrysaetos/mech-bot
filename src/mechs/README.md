@@ -161,6 +161,8 @@ marks:{amount:1,seed:3,emblem:'emblem-kestrel',
 
 `at` is a point near the plate in metres, in the pose the mech is drawn in, and `facing` the direction it looks. `size` is the width in metres. `tint` is `white`, `black`, `yellow`, `red`, `orange` or `grey`. `amount:0` leaves only what `place` names, and `marks:false` leaves the armour plain. The names are in [marks-sheet.js](../render/marks-sheet.js), and `checks/scans/` shows them after `node tools/scans/marks.mjs`. Keep large numbers and stripes in the drawing, with `code`, `slash` and `warning`. Marks keep clear of them.
 
+The emblem has a fixed spot on a shoulder of each mech, in `EMBLEM.on` in marks.js, so it is in the same place in the garage and in a fight. When you redraw that armour, the emblem may look for another plate. `node tools/scans/marks-test.mjs <id>` then says so, and you can give it a new spot there.
+
 ## Weapons and other gear
 
 ```js
