@@ -325,7 +325,8 @@ def sheets():
     with open(os.path.join(OUT, 'sheets.js'), 'w') as f:
         f.write("// Written by tools/scans/pack.py. The pictures themselves: only the page imports this file, and esbuild turns each\n"
                 "// picture into bytes (see tools/build.mjs).\nimport {loadScans} from '../scans.js'\n" + '\n'.join(lines)
-                + '\n\nexport const loaded=loadScans({\n' + ',\n'.join(items) + '\n})\n')
+                + '\n\nexport const loaded=loadScans({\n' + ',\n'.join(items)
+                + "\n})\n// Tools that take pictures wait for this.\nloaded.then(()=>document.body.dataset.scans='ready')\n")
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)

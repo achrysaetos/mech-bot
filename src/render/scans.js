@@ -10,8 +10,10 @@ export const LAYER=Object.fromEntries(LAYERS.map((name,i)=>[name,i]))
 const SIZE=1024,TINT=512
 
 function array(size,fill,more){
-  const data=new Uint8Array(size*size*4*LAYERS.length)
-  for(let i=0;i<data.length;i+=4)data.set(fill,i)
+  const layer=size*size*4,data=new Uint8Array(layer*LAYERS.length)
+  new Uint32Array(data.buffer).fill(new Uint32Array(Uint8Array.from(fill).buffer)[0])
+  // No marks until their picture is there.
+  data.fill(0,LAYER.MARKS*layer,(LAYER.MARKS+1)*layer)
   const t=new DataArrayTexture(data,size,size,LAYERS.length)
   Object.assign(t,{format:RGBAFormat,type:UnsignedByteType,wrapS:RepeatWrapping,wrapT:RepeatWrapping,wrapR:ClampToEdgeWrapping,
     magFilter:LinearFilter,minFilter:LinearMipmapLinearFilter,generateMipmaps:true,anisotropy:8,needsUpdate:true},more)

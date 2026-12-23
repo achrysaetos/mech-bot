@@ -20,7 +20,7 @@ export class MechView{
     this.root=new Group();this.root.name=mech.id
     this.loose=new Set();this.hidden=new Set()
     if(detail==='full'){
-      const {root,stats}=compile(mech,{audit:false})
+      const {root,stats}=compile(mech,{audit:false,marked:true})
       this.model=root;this.root.add(root);this.stats=stats
       this.nodes=this.names.map(n=>root.getObjectByName(n))
       this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]

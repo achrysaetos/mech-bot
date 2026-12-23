@@ -3,6 +3,7 @@ import {toTriangles} from '../../geometry-quality-kit/procedural-mesh.js'
 import {auditMeshData, auditTriangleSoup} from '../../geometry-quality-kit/mesh-topology-audit.js'
 import {Forge} from './forge.js'
 import {GLOW, PLAIN} from './palette.js'
+import {press} from './marks.js'
 
 export function design(mech,lite=false){
   const f=new Forge({mech,lite,parts:[]})
@@ -12,7 +13,7 @@ export function design(mech,lite=false){
   return f.parts
 }
 function stock(rows){
-  const position=[],normal=[],index=[]
+  const position=[],normal=[],index=[],pieces=[]
   // Preserve hard normal islands, never weld mating parts.
   for(const row of rows){
     const {positions:p,normals:n}=row.soup
@@ -26,12 +27,14 @@ function stock(rows){
       }
       index.push(id)
     }
+    const corners=p.length/3
+    pieces.push({part:row.unit,mat:row.mat,vertices:[position.length/3-seen.size,seen.size],indices:[index.length-corners,corners]})
   }
   const g=new BufferGeometry()
   g.setAttribute('position',new Float32BufferAttribute(position,3))
   g.setAttribute('normal',new Float32BufferAttribute(normal,3))
   g.setIndex(index);g.computeBoundingBox();g.computeBoundingSphere()
-  return g
+  return {geometry:g,pieces}
 }
 
 // Where a faulty piece is and how big it is, to find the call that drew it.
@@ -41,9 +44,9 @@ function flaw({name,mat,m},{message}){
   return `${name} (${mat}) at [${list((a,b)=>(a+b)/2)}], size [${list((a,b)=>b-a)}]: ${message}`
 }
 
-// The full-detail model: one group per part, one mesh per finish inside it.
-export function compile(mech,{named=false,audit=true}={}){
-  const parts=design(mech),root=new Group(),flaws=[]
+// The full-detail model: one group per part, one mesh per finish inside it. `marked` paints the marks of marks.js on it.
+export function compile(mech,{named=false,audit=true,marked=false}={}){
+  const parts=design(mech),root=new Group(),flaws=[],drawn=[]
   root.name=mech.name.replace(/\W+/g,'_')
   const materials=Object.fromEntries(Object.entries(mech.finishes).map(([name,[color,metalness,roughness,emissive=0,emissiveIntensity=1]])=>[name,new MeshStandardMaterial({name,color,metalness,roughness,emissive,emissiveIntensity})]))
   const stats={parts:parts.length,triangles:0,vertices:0,units:{},materials:Object.keys(materials).length}
@@ -63,14 +66,15 @@ export function compile(mech,{named=false,audit=true}={}){
     const assembly=new Group();assembly.name=unit;root.add(assembly)
     let n=0
     for(const [slot,rows] of Object.entries(Object.groupBy(sub,p=>named?p.name:p.mat))){
-      const g=stock(rows), m=new Mesh(g,materials[rows[0].mat])
-      n+=g.index.count/3;stats.vertices+=g.attributes.position.count
+      const {geometry:g,pieces}=stock(rows), m=new Mesh(g,materials[rows[0].mat])
+      drawn.push({mesh:m,geometry:g,pieces});n+=g.index.count/3;stats.vertices+=g.attributes.position.count
       m.name=named?slot:unit+'_'+slot
       m.castShadow=m.receiveShadow=true
       assembly.add(m)
     }
     stats.units[unit]={parts:sub.length,triangles:n};stats.triangles+=n
   }
+  if(marked)for(const {mesh,geometry} of press(mech,drawn).meshes)mesh.geometry=geometry
   const box=new Box3().setFromObject(root)
   stats.size=box.getSize(new Vector3()).toArray().map(a=>+a.toFixed(4))
   stats.min=box.min.toArray();stats.max=box.max.toArray()
@@ -118,5 +122,6 @@ export function compact(mech,level='fight'){
   g.setAttribute('glow',bytes(data.glow,3))
   g.setIndex(index)
   const centres=Object.fromEntries(bones.map((n,i)=>[n,boxes[i].getCenter(new Vector3())]))
-  return {geometry:g,pieces,centres,stats:{triangles:index.length/3,vertices:count}}
+  const {meshes:[{geometry}],marks}=press(mech,[{geometry:g,pieces}])
+  return {geometry,pieces,centres,marks,stats:{triangles:geometry.index.count/3,vertices:geometry.attributes.position.count}}
 }

@@ -51,3 +51,5 @@ export const loaded=loadScans({
   hose:{map:hose,tint:hoseTint},
   marks:{map:marks}
 })
+// Tools that take pictures wait for this.
+loaded.then(()=>document.body.dataset.scans='ready')

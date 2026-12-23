@@ -1,0 +1,28 @@
+// node tools/scans/marks-test.mjs [id ...]   Pressing marks into the armour may not change its shape.
+import assert from 'node:assert/strict'
+import {compact} from '../../src/mech/build.js'
+import {sheet} from '../../src/render/marks-sheet.js'
+import {loadMech, mechIds} from '../mechs.mjs'
+
+const ids=process.argv.slice(2)
+for(const id of ids.length?ids:mechIds()){
+  const mech=await loadMech(id),plain=compact({...mech,marks:false}),painted=compact(mech)
+  const measure=({geometry:g})=>{
+    const p=g.attributes.position.array,t=g.index.array;let area=0,volume=0
+    for(let k=0;k<t.length;k+=3){
+      const [a,b,c]=[0,1,2].map(j=>[0,1,2].map(i=>p[t[k+j]*3+i])),u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+      area+=Math.hypot(...n)/2;volume+=(n[0]*a[0]+n[1]*a[1]+n[2]*a[2])/6
+    }
+    return {area,volume}
+  }
+  const was=measure(plain),is=measure(painted)
+  assert(Math.abs(was.area-is.area)<1e-5*was.area&&Math.abs(was.volume-is.volume)<1e-5*was.volume,id+' changes its shape under the marks')
+  assert(painted.stats.triangles<plain.stats.triangles*1.02,id+' gets too many triangles from its marks')
+  assert.deepEqual(compact(mech).marks.map(m=>[m.name,m.x,m.y]),painted.marks.map(m=>[m.name,m.x,m.y]),id+' gets other marks each time')
+  assert(painted.marks.length>=20&&painted.marks.every(m=>sheet[m.name]),id+' has too few marks')
+  // Pieces still say which triangles are theirs, for damage that tears them off.
+  let next=0;for(const {indices:[from,count]} of painted.pieces){assert.equal(from,next);next+=count}
+  assert.equal(next,painted.geometry.index.count)
+  assert(painted.marks.some(m=>m.name==='emblem-'+id),id+' has no room for its emblem')
+  console.log(`ok   ${id} carries ${painted.marks.length} marks for ${painted.stats.triangles-plain.stats.triangles} more triangles`)
+}
