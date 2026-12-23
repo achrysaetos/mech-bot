@@ -5,6 +5,7 @@ import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {gunView} from '../arsenal/view.js'
 import {LOADER, SADDLES, stand, top, TRAVEL} from '../arsenal/stand.js'
+import {BOWL, ROPE, tackle} from '../arsenal/tackle.js'
 import {berth, CRADLE, RACK} from '../combat/racks.js'
 import {Piece, anatomy} from './wreck.js'
 import {cases} from './cases.js'
@@ -62,16 +63,8 @@ export const armoury=({root,fx,place,pipeline})=>{
   const group=new T.Group();group.name='armoury';root.add(group)
   const steel=new T.MeshStandardMaterial({color:0x2a2b2e,metalness:.7,roughness:.45}),rope=new T.CylinderGeometry(.045,.045,1,6).translate(0,.5,0)
   const brass=cases({group,fx,pipeline})
-  const block=new T.BoxGeometry(.9,.7,.9),at=V(),to=V(),turn=Q(),spare=V()
+  const at=V(),to=V(),turn=Q(),spare=V()
   let match=null,cast=[],stands=new Map(),loose=[],shown=new Map(),pool=[]
-
-  // A fight has up to two racks. The crane brings the first one in the middle of it, so both are built and drawn
-  // behind the loading screen, and so are the block and the rope that they hang from.
-  for(let i=0;i<2;i++){
-    const view=new MechView(stand);view.root.visible=false
-    pipeline.adopt(view);group.add(view.root);pool.push({stand:true,view,gun:{}})
-  }
-  for(const shape of [block,rope]){const m=new T.Mesh(shape,steel);m.visible=false;group.add(m)}
 
   const mechs=()=>match.battle.fighters.map(f=>f.mech)
   function take(id){
@@ -86,13 +79,21 @@ export const armoury=({root,fx,place,pipeline})=>{
   const put=(g,at,q)=>{g.root.position.copy(at);g.root.quaternion.copy(q)}
 
   // ---- the rack ----
-  const rackView=()=>{const view=new MechView(stand);pipeline.adopt(view);view.root.name='rack';group.add(view.root);return view}
+  const rackView=()=>{
+    const [view,hook]=[stand,tackle].map(m=>{const v=new MechView(m);pipeline.adopt(v);v.root.visible=false;group.add(v.root);return v})
+    view.root.name='rack';view.hook=hook
+    return view
+  }
+  // A fight has up to two racks. The crane brings the first one in the middle of it, so both are built and drawn
+  // behind the loading screen, with their hooks and a rope.
+  for(let i=0;i<2;i++)pool.push({stand:true,view:rackView(),gun:{}})
+  {const m=new T.Mesh(rope,steel);m.visible=false;group.add(m)}
   function raise(rack){
     const s={rack,at:rack.at,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,lift:[0,0],joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
     if(!rack.bare){
       s.view=pool.find(p=>p.stand)?.view??rackView();pool=pool.filter(p=>p.view!==s.view)
       s.view.root.visible=true
-      s.hook=new T.Mesh(block,steel);s.hook.castShadow=true;group.add(s.hook)
+      s.hook=s.view.hook.root
       s.cables=[...LUGS.map(()=>1),2.2].map(w=>{const m=new T.Mesh(rope,steel);m.scale.set(w,1,w);group.add(m);return m})
       s.grab.copy(rest(rack))
     }
@@ -108,8 +109,8 @@ export const armoury=({root,fx,place,pipeline})=>{
   function strike(s){
     if(s.gun)give(s.gun)
     leave(s)
-    if(s.view){s.view.root.visible=false;pool.push({stand:true,view:s.view,gun:{}})}
-    s.hook?.removeFromParent();for(const c of s.cables)c.removeFromParent()
+    if(s.view){s.view.root.visible=s.hook.visible=false;pool.push({stand:true,view:s.view,gun:{}})}
+    for(const c of s.cables)c.removeFromParent()
     stands.delete(s.rack.id)
   }
   const local=(s,p)=>p.sub(spare.set(s.at[0],0,s.at[1])).applyAxisAngle(UP,-s.rack.yaw)
@@ -153,7 +154,7 @@ export const armoury=({root,fx,place,pipeline})=>{
     hook.visible=show;for(const c of cables)c.visible=show
     if(!show)return
     const [x,z]=crane?[crane.hook.position.x,crane.hook.position.z]:s.at
-    hook.position.set(x,y+HOOK+s.away,z);hook.rotation.y=rack.yaw
+    hook.position.set(x,y+(crane?SLING-BOWL:HOOK)+s.away,z);hook.rotation.y=rack.yaw
     LUGS.forEach((lug,i)=>{
       const slack=!hangs&&s.away>.2
       at.set(...lug)
@@ -162,7 +163,11 @@ export const armoury=({root,fx,place,pipeline})=>{
       at.applyAxisAngle(UP,rack.yaw).add(spare.set(slack?x:s.at[0],y,slack?z:s.at[1]))
       line(cables[i],at,hook.position)
     })
-    line(cables[4],hook.position,at.set(x,crane?y+SLING+s.away:SKY+HOOK+20,z).clone())
+    // The crane has a hook of its own, and the link lies in its bowl.
+    const {hook:view}=s.view
+    view.hide('ball',!!crane);view.node('ring').rotation.y=crane?crane.hook.rotation.y-rack.yaw:0
+    cables[4].visible=!crane
+    if(!crane)line(cables[4],spare.set(x,hook.position.y+ROPE,z),at.set(x,SKY+HOOK+20,z).clone())
   }
   function serve(s,dt){
     const {rack}=s,{battle}=match,crane=place.cranes?.find(c=>c.rack===rack),carried=crane?.holds,p=crane?.hook.position,y=rack.bare?0:carried?p.y-SLING:height(rack)
@@ -341,10 +346,8 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const g of pool.filter(p=>!p.stand&&!ids.has(p.gun.id))){g.dispose();pool=pool.filter(p=>p!==g)}
       for(const id of ids){
         const ready=Array.from({length:Math.max(1,asked.filter(w=>w===id).length)},()=>take(id))
-        shapeOf(ready[0]);// Measured now, for the same reason.
-        for(const g of ready){shapeOf(g);give(g)}
+        for(const g of ready)give(g)
       }
-      while(ids.size&&pool.filter(p=>p.stand).length<2){const view=rackView();view.root.visible=false;pool.push({stand:true,view,gun:{}})}
       for(const p of pool)if(!p.stand)shapeOf(p)
       brass.reset([...ids].map(id=>cast.map(c=>c.fighter.mech.hand?.guns[id]).find(Boolean)))
       for(const c of cast)if(c.fighter.hand)hands(c)
