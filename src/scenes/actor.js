@@ -62,10 +62,8 @@ export class Actor{
   }
   // The wreck loses the gun that belongs on its right arm.
   strip(){
-    const {view,body,mech,fighter}=this,own=body.gun?.()
-    if(own)own.hide()
-    else for(const part of mech.zones[mech.hand.home].parts)view.hide(part)
-    fighter.stowed.add(mech.hand.home)
+    this.body.gun()?.hide()
+    this.fighter.stowed.add(this.mech.hand.home)
   }
   // One part of a change of guns, 'reach', 'lock' or 'wake', as in a fight but on the clock of the scene.
   // `dock` is where the gun is held out: {at,dir,up} in the world. Returns what to wait for.
@@ -124,19 +122,18 @@ export class Actor{
   // A flash, smoke or dust at a point. Kinds: see `burst` in src/arena/effects.js.
   burst(kind,at,options){this.fx.burst(kind,at,options)}
   // Beaten, but still on its feet: shots go on hitting it, and it falls when the scene says so.
-  spare(){this.ready();this.fighter.alive=true;this.drive.spared=true;this.body.hold?.()??(this.body.dying=null)}
+  spare(){this.ready();this.fighter.alive=true;this.drive.spared=true;this.body.hold()}
   // Down on a knee, where it waits for the end. One that lies there already stays as it is.
   get floored(){return this.drive.loose}
   get grounded(){return this.drive.altitude<=.05}
   kneel(){if(!this.floored)this.drive.topple({x:-sin(this.drive.yaw),z:-cos(this.drive.yaw),power:1,style:'kneel'})}
   // The lights go out.
-  fade(){this.body.dim?.(.12)}
+  fade(){this.body.dim(.12)}
   fall(by){
-    const {fighter,drive,body}=this,x=this.at.x-by.at.x,z=this.at.z-by.at.z,d=hypot(x,z)||1,e={who:this.id,by:by.id,at:this.heart().toArray(),dir:[x/d,0,z/d],power:1.6,time:0}
+    const {fighter,drive,body}=this,x=this.at.x-by.at.x,z=this.at.z-by.at.z,d=hypot(x,z)||1
     fighter.alive=false;drive.spared=false
     drive.reactions.collapse({x:x/d,z:z/d,power:3})
-    if(body.fall)body.fall({at:this.heart(),dir:new Vector3(x/d,0,z/d),power:1.6})
-    else{body.event({...e,type:'down'});if(body.dying)body.dying.length=.24}
+    body.fall({at:this.heart(),dir:new Vector3(x/d,0,z/d),power:1.6})
   }
   // Nothing knocks it over, its own guns least of all.
   steady(){this.loose?.();const {drive}=this,was=drive.stagger;drive.stagger=()=>{};this.loose=()=>{drive.stagger=was;this.loose=null}}

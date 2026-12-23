@@ -33,6 +33,8 @@ try{
   await page.goto(pageURL('?verify#gallery'));await page.waitForSelector('body.ready',{state:'attached',timeout:180000})
   await page.evaluate(ids=>{window.wantedMechs=ids},(flags.mechs||'kestrel,kestrel').split(','))
   await page.click('[data-arena]:visible');await page.waitForFunction(()=>window.arena?.match,null,{timeout:180000});await page.waitForSelector('body.ready',{state:'attached',timeout:180000})
+  // Without the scans every surface is flat and plain.
+  await page.evaluate(()=>scansReady())
   await page.evaluate(()=>arena.suspend(true))
   await page.evaluate(ids=>arena.start({entries:ids.map(id=>({id,pilot:{skill:.8}})),seed:5}),(flags.mechs||'kestrel,kestrel').split(','))
   await page.evaluate(()=>arena.suspend(true))

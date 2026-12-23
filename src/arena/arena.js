@@ -64,7 +64,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     await announce(root,'Raising the arena')
     place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
     await fx.load(r);eye.through((from,to)=>fx.gas.hides(from,to))
-    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline}))
+    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
     extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software,pipeline}))
     prepare()
   })()
@@ -94,16 +94,17 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     // The entrance is played in a match of its own, so the fight that follows starts untouched.
     if(first)scenes.play('entrance',{entries:next.entries,short:next.short},()=>mount(fight))
     if(running)enter()
-    for(const c of old){c.view.dispose();c.wake.dispose()}
+    for(const c of old){c.body.dispose();c.view.dispose();c.wake.dispose()}
   }
   // Put a match on the page, with the mechs that stand there already.
   function mount(next){
     scenes.stop()
     match=next;spare=0
-    cast=cast.map(({view,wake},i)=>{
+    // The bodies are made once, behind the loading screen. Nothing is damaged in an entrance.
+    cast=cast.map(({view,wake,body},i)=>{
       const fighter=next.battle.fighters[i]
-      view.restore()
-      return {fighter,view,wake,body:new Body(fighter,view,wake,fx)}
+      if(body)body.fighter=fighter
+      return {fighter,view,wake,body:body??new Body(fighter,view,wake,fx)}
     })
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match);front.reset(match);steady.reset(match)
     // Whoever is beaten here goes down in the finish.
@@ -135,7 +136,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       spare-=TIMESTEP
       const input=match.player<0?undefined:hands.input(match)
       for(const e of scenes.on?scenes.step(input):[...match.step(input),...scenes.crews.said()]){
-        for(const c of cast)c.body.event(e)
+        for(const c of cast)c.body.event(e,match)
         fx.event(e,match);eye.event(e,match);panel.event(e,match);front.event(e)
         steady.event(e)
         for(const l of extras)l.event?.(e,match)

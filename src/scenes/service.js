@@ -166,7 +166,7 @@ class Corner{
   // The pose of the mech and of whatever hangs from a hook, after the body has put every part in its place.
   pose(match,fx,dt){
     const {view,stand,work:w,stage}=this
-    view.apply(stand);this.body.dim?.(this.lit)
+    view.apply(stand);this.body.dim(this.lit)
     if(!w)return
     const T=match.crew?.progress(match.crew.corners[this.who])*BREAK.work||0
     w.hooks=[]
@@ -254,7 +254,7 @@ export function service({root,fx,eye,ground,pipeline}){
   function stop(){
     if(!on)return
     on=false;group.visible=false;eye.guest(null)
-    for(const c of corners){c.end();c.body.dim?.(1);c.view.cut?.()}
+    for(const c of corners){c.end();c.body.dim(1);c.view.cut?.()}
   }
   // The corner that the player looks at, or the one where most happens.
   function watched(){
