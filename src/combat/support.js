@@ -15,7 +15,7 @@ const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
 const BIG=30,SPARK=5               // damage that makes a shot big, and that sets off a brick when it explodes
 const LEAK=.15,MOST=110            // the share of it that goes on into the hull, and the most that a brick can stop
-const COVER=2.4,HOLD=.5            // metres around a brick that it guards, and seconds for which its blast throws a volley aside
+const COVER=2.4,HOLD=.5            // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
 const BURST=6                      // metres around a stopped shot in which the rest of its volley goes down too
 const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
 const SLEW=14,SERVO=44,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
@@ -32,6 +32,8 @@ export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):[id]
 const placeOf=(mech,zone)=>{const {joint,at}=mech.hit.find(v=>v.zone===zone);return [joint,at]}
 // What a shot counts as. A blueprint can say so itself with `family`.
 export const family=s=>s.family||(s.kind==='missile'||s.kind==='shell'&&s.splash>0?'explosive':s.damage>=BIG?'big':'stream')
+// What sets off a brick: anything that explodes, and one big shot (half of that is enough for one heavy round).
+const heavy=(s,damage)=>{const kind=s&&family(s);return kind==='explosive'&&damage>=SPARK||kind==='big'&&damage>=BIG/2}
 // The siege tube's rocket wears a steel nose that these small rounds bounce off.
 const catchable=s=>!s.armoured&&['missile','shell'].includes(s.kind)&&!s.throws&&!s.returns&&family(s)==='explosive'
 
@@ -176,25 +178,27 @@ export const support=battle=>{
         }
       }
     },
-    // One big blow or a rocket sets a brick off, on the brick itself or on the hull next to it. It is gone then, and
-    // most of the blow with it, and so is the rest of a volley.
-    blow(amount,{by,who,zone,spec,at,source}){
-      const s=who.system('bricks'),hull=zone.vital
-      if(!s||!spec||!hull&&!/^brick\d+$/.test(zone.name))return amount
-      const kind=family(spec)
-      if(kind==='stream'||amount<(kind==='big'?BIG/2:SPARK))return amount
-      const through=Math.max(amount*LEAK,amount-MOST)
-      // The battle passes half of a blow on a lost zone to the core.
-      const rest=hull?through:through*2
-      if(s.blast&&battle.time-s.blast.time<HOLD&&at.distanceTo(who.drive.locate(...s.blast.place))<COVER)return zone.lost||hull?rest:through
-      const far=v=>v.zone===zone.name?0:v.at.distanceTo(at)
-      const [near]=who.volumes.filter(v=>/^brick\d+$/.test(v.zone)&&far(v)<COVER).sort((a,b)=>far(a)-far(b))
-      if(!near)return amount
-      Object.assign(who.zones[near.zone],{hp:0,lost:true});who.touch()
-      s.blast={time:battle.time,place:placeOf(who.mech,near.zone)}
-      battle.emit('brick',{who:who.id,by:by.id,...source,zone:near.zone,at:flat(hull?near.at:at),left:s.left})
-      spent(battle,who,s)
-      return rest
+    // Whatever sets a brick off is a blow on the hull behind it. Light fire only knocks the brick itself about.
+    zone:(name,{who,spec,amount})=>/^brick\d+$/.test(name)&&heavy(spec,amount)?Object.values(who.zones).find(z=>z.vital).name:name,
+    // A brick on the spot or next to it goes off then, and takes most of the blow with it. Its blast has a moment left
+    // for the rest of a volley, up to what one brick can stop.
+    blow(amount,{by,who,zone,struck,spec,side,at,source}){
+      const s=who.system('bricks')
+      if(!s||!zone.vital||!heavy(spec,amount/(who.mech.zones[zone.name].armor[side]||1)))return amount
+      s.blasts=(s.blasts??[]).filter(b=>battle.time-b.time<HOLD)
+      let blast=s.blasts.find(b=>b.left>=amount*(1-LEAK)&&at.distanceTo(who.drive.locate(...b.place))<COVER)
+      if(!blast){
+        const far=v=>v.zone===struck?0:v.at.distanceTo(at)
+        const [near]=who.volumes.filter(v=>/^brick\d+$/.test(v.zone)&&far(v)<COVER).sort((a,b)=>far(a)-far(b))
+        if(!near)return amount
+        Object.assign(who.zones[near.zone],{hp:0,lost:true});who.touch()
+        s.blasts.push(blast={time:battle.time,place:placeOf(who.mech,near.zone),left:MOST})
+        battle.emit('brick',{who:who.id,by:by.id,...source,zone:near.zone,at:flat(near.zone===struck?at:near.at),left:s.left})
+        spent(battle,who,s)
+      }
+      const stopped=Math.min(amount*(1-LEAK),blast.left)
+      blast.left-=stopped
+      return amount-stopped
     },
     after(dt){
       for(const c of battle.clouds){

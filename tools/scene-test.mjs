@@ -62,8 +62,8 @@ try{
   for(const pair of [['thunderhead','stiletto'],['broadside','kestrel'],['kestrel','longreach'],['stiletto','thunderhead']])
     await test(pair[0]+' finishes '+pair[1],async([a,b])=>{
       await T.start(a,b,{entrance:true});arena.skip();T.beat()
-      const end=T.pass(),{fighters}=arena.match.battle
-      return {end,checks:{'the finish comes first':end.name==='finish','then the rival\'s gun, or the victory':end.next===T.after(),'the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<12}}
+      const {fighters}=arena.match.battle,rounds=()=>fighters[1].system('interceptor')?.rounds,before=rounds(),end=T.pass()
+      return {end,checks:{'the finish comes first':end.name==='finish','then the rival\'s gun, or the victory':end.next===T.after(),'the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'the loser lets the last volley in':rounds()===before,'it is quick':end.t<12}}
     },pair)
   for(const [a,b] of [['kestrel','thunderhead'],['thunderhead','stiletto'],['stiletto','broadside'],['longreach','kestrel'],['broadside','longreach']])
     await test(a+' takes the gun of '+b,async([a,b])=>{
