@@ -121,10 +121,12 @@ export const WORTH={
   }
 }
 // Whether the guns that one trigger fires would throw the shooter on its back, although its stance could
-// hold them. Heavy shots close together add up. A gun with its own `brace` takes the stance first.
+// hold them. Shots that are heavy for how it stands now add up. A gun with its own `brace` takes the
+// stance first.
 export function topples(f,group){
   const {standing=Infinity,now=Infinity}=f.kick||{},{brace}=f.mech,full=standing*(brace?.start==='hold'?brace.limit:1)
-  const kick=list=>list.reduce((sum,{spec:{impulse=0}})=>impulse>.4*standing?sum+impulse:sum,0)
-  const most=max(...group.map(w=>w.spec.impulse||0)),due=kick(guns(f).filter(w=>w.phase==='windup'||w.phase==='firing'))
-  return most<=full&&max(most,kick(group))+due+(f.recoil?.load||0)>(group.some(w=>w.spec.brace)?full:now)
+  const limit=group.some(w=>w.spec.brace)?full:now,most=max(...group.map(w=>w.spec.impulse||0))
+  const heavy=list=>list.reduce((sum,{spec:{impulse=0}})=>impulse>.4*limit?sum+impulse:sum,0)
+  const due=heavy(guns(f).filter(w=>w.phase==='windup'||w.phase==='firing')),own=heavy(group)
+  return most<=full&&(own?own+due+(f.recoil?.load||0):most)>limit
 }

@@ -19,7 +19,7 @@ Entries without a `team` fight everyone else. Two entries make a duel. `skill` r
 | Rule in `RULES` | Meaning |
 | --- | --- |
 | `toughness` | Multiplies all health, by mode. **This sets how long fights last** |
-| `rounds` | Length of each round in seconds, by mode. A mode without an entry fights one round. `Infinity` is a round without a clock |
+| `rounds` | `{duel:[60,60,Infinity]}`: the length of each round of a duel in seconds. Teams and brawls fight one round |
 | `limit` | Length of the one round of the other modes. Then the ring starts to close |
 | `bell` | Seconds between the end of a round and the break. Triggers are dead, shots in the air still count |
 | `patience`, `warning` | A round without a clock that lasts this long gets a clock of `warning` seconds, and then the ring |
@@ -56,7 +56,7 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 
 A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the damage of the round by weapon (`taken`) and by zone (`parts`), the recommended job (`chief`) and the other crew's job if that is known (`answer`).
 
-[breakroom.js](breakroom.js) is the screen of the break. The player chooses with 1, 2, 3 or the arrow keys and orders the job with Enter. A second Enter says that the round may start. Tab calls `eye.follow` with the rival's id, and with `null` to look back. The text stays at the left edge and in the lower right corner. While it is open, `body` has the class `crew-break`.
+[breakroom.js](breakroom.js) is the screen of the break. The player chooses with 1, 2, 3 or the arrow keys and orders the job with Enter. A second Enter says that the round may start. Tab calls `eye.follow` with the rival's id, and with `null` to look back. Those who only watch go from one corner to the other with it. The text stays at the left edge and in the lower right corner. While it is open, `body` has the class `crew-break`.
 
 [chief.js](chief.js) finds the one sentence that the crew chief says. Each fact about the round has a weight, and the heaviest one wins. The chief does not repeat a fact in the second break, and says so when a bad habit is gone.
 

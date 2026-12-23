@@ -80,16 +80,18 @@ export function cast(from,step,v,r=0,best=Infinity){
 }
 // The first of several volumes that it touches: {t,zone}, or null when none comes before `best`. Volumes are
 // rounder than the body, so a plate that lies on it can sink into one. A plate with `over` still counts when
-// it follows within that many metres.
+// it follows within that many metres of a `body` volume. A shield or a gun in front of it does stop the shot.
 export function first(from,step,volumes,r,best=Infinity){
   const wall=best
   let hit=null
   for(const v of volumes){const t=cast(from,step,v,r,best);if(t<best){best=t;hit={t,zone:v.zone}}}
   if(!hit)return hit
-  const {t:skin}=hit,length=step.length()
-  let plate=null
-  for(const v of volumes)if(v.over){
-    const late=Math.min(wall,skin+v.over/length,plate?plate.t:Infinity),t=cast(from,step,v,r,late)
+  const plates=volumes.filter(v=>v.over),{t:skin}=hit,length=step.length()
+  if(!plates.length)return hit
+  let plate=null,cap=wall
+  for(const v of volumes)if(!v.over&&!v.body)cap=cast(from,step,v,r,cap)
+  for(const v of plates){
+    const late=Math.min(cap,skin+v.over/length,plate?plate.t:Infinity),t=cast(from,step,v,r,late)
     if(t<late)plate={t,zone:v.zone}
   }
   return plate||hit

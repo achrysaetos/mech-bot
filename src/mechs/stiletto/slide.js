@@ -4,7 +4,6 @@
 import {MathUtils} from 'three'
 
 const {clamp}=MathUtils,{atan2,sin,cos,abs,max,min}=Math
-export const HOLD=18    // m/s at which a skid to a stop looks its hardest
 const CARVE=1.35        // rad/s that both sets of blades can bend its path
 const SETTLE=5          // how eagerly it ends a curve, per second
 const LOOSE=6           // m/s under which the jets alone push it any way it likes

@@ -5,8 +5,9 @@ import {clip} from '../../mech/clip.js'
 
 const both=(name,x,y=0,z=0)=>({[name+'.L']:[x,y,z],[name+'.R']:[x,-y,-z]})
 const guard={base:{move:[0,-.36,-.02],turn:[.03,0,0]},chest:[.08,0,0],neck:[-.03,0,0],...both('shoulder',0,0,.14),...both('elbow',-.22,0,0)}
-// Leaning into the fire: hips ahead, elbows locked against the ribs, head up between the pods.
-const press={base:{move:[0,-.62,.42],turn:[.15,0,0]},chest:[.12,0,0],neck:[-.2,0,0],...both('shoulder',.1,0,-.06),...both('elbow',-.3,0,0)}
+// Leaning into the fire like a man against a storm: hips low and ahead of the feet, the chest tipped so
+// far that the pods lead, elbows locked against the ribs, the head up between the shoulders.
+const press={base:{move:[0,-.95,.5],turn:[.24,0,0]},waist:[.08,0,0],chest:[.16,0,0],neck:[-.36,0,0],...both('shoulder',.22,0,-.05),...both('elbow',-.3,0,0)}
 const spin=s=>({wind:clip({keys:[
   {t:0},
   {t:.6,base:{move:[0,-.1,.05]},chest:[.03,-s*.02,0]},
@@ -23,8 +24,9 @@ const pods=(k,late=0)=>clip({keys:[
   {t:.96+late*.5},{t:1}
 ]})
 export const handling={
-  // It never stops shaking as long as the barrels turn, and it answers slowly.
-  kick:{arm:[3.4,.42,.7,.06],chest:[1.5,.4,1.8],hips:[.95,.5,2.4,.6]},
+  // It never stops shaking as long as the barrels turn, and it answers slowly. The arms keep the stream on
+  // its line while the body gives.
+  kick:{arm:[4.4,.5,.6,.024],chest:[1.5,.4,1.8],hips:[.95,.5,2.4,.6],hold:.85},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{
     rotaryL:spin(1),rotaryR:spin(-1),
@@ -37,15 +39,15 @@ export const handling={
   brace:{
     in:clip({keys:[
       {t:0},
-      {t:.3,ease:'out',base:{move:[0,-.2,-.14],turn:[-.04,0,0]},chest:[-.04,0,0],...both('elbow',-.15)},
-      {t:.85,ease:'in',...press,base:{move:[0,-.7,.52],turn:[.18,0,0]}},
+      {t:.28,ease:'out',base:{move:[0,-.25,-.24],turn:[-.05,0,0]},chest:[-.07,0,0],neck:[.05,0,0],...both('elbow',-.15)},
+      {t:.84,ease:'soft',...press,base:{move:[0,-.92,.6],turn:[.27,0,0]}},
       {t:1,...press}
     ]}),
     // The push is gone before the lean is: it falls a little forward and catches itself.
     out:clip({keys:[
       {t:0,...press},
-      {t:.35,base:{move:[0,-.66,.6],turn:[.17,0,0]},chest:[.1,0,0],neck:[-.14,0,0],...both('elbow',-.2)},
-      {t:.75,ease:'out',base:{move:[0,-.2,-.1],turn:[-.03,0,0]},chest:[-.05,0,0]},
+      {t:.3,...press,base:{move:[0,-1.05,.72],turn:[.28,0,0]},chest:[.14,0,0],neck:[-.28,0,0]},
+      {t:.72,ease:'out',base:{move:[0,-.2,-.14],turn:[-.05,0,0]},chest:[-.06,0,0],neck:[.04,0,0]},
       {t:1}
     ]})
   },

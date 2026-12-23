@@ -78,4 +78,4 @@ export function hills(k){
   }
 }
 export const parts={quay,docks,hills}
-export const piece=name=>build(parts[name])
+export const piece=name=>build(parts[name],name)

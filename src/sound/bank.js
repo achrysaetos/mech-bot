@@ -29,7 +29,11 @@ export class Bank{
     const wanted=order(mechs,place),names=Object.keys(recipes(wanted)),needed=new Set(names),run=++this.run
     this.busy?.terminate();this.busy=null
     // The garage has no mechs yet and lets the last ones stay.
-    if(mechs.length)for(const name of this.stock.keys())if(!needed.has(name))this.stock.delete(name)
+    if(mechs.length){
+      for(const name of this.stock.keys())if(!needed.has(name))this.stock.delete(name)
+      // Another place, another echo. The garage bakes one of its own when it comes first.
+      if(wanted.radius!==this.radius){this.stock.delete('place.echo');this.radius=wanted.radius}
+    }
     const skip=[...this.stock.keys()]
     if(names.every(n=>this.stock.has(n)))return
     let raw=await unpack()
