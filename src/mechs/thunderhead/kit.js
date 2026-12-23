@@ -28,6 +28,7 @@ export function seam(f,...points){
 }
 // A lifting eye welded to a deck.
 export function eye(f,k=1){
+  if(f.crowd)return
   const g=f.at(O,O,[k,k,k])
   g.pad('mid',[0,0,.02],.2,.12,.06,.03,.008)
   g.at([0,0,.1],[PI/2,0,0]).hoop('frame',O,'z',.1,.055,.045,.01,20)
@@ -55,6 +56,7 @@ export function lamp(f,r=.1){
 }
 // Links of a belt along a curve through `points`, broad side up. w is across, h the thickness.
 export function chute(f,points,n,w=.3,h=.13){
+  if(f.crowd)n=Math.ceil(n/2)
   const curve=new CatmullRomCurve3(points.map(p=>V(p))),up=new Vector3(0,1,0)
   const long=curve.getLength()/n
   for(let i=0;i<n;i++){

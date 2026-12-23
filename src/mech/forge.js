@@ -250,7 +250,7 @@ export class Forge{
     const f=this.at(p), poly=shape(w,h,Math.min(w,h)*.145), gap=Math.min(w,h)*.085
     if(this.lite)rows=Math.min(rows,Math.max(2,Math.round(h*this.grow/.17)))
     f.plate('gap','z',insetPoly(poly,gap*.36),-depth,.002,.004,'duct')
-    f.border(mat,poly,-.024,depth*.72,gap,.006)
+    if(!this.crowd)f.border(mat,poly,-.024,depth*.72,gap,.006)
     const pitch=(h-gap*2.8)/rows
     for(let i=0;i<rows;i++)f.at([0,(i-(rows-1)/2)*pitch,depth*.29],[-.34,0,0]).pad('frame',O,w-2.45*gap,pitch*.56,depth*.62,pitch*.13,.004)
   }
