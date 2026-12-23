@@ -49,7 +49,7 @@ export const balance=battle=>{
     },
     blow(amount,{who:e,zone,spec,weapon,side,at,dir}){
       const b=e.balance,{drive}=e,kind=spec?.kind,push=(spec?.push??PUSH[kind]??0)*amount/(e.mech.zones[zone.name].armor[side]||1)
-      if(!push)return amount
+      if(!push||e.aloft.has(zone.name))return amount
       const cap=e.kick?.now??36*e.mech.chassis.mass,power=push/cap
       drive.hear({type:'push',joint:joint(e,zone.name,at),at:at.toArray(),dir:dir.toArray(),power})
       const flat=hypot(dir.x,dir.z)||1

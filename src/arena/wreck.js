@@ -330,7 +330,7 @@ export class Body{
   }
   // A lost zone breaks off. An arm takes along what it carries, tears through between shoulder and elbow and
   // leaves a stump, and its shoulder armour goes its own way. All that cutting is spread over a few pictures.
-  shed(zone,{by=null,power=1,dir=null}={}){
+  shed(zone,{by=null,power=1,dir=null,vel=null}={}){
     const {view,hull}=this,off=[zone,...this.carried(zone)],parts=off.flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
     if(!parts.length)return
     this.pose();view.mark({char:.3,flash:0},names)
@@ -338,9 +338,9 @@ export class Body{
     this.glows()
     for(const name of names)this.glow.delete(name)
     for(const name of names)this.leaving.add(name)
-    this.jobs.push(this.part(parts,{away,power}))
+    this.jobs.push(this.part(parts,{away,power,vel}))
   }
-  *part(parts,{away,power}){
+  *part(parts,{away,power,vel}){
     const {fighter:{drive},scale,hull}=this,names=parts.map(p=>p.name)
     hull.settle(names)
     const arm=names.find(n=>n.startsWith('upperarm')),pad=arm?parts.filter(p=>p.name.startsWith('pauldron')):[]
@@ -354,6 +354,8 @@ export class Body{
       const piece=this.release(group.map(({name})=>shapes.get(name))),out=piece.pos.clone().sub(drive.pos).setY(0)
       if(out.lengthSq()>.01)out.normalize()
       piece.v.copy(drive.vel).multiplyScalar(.8).addScaledVector(away,between(3,5.5)*scale*power).addScaledVector(out,between(1.6,3.4)*scale*power);piece.v.y=between(3,5.5)*scale*power
+      // What was in the air goes on the way that it flew.
+      if(vel)piece.v.fromArray(vel).addScaledVector(away,between(2,4)*power)
       piece.w.set(between(-1,1),between(-1,1),between(-1,1)).normalize().multiplyScalar(between(2.5,4.6)/sqrt(max(1,piece.reach)))
       piece.smoke=between(5,9)
     }

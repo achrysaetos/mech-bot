@@ -63,7 +63,7 @@ export function faults(f,zone=null){
 }
 // What does not work any more, by name: 'left knee, radiator, chest plate and 2 more', or 'nothing'. For the break and the result.
 export function broken(f,most=3){
-  const gone=Object.values(f.zones).filter(z=>z.lost&&carried(f,z)&&!/^brick/.test(z.name)).map(z=>partName(f.mech,z.name).toLowerCase())
+  const gone=Object.values(f.zones).filter(z=>z.lost&&carried(f,z)&&!/^(brick|drone)/.test(z.name)).map(z=>partName(f.mech,z.name).toLowerCase())
   const works=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear).map(w=>called(f,w))
   const plates=Object.values(f.zones).filter(z=>!z.lost&&carried(f,z)).flatMap(z=>open(z).map(side=>plateName(f,z.name,side)))
   const all=[...new Set([...gone,...works,...plates])],more=all.length-most

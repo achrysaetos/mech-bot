@@ -6,6 +6,7 @@
 //   works   the job is being done
 //   done    the mech is ready for the next round
 import {cycle, punch} from './gunnery.js'
+import {zonesOf} from '../combat/support.js'
 
 export const BREAK={
   length:20,           // seconds
@@ -18,7 +19,7 @@ export const BREAK={
 // What the crew cannot weld: gear that is loaded, and any gun but the mech's own. The frame of the core stays as it
 // is too, but the armour on it and the machinery inside can be changed.
 // A gun in the left hand needs the arm that holds it.
-const sealed=(f,{name})=>/^brick\d+$/.test(name)||f.support.some(s=>s.id===name)||name===f.mech.left?.home&&f.zones[f.mech.left.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
+const sealed=(f,{name})=>f.support.some(s=>zonesOf(f.mech,s.id).includes(name))||name===f.mech.left?.home&&f.zones[f.mech.left.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
 const low=z=>!z.vital&&z.hp<z.max*BREAK.broken
 const FAILING=2            // the stage of machinery from which on a crew looks after it, see combat/wear.js
 // What is wrong with a part, the worst first: {work}, the machinery that is failing, {side}, the side that lies open,

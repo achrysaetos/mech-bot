@@ -23,8 +23,8 @@ const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 const spent=(battle,f,s)=>{if(!s.left)battle.emit('empty',{who:f.id,system:s.id})}
 
 export const bricksOf=mech=>Object.keys(mech.zones).filter(n=>/^brick\d+$/.test(n))
-// Zones that a system stands on. A box has one, the bricks have one each.
-export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):mech.zones[id]?[id]:[]
+// Zones that a system stands on. A box has one, the bricks have one each, and gear can name more: gear:{zones:['drone0']}.
+export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):[...mech.zones[id]?[id]:[],...mech.items.find(i=>i.id===id)?.item.gear?.zones??[]]
 // Where a part hangs: the joint, and the place in its frame.
 const placeOf=(mech,zone)=>{const {joint,at}=mech.hit.find(v=>v.zone===zone);return [joint,at]}
 // What sets off a brick: anything that explodes, and one big shot (half of that is enough for one heavy round).

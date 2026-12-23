@@ -6,7 +6,7 @@ import {rowOf} from '../mech/carried.js'
 import {voiceOf} from './bake.js'
 
 const {min,max,abs,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),between=(a,b)=>a+(b-a)*random()
-const SMALL=/^(smoke|interceptor|brick\d?)$/           // boxes on the armour, not limbs
+const SMALL=/^(smoke|interceptor|(brick|drone)\d?)$/           // boxes on the armour, not limbs
 const DROP=9                                            // metres that a loose piece falls in the first second, as in arena/wreck.js
 const LAST={knee:'seize',hip:'seize',ankle:'seize',shoulder:'seize',elbow:'seize',motor:'seize',feed:'seize',thruster:'nozzle',cooling:'radiator',optics:'glass'}
 const KNOCK=.34                                          // seconds into its sound at which a jammed gun is struck

@@ -119,7 +119,8 @@ export function hang(spec,g,seat,slot){
   Object.assign(out.finishes,paints(g));Object.assign(out.signals,senses(g))
   // Launchers on both shoulders empty from the outside in, one side after the other.
   const [l,r=[]]=fires,mount=r.length?l.flatMap((m,i)=>[m,r[r.length-1-i]]):l
-  if(g.weapon)out.weapons[id]=weaponOf(g,slot,seat.mounts??mount,{place:g.slot})
+  // The rounds of gear hang on no trigger. The button belongs to its system.
+  if(g.weapon)out.weapons[id]=weaponOf(g,g.weapon.kind==='gear'?undefined:slot,seat.mounts??mount,{place:g.slot})
   if(Object.keys(g.parts||{}).length)out.zones[id]=zoneOf(g)
   return out
 }
