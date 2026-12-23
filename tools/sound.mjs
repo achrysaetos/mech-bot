@@ -3,6 +3,7 @@
 //   node tools/sound.mjs wav gun.howitzer kestrel.    matching sounds as checks/sound/<name>.wav
 //   node tools/sound.mjs fight --seconds=30           a whole fight as the page mixes it, checks/sound/fight.wav
 //       --mechs=kestrel,thunderhead --seed=7 --from=0 --watch=0 (seat of one mech) --player --film (with the picture)
+//       --round=2 (its sky and weather) --sharp (every pixel, slow) --bare (without the interface)
 //       --solo='^gun' (only the sounds whose names match) --name=file
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
@@ -40,22 +41,24 @@ async function fight(){
     if(opts.film)await page.exposeFunction('keep',async i=>{frames[i]=await page.screenshot({type:'jpeg',quality:92,timeout:120000})})
     await page.evaluate(()=>document.querySelector('[data-arena]').dispatchEvent(new MouseEvent('click',{bubbles:true})))
     await page.waitForFunction(()=>window.arena?.match,null,{timeout:180000});await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
-    const data=await page.evaluate(async({names,seed,fps,seconds,from,player,watch,film,solo})=>{
+    const data=await page.evaluate(async({names,seed,fps,seconds,from,player,watch,film,solo,round,sharp,bare})=>{
       arena.suspend(true)
       await arena.start({seed,entries:names.map((id,i)=>({id,pilot:player&&i===0?'player':{skill:.75}}))})
       arena.suspend(true)
       await sound.bank.fill(arena.match.battle.fighters.map(f=>f.mech),{radius:arena.match.ground.wall?.r??arena.match.ground.radius})
+      if(round)arena.place.show(round)
+      if(bare)document.body.append(Object.assign(document.createElement('style'),{textContent:'body>:not(canvas){visibility:hidden!important}'}))
       if(solo)for(const name of [...sound.bank.stock.keys()])if(!RegExp(solo).test(name)&&name!=='place.echo')sound.bank.stock.delete(name)
       if(watch>=0)arena.eye.follow(watch)
       for(let i=0;i<from*60;i++)arena.advance(1/60)
       const context=new OfflineAudioContext(2,seconds*44100,44100)
       sound.into(context)
       let i=0
-      const next=async()=>{arena.advance(1/fps);if(film){arena.paint();await keep(i)}i++;if((i+1)/fps<seconds)context.suspend((i+1)/fps).then(next);context.resume()}
+      const next=async()=>{arena.advance(1/fps);if(film){arena.paint(sharp);await keep(i)}i++;if((i+1)/fps<seconds)context.suspend((i+1)/fps).then(next);context.resume()}
       context.suspend(1/fps).then(next)
       const b=await context.startRendering(),pack=x=>{const n=new Int16Array(x.length);for(let i=0;i<n.length;i++)n[i]=Math.max(-1,Math.min(1,x[i]))*32767;const u=new Uint8Array(n.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)}
       return {sides:[0,1].map(c=>pack(b.getChannelData(c))),state:arena.match.phase+' '+arena.match.battle.time.toFixed(1)}
-    },{names,seed:+(opts.seed||7),fps,seconds,from,player:!!opts.player,watch:+(opts.watch??-1),film:!!opts.film,solo:opts.solo||''})
+    },{names,seed:+(opts.seed||7),fps,seconds,from,player:!!opts.player,watch:+(opts.watch??-1),film:!!opts.film,solo:opts.solo||'',round:+(opts.round||0),sharp:opts.sharp?1:undefined,bare:!!opts.bare})
     const sides=data.sides.map(s=>{const b=Buffer.from(s,'base64');return Float32Array.from(new Int16Array(b.buffer,b.byteOffset,b.length/2),v=>v/32767)}),file=`${out}/${opts.name||'fight'}`
     writeFileSync(file+'.wav',wav(sides));console.log(file+'.wav',data.state,'peak',Math.max(...sides.map(peak)).toFixed(3))
     if(opts.film){
