@@ -8,7 +8,7 @@ Every mech has one `Drive`. 120 times a second `drive.step()` moves it and `driv
 | --- | --- |
 | gain tables, aim | blueprints, `drive.js` |
 | `carriage`: walk, turn, boost, land, stand | `carriage.js`, `legs.js` |
-| `handling`: aim, fire, reload, gun swap, stances | `handling.js` |
+| `handling`: aim, fire, reload, gun swap, stances | `handling.js`, see [HANDLING.md](HANDLING.md) |
 | `reactions`: hits, stumbles, falls, getting up, limping, collapse | `reactions.js` |
 | `scene`: entrances, crew breaks, finishing blows, victory | `scene.js` |
 | `follow`: loose parts and arms swing after the body, plates rattle | `follow.js` |
@@ -44,7 +44,7 @@ Angles in radians, order Y X Z as in the blueprints, lengths in metres. +x is th
 | `rig.unaim(what,w)` | fade out the aiming of these joints as well |
 | `rig.foot(side,{at,turn,space,knee},w)` | the goal of an ankle, with its full rotation, and the direction the knee points: `space:'world'`, or `'body'` (model coordinates, from the middle between the feet). Without it the walk decides |
 | `rig.hang(side,w)` | the leg stops standing on its foot and hangs from the hip. Bend it with `rig.turn('hip.L',...)`, `'knee.L'`, `'ankle.L'` |
-| `rig.hand(side,{at,turn,space,elbow},w)` | the goal of a wrist: on the floor, on a gun, on a knee. `space` also takes a joint name, for a point that rides on it |
+| `rig.hand(side,{at,turn,space,elbow},w)` | the goal of a wrist: on the floor, on a gun, on a knee. `space` also takes a joint name, for a point that rides on it. `fore`, a Quaternion, sets the full turn of the forearm, for an arm that locks onto something |
 | `rig.root({at,turn},w)` | the middle of the hips in the world, with its full rotation (a Quaternion or three angles). For falls and for being thrown. The arms, chest and head keep hanging from it |
 | `rig.has(joint)` | whether this mech has the joint. A wrong name in any other call is an error |
 | `rig.noise(k,hz)` | a smooth value from -1 to 1 for channel k |

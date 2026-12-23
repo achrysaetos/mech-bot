@@ -16,7 +16,7 @@ export const REGIONS=['hips','torso','head','armL','armR','legL','legR','gear','
 export const facing=(q,out)=>q.isQuaternion?out.copy(q):turn(...q,out)
 
 const slot=()=>({keep:1,aim:1,over:new Quaternion(),turned:false,kick:new Quaternion(),kicked:false,x:0,y:0,z:0})
-const goal=()=>({w:0,at:vector(),q:new Quaternion(),aims:0,bend:vector(),bends:0})
+const goal=()=>({w:0,at:vector(),q:new Quaternion(),aims:0,bend:vector(),bends:0,fores:false})
 
 export class Rig{
   constructor(drive){
@@ -136,7 +136,13 @@ export class Rig{
     g.w=all
   }
   foot(side,where,w=1){this.aimAt(this.goals.foot[side],{...where,bend:where.knee},w)}
-  hand(side,where,w=1){this.aimAt(this.goals.hand[side],{...where,bend:where.elbow},w)}
+  // `fore` is the full turn of the forearm in the model frame, for an arm that has to lock onto something.
+  hand(side,where,w=1){
+    const g=this.goals.hand[side]
+    this.aimAt(g,{...where,bend:where.elbow},w)
+    if(where.fore)(g.fore??=new Quaternion()).copy(where.fore)
+    g.fores=!!where.fore
+  }
   hang(side,w=1){this.loose[side]=1-(1-this.loose[side])*(1-clamp(w*this.share,0,1))}
   // The middle of the hips and the turn of the whole body, in the world.
   root({at,turn:q=[0,0,0],space='world'},w=1){

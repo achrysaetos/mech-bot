@@ -20,7 +20,7 @@ export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe
   'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','slide','vent','heat','guard.yaw','guard.pitch','guard.recoil',
   'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
 // What a weapon tells the joints, each followed by a dot and its id.
-export const LEVELS=['recoil','strike','raise','spun','burn','spent','open','case','load']
+export const LEVELS=['recoil','strike','raise','spun','burn','spent','open','case','load','reload']
 const AXES=['x','y','z']
 
 // Left and right copies of a table. s is +1 on the left (+X) and -1 on the right.
@@ -213,5 +213,5 @@ export function defineMech(spec){
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
     mounts,weapons,jets,zones,hit,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
-    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,weather:spec.weather||{}})
+    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{}})
 }
