@@ -15,7 +15,7 @@ const STOP=.2             // share of a shot that whole plate keeps from the str
 const BARE=1.18           // and how much more a side without plate takes
 const REACH=1             // metres beside the line of a shot in which it finds machinery, for a mech of 13.5 m
 export const DEEP=2.2     // and along it. The radiator and the thrusters are out of reach from the front
-const STRAY=.04           // the least that any machinery of the zone gets, for what flies about inside
+const STRAY=.02           // the least that any machinery of the zone gets, for what flies about inside
 const STOUT=.6,HARD=[.13,.25] // health of all machinery of a zone together, and the least and the most of a single piece, as shares of the zone
 const EARLY=.06           // wear that costs nothing
 const HALT=2.6,COUGH=1.6,OUT=.5 // a failing reactor cuts the thrusters after a burn of so many seconds, so many fewer when it is dead, and for so long
