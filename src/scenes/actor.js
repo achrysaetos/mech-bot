@@ -122,7 +122,12 @@ export class Actor{
   // A flash, smoke or dust at a point. Kinds: see `burst` in src/arena/effects.js.
   burst(kind,at,options){this.fx.burst(kind,at,options)}
   // Beaten, but still on its feet: shots go on hitting it, and it falls when the scene says so.
-  spare(){this.ready();this.fighter.alive=true;this.drive.spared=true;this.body.hold()}
+  // The glow of the last hit goes out at once: in slow motion a plate that glows looks painted.
+  spare(){
+    const {glow}=this.body
+    this.ready();this.fighter.alive=true;this.drive.spared=true;this.body.hold()
+    for(const [name,level] of glow)glow.set(name,min(level,.012))
+  }
   // Down on a knee, where it waits for the end. One that lies there already stays as it is.
   get floored(){return this.drive.loose}
   get grounded(){return this.drive.altitude<=.05}

@@ -21,8 +21,8 @@ await page.evaluate(()=>{
       return {name:was,t,stages,times,next:arena.scene?.name??null}
     },
     fight(ticks){const {match}=arena;while(match.phase==='ready')match.step();for(let i=0;i<ticks;i++)match.step();return JSON.stringify(match.battle.snapshot())},
-    // What comes after the finish: a gun can only change hands between two mechs with a coupling.
-    after(){const {prize,battle}=arena.match;return prize&&battle.fighters.every(f=>f.hand)?'trophy':'victory'},
+    // What comes after the finish.
+    after:()=>arena.match.prize?'trophy':'victory',
     // The last hit of a fight that has gone on for a while.
     beat(loser=1){
       const {match}=arena
@@ -65,7 +65,7 @@ try{
       const end=T.pass(),{fighters}=arena.match.battle
       return {end,checks:{'the finish comes first':end.name==='finish','then the rival\'s gun, or the victory':end.next===T.after(),'the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<12}}
     },pair)
-  for(const [a,b] of [['kestrel','thunderhead'],['thunderhead','stiletto'],['stiletto','longreach'],['longreach','kestrel']])
+  for(const [a,b] of [['kestrel','thunderhead'],['thunderhead','stiletto'],['stiletto','broadside'],['longreach','kestrel'],['broadside','longreach']])
     await test(a+' takes the gun of '+b,async([a,b])=>{
       const gun=()=>arena.scenes.guns,own=f=>f.mech.hand.home
       await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass()
