@@ -115,7 +115,7 @@ hit:[
 ]
 ```
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull reaches up to 1.1 m out past it. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
