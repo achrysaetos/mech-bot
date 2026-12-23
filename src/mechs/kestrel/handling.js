@@ -3,13 +3,15 @@
 // How to read and write these: src/mech/HANDLING.md
 import {clip} from '../../mech/clip.js'
 
+// A little more than half way to the stance. The shield turns on the forearm as the arm comes up, so it hangs
+// upright in front of the left side.
 const guard={
   base:{move:[.06,-.34,-.1],turn:[.02,-.24,0]},chest:[.07,0,0],neck:[.05,0,0],
-  'shoulder.L':[-.55,-.22,0],'elbow.L':[-.78,0,0],'elbow.R':[-.3,0,0]
+  'pauldron.L':[-.19,0,0],'shoulder.L':[-.51,-.49,.09],'elbow.L':[.24,-.08,-.21],bearing:[.19,.05,.2],'elbow.R':[-.3,0,0]
 }
 // The forearm lies across the body and the shield stands on the floor in front of it. These are exact: the
 // shield rides on the arm, and the fist just clears its back.
-const across={'shoulder.L':[-.924,-.883,.158],'elbow.L':[.429,-.152,-.389]}
+const across={'shoulder.L':[-.924,-.883,.158],'elbow.L':[.429,-.152,-.389],bearing:[0,0,0]}
 // Behind the shield: weight on the back foot, chin under the rim. The joints of the shield and `plant` in
 // mech.js sink the body. More than three degrees forward, and the chest touches the shield.
 const cover={...across,base:{move:[.08,-.12,-.26],turn:[0,-.1,0]},chest:[-.03,.04,0],neck:[.1,.12,0],'elbow.R':[-.35,0,0]}
@@ -39,7 +41,7 @@ export const handling={
     ready:0,firm:['shoulder.L','elbow.L'],
     in:clip({keys:[
       {t:0},
-      {t:.3,ease:'out',base:{move:[-.08,-.16,.14],turn:[.02,.08,0]},chest:[.01,.12,0],'shoulder.L':[-.55,-.2,.05],'elbow.L':[-.3,0,0]},
+      {t:.3,ease:'out',base:{move:[-.08,-.16,.14],turn:[.02,.08,0]},chest:[.01,.12,0],'shoulder.L':[-.5,-.2,.05],'elbow.L':[.15,0,0],bearing:[.3,0,0]},
       {t:.82,ease:'in',...cover,base:{move:[.1,-.24,-.38],turn:[.01,-.14,0]}},
       {t:1,...cover}
     ]}),
@@ -47,7 +49,7 @@ export const handling={
     out:clip({keys:[
       {t:0,...cover},
       {t:.3,...cover,base:{move:[.08,-.16,-.2],turn:[.02,-.08,0]},chest:[0,.04,0],'elbow.R':[-.3,0,0]},
-      {t:.68,ease:'in',base:{move:[0,-.1,.28],turn:[.05,.06,0]},chest:[.05,0,0],'shoulder.L':[-.6,-.1,.1],'elbow.L':[-.2,0,0]},
+      {t:.68,ease:'in',base:{move:[0,-.1,.28],turn:[.05,.06,0]},chest:[.05,0,0],'shoulder.L':[-.5,-.1,.1],'elbow.L':[.15,0,0],bearing:[.25,0,0]},
       {t:1}
     ]})
   },
