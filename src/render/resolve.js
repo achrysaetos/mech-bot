@@ -20,7 +20,7 @@ layout(location=1) out vec4 moves;    // xy: across the picture, zw: the part of
 // Where a pixel was if only the camera moves, and how far away. Sky and skyline are only turned.
 vec3 before(vec2 uv,float z){
   float solid=z<3900.?1.:0.;
-  vec4 c=wasView*vec4(eyeAt*solid+eyeTurn*vec3((uv*2.-1.)*lens,-1.)*(solid>0.?z:1.),solid);
+  vec4 c=wasView*vec4(eyeAt*solid+eyeTurn*vec3((uv*2.-1.+aside)*lens,-1.)*(solid>0.?z:1.),solid);
   return vec3(c.xy/c.w*.5+.5,c.w);
 }
 void main(){

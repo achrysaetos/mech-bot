@@ -20,7 +20,7 @@ export function garage({bank,settle,mixer,still}){
     hose:({at})=>play('place.wrench',{at,gain:-6,near:true}),
     clank:({at,level=.5})=>play('place.setdown',{at,gain:-22+16*level,near:true}),
     lamp:({at})=>play('place.lamp',{at,gain:-4}),
-    stomp:({at,mass=1})=>play((mass>1.2?'thunderhead':'kestrel')+'.step',{at,gain:-3,near:true}),
+    stomp:({mech,at})=>play(mech+'.step',{at,gain:-3,near:true}),
     fit:({what})=>what==='rivals'?play('ui.pick'):play(what==='guns'?'place.hoist':'aid.claws',{gain:-6}),
     launch:()=>{play('place.siren',{gain:-6});play('place.gate',{when:.5})},
     prize:()=>{play('aid.claws',{gain:-2,when:3.4});play('place.hoist')},

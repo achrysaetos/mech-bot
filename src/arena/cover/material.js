@@ -63,7 +63,8 @@ const PAINT=`
   vec4 hit=vMark.y<0.?vec4(0.):texture2D(marks,vMark);
   vec2 dent=vec2(0.);
   if(vMark.y>=0.){vec2 e=1./vec2(textureSize(marks,0));dent=vec2(texture2D(marks,vMark+vec2(e.x,0.)).r-texture2D(marks,vMark-vec2(e.x,0.)).r,texture2D(marks,vMark+vec2(0.,e.y)).r-texture2D(marks,vMark-vec2(0.,e.y)).r);}
-  float foot=1.-smoothstep(0.,1.7,vHome.y+(large.b-.5)*2.);
+  // What lies flat holds rain and dust. Clean, it would shine like snow under a low sun, and the high camera looks down on it.
+  float foot=1.-smoothstep(0.,1.7,vHome.y+(large.b-.5)*2.),lying=smoothstep(.6,.9,N.y),mud=lying*smoothstep(.25,.7,large.b*.7+wear.b*.5);
   if(type<1.5){
     vec4 rubble=scanBox(RUBBLE,vHome/2.,N,bump),raw=vec4(scanColor(RUBBLE,q/2.).rgb*rubble.r*2.,1.);
     raw.rgb=mix(vec3(dot(raw.rgb,vec3(.33))),raw.rgb,.55)*vec3(.98,1.,1.03);
@@ -78,7 +79,7 @@ const PAINT=`
       float plug=1.-smoothstep(.035,.06,length(tie));
       if(formed&&W.y<.5)hue*=1.-.72*plug;
       float run=smoothstep(.42,.8,scan(WEAR,vec2(q.x/2.6,q.y/15.)).a)*(1.-W.y);
-      hue*=1.-.42*run;hue*=.8+.4*large.b;hue*=1.-.5*foot*(.6+.8*wear.b);
+      hue*=1.-.42*run;hue*=.8+.4*large.b;hue*=1.-.5*foot*(.6+.8*wear.b);hue*=mix(vec3(1.),vec3(.52,.49,.45),mud);
       // Paint on the concrete.
       vec3 coat=vec3(0.);float laid=0.;
       if(tint==2.&&W.y<.5){
@@ -125,7 +126,15 @@ const PAINT=`
       hue=mix(coat,mix(bare,rust.rgb*.8,old),lost);metal=mix(.0,1.-old,lost);
       rough=mix(.5+(lay.g-.5)*.36+.12*foot,mix(rough,.85,old),lost);bend=mix(bump*.08,bend,lost);
       hue=mix(hue,vec3(.32,.33,.34),wear.g*.5*(1.-lost));
-    }else{hue=mix(hue,rust.rgb*.7,smoothstep(.45,.7,wear.b)*.7);metal=mix(1.,.2,smoothstep(.45,.7,wear.b)*.7);}
+    }else{float eaten=max(smoothstep(.45,.7,wear.b)*.7,lying*(.55+.4*smoothstep(.35,.6,large.b)));hue=mix(hue,rust.rgb*.7,eaten);metal=mix(1.,.2,eaten);}
+    hue=mix(hue,vec3(.07,.062,.054)*(.45+1.1*wear.r),.75*mud);hue*=mix(1.,.5+large.r,lying);
+    if(tint>99.&&lying>.5){
+      // One number for each side that you can come from.
+      float side=sign(vHome.x),n=tint-100.;vec2 g=vec2((vHome.x-side*4.6)*side,-vHome.z*side)/vec2(1.9,2.5);
+      float laid=max(digit(g+vec2(.52,0.),floor(n/10.)),digit(g-vec2(.52,0.),mod(n,10.)))*(1.-scanChips(wear.r,.16));
+      hue=mix(hue,vec3(.5,.49,.45)*(1.-.5*mud),laid*.85);
+    }
+    metal*=1.-.8*mud;rough=mix(rough,.92,.8*lying);bend*=1.-.6*lying;
     bend+=(U*dent.x+V*dent.y)*2.6;
   }else if(type<4.5){
     // Reinforcement: ribbed, rusty, scraped bright where it tore.

@@ -29,6 +29,10 @@ Everything around a fight: the title, the hangar with the five mechs, the fittin
 
 Small lamps on the berths and the wall do not count as lights. `gear({near})` works them out in the material of the steel that they hang on.
 
+## What it costs
+
+`refine()` in `garage.js` gives a mech its fight body when you are near it or fit it out, and the crowd body otherwise. Both are built while the title shows. `cast()` lets only the launch door throw a shadow, because the key light comes in nowhere else. Once the door opens, the berths and the mech that walks out do too. The title draws 1.75 million triangles in all passes together, the fitting 1.33 million.
+
 ## Moving parts
 
 All moving parts of the berths are one skinned mesh, a `Rig`. Each copy of a part is a bone that hangs on nothing: `place(i, matrix)` writes where it is in the world. The last row of that matrix holds the levels of its four lamp circuits.

@@ -33,7 +33,8 @@ class Room{
 }
 
 // A cut polygon is a list of corners. A corner holds every number of its vertex, position first, and at
-// the end its place in the frame of the cut that is being made: x, y and height.
+// the end its place in the frame of the cut that is being made: x, y and height. The last number is 1 on
+// the rim of a dent, where the old direction of the surface stays.
 const mixed=(u,v,t)=>{const out=new Float32Array(u.length);for(let i=0;i<out.length;i++)out[i]=u[i]+(v[i]-u[i])*t;return out}
 // Split a convex polygon by the sign of `side` at its corners: [where it is below zero, the rest].
 const d=new Float64Array(64)
@@ -109,7 +110,7 @@ export class Shell{
   }
   // Vertex -> corner
   load(i,frame){
-    const out=new Float32Array(this.stride+3)
+    const out=new Float32Array(this.stride+4)
     for(const {array,size,at} of this.fields)for(let k=0;k<size;k++)out[at+k]=array[i*size+k]
     if(frame)for(let k=0;k<3;k++)out[this.stride+k]=frame[k*4]*out[0]+frame[k*4+1]*out[1]+frame[k*4+2]*out[2]+frame[k*4+3]
     return out
@@ -285,11 +286,11 @@ export class Shell{
   // the metal moves along the normal and away from the middle there, and how ragged that ring is.
   // Metal deeper than `reach` stays. With `open` the middle is torn out, and the edges of the front and
   // the back of the plate meet in one sharp lip.
-  carve(ids,{at,normal,rings,reach=.5,open=false,sides=14,random=Math.random,raw=null}){
+  *carve(ids,{at,normal,rings,reach=.5,open=false,sides=14,random=Math.random,raw=null}){
     this.tidy()
     const u=V().crossVectors(abs(normal.y)<.9?V(0,1,0):V(1,0,0),normal).normalize(),v=V().crossVectors(normal,u)
     const K=sides+sides%2,turn=random()*PI,R=rings[0].r,flat=R*cos(PI/K)
-    const X=this.stride,Y=X+1,H=X+2,frame=framed(at,u,v,normal),{position}=this
+    const X=this.stride,Y=X+1,H=X+2,E=X+3,frame=framed(at,u,v,normal),{position}=this
     const angle=k=>turn+2*PI*k/K,sides_=Array.from({length:K},(_,k)=>[cos(angle(k+.5)),sin(angle(k+.5))]),ways=Array.from({length:K},(_,k)=>[cos(angle(k)),sin(angle(k))])
     const net=rings.map((ring,j)=>ways.map(([x,y])=>{
       const r=ring.r*(j?1+(random()*2-1)*(ring.jag??.15):1),wild=j?1+(random()*2-1)*(ring.wild??.35):1
@@ -319,14 +320,15 @@ export class Shell{
       // Deep metal follows less.
       if(!open)h*=max(0,min(1,(lh+reach)/(reach*.6)))
       w2[0]+=normal.x*h+(u.x*x+v.x*y)*push;w2[1]+=normal.y*h+(u.y*x+v.y*y)*push;w2[2]+=normal.z*h+(u.z*x+v.z*y)*push
-      w2.edge=j===1&&rho>r0*.999
+      w2[E]=j===1&&rho>r0*.999?1:0
       return w2
     }
     const sector=(x,y)=>((floor((atan2(y,x)-turn)/(2*PI/K))%K)+K)%K
     // The ring that a place lies inside of, or 0 outside all of them.
     const ring=(k,x,y)=>{const rho=Math.sqrt(x*x+y*y)||1e-6;let j=0;while(j<=last&&rho<=meet(j,k,x/rho,y/rho)[0])j++;return j}
     const last=rings.length-1,small=(.3*R)**2,far2=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2
-    const result=[],l=[[0,0,0],[0,0,0],[0,0,0]]
+    let done=0
+    const l=[[0,0,0],[0,0,0],[0,0,0]]
     for(const id of ids){
       if(this.owned[id].gone)continue
       const {box}=this.facts.pieces[id]
@@ -366,7 +368,9 @@ export class Shell{
         work.push([i,poly])
       })
       const middle=seam.map(([lo,hi])=>hi>-Infinity?(lo+hi)/2:null),usual=middle.filter(n=>n!==null).reduce((x,y,_,l)=>x+y/l.length,0)
+      let turns=0
       for(const [i,whole] of work){
+        if(++turns%24===0)yield
         const out=[]
         let poly=whole,deep
         ;[deep,poly]=split(poly,w=>w[H]+reach)
@@ -401,17 +405,20 @@ export class Shell{
         }
       }
       if(!dead.length)continue
+      yield
       this.smooth(moved.map(m=>m.poly),open?.72:.45)
       if(raw)for(const {poly,j} of moved)if(j>=last)poly.forEach(raw)
-      result.push([id,dead,[...kept,...moved.map(m=>m.poly)]])
+      yield
+      // The plate may have been torn off meanwhile.
+      if(this.owned[id].gone||!this.add(id,[...kept,...moved.map(m=>m.poly)],this.boneOf(id),this.keep))continue
+      dead.forEach(i=>this.kill(i));this.owned[id].changed=true;done++
     }
-    let done=0
-    for(const [id,dead,polys] of result)if(this.add(id,polys,this.boneOf(id),this.keep)){dead.forEach(i=>this.kill(i));this.owned[id].changed=true;done++}
     return done
   }
   // New normals for metal that has moved: smooth over gentle bends, sharp over folds. Corners that
   // sit on the outer edge of a dent keep the normal they had.
   smooth(polys,fold){
+    const E=this.stride+3
     const faces=polys.map(poly=>{
       a.fromArray(poly[0]);const n=V()
       for(let k=2;k<poly.length;k++)n.add(p.crossVectors(b.fromArray(poly[k-1]).sub(a),c.fromArray(poly[k]).sub(a)))
@@ -421,7 +428,7 @@ export class Shell{
     polys.forEach((poly,i)=>{
       const own=s.copy(faces[i]).normalize()
       for(const w of poly){
-        if(w.edge)continue
+        if(w[E])continue
         p.set(0,0,0)
         for(const j of around.get(key(w)))if(faces[j].dot(own)>=fold*faces[j].length())p.add(faces[j])
         if(p.lengthSq()<1e-16)p.copy(own)
@@ -432,7 +439,8 @@ export class Shell{
   }
   // Cut some pieces in two along a ragged surface across an axis. What lies on the side that the axis
   // points to goes to `bone`. The cut ends are closed. Returns the points along the cut.
-  sever(ids,{at,axis,bone,ragged=.2,sides=10,random=Math.random,raw=null}){
+  // It stops after each piece, because a whole arm at once would be felt.
+  *sever(ids,{at,axis,bone,ragged=.2,sides=10,random=Math.random,raw=null}){
     this.tidy()
     const u=V().crossVectors(abs(axis.y)<.9?V(0,1,0):V(1,0,0),axis).normalize(),v=V().crossVectors(axis,u),K=sides+sides%2,turn=random()*PI
     const X=this.stride,Y=X+1,H=X+2,frame=framed(at,u,v,axis),of=(i,k)=>{const o=i*3,f=k*4;return frame[f]*this.position[o]+frame[f+1]*this.position[o+1]+frame[f+2]*this.position[o+2]+frame[f+3]}
@@ -445,6 +453,11 @@ export class Shell{
     const sector=(x,y)=>((floor((atan2(y,x)-turn)/(2*PI/K))%K)+K)%K,rim=[]
     for(const id of ids){
       if(this.owned[id].gone)continue
+      // Most pieces lie wholly on one side. The slanted cut leaves its middle by so much at the most.
+      const {box}=this.facts.pieces[id],mid=box.getCenter(V()).sub(at),half=box.getSize(V()).multiplyScalar(.5),high=mid.dot(axis)
+      const tall=half.x*abs(axis.x)+half.y*abs(axis.y)+half.z*abs(axis.z),slack=ragged*(.5+1.6*(mid.addScaledVector(axis,-high).length()+half.length()))+.02
+      if(high+tall<-slack)continue
+      if(high-tall>slack){this.hang([id],bone);continue}
       const near=[],far=[],dead=[],home=this.boneOf(id),caps=[]
       // Vertices are not shared between pieces, so each side can have its own.
       for(const [from,count] of this.owned[id].vertices){
@@ -485,6 +498,7 @@ export class Shell{
       // Triangles between the two ends must go, also when there is no room for their halves.
       dead.forEach(i=>this.kill(i))
       this.add(id,near,home);this.add(id,far,bone)
+      yield
     }
     return rim
   }

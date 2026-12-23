@@ -52,7 +52,7 @@ async function boot(){
   await new Promise(ok=>setTimeout(ok,30))
   const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
   // Without a graphics card the page draws the plain picture. ?full draws everything, for pictures and tests.
-  if(software&&!params.has('full'))Object.assign(pipeline.quality,{scale:1,taa:false,ao:false,reflections:false,shafts:false,motionBlur:false,shadeTaps:4,shadowSize:1024,bloomLevels:4})
+  if(software&&!params.has('full'))Object.assign(pipeline.quality,{scale:1,taa:false,ao:false,reflections:false,shafts:false,motionBlur:false,shadeTaps:4,shadowSize:1024,bloomLevels:4,smoke:10})
   // The full-detail model, which only the inspector and the pilot need.
   let view=null,shots=null
   function model(){

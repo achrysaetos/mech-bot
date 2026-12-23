@@ -5,7 +5,7 @@
 //   hit(e,spec,full)  a hit from the battle on a zone with `full` health. Returns {at,normal,bare} on
 //                     the real surface, in the world. The view must be in the pose of the hit
 //   strip(zone,k)     a zone is lost: tear off a share k of its plates
-//   sever(part)       cut a limb in two, and leave a stump
+//   sever(part)       cut a limb in two, and leave a stump. A generator: go on until it is done
 //   mend(parts)       the crew has worked on these parts: whole again, in bare primer
 //   thud(e)           a part of a falling mech has struck something hard
 //   save(), load()    everything that lasts, as plain data
@@ -27,12 +27,13 @@ const HOPS=2           // most changes to the geometry for one hit
 const spin=new T.Quaternion(),inverse=new T.Quaternion(),away=V(),g=V(),spare=V()
 // The same numbers for the same seed, so that saved damage comes back in the same shape.
 const dice=seed=>()=>{seed=seed+0x6D2B79F5>>>0;let t=Math.imul(seed^seed>>>15,seed|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296}
+let rehearsed=false
 
 export class Hull{
   // `zones` are {name,parts:[{name}],gone}. drop(outline,{normal,dir,power,plate,part}) gets every plate that
   // comes off, with its `node`, and reclaim() should give back a bone when all of them are in use.
   constructor({mech,view,zones,drop,reclaim}){
-    Object.assign(this,{mech,view,zones,drop,reclaim,clock:0,leaks:[],swings:[],ropes:[],stumps:[],log:[],tasks:[],cargo:new Map(),shell:null})
+    Object.assign(this,{mech,view,zones,drop,reclaim,clock:0,leaks:[],swings:[],ropes:[],stumps:[],log:[],tasks:[],task:null,cargo:new Map(),shell:null})
     this.facts=survey(view.mech,view.base)
     this.plates=this.facts.plates.map(p=>({...p,stage:WHOLE,load:0,since:0,cuts:0}))
     this.scars=new Scars(view.wear,view.materials[0].userData.scars,view.base.geometry.boundingBox??(view.base.geometry.computeBoundingBox(),view.base.geometry.boundingBox),
@@ -50,8 +51,21 @@ export class Hull{
   }
   // The geometry is copied when the first plate bends, not before.
   get skin(){return this.shell??=new Shell(this.view,this.view.base,this.facts)}
-  // Do the slow work of the first wound now.
-  ready(){this.skin;this.scars.volumes()}
+  // Do the slow work of the first wound now. The browser makes code fast only after it has run a few times,
+  // so the first mech of a page is cut to pieces once, where nobody sees it.
+  ready(){
+    if(!rehearsed){rehearsed=true;this.rehearse()}
+    this.skin;this.scars.volumes()
+  }
+  rehearse(){
+    const {skin,facts,mech}=this,steel=w=>this.steel(w),arm=Object.keys(facts.byPart).find(n=>n.startsWith('upperarm')),{centre,normal}=this.plates[0]
+    const rings=[{r:.8,h:0},{r:.6,h:-.05,jag:.12},{r:.4,h:.06,jag:.2,out:.03,wild:1.6},{r:.3,h:-.1,jag:.38,wild:1.8,out:.05}]
+    this.plates.slice().sort((a,b)=>b.area-a.area).slice(0,16).forEach((p,i)=>{for(const _ of skin.carve(p.pieces,{at:p.centre,normal:p.normal,rings,open:i%2>0,reach:.6,sides:i%2?18:12,raw:steel}));})
+    if(arm)for(const _ of skin.sever(this.ids(arm),{at:this.view.centres[arm],axis:V(0,1,0),bone:mech&&this.bones(),ragged:.22,raw:steel}));
+    for(let i=0;i<6;i++){skin.closest(facts.byPart[arm??this.plates[0].part].map(p=>p.id),centre);skin.graft(0,this.bones(),tube(soup(),[centre,centre.clone().add(normal)],.05),this.tint([.5,.2,.075],1,.35))}
+    for(const n of Object.keys(facts.byPart).slice(0,8))this.outline(n)
+    skin.dispose();this.shell=null
+  }
   bones(){return this.view.names.length}
   // World -> rest pose of a part, for points and for directions.
   into(part,p,out,point=true){
@@ -131,10 +145,21 @@ export class Hull{
   }
   // Cutting metal takes a few milliseconds. A blow that ruins many plates at once spreads them over the
   // next pictures, which also looks like a chain of breaking bolts.
+  // Work that can wait. A task may be a generator: then it goes on from picture to picture.
   later(task){this.tasks.push(task)}
+  // One step of it. False when nothing is left.
+  step(){
+    if(!this.task){
+      if(!this.tasks.length)return false
+      const run=this.tasks.shift().call(this)
+      this.task=run?.next?run:null
+    }
+    if(this.task?.next().done)this.task=null
+    return true
+  }
   work(limit=Infinity){
     const start=performance.now()
-    while(this.tasks.length&&performance.now()-start<limit)this.tasks.shift()()
+    while(performance.now()-start<limit&&this.step());
   }
   // What the plate does under its load.
   stress(plate,blow,failed){
@@ -148,11 +173,12 @@ export class Hull{
     // A plate takes only so many dents, or it would end as a crumpled ball.
     if(plate.stage>=LOOSE||plate.cuts>1+plate.area/(plate.thin?3:5)||plate.since<BITE*(plate.stage+.7)&&blow.damage<BITE)return false
     plate.since=0
-    this.later(()=>{if(!this.bite(plate,blow,worn)&&plate.stage<GONE)failed()})
+    const {bite}=this
+    this.later(function*(){if(!(yield* bite.call(this,plate,blow,worn))&&plate.stage<GONE)failed()})
     return true
   }
   // Dent it, or go through it.
-  bite(plate,{at,normal,damage,beam,burst},worn){
+  *bite(plate,{at,normal,damage,beam,burst},worn){
     if(plate.stage>=LOOSE||this.view.loose.has(plate.part))return false
     const reach=sqrt(plate.area),power=clamp(sqrt(max(damage,14)/60),.45,1.5)
     let rings,open=false,r
@@ -172,8 +198,10 @@ export class Hull{
       rings=[{r:r*1.55,h:0},{r:r*1.14,h:-.03,jag:.12},{r:r*.95,h:.045,jag:.16,out:.03,wild:1.5},{r:r*.7,h:-.62*depth,jag:.24},{r:r*.36,h:-depth,jag:.35}]
     }
     const recipe={plate:plate.id,at:at.toArray(),normal:normal.toArray(),rings,open,reach:plate.thin?.6:max(.5,rings.at(-1).h*-2.4),seed:floor(Math.random()*2**31)}
-    if(!this.carve(recipe))return false
+    if(!(yield* this.carve(recipe)))return false
     this.log.push(recipe);plate.cuts++
+    // Another blow may have torn it off while this one was being cut.
+    if(plate.stage>=LOOSE)return true
     plate.stage=min(HOLED,plate.stage+1+(open&&plate.stage===WHOLE?1:0))
     const deep=!plate.thin||open
     this.scars.add({part:this.index[plate.part],at:at.toArray(),normal:normal.toArray(),dir:[0,0,0],seed:Math.random(),born:this.clock,kind:deep?TEAR:DENT,
@@ -181,7 +209,7 @@ export class Hull{
     if(deep&&Math.random()<.5)this.leak(plate.part,at,normal,Math.random()<.35?'spark':'smoke',.5*power)
     return true
   }
-  carve(recipe){
+  *carve(recipe){
     const {plate,at,normal,rings,open,reach,seed}=recipe
     const p=this.plates[plate],ids=p.pieces.filter(id=>!this.skin.owned[id].gone)
     const inner=rings.at(-1).r,centre=V().fromArray(at)
@@ -192,10 +220,14 @@ export class Hull{
     }
     const {lost}=recipe
     const cut=list=>this.skin.carve(list,{at:centre,normal:V().fromArray(normal),rings,open,reach,random:dice(seed),sides:open?18:12,raw:open?null:w=>this.steel(w)})
-    const done=cut(ids.filter(id=>id===p.main))
+    const done=yield* cut(ids.filter(id=>id===p.main))
     // What sits on the plate follows in the next pictures, a few pieces at a time.
     const near=ids.filter(id=>id!==p.main&&!lost.includes(id)&&this.facts.pieces[id].box.distanceToPoint(centre)<rings[0].r)
-    if(done)for(let i=near.length;i>0;i-=6)this.tasks.unshift(()=>cut(near.slice(max(0,i-6),i).filter(id=>!this.skin.owned[id].gone)))
+    if(done)for(let i=near.length;i>0;){
+      const list=[];let size=0
+      while(i>0&&list.length<6&&size<360){list.push(near[--i]);size+=this.facts.pieces[near[i]].indices[1]}
+      this.tasks.unshift(()=>cut(list.filter(id=>!this.skin.owned[id].gone)))
+    }
     if(done)this.lose(lost)
     return done
   }
@@ -416,28 +448,30 @@ export class Hull{
     this.scars.add({part:this.index[best.part],at:best.at.toArray(),normal:best.normal.toArray(),dir:(slid.lengthSq()<.01?slid.set(0,0,0):slid.normalize()).toArray(),r:.5*hard+.2,wide:1.1*hard,kind:GOUGE,stretch:2.4,seed:Math.random(),born:this.clock,heat:0,soot:.1,strip:.4})
     if(!p||p.stage>=LOOSE)return
     if(p.thin&&Math.random()<.3*hard)this.tear(p,{damage:18*hard})
-    else this.bite(p,{at:best.at,normal:best.normal,damage:40*hard},.2)
+    else this.later(()=>this.bite(p,{at:best.at,normal:best.normal,damage:40*hard},.2))
   }
   // The middle of the outer side of a plate.
   face(p){
     const from=p.centre.clone().addScaledVector(p.normal,2.5),hit=this.skin.cast([p.main],from,p.normal.clone().negate(),5)
     return hit?hit.at:p.centre.clone()
   }
-  // Cut a limb in two. The upper end stays on the mech as a stump and follows its joint.
-  sever(part,keep=.42){
-    this.work()
+  // Cut a limb in two. The upper end stays on the mech as a stump and follows its joint. This takes a few
+  // pictures: call next() until it is done. Metal that still waits to be cut comes first.
+  *sever(part,keep=.42){
+    while(this.step())yield
     const j=this.view.mech.joints,joint=this.view.mech.parts[part].joint,next=Object.values(j).find(k=>k.parent===joint)
     const a=V().fromArray(j[joint].at),b=next?V().fromArray(next.at):a.clone().add(V(0,-1.4,0)),axis=a.clone().sub(b).normalize(),at=a.clone().lerp(b,keep)
     const bone=this.bone(part)
     if(bone<0)return
-    const ids=this.ids(part),rim=this.skin.sever(ids,{at,axis,bone,ragged:.22,raw:w=>this.steel(w)}),r=clamp(sqrt(rim.reduce((s,p)=>s+p.distanceToSquared(at),0)/(rim.length||1)),.2,.7)
+    const ids=this.ids(part)
+    this.log.push({sever:part,keep})
     const stump={bone,part,graft:null},stays=p=>p.clone().sub(at).dot(axis)>0
     this.stumps.push(stump)
+    const rim=yield* this.skin.sever(ids,{at,axis,bone,ragged:.22,raw:w=>this.steel(w)}),r=clamp(sqrt(rim.reduce((s,p)=>s+p.distanceToSquared(at),0)/(rim.length||1)),.2,.7)
     // What hung or burned above the cut stays on the stump. The rest goes with the limb.
     for(const rope of this.ropes)if(rope.part===part&&!rope.lost&&stays(rope.root))Object.assign(rope,{stump:bone,on:undefined})
     for(const leak of this.leaks)if(leak.part===part&&!leak.rides&&stays(leak.at))Object.assign(leak,{rides:bone,on:undefined})
     const old=new Set(this.ropes)
-    this.log.push({sever:part,keep})
     const down=axis.clone().negate(),index=this.index[part]
     this.scars.add({part:index,at:at.toArray(),r:r*2,wide:r*2.6,soot:.8,strip:.6,mark:false})
     // Bent struts and torn cables out of both ends.
@@ -448,6 +482,7 @@ export class Hull{
       stump.graft=i%2?this.skin.graft(id,end,strip(soup(),points,V().crossVectors(way,u),between(.1,.2)),this.tint([.06,.055,.05],.8,.5),stump.graft)
         :this.skin.graft(id,end,tube(soup(),points,between(.035,.07),{sides:6,tip:.8}),this.tint([.09,.085,.08],.9,.42),stump.graft)
     }
+    yield
     for(let i=0;i<3;i++)this.rope(part,id,at.clone().add(V(between(-.5,.5)*r,.05,between(-.5,.5)*r)),down.clone().add(V(between(-.6,.6),0,between(-.6,.6))).normalize(),between(.8,1.7))
     for(const rope of this.ropes)if(!old.has(rope))rope.stump=bone
     for(const [kind,level] of [['fire',.6],['spark',1]]){this.leak(part,at,down,kind,level);this.leaks.at(-1).rides=bone}
@@ -484,10 +519,10 @@ export class Hull{
   }
   dim(parts,level){this.tell(parts,{dim:level})}
   // Follow the pose of the mech, and swing what hangs on it.
-  update(dt,clock,drive){
+  update(dt,clock,drive,limit=3){
     const {view,mech}=this,{root}=view
     this.clock=clock
-    this.work(3)
+    this.work(limit)
     this.unseen()
     for(const {bone,part} of this.stumps){
       const {joint}=mech.parts[part],{p,q}=drive.joints[joint],node=this.node(bone)
@@ -570,9 +605,9 @@ export class Hull{
     const drop=this.drop
     this.drop=({node})=>this.give(node)
     for(const l of log){
-      if(l.rings)this.carve(l)
+      if(l.rings){this.later(()=>this.carve(l));this.work()}
       else if(l.tear!==undefined){if(this.plates[l.tear].stage<GONE)this.tear(this.plates[l.tear],{also:l.also})}
-      else if(l.sever)this.sever(l.sever,l.keep)
+      else if(l.sever)for(const _ of this.sever(l.sever,l.keep));
     }
     this.work();this.drop=drop;this.log=structuredClone(log);this.leaks=[]
     plates.forEach(([stage,load,since,cuts],i)=>Object.assign(this.plates[i],{stage:stage===LOOSE?HOLED:stage,load,since,cuts}))
