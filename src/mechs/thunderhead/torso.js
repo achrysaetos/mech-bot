@@ -126,6 +126,7 @@ export function magazine(f){
   for(let i=0;i<8;i++){
     const a=i*PI/4,g=f.at([.68*Math.cos(a),.68*Math.sin(a),0])
     g.turn('brass',O,'z',[[.05,-.74],[.235,-.74],[.25,-.72],[.25,-.67],[.225,-.64],[.232,.2],[.2,.55],[.05,.56]],28)
+    if(f.crowd)continue
     g.disk('bronze',[0,0,-.745],'z',.085,.03,.006,18);g.hoop('dark',[0,0,-.742],'z',.19,.165,.014,.003,26)
     const b=(i+.5)*PI/4,c=f.at([.93*Math.cos(b),.93*Math.sin(b),0],[0,0,b])
     for(const z of [-.3,.3])c.pad('frame',[-.02,0,z],.16,.24,.2,.04,.014)

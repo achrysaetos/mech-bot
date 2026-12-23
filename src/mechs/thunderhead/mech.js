@@ -1,6 +1,7 @@
 import {biped} from '../../mech/biped.js'
 import {both, frameOf, place, direct} from '../../mech/blueprint.js'
 import {tailor} from '../../mech/tailor.js'
+import {MathUtils} from 'three'
 import {fist} from '../../mech/fist.js'
 import {pointing} from '../../arsenal/carry.js'
 import {chest, back, magazine, waist, skirt, slat, RADIATOR, BRICKS} from './torso.js'
@@ -9,23 +10,29 @@ import {head} from './head.js'
 import {pauldron, forearm, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
 import {thigh, knee, shin, foot} from './legs.js'
 import {trailJoints, trailParts} from './trail.js'
-import {cradle, tube, MUZZLE} from './howitzer.js'
+import {cradle, tube, block, tray, ram, round, MUZZLE, HINGE, SWING, RAM, DROP} from './howitzer.js'
 import {mortars, TUBES, hullgun, MOUTH} from './arsenal.js'
 import autocannon from './autocannon.js'
 
 // The right forearm is held up to level its gun.
 const elbow={L:[3.86,6.42,-.3],R:[3.95,6.4,-.68]},wrist={L:[3.95,4.95,1.08],R:[3.95,5.55,1.14]}
 const frame={hip:[1.6,5.3,-.25],knee:[2.25,3.32,.86],ankle:[2.66,.95,-.25],waist:[0,5.3,-.25],chest:[0,6.35,0],neck:[0,8.42,.72],shoulder:[3.12,8.2,-.1],elbow,wrist}
-const {PI,sin,cos}=Math,RISE=.46,SLIDE=1.1
+const {smoothstep}=MathUtils,{PI,sin,cos}=Math,RISE=.46,SLIDE=1.1
 const trunnion=s=>[s*1.74,9.55,-1.3]
 const box=[5.08,5.72,.34],ball=[-.86,7.925,1.962]
 // The locking plate of the gun, on the seat of the ring round the right forearm.
 const from=[-elbow.R[0],...elbow.R.slice(1)],turn=pointing(from,[-wrist.R[0],...wrist.R.slice(1)]),along=direct(frameOf({at:from,turn}),[0,0,1])
 const ring={joint:'elbow.R',at:from.map((n,i)=>n+along[i]*RING-(i?0:SEAT+.16)),turn,feed:[SEAT+.08-FEED[2],FEED[1],FEED[0]-RING],grip:[SEAT+.33,0,1.16]}
 const deck=place(frameOf({at:frame.shoulder,turn:[0,0,-DECK.tilt]}),DECK.at)
-// One howitzer after its shot: back over the shoulder in a tenth of a second, then slowly home.
-const slide=left=>{const t=1-left;return left<=0?0:t<.07?Math.sin(t/.07*PI/2):(1+Math.cos((t-.07)/.93*PI))/2}
+// What a howitzer does by itself after a shot. `t` is the share of the wait until it can fire again. The
+// tube runs back over the shoulder and is home at .34. The tray comes up with a shell, the rammer
+// strikes at .66, and that shell stays in the chamber until it is fired.
+const wait=(d,id)=>d.cues['reload.'+id]??(d.cues['recoil.'+id]?.34-.34*d.cues['recoil.'+id]:null)
+const slide=t=>t===null||t>=.34?0:t<.025?sin(t/.025*PI/2):(1+cos((t-.025)/.315*PI))/2
+const ramming=t=>t===null?0:smoothstep(t,.61,.66)
+const gunframe=s=>frameOf({at:trunnion(s),turn:[-RISE,0,0],mirror:s<0})
 // The hinges of the radiator slats, in model coordinates.
+const along0=direct(gunframe(1),[0,0,1]),run=signals=>Object.fromEntries(['y','z'].map((k,i)=>[k,Object.fromEntries(signals.map(n=>[n,RAM*along0[i+1]]))]))
 const louvres=both((side,s)=>Object.fromEntries(RADIATOR.slats.map((y,i)=>{
   const flip=([x,y,z])=>[s*x,y,z],f=frameOf(RADIATOR),[x,v,w]=direct(f,[1,0,0])
   return ['slat.'+side+i,{at:flip(place(f,[0,y,.02])),axis:[x,s*v,s*w],s}]
@@ -62,6 +69,12 @@ export default biped({
       ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.4,.6],yaw:[-.08,.08],rate:1.1}},
       // The tube runs back along its own axis.
       ['tube.'+side]:{parent:'gun.'+side,at:trunnion(s),move:{y:{['slide.'+side]:-SLIDE*sin(RISE)},z:{['slide.'+side]:-SLIDE*cos(RISE)}}},
+      // The breech block drops across the tube. The tray, its rammer and the shell swing round one hinge.
+      ['block.'+side]:{parent:'tube.'+side,at:trunnion(s),move:{y:{['open.howitzer'+side]:-DROP*cos(RISE)},z:{['open.howitzer'+side]:DROP*sin(RISE)}}},
+      ['tray.'+side]:{parent:'gun.'+side,at:place(gunframe(s),HINGE),spin:{axis:along0,by:{['load.howitzer'+side]:-s*SWING}}},
+      ['ram.'+side]:{parent:'tray.'+side,at:place(gunframe(s),HINGE),move:run(['strike.'+side])},
+      ['lift.'+side]:{parent:'gun.'+side,at:place(gunframe(s),HINGE),spin:{axis:along0,by:{['lift.'+side]:-s*SWING}}},
+      ['round.'+side]:{parent:'lift.'+side,at:place(gunframe(s),HINGE),move:run(['round.'+side])},
       ['skirt.'+side]:{parent:'waist',at:[s*1.12,5.6,.86],follow:{joint:'hip.'+side,by:.6}},
       ...trailJoints(side,s,frame.ankle)
     })),
@@ -75,6 +88,8 @@ export default biped({
     ...both((side,s)=>({
       ['cradle.'+side]:{joint:'gun.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:cradle,hit:[{box:[[0,0,-.2],[1.1,1.7,2.8]]}]},
       ['tube.'+side]:{joint:'tube.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:tube,hit:[{capsule:[[0,0,1.2],[0,0,6.2]],r:.42}]},
+      ['block.'+side]:{joint:'block.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:block},
+      ...Object.fromEntries(Object.entries({tray,ram,round}).map(([name,draw])=>[name+'.'+side,{joint:name+'.'+side,turn:[-RISE,0,SWING],mirror:s<0,zone:'gun'+side,draw}])),
       ['skirt.'+side]:{joint:'skirt.'+side,turn:[-.5,.24,.06],mirror:s<0,draw:skirt},
       ...trailParts(side,s)
     })),
@@ -84,7 +99,7 @@ export default biped({
     hullgun:{joint:'hullgun',draw:hullgun,hit:[{capsule:[[0,0,0],[0,0,1]],r:.12}]}
   },
   mounts:{
-    ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]}})),
+    ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]},['breech.'+side]:{part:'tube.'+side,at:[0,0,-2.02],dir:[0,.2,-1]}})),
     mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
@@ -92,7 +107,16 @@ export default biped({
   chassis:{walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
-  signals:{...both(side=>({['slide.'+side]:(s,d)=>slide(d.cues['recoil.howitzer'+side])}))},
+  signals:both(side=>{
+    const id='howitzer'+side,at=read=>(s,d)=>read(wait(d,id),s)
+    return {
+      ['slide.'+side]:at(slide),
+      ['strike.'+side]:at(t=>t===null?0:ramming(t)*(1-smoothstep(t,.67,.72))),
+      ['round.'+side]:at(ramming),
+      // The shell goes with the tray until it is rammed. Then it stays in line with the tube.
+      ['lift.'+side]:at((t,s)=>t!==null&&t>=.66?1:s['load.'+id]||0)
+    }
+  }),
   shots:{
     main:[34,10,13.9,[0,6.2,.4],12.6],
     front:[0,5,14.3,[0,6.5,0],12.4],
