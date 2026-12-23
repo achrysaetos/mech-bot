@@ -1,6 +1,6 @@
 // How a mech behaves in its berth: powered down, waking up, standing by, and walking out. The motion is
 // a layer of the animation system (src/mech/ANIMATION.md) on top of the walk. The poses are in poses.js.
-import {MathUtils} from 'three'
+import {DataTexture, FloatType, MathUtils, RGBAFormat} from 'three'
 import {Drive, TIMESTEP, wrap} from '../mech/drive.js'
 import {hull} from '../mech/hull.js'
 import {Spring} from '../mech/spring.js'
@@ -14,23 +14,22 @@ const NOTICE=8,PATIENCE=2       // metres and seconds before a dead mech feels t
 const one=x=>clamp(x,0,1),kind=n=>n.split('.')[0]
 function seeded(n){return ()=>{n=n+0x6d2b79f5|0;let t=Math.imul(n^n>>>15,1|n);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/2**32}}
 
-// The lamps of a mech, part by part. `wear` has a spare channel for how dim a part is, and one more that
-// leaves only the lamps on its left side burning.
+// The lamps of a mech, part by part: how dim they are, and 1 where only the lamps on the left side burn.
 function lamps(view){
-  const {wear,materials:[m],names}=view
-  if(!wear)return ()=>{}
-  const {onBeforeCompile,customProgramCacheKey}=m,{data}=wear.image
+  const {materials:[m],names}=view,{onBeforeCompile,customProgramCacheKey}=m
+  const data=new Float32Array(names.length*4),dims=new DataTexture(data,names.length,1,RGBAFormat,FloatType);dims.needsUpdate=true
   m.onBeforeCompile=(s,r)=>{
     onBeforeCompile.call(m,s,r)
-    if(s.vertexShader.includes('varying vec3 partGlow'))s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
-      vec4 lamp=texelFetch(wear,ivec2(int(skinIndex.x),0),0);
-      partGlow*=(1.-lamp.z)*mix(1.,step(.12,position.x),lamp.w);`)
+    s.uniforms.dims={value:dims}
+    s.vertexShader='uniform highp sampler2D dims;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+      vec2 lamp=texelFetch(dims,ivec2(int(skinIndex.x),0),0).xy;
+      partGlow*=(1.-lamp.x)*mix(1.,step(.12,position.x),lamp.y);`)
   }
   m.customProgramCacheKey=()=>'berth '+customProgramCacheKey.call(m);m.needsUpdate=true
   return (part,level,side=0)=>{
     const i=names.indexOf(part)*4,dim=Math.round((1-level)*64)/64
-    if(data[i+2]===dim&&data[i+3]===side)return
-    data[i+2]=dim;data[i+3]=side;wear.needsUpdate=true
+    if(data[i]===dim&&data[i+1]===side)return
+    data[i]=dim;data[i+1]=side;dims.needsUpdate=true
   }
 }
 

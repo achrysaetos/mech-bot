@@ -7,7 +7,6 @@ import {BERTHS, BLOCKS, EYE, START, WALL, beside, clear, lineUp} from './plan.js
 import {SYSTEMS, gunsOf} from './catalogue.js'
 import {garageBook, setupOf, sheetOf} from './save.js'
 import {hangar} from './hangar.js'
-import {lamps} from './lamps.js'
 import {life} from './life.js'
 import {menu} from './menu.js'
 
@@ -26,7 +25,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select}
   // The person in the garage: feet, view and speed.
   const me={at:[...START.at],yaw:0,pitch:0,pace:0,stride:0,goal:null,near:null}
   const keys=new Set()
-  let place=null,lights=null,crew=[],building=null,running=false,paused=false,request=0,last=0,clock=0,before=null,shake=0
+  let place=null,crew=[],building=null,running=false,paused=false,request=0,last=0,clock=0,shake=0
 
   // ---- where the camera is ----
   // Every phase gives its own picture. A change of phase moves the camera from the last picture to the new one.
@@ -222,8 +221,10 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select}
   })
 
   // ---- the loop ----
+  let lapse=0
+  const eyeOn=V()
   function advance(dt){
-    clock+=dt;since+=dt
+    lapse+=dt;clock+=dt;since+=dt
     if(phase==='walk')walk(dt)
     crew.forEach((c,i)=>{
       c.life.watch(phase==='walk'?V(me.at[0],EYE,me.at[1]):null)
@@ -233,19 +234,20 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select}
       }
     })
     if(phase==='prize')place.seat(wall(),ease(clamp((since-.8)/2.6,0,1)))
-    place.update(dt,{eye:lens.position,phase});lights?.update()
+    place.update(dt,{eye:lens.position,phase})
     film(dt)
     if(phase==='launch'&&since>LAUNCH)away()
   }
-  function paint(){
-    const ratio=software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))
+  // `sharp` sets the pixels per CSS pixel, for pictures.
+  function paint(sharp){
+    const ratio=sharp??(software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight))))
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
     if(canvas.width!==w||canvas.height!==h)r.setSize(w,h,false)
     lens.aspect=innerWidth/innerHeight
     const [a,b,c,d]=shot.free
     lens.setViewOffset(innerWidth,innerHeight,(.5-(a+c)/2)*innerWidth,(.5-(b+d)/2)*innerHeight,innerWidth,innerHeight)
     lens.updateProjectionMatrix();lens.updateMatrixWorld()
-    pipeline.draw(lens,place.air)
+    pipeline.shadow(eyeOn,26);pipeline.draw(lens,null,{lapse});lapse=0
   }
   function frame(now){
     request=0
@@ -265,7 +267,6 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select}
     screens.loading('Opening the hangar');await pause(30)
     place=hangar({software});blocks=[...BLOCKS,...place.blocks]
     root.add(place.root,place.air)
-    if(!pipeline.light){lights=lamps(place.light);root.add(lights.root)}
     Object.keys(known.guns).forEach((_,i)=>place.seat(i,1))
     if(running)dress(true)
     for(const [i,mech] of mechs.entries()){
@@ -282,14 +283,8 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select}
     if(!place)return
     root.visible=on
     if(on){
-      before??={background:scene.background,fog:scene.fog,env:scene.environmentIntensity,lights:scene.children.filter(o=>o.isLight&&o.visible)}
-      for(const l of before.lights)l.visible=false
-      scene.background=place.background;scene.fog=place.fog;scene.environmentIntensity=.12
-      pipeline.light?.(place.light)
-      Object.assign(pipeline.settings,{mode:'final',occlusion:software?0:1,light:false,shadow:true,bloom:.42})
-    }else if(before){
-      for(const l of before.lights)l.visible=true
-      scene.background=before.background;scene.fog=before.fog;scene.environmentIntensity=before.env;before=null
+      pipeline.light(place.light)
+      Object.assign(pipeline.settings,{mode:'final',occlusion:1,light:false,shadow:true,bloom:.42})
     }
   }
   async function switchOn(on,next){

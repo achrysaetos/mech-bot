@@ -197,7 +197,7 @@ vec4 marks(vec2 p,float gap,float ragged){
 }
 `
 // Steps along the mirrored ray until it passes behind a solid, then takes the colour from the last picture.
-const mirror=`
+export const mirror=`
 uniform sampler2D mirrored;uniform mat4 wasView;
 vec2 seenAt(vec3 v){return .5+.5*v.xy/(-v.z*lens);}
 vec4 mirrorAt(vec3 at,vec3 d,float blur){
