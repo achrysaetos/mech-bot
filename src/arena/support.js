@@ -2,10 +2,15 @@
 // and their smoke, bricks that go off, and the interceptor's shots.
 import * as T from 'three'
 import {Streaks, Flares, between} from './particles.js'
+import {BLAST, JET, PUFF} from './gas.js'
+import {STEEL} from './effects.js'
+import {air} from '../render/layers.js'
 import {smokescreen} from './smokescreen.js'
+import {zonesOf} from '../combat/support.js'
 
 const {random,min,PI}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const colour=(r,g,b)=>new T.Color(r,g,b),EMBER=colour(1,.34,.07),WHITE=colour(1,.82,.58),GLOW=colour(1,.26,.05),GREY=colour(.8,.82,.86)
+const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19]
 const FUSE=.2,THROW=44                                  // seconds until a canister bursts, m/s
 const MOST=96                                            // pieces in the air at once
 const p=V(),q=V(),n=V(),turn=new T.Quaternion(),place=new T.Matrix4(),size=V(),UP=V(0,1,0),FORE=V(0,0,1)
@@ -52,23 +57,17 @@ function pieces(root){
   }
 }
 
-export function support({root,fx,eye,software}){
+export function support({root,fx,eye,software,pipeline}){
   const group=new T.Group();root.add(group)
-  const screen=smokescreen({root:group,software}),bits=pieces(group),streaks=new Streaks(120),flares=new Flares(60)
-  group.add(streaks.sheet.mesh,flares.sheet.mesh)
+  const screen=smokescreen({root:group,software}),bits=pieces(group),streaks=new Streaks(60),flares=new Flares(60),{gas}=fx
+  group.add(air(streaks.sheet.mesh),air(flares.sheet.mesh))
   let cast=[],battle=null
-  // `heat` is 1 for sparks that leave white hot.
-  const spark=(at,dir,count,speed,wide,heat=.7)=>{
-    for(let i=0;i<count;i++){
-      n.randomDirection().multiplyScalar(wide).add(dir).normalize().multiplyScalar(speed*between(.35,1))
-      streaks.spark(at.x,at.y,at.z,n.x,n.y,n.z,between(.25,.7),between(.02,.045),heat)
-    }
-  }
   // The canister bursts above the mech. Burning flakes arc down and drag the first white threads with them.
   function burst(at,cloud){
-    screen.open(cloud,at);screen.flash(at,WHITE,85,.34)
-    flares.add(at.x,at.y,at.z,3.4,.14,WHITE,16)
-    spark(at,UP,16,15,1.4,1)
+    const {x,y,z}=at
+    screen.open(cloud,at)
+    flares.add(x,y,z,2.8,.1,WHITE,7)
+    fx.spray(x,y,z,0,.35,0,30,19,.03,{wide:1.2,life:.8});fx.light(x,y,z,WHITE,90,.16)
     for(let i=0;i<9;i++){
       const a=(i+random()*.7)/9*2*PI,v=between(9,17)
       bits.add('case',at,p.set(Math.sin(a)*v,between(1,8),Math.cos(a)*v),{life:between(.8,1.5),spin:12,scale:.8,burns:true})
@@ -76,43 +75,49 @@ export function support({root,fx,eye,software}){
   }
   const show={
     smoke(e){
-      const from=V().fromArray(e.from),dir=V().fromArray(e.dir),{fighter}=cast[e.who],cloud=battle.clouds.find(c=>c.id===e.cloud)
-      flares.add(...e.from,.8,.07,EMBER,12);spark(from,dir,7,16,.35)
-      fx.burst('puff',p.copy(from).addScaledVector(dir,.7),{size:.8,v:q.copy(dir).multiplyScalar(9)})
+      const from=V().fromArray(e.from),dir=V().fromArray(e.dir),{fighter}=cast[e.who],cloud=battle.clouds.find(c=>c.id===e.cloud),[x,y,z]=e.from,[a,b,c]=e.dir
+      gas.add(JET,x,y,z,a*3,b*3,c*3,{size:1.7,life:.4,color:POWDER,burn:1.3,glare:6,way:e.dir,drag:3})
+      fx.burst('puff',p.copy(from).addScaledVector(dir,.8),{size:.8,v:q.copy(dir).multiplyScalar(8)})
       fx.burst('puff',p.copy(from).addScaledVector(dir,-.9),{size:.5,v:q.copy(dir).multiplyScalar(-5)})
+      fx.spray(x,y,z,a,b,c,8,17,.022,{wide:.35,life:.5});fx.light(x+a,y+b,z+c,EMBER,70,.07)
       if(cloud)bits.add('canister',from,dir.multiplyScalar(THROW).add(fighter.drive.vel),{life:FUSE,spin:0,trail:true,end:it=>burst(it.at,cloud)})
     },
     brick(e){
       const {body,view,fighter}=cast[e.who],zone=body.zones[e.zone],at=V().fromArray(e.at)
       // The brick is gone. The wreckage of the mech must not find it any more.
-      zone.gone=true;body.glow.delete(e.zone)
+      zone.gone=true
+      for(const {name} of zone.parts)body.glow.delete(name)
       const {turn:rest}=fighter.mech.hit.find(v=>v.zone===e.zone),out=V(0,0,1).applyQuaternion(turn.set(...rest)).applyQuaternion(view.node(e.zone).quaternion).applyQuaternion(view.root.quaternion)
-      body.where(e.zone,at).addScaledVector(out,.3)
-      flares.add(at.x,at.y,at.z,2.6,.08,WHITE,18)
-      fx.burst('pop',at,{size:2.2});spark(at,out,26,26,.8)
+      const {x,y,z}=body.where(e.zone,at).addScaledVector(out,.3),way=out.toArray(),[a,b,c]=way
       // A flat brick blows straight out, and a little to every side along the armour.
-      for(let i=0;i<7;i++)fx.burst('trail',p.copy(at).addScaledVector(n.randomDirection(),.5),{size:between(.8,1.4),v:q.copy(out).multiplyScalar(between(10,34)).addScaledVector(n,9)})
+      gas.add(BLAST,x+a*.9,y+b*.9,z+c*.9,a*3,b*3,c*3,{size:2.7,life:1.7,color:SOOT,burn:1.35,glare:7,drag:3,rise:.8,turn:random()*2*PI})
+      gas.add(JET,x-a*.2,y-b*.2,z-c*.2,a*2,b*2,c*2,{size:3.4,life:.5,color:SOOT,burn:1.4,glare:6,way,drag:3})
+      for(let i=0;i<3;i++){
+        n.randomDirection();n.addScaledVector(out,.35-n.dot(out)).normalize()
+        const v=between(5,9)
+        gas.add(BLAST,x+n.x,y+n.y,z+n.z,n.x*v,n.y*v,n.z*v,{size:between(1,1.5),life:between(1,1.5),color:SOOT,burn:1.2,glare:5,drag:4.5,rise:.9,turn:random()*2*PI})
+      }
+      for(let i=0;i<3;i++)gas.add(PUFF,x+a,y+b,z+c,a*between(2,7)+between(-2,2),b*4+between(0,2),c*between(2,7)+between(-2,2),{size:between(1.7,2.6),life:between(2.4,4),color:[.11,.1,.092],opacity:.5,drag:2.2,rise:.7,swell:.9,delay:.1,turn:random()*2*PI})
+      fx.spray(x,y,z,a,b,c,46,30,.036,{wide:.75,life:1.1});fx.shards(STEEL,x,y,z,a,b+.2,c,7,13,.2,.6)
+      fx.light(x+a*1.2,y+b*1.2,z+c*1.2,EMBER,520,.09)
       for(let i=0;i<4;i++)bits.add('plate',p.copy(at).addScaledVector(n.randomDirection(),.25),q.copy(out).multiplyScalar(between(9,18)).addScaledVector(n,5).addScaledVector(UP,between(1,5)),{life:between(3,5),spin:between(9,20),scale:between(.7,1.1),hot:true})
-      screen.flash(at,EMBER,220,.22);screen.tear(at,6)
+      screen.tear(at,6)
     },
     intercept(e){
-      const [x,y,z]=e.from,[a,b,c]=e.at,from=V(x,y,z),to=V(a,b,c),dir=to.clone().sub(from).normalize()
-      flares.add(x,y,z,.8,.05,WHITE,14);spark(from,dir,5,20,.3,1)
-      fx.burst('puff',p.copy(from).addScaledVector(dir,-.9),{size:.4,v:q.copy(dir).multiplyScalar(-7)});fx.burst('puff',p.copy(from).addScaledVector(dir,.6),{size:.4,v:q.copy(dir).multiplyScalar(11)})
-      streaks.bolt(a,b,c,x,y,z,.05,.045,WHITE,3.2,1.2);streaks.bolt(a,b,c,x,y,z,.3,.05,GREY,.3,0,3)
+      const [x,y,z]=e.from,[a,b,c]=e.at,from=V(x,y,z),to=V(a,b,c),dir=to.clone().sub(from).normalize(),{x:i,y:j,z:k}=dir
+      gas.add(JET,x,y,z,i*3,j*3,k*3,{size:1.5,life:.18,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.7})
+      fx.burst('puff',p.copy(from).addScaledVector(dir,-.9),{size:.45,v:q.copy(dir).multiplyScalar(-7)});fx.burst('puff',p.copy(from).addScaledVector(dir,.8),{size:.45,v:q.copy(dir).multiplyScalar(10)})
+      fx.spray(x,y,z,i,j,k,6,22,.02,{wide:.3,life:.4});fx.light(x+i,y+j,z+k,WHITE,70,.05)
+      streaks.bolt(a,b,c,x,y,z,.05,.045,WHITE,8,1.2);streaks.bolt(a,b,c,x,y,z,.3,.05,GREY,.3,0,3)
       // A small dense burst in the air, and the torn body of the shot flies on.
-      flares.add(a,b,c,1.6,.08,WHITE,16)
-      fx.burst('pop',to,{size:1.7});spark(to,dir,12,19,1)
-      for(let i=0;i<3;i++)bits.add('plate',to,q.copy(dir).multiplyScalar(-between(4,12)).addScaledVector(n.randomDirection(),7),{life:between(1.6,2.6),spin:16,scale:between(.5,.9),hot:true})
-      screen.flash(to,WHITE,120,.16);screen.tear(to,4)
+      gas.add(BLAST,a,b,c,-i*4,-j*4,-k*4,{size:1.7,life:1.1,color:[.08,.074,.07],burn:1.4,glare:9,drag:2.5,rise:.4})
+      gas.add(BLAST,a-i*.6,b-j*.6,c-k*.6,-i*11,-j*11,-k*11,{size:.9,life:.9,color:SOOT,burn:1.5,glare:6,drag:3,turn:random()*2*PI})
+      gas.add(PUFF,a,b,c,-i*3,-j*3,-k*3,{size:1.5,life:2.8,color:[.1,.095,.09],opacity:.5,drag:1.6,rise:.4,swell:.8,delay:.1})
+      fx.spray(a,b,c,-i*.7,-j*.7,-k*.7,30,24,.028,{wide:1,life:.9});fx.shards(STEEL,a,b,c,-i,-j,-k,4,12,.16,1);fx.light(a,b,c,WHITE,420,.08)
+      for(let m=0;m<2;m++)bits.add('plate',to,q.copy(dir).multiplyScalar(-between(6,14)).addScaledVector(n.randomDirection(),6),{life:between(1.6,2.6),spin:16,scale:between(.5,.9),hot:true})
+      screen.tear(to,4)
     },
-    fire(e){if(screen.count&&e.shot!==null)screen.flash(p.fromArray(e.at),WHITE,90,.1)},
-    beam(e){if(screen.count)screen.flash(p.fromArray(e.from),WHITE,90,.14)},
-    impact(e){
-      if(!screen.count)return
-      p.fromArray(e.at)
-      if(e.splash){screen.flash(p,EMBER,70+45*e.splash,.32);screen.tear(p,2.5+e.splash*1.3)}
-    }
+    impact(e){if(screen.count&&e.splash)screen.tear(p.fromArray(e.at),2.5+e.splash*1.3)}
   }
   return {
     reset(match,all){
@@ -123,23 +128,21 @@ export function support({root,fx,eye,software}){
       if(!battle)return
       for(const {fighter,view,body} of cast){
         if(!fighter.alive)continue
-        // The crew hung up a new brick or box in the place of one that broke off.
-        for(const {zone,name} of fighter.support)for(const z of Object.values(body.zones)){
-          if(!z.gone||fighter.zones[z.name]?.lost!==false||!(zone===z.name||z.name.startsWith('brick')))continue
-          body.pieces=body.pieces.filter(p=>!p.parts.some(q=>z.parts.includes(q)))
-          for(const p of z.parts)view.retrieve(p.name)
-          z.gone=false;z.char=0
+        // The crew hung up a new brick or box in the place of a worn one.
+        for(const {id} of fighter.support)for(const name of zonesOf(fighter.mech,id)){
+          const z=body.zones[name],{lost,hp,max}=fighter.zones[name]
+          if(!lost&&(z.gone||z.char&&hp===max))body.mend(name,0)
         }
         view.equip(fighter.support)
       }
       if(!(dt>0))return
       streaks.step(dt);flares.step(dt)
       bits.step(dt,it=>{
-        if(it.trail)fx.burst('puff',it.at,{size:.35})
+        if(it.trail)fx.burst('puff',it.at,{size:.4})
         if(it.burns&&it.v.y!==0){
-          if(random()<20*dt)spark(it.at,UP,1,3,1,1)
+          if(random()<20*dt)fx.spray(it.at.x,it.at.y,it.at.z,0,1,0,1,4,.02,{wide:1,life:.5})
         }
-        if(it.hot&&it.age<.5&&random()<30*dt)fx.burst('trail',it.at,{size:.35})
+        if(it.hot&&it.age<.6&&random()<16*dt)fx.burst('trail',it.at,{size:.4})
       })
       screen.update(dt,battle.clouds)
       // The two hottest machines shine through the smoke.
@@ -148,14 +151,17 @@ export function support({root,fx,eye,software}){
         const f=hot[i]?.fighter
         screen.glow(i,f?f.centre:p,GLOW,f?45+f.heat:0)
       }
-      const own=eye.watch===null||eye.watch===undefined?null:cast[eye.watch]?.fighter
-      screen.watch(own?.alive?p.copy(own.drive.pos).setY(own.drive.altitude+own.mech.height*.55):null,own?own.mech.height*.5:0)
     },
     face(camera){
       streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
       streaks.begin();flares.begin()
-      for(const it of bits.live)if(it.burns&&it.at.y>.1)flares.now(it.at.x,it.at.y,it.at.z,.5,WHITE,9*(1-it.age/it.life))
-      streaks.end();flares.end();bits.draw();screen.face(camera)
+      for(const it of bits.live)if(it.burns&&it.at.y>.1)flares.now(it.at.x,it.at.y,it.at.z,.3+.16*it.scale*Math.sin(it.age*61+it.life*9)**2,WHITE,4*(1-it.age/it.life))
+      streaks.end();flares.end();bits.draw();screen.face(camera,pipeline?.quality.detail)
+      const own=cast[eye.watch]?.fighter
+      screen.watch(own?.alive?p.copy(own.drive.pos).setY(own.drive.altitude+own.mech.height*.55):null,own?own.mech.height*.5:0)
+    },
+    enable(on){
+      if(!on)screen.clear()
     }
   }
 }
