@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mechs as roster } from 'mechs'
-import {carrying} from './arsenal/index.js'
+import {carrying, gunNamed} from './arsenal/index.js'
+import {gunMech} from './arsenal/view.js'
+import {stand} from './arsenal/stand.js'
 import { createArena } from 'arena'
 import { MechView } from './mech/view.js'
 import { createPilot } from './pilot.js'
@@ -15,7 +17,9 @@ const params=new URLSearchParams(location.search)
 const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
 // ?gun=breach puts that gun in the hand of the mech.
-const mechs=params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):roster
+// ?prop=rack shows the gun rack, and ?prop=breach that gun on its own.
+const prop=params.get('prop')
+const mechs=prop?[prop==='rack'?stand:gunMech(gunNamed(prop,roster))]:params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):roster
 const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]
 const file=mech.name.trim().replace(/\W+/g,'-')
 // Framing for a mech without camera presets of its own: the box around its geometry for the whole mech,

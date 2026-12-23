@@ -25,7 +25,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software})
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
+  let raised=null,place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
@@ -59,14 +59,13 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   // Builds the arena and starts its shaders. Another mode can call this early, while its own picture stands
   // still for a third of a second. It then has to set its light again with pipeline.light.
-  async function raise(){
-    if(place)return
+  const raise=()=>raised??=(async()=>{
     await announce(root,'Raising the arena')
-    if(place)return
-    place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
-    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
+    place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
+    await fx.load(r);eye.through((from,to)=>fx.gas.hides(from,to))
+    extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline}))
     prepare()
-  }
+  })()
   // setup: {entries:[{id, team?, pilot?}], seed?}. pilot is 'player' or Autopilot options.
   async function start(next=setup||open()){
     if(loading)return
@@ -125,7 +124,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const c of cast)c.body.update(world)
     fx.update(world,match)
     eye.update(dt,match,hands)
-    place.update(dt,match)
+    place.update(dt,match,world)
     for(const l of extras)l.update?.(world,match,dt)
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
@@ -138,7 +137,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     fx.face(camera)
     for(const l of extras)l.face?.(camera)
     steady.draw(()=>{pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})})
-    panel.update(match,{camera,watch:eye.watch,paused})
+    panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
     front.update(drawn,{hands,camera,hidden:panel.clean});drawn=lapse=0
   }
   function frame(now){

@@ -74,7 +74,7 @@ export function pad({tap}){
       right.replaceChildren(...gun('special','KeyL'),...c.jump?[button('jump','Jump','Space')]:[],...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...gun('secondary','KeyK'),...gun('primary','KeyJ'))
       small.replaceChildren(button('swap','Take the gun','KeyE'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
     },
-    draw(f){
+    draw(f,{offer,many}){
       for(const slot of ['primary','secondary','special']){
         const node=nodes[slot]
         if(!node)continue
@@ -95,7 +95,7 @@ export function pad({tap}){
       const have=id=>f.support?.find(s=>s.id===id),smoke=have('smoke'),guard=have('interceptor')
       put('smoke',!!smoke,smoke?.left&&!smoke.lost?'ready':'lost',smoke?1-smoke.left/smoke.full:0)
       put('guard',!!guard,guard?.on?'ready':'wait',guard?1-guard.left/guard.full:0)
-      put('brace',f.mech.brace?.start==='hold');put('swap',!!this.offer);put('next',!!this.many)
+      put('brace',f.mech.brace?.start==='hold');put('swap',offer);put('next',many)
     }
   }
 }

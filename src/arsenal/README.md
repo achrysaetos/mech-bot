@@ -14,14 +14,14 @@ The gun on the right arm comes off. Any mech can carry any gun: its own, the riv
 ## The coupling of a mech
 
 ```js
-coupling:{joint:'elbow.R',at:[x,y,z],turn:[x,y,z],feed:[x,y,z],grip:[x,y,z]},
+coupling:{joint:'elbow.R',at:[x,y,z],turn:[x,y,z],feed:[x,y,z],grip:[x,y,z],fist:.4},
 gun:{...pike,slot:'primary'},
 swap:{pace:.5,zone:'shield'}      // half the time for a swap, as long as that zone is alive. Optional
 ```
 
 - One frame, the same on every mech. The origin is the centre of a flat locking plate on the **outer** side of the right forearm, just behind the hand. **+z is the line of fire, +y is up, +x points inboard to the forearm.** The gun is everything on x < 0. It is not mirrored, so numbers read correctly.
 - `at` is a model position, and `turn` works as in `parts`. `pointing(elbow,wrist)` from `carry.js` gives the turn of a gun that lies along the forearm.
-- `feed` is the mouth of the socket at the elbow, which opens towards -x. `grip` is the middle of the closed fist. Both are points in the frame of the coupling.
+- `feed` is the mouth of the socket at the elbow, which opens towards -x. `grip` is the middle of the closed fist, and `fist` half its height, .4 when left out. Both points are in the frame of the coupling.
 - The mech draws its forearm, a ring band with a flat seat .8 m high (y) and 1 m long (z) at x = .16, and a fist round an upright bar at `grip`. `biped()` adds the plate, the claws and the socket.
 
 ## A gun
@@ -40,11 +40,11 @@ export default {
 }
 ```
 
-- Everything is in the frame of the coupling. `fit` is `{feed,grip}` of the mech that carries it. It is `null` when the gun hangs in a rack: leave out the handle and stow the hose.
+- Everything is in the frame of the coupling. `fit` is `{feed,grip,fist}` of the mech that carries it. It is `null` when the gun hangs in a rack: leave out the handle and stow the hose.
 - The shoe of the gun fills x from -.2 to 0, y to ±.34 and z to ±.45. Keep the space round it free down to x = -.3, because the claws close over it.
-- The handle is an upright bar round `grip`, .16 m thick, from y -.5 to +.5. Fists differ in size, so the arm that carries it leaves |y| < .42 free.
+- The handle is an upright bar round `grip`, .16 m thick, `fit.fist`+.12 long to each side. The arm that carries it joins it there, clear of the fist.
 - `glow`, `signal`, `hot` and `glass` take the colour of the mech that carries the gun.
-- A joint moves with `move`, on any axis, and turns about one axis with `turn` or `spin`. It may hang from another joint of the gun with `parent`. The signals are the gun's own: `recoil`, `raise`, `spun`, `burn`, `spent`, `open`, `case` and `load`.
+- A joint moves with `move`, on any axis, and turns about one axis with `turn` or `spin`. It may hang from another joint of the gun with `parent`. The signals are the gun's own: `recoil`, `raise`, `spun`, `burn` (1 while it fires), `spent` (1 once empty), `used` (shots fired so far: 0 to 6, not 0 to 1), `open`, `case` and `load`.
 - Up to 7,000 triangles in the fight version (`f.lite`), about 25,000 in the full one.
 
 ```sh

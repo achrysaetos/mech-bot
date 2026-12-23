@@ -1,11 +1,12 @@
 // One picture, from the scene to the screen.
 import {DepthTexture, HalfFloatType, LinearFilter, Matrix3, Matrix4, NearestFilter, NoToneMapping, PCFShadowMap, PMREMGenerator, RGBAFormat, UnsignedIntType, Vector3, WebGLRenderTarget} from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {AIR, DECAL, FAR, SOLID, WARP} from './layers.js'
+import {AIR, DECAL, FAR, MIST, SOLID, WARP} from './layers.js'
 import {Haze} from './haze.js'
 import {Lens} from './lens.js'
 import {Lights} from './lights.js'
 import {rig} from './lit.js'
+import {Mist} from './mist.js'
 import {Occlusion} from './occlusion.js'
 import {Prepass} from './prepass.js'
 import {Probe} from './probe.js'
@@ -23,7 +24,7 @@ export class Frame{
     // scale: share of the screen's width that solids are drawn at. detail: 0 leaves out what only close views show.
     this.quality={scale:.7,taa:true,ao:true,aoScale:.5,reflections:true,shafts:true,shaftScale:.4,shadowSize:2048,shadeTaps:10,motionBlur:true,bloomLevels:6,detail:1}
     this.lights=new Lights();this.shadows=new Shadows(r,scene);this.prepass=new Prepass();this.occlusion=new Occlusion()
-    this.haze=new Haze();this.resolve=new Resolve();this.probe=new Probe(r);this.sky=sky();this.sky.visible=false;scene.add(this.sky)
+    this.haze=new Haze();this.mist=new Mist();this.resolve=new Resolve();this.probe=new Probe(r);this.sky=sky();this.sky.visible=false;scene.add(this.sky)
     this.toView=new Matrix3();this.eyeTurn=new Matrix3()
     this.lens=new Lens({wasView:{value:this.prepass.was},eyeTurn:{value:this.eyeTurn}})
     this.resolve.uniforms.wasView.value=this.prepass.was;this.resolve.uniforms.eyeTurn.value=this.eyeTurn
@@ -88,7 +89,7 @@ export class Frame{
       }
       const hdr=this.target(w,h,live),layers=camera.layers
       layers.set(SOLID);layers.enable(DECAL);layers.enable(FAR)
-      if(!live)layers.enable(AIR)
+      if(!live){layers.enable(MIST);layers.enable(AIR)}
       rig.mirrored.value=live&&q.reflections&&resolve.last?resolve.last.texture:blank.black;rig.wasView.value=prepass.was
       if(live)r.autoClearDepth=false
       if(outdoors)scene.background=null
@@ -97,6 +98,7 @@ export class Frame{
       scene.overrideMaterial=null;scene.background=null
       if(live){
         this.haze.run(r,ceil(w*q.shaftScale),ceil(h*q.shaftScale),hdr,this.eyeTurn,q.shafts)
+        if(this.survey.mists)this.mist.run(r,scene,camera,hdr)
         layers.set(AIR);r.autoClear=false
         r.setRenderTarget(hdr);r.render(scene,camera);r.autoClear=autoClear
       }

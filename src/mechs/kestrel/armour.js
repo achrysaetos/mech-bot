@@ -1,6 +1,9 @@
-import {chest, head, waist} from './core.js'
+import {chest} from './core.js'
+import {head} from './head.js'
+import {waist} from './waist.js'
 import {back} from './dorsal.js'
-import {pauldron, upperarm, forearm, hand} from './arms.js'
+import {upperarm, forearm, hand} from './arms.js'
+import {pauldron} from './pauldron.js'
 import {thigh, knee, shin, foot} from './legs.js'
 
 // What Kestrel wears, by region. The upper arm and the hand are bare.
