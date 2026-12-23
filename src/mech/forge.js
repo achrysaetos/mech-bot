@@ -53,7 +53,7 @@ const GLYPHS={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc
 export class Forge{
   // matrix takes local points to the pose the part was drawn in, and fit takes that pose to the
   // proportions of this mech.
-  constructor(kit){Object.assign(this,{kit,unit:null,matrix:new Matrix4(),fit:null,layer:'armour',shown:null})}
+  constructor(kit){Object.assign(this,{kit,unit:null,matrix:new Matrix4(),fit:null,layer:'armour',shown:null,paint:null})}
   with(changes){return Object.assign(new Forge(this.kit),this,changes)}
   get world(){return this.fit?this.fit.matrix.clone().multiply(this.matrix):this.matrix}
   get grow(){return this.world.getMaxScaleOnAxis()}
@@ -102,6 +102,8 @@ export class Forge{
   add(mat,m,tag){
     if(!this.unit)throw Error('Open a part before adding geometry')
     const {finishes}=this.kit.mech
+    // Gear that keeps its own paint on any mech has its finishes under names of its own.
+    if(this.paint)mat=this.paint(mat)
     if(!finishes[mat])throw Error(this.unit+' uses unknown finish '+mat)
     if(this.hidden)return this
     if(this.lite&&!finishes[mat][4]){
