@@ -1,15 +1,18 @@
 // Do the rival pilots make a fight that a person can think about? Four answers, without a browser.
-//   node tools/rivals.mjs [rounds] [--mechs=a,b] [--skill=.65] [--players=plain,reader,wrong,masher]
+//   node tools/rivals.mjs [rounds] [--mechs=a,b] [--skill=.65] [--from=1, the first seed] [--players=plain,reader,wrong,masher,stander]
 //   pace   how long a plan lasts, how often a rival changes course, and how its time is spent
 //   tell   how often a watcher that sees only what a player sees names the plan
 //   pay    how much better the same pilot does when it answers the plan of its rival,
-//          and how much better than when it answers a plan that the rival does not have
-//   mash   how often holding every button wins
+//          and how much better than when it answers a plan that the rival does not have.
+//          `gains` is what it deals minus what it takes while the rival holds that plan
+//   mash   how often holding every button wins, and standing still behind the big guns
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
 import {Match} from '../src/arena/match.js'
 import {Autopilot} from '../src/arena/autopilot.js'
-import {beside, light, shelter} from '../src/arena/pilots/drills.js'
+import {refuge} from '../src/arena/corners.js'
+import {big} from '../src/arena/gunnery.js'
+import {beside, hide} from '../src/arena/pilots/drills.js'
 import {wrap} from '../src/mech/drive.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
@@ -19,51 +22,67 @@ const QUICK={rounds:{duel:null},toughness:{duel:2.5}}   // one short round, so t
 const NOTICE=.5                          // seconds that a person needs to understand a plan
 const WINDOW=1.2,EVERY=.4                // seconds that the watcher looks back, and between two looks
 
-// What a person who has understood the plan does about it. src/arena/README.md tells the player the same.
-const chase={band:[14,30],pace:'run',care:.1,heat:95},away=(near,far)=>({band:[near,far],pace:'run',care:.6,heat:85})
-const flank={begin:(s,p)=>beside(p,s,p.side||1,32),orders:(s,p)=>({at:p.read.at,pace:'run',heat:90})}
-const hide={begin:(s,p)=>shelter(p,30),orders:(s,p)=>({at:p.read.at,pace:'run',show:-1,heat:60})}
-const run=orders=>({orders:()=>orders}),slip=(near,far)=>({orders:(s,p)=>({band:[near,far],pace:'run',side:.6*p.side,heat:75})})
-const rush=run(chase)
-const COMMON={cover:rush,corner:flank,fetch:rush,wall:flank,veil:slip(35,60),
-  spend:{orders:(s,p)=>p.foe.hand?.gun?.id==='breach'?away(45,90):{band:[25,60],pace:'run',side:.7*p.side,heat:75}}}
+// What a person who has understood the plan does about it. The first seven answers were tried at random against every
+// plan in 560 duels. These gave the most, or for a rare plan are a guess. src/arena/README.md says the same.
+const DO={
+  stay:{},                               // nothing special: fight on as before
+  rush:{orders:s=>({band:[14,30],pace:s.heat>70?'walk':'run',care:.1,heat:88})},
+  flank:{begin:(s,p)=>beside(p,s,p.side||1,max(28,s.d*.6)),orders:(s,p)=>({at:p.read.at,pace:'run',heat:85})},
+  hide:{begin:(s,p)=>refuge(p,30),orders:(s,p)=>({...hide(p,s,p.read.at),heat:70})},
+  steel:{begin:(s,p)=>refuge(p,30,o=>o.material==='steel'),orders:(s,p)=>({...hide(p,s,p.read.at),heat:70})},
+  slip:{begin:s=>s.d,orders:(s,p)=>({band:[p.read.at-8,p.read.at+8],pace:s.heat>60?'walk':'run',side:.6*(p.side||1),heat:85})},
+  back:{begin:s=>s.d,orders:(s,p)=>({band:[p.read.at+15,p.read.at+45],pace:s.heat>60?'walk':'run',care:.6,heat:85})},
+  meet:{begin:(s,p)=>p.f.drive.pos.clone(),orders:(s,p)=>({at:p.read.at,pace:'still',brace:true,firm:true,main:w=>big(w.spec),heat:92})}
+}
+const COMMON={cover:'stay',corner:'meet',fetch:'meet',wall:'steel',veil:'stay',spend:'meet',last:'stay'}
 export const ANSWERS={
-  thunderhead:{...COMMON,dig:flank,shell:flank,move:run({...chase,band:[25,45]}),shove:rush,last:slip(45,75)},
-  kestrel:{...COMMON,trade:slip(20,40),drive:hide,punish:hide,flank:{orders:(s,p)=>({band:[25,45],pace:'run',side:-.5*p.foe.side,care:.1,heat:97})},hunt:run({band:[25,45],pace:'still',heat:90}),last:run(away(45,80))},
-  longreach:{...COMMON,stalk:rush,nest:flank,long:hide,fend:rush,last:slip(50,80)},
-  broadside:{...COMMON,advance:run(away(50,80)),pin:slip(48,75),ripple:hide,hold:run({band:[55,95],pace:'walk',heat:80}),last:run(away(48,80))},
-  stiletto:{...COMMON,circle:{orders:(s,p)=>({band:[24,45],pace:'walk',side:-.4,heat:85})},bait:{orders:()=>({band:[30,50],pace:'walk',fire:light,heat:60})},
-    dive:run({band:[25,45],pace:'run',care:.1,heat:97}),away:run({...chase,band:[20,35]}),last:run({...away(30,50),heat:95})}
+  thunderhead:{...COMMON,corner:'rush',dig:'stay',shell:'flank',move:'rush',shove:'slip'},
+  kestrel:{...COMMON,trade:'stay',drive:'stay',punish:'meet',flank:'meet',hunt:'meet'},
+  longreach:{...COMMON,stalk:'stay',nest:'hide',long:'hide',fend:'rush'},
+  broadside:{...COMMON,advance:'meet',pin:'back',ripple:'stay',hold:'slip',spend:'slip'},
+  stiletto:{...COMMON,circle:'meet',bait:'stay',dive:'meet',away:'meet',spend:'stay'}
 }
 class Reader extends Autopilot{
   brief(s){
     const book=ANSWERS[this.foe.mech.id],rival=this.match.pilots[this.foe.id],own=super.brief(s)
-    if(!book||!rival?.plan||s.heat>80||this.battle.time-rival.plan.since<NOTICE)return own
+    if(!book||!rival?.plan||s.heat>88||this.f.swap||this.battle.time-rival.plan.since<NOTICE)return own
     if(this.read?.since!==rival.plan.since){
-      const right=book[rival.plan.id],others=Object.values(book).filter(answer=>answer!==right)
+      const right=book[rival.plan.id],others=Object.keys(DO).filter(answer=>answer!==right)
       if(!right)throw Error(`nobody knows what beats ${rival.plan.id} of ${this.foe.mech.id}`)
-      const answer=this.wrong?others[Math.floor(this.random()*others.length)]:right
-      this.read={since:rival.plan.since,answer,at:answer.begin?.(s,this)}
+      const answer=DO[this.wrong?others[Math.floor(this.random()*others.length)]:right]
+      this.read={since:rival.plan.since,answer}
+      this.read.at=answer.begin?.(s,this)
     }
-    return this.read.answer.orders(s,this)
+    return this.read.answer.orders?.(s,this)??own
   }
+}
+// Stands braced in the open and fires its big guns, whatever happens.
+class Stander extends Autopilot{
+  brief(){return {at:this.f.drive.pos.clone(),pace:'still',brace:true,firm:true,main:w=>big(w.spec),heat:92}}
 }
 // Right, boost and every trigger, held down for the whole fight. The aim is that of a good pilot.
 class Masher extends Autopilot{
   brief(){return {firm:true}}
   step(){return {...super.step(),forward:0,side:-1,boost:true,jump:false,primary:true,secondary:true,special:true}}
 }
-const PLAYERS={plain:Autopilot,reader:Reader,wrong:class extends Reader{wrong=true},masher:Masher}
+const PLAYERS={plain:Autopilot,reader:Reader,wrong:class extends Reader{wrong=true},masher:Masher,stander:Stander}
 
 function play({pick:[me,rival],seed,player},mechs,skill){
   const match=new Match({entries:[{mech:mechs[me],pilot:{skill}},{mech:mechs[rival],pilot:{skill}}],seed,rules:QUICK}),{battle}=match
   if(player!=='plain')match.pilots[0]=new PLAYERS[player](match,0,{skill,seed:seed*31})
-  const foe=match.pilots[1],[a,b]=battle.fighters,past=[],looks=[],plans=[],courses=[],fired={}
+  const foe=match.pilots[1],[a,b]=battle.fighters,past=[],looks=[],plans=[],courses=[],fired={},gain={}
   let ticks=0,way=null,view=null
   while(match.phase!=='over'&&ticks++<120*420){
-    const events=match.step()
-    if(match.phase!=='fight'&&match.phase!=='overtime')continue
+    // The step with the last hit ends the fight, and it still counts.
+    const live=match.phase==='fight'||match.phase==='overtime',events=match.step()
+    if(!live)continue
     for(const e of events)if(e.who===1){if(e.type==='plan')plans.push([e.plan,e.time]);if(e.type==='fire')fired[e.weapon]=battle.time}
+    // What the player deals and takes, for as long as it can know the plan.
+    if(foe.plan&&battle.time-foe.plan.since>NOTICE){
+      const g=gain[foe.plan.id]??=[0,0]
+      g[0]+=1/120
+      for(const e of events)if(e.type==='hit'&&e.by!=null&&e.by!==e.who)g[1]+=e.who?e.damage:-e.damage
+    }
     if(ticks%12)continue
     const {pos,vel,yaw}=b.drive,to=atan2(a.drive.pos.x-pos.x,a.drive.pos.z-pos.z),speed=vel.length(),go=atan2(vel.x,vel.z)
     if(speed>1.5){if(way!==null&&abs(wrap(go-way))>.7){courses.push(battle.time);way=go}way??=go}else way=null
@@ -79,7 +98,7 @@ function play({pick:[me,rival],seed,player},mechs,skill){
       looks.push({plan:foe.plan.id,seen:[mean(x=>x.speed),mean(x=>x.near),mean(x=>x.across),mean(x=>x.off),past.at(-1).d,mean(x=>x.line),mean(x=>x.brace)*2,past.at(-1).vent,past.at(-1).smoke,past.at(-1).gun*2,past.at(-1).arm*2,past.at(-1).rack,...Object.keys(past[0].fire).map(k=>mean(x=>x.fire[k])*1.5)]})
     }
   }
-  return {won:match.winner===0,seconds:battle.time,looks,courses:courses.length,plans:plans.map(([id,t],i)=>[id,(plans[i+1]?.[1]??battle.time)-t])}
+  return {won:match.winner===0,seconds:battle.time,looks,gain,courses:courses.length,plans:plans.map(([id,t],i)=>[id,(plans[i+1]?.[1]??battle.time)-t])}
 }
 if(!isMainThread){
   const mechs=Object.fromEntries(await Promise.all(workerData.ids.map(async id=>[id,await loadMech(id)])))
@@ -88,7 +107,7 @@ if(!isMainThread){
   const rounds=+(process.argv.slice(2).find(a=>!a.startsWith('--'))??12),skill=+(flags.skill??.65)
   const ids=flags.mechs?.split(',')??mechIds(),jobs=[],results=[]
   for(const player of flags.players?.split(',')??Object.keys(PLAYERS))for(const me of ids)for(const rival of ids)if(me!==rival)
-    for(let r=0;r<rounds;r++)jobs.push({player,pick:[me,rival],seed:1+r+ids.indexOf(me)*97+ids.indexOf(rival)*1009})
+    for(let r=0;r<rounds;r++)jobs.push({player,pick:[me,rival],seed:+(flags.from??1)+r+ids.indexOf(me)*97+ids.indexOf(rival)*1009})
   await Promise.all(Array.from({length:min(availableParallelism(),jobs.length)},()=>new Promise((done,fail)=>{
     const worker=new Worker(new URL(import.meta.url),{workerData:{ids,skill}})
     const next=()=>jobs.length?worker.postMessage(jobs.pop()):worker.terminate().then(done)
@@ -113,8 +132,9 @@ if(!isMainThread){
     const all=results.filter(r=>r.player==='plain'&&r.pick.includes(id))
     table[id]={'wins, %':percent(mean(all,r=>+(r.won===(r.pick[0]===id)))),'plan, s':+mean(lengths,([,t])=>t).toFixed(1),'turns/s':+(mean(plain,r=>r.courses)/mean(plain,r=>r.seconds)).toFixed(2),
       'named, %':percent(mean(Object.keys(asks),plan=>right[plan]/asks[plan])),'by luck, %':percent(1/Object.keys(often).length),
-      'plain wins':wins('plain'),'reader wins':wins('reader'),'wrong wins':wins('wrong'),'masher wins':wins('masher')}
-    plans[id]=Object.fromEntries(Object.keys(often).sort().map(plan=>[plan,{'time, %':percent(lengths.filter(([p])=>p===plan).reduce((all,[,t])=>all+t,0)/sum),'lasts, s':+mean(lengths.filter(([p])=>p===plan),([,t])=>t).toFixed(1),'named, %':percent((right[plan]||0)/(asks[plan]||1))}]))
+      'plain wins':wins('plain'),'reader wins':wins('reader'),'wrong wins':wins('wrong'),'masher wins':wins('masher'),'stander wins':wins('stander')}
+    const pay=(player,plan)=>{const [t,sum]=met.filter(r=>r.player===player&&r.gain[plan]).reduce(([t,sum],r)=>[t+r.gain[plan][0],sum+r.gain[plan][1]],[0,0]);return +(sum/t).toFixed(1)}
+    plans[id]=Object.fromEntries(Object.keys(often).sort().map(plan=>[plan,{'time, %':percent(lengths.filter(([p])=>p===plan).reduce((all,[,t])=>all+t,0)/sum),'lasts, s':+mean(lengths.filter(([p])=>p===plan),([,t])=>t).toFixed(1),'named, %':percent((right[plan]||0)/(asks[plan]||1)),'plain gains, hp/s':pay('plain',plan),'reader gains, hp/s':pay('reader',plan)}]))
   }
   console.log(`${results.length} duels at skill ${skill}. Each rival is in a row, and the wins are those of the player against it.`)
   console.table(table)
