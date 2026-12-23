@@ -81,11 +81,13 @@ for(const mech of mechs){
   // Moved to another place in the middle of a step, as after the last blow, it scrapes nothing on the way.
   const cut=play(mech,(d,i)=>{d.lame.R=1;if(i>240&&d.reactions.dragging&&d.pos.x<20)d.place({at:[30,0]})},4,{input:{forward:1}})
   assert(cut.drive.pos.x>20&&cut.told.every(({at,from})=>Math.hypot(at[0]-from[0],at[2]-from[2])<2),mech.id+' scrapes over the whole floor when it is moved')
-  // Nearly beaten and with a target ahead, nothing that hangs from it strikes the floor and throws it up.
+  // Nearly beaten and with a target ahead, nothing that hangs from it strikes the floor and throws it up:
+  // its hips change their speed no harder than in a healthy walk.
+  const jerk=act=>{const hips=play(mech,act,8,{input:{forward:1,aim:[0,8,200]}}).hips.slice(240);return Math.max(...hips.slice(2).map((h,i)=>Math.abs(h.y-2*hips[i+1].y+hips[i].y)/DT))}
+  const whole=jerk(()=>{})
   for(const leg of ['L','R']){
-    const worn=play(mech,d=>{d.lame[leg]=1;d.reactions.worn=1},8,{input:{forward:1,aim:[0,8,200]}}).hips.slice(240)
-    const jerk=Math.max(...worn.slice(2).map((h,i)=>Math.abs(h.y-2*worn[i+1].y+worn[i].y)/DT))
-    assert(jerk<4,named(mech.id,'hops on its dead leg',leg,jerk.toFixed(1),'m/s in a tick'))
+    const limping=jerk(d=>{d.lame[leg]=1;d.reactions.worn=1})
+    assert(limping<1.5*whole+.5,named(mech.id,'hops on its dead leg',leg,limping.toFixed(1),'m/s in a tick, walking',whole.toFixed(1)))
   }
 }
 
