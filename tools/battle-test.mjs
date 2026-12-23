@@ -263,7 +263,8 @@ const tests={
   'guns, thrusters and jumps draw on one heat budget'(){
     const hot=block({weapons:{w:{...shell,damage:1,heat:5,cooldown:.25}},chassis:{jump:{speed:8,windup:.1}}})
     const peak=(input,top=0)=>{const {battle}=fight(hot,target,{ticks:60,input,each:b=>top=Math.max(top,b.fighters[0].heat)});return [top,battle.fighters[0].heat]}
-    assert.deepEqual(peak({boost:true,forward:1}),[7,7],'boosting does not cool');assert.ok(peak({jump:true})[0]>7)
+    assert.deepEqual(peak({boost:true,forward:1}),[7,7],'boosting does not cool')
+    assert.ok(fight(hot,target,{ticks:300,input:(b,i)=>({boost:i%20<12,forward:1})}).battle.fighters[0].heat>5,'nor does tapping it');assert.ok(peak({jump:true})[0]>7)
     const both=fight(hot,target,{ticks:600,input:{primary:true,boost:true,forward:1}}),guns=fight(hot,target,{ticks:600,input:{primary:true}})
     assert.ok(both.of('overheat').length&&!guns.of('overheat').length,'the same fire overheats only a mech on thrusters')
   },
