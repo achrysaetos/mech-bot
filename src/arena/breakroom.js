@@ -45,7 +45,7 @@ const css=`
 #crew .across{margin-top:10px}
 #crew.watching .mine{width:calc(304px + var(--left));align-self:flex-end;padding-top:18px}
 #crew.watching :is(.says,.jobs,.act,.head),#crew:not(.watching) .own{display:none}
-.crew-break #arenaHud>:is(.ar-top,.ar-table,.ar-feed,.ar-tags,.ar-lock,.ar-stage,.ar-detail,.ar-logo,.ar-shade),.crew-break #arenaPad,body:has(>#arenaHud.ar-clean)>#crew{display:none!important}
+.crew-break #arenaHud>:is(.ar-top,.ar-table,.ar-feed,.ar-tags,.ar-lock,.ar-stage,.ar-detail,.ar-logo,.ar-shade),.crew-break #arenaDash>:not(.dk-top),.crew-break:has(>#crew:not(.watching)) .dk-top,.crew-break #arenaPad,body:has(>#arenaHud.ar-clean)>#crew{display:none!important}
 @media(max-width:760px){
   #crew{--edge:16px;--foot:max(14px,env(safe-area-inset-bottom));flex-direction:column-reverse;justify-content:flex-start;align-items:stretch}
   #crew .mine{width:auto;align-self:auto;padding:10px var(--right) var(--foot) var(--left)}

@@ -1,7 +1,7 @@
 // What the player's display says about a mech, worked out from the state of the battle.
 import {Vector3} from 'three'
 import {loft} from '../mech/drive.js'
-import {flight} from './sight.js'
+import {flown} from './sight.js'
 
 const {max,min,hypot,tan}=Math
 export const SLOTS=[['primary','LMB'],['secondary','RMB'],['special','Q']]
@@ -40,12 +40,12 @@ const want=new Vector3(),off=new Vector3()
 export function impact(battle,f,sight,gun){
   const {spec}=gun,{at,dir}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),line=battle.line(f,spec,at,dir.clone())
   want.copy(sight.aim).sub(at)
-  const far=want.length(),flat=hypot(want.x,want.z)
+  const far=want.length(),way=flown(spec,hypot(want.x,want.z),want.y)
   if(spec.drop)loft(want,spec)
   off.copy(line).sub(want.normalize())
   const loose=spec.kind==='missile'?0:f.spread??0
   return {point:sight.goal.clone().addScaledVector(off,far),radius:far*tan(loose+spec.spread*(spec.kind==='missile'?.3:1)),
-    reach:spec.drop?flight(spec,flat,sight.aim.y-at.y)*spec.speed<spec.range:far<spec.range,bears:off.length()<.05}
+    reach:way<spec.range,bears:off.length()<.05}
 }
 // The corners and rims of a volume in the world, for its outline on the screen.
 export function outline(v,put){

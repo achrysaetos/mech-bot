@@ -3,8 +3,8 @@
 import * as T from 'three'
 import {lcg, sketch} from '../materials.js'
 import {LOWER, UPPER, SLOT, HALF} from './stadium.js'
+import {far} from '../../render/layers.js'
 import {world, worldGLSL} from '../../render/world.js'
-import {decal} from '../../render/layers.js'
 
 const TAU=Math.PI*2,PITCH=.56,TALL=2.3,WHO=16,POSES=4,CW=64,CH=256
 // One person per cell: R shade, G how much of it is coat, B how much is skin, A cover. Four poses, one above the other.
@@ -45,7 +45,6 @@ function people(){
   const t=new T.CanvasTexture(c.canvas);t.anisotropy=4;t.colorSpace=T.NoColorSpace;t.premultiplyAlpha=false
   return t
 }
-// They are drawn with the solids, so the haze and the light beams in front of them are those of the steps.
 export function crowd({bays,put}){
   const position=[],seat=[],index=[]
   // From the highest row to the lowest, so that whoever sits in front is drawn last.
@@ -130,7 +129,7 @@ export function crowd({bays,put}){
   for(let i=0;i<bays.length;i+=4){
     const list=bays.slice(i,i+4),mesh=new T.InstancedMesh(g,m,list.length)
     list.forEach((b,k)=>{o.rotation.set(0,b*SLOT,0);o.updateMatrix();mesh.setMatrixAt(k,o.matrix)})
-    mesh.renderOrder=1;mesh.computeBoundingSphere();put(decal(mesh))
+    mesh.computeBoundingSphere();put(far(mesh))
   }
   let tide=0,next=20
   return {
