@@ -1,8 +1,10 @@
 // Film a scene in the real page: a strip of frames, and an mp4.
 //   node tools/scene.mjs entrance kestrel thunderhead          the first mech is yours, the second the rival
 //   node tools/scene.mjs finish kestrel thunderhead --film     frames for a clip, not only for a strip
+//   node tools/scene.mjs break kestrel thunderhead --job=patch --lose=armL --pick=4    the crews after the first round.
+//     --job=patch|rearm|refit, --lose=<zone> shot away before, --pick=<second> of your choice, --across looks at the rival
 // --at=3.2,4 full pictures at these seconds  --from=1 --to=6  --fps=30  --size=960x540  --every=.25 for the strip
-// --short the second time you see it  --seed=7  --log where the mechs are, twice a second
+// --clean without the text and marks  --short the second time you see it  --seed=7  --log where the mechs are, twice a second
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {launch, pageURL} from './browser.mjs'
@@ -11,22 +13,41 @@ const args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.start
 const [scene='entrance',you='kestrel',foe='thunderhead']=args.filter(a=>!a.startsWith('--'))
 const [width,height]=(flags.size??(flags.film||flags.at?'960x540':'480x270')).split('x').map(Number)
 const fps=Number(flags.fps??30),every=Number(flags.every??.25),from=Number(flags.from??0),to=Number(flags.to??30),stills=flags.at?.split(',').map(Number)
-const name=[scene,you,foe].join('-')+(flags.short?'-short':''),out='checks/scenes/',frames=out+name+'/'
+const name=[scene,you,foe,...flags.tag?[flags.tag]:[]].join('-')+(flags.short?'-short':''),out='checks/scenes/',frames=out+name+'/'
 rmSync(frames,{recursive:true,force:true});mkdirSync(frames,{recursive:true})
 
 const browser=await launch()
 try{
   const page=await browser.newPage({viewport:{width,height}})
-  page.on('pageerror',e=>console.error(e.stack))
+  page.on('pageerror',e=>{console.error(e.stack.slice(0,1500));process.exitCode=1;browser.close()})
   page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
   await page.goto(pageURL('?verify#arena'))
   await page.waitForFunction(()=>window.arena?.match,null,{timeout:180000})
   await page.waitForSelector('body.ready',{state:'attached',timeout:180000})
-  await page.evaluate(async({scene,you,foe,seed,short})=>{
+  await page.evaluate(async({scene,you,foe,seed,short,lose,across})=>{
     arena.suspend(true)
-    await arena.start({seed,entrance:true,short,entries:[{id:you,pilot:scene==='finish'?{skill:.5}:'player'},{id:foe,line:'The rival',pilot:{skill:.5}}]})
+    await arena.start({seed,entrance:scene!=='break',short,entries:[{id:you,pilot:scene==='finish'?{skill:.5}:'player'},{id:foe,line:'The rival',pilot:{skill:.5}}]})
     arena.suspend(true)
     if(scene==='entrance')return
+    if(scene==='break'){
+      const {match}=arena,{battle}=match,[f,g]=battle.fighters,hurt=(x,z,n)=>battle.damage(x,x,z,n,'count',x.centre,x.centre.clone().normalize())
+      while(match.phase!=='fight')arena.advance(1/60)
+      for(let i=0;i<30;i++)arena.advance(1/60)
+      // Inside a tick, so that everyone hears of it.
+      const step=battle.step
+      battle.step=function(...a){
+        delete battle.step;const events=step.apply(this,a),core=Object.values(f.zones).find(z=>z.vital)
+        for(const z of (lose??'').split(',').filter(Boolean))hurt(f,z,9999)
+        hurt(f,core.name,core.max*.3)
+        for(const x of [f,g])for(const s of x.support)s.left=Math.floor(s.full/3)
+        return events
+      }
+      for(let i=0;i<120;i++)arena.advance(1/60)
+      match.clock=.05
+      while(match.phase!=='break')arena.advance(1/60)
+      if(across)arena.eye.follow(1)
+      return
+    }
     // Straight to the last hit of a fight that has gone on for a while.
     arena.skip()
     const {match}=arena
@@ -35,12 +56,15 @@ try{
     match.tally[1].last={by:0,time:match.battle.time}
     match.count=()=>{delete match.count;match.finish(match.battle.fighters[1],'count',Infinity)}
     arena.advance(1/120)
-  },{scene,you,foe,seed:Number(flags.seed??7),short:!!flags.short})
+  },{scene,you,foe,seed:Number(flags.seed??7),short:!!flags.short,lose:flags.lose,across:!!flags.across})
+  if(flags.clean)await page.addStyleTag({content:'.ui,#arenaHud,#crew{visibility:hidden!important}'})
+  const pick=Number(flags.pick??4)
   const log=[],pictures=[]
   let clock=0,k=0,stage=null
   for(let t=0;t<=to;t+=1/fps){
+    if(scene==='break'&&t>=pick)await page.evaluate(kind=>{const m=arena.match,c=m.crew?.corners[0];if(c?.phase==='picks')m.choose(0,(c.jobs.find(j=>j.kind===kind)??c.jobs[0]).id)},flags.job??'patch')
     const now=await page.evaluate(dt=>{
-      arena.advance(dt);const s=arena.scene
+      arena.advance(dt);const {crews}=arena.scenes,s=arena.scene??(crews.on?{name:'break',stage:crews.plan}:null)
       return s&&{name:s.name,stage:s.stage,mechs:arena.match.battle.fighters.map(f=>{const {drive:d}=f,act=d.body?.act;return [...d.pos.toArray(),d.altitude].map(v=>+v.toFixed(1)).join(' ')+(act?' '+act.kind:'')})}
     },1/fps)
     if(!now||now.name==='victory'&&(clock+=1/fps)>4)break

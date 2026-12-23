@@ -13,13 +13,14 @@ import {Actor} from './actor.js'
 import {lens} from './lens.js'
 import {card} from './card.js'
 import {entrance} from './entrance.js'
+import {service} from './service.js'
 import {finish, victory} from './finish.js'
 
 const LONGEST=6                       // seconds after which a wait gives up, so that no scene can hang
 const SCRIPTS={entrance,finish,victory}
 
-export function stage({eye,place,fx,ground}){
-  const camera=lens({ground}),text=card({skip})
+export function stage({root,eye,place,fx,ground}){
+  const camera=lens({ground}),text=card({skip}),crews=service({root,fx,eye,ground})
   const calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,cast=[],now=null
 
@@ -97,8 +98,10 @@ export function stage({eye,place,fx,ground}){
       if(s.name==='victory')match.clock+=TIMESTEP
       return events
     },
-    reset(next,crew){stop();match=next;cast=crew},
-    update(world,m,dt){if(now){now.age+=dt;for(const a of now.actors)a.update();camera.update(world,dt)}},
+    crews,
+    reset(next,crew){stop();match=next;cast=crew;crews.reset(next,crew)},
+    event(e){crews.event(e)},
+    update(world,m,dt){crews.update(world,m,dt);if(now){now.age+=dt;for(const a of now.actors)a.update();camera.update(world,dt)}},
     calm:()=>calm.matches
   }
 }

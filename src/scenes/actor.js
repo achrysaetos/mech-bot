@@ -87,7 +87,7 @@ export class Actor{
   get grounded(){return this.drive.altitude<=.05}
   kneel(){if(!this.floored)this.drive.topple({x:-sin(this.drive.yaw),z:-cos(this.drive.yaw),power:1,style:'kneel'})}
   // The lights go out.
-  fade(){this.body.dim?.(1)}
+  fade(){this.body.dim?.(.12)}
   fall(by){
     const {fighter,drive,body}=this,x=this.at.x-by.at.x,z=this.at.z-by.at.z,d=hypot(x,z)||1,e={who:this.id,by:by.id,at:this.heart().toArray(),dir:[x/d,0,z/d],power:1.6,time:0}
     fighter.alive=false;drive.spared=false
