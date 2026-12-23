@@ -3,7 +3,7 @@ import {DepthTexture, HalfFloatType, LinearFilter, Matrix3, Matrix4, NearestFilt
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {AIR, DECAL, FAR, MIST, SOLID, VEIL, WARP} from './layers.js'
 import {Haze} from './haze.js'
-import {Lens} from './lens.js'
+import {Lens, NEUTRAL} from './lens.js'
 import {Lights} from './lights.js'
 import {rig} from './lit.js'
 import {Mist} from './mist.js'
@@ -99,8 +99,8 @@ export class Frame{
       if(live){
         this.haze.run(r,ceil(w*q.shaftScale),ceil(h*q.shaftScale),hdr,this.eyeTurn,q.shafts)
         const lay=layer=>{layers.set(layer);r.autoClear=false;r.setRenderTarget(hdr);r.render(scene,camera);r.autoClear=autoClear}
-        if(this.survey.veils)lay(VEIL)
         if(this.survey.mists)this.mist.run(r,scene,camera,hdr)
+        if(this.survey.veils)lay(VEIL)
         if(q.taa)resolve.remember(r,hdr)
         lay(AIR)
       }
@@ -115,7 +115,8 @@ export class Frame{
       if(bloom>0)lens.bloom(r,result,W,H,live?q.bloomLevels:5)
       const u=lens.film.uniforms
       if(live&&lens.levels.length)u.meter.value=lens.expose(r,lens.levels[lens.levels.length-1],gone).texture
-      u.now.value=result.texture;u.outSize.value=[W,H];u.bloom.value=bloom*(live?.17:.12);u.adapt.value=live?place.adapt??.35:0;u.exposure.value=(place.exposure??1)*1.0
+      u.now.value=result.texture;u.outSize.value=[W,H];u.bloom.value=bloom*(live?.17:.12);u.adapt.value=live?place.adapt??.35:0;u.exposure.value=place.exposure??1
+      const grade=live&&place.grade||NEUTRAL;for(const k in NEUTRAL)u[k].value=grade[k]??NEUTRAL[k]
       u.grain.value=live?.018:0;u.sharpen.value=live&&q.taa?.55:0;u.vignette.value=live?.42:0;u.plain.value=plain?1:0;u.cutout.value=cutout?1:0
       u.backdrop.value=live?0:1;u.theme.value=theme;u.aspect.value=W/H
       lens.film.run(r,null)

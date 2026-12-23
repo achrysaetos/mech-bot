@@ -76,6 +76,8 @@ void main(){
   float now=sum/all,old=texelFetch(was,ivec2(0),0).r;
   o=vec4(mix(old,now,quick),0.,0.,1.);
 }`
+// The grade of a place: how far its shadows lean to one colour and its lights to another.
+export const NEUTRAL={contrast:1.16,saturation:1.12,warm:[1.015,1,.975],cool:[.96,1,1.05]}
 const FILM=`
 uniform sampler2D now,glare,meter;uniform vec2 outSize;uniform float bloom,spread,exposure,adapt,grain,sharpen,contrast,saturation,vignette,plain,cutout,backdrop,theme,aspect;
 uniform vec3 warm,cool;
@@ -142,7 +144,7 @@ export class Lens{
     this.up=new Pass('bloom up',{from:{value:null},texel:{value:[0,0]},weight:{value:1}},UP,{transparent:true,blending:AdditiveBlending})
     this.meter=new Pass('meter',{from:{value:null},was:{value:null},quick:{value:1}},METER)
     this.film=new Pass('final',{turnBy:world.turnBy,now:{value:null},glare:{value:null},meter:{value:null},outSize:{value:[1,1]},bloom:{value:0},spread:{value:1},exposure:{value:1},adapt:{value:0},grain:{value:0},sharpen:{value:0},
-      contrast:{value:1.16},saturation:{value:1.12},vignette:{value:0},plain:{value:0},cutout:{value:0},backdrop:{value:0},theme:{value:0},aspect:{value:1},warm:{value:[1.015,1,.975]},cool:{value:[.96,1,1.05]}},'uniform float turnBy;'+FILM)
+      contrast:{value:1},saturation:{value:1},vignette:{value:0},plain:{value:0},cutout:{value:0},backdrop:{value:0},theme:{value:0},aspect:{value:1},warm:{value:[1,1,1]},cool:{value:[1,1,1]}},'uniform float turnBy;'+FILM)
     this.levels=[];this.eyes=[target(1,1,HalfFloatType,NearestFilter),target(1,1,HalfFloatType,NearestFilter)];this.fresh=true
   }
   // Blur along the way that things have moved, for the share of the picture time in which the shutter is open.

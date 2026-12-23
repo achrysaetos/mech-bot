@@ -18,6 +18,7 @@ export const world={
   pixel:v(new Vector2(1,1)),clock:v(0),shutter:v(1/80),
   solids:v(blank.away),surfaces:v(blank.black),lens:v(new Vector2(1,1)),    // linear depth, motion with normal, tan of half the view
   eyeAt:v(new Vector3()),turnBy:v(0),
+  kick:v(new Color(0,0,0)),                                                 // a light behind whatever you look at, for its edges
   hazeColor:v(new Color(0,0,0)),hazeSun:v(new Color(0,0,0)),hazeShape:v(new Vector3(0,40,0)),
   nearShade:v(blank.bright),farShade:v(blank.bright),nearBox:v(new Matrix4()),farBox:v(new Matrix4()),
   nearFacts:v(new Vector4(1,1,1,0)),farFacts:v(new Vector4(1,1,1,0)),      // one texel in uv, width and depth in metres, in use
@@ -29,7 +30,7 @@ export const world={
 export const worldGLSL=`
 #ifndef WORLD
 #define WORLD
-uniform vec3 keyDir,keyColor,skyColor,groundColor,eyeAt,hazeColor,hazeSun,hazeShape;
+uniform vec3 keyDir,keyColor,kick,skyColor,groundColor,eyeAt,hazeColor,hazeSun,hazeShape;
 uniform vec4 keyAt,nearFacts,farFacts;
 uniform vec2 pixel,lens;
 uniform float keySize,clock,shutter,turnBy,wetness,raining,seeing;
