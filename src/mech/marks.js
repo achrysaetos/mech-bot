@@ -16,7 +16,7 @@ const TINT=Object.keys(TINTS)
 const RATE=.6
 // Paint in which numbers, stripes and signs are modelled on the armour.
 const SIGNS=['ivory','white','amber','signal']
-const PAINTED=['light','armor','mid','white','ivory','amber','enamel','paint']
+const PAINTED=['light','armor','mid','white','ivory','amber','enamel','paint','plate/coat']
 const {abs,min,max,hypot,round,floor,sqrt}=Math
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const unit=a=>{const l=hypot(...a)||1;return a.map(n=>n/l)},sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]

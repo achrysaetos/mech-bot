@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url'
 import {launch, pageURL} from './browser.mjs'
 
 // node tools/damage.mjs script.mjs [name]   Hurt a mech in the arena and take pictures of it.
-// The script exports `ids`, two mechs, and `default(page,snap)`. In the page, window.arena is the
+// The script exports `ids`, two mechs, with `loadouts` for what they carry if that matters, and `default(page,snap)`. In the page, window.arena is the
 // arena, `lab.eye(yaw,pitch,distance,height,fov,who)` places the camera, and lab.run(seconds) lets time pass.
 // SHARP=1 or 2 draws everything, at so many pixels per CSS pixel, for finished pictures. Set DPR to the same.
 const [file]=process.argv.slice(2),script=await import(pathToFileURL(file)),browser=await launch()
@@ -12,9 +12,9 @@ try{
   page.on('pageerror',e=>console.error(e.stack||e));page.on('console',m=>{if(['error','warning','log'].includes(m.type())&&!/GPU stall|GL Driver/.test(m.text()))console.log(m.text().slice(0,2500))})
   await page.goto(pageURL('?verify&nowarmup'+(process.env.SHARP?'&full':'')+'#gallery'));await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
   await page.click('[data-arena]:visible');await page.waitForFunction(()=>window.arena?.match,null,{timeout:120000});await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
-  await page.evaluate(async({ids,seed,sharp})=>{
+  await page.evaluate(async({ids,loadouts,seed,sharp})=>{
     await scansReady()
-    arena.suspend(true);await arena.start({entries:ids.map(id=>({id})),seed});arena.suspend(true)
+    arena.suspend(true);await arena.start({entries:ids.map((id,i)=>({id,loadout:loadouts[i]})),seed});arena.suspend(true)
     document.head.insertAdjacentHTML('beforeend','<style>body *:not(canvas):not(:has(canvas)){display:none!important}</style>')
     const V=arena.eye.camera.position.constructor
     window.lab={
@@ -48,7 +48,7 @@ try{
       },
       run(seconds){for(let i=0;i<Math.round(seconds*60);i++)arena.advance(1/60)}
     }
-  },{ids:script.ids||['kestrel','thunderhead'],seed:script.seed??5,sharp:+process.env.SHARP||0})
+  },{ids:script.ids||['kestrel','thunderhead'],loadouts:script.loadouts||[],seed:script.seed??5,sharp:+process.env.SHARP||0})
   mkdirSync('checks',{recursive:true})
   const snap=async name=>{await page.screenshot({path:'checks/dmg-'+name+'.png',timeout:90000});console.log(name)}
   await script.default(page,snap)
