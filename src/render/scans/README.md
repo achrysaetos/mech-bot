@@ -52,7 +52,7 @@ Two layers hold four masks instead:
 ## Marks
 `MARKS` holds the 123 marks that are painted on the mechs: warnings, stencils, data plates, numbers, emblems and what crews write. Every channel is a sheet of its own. A value is the distance to the edge of the paint, .5 on the edge and more inside, over 11 pixels, so letters stay sharp up close. [marks-sheet.js](../marks-sheet.js) says where each mark is: channel, then x, y, width and height in pixels from the top left of 1024.
 
-- **On a mech:** [mech/marks.js](../../mech/marks.js) presses them into the armour by itself and writes the vertex attribute `mark`. The shader calls `marked(vMark,albedo,roughness)` on the plain paint, before wear.
+- **On a mech:** [mech/marks.js](../../mech/marks.js) presses them into the armour by itself and writes the vertex attribute `mark`. The worn paint in [mech/worn.js](../../mech/worn.js) draws them, under its chips and dust.
 - **On anything else:** read `scan(MARKS,uv)`, take the channel and draw paint where it is over .5.
 
 ## Change or add one
