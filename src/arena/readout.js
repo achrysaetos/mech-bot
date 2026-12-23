@@ -15,6 +15,10 @@ export function zoneName(key){
   return name[0].toUpperCase()+name.slice(1)
 }
 
+// Two of the same gun share a line: 'Howitzer right' and 'Howitzer left' are 'Howitzer ×2'.
+const plain=w=>(w.spec.name||w.id).replace(/ (left|right)$/,'')
+const title=(kit,main)=>{const n=kit.filter(w=>plain(w)===plain(main)).length;return plain(main)+(n>1?' ×'+n:'')}
+
 // One line for each trigger: the guns on it, how far the next shot is, and what it will cost.
 //   state  ready, load, wind (aiming or firing), hot (locked by heat), empty, lost
 export function triggers(f){
@@ -26,8 +30,8 @@ export function triggers(f){
     const busy=armed.find(w=>w.phase!=='ready'),cost=armed.reduce((sum,w)=>sum+(w.clock||w.phase!=='ready'?0:w.spec.heat),0)
     const state=!live.length?'lost':!armed.length?'empty':busy?'wind':f.overheated||f.venting?'hot':next.clock?'load':'ready'
     const full=busy?.phase==='windup'?busy.spec.windup:next?.spec.cooldown,wait=busy?busy.phase==='windup'?busy.clock:0:next?.clock??0
-    return [{slot,key,kit,main,name:spec.name||main.id,state,cost,shots:main.shots??null,full:full||1,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),
-      throws:!!f.kick&&(spec.impulse??0)>f.kick.now}]
+    return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),
+      throws:!!f.kick&&armed.reduce((sum,w)=>sum+(w.spec.impulse??0),0)>f.kick.now}]
   })
 }
 // Where the gun in use would hit now, relative to the crosshair, and the radius of its circle in

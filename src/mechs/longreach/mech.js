@@ -66,6 +66,7 @@ export default biped({
   coupling:{joint:'elbow.R',at:[-3.02-FACE-.16,7.7+.049*SEAT,-.75+SEAT],turn:[-.049,0,0],feed:[.188,.1,.12-SEAT],grip:[FACE+.16-FIST[0],0,2.05-FIST[1]-SEAT]},
   gun:{...rail,slot:'primary',aim:{yaw:[-.15,.65]}},
   mounts:{wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
+  manner,
   signals:kneeling,
   heats:{'rail:barrel':'rails',...Object.fromEntries(FOLDS.map((_,i)=>['vane'+i,'radiators']))},
   // The knee that it kneels on, and the shin behind it, carry the ground they were pressed into.
