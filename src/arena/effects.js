@@ -97,14 +97,14 @@ function models(root,most){
   ]
 }
 
-export function effects({software,pipeline,wind}){
-  const wisp={size:1,life:1.5,color:[.12,.11,.1],opacity:.5,drag:1.8,rise:.6,swell:.5,turn:0}
+export function effects({software,pipeline,weather}){
+  const wisp={size:1,life:.8,color:[.12,.11,.1],opacity:.4,drag:1.8,rise:.6,swell:.5,turn:0}
   const root=new T.Group();root.name='effects'
   const full=software?.7:1
   const gas=new Gas(1200),streaks=new Streaks(1600),flares=new Flares(200),marks=new Marks(160,120),shimmer=new Shimmer(96)
   const solid=models(root,640),chips=new Rows(640,17)
   root.add(mist(gas.mesh),shimmer.mesh,...[marks.sheet,streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
-  let match=null,crew=[],blast=null
+  let match=null,crew=[],blast=null,blasts=[]
   const p=new T.Vector3(),q=new T.Vector3(),n=new T.Vector3(),u=new T.Vector3(),turn=new T.Quaternion(),size=new T.Vector3(),place=new T.Matrix4()
 
   // --- small building blocks. x,y,z is where, a,b,c is the way it goes ---
@@ -144,8 +144,11 @@ export function effects({software,pipeline,wind}){
   function smoke(x,y,z,a,b,c,color,scale,life,opacity,more){
     gas.add(PUFF,x,y,z,a,b,c,{size:scale*between(.85,1.2),life:life*between(.8,1.25),color,opacity,drag:1.8,rise:.3,swell:.5,turn:random()*TAU,spin:between(-.12,.12),...more})
   }
-  // Dust that runs outwards over the floor.
-  function skirt(x,z,count,from,speed,scale,{color=FLOOR,opacity=.6,life=2.4,delay=0}={}){
+  // Dust that runs outwards over the floor. A wet floor gives up hardly any.
+  const dry=()=>clamp(1.3-1.2*weather.wet,.08,1)
+  function skirt(x,z,count,from,speed,scale,{color=FLOOR,opacity=.4,life=1.2,delay=0}={}){
+    if(color===FLOOR)opacity*=dry()
+    if(opacity<.05)return
     const start=random()*TAU,k=max(1,some(count*full))
     for(let i=0;i<k;i++){
       const a=start+(i+random()*.8)*TAU/k,s=speed*between(.6,1.2),big=scale*between(.7,1.25)
@@ -154,30 +157,34 @@ export function effects({software,pipeline,wind}){
     }
   }
   function explode(x,y,z,r,{smoky=1,ground=DIRT}={}){
-    const low=y<r*.6,big=clamp(r/6,.25,2.2),slow=.75+.5*big,mid=low?max(y,r*.55):y
+    const low=y<r*.6,big=clamp(r/6,.25,2.2),slow=.5+.4*big,mid=low?max(y,r*.55):y
+    // A salvo makes one cloud, not one for each rocket.
+    const time=match?.battle.time??0,first=!blasts.some(b=>hypot(b.x-x,b.z-z)<b.r+r)
+    blasts=blasts.filter(b=>time-b.time<1.2&&time>=b.time);blasts.push({x,z,r,time})
     if(low){
-      gas.add(PLUME,x,0,z,0,0,0,{size:r*between(1.05,1.25)+.18*r*big,life:2.5*slow,color:ground,opacity:.8,burn:0,turn:0})
-      skirt(x,z,5+r,r*.35,r*2.9,r*.4,{color:ground,opacity:.6,life:3.4*slow})
+      if(first){
+        gas.add(PLUME,x,0,z,0,0,0,{size:r*between(1,1.2),life:1.9*slow,color:ground,opacity:.6,burn:0,turn:0})
+        skirt(x,z,3+r*.6,r*.35,r*2.9,r*.3,{color:ground,opacity:.35,life:1.7*slow})
+      }
       marks.add(SCORCH,x,z,r*between(.75,.95),between(18,26),.86,FIRE,1)
       shards(STONE,x,.3,z,0,1.1,0,5+r*3.2,5+r*1.5,.16+r*.05,r>4?.6:0)
     }
-    gas.add(BLAST,x,mid,z,0,r*.35,0,{size:r*1.12,life:2.5*slow,color:SOOT,burn:1.6,glare:11,drag:1.4,rise:.5,wind:.3})
-    for(let i=some((1.4+big*1.8)*full);i>0;i--){
+    gas.add(BLAST,x,mid,z,0,r*.35,0,{size:r*1.12,life:(first?1.9:1.1)*slow,color:SOOT,burn:1.6,glare:11,drag:1.4,rise:.5,wind:.3})
+    for(let i=some((1+big*1.4)*(first?1:.4)*full);i>0;i--){
       n.randomDirection();if(low)n.y=abs(n.y)*.8
       const s=r*between(.9,2.2)
       gas.add(BLAST,x+n.x*r*.35,max(r*.2,mid+n.y*r*.35),z+n.z*r*.35,n.x*s,n.y*s,n.z*s,
-        {size:r*between(.38,.7),life:between(1.3,2.1)*slow,color:SOOT,burn:1.4,glare:5,drag:3.2,rise:.9,delay:random()*.09,turn:random()*TAU})
+        {size:r*between(.38,.7),life:between(1,1.5)*(first?1:.7)*slow,color:SOOT,burn:1.4,glare:5,drag:3.2,rise:.9,delay:random()*.09,turn:random()*TAU})
     }
-    // What is left stands and drifts for a while.
-    for(let i=some((1.4+1.4*big)*smoky*full);i>0;i--)
-      smoke(x+between(-r,r)*.35,mid+r*between(.2,.9),z+between(-r,r)*.35,between(-1,1),between(.8,2),between(-1,1),[.075,.068,.062],r*.68,4.6*slow,.75,{delay:.4*slow,rise:.5,drag:.8,swell:1.1})
+    // Only a big one leaves smoke, which climbs out of the line of sight.
+    if(first&&r>3)for(let i=some(1.3*big*smoky*full);i>0;i--)
+      smoke(x+between(-r,r)*.3,mid+r*between(.5,1),z+between(-r,r)*.3,between(-1,1),between(3,5),between(-1,1),[.075,.068,.062],r*.55,2*slow,.42,{delay:.4*slow,rise:2.4,drag:.8,swell:.8})
     spray(x,mid,z,0,low?.5:.1,0,16+r*6,15+r*3.8,.03+r*.003,{wide:1,life:1.35})
     // Burning scraps that rain down after it, and torn steel in front of the fire.
     for(let i=some((2+r*1.6)*full);i>0;i--){n.randomDirection();streaks.spark(x+n.x*r*.4,mid+n.y*r*.3,z+n.z*r*.4,n.x*r*1.7,(abs(n.y)*1.6+.4)*r*1.3,n.z*r*1.7,between(1.4,2.8),between(.05,.1),.78,6.5,.7)}
     shards(STEEL,x,mid,z,0,.35,0,(low?3:6)+r*(low?2:4.5),6+r*1.7,.3+r*.085,r>4?.5:0)
     if(low)grit(x,z,8+r*5,4+r,r*.8)
-    if(r>2)shimmer.shock(x,mid,z,r*5,.2+.03*r,min(1,.35+r*.09))
-    shimmer.heat(x,mid+r*.7,z,r*1.7,1.8*slow,1,r*.5)
+    if(r>4)shimmer.shock(x,mid,z,r*3,.22,min(1,.35+r*.09))
     light(x,mid,z,FIRE,55*r*r,.13+.1*big);light(x,mid+r*.2,z,FIRE,14*r*r,.8*slow)
   }
   // The blow that an impact already drew.
@@ -204,25 +211,23 @@ export function effects({software,pipeline,wind}){
       // The siege tube blows nearly all of its fire out behind, see armoury.js.
       const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
-      const again=e.time-(c.fired[e.weapon]??-1)<.045
+      const since=e.time-(c.fired[e.weapon]??-9),again=since<.045
       c.fired[e.weapon]=e.time
       if(spec.kind==='beam'){
         flares.add(x,y,z,.25+s*.35,.14+.06*s,ARC,18);light(x+a,y+b,z+d,ARC,130*s*s,.14+.06*s)
-        smoke(x+a*.4,y+b*.4,z+d*.4,a*2,b*2+.6,d*2,STEAM,.3+.4*s,.9,.35)
         return
       }
       if(spec.kind==='missile'){
         // The motor lights in the tube and blows out behind the rack.
         const w=2.4+s
-        gas.add(JET,x-a*w,y-b*w,z-d*w,-a*3,-b*3,-d*3,{size:2.6+1.6*s,life:.55,color:POWDER,burn:1.2,glare:4,way:[-a,-b,-d],opacity:.8,drag:2})
-        smoke(x-a*w*1.7,y-b*w*1.7,z-d*w*1.7,-a*13,-b*13,-d*13,POWDER,1+.7*s,1.5,.6,{drag:3.4})
-        smoke(x,y,z,a*5,b*5,d*5,POWDER,.7+.5*s,1.1,.45,{drag:3})
-        shimmer.heat(x-a*w*1.4,y-b*w*1.4,z-d*w*1.4,1.6+s,.8,1,1.2)
+        gas.add(JET,x-a*w,y-b*w,z-d*w,-a*3,-b*3,-d*3,{size:2.6+1.6*s,life:.4,color:POWDER,burn:1.2,glare:4,way:[-a,-b,-d],opacity:.7,drag:2})
+        // One puff for a salvo.
+        if(since>.6)smoke(x-a*w*1.7,y-b*w*1.7,z-d*w*1.7,-a*13,-b*13,-d*13,POWDER,1+.5*s,.9,.4,{drag:3.4})
         light(x-a*w,y-b*w,z-d*w,FIRE,60+120*s,.12)
         return
       }
-      // A burning cone at the muzzle, then a puff of powder smoke that hangs in front of the gun.
-      const reach=1.7+3.5*s,vel=c.f.drive.vel,life=.1+.6*s
+      // A burning cone at the muzzle. Only a big gun leaves powder smoke in front of it.
+      const reach=1.7+3.5*s,vel=c.f.drive.vel,life=.1+.42*s
       gas.add(JET,x,y,z,vel.x+a*2*s,vel.y+b*2*s,vel.z+d*2*s,{size:reach*between(.85,1.15),life,color:POWDER,burn:again?.7:1.7,glare:again?1:9,way:[a,b,d],opacity:clamp(.35+.35*s,0,.95),drag:3,rise:.6})
       if(again)return
       // A muzzle brake vents a big gun to both sides.
@@ -230,13 +235,11 @@ export function effects({software,pipeline,wind}){
         const g=hypot(a,d)||1,i=d/g*k-a*.45,j=-a/g*k-d*.45,h=hypot(i,j)
         gas.add(JET,x-a*.5,y-b*.5,z-d*.5,vel.x,vel.y,vel.z,{size:reach*between(.42,.55),life:life*.8,color:POWDER,burn:1.5,glare:7,way:[i/h,.08,j/h],opacity:.7,drag:3})
       }
-      if(s>.45||random()<.35)smoke(x+a*reach*.45,y+b*reach*.45,z+d*reach*.45,a*7*s,b*7*s+.4,d*7*s,POWDER,.5+1.05*s,1.3+1.2*s,.3+.16*s,{drag:2.6,rise:.45})
+      if(s>.8)smoke(x+a*reach*.45,y+b*reach*.45,z+d*reach*.45,a*7*s,b*7*s+.4,d*7*s,POWDER,.5+.8*s,.55+.55*s,.2+.12*s,{drag:2.6,rise:1.2})
       spray(x+a*.4,y+b*.4,z+d*.4,a*1.7,b*1.7,d*1.7,2+7*s,22+16*s,.018+.01*s,{wide:.42,life:.55})
-      shimmer.heat(x+a*reach*.2,y+b*reach*.2+.3,z+d*reach*.2,.8+1.1*s,.5+.6*s,.8,.9)
-      if(s>.6)shimmer.shock(x+a*reach*.3,y+b*reach*.3,z+d*reach*.3,3+5*s,.12+.05*s,.4*s)
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
-      if(s>.95&&y<9)skirt(x+a*2,z+d*2,3+3*s,1.4*s,5*s,.9+.6*s,{opacity:.34,life:1.8,delay:.05})
+      if(s>.95&&y<9)skirt(x+a*2,z+d*2,2+2*s,1.4*s,5*s,.6+.4*s,{opacity:.34,life:1,delay:.05})
       if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing)eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
@@ -262,12 +265,12 @@ export function effects({software,pipeline,wind}){
       const wall=y>.25,steel=made==='steel'||e.material==='glass',k=.45+1.5*s
       if(wall){
         // Pulverised concrete leaves the hole as a jet, then hangs in front of it.
-        gas.add(JET,x-u.x*.2,y-u.y*.2,z-u.z*.2,0,0,0,{size:k*between(1.2,1.7),life:.7+.5*s,color:steel?PAINT:CONCRETE,opacity:steel?.4:.9,burn:0,way:[u.x,u.y+.12,u.z],drag:3})
+        gas.add(JET,x-u.x*.2,y-u.y*.2,z-u.z*.2,0,0,0,{size:k*between(1.2,1.7),life:.5+.35*s,color:steel?PAINT:CONCRETE,opacity:steel?.3:.8,burn:0,way:[u.x,u.y+.12,u.z],drag:3})
         gas.add(BLAST,x+u.x*.3,y+u.y*.3,z+u.z*.3,u.x*2,u.y*2,u.z*2,{size:.3+.6*s,life:.35+.2*s,color:PAINT,burn:1.3,glare:9,opacity:.6,drag:4,turn:random()*TAU})
-        smoke(x+u.x*k*.6,y+u.y*k*.6,z+u.z*k*.6,u.x*2.4,u.y*2.4+.2,u.z*2.4,steel?PAINT:CONCRETE,k*.8,1.8+s,steel?.25:.55,{rise:-.25,delay:.05})
+        if(!steel&&s>.6)smoke(x+u.x*k*.6,y+u.y*k*.6,z+u.z*k*.6,u.x*2.4,u.y*2.4+.2,u.z*2.4,CONCRETE,k*.6,.7+.5*s,.35,{rise:-.6,delay:.05})
       }else{
-        gas.add(PLUME,x,0,z,0,0,0,{size:k*between(1.5,2.3),life:.9+.7*s,color:FLOOR,opacity:.9,burn:0,turn:0})
-        skirt(x,z,1+3*s,.2,2.5*s,.35+.55*s,{opacity:.5,life:1.4+.6*s})
+        gas.add(PLUME,x,0,z,0,0,0,{size:k*between(1.5,2.1),life:.6+.4*s,color:FLOOR,opacity:.8,burn:0,turn:0})
+        if(s>.8)skirt(x,z,2*s,.2,2.5*s,.35+.35*s,{life:.8+.3*s})
         marks.add(SCORCH,x,z,.45+.75*s,between(14,20),.62,FIRE,.7)
       }
       spray(x+u.x*.1,y+.05,z+u.z*.1,u.x*1.1,u.y*1.1+.2,u.z*1.1,(steel?8:3)+(steel?22:9)*s,11+10*s,.02+.01*s,{wide:.9})
@@ -290,41 +293,41 @@ export function effects({software,pipeline,wind}){
       spray(i,j,k,u.x*1.1,u.y*1.1,u.z*1.1,(7+26*s)*body*bare,(15+13*s)*sqrt(body),(.022+.012*s)*sqrt(body),{wide:.78,life:.9+.35*s})
       spray(i,j,k,u.x,u.y,u.z,(3+7*s)*bare,6+4*s,.024+.012*s,{wide:.9,heat:.8,life:1.4})
       shards(STEEL,i,j,k,u.x*.9,u.y+.3,u.z*.9,s*s*3*body,6+4*s,.12+.13*s)
+      // Sparks and a short flash say that it hit. Smoke here would hide the mech that you aim at.
       if(s>.4||random()<.3){
-        gas.add(BLAST,i+u.x*.2,j+u.y*.2,k+u.z*.2,u.x*3,u.y*3,u.z*3,{size:(.35+.8*s)*sqrt(body),life:.45+.4*s,color:PAINT,burn:1.4,glare:10,opacity:.75,drag:3.5,turn:random()*TAU,start:.02})
-        smoke(i+u.x*.5,j+u.y*.5,k+u.z*.5,u.x*3.4,u.y*3.4+.4,u.z*3.4,PAINT,.5+.75*s,1+.9*s,.22+.24*s,{drag:2.6,rise:.7,delay:.04})
+        gas.add(BLAST,i+u.x*.2,j+u.y*.2,k+u.z*.2,u.x*3,u.y*3,u.z*3,{size:(.35+.7*s)*sqrt(body),life:.3+.22*s,color:PAINT,burn:1.4,glare:10,opacity:.75,drag:3.5,turn:random()*TAU,start:.02})
       }
       light(i+u.x,j+u.y,k+u.z,METAL,24+190*s*s*body,.06+.05*s)
     },
     zone(e){
       const [x,y,z]=e.at
-      explode(x,y,z,2.1,{smoky:1.6});spray(x,y,z,0,.4,0,40,22,.045,{wide:1,life:1.5})
+      explode(x,y,z,2.1);spray(x,y,z,0,.4,0,40,22,.045,{wide:1,life:1.5})
     },
     overheat(e,c){for(let i=0;i<c.vents.length;i++)steam(c,i,3,1.4)},
     vent(e,c){if(e.open)for(let i=0;i<c.vents.length;i++)steam(c,i,4,1.8)},
     step(e,c){
       const w=c.weight,[x,,z]=e.at
-      skirt(x,z,3+3.4*w,.8*w,1.6+1.8*w,.55+.55*w,{opacity:.3+.16*w,life:1.6+.7*w})
+      skirt(x,z,2+w,.8*w,1.6+1.8*w,.7+.55*w,{opacity:.17+.08*w,life:.8+.35*w})
       grit(x,z,14*w*w,2.4+1.8*w,.9*w)
     },
     bite(e,c){
       const [x,y,z]=e.at,w=c.weight
-      gas.add(PLUME,x,0,z,0,0,0,{size:1.5+.8*w,life:1.5,color:FLOOR,opacity:.8,burn:0,turn:0})
+      gas.add(PLUME,x,0,z,0,0,0,{size:1.3+.6*w,life:.9,color:FLOOR,opacity:.6*dry(),burn:0,turn:0})
       spray(x,max(.1,y),z,0,.6,0,12*w,8,.026);shards(STONE,x,.1,z,0,1,0,4*w,5,.18);grit(x,z,14*w,5,.6)
     },
     brace(e,c){
       if(e.phase!=='set'||!e.at)return
       const w=c.weight,[x,,z]=e.at
-      skirt(x,z,6+4*w,.8*w,4+3*w,1+.6*w,{opacity:.6,life:2.6});shards(STONE,x,.1,z,0,.8,0,4*w,5,.18)
+      skirt(x,z,3+2*w,.8*w,4+3*w,.7+.35*w,{life:1.2});shards(STONE,x,.1,z,0,.8,0,4*w,5,.18)
     },
     jump(e,c){
       const {radius}=c.f.mech.chassis,w=c.weight
-      skirt(e.at[0],e.at[2],8+5*w,radius*.5,8+4*w,1.1+.7*w,{opacity:.6})
+      skirt(e.at[0],e.at[2],4+3*w,radius*.5,8+4*w,.8+.4*w,{opacity:.45,life:1.1})
     },
     land(e,c){
       const {radius}=c.f.mech.chassis,w=c.weight,[x,,z]=e.at
-      skirt(x,z,11+7*w,radius*.6,10+6*w,1.3+.95*w,{opacity:.75,life:3})
-      gas.add(PLUME,x,0,z,0,0,0,{size:2.2+1.8*w,life:2,color:FLOOR,opacity:.7,burn:0,turn:0})
+      skirt(x,z,6+4*w,radius*.6,10+6*w,1.1+.65*w,{opacity:.75,life:1.6})
+      gas.add(PLUME,x,0,z,0,0,0,{size:1.8+1.1*w,life:1.2,color:FLOOR,opacity:.7*dry(),burn:0,turn:0})
       spray(x,.2,z,0,.35,0,14*w,13,.03,{wide:1.1});shards(STONE,x,.2,z,0,.9,0,5*w,7,.2);grit(x,z,26*w,5.5,2*w)
     },
     // A part of a falling mech strikes the floor or a wall. A big one throws up a ring of dust.
@@ -346,28 +349,28 @@ export function effects({software,pipeline,wind}){
     drop(e){debris(e,min(3,e.count||1),.5)},
     topple(e){
       const [x,y,z]=e.at
-      for(let i=0;i<6*full;i++)smoke(x+between(-3,3),y+between(0,2),z+between(-3,3),between(-2,2),between(-1,1),between(-2,2),CONCRETE,between(1.2,2.4),3,.6,{delay:random()*.8,rise:-.3})
+      for(let i=0;i<4*full;i++)smoke(x+between(-3,3),y+between(0,2),z+between(-3,3),between(-2,2),between(-1,1),between(-2,2),CONCRETE,between(1.2,2),1.5,.45,{delay:random()*.8,rise:-.8})
       spray(x,y,z,0,.2,0,26,9,.03,{wide:1})
     },
     crash(e){
       const [x,z]=e.from||[e.at[0],e.at[2]],wide=e.size||2
-      if(!e.tower){skirt(x,z,5+min(8,e.count||1),wide*.4,5+wide,1+wide*.4,{color:CONCRETE,opacity:.7,life:3});shards(STONE,x,.3,z,0,.8,0,4+wide*2,6,.3);return}
-      // A tower comes down: a wall of dust as high as a mech rolls out from the whole length of it.
+      if(!e.tower){skirt(x,z,3+min(4,e.count||1),wide*.4,5+wide,.8+wide*.25,{color:CONCRETE,opacity:.45,life:1.5});shards(STONE,x,.3,z,0,.8,0,4+wide*2,6,.3);return}
+      // A tower comes down: dust rolls out from the whole length of it, up to the hips of a mech.
       // `at` is its middle and `to` its top end.
       const [i,j]=e.to,dx=i-x,dz=j-z,long=hypot(dx,dz),fx=long?dx/long:1,fz=long?dz/long:0
-      for(let k=round(30*full);k>0;k--){
+      for(let k=round(22*full);k>0;k--){
         const t=between(-1,1),side=random()<.5?-1:1,s=between(7,17),at=between(.6,2.4)
         gas.add(PUFF,x+dx*t-fz*side*at,between(.5,2.4),z+dz*t+fx*side*at,-fz*side*s+fx*between(-2,6),between(.5,3.5),fx*side*s+fz*between(-2,6),
-          {size:between(4,8.5),life:between(5.5,9),color:CONCRETE,opacity:between(.65,.95),drag:1.15,rise:.18,swell:1.3,turn:random()*TAU,spin:between(-.08,.08),delay:(1+t)*.06})
+          {size:between(2.6,4.6),life:between(1.8,3),color:CONCRETE,opacity:between(.45,.7),drag:1.15,rise:-.1,swell:.9,turn:random()*TAU,spin:between(-.08,.08),delay:(1+t)*.06})
       }
-      for(let k=0;k<4;k++){const t=(k-1.5)/2;gas.add(PLUME,x+dx*t,0,z+dz*t,0,0,0,{size:between(10,16),life:3.8,color:CONCRETE,burn:0,turn:0,delay:(1+t)*.06});shards(STONE,x+dx*t,.6,z+dz*t,0,1,0,10,11,.55)}
+      for(let k=0;k<4;k++){const t=(k-1.5)/2;gas.add(PLUME,x+dx*t,0,z+dz*t,0,0,0,{size:between(7,10),life:2,color:CONCRETE,opacity:.8,burn:0,turn:0,delay:(1+t)*.06});shards(STONE,x+dx*t,.6,z+dz*t,0,1,0,10,11,.55)}
     }
   }
   function debris(e,count,force){
     const [x,y,z]=e.at,[a,b,c]=e.dir||[0,.4,0],wide=e.size||1.4,color=e.material==='steel'?PAINT:CONCRETE
-    for(let i=some((1+count*.9)*full);i>0;i--)
-      smoke(x+between(-1,1)*wide*.5,max(.3,y+between(-1,1)*wide*.5),z+between(-1,1)*wide*.5,a*between(2,7)*force,b*3+between(-.4,1.2),c*between(2,7)*force,color,wide*between(.6,1),2.8+.4*count,.75,{rise:-.35,drag:2,swell:.8})
-    gas.add(JET,x,y,z,0,0,0,{size:wide*between(1.6,2.3)*force,life:1.1,color,opacity:.9,burn:0,way:[a,b+.05,c],drag:3})
+    for(let i=some((.6+count*.5)*full);i>0;i--)
+      smoke(x+between(-1,1)*wide*.5,max(.3,y+between(-1,1)*wide*.5),z+between(-1,1)*wide*.5,a*between(2,7)*force,b*3+between(-.4,1.2),c*between(2,7)*force,color,wide*between(.5,.85),1.1+.2*count,.45,{rise:-.9,drag:2,swell:.6})
+    gas.add(JET,x,y,z,0,0,0,{size:wide*between(1.5,2.1)*force,life:.8,color,opacity:.75,burn:0,way:[a,b+.05,c],drag:3})
     shards(e.material==='steel'?STEEL:STONE,x,y,z,a,b+.3,c,3+count*3,6*force,.16+.1*wide)
     spray(x,y,z,a,b,c,e.material==='steel'?18:4,10,.026)
   }
@@ -396,11 +399,10 @@ export function effects({software,pipeline,wind}){
     const {drive,zones}=c.f,{joint,at,dir,zone}=c.vents[i]
     if(zones[zone]?.lost)return
     drive.locate(joint,at,p);drive.heading(joint,dir,u)
-    if(random()<count)shimmer.heat(p.x+u.x*1.4,p.y+u.y*1.4+.4,p.z+u.z*1.4,1.5*force,.9,.9,1.6)
     for(let k=some(count);k>0;k--){
       const s=between(7,12)*force
       gas.add(JET,p.x,p.y,p.z,u.x*2,u.y*2,u.z*2,{size:between(2.2,3.4)*force,life:between(.7,1.1),color:STEAM,opacity:.3,burn:0,way:[u.x+between(-.1,.1),u.y+between(-.1,.1),u.z+between(-.1,.1)],drag:2,delay:random()*.2})
-      smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*s,u.y*s+1,u.z*s,STEAM,between(.8,1.3)*force,1.6,.2,{rise:1.6,drag:2.4,delay:random()*.25})
+      smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*s,u.y*s+1,u.z*s,STEAM,between(.7,1.1)*force,.9,.2,{rise:3,drag:2.4,delay:random()*.25})
       if(random()<.5*own)smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*1.6,.8,u.z*1.6,STEAM,between(1.9,2.8),3.4,.34,{rise:.35,drag:.9,swell:.9})
     }
   }
@@ -421,28 +423,28 @@ export function effects({software,pipeline,wind}){
     }
     const speed=hypot(drive.vel.x,drive.vel.z)
     if(drive.boost<.25||speed<6||drive.altitude>1.2)return
-    // Dust and scraping sparks under whatever carries the mech, one puff for every 2 metres.
-    c.trail+=speed*dt/2
+    // Dust and scraping sparks under whatever carries the mech, one puff for every 3 metres.
+    c.trail+=speed*dt/3
     for(;c.trail>1;c.trail--){
       const {track,radius}=f.mech.chassis,legs=drive.legs,s=random()<.5?-1:1,w=c.weight
       if(legs.length)p.copy(legs[Math.floor(random()*legs.length)].contact)
       else p.set(s*(track?track/2:radius*.6),0,-radius*.55)
       drift(p,drive)
-      smoke(p.x,.4,p.z,drive.vel.x*.25+between(-2.4,2.4),between(.2,1),drive.vel.z*.25+between(-2.4,2.4),FLOOR,(1+.6*w)*between(.8,1.2)*(.7+speed*.015),2.2,.42,{rise:.15,swell:.9})
+      smoke(p.x,.4,p.z,drive.vel.x*.25+between(-2.4,2.4),between(.2,1),drive.vel.z*.25+between(-2.4,2.4),FLOOR,(.8+.4*w)*between(.8,1.2)*(.7+speed*.012),.9,.36*dry(),{rise:.1,swell:.9})
       if(random()<.5)spray(p.x,.06,p.z,-drive.vel.x/speed,.3,-drive.vel.z/speed,5,speed*.6,.022,{wide:.5})
     }
   }
   function update(dt,next){
     if(match!==next)adopt(next)
     if(!(dt>0))return
-    gas.step(dt,wind);shimmer.step(dt);streaks.step(dt);flares.step(dt);marks.step(dt)
+    gas.step(dt,weather.wind);shimmer.step(dt);streaks.step(dt);flares.step(dt);marks.step(dt)
     const d=chips.data
     for(let k=chips.count-1;k>=0;k--){
       const i=k*17,age=d[i+11]+=dt
       if(age>=d[i+12]){chips.drop(k);continue}
       // Their thin smoke never takes the place of a real cloud.
       if(age<d[i+14]&&(d[i+16]+=dt)>.07&&gas.rows.count<700){
-        d[i+16]=0;wisp.size=.35+d[i+13];wisp.opacity=.6*(1-age/d[i+14]);wisp.turn=random()*TAU
+        d[i+16]=0;wisp.size=.35+d[i+13];wisp.opacity=.4*(1-age/d[i+14]);wisp.turn=random()*TAU
         gas.add(PUFF,d[i],d[i+1],d[i+2],d[i+3]*.12,d[i+4]*.12,d[i+5]*.12,wisp)
       }
       const rest=d[i+13]*.18
@@ -477,7 +479,7 @@ export function effects({software,pipeline,wind}){
   }
   function reset(){
     for(const pool of [streaks,flares,marks])pool.rows.count=0
-    gas.clear();shimmer.clear();marks.old.count=chips.count=0;match=null;crew=[]
+    gas.clear();shimmer.clear();marks.old.count=chips.count=0;match=null;crew=[];blasts=[]
   }
 
   // For whatever burns and breaks. `size` is in metres, `v` the speed of the thing.
@@ -485,14 +487,14 @@ export function effects({software,pipeline,wind}){
     boom:(x,y,z,s)=>explode(x,y,z,s,{smoky:2.4}),
     pop:(x,y,z,s)=>explode(x,y,z,s*.95,{smoky:.6}),
     sparks:(x,y,z,s,v)=>spray(x,y,z,v.x,v.y,v.z,9*s,9+5*s,.024+.007*s),
-    smoke:(x,y,z,s,v)=>smoke(x,y,z,v.x+between(-.4,.4),v.y+1.4,v.z+between(-.4,.4),[.075,.07,.065],s*1.1,4.2,.6,{rise:1.1,drag:.8,swell:1.8}),
-    puff:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y,v.z,POWDER,s*.95,1.5,.5,{rise:.5,drag:3.2,swell:.9}),
-    steam:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y+.4,v.z,STEAM,s*1.7,3.2,.32,{rise:1.1,drag:.9,swell:1.2}),
-    trail:(x,y,z,s,v)=>smoke(x,y,z,v.x*.25,v.y*.25,v.z*.25,[.085,.08,.075],s*.85,2.2,.55,{rise:.8,swell:1.1}),
-    flame(x,y,z,s,v){if(random()<.12)shimmer.heat(x,y+s*1.4,z,s*1.3,1.1,.8,1.6);if(random()<.4)gas.add(FLAME,x,max(0,y-s*.35),z,v.x*.6,v.y*.6,v.z*.6,{size:s*between(1.7,2.7),life:between(.9,1.5),color:SOOT,opacity:.9,burn:1,drag:2,turn:0})},
+    smoke:(x,y,z,s,v)=>smoke(x,y,z,v.x+between(-.4,.4),v.y+1.4,v.z+between(-.4,.4),[.075,.07,.065],s*.8,1.9,.42,{rise:3.2,drag:.8,swell:1.4}),
+    puff:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y,v.z,POWDER,s*.85,.8,.4,{rise:.8,drag:3.2,swell:.9}),
+    steam:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y+.4,v.z,STEAM,s*1.3,1.9,.26,{rise:1.4,drag:.9,swell:1.1}),
+    trail:(x,y,z,s,v)=>smoke(x,y,z,v.x*.25,v.y*.25,v.z*.25,[.085,.08,.075],s*.7,1.2,.38,{rise:2.4,swell:1}),
+    flame(x,y,z,s,v){if(v.lengthSq()<1&&random()<.1)shimmer.heat(x,y+s*1.4,z,s,1.1,.8,1.6);if(random()<.4)gas.add(FLAME,x,max(0,y-s*.35),z,v.x*.6,v.y*.6,v.z*.6,{size:s*between(1.7,2.7),life:between(.9,1.5),color:SOOT,opacity:.9,burn:1,drag:2,turn:0})},
     streamer(x,y,z,s,v){gas.add(BLAST,x,y,z,v.x*.4,v.y*.4,v.z*.4,{size:s*between(.7,1.1),life:between(.9,1.5),color:SOOT,burn:1.2,opacity:.8,drag:2,rise:1,start:.06,turn:random()*TAU})},
     ember(x,y,z,s){streaks.spark(x+between(-s,s),y,z+between(-s,s),between(-.8,.8),between(1.5,4),between(-.8,.8),between(1,2.4),between(.02,.045),.72,-1.2,.7)},
-    dust:(x,y,z,s)=>skirt(x,z,4+s*2,s*.5,2.5+s*1.6,.7+s*.6,{opacity:.6}),
+    dust:(x,y,z,s)=>skirt(x,z,2+s,s*.5,2.5+s*1.6,.5+s*.35,{life:1}),
     sheen:(x,y,z,s)=>marks.add(SHEEN,x,z,s,between(.35,.8),1,FIRE,between(.12,.34)),
     scorch:(x,y,z,s)=>marks.add(SCORCH,x,z,s,600,.8,FIRE,.8)
   }

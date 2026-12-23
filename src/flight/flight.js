@@ -3,10 +3,10 @@
 import * as T from 'three'
 import {tint} from '../arena/tint.js'
 import {between} from '../arena/particles.js'
-import {air, mist, warp} from '../render/layers.js'
+import {air, mist} from '../render/layers.js'
 import {lit} from '../render/lit.js'
 import {world} from '../render/world.js'
-import {Tubes, SMOKE, LIGHT, FLAME, BEAM, HEAT} from './tubes.js'
+import {Tubes, SMOKE, LIGHT, FLAME, BEAM} from './tubes.js'
 import {MODELS, forge, material} from './models.js'
 import {ROUNDS, roundOf} from './rounds.js'
 
@@ -18,10 +18,10 @@ const Z=new T.Vector3(0,0,1),UP=new T.Vector3(0,1,0),ORIGIN=new T.Vector3()
 // From the middle of a round to its base.
 const half=({body,size})=>body?MODELS[body].length*.5*size:0
 
-export function flight({root,pipeline,software}){
+export function flight({root,pipeline,fx,software}){
   const group=new T.Group();group.name='flight';root.add(group)
-  const clouds=new Tubes(software?1000:1800),lights=new Tubes(500),haze=new Tubes(96)
-  group.add(mist(clouds.mesh),air(lights.mesh),warp(haze.mesh))
+  const clouds=new Tubes(software?1000:1800),lights=new Tubes(500)
+  group.add(mist(clouds.mesh),air(lights.mesh))
   const bodies={},metal=lit(material())
   for(const name in MODELS){
     const mesh=new T.InstancedMesh(forge(name),metal,{cap:64,petal:24,cannon:32}[name]??40)
@@ -102,8 +102,8 @@ export function flight({root,pipeline,software}){
           to.set(mid)
         }
       }
-      // Smoke right in front of the eye would hide the fight.
-      to[4]*=ease(2,9,hypot(to[0]-eye.x,to[1]-eye.y,to[2]-eye.z))
+      // Smoke right in front of the eye would hide the fight, and smoke on the way to the enemy would hide that.
+      to[4]*=ease(2,9,hypot(to[0]-eye.x,to[1]-eye.y,to[2]-eye.z))*(fx?.gas.open(eye,to[0],to[1],to[2],to[3]*2,now-born)??1)
       if(begun&&(from[4]>.004||to[4]>.004))clouds.put(from[0],from[1],from[2],from[3],to[0],to[1],to[2],to[3],r,g,b,SMOKE,from[4],to[4],ember?.75*exp(-(now-born)/ember):0,now-born,start,u,seed,ragged)
       begun=true;start=u;from.set(to)
     }
@@ -222,7 +222,6 @@ export function flight({root,pipeline,software}){
       const fresh=exp(-(age-motor.lights)/.09),beat=1+.1*sin(now*91+s.seed*40)+.07*sin(now*57+s.seed*70),l=motor.length*round.size*(1+.9*fresh)*beat,w=motor.width*round.size*(1+.8*fresh)
       const x=at.x-dir.x*nose*.97,y=at.y-dir.y*nose*.97,z=at.z-dir.z*nose*.97
       lights.put(x-dir.x*l,y-dir.y*l,z-dir.z*l,w,x,y,z,w,1,.92,.8,FLAME,motor.power*.6,motor.power*(1+fresh),0,0,0,0,s.seed,motor.flow)
-      shimmer(x-dir.x*l*3,y-dir.y*l*3,z-dir.z*l*3,w*5,x,y,z,w*2,0,.0035)
     }
     if(glow&&s.bright&&(!motor||s.lit)){
       const k=round.size**2
@@ -230,7 +229,6 @@ export function flight({root,pipeline,software}){
       pipeline?.glow(at,tone.fromArray(motor?FIRE:hue),glow.power*k,glow.radius*sqrt(k))
     }
   }
-  const shimmer=(ax,ay,az,ar,bx,by,bz,br,pa,pb)=>haze.put(ax,ay,az,ar,bx,by,bz,br,0,0,0,HEAT,pa,pb,0,0,0,0,0,0)
   const tone=new T.Color()
   function ray(b){
     const {look,from,to,hue}=b,age=now-b.time,k=.75+.5*b.k,w=look.width*k*(1+1.6*b.bite)
@@ -251,7 +249,6 @@ export function flight({root,pipeline,software}){
     // White from the heat, then the colour of the coils, then orange where metal burns in the air.
     const wide=look.width*w.k*(1+4*t),power=look.power*w.k*exp(-t*7),cold=min(1,t*2.2)
     lights.put(from.x,from.y,from.z,wide,to.x,to.y,to.z,wide,r*(1-cold)+cold,g*(1-cold)+.42*cold,b*(1-cold)+.14*cold,BEAM,power,power,.04+.9*t,0,0,0,0,.8)
-    shimmer(from.x,from.y,from.z,wide*5,to.x,to.y,to.z,wide*5,.004*(1-t),.004*(1-t))
   }
 
   return {
@@ -259,7 +256,7 @@ export function flight({root,pipeline,software}){
     get busy(){return {shots:shots.size,trails:trails.length,tubes:clouds.count+lights.count}},
     reset(match){
       shots.clear();spare.push(...trails);trails=[];wakes=[];beams=[];bits=[];counts={};now=match?.battle.time??0;ahead=0
-      for(const t of [clouds,lights,haze])t.clear()
+      clouds.clear();lights.clear()
       for(const name in bodies)bodies[name].count=0
     },
     event(e,match){
@@ -292,16 +289,14 @@ export function flight({root,pipeline,software}){
     },
     face(camera){
       for(const name in bodies)bodies[name].count=0
-      for(const t of [clouds,lights,haze])t.count=0
+      clouds.count=lights.count=0
       // Shots come first and old smoke last, in case there is no room for everything.
       for(const s of shots.values())show(s)
       for(const b of beams)ray(b)
       for(const w of wakes)ghost(w)
       for(let i=trails.length-1;i>=0;i--)smoke(trails[i],camera.position)
       for(const b of bits)put(b.body,b.at,b.turn,b.size*min(1,(b.life-b.age)*4))
-      for(const t of [clouds,lights,haze])t.end(camera)
-      // The picture pays for a whole pass as long as anything can be seen on its layer.
-      haze.mesh.visible=haze.count>0
+      clouds.end(camera);lights.end(camera)
       for(const name in bodies)bodies[name].instanceMatrix.needsUpdate=true
     }
   }

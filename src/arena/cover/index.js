@@ -225,7 +225,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     }
   }
   // The effects draw the dust of every event. This is for what happens between two of them.
-  const powder=(x,y,z,size,{life=2.6,opacity=.6,...more}={})=>fx.gas.add(PUFF,x,y,z,between(-1,1),between(-1.2,.2),between(-1,1),{size,life:life*between(.8,1.2),color:[.36,.33,.29],opacity,drag:1.6,rise:-.3,swell:.8,turn:random()*2*PI,spin:between(-.1,.1),...more})
+  const powder=(x,y,z,size,{life=1.3,opacity=.4,...more}={})=>fx.gas.add(PUFF,x,y,z,between(-1,1),between(-1.2,.2),between(-1,1),{size,life:life*between(.8,1.2),color:[.36,.33,.29],opacity,drag:1.6,rise:-.8,swell:.7,turn:random()*2*PI,spin:between(-.1,.1),...more})
   const skirt=(x,z,...rest)=>fx.skirt(x,z,...rest)
 
   // ---- marks ----
@@ -431,7 +431,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     if(b.kind==='slab'){
       const [host,n]=b.after;b.mesh.visible=b.drawn>0&&(host.drawn>=n||!bodies.has(host))
       b.pose(slabPose(b,b.age));moving=true
-      if(b.age>b.hang&&random()<dt*14){v.set(...b.mid).applyMatrix4(b.mesh.matrix);powder(v.x+between(-1.5,1.5),v.y,v.z+between(-1,1),between(.9,1.7))}
+      if(b.age>b.hang&&random()<dt*7){v.set(...b.mid).applyMatrix4(b.mesh.matrix);powder(v.x+between(-1.5,1.5),v.y,v.z+between(-1,1),between(.9,1.7))}
       if(b.age>b.left+1)b.remove()
     }else if(b.rule){
       // On its way over. It starts from the lean that it had.
@@ -444,7 +444,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     }else if(b.piece){
       const {size}=b.shape,h=b.kind==='tower'&&b.angle>1.5?size[b.fall.axis]:size[1],up=b.lift*b.lift*(3-2*b.lift),rising=b.lift<1
       if(b.kind==='piece'){const l=leaning(b);if(l)moving=true}
-      if(rising){moving=grown=true;b.jolt.x+=between(-1,1)*4e-4;b.jolt.z+=between(-1,1)*4e-4;if(random()<dt*4)skirt(b.shape.x+between(-.4,.4)*size[0],b.shape.z+between(-.4,.4)*size[2],2,size[2]*.4,3,1.1,{opacity:.4})}
+      if(rising){moving=grown=true;b.jolt.x+=between(-1,1)*4e-4;b.jolt.z+=between(-1,1)*4e-4;if(random()<dt*4)skirt(b.shape.x+between(-.4,.4)*size[0],b.shape.z+between(-.4,.4)*size[2],2,size[2]*.4,3,.8,{opacity:.4})}
       b.pose({drop:-(h+1.2)*(1-up),fall:b.fall,angle:b.angle});b.mesh.visible=up>.002&&!queue.has(b)||b.mesh.visible&&up>.002
     }
     const still=!moving,{userData}=b.mesh
@@ -486,7 +486,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       const a=i/16*2*PI,x=cos(a)*W*.55,z=sin(a)*D*.6,[X,,Z]=s.world([x,0,z]),dx=X-s.x,dz=Z-s.z,k=between(4,11)/hypot(dx,dz)
       rubble.add(random()<.55?CHUNK:FLAKE,X,between(.4,b.rule.seat+1),Z,dx*k,between(1,4),dz*k,between(.25,.85),9)
     }
-    skirt(s.x,s.z,11,D*.5,11,2.4,{color:[.38,.35,.31],opacity:.75,life:3.4});floorMark(CRUSH,s.x,s.z,hypot(W,D)*.62,{power:.7});floorMark(DUST,s.x,s.z,hypot(W,D)*1.1,{power:.9})
+    skirt(s.x,s.z,8,D*.5,11,1.6,{color:[.38,.35,.31],opacity:.5,life:1.7});floorMark(CRUSH,s.x,s.z,hypot(W,D)*.62,{power:.7});floorMark(DUST,s.x,s.z,hypot(W,D)*1.1,{power:.9})
   }
   // The lamps of a tower that falls stutter and die.
   function flicker(b){
@@ -505,7 +505,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     v.set(edge[0],low+high,edge[2]);v.setComponent(2-axis,k);v.applyMatrix4(b.mesh.matrix)
     const [x,,z]=b.rule.way,go=b.rule.spin*high*.5
     rubble.add(random()<.5?CHUNK:FLAKE,v.x,v.y,v.z,x*go+between(-1.5,1.5),between(-1,1),z*go+between(-1.5,1.5),between(.25,.8),7)
-    if(random()<.5)powder(v.x,v.y,v.z,between(1.2,2.6),{life:3})
+    if(random()<.35)powder(v.x,v.y,v.z,between(1.1,2),{life:1.6})
   }
   // Mechs wade through what lies there.
   function kicks(dt){

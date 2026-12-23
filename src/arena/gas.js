@@ -163,6 +163,8 @@ export class Gas{
   constructor(most){
     // `cover` is how many times the clouds of the last picture cover the screen, `full` the same over some time.
     this.cover=this.full=0
+    // What a player has to see: smoke between the eye and these points clears early. Smoke dropped on purpose is not a gas cloud.
+    this.sights=[]
     this.rows=new Rows(most,WIDTH);this.most=most;this.keys=new Uint32Array(most)
     const table=new Float32Array(FRAMES*NAMES.length*4)
     NAMES.forEach((name,i)=>table.set(looks[name].rects,i*FRAMES*4))
@@ -253,7 +255,7 @@ export class Gas{
       const i=(keys[j]&4095)*WIDTH,look=d[i+20],age=d[i+6],t=age/d[i+7],size=d[i+8]*(1+d[i+21]*t),far=depth(i)
       const {early,loop}=TIMING[look],frame=loop?(age/loop*FRAMES+d[i+19]*FRAMES+FRAMES)%FRAMES:LAST*t**early
       // When the screen is full of smoke, all of it clears earlier.
-      const high=size*tall/max(1,far),clear=near(far,size,high),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55*thin,thin)
+      const high=size*tall/max(1,far),clear=near(far,size,high)*(loop?1:this.open(camera.position,d[i],d[i+1],d[i+2],size*WIDE[look],age)),fade=loop?min(1,t*9,(1-t)*3.5):1-smoothstep(t,.55*thin,thin)
       const left=fade*clear
       if(left<.01)continue
       // Its part of the screen, from where it stands and how much of the picture this look fills.
@@ -280,20 +282,35 @@ export class Gas{
     for(let k=0;k<rows.count&&clear>.05;k++){
       const i=k*WIDTH,look=d[i+20],t=d[i+6]/d[i+7]
       if(t<0)continue
-      const size=d[i+8]*(1+d[i+21]*t),r=size*(look===PUFF||look===BLAST?.8:look===PLUME?.6:.4)
+      const size=d[i+8]*(1+d[i+21]*t),r=size*WIDE[look]
       if(r<1)continue
       const a=d[i]-from.x,b=d[i+1]-from.y+(look===PLUME||look===FLAME?size*.45:0),c=d[i+2]-from.z,u=(a*x+b*y+c*z)/l
       if(u<=0||u>1)continue
       const off=((a-x*u)**2+(b-y*u)**2+(c-z*u)**2)/(r*r)
-      if(off<1)clear*=1-d[i+14]*(1-off)*min(1,(1-t)*2)*near(u*long,size,size*1.05/tv/max(1,u*long))
+      if(off<1)clear*=1-d[i+14]*(1-off)*min(1,(1-t)*2)*near(u*long,size,size*1.05/tv/max(1,u*long))*(look===FLAME?1:this.open(from,d[i],d[i+1],d[i+2],r,d[i+6]))
     }
     return 1-clear
+  }
+  // How much is left of smoke at i,j,k that reaches r metres, when it stands between the eye and a point of
+  // `sights`. Its first moment is the flash that tells what happened, so that stays.
+  open({x,y,z},i,j,k,r,age){
+    const late=smoothstep(age,.1,.36)
+    let left=1
+    if(late)for(const s of this.sights){
+      const sx=s.x-x,sy=s.y-y,sz=s.z-z,a=i-x,b=j-y,c=k-z,l=sx*sx+sy*sy+sz*sz,u=(a*sx+b*sy+c*sz)/l
+      if(u<=0||u>1.06)continue
+      const off=Math.hypot(a-sx*u,b-sy*u,c-sz*u)/(r+BODY*u)
+      left=min(left,1-.85*late*(1-smoothstep(off,.7,1.15))*(1-smoothstep(u,1,1.06)))
+    }
+    return left
   }
   clear(){this.rows.count=this.cover=this.full=0}
 }
 // How wide the picture of a look is on average, as a share of twice its size.
 // Smoke right in front of the camera would hide the fight, and costs the most to draw. `high` is the share
 // of the picture's height that a cloud fills.
+// How far a cloud reaches, in parts of its size, and half the width of the mech behind it in metres.
+const WIDE=NAMES.map(name=>({plume:.6,jet:.4,flame:.4}[name]??.8)),BODY=3.5
 const near=(far,size,high)=>smoothstep(far,size*.7,2+size*1.9)*(1-smoothstep(high,.85,1.8))
 const FILL=[.76,.34,.86,.53,.44],overlap=(size,at,edge)=>max(0,min(edge,at+size)-max(-edge,at-size))
 const TIMING=NAMES.map(name=>({early:1/(looks[name].early||1),loop:looks[name].loop||0}))

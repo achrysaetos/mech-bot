@@ -75,7 +75,7 @@ export function director({canvas}){
   // first in good time and then, close up, at once.
   const springs=()=>({x:new Spring(),y:new Spring(),z:new Spring()}),at=springs(),shove=springs(),slip=springs()
   const yaw=new Spring(),pitch=new Spring(),lens=new Spring(),round_=new Spring(),rise=new Spring()
-  const goal={at:new T.Vector3(),lead:new T.Vector3(),lens:.4}
+  const goal={at:new T.Vector3(),lead:new T.Vector3(),lens:.4},sights=[]
   const view={yaw:0,pitch:0,need:0},spot=new T.Vector3(),ray=new T.Vector3(),mark=new T.Vector3(),centre=new T.Vector3(),trial=new T.Vector3(),way=new T.Vector3(),later=new T.Vector3()
 
   const random=()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
@@ -821,6 +821,8 @@ export function director({canvas}){
       watch=followed??(playing?match.player:PAIR.has(shot.kind)?shot.main.id:null)
     }
     visiting=!!view
+    sights.length=0
+    if(!view&&shot.kind==='chase'&&hands?.sight)sights.push(shot.main.f.centre,hands.sight.goal,...hands.sight.foes.map(f=>f.centre))
     const felt=tremor.step(dt*mix(.45,1,pace),yaw.x,calm.matches?0:sway),wide=lens.x*2.6
     camera.fov=2*atan(lens.x)/deg
     camera.rotation.set(pitch.x+felt.pitch*wide,yaw.x+PI+felt.yaw*wide,tilt+felt.roll*wide)
@@ -864,6 +866,8 @@ export function director({canvas}){
     // speed of the world), roll in degrees, cut, and focus with span for the sharp shadows.
     guest(fn){guest=fn},
     through(fn){smoke=fn},
+    // What the player has to see: the enemy, the crosshair and the own mech. Empty while the camera films by itself.
+    sights,
     reset(m){
       match=m;seed=m.seed>>>0;for(let i=0;i<4;i++)random()
       tracks=m.battle.fighters.map(f=>{
