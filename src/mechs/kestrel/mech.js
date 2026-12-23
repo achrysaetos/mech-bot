@@ -103,8 +103,8 @@ export default biped({
 
   mounts:{
     pike:{part:'pike',at:pike.muzzle},
-    gunHigh:{part:'guns',at:[0,.317,4.33]},
-    gunLow:{part:'guns',at:[0,-.317,4.33]},
+    gunHigh:{part:'tubes',at:[0,.317,4.33]},
+    gunLow:{part:'tubes',at:[0,-.317,4.33]},
     rackA:{part:'rackA',at:[0,.1,1.25]},
     rackB:{part:'rackB',at:[0,.1,1.25]}
   },
