@@ -169,7 +169,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     for(const l of extras)l.face?.(camera)
     pipeline.shadow(eye.focus,eye.span,190);pipeline.draw(camera,fx.root,{lapse,pace:eye.pace})
     panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
-    front.update(drawn,{hands,camera,hidden:panel.clean||scenes.on});drawn=lapse=0
+    front.update(drawn,{hands,camera,hidden:panel.clean||scenes.on,floor:panel.words});drawn=lapse=0
   }
   function frame(now){
     request=0
