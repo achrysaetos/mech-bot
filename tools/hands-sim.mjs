@@ -64,7 +64,7 @@ class Careful extends Player{
   step(){
     const plan=super.step(),{foe,sight,f}=this
     if(!foe?.alive)return {}
-    if(--this.think2>0){}else{this.think2=60;this.part=this.choosePart()}
+    if(--this.think2>0){}else{this.think2=60;this.zone=this.choosePart()}
     const d=this.distance(foe),ready=this.kit.filter(w=>w.phase==='ready'&&!w.clock&&plan[w.spec.slot]!==undefined)
     const worth=w=>w.spec.damage*w.spec.burst/(w.spec.heat+4)
     const gun=ready.filter(w=>w.spec.range>d*1.05).sort((a,b)=>worth(b)-worth(a))[0]??this.gunFor('primary')??this.kit[0]
@@ -77,7 +77,7 @@ class Careful extends Player{
     // Vent in cover, or when the enemy has just fired and there is nothing left to shoot with.
     const hidden=!this.sees(this.eye(f.drive.pos),foe.centre)
     input.vent=f.venting?f.heat>6&&!danger:f.heat>78||f.heat>45&&hidden
-    return this.finish(input,this.part??'core',gun)
+    return this.finish(input,this.zone??'core',gun)
   }
   choosePart(){
     const {foe}=this,zones=Object.values(foe.zones).filter(z=>!z.lost),armed=zones.filter(z=>!z.vital&&foe.mech.zones[z.name].weapons.length&&foe.volumes.some(v=>v.zone===z.name&&this.sees(this.eye(this.f.drive.pos),v.shape==='box'?v.at:v.a)))
@@ -96,7 +96,7 @@ function play(mechs,kinds,seed){
   while(match.phase!=='over'&&ticks++<120*300){
     for(const e of match.step()){
       const p=match.pilots[e.who]
-      if(e.type==='fire'&&e.shot!==null){rows[e.who].shots++;chosen.set(e.shot,p.part??'core')}
+      if(e.type==='fire'&&e.shot!==null){rows[e.who].shots++;chosen.set(e.shot,p.zone??p.part?.zone??'core')}
       if(e.type==='hit'&&e.by!==e.who){const r=rows[e.by];r.dealt+=e.damage;if(chosen.has(e.shot)){r.hits++;if(e.struck===chosen.get(e.shot))r.chosen++;chosen.delete(e.shot)}}
     }
     if(ticks%12===0)battle.fighters.forEach((f,i)=>{const r=rows[i];r.ticks++;r.hot+=f.overheated;r.vent+=f.venting;r.boost+=f.drive.boost>.5;r.spread+=f.spread})

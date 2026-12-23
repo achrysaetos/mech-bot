@@ -17,6 +17,7 @@ const {PI,atan2,ceil,cos,exp,hypot,max,min,round,sin,sqrt,tan}=Math,{clamp,smoot
 const FALLS=20                // m/s² from which a shell is thrown rather than fired
 const BURSTS=4                // metres of blast that are worth a ring
 const CHARGE=.4               // seconds of winding up that are worth one
+const MOST=88                 // pixels: a wider circle would run into the arcs around it
 const PIECES=11               // of a curved path
 
 export const kind=s=>s.cut?'burn':s.pellets?'cone':homes(s)?'guided':s.row?'salvo':s.lob||s.drop>=FALLS?'lob':s.fuse?'burst':s.splash>=BURSTS?'blast':'point'
@@ -138,7 +139,7 @@ export function reticle(pen){
     }else if(shape==='cone'){
       // How much of the load an enemy that broad would catch from here.
       const full=foe?clamp(foe.mech.chassis.radius*1.3/max(.1,hit.radius),.1,1):.1,half=.45+.95*full
-      near+=((sight.part?1:.6)-near)*(1-exp(-dt*14));r=max(wide,12*S)
+      near+=((sight.part?1:.6)-near)*(1-exp(-dt*14));r=clamp(wide,12*S,MOST*S)
       arc(x,y,r,-half,half,INK,3*S,alpha*near);arc(x,y,r,PI-half,PI+half,INK,3*S,alpha*near)
     }else if(shape==='burn'){
       r=max(wide,11*S)
@@ -149,7 +150,7 @@ export function reticle(pen){
       if(!gun.called)drop(shot,spec,foe,sight,dead?.4*ready:ready,true)
       lock(x,y,r=6*S,sight,foe&&!dead?alpha*.8:0)
     }else{
-      if(shape==='burst')r=max(wide,spec.fuse/w*pen.eye)
+      r=min(MOST*S,shape==='burst'?max(wide,spec.fuse/w*pen.eye):wide)
       circle(x,y,r,alpha)
       if(spec.speed&&foe&&!dead)lock(x,y,r,sight,1)
       if(shape==='blast'&&!dead&&shot.struck&&shot.who===null)drop(shot,spec,foe,sight,ready,false);else came=0
@@ -157,7 +158,7 @@ export function reticle(pen){
     // Something that charges up before it fires.
     if(gun.phase==='windup'&&spec.windup>=CHARGE)arc(x,y,r+8*S,-PI/2,-PI/2+2*PI*(1-gun.clock/spec.windup),YOU,3.5*S,1)
     // Too far away: the floor shows how far it does carry.
-    if(!hit.reach&&foe){
+    if(!hit.reach&&foe&&!blocked){
       const {pos}=f.drive,a=atan2(sight.aim.x-pos.x,sight.aim.z-pos.z)
       if(ring(pos.x,pos.z,farthest(spec),a,min(.5,9/farthest(spec))))line(YOU,2.5,.85)
     }
