@@ -120,17 +120,17 @@ void main(){
     // Shadows a little cold, lights a little warm.
     c*=mix(cool,warm,smoothstep(.02,.5,l));
     c=screen(clamp(c,0.,1.));
-    float g=dither(gl_FragCoord.xy+turnBy*3.1)+dither(gl_FragCoord.yx*1.7+turnBy*5.3+11.)-1.;
+    float g=speck(gl_FragCoord.xy+turnBy*3.1);
     c+=g*grain*(.35+sqrt(max(l,0.))*(1.-l));
   }
-  c+=(dither(gl_FragCoord.xy)-.5)/255.;
+  c+=speck(gl_FragCoord.xy+91.)/255.;
   if(cutout>0.){o=vec4(c,src.a);return;}
   if(backdrop>0.){
     vec2 q=(st-vec2(.49,.485))*vec2(min(aspect,1.6),.966);
     float pool=exp(-3.4*dot(q,q)),wash=exp(-19.*(st.y-.28)*(st.y-.28));
     vec3 dark=vec3(.052,.063,.08)+pool*vec3(.19,.21,.232)+wash*vec3(.057,.059,.062);
     vec3 light=vec3(.743,.758,.766)+pool*vec3(.173,.16,.139)+wash*.046;
-    c=mix(mix(dark,light,theme)+(dither(gl_FragCoord.xy)-.5)*.0058+rays*bloom*.5,c,src.a);
+    c=mix(mix(dark,light,theme)+speck(gl_FragCoord.xy+91.)*.004+rays*bloom*.5,c,src.a);
   }
   o=vec4(c,1.);
 }`
