@@ -266,7 +266,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     lens.updateProjectionMatrix();lens.updateMatrixWorld()
     // The sharp shadows lie around what the camera looks at.
     eyeOn.copy(lens.position).addScaledVector(lens.getWorldDirection(hit),14)
-    steady.draw(()=>{pipeline.shadow(eyeOn,24);pipeline.draw(lens,null,{lapse})});lapse=0
+    pipeline.shadow(eyeOn,24);pipeline.draw(lens,null,{lapse});lapse=0
   }
   function frame(now){
     request=0
