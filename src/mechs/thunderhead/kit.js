@@ -65,8 +65,8 @@ export function chute(f,points,n,w=.3,h=.13){
     g.pad(i%3===1?'bronze':'mid',O,w,h,long*.74,.03,.008);g.pad('gap',O,w*.7,h*.7,long*1.2,.02,.004)
   }
 }
-// What a brick of reactive armour bolts on to: a thin tray with four studs. Its middle is the seat.
+// The place for a brick of reactive armour: a thin tray with a rim. Its middle is the seat.
 export function tray(f,w=.76,h=.5){
   f.plate('graphite','z',shape(w,h,.05),-.05,0,.008);f.border('mid',shape(w,h,.05),0,.022,.035,.005)
-  for(const x of [-1,1])for(const y of [-1,1]){f.disk('nickel',[x*w*.36,y*h*.3,.03],'z',.034,.09,.008,12);f.disk('dark',[x*w*.36,y*h*.3,.012],'z',.055,.03,.006,12)}
+  pins(f,[-1,1].flatMap(x=>[-1,1].map(y=>[x*(w/2-.055),y*(h/2-.055)])),.004,.034)
 }

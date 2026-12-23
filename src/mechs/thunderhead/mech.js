@@ -3,10 +3,10 @@ import {both, frameOf, place, direct} from '../../mech/blueprint.js'
 import {tailor} from '../../mech/tailor.js'
 import {fist} from '../../mech/fist.js'
 import {pointing} from '../../arsenal/carry.js'
-import {chest, back, magazine, waist, skirt, slat, RADIATOR} from './torso.js'
+import {chest, back, magazine, waist, skirt, slat, RADIATOR, BRICKS} from './torso.js'
 import * as works from './works.js'
 import {head} from './head.js'
-import {pauldron, forearm, gunarm, hand, RING, SEAT, FEED} from './arms.js'
+import {pauldron, forearm, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
 import {thigh, knee, shin, foot} from './legs.js'
 import {trailJoints, trailParts} from './trail.js'
 import {cradle, tube, MUZZLE} from './howitzer.js'
@@ -22,6 +22,7 @@ const box=[5.08,5.72,.34],ball=[-.86,7.925,1.962]
 // The locking plate of the gun, on the seat of the ring round the right forearm.
 const from=[-elbow.R[0],...elbow.R.slice(1)],turn=pointing(from,[-wrist.R[0],...wrist.R.slice(1)]),along=direct(frameOf({at:from,turn}),[0,0,1])
 const ring={joint:'elbow.R',at:from.map((n,i)=>n+along[i]*RING-(i?0:SEAT+.16)),turn,feed:[SEAT+.08-FEED[2],FEED[1],FEED[0]-RING],grip:[SEAT+.33,0,1.16]}
+const deck=place(frameOf({at:frame.shoulder,turn:[0,0,-DECK.tilt]}),DECK.at)
 // One howitzer after its shot: back over the shoulder in a tenth of a second, then slowly home.
 const slide=left=>{const t=1-left;return left<=0?0:t<.07?Math.sin(t/.07*PI/2):(1+Math.cos((t-.07)/.93*PI))/2}
 // The hinges of the radiator slats, in model coordinates.
@@ -49,6 +50,9 @@ export default biped({
   // It takes a wide step, drops its hips and drives both spades into the floor. Then it can fire flat.
   brace:{name:'Dig in',kind:'dig',in:1.2,out:1,limit:2.2,feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},bite:[.18,.5],
     gives:{cooldown:.55,spread:.6},carried:{spadeL:{limit:.5,off:.5},spadeR:{limit:.5,off:.5}}},
+  // A smoke rack or an interceptor stands on each shoulder, and bricks go on the cheeks and the lower glacis.
+  support:{carry:['bricks','interceptor'],...Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}])),
+    bricks:BRICKS.map(b=>({joint:'chest',at:place(frameOf(b),b.on),turn:b.turn}))},
   coupling:ring,gun:{...autocannon,slot:'secondary',aim:{rate:2.6},jolt:.03},
   joints:{
     // Dug in, the hips drop and the body leans into the guns, which come down level.
@@ -88,7 +92,7 @@ export default biped({
   chassis:{walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
-  signals:{vent:(s,d)=>d.cues.vent??0,...both(side=>({['slide.'+side]:(s,d)=>slide(d.cues['recoil.howitzer'+side])}))},
+  signals:{...both(side=>({['slide.'+side]:(s,d)=>slide(d.cues['recoil.howitzer'+side])}))},
   shots:{
     main:[34,10,13.9,[0,6.2,.4],12.6],
     front:[0,5,14.3,[0,6.5,0],12.4],
