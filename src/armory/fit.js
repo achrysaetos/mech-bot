@@ -4,7 +4,7 @@
 // blueprint, which a battle and a view take like any other. sheetOf() says what it can do, for the screens.
 import {ARMS, homeGun} from './guns.js'
 import {AREAS, BARRELS, BOXES, CLASSES, COVERS, FRAMES, PLATES, ROUNDS, SHARE} from './stock.js'
-import {plating} from './plating.js'
+import {plating, PAINT} from './plating.js'
 import {HEAT} from '../combat/heat.js'
 import {family} from '../combat/support.js'
 import {TONNE, STEADY, heft} from '../mech/brace.js'
@@ -91,7 +91,7 @@ function change(mech,given,fit){
     const [part]=Object.keys(parts)
     if(part)works['skin.'+area]={kind:'cooling',part,at:[0,0,0],load:PLATES[kind].cooling*SHARE[area],name:'Cooling skin, '+AREAS[area].toLowerCase()}
   }
-  return {...given,works,
+  return {...given,works,...plates.length&&{finishes:{...given.finishes,...PAINT}},
     gun:{...gun,weapon,name:mine?usual.name:gun.name,slot:usual.slot,kick:gun.kick*(barrel.gun?.impulse??1),mass:ARMS[fit.gun].tonnes+barrel.tonnes,hp:gun.hp*(barrel.hp??1),aim:{...aim,rate:(aim.rate??HELD)*(barrel.aim??1)}},
     weapons:Object.fromEntries(Object.entries(given.weapons??{}).map(([id,w])=>[id,loaded(w,fit.rounds)])),
     parts:Object.assign({...given.parts},...kits.map(([,,parts])=>Object.fromEntries(Object.entries(parts).map(([name,{side,...row}])=>[name,row])))),
