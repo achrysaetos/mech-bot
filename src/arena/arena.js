@@ -108,7 +108,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const c of cast)c.body.update(world)
     fx.update(world,match)
     eye.update(dt,match,hands)
-    place.update(dt,match)
+    place.update(dt,match,world)
     for(const l of extras)l.update?.(world,match,dt)
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
