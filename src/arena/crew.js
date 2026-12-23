@@ -19,22 +19,34 @@ export const BREAK={
 }
 // Bricks and support boxes are replaced by re-arming or refitting, not by welding.
 const gear=(f,zone)=>/^brick\d+$/.test(zone)||!!f.support.some(s=>s.id===zone)
+const worn=(f,z)=>{
+  if(z.vital||gear(f,z.name))return false
+  const {hand,mech}=f,bad=z.lost||z.hp<z.max*BREAK.broken
+  if(!mech.hand?.guns[z.name])return bad
+  // An empty hand gets its own gun back. Nobody has spares for the guns of the crane.
+  return z.name===hand.home&&(hand.gun?hand.gun.id===z.name&&bad:!f.zones[mech.hand.zone].lost)
+}
 const fire=w=>punch(w)*w.burst/cycle(w)
 
 // Every job that would change something on this mech:
 //   {id, kind:'patch', zone}   {id, kind:'rearm'}   {id, kind:'refit', drop, take}
 export function jobsFor(f){
-  const parts=Object.values(f.zones).filter(z=>!z.vital&&!gear(f,z.name)&&(z.lost||z.hp<z.max*BREAK.broken))
+  const parts=Object.values(f.zones).filter(z=>worn(f,z))
   const jobs=parts.sort((a,b)=>b.lost-a.lost||worth(f,b.name)-worth(f,a.name)).map(z=>({id:'patch:'+z.name,kind:'patch',zone:z.name}))
   if(f.support.some(s=>s.left<s.full&&!s.lost))jobs.push({id:'rearm',kind:'rearm'})
   if(f.spare)for(const s of f.support)jobs.push({id:'refit:'+s.id,kind:'refit',drop:s.id,take:f.spare})
   return jobs
 }
+// The guns it can fight with: an arm counts with the one it holds, or its own while it is empty.
+const guns=f=>{
+  const {hand,mech}=f,mine=hand&&(hand.gun?.id??hand.home)
+  return Object.values(mech.weapons).filter(w=>!mech.hand?.guns[w.id]||w.id===mine)
+}
 // How much a mech misses a part, from 0 to 1: its share of the guns, or what a leg does for it.
 function worth(f,zone){
-  const {weapons,lost}=f.mech.zones[zone],all=Object.values(f.mech.weapons).reduce((sum,w)=>sum+fire(w),0)||1
-  const guns=weapons.reduce((sum,id)=>sum+fire(f.mech.weapons[id]),0)/all
-  return Math.min(1,.12+guns*1.3+(lost.speed?.4:0))
+  const {weapons,lost}=f.mech.zones[zone],own=guns(f),all=own.reduce((sum,w)=>sum+fire(w),0)||1,arm=zone===f.mech.hand?.zone
+  const share=own.filter(w=>weapons.includes(w.id)||arm&&f.mech.hand.guns[w.id]).reduce((sum,w)=>sum+fire(w),0)/all
+  return Math.min(1,.12+share*1.3+(lost.speed?.4:0))
 }
 // What each system is good against, as a share of the damage that a round brought.
 const ANSWERS={

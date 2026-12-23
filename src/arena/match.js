@@ -121,6 +121,8 @@ export class Match{
   recess(){
     this.round++
     const {battle,ground}=this,stage=ground.stages?.[this.round-1]
+    battle.fighters.forEach(battle.settle)
+    battle.racks.forEach(battle.lift)
     battle.clear();battle.clouds.length=0
     if(stage)battle.restage(stage.solids)
     for(const f of battle.fighters){
