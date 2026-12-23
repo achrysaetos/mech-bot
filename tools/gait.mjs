@@ -15,7 +15,9 @@ export const drills={
   strafe:t=>({side:t<1.5?1:t<3?-1:0,steer:t>1&&t<4?-1:0}),
   burst:t=>({boost:t<1||t>2&&t<3,forward:t<1.1?1:t<3?-1:0,jump:t>1&&t<1.3}),
   orbit:t=>({forward:1,steer:1,side:1,jump:t>4&&t<4.2}),
-  sprint:()=>({forward:1,boost:true})
+  sprint:()=>({forward:1,boost:true}),
+  // Into the stance from a walk, turning while it stands, out of it by itself and out of it by a boost.
+  brace:t=>({forward:t<1||t>5.5&&t<7?1:0,steer:t>2&&t<3?1:0,brace:t>1&&t<4.5||t>7,boost:t>10&&t<10.5})
 }
 // The outermost points of every part. The lowest of them is the lowest point of the part in any pose.
 export function hulls(root){
@@ -30,10 +32,11 @@ export function hulls(root){
     return [part.name,[...corners]]
   }))
 }
-// Run every drill and record how deep each part goes, how far planted feet slide, how far the
+// Run every drill and record how deep each part goes (spades may), how far planted feet slide, how far the
 // leg solver misses, and the largest gap that opens between a joint and its parent.
 export function drill(mech,shell){
   const drive=new Drive(mech),q=new Quaternion(),v=new Vector3(),results={}
+  const spades=new Set(mech.brace?.bite?Object.keys(mech.brace.carried).flatMap(z=>mech.zones[z].parts):[])
   for(const [name,input] of Object.entries(drills)){
     drive.reset()
     const low={},gaps={},last=[]
@@ -58,6 +61,7 @@ export function drill(mech,shell){
         gaps[name]=Math.max(gaps[name]||0,v.distanceTo(here))
       }
       for(const part of Object.values(mech.parts)){
+        if(drive.bite&&spades.has(part.name))continue
         const joint=drive.joints[part.joint],rest=mech.joints[part.joint].at
         const down=v.set(0,1,0).applyQuaternion(q.copy(joint.q).invert())
         let y=Infinity
