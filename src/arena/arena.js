@@ -130,7 +130,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     pipeline.light(place.light||DUSK,place.weather)
     eye.enable(true);hands.enable(true);panel.show(true);front.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
-    warm(root,paint);paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
+    warm(root,paint);thin.warm(paint);paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
   }
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){

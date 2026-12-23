@@ -11,6 +11,7 @@ import {life} from './life.js'
 import {menu} from './menu.js'
 import {watch} from '../speed/watch.js'
 import {launch as compile, launched, warm} from '../speed/warm.js'
+import {thinner} from '../speed/thin.js'
 
 export const TITLE='The Crucible'
 const {clamp,damp,lerp}=T.MathUtils,D=Math.PI/180,V=(...a)=>new T.Vector3(...a)
@@ -22,7 +23,7 @@ const tell=(type,detail={})=>dispatchEvent(new CustomEvent('garage',{detail:{typ
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 
 export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,arena}){
-  const steady=watch({r,pipeline,canvas,software,key:false}),pulse={phase:'garage',battle:{time:0}}
+  const steady=watch({r,pipeline,canvas,software,key:false}),thin=thinner(),pulse={phase:'garage',battle:{time:0}}
   const mechs=lineUp(all),known={mechs,guns:stock(mechs),systems:SYSTEMS,rivals:RIVALS},book=garageBook(globalThis.localStorage,known)
   const root=new T.Group();root.name='garage';root.visible=false;scene.add(root)
   const lens=new T.PerspectiveCamera(50,1,.12,220),{classList}=document.body
@@ -285,7 +286,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     lens.updateProjectionMatrix();lens.updateMatrixWorld()
     // The sharp shadows lie around what the camera looks at.
     eyeOn.copy(lens.position).addScaledVector(lens.getWorldDirection(hit),14)
-    pipeline.shadow(eyeOn,24);pipeline.draw(lens,null,{lapse});lapse=0
+    pipeline.shadow(eyeOn,24);thin.during(lens,steady.rows(w,h),()=>pipeline.draw(lens,null,{lapse}));lapse=0
   }
   function frame(now){
     request=0
@@ -307,13 +308,13 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   async function build(){
     await step('Opening the hangar',30)
     place=hangar({software,known,adopt:view=>pipeline.adopt(view)});blocks=[...BLOCKS,...place.blocks]
-    root.add(place.root,place.air)
+    root.add(place.root,place.air);await thin.ready
     for(const [i,mech] of mechs.entries()){
       await step('Building '+mech.name)
       const view=new MechView(mech,{detail:i?'crowd':'fight'}),b=BERTHS[i]
-      pipeline.adopt(view);root.add(view.root)
+      thin.prepare(view);pipeline.adopt(view);root.add(view.root)
       crew.push({view,life:life(view,b),box:new T.Box3(V(b.at[0]-5.5,0,b.at[1]-5.5),V(b.at[0]+5.5,mech.height,b.at[1]+5.5))})
-      wear(i);crew[i].life.update(0);place.berth(i,'idle');tell('lamp',{at:beside(b,0,20,12)})
+      thin.reset(crew);wear(i);crew[i].life.update(0);place.berth(i,'idle');tell('lamp',{at:beside(b,0,20,12)})
       if(i)continue
       if(running){dress(true);place.update(0,lens);film(0);compile(r,root,paint)}
       await launched(r)
@@ -324,7 +325,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     for(const [i,c] of crew.entries()){
       await step('Finishing '+mechs[i].name)
       // Drawn once, so that it is on the card before somebody comes near.
-      c.view.refine(i?'fight':'crowd');if(running&&!software)paint()
+      c.view.refine(i?'fight':'crowd');thin.prepare(c.view);if(running&&!software)paint()
       c.fine=true
     }
     for(const id of [...Object.values(known.guns).filter(g=>!g.home).map(g=>g.id),...book.state.won]){
@@ -333,7 +334,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     cast(false)
     // The shaders of the arena are still being made. The test would measure them too.
     await launched(r)
-    if(running)steady.settle(paint)
+    if(running){thin.warm(paint);steady.settle(paint)}
     built=true;screens.loading('');performance.mark('load ready');tell('built')
   }
   function dress(on){
