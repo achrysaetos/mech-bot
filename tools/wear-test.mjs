@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import './assets.mjs'
 import {Vector3} from 'three'
-import {defineMech} from '../src/mech/blueprint.js'
+import {biped} from '../src/mech/biped.js'
 import {SOUND, SIDES} from '../src/mech/works.js'
 import {Battle} from '../src/combat/battle.js'
 import {flaw, loss, stageOf} from '../src/combat/wear.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),{kestrel,stiletto,broadside,longreach,thunderhead}=mechs
+const bare={id:'bare',name:'Bare',height:13.5},bare0=biped(bare)
 const SHELL={id:'test',kind:'shell',push:0,damage:0}
 function meet(a=kestrel,b=kestrel,{far=30,seed=1}={}){
   const battle=new Battle({seed,fighters:[{mech:a},{mech:b,at:[0,far],yaw:Math.PI}]});battle.step([]);return battle
@@ -76,13 +77,16 @@ const tests={
     const lines=[];run(battle,1500,()=>[{aim:[0,8,60],primary:true}],()=>{for(const e of battle.events)if(e.type==='fire'&&e.weapon==='pike')lines.push(new Vector3(...e.dir).normalize().sub(new Vector3(0,8,60).sub(new Vector3(...e.at)).normalize()))})
     assert.ok(lines.length>5);const side=lines.map(l=>Math.sign(l.x));assert.ok(side.filter(s=>s===Math.sign(bend[0])).length>.85*side.length)
   },
-  'a dead loader is slow and jams, and says when it works again'(){
-    const shots=(works)=>{const battle=meet(thunderhead);ruin(battle,0,...works);const ev=run(battle,3600,[{aim:[0,8,30],secondary:true}]);return {fired:ev.filter(e=>e.type==='fire'&&e.weapon==='autocannon').length,jams:ev.filter(e=>e.type==='jam').length,clear:ev.filter(e=>e.type==='cleared').length}}
-    const good=shots([]),bad=shots(['feed.autocannon']);assert.equal(good.jams,0);assert.ok(bad.jams>2&&Math.abs(bad.jams-bad.clear)<=1);assert.ok(bad.fired<.7*good.fired)
+  'the hit that breaks a loader jams the gun, and from then on it is slow'(){
+    const fire=works=>{const battle=meet(thunderhead);ruin(battle,0,...works);return run(battle,2400,[{aim:[0,8,30],secondary:true}]).filter(e=>e.type==='fire'&&e.weapon==='autocannon').length}
+    const good=fire([]),bad=fire(['feed.autocannon']);assert.ok(bad<.75*good&&bad>.3*good,bad+' of '+good)
+    const battle=meet(thunderhead),ev=[];for(let i=0;i<40&&!ev.some(e=>e.stage===3);i++){battle.events=[];shoot(battle,'feed.autocannon',12,{who:0,dir:[0,0,-1]});ev.push(...battle.events)}
+    assert.equal(ev.filter(e=>e.type==='jam').length,2);const after=run(battle,400,[{aim:[0,8,30],secondary:true}]),clear=after.findIndex(e=>e.type==='cleared'),shot=after.findIndex(e=>e.type==='fire'&&e.weapon==='autocannon')
+    assert.ok(clear>=0&&shot>clear)
   },
   'dead tubes keep their rockets, on their own side only'(){
     const battle=meet(broadside,kestrel,{far:60});ruin(battle,0,'feed.rockets.L')
-    const ev=run(battle,3000,[{aim:[0,8,60],secondary:true,target:1}]),out=ev.filter(e=>e.type==='misfire');assert.ok(out.length>3&&out.every(e=>/L/.test(e.mount)))
+    const ev=run(battle,3000,[{aim:[0,8,60],secondary:true,target:1}]),out=ev.filter(e=>e.type==='misfire');assert.ok(out.length>3&&out.every(e=>/L/.test(e.mount)));assert.ok(Math.abs(out.length/(out.length+ev.filter(e=>e.type==='fire'&&/L/.test(e.mount)).length)-.75)<.1)
   },
   'a stiff shoulder follows a target late'(){
     const off=works=>{const battle=meet(longreach,kestrel,{far:40}),f=ruin(battle,0,...works);let sum=0;run(battle,600,i=>[{aim:[Math.sin(i/60)*18,6,40]}],i=>{if(i<200)return;const {at,dir}=f.drive.muzzle('rail');sum+=dir.angleTo(new Vector3(Math.sin(i/60)*18,6,40).sub(at))});return sum}
@@ -94,11 +98,20 @@ const tests={
     const burn=works=>{const battle=meet(kestrel,kestrel,{far:70});ruin(battle,0,...works);return run(battle,480,[{side:1,boost:true}]).filter(e=>e.type==='stutter').length}
     assert.equal(burn([]),0);assert.ok(burn(['reactor'])>=2)
   },
-  'an extra radiator adds its share until it is shot off'(){
-    const mech=defineMech({id:'spare',name:'Spare',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'},pack:{joint:'base'}},mounts:{},weapons:{},zones:{core:{hp:500,vital:true},pack:{hp:50,sheds:true,parts:['pack']}},hit:[{zone:'core',part:'hull',box:[[0,3,0],[2,4,2]]},{zone:'pack',part:'pack',box:[[0,3,-2],[1,1,1]]}],
-      works:{main:{kind:'cooling',part:'hull',at:[0,3,0],zone:'core'},spare:{kind:'cooling',part:'pack',at:[0,3,-2],load:.3,name:'spare radiator'}},chassis:{radius:2,walk:5,boost:9,full:4,strafe:1,boostStrafe:1,turn:1,grip:9,accel:9,boostAccel:9,hover:0,gravity:9}})
-    const battle=meet(mech,mech),f=battle.fighters[1];assert.ok(Math.abs(f.strain.cooling-1.3)<1e-9);assert.equal(mech.works.spare.zone,'pack')
-    battle.damage(battle.fighters[0],f,'pack',500,'test',f.centre,new Vector3(0,0,1),{},SHELL);run(battle,1);assert.ok(Math.abs(f.strain.cooling-1)<1e-9)
+  'a plate that is bolted on anywhere guards what is behind it, and what is too much for it goes on'(){
+    const guard=(joint,at)=>biped({...bare,parts:{pad:{joint,at,zone:'pad',draw(f){f.disk('mid',[0,0,0],'z',.7,.2)},hit:[{box:[[0,0,0],[1.4,1.4,.2]]}]}},zones:{pad:{hp:80,sheds:true,bolted:true}}})
+    for(const [work,off] of [['knee.L',[0,0,1.6]],['cooling',[0,0,-1.8]],['elbow.R',[0,0,1.4]]]){
+      const {joint,at,zone}=bare0.works[work],mech=guard(joint,at.map((n,i)=>n+off[i])),dir=[0,0,-Math.sign(off[2])]
+      const battle=meet(kestrel,mech),e=battle.fighters[1],from=e.drive.locate(joint,mech.works[work].at),way=new Vector3(...dir).applyAxisAngle(new Vector3(0,1,0),e.drive.yaw)
+      const shot=amount=>{const start=from.clone().addScaledVector(way,-5),hit=battle.trace(start,way.clone().multiplyScalar(6),.1,battle.fighters[0]);battle.damage(battle.fighters[0],e,hit.zone,amount,'test',start.addScaledVector(way,6*hit.t),way,{},SHELL)}
+      battle.events=[];shot(50);assert.deepEqual(battle.events.filter(e=>e.type==='hit').map(e=>[e.zone,e.damage]),[['pad',50]],work);assert.equal(e.works[work].wear,0)
+      battle.events=[];shot(130);assert.deepEqual(battle.events.filter(e=>e.type==='hit').map(e=>e.zone),['pad',zone],work);assert.ok(e.works[work].wear>0)
+      assert.ok(e.zones.pad.lost&&!e.volumes.some(v=>v.zone==='pad'))
+    }
+  },
+  'a dead gyro opens the circle of the aim and is easier to push over'(){
+    const go=works=>{const battle=meet(kestrel,kestrel,{far:70}),f=ruin(battle,0,...works);run(battle,240,[{side:1,boost:true}]);return [f.spread,f.kick.now]}
+    const [good,firm]=go([]),[bad,soft]=go(['gyro']);assert.ok(bad>1.4*good);assert.ok(soft<.65*firm)
   },
   'the crew puts back plate and machinery, and a half repair is half'(){
     const battle=meet(),e=battle.fighters[1];for(let i=0;i<4;i++)shoot(battle,'knee.L',30);run(battle,1);assert.ok(e.strain.speed<1)

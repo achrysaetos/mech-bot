@@ -146,7 +146,7 @@ const words=text=>text.split(' ')
 const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets vents works lamp shots pilot cooling signals support heats coupling gun guns swap handling weather marks chains')
 const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
   chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel thrust boostAccel boostThrust brake heave sway gravity hover jump steady gait trail')}
-const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin chain'),zones:words('hp vital sheds over armor plate lost weapons parts')}
+const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin chain'),zones:words('hp vital sheds over bolted armor plate lost weapons parts')}
 
 export function biped(given){
   // The mech again with more guns that its right arm may pick up. Each set of guns is built once.

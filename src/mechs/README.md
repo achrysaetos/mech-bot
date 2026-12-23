@@ -354,11 +354,11 @@ zones:{legL:{plate:{front:120,side:50,rear:30,top:40}}},            // null for 
 works:{
   'knee.L':{load:1.2},                                              // changes a usual one
   gyro:null,                                                        // takes one away
-  spare:{kind:'cooling',part:'packX',at:[0,0,.3],load:.3,name:'spare radiator'}  // adds one, in the coordinates of a part
+  vane:{kind:'cooling',part:'vane3',at:[0,0,.3],load:.3,name:'spine vane'}  // adds one, in the coordinates of a part
 }
 ```
 
-A side of a `plate` is the damage that it takes before it is gone. `kind` is the sort of armour, one for all sides or a table by side, and `parts:{front:['kit.chest.0']}` names add-on plates that go with their side. `load` is the share of the job that a piece does. The usual pieces of a kind that work together add up to 1, so a spare radiator with `load:.3` cools a third better until something hits it. A `feed` without `mounts` loads every gun faster by its `load`. `node tools/wear-lab.mjs` plays duels and lists what breaks in them.
+A side of a `plate` is the damage that it takes before it is gone. `load` is the share of the job that a piece does. The usual pieces of a kind that work together add up to 1, so take from one what you give to another. `node tools/wear-lab.mjs` plays duels and lists what breaks in them.
 
 The standard hit volumes fit Kestrel's armour and grow with the girth. If you draw a much bigger pauldron, give your own: `hit:{pauldron:[{box:[[0,.2,0],[2.6,2.4,3.2]]}]}`. The volumes of `back` and `pauldron` reach above the shoulders. Gear with a zone of its own that stands up there can sit behind them, and then they take its hits. Make them smaller in that case, because the check does not see it.
 

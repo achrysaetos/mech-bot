@@ -140,7 +140,7 @@ export function defineMech(spec){
       need(!owner[p],'part '+p+' is in zones '+owner[p]+' and '+name)
       owner[p]=name
     }
-    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,plate:z.plate,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
+    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,bolted:!!z.bolted,plate:z.plate,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
   }
   // Where steam and hot air leave the body, and the zone that takes the place with it when it falls off.
   const vents=(spec.vents||[]).map((v,i)=>{
@@ -205,8 +205,7 @@ export function defineMech(spec){
   const works=worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassis,hand:spec.hand},own)
   for(const [id,w] of Object.entries(works)){need(w.kind&&w.joint&&w.zone,'works '+id+' needs kind, zone and a part or a joint');need(w.load>=0,'works '+id+' load is not a number')}
   for(const z of Object.values(zones)){
-    if(z.plate)for(const key of Object.keys(z.plate))need(SIDES.includes(key)?z.plate[key]>=0:['kind','parts'].includes(key),'zone '+z.name+' plate has no '+key+', or it is not a number')
-    for(const list of Object.values(z.plate?.parts||{}))for(const p of list)known(parts,p,'zone '+z.name+' plate')
+    if(z.plate)for(const key of Object.keys(z.plate))need(SIDES.includes(key)&&z.plate[key]>=0,'zone '+z.name+' plate has no '+key+', or it is not a number')
     z.plate=platesOf(z,Object.values(works).filter(w=>w.zone===z.name))
   }
   const heats=Object.entries(spec.heats||{})

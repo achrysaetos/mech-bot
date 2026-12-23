@@ -8,7 +8,7 @@ import {systems as standard} from './systems.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,DOWN=vector(0,-1,0)
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
-const HOT=100,COOLED=40,WRECK=.5,PULSE=.25,CLEAR={t:Infinity,who:null,zone:null}
+const HOT=100,COOLED=40,WRECK=.5,DEEP=6,PULSE=.25,CLEAR={t:Infinity,who:null,zone:null}
 // Count down without leaving a rounding residue that would cost an extra tick.
 const tock=(clock,dt)=>clock-dt>1e-6?clock-dt:0
 // Lower an arm from where it is. It gets there, where damp alone only comes closer.
@@ -349,12 +349,13 @@ export class Battle{
     if(!e.alive)return
     const zone=this.ask('zone',struck,{who:e,spec,amount})
     let z=e.zones[zone]
-    const {armor}=e.mech.zones[zone],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
+    const {armor,bolted}=e.mech.zones[zone],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
     const side=dir.y<-.7?'top':facing>.5?'front':facing<-.5?'rear':'side'
     amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source})
     if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
-    z.hp=Math.max(0,z.hp-amount)
+    const over=bolted&&!z.lost?Math.max(0,amount-z.hp):0
+    amount-=over;z.hp=Math.max(0,z.hp-amount)
     this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir)})
     if(z.hp>0||z.lost)return
     z.lost=true;e.touch()
@@ -362,7 +363,13 @@ export class Battle{
     for(const id of weapons)e.weapons[id].disabled=true
     e.assess()
     this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at)})
+    if(over)this.beyond(f,e,over/armor[side],weapon,at,dir,source,spec)
     if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,...source,at:round(e.middle)})}
+  }
+  // What a plate that is bolted on could not stop goes on to whatever is behind it.
+  beyond(f,e,amount,weapon,at,dir,source,spec){
+    const way=dir.clone().normalize(),step=way.clone().multiplyScalar(DEEP),from=at.clone().addScaledVector(way,-.2),hit=first(from,step,e.volumes,spec?.radius??0,1)
+    if(hit)this.damage(f,e,hit.zone,amount,weapon,from.addScaledVector(step,hit.t),dir,source,spec)
   }
   // Take everything out of the air and off the floor.
   clear(){

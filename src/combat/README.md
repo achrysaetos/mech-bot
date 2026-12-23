@@ -120,7 +120,7 @@ hit:[
 
 A zone also has armour plate and machinery, which decide how well it works long before it is lost. See [Armour and machinery](#armour-and-machinery).
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A zone with `bolted:true` is armour that hangs on the body. It can sit anywhere, on any joint, with a hit volume of its own. It takes every shot that meets it, and what is more than it has left goes on along the same line into whatever is behind it. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
@@ -128,7 +128,7 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 
 The health of a zone is its structure. What the pilot notices is what sits inside it. Every zone with machinery has armour plate on each side, and the machinery sits at a real place behind it: the knee in the knee, the reactor in the chest, the loader at the back of the gun. [wear.js](wear.js) has the rules and all numbers, [mech/works.js](../mech/works.js) the usual set that a mech gets from its joints, jets and guns.
 
-1. A hit meets the plate of the side it came from. The plate wears by the damage of the shot. While it holds, it takes up to a third off the structure, and only a share of the shot gets through to the machinery. That share grows as the plate wears. [rounds.js](rounds.js) decides it for each kind of shot and plate.
+1. A hit meets the plate of the side it came from. The plate wears by the damage of the shot. While it holds, it takes up to a third off the structure, and only an eighth of the shot gets through to the machinery, two fifths when the plate is about to go.
 2. When a plate has nothing left, a `breach` event names the side. From then on every shot at that side goes all the way in and hurts a sixth more.
 3. What gets through wears the machinery close to the line of the shot, most of all the closest piece. `wear` goes from 0 to 1. The first twentieth costs nothing. From there the function falls evenly until the piece is dead at .95. A `fail` event tells each time a piece becomes `worn` (.16), `failing` (.5) or `dead` (.95).
 4. The machinery of a lost zone is dead.
@@ -141,13 +141,13 @@ The health of a zone is its structure. What the pilot notices is what sits insid
 | `shoulder` | The arm turns slower, sticks and jerks |
 | `elbow` | The guns of that arm shake |
 | `motor` | The same as a shoulder, for a gun on a mount of its own |
-| `barrel` | It is bent, so shots go to one side: always the same one, up to 2 degrees, away from the shot that bent it. They also scatter. A beam loses up to two fifths of its damage |
-| `feed` | Reloads take up to 1.6 times as long. Guns jam (`jam`, `cleared`), rockets stay in their tubes (`misfire`) |
+| `barrel` | It is bent, so shots go to one side: always the same one, up to 2.6 degrees, away from the shot that bent it. They also scatter. A beam loses up to two fifths of its damage |
+| `feed` | Reloads take up to twice as long. The hit that takes a loader to failing, and the one that kills it, jam the gun there and then (`jam`), until its mech has worked it free (`cleared`). A launcher leaves up to three of four rockets in their tubes (`misfire`) |
 | `reactor` | Guns and thrusters make more heat, the chest turns slower. From half its wear a long burn of the thrusters cuts out for half a second (`stutter`) |
 | `cooling` | The mech cools slower, also with open vents |
 | `thruster` | Speed on thrusters. With more thrust left on one side the mech turns and drifts to the other |
 | `gyro` | The kick and the pushes that the mech can take, and the circle of its aim |
-| `optics` | Missiles turn slower and lock on in a narrower cone, guns scatter a little |
+| `optics` | Missiles turn slower and lock on in a narrower cone, guns scatter |
 
 Legs and thrusters are apart on purpose. A mech with ruined knees still flies well, but every landing hurts. One without thrusters has to walk.
 
@@ -194,7 +194,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
-| `jam`, `cleared` | `who, weapon, seconds`: a gun with a bad loader is stuck for so long, and works again |
+| `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long. It works again |
 | `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
 | `stutter` | `who, at`: a failing reactor cut the thrusters |
 | `buckle` | `who, leg, power, at`: a bad knee gave way under a landing. A `stagger` or a `fall` follows |

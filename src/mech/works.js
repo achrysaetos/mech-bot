@@ -23,8 +23,7 @@ const flatten=(z,shares)=>Object.fromEntries(SIDES.map(s=>[s,Math.round(z.hp*sha
 export function platesOf(zone,works){
   const {plate}=zone,rows=PLATE[zone.vital?'core':zone.name==='head'?'head':LIMB.test(zone.name)?'limb':'gear']
   if(plate===null||!plate&&!works.length)return null
-  const {kind={},parts={},...sides}=plate??flatten(zone,rows)
-  return {...Object.fromEntries(SIDES.map(s=>[s,sides[s]??0])),kind:Object.fromEntries(SIDES.map(s=>[s,(typeof kind==='string'?kind:kind[s])??'steel'])),parts}
+  return {...Object.fromEntries(SIDES.map(s=>[s,0])),...plate??flatten(zone,rows)}
 }
 
 // Machinery of one kind on both sides of the body has these ids: knee.L, thruster.R, barrel.rail.
@@ -75,10 +74,10 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
       put('feed.'+key,{kind:'feed',at:back(.95),...row})
     }
   }
-  for(const [id,row] of Object.entries(given)){if(row===null)delete works[id];else works[id]={load:1,...works[id]??{extra:true},...row}}
+  for(const [id,row] of Object.entries(given)){if(row===null)delete works[id];else works[id]={load:1,...works[id],...row}}
   for(const [id,w] of Object.entries(works))Object.assign(w,{id,name:w.name??KINDS[w.kind]})
   return works
 }
 
 // How a body without a scratch works: factors on what it can do, and how far each piece of machinery is gone.
-export const SOUND=Object.freeze({speed:1,turn:1,grip:1,leap:1,boost:1,veer:0,kick:1,cooling:1,heat:1,load:1,sight:1,sway:1,lame:Object.freeze({L:0,R:0}),servo:Object.freeze({}),k:Object.freeze({})})
+export const SOUND=Object.freeze({speed:1,turn:1,grip:1,leap:1,boost:1,veer:0,kick:1,cooling:1,heat:1,sight:1,sway:1,lame:Object.freeze({L:0,R:0}),servo:Object.freeze({}),k:Object.freeze({})})
