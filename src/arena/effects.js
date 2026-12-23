@@ -345,18 +345,23 @@ export function effects({software,pipeline,wind}){
       gas.add(PLUME,x,0,z,0,0,0,{size:2.2+1.8*w,life:2,color:FLOOR,opacity:.7,burn:0,turn:0})
       spray(x,.2,z,0,.35,0,14*w,13,.03,{wide:1.1});shards(STONE,x,.2,z,0,.9,0,5*w,7,.2);grit(x,z,26*w,5.5,2*w)
     },
-    // A part of a falling mech strikes the floor or a wall. A big one throws up a ring of dust.
+    // A part of a falling mech strikes the floor or a wall. The air under a big one drives a low ring of dust
+    // outwards. It is thin and soon gone, for what lies there is what the player wants to see.
     thud(e,c){
       const [x,y,z]=e.at,[a,b,d]=e.normal,w=c.weight*sqrt(e.load)
       if(w<.25)return
       if(b>.5){
-        skirt(x,z,3+12*w,.5+1.1*w,3+7*w,.6+1.2*w,{opacity:.35+.35*e.load,life:1.8+1.6*w})
-        gas.add(PLUME,x,0,z,0,0,0,{size:1.2+2.8*w,life:1.2+w,color:FLOOR,opacity:.55+.25*e.load,burn:0,turn:0})
+        skirt(x,z,4+16*w*w,.6+1.4*w,5+10*w,.7+1.1*w,{opacity:.2+.16*e.load,life:.9+.7*w})
         grit(x,z,24*w,3+4*w,.8+1.6*w)
-      }else gas.add(JET,x,y,z,0,0,0,{size:1+2*w,life:1+.6*w,color:CONCRETE,opacity:.8,burn:0,way:[a,b+.1,d],drag:3})
+      }else gas.add(JET,x,y,z,0,0,0,{size:1+2*w,life:.8+.4*w,color:CONCRETE,opacity:.6,burn:0,way:[a,b+.1,d],drag:3})
       shards(STONE,x,y+.2,z,a,b*.8,d,1+7*w*w,3+5*w,.12+.14*w)
       // Steel that scrapes over concrete.
       spray(x,y+.1,z,a*.7,b*.35,d*.7,5+16*w,7+8*w,.024,{wide:1.1})
+    },
+    // The toes of a dead leg, pulled over the floor.
+    scrape(e,c){
+      const [x,y,z]=e.at,a=e.from[0]-x,d=e.from[2]-z,l=hypot(a,d)||1
+      spray(x,y+.08,z,a/l,.3,d/l,5*c.weight,7,.02,{wide:.55,life:.7})
     },
     // Cover that breaks. The blocks themselves are drawn by the cover.
     crack(e){debris(e,1,.6)},
