@@ -38,7 +38,9 @@ export function follow(drive){
     const kind=rig.groups.gear.includes(j.name)?'gear':j.name.split('.')[0]
     if(!LOOSE[kind])return []
     const set={...LOOSE[kind],...own[kind],...own[j.name]}
-    return set.share?[{joint:j,set,limb:kind in LIMBS,springs:AXES.map(()=>new Spring({hz:set.hz/tempo,damp:set.damp}))}]:[]
+    // The forearm points the gun together with the shoulder above it.
+    const aims=!!(j.aim||(kind==='elbow'&&mech.joints[j.parent].aim))
+    return set.share?[{joint:j,set,aims,limb:kind in LIMBS,springs:AXES.map(()=>new Spring({hz:set.hz/tempo,damp:set.damp}))}]:[]
   })
   const track=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),v:vector(),dv:vector()}]))
   const spins=Object.fromEntries([...new Set(hangs.map(h=>h.joint.parent))].map(n=>[n,{q:new Quaternion(),w:vector(),dw:vector()}]))
@@ -81,9 +83,10 @@ export function follow(drive){
     },
     step(dt){for(const h of hangs)for(const s of h.springs)s.step(0,dt)},
     pose(rig){
-      for(const {joint,set,limb,springs} of hangs){
-        const w=(limb?rig.swing:1)*(joint.aim?1+(set.steady-1)*drive.aiming:1),[x,y,z]=springs.map(s=>w*set.most*Math.tanh(s.at/set.most))
-        if(x||y||z)rig.turn(joint.name,x,y,z)
+      for(const {joint,set,aims,limb,springs} of hangs){
+        const w=(limb?rig.swing:1)*(aims?1+(set.steady-1)*drive.aiming:1),[x,y,z]=springs.map(s=>w*set.most*Math.tanh(s.at/set.most))
+        // The aim must not chase what swings by itself: two springs after each other never rest.
+        if(x||y||z)rig.kick(joint.name,x,y,z)
       }
     }
   }

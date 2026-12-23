@@ -102,4 +102,5 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
 | [sight.js](sight.js), [shoulder.js](shoulder.js) | What the player looks and aims at, and where from |
 | [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
-| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | The display, the dialogs and their style |
+| [cockpit.js](cockpit.js) | The instruments at the edges: clock, cores, both mechs as figures, guns, support, stance, swaps, and what the rival says |
+| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | Standings and tags for those who watch, big calls, menu buttons, dialogs and their style |

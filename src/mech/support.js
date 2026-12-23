@@ -9,13 +9,19 @@ const {PI,sin,cos}=Math
 const HP={smoke:60,interceptor:70,brick:22}
 const TURN=.3,PITCH=.36                                  // heights of the turret's two joints
 const CELLS=[...Array(8)].map((_,i)=>[(i%2?-1:1)*.3+(i&2?.082:-.082),i&4?-.082:.082])
+const PIVOT=[0,.2,-.24]                                   // the launcher rocks on this axle
 const TUBES=[-1,0,1].map(k=>({at:[k*.215,.5,.03],turn:[-.6,k*.16,0]}))
 
 // ---- Smoke: three canisters in open tubes ----
-function rack(f,{side}){
+function base(f,{side}){
   f.pad('frame',[0,.045,-.02],.66,.09,.74,.03,.014)
   for(const x of [-.25,.25])for(const z of [-.31,.27])f.face([x,.09,z],'y').bolt(0,0,0,.034)
-  f.hull('graphite','y',[[.09,0,-.22,.56,.32,.06],[.36,0,-.25,.56,.28,.06],[.5,0,-.27,.46,.2,.05]],.02)
+  f.hull('graphite','y',[[.09,0,-.24,.5,.26,.05],[.2,0,-.25,.4,.2,.05]],.02)
+  for(const s of [-1,1])f.face([s*.2,PIVOT[1],PIVOT[2]],'x',s).disk('nickel',[0,0,0],'z',.075,.1,.012,20)
+  if(side)bracket(f,.3)
+}
+function rack(f){
+  f.hull('graphite','y',[[.19,0,-.2,.3,.3,.04],[.36,0,-.25,.56,.28,.06],[.5,0,-.27,.46,.2,.05]],.02)
   f.face([0,.25,-.385],'z',-1).grille(O,.4,.2,4,'mid',.04)
   for(const s of [-1,1]){
     const c=f.flip(s)
@@ -36,7 +42,6 @@ function rack(f,{side}){
     t.disk('frame',[0,0,-.3],'z',.095,.1,.016,24)
     t.hose('rubber',[[0,-.02,-.34],[0,-.08,-.42],[0,-.2,-.4],[0,-.28,-.3]],.026)
   }
-  if(side)bracket(f,.3)
 }
 const canister=i=>f=>{
   const t=f.at(TUBES[i].at,TUBES[i].turn)
@@ -85,10 +90,10 @@ function block(f){
     for(const x of [-.082,.082])for(const y of [-.082,.082])c.hoop('mid',[x,y,.3],'z',.072,.057,.05,.006,22)
     const o=c.face([.171,0,-.02],'x')
     o.panel('armor',[[-.19,-.12],[-.19,.07],[-.13,.12],[.19,.12],[.19,-.07],[.13,-.12]],-.02,.014,.014,.012,.006)
-    o.slash(-.1,0,.014,.03,.12,'ivory',2);o.grille([.08,0,.012],.13,.14,3,'mid',.02)
+    o.slash(-.1,0,.014,.03,.12,'ivory',2);o.grille([.08,0,.018],.13,.14,3,'mid',.02)
     c.face([0,.182,0],'y').warning([-.02,0,.001],.7)
     c.face([0,0,-.31],'z',-1).grille(O,.18,.18,3,'mid',.03)
-    c.disk('bronze',[-.18,0,0],'x',.1,.03,.006,24)
+    c.disk('bronze',[-.176,0,0],'x',.1,.04,.006,24)
   }
 }
 const dart=i=>f=>f.at([...CELLS[i],0]).turn('ivory',O,'z',[[.02,-.1],[.052,-.09],[.052,.3],[.044,.34],[.016,.372]],16)
@@ -96,7 +101,6 @@ const dart=i=>f=>f.at([...CELLS[i],0]).turn('ivory',O,'z',[[.02,-.1],[.052,-.09]
 // ---- Reactive bricks: a tile on studs that stay behind ----
 const TILE=[[-.36,-.17],[-.29,-.23],[.29,-.23],[.36,-.17],[.36,.17],[.29,.23],[-.29,.23],[-.36,.17]]
 const tile=i=>f=>{
-  f.pad('dark',[0,0,.055],.62,.38,.05,.05,.008)
   const g=f.at([0,0,.26])
   slab(g,'armor',TILE,{t:.18,c:.055})
   g.panel('light',[[-.25,-.1],[-.2,-.14],[.2,-.14],[.25,-.1],[.25,.1],[.2,.14],[-.2,.14],[-.25,.1]],-.03,.012,.014,.02,.007)
@@ -136,7 +140,7 @@ const flap=k=>f=>{
   for(const x of [-.29,.29])g.bolt(x,-.12,0,.022)
 }
 
-const LIMIT={smoke:'joint at turn mirror scale side',interceptor:'joint at turn mirror scale side',brick:'joint at turn scale',vent:'joint at turn scale'}
+const LIMIT={smoke:'joint at turn mirror scale side',interceptor:'joint at mirror scale side',brick:'joint at turn scale',vent:'joint at turn scale'}
 // Turn the `support` of a blueprint into parts, joints, zones and mounts.
 export function equip(spec){
   const {support}=spec
@@ -148,21 +152,26 @@ export function equip(spec){
     for(const key of Object.keys(s))if(!LIMIT[kind].split(' ').includes(key))fail(kind+' has no '+key+'. It takes '+LIMIT[kind])
     if(!s.joint||s.at?.length!==3)fail(kind+' needs a joint and at:[x,y,z] in model coordinates')
     const {joint,at,turn=O,mirror=false,scale:k=1}=s,row={at,turn,mirror,scale:[k,k,k]}
-    return {...row,joint,row,frame:frameOf(row),up:y=>place(frameOf(row),[0,y,0])}
+    return {...row,joint,row,frame:frameOf(row),up:(...p)=>place(frameOf(row),p)}
   }
   if(smoke){
-    const {joint,row}=seat('smoke',smoke),own={joint,...row,zone:'smoke'}
+    const {joint,row,frame,up}=seat('smoke',smoke),own={joint:'rack',...row,zone:'smoke'}
     zones.smoke={hp:HP.smoke,sheds:true}
-    parts.smoke={...own,draw:f=>rack(f,smoke),hit:[{box:[[0,.46,0],[.76,.94,.84]]}]}
-    TUBES.forEach((_,i)=>parts['canister'+i]={...own,draw:canister(i)})
+    joints.rack={parent:joint,at:up(...PIVOT),spin:{axis:direct(frame,[1,0,0]),by:{'smoke.recoil':-.5}}}
+    parts.smoke={...own,joint,draw:f=>base(f,smoke),hit:[{box:[[0,.46,0],[.76,.94,.84]]}]}
+    parts.rack={...own,draw:rack}
+    TUBES.forEach(({at,turn},i)=>{
+      parts['canister'+i]={...own,draw:canister(i)}
+      mounts['canister'+i]={part:'canister'+i,at:[at[0],at[1]+.36*sin(.6),at[2]+.36*cos(.6)],dir:[sin(turn[1])*cos(.6),sin(.6),cos(turn[1])*cos(.6)]}
+    })
     hidden.smoke=TUBES.map((_,i)=>'canister'+i)
   }
   if(interceptor){
     const {joint,row,up}=seat('interceptor',interceptor),own={...row,zone:'interceptor'}
-    const head=up(TURN),axis=up(TURN+PITCH)
+    const head=up(0,TURN,0),axis=up(0,TURN+PITCH,0)
     zones.interceptor={hp:HP.interceptor,sheds:true}
     joints.turret={parent:joint,at:head,turn:{y:{'guard.yaw':1}}}
-    joints.cells={parent:'turret',at:axis,turn:{x:{'guard.pitch':1}}}
+    joints.cells={parent:'turret',at:axis,turn:{x:{'guard.pitch':1,'guard.recoil':-.06}},move:{z:{'guard.recoil':-.07}}}
     parts.interceptor={joint,...own,draw:f=>ring(f,interceptor),hit:[{box:[[0,.14,0],[.76,.28,.8]]}]}
     parts.turret={joint:'turret',...own,at:head,draw:yoke,hit:[{box:[[0,.55,0],[.4,.55,.3]]}]}
     parts.cells={joint:'cells',...own,at:axis,draw:block,hit:[{box:[[0,0,0],[.96,.38,.66]]}]}
@@ -204,7 +213,7 @@ export function dress(view,systems){
   const show=(name,on)=>{if(!view.loose.has(name)&&view.dressed?.[name]!==on){(view.dressed||={})[name]=on;view.hide(name,!on)}}
   for(const id of support.fits){
     const s=systems.find(s=>(s.id||s)===id),left=s?.left??Infinity
-    const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke']:['interceptor','turret','cells']
+    const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','rack']:['interceptor','turret','cells']
     for(const name of own)show(name,!!s&&!(s.f&&s.f.zones[name]?.lost))
     support.charges[id]?.forEach((name,i)=>show(name,!!s&&i<left))
   }

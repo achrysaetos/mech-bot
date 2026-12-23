@@ -87,7 +87,7 @@ void main(){
     vec3 d=flashAt[i].xyz-place.xyz;
     float far=dot(d,d);
     // Close to a large cloud the light comes from all around the near side.
-    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far*1.3+place.w*place.w*2.4+12.));
+    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far*1.5+place.w*place.w*3.+30.));
   }
   // One number carries two: how thick the cloud is, in hundredths, and what is left of it.
   left=fract(tone.a);body=vec4(tone.rgb,floor(tone.a)*.01);
@@ -260,7 +260,7 @@ export class Gas{
       if(look===JET){to[at+4]=d[i+17];to[at+5]=d[i+18];to[at+6]=d[i+23]}
       to[at+7]=look
       to[at+8]=d[i+11];to[at+9]=d[i+12];to[at+10]=d[i+13];to[at+11]=Math.round(d[i+14]*100)+min(.996,left)
-      to[at+12]=frame;to[at+13]=d[i+15]*(1+d[i+16]*exp(-age*26))*clear;to[at+14]=d[i+17];to[at+15]=d[i+19]
+      to[at+12]=frame;to[at+13]=d[i+15]*(1+d[i+16]*(.7*exp(-age*26)+.3*exp(-age*5)))*clear;to[at+14]=d[i+17];to[at+15]=d[i+19]
     }
     this.geometry.instanceCount=m
     this.cover=cover;this.full+=(cover-this.full)*.1

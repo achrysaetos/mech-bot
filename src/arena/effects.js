@@ -2,8 +2,7 @@
 // Fire, smoke and dust are gas.js, sparks and marks are particles.js, shots in flight are not here.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {world} from '../render/world.js'
-import {air, AIR} from '../render/layers.js'
+import {air} from '../render/layers.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {tracers} from './tracers.js'
@@ -68,6 +67,13 @@ function models(root,most){
     }
     return g
   }
+  // A scrap of armour with a torn edge, bent by the blow that tore it off.
+  const scrap=()=>{
+    const edge=[1,.62,.95,.5,.9,.7,1.05,.58].map((r,i)=>new T.Vector2(.62*r*sin(i*PI/4),.46*r*cos(i*PI/4+.3)))
+    const g=new T.ExtrudeGeometry(new T.Shape(edge),{depth:.05,bevelEnabled:false}).rotateX(PI/2),at=g.attributes.position
+    for(let i=0;i<at.count;i++)at.setY(i,at.getY(i)+.55*at.getX(i)**2-.35*at.getX(i)*at.getZ(i))
+    return g
+  }
   const tube=(a,b,length,z,hex)=>part(new T.CylinderGeometry(a,b,length,12).rotateX(PI/2).translate(0,0,z),hex)
   const make=(look,...parts)=>{
     const mesh=new T.InstancedMesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,...look}),most)
@@ -75,7 +81,7 @@ function models(root,most){
     return mesh
   }
   return [
-    make({metalness:.75,roughness:.5},part(lump(0,.24,.42),0x34343a)),
+    make({metalness:.6,roughness:.55},part(scrap(),0x2c2b2a)),
     make({metalness:0,roughness:.95},part(lump(0,.7,.34),0x5d5852)),
     make({metalness:.85,roughness:.36},tube(.13,.13,.86,-.05,0x7d5a2c),tube(.09,.13,.16,.46,0x5d431f),tube(.15,.15,.07,-.5,0x4a3417))
   ]
@@ -85,7 +91,7 @@ export function effects({software,pipeline}){
   const root=new T.Group();root.name='effects'
   const full=software?.7:1
   const gas=new Gas(1200),streaks=new Streaks(1600),flares=new Flares(200),marks=new Marks(160,120)
-  const solid=models(root,320),chips=new Rows(320,17)
+  const solid=models(root,640),chips=new Rows(640,17)
   // Three lamps that never leave the scene: a changing number of lights would rebuild every shader.
   const lamps=[0,1,2].map(()=>new T.PointLight(0xffffff,0,90,2)),flash=lamps.map(()=>({power:0,left:0,life:1}))
   root.add(...lamps,...[marks.sheet,gas,streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
@@ -111,15 +117,17 @@ export function effects({software,pipeline}){
       streaks.spark(x,y,z,(a+n.x*wide)*s,(b+n.y*wide)*s,(c+n.z*wide)*s,life*between(.25,1.1)*(1.2-.5*quick),width*between(.5,1.2)*(1.25-.6*quick),heat*between(.8,1.08))
     }
   }
-  function shards(kind,x,y,z,a,b,c,count,speed,scale,smoking=0){
+  function shards(kind,x,y,z,a,b,c,count,speed,scale,smoking=0,life=5){
     for(let i=some(count*full);i>0;i--){
       const row=chips.next(),d=chips.data,s=speed*between(.3,1.1),big=between(.45,1)**2
       n.randomDirection()
       d[row]=x;d[row+1]=y;d[row+2]=z;d[row+3]=(a+n.x*.7)*s;d[row+4]=(b+abs(n.y)*.6)*s;d[row+5]=(c+n.z*.7)*s
       n.randomDirection();d[row+6]=n.x;d[row+7]=n.y;d[row+8]=n.z;d[row+9]=random()*TAU;d[row+10]=between(4,16)/(.4+big)
-      d[row+11]=0;d[row+12]=between(3.5,7);d[row+13]=scale*(.3+1.1*big);d[row+14]=smoking*big*between(.6,1.2);d[row+15]=kind;d[row+16]=0
+      d[row+11]=0;d[row+12]=life*between(.7,1.4);d[row+13]=scale*(.3+1.1*big);d[row+14]=smoking*big*between(.6,1.2);d[row+15]=kind;d[row+16]=0
     }
   }
+  // Fine gravel that jumps off the floor.
+  const grit=(x,z,count,speed,wide)=>{for(let i=some(count*full);i>0;i--){const a=random()*TAU,far=wide*sqrt(random());shards(STONE,x+sin(a)*far,.04,z+cos(a)*far,sin(a)*.5,1.1,cos(a)*.5,1/full,speed,.12,0,1.3)}}
   // The empty case leaves the breech on the outer side of the gun.
   function eject(c,mount,x,y,z,a,b,d,s){
     const {drive,mech}=c.f,{joint}=mech.mounts[mount]
@@ -150,7 +158,7 @@ export function effects({software,pipeline}){
       gas.add(PLUME,x,0,z,0,0,0,{size:r*between(1.05,1.25)+.18*r*big,life:2.5*slow,color:ground,opacity:.8,burn:0,turn:0})
       skirt(x,z,5+r,r*.35,r*2.9,r*.4,{color:ground,opacity:.6,life:3.4*slow})
       marks.add(SCORCH,x,z,r*between(.75,.95),between(18,26),.86,FIRE,1)
-      shards(STONE,x,.3,z,0,1.1,0,4+r*1.6,6+r*1.35,.07+r*.022,r>4?1:0)
+      shards(STONE,x,.3,z,0,1.1,0,5+r*3.2,5+r*1.5,.16+r*.05,r>4?.6:0)
     }
     gas.add(BLAST,x,mid,z,0,r*.35,0,{size:r*1.12,life:2.5*slow,color:SOOT,burn:1.6,glare:11,drag:1.4,rise:.5,wind:.3})
     for(let i=some((1.4+big*1.8)*full);i>0;i--){
@@ -163,7 +171,10 @@ export function effects({software,pipeline}){
     for(let i=some((1.4+1.4*big)*smoky*full);i>0;i--)
       smoke(x+between(-r,r)*.35,mid+r*between(.2,.9),z+between(-r,r)*.35,between(-1,1),between(.8,2),between(-1,1),[.075,.068,.062],r*.68,4.6*slow,.75,{delay:.4*slow,rise:.5,drag:.8,swell:1.1})
     spray(x,mid,z,0,low?.5:.1,0,16+r*6,15+r*3.8,.03+r*.003,{wide:1,life:1.35})
-    shards(STEEL,x,mid,z,0,.4,0,1+r*.8,8+r*1.5,.09+r*.022,r>4?1.2:0)
+    // Burning scraps that rain down after it, and torn steel in front of the fire.
+    for(let i=some((2+r*1.6)*full);i>0;i--){n.randomDirection();streaks.spark(x+n.x*r*.4,mid+n.y*r*.3,z+n.z*r*.4,n.x*r*1.7,(abs(n.y)*1.6+.4)*r*1.3,n.z*r*1.7,between(1.4,2.8),between(.05,.1),.78,6.5,.7)}
+    shards(STEEL,x,mid,z,0,.35,0,(low?3:6)+r*(low?2:4.5),6+r*1.7,.3+r*.085,r>4?.5:0)
+    if(low)grit(x,z,8+r*5,4+r,r*.8)
     light(x,mid+r*.3,z,FIRE,85*r*r,.16+.12*big);light(x,mid+r*.5,z,FIRE,16*r*r,.8*slow)
   }
   // The blow that an impact already drew.
@@ -213,7 +224,7 @@ export function effects({software,pipeline}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,3+3*s,1.4*s,5*s,.9+.6*s,{opacity:.34,life:1.8,delay:.05})
-      if(s<1.5)eject(c,e.mount,x,y,z,a,b,d,s)
+      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing)eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       const [a,b,d]=e.to,s=heft(spec.damage)
@@ -277,12 +288,12 @@ export function effects({software,pipeline}){
     step(e,c){
       const w=c.weight,[x,,z]=e.at
       skirt(x,z,3+3.4*w,.8*w,1.6+1.8*w,.55+.55*w,{opacity:.3+.16*w,life:1.6+.7*w})
-      if(w>.9)shards(STONE,x,.1,z,0,.7,0,1.5*w,2.6*w,.1)
+      grit(x,z,14*w*w,2.4+1.8*w,.9*w)
     },
     bite(e,c){
       const [x,y,z]=e.at,w=c.weight
       gas.add(PLUME,x,0,z,0,0,0,{size:1.5+.8*w,life:1.5,color:FLOOR,opacity:.8,burn:0,turn:0})
-      spray(x,max(.1,y),z,0,.6,0,12*w,8,.026);shards(STONE,x,.1,z,0,1,0,5*w,5,.2)
+      spray(x,max(.1,y),z,0,.6,0,12*w,8,.026);shards(STONE,x,.1,z,0,1,0,4*w,5,.18);grit(x,z,14*w,5,.6)
     },
     brace(e,c){
       if(e.phase!=='set'||!e.at)return
@@ -297,7 +308,7 @@ export function effects({software,pipeline}){
       const {radius}=c.f.mech.chassis,w=c.weight,[x,,z]=e.at
       skirt(x,z,11+7*w,radius*.6,10+6*w,1.3+.95*w,{opacity:.75,life:3})
       gas.add(PLUME,x,0,z,0,0,0,{size:2.2+1.8*w,life:2,color:FLOOR,opacity:.7,burn:0,turn:0})
-      spray(x,.2,z,0,.35,0,14*w,13,.03,{wide:1.1});shards(STONE,x,.2,z,0,.9,0,7*w,7,.24)
+      spray(x,.2,z,0,.35,0,14*w,13,.03,{wide:1.1});shards(STONE,x,.2,z,0,.9,0,5*w,7,.2);grit(x,z,26*w,5.5,2*w)
     },
     // Cover that breaks. The blocks themselves are drawn by the cover.
     crack(e){debris(e,1,.6)},
@@ -405,8 +416,6 @@ export function effects({software,pipeline}){
 
   // --- drawing ---
   function face(camera){
-    // Until the picture is drawn in passes, the camera has to see this layer itself.
-    if(world.seeing&&!world.seeing.value)camera.layers.enable(AIR)
     streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
     streaks.begin();flares.begin()
     if(match)flight.face(match)
@@ -415,10 +424,15 @@ export function effects({software,pipeline}){
     for(let k=0;k<chips.count;k++){
       const i=k*17,mesh=solid[d[i+15]]
       turn.setFromAxisAngle(n.set(d[i+6],d[i+7],d[i+8]),d[i+9])
-      mesh.setMatrixAt(mesh.count++,place.compose(p.set(d[i],d[i+1],d[i+2]),turn,size.setScalar(d[i+13]*min(1,(d[i+12]-d[i+11])*2))))
+      mesh.setMatrixAt(mesh.count++,place.compose(p.set(d[i],d[i+1],d[i+2]),turn,shape(d,i,size)))
     }
     for(const mesh of solid)mesh.instanceMatrix.needsUpdate=true
     streaks.end();flares.end();marks.draw();gas.draw(camera)
+  }
+  // Every piece is stretched its own way, so that few look alike. The cases are all the same.
+  function shape(d,i,out){
+    const s=d[i+13]*min(1,(d[i+12]-d[i+11])*2)
+    return d[i+15]===BRASS?out.setScalar(s):out.set(s*(.55+abs(d[i+6])),s*(.8+.4*abs(d[i+7])),s*(.55+abs(d[i+8])))
   }
   function reset(){
     for(const pool of [streaks,flares,marks])pool.rows.count=0

@@ -15,6 +15,7 @@ import {glass} from './glass.js'
 import {governor} from './governor.js'
 import {layers} from './layers.js'
 import {stage} from '../scenes/stage.js'
+import {DUSK} from '../render/lights.js'
 
 const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
@@ -23,7 +24,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
   const front=glass()
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,before=null
+  let place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,lapse=0,drawn=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
@@ -63,8 +64,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
       await fx.load(r);eye.through((from,to)=>fx.gas.hides(from,to))
-      extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
-      extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software}))
+      extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline}))
+      extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software,pipeline}))
     }
     const plan={entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)}
     const fight=new Match(plan),first=next.entrance&&fight.mode==='duel'&&!scenes.calm()?new Match(plan):null
@@ -106,7 +107,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // The first picture compiles the shaders, so it is drawn while the loading screen still covers it,
   // with the thruster flames that would come later.
   function enter(){
-    scene.background=place.background;scene.fog=place.fog
+    pipeline.light(place.light||DUSK,place.weather)
     eye.enable(true);hands.enable(true);panel.show(true);front.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
     for(const {wake} of cast)wake.flames.visible=true
@@ -115,6 +116,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){
     const world=dt*eye.pace
+    lapse+=world
     drawn+=dt
     spare=Math.min(.1,spare+world)
     while(spare>=TIMESTEP){
@@ -129,7 +131,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const c of cast)c.body.update(world)
     fx.update(world,match)
     eye.update(dt,match,hands)
-    place.update(dt,match)
+    place.update(dt,match,world)
     for(const l of extras)l.update?.(world,match,dt)
     if(!scenes.on&&match.phase==='over'&&!match.shown&&filmed())close()
   }
@@ -149,8 +151,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     fx.face(camera)
     for(const l of extras)l.face?.(camera)
     pipeline.shadow(eye.focus,eye.span,190)
-    pipeline.draw(camera,fx.root)
-    panel.update(match,{camera,watch:eye.watch,paused})
+    pipeline.draw(camera,fx.root,{lapse,pace:eye.pace});lapse=0
+    panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
     front.update(drawn,{hands,camera,hidden:panel.clean||scenes.on});drawn=0
   }
   function frame(now){
@@ -185,7 +187,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(on){
       before={background:scene.background,fog:scene.fog}
       pipeline.pilot(true);classList.remove('light')
-      Object.assign(pipeline.settings,{mode:'final',occlusion:software?0:1,light:false,shadow:true,bloom:.42})
+      Object.assign(pipeline.settings,{mode:'final',occlusion:1,light:false,shadow:true,bloom:.42})
       if(match&&!loading)enter()
       else await start()
     }else{
