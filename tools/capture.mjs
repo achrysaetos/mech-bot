@@ -7,7 +7,7 @@ import {pick} from './mechs.mjs'
 const browser=await launch()
 const fps=Number(process.env.FPS||25),width=Number(process.env.W||960),height=Number(process.env.H||800)
 const full=process.argv.includes('--full')
-const times=full?Array.from({length:fps*DEMO},(_,i)=>i/fps):[0,.57,1.76,2.16,3.83,5.71,6.27,7.23,8]
+const times=full?Array.from({length:fps*DEMO},(_,i)=>i/fps):[0,.7,1.9,2.6,4,7.2,7.9,9,12]
 const dest=full?'checks/run':'checks'
 mkdirSync(dest,{recursive:true})
 const output=[],errors=[]

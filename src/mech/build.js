@@ -78,8 +78,9 @@ export function compile(mech,{named=false,audit=true}={}){
 }
 
 // The fight version: the whole mech in one mesh with one bone per part and its colours in the
-// vertices, so that it takes a single draw call. Bone order follows mech.parts.
-export function compact(mech){
+// vertices, so that it takes a single draw call. Bone order follows mech.parts. The level 'crowd' has a
+// third of the triangles. `pieces` tells which vertices and indices each drawn piece has, in the order of design().
+export function compact(mech,level='fight'){
   const bones=Object.keys(mech.parts),names=Object.keys(mech.finishes)
   const looks=names.map(n=>{
     const [hex,metal,rough,glow=0,strength=0]=mech.finishes[n]
@@ -87,12 +88,13 @@ export function compact(mech){
     const paint=PLAIN.includes(n)?0:1
     return {tint:[c.r,c.g,c.b],finish:[metal,rough,strength/GLOW,paint],glow:[e.r,e.g,e.b]}
   })
-  const data={position:[],normal:[],bone:[],tint:[],finish:[],glow:[]},index=[],seen=new Map()
+  const data={position:[],normal:[],bone:[],tint:[],finish:[],glow:[]},index=[],pieces=[],seen=new Map()
   const boxes=bones.map(()=>new Box3()),corner=new Vector3()
-  for(const p of design(mech,true)){
+  for(const p of design(mech,level)){
     const slot=names.indexOf(p.mat),bone=bones.indexOf(p.unit)
     const {positions,normals}=toTriangles(p.m),look=looks[slot]
-    seen.clear()
+    const piece={part:p.unit,mat:p.mat,layer:p.layer,vertices:[data.bone.length,0],indices:[index.length,0]}
+    seen.clear();pieces.push(piece)
     for(let k=0;k<positions.length;k+=3){
       const key=[0,1,2].map(i=>Math.round(positions[k+i]*1e5)+','+Math.round(normals[k+i]*200)).join()
       let id=seen.get(key)
@@ -103,6 +105,7 @@ export function compact(mech){
       }
       index.push(id)
     }
+    piece.vertices[1]=data.bone.length-piece.vertices[0];piece.indices[1]=index.length-piece.indices[0]
   }
   const count=data.bone.length,g=new BufferGeometry(),bytes=(list,size,scale=255)=>new BufferAttribute(Uint8Array.from(list,n=>Math.round(Math.min(1,n)*scale)),size,true)
   g.setAttribute('position',new Float32BufferAttribute(data.position,3))
@@ -115,5 +118,5 @@ export function compact(mech){
   g.setAttribute('glow',bytes(data.glow,3))
   g.setIndex(index)
   const centres=Object.fromEntries(bones.map((n,i)=>[n,boxes[i].getCenter(new Vector3())]))
-  return {geometry:g,centres,stats:{triangles:index.length/3,vertices:count}}
+  return {geometry:g,pieces,centres,stats:{triangles:index.length/3,vertices:count}}
 }
