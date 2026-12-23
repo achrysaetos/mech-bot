@@ -90,7 +90,7 @@ export function watch({r,pipeline,canvas,software}){
     if(!board||now-told<500)return
     told=now
     const {perSecond,busy:page}=book.recent()
-    board.textContent=`${perSecond} pictures a second   page ${page} ms   screen ${canvas.width} x ${canvas.height}   picture ${(pace.step[0]/1e6).toFixed(2)} million   solids ${pace.step[1]}   ${level}`
+    board.textContent=`${perSecond} pictures a second   page ${page} ms   screen ${canvas.width} x ${canvas.height}   picture ${(pipeline.quality.pixels/1e6).toFixed(2)} million   solids ${pipeline.quality.scale}   ${level}`
   }
   // Without a card, viewer.js has already switched everything off.
   if(!software)apply(level)
@@ -100,7 +100,7 @@ export function watch({r,pipeline,canvas,software}){
     event:e=>book.event(e),
     // `gap` is the time since the picture before this one, or 0 after a pause.
     start(gap,match){
-      if(gap>0&&!document.hidden){book.frame(gap,busy,match.battle.time,pace.at);pace.frame(gap);tune()}
+      if(gap>0&&!document.hidden){book.frame(gap,busy,match.battle.time,pace.at);if(!software){pace.frame(gap);tune()}}
       began=performance.now()
     },
     end(match){
