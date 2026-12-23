@@ -290,8 +290,11 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   function frame(now){
     request=0
     if(!running||paused)return
-    const dt=last?clamp((now-last)/1000,0,.1):0
-    pulse.battle.time=clock;steady.start(last&&now-last,pulse);last=now;lens.aspect=innerWidth/innerHeight
+    const gap=last&&now-last,dt=clamp(gap/1000,0,.1)
+    // The title only creeps along. An M1 can't draw it 60 times a second, but evenly at 30 with every pixel.
+    steady.rest(phase==='title')
+    if(!steady.due(gap)){request=requestAnimationFrame(frame);return}
+    pulse.battle.time=clock;steady.start(gap,pulse);last=now;lens.aspect=innerWidth/innerHeight
     advance(dt)
     if(!running)return
     paint();steady.end(pulse);request=requestAnimationFrame(frame)

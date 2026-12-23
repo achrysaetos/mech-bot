@@ -17,6 +17,10 @@ Press the key left of the 1 (`` ` ``) in a fight. A line at the top shows pictur
 
 `arena.steady.fights` holds the last fights. If the page is an artifact that declares a database, each fight is also saved there under `speed/`. It is never sent anywhere else.
 
+## A picture that hardly moves
+
+`steady.rest(true)` draws it 30 times a second with the pixels that this leaves time for, and `steady.due(gap)` says when the next one is due. The title of the garage uses it. A machine that can draw every pixel 60 times a second goes on doing so.
+
 ## Check a change
 
 ```sh

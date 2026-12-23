@@ -2,7 +2,7 @@
 // ends. It chooses the level of quality behind the loading screen, lets the pacer change the number
 // of pixels during the fight, and writes down how each fight ran.
 import {CANVAS, LEVELS, ORDER, cost} from './quality.js'
-import {pacer, fit, GOAL} from './pacer.js'
+import {pacer, fit, GOAL, STILL} from './pacer.js'
 import {log} from './log.js'
 
 const KEY='mech-bot quality'
@@ -17,14 +17,16 @@ const keep=value=>{try{localStorage.setItem(KEY,JSON.stringify(value))}catch{}}
 export function watch({r,pipeline,canvas,software,key=true}){
   const gl=r.getContext(),pixel=new Uint8Array(4),pace=pacer(),book=log(),fights=[]
   const wait=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-  let {choice='auto'}=recall(),level='medium',began=0,busy=0,board=null,told=0,ended=null,settled=false,held=false
+  let {choice='auto'}=recall(),level='medium',began=0,busy=0,board=null,told=0,ended=null,settled=false,held=false,resting=false,rested=0,quick=false
   if(!LEVELS[choice])choice='auto'
-  function tune(){[pipeline.quality.pixels,pipeline.quality.scale]=pace.step}
+  // Half as many pictures, unless this machine can draw them all with every pixel.
+  const half=()=>resting&&!quick&&!held
+  function tune(){[pipeline.quality.pixels,pipeline.quality.scale]=half()?LEVELS[level].steps[rested]:pace.step}
   function use(){
     const {steps,...values}=LEVELS[level]
     Object.assign(pipeline.quality,values);tune()
   }
-  function apply(name){level=name;pace.set(LEVELS[name].steps);use()}
+  function apply(name){level=name;rested=0;pace.set(LEVELS[name].steps);use()}
   // Pixels of the canvas per CSS pixel. It never changes in a fight.
   function ratio(width,height){
     if(software)return min(.68,640/height)
@@ -54,7 +56,7 @@ export function watch({r,pipeline,canvas,software,key=true}){
       }
     }
     const {steps}=LEVELS[level]
-    pace.set(steps,fit(steps,0,ms));tune()
+    pace.set(steps,fit(steps,0,ms));rested=fit(steps,0,ms,GOAL*2);quick=ms<=GOAL;tune()
   }
   // Everything about one fight, once it is decided or left.
   function close(match){
@@ -101,9 +103,17 @@ export function watch({r,pipeline,canvas,software,key=true}){
     resume(){if(!software)use()},
     reset(match){book.reset();ended=null},
     event:e=>book.event(e),
+    // While the picture hardly moves, it can be drawn half as often, evenly and with more pixels.
+    rest(on){
+      if(on===resting)return
+      resting=on;if(!on)pace.again()
+      if(!software)tune()
+    },
+    // Whether it is time for the next picture, `gap` milliseconds after the last one.
+    due:gap=>!half()||!gap||gap>=STILL,
     // `gap` is the time since the picture before this one, or 0 after a pause.
     start(gap,match){
-      if(gap>0&&!document.hidden){book.frame(gap,busy,match.battle.time,pace.at);if(!software){pace.frame(gap);tune()}}
+      if(gap>0&&!document.hidden){book.frame(gap,busy,match.battle.time,pace.at);if(!software){if(!half())pace.frame(gap);tune()}}
       began=performance.now()
     },
     end(match){
