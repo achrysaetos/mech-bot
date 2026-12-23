@@ -7,6 +7,7 @@ import {heft, cube} from './brace.js'
 import {body} from '../mechs/kestrel/armour.js'
 import {equip} from '../arsenal/carry.js'
 import {equip as fitOut} from './support.js'
+import {string} from './chain.js'
 
 const PI=Math.PI,O=[0,0,0]
 // The pose the art is drawn in: left side, metres.
@@ -142,10 +143,10 @@ function spine(f,length){
 
 // Every field there is. A misspelt one would otherwise do nothing, without a word.
 const words=text=>text.split(' ')
-const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets lamp shots pilot cooling signals support heats coupling gun guns swap handling weather marks')
+const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets vents lamp shots pilot cooling signals support heats coupling gun guns swap handling weather chains marks')
 const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
   chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel thrust boostAccel boostThrust brake heave sway gravity hover jump steady gait trail')}
-const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin'),zones:words('hp vital sheds armor lost weapons parts')}
+const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin chain'),zones:words('hp vital sheds armor lost weapons parts')}
 
 export function biped(given){
   // The mech again with more guns that its right arm may pick up. Each set of guns is built once.
@@ -160,7 +161,7 @@ export function biped(given){
   return mech
 }
 function build(given,refit){
-  const spec=fitOut(given.coupling?equip(given):given),hand=spec.hand
+  const spec=string(fitOut(given.coupling?equip(given):given)),hand=spec.hand
   const fail=message=>{throw Error('Mech '+(spec.id||'?')+': '+message)}
   const only=(table,known,what)=>{for(const key of Object.keys(table||{}))if(!known.includes(key))fail(what+' has no '+key+'. It takes '+known.join(', '))}
   only(given,SPEC,'the blueprint')

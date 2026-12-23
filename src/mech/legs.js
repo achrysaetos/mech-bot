@@ -23,8 +23,6 @@ const TWIST=.34
 // How eagerly a foot in the air follows a change of mind, per second.
 const HASTE=20
 const gain=(rows,s,axis)=>rows.reduce((sum,[i,signal,k])=>i===axis?sum+k*(s[signal]??0):sum,0)
-// How far a foot is tipped, with what the blueprint adds to it. Toes on a joint of their own turn back by as much.
-export const pitch=(l,s)=>l.roll+gain(l.spec.tilt,s,0)
 const line=vector(),spot=vector(),heading=vector(),spare=new Quaternion(),hung=new Quaternion()
 
 // Planted feet that step in turn. A step is a swing of gait.time seconds and a beat of gait.rest with
@@ -204,7 +202,8 @@ export class Legs{
     veer.addScaledVector(spot.copy(due).sub(goal),HASTE*HASTE*dt).multiplyScalar(1/(1+HASTE*dt)**2);goal.addScaledVector(veer,dt)
     const way=a.goal?a.to:this.facing(l)+drive.angular*horizon,held=stand.foot(l.id)?.heel||0
     a.way=a.way===undefined?way:a.way+wrap(way-a.way)*soon;a.held=a.held===undefined?+!!held:a.held+(!!held-a.held)*soon
-    const span=Math.hypot(a.from.x-goal.x,a.from.z-goal.z),stride=Math.min(1,span*gait.reach)
+    // A hurried step stays low.
+    const span=Math.hypot(a.from.x-goal.x,a.from.z-goal.z),stride=Math.min(1,span*gait.reach)*Math.min(1,a.duration/(.55*gait.time))
     l.sole.lerpVectors(a.from,goal,easing)
     // A wide mech carries its feet round in a bow.
     const bow=(gait.bow||0)*size*stride*Math.sin(PI*t)*l.s
@@ -230,10 +229,10 @@ export class Legs{
     const soft=.05*this.size
     let sum=1
     for(const l of this.legs){
-      const {trail,joints:[hip]}=l.spec,goal=rig.goals.foot[l.id],loose=rig.loose[l.id]||0
+      const {trail,tilt,joints:[hip]}=l.spec,goal=rig.goals.foot[l.id],loose=rig.loose[l.id]||0
       l.free=loose
       l.turn=wrap(l.footYaw-drive.yaw)
-      const roll=pitch(l,s)
+      const roll=l.roll+gain(tilt,s,0)
       // The foot turns over its own edge, so the ankle rises and comes forward with it.
       const flat=Math.min(clamp(s.lift/.4,0,1),this.clear),fore=l.foot.fore(roll)*(1-flat),rise=l.foot.rise(roll),deep=l.a.y+l.sole.y+rise
       l.ankle.copy(l.sole).sub(spot.set(drive.pos.x,0,drive.pos.z))

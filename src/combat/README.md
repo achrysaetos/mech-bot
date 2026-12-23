@@ -27,7 +27,7 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `aim` | World point `[x,y,z]` to point every weapon at, or null |
 | `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire, up to 50 degrees off it, or fly straight |
 | `primary`, `secondary`, `special` | true while the trigger is held |
-| `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it |
+| `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it. A mech that was thrown out of it goes back in while this stays true |
 | `vent` | true for as long as the pilot wants the heat vents open |
 | `smoke` | true while the key is held. One canister goes for each new press |
 | `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
@@ -83,7 +83,7 @@ Kestrel deals about 55 damage a second to another Kestrel at 40 m with every tri
 
 ## Recoil
 
-Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next one adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. In the air and on thrusters nothing holds a mech, so a kick pushes it further but never makes it stumble.
+Every shot kicks the mech that fires it, by its `impulse`. Mass 1 is 40 tonnes, and a standing mech takes .9 kN·s a tonne: 36 for Kestrel, 54 for Thunderhead. The body rocks by the share of that limit. Above it, the mech is thrown back .8 m and 3.5 m for each limit more, stumbles for a moment and loses its stance. A shot above .4 of the limit leaves the body rocking for a few seconds, and the next shot of that size adds to it: Thunderhead can fire one howitzer standing, but both together only dug in. A stance raises the limit. A shot that needs the stance can share a mount with a plain one. Then they are one barrel: it fires one of them at a time and reloads after every shot, so a rifle can't break the stance that its own charged shot waits for. In the air and on thrusters nothing holds a mech. A kick within the limit pushes it 2.2 times as far, one above the limit as far as on its feet, and it never stumbles.
 
 A mech declares its stance in `brace`, see [Building a mech](../mechs/README.md#the-stance).
 
@@ -115,7 +115,7 @@ hit:[
 ]
 ```
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. A zone that `sheds` breaks off: its parts disappear and shots pass through. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 

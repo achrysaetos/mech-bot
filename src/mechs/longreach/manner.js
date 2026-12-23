@@ -33,7 +33,8 @@ export const manner={
     {shift:.2,look:[-.65,.03],over:3.4,hold:6.2,turn:ready},
     {shift:.55,look:[0,.03],over:1.7,hold:5.1,turn:{...ready,neck:[.06,-.4,.32]}}
   ],
-  loose:{'shoulder.R':{share:.03},'elbow.R':{share:.03},neck:{share:.08},gear:{hz:1.3,damp:.25,share:.45,most:.3}}
+  // The spades run in a channel along the calf, so they don't swing.
+  loose:{'shoulder.R':{share:.03},'elbow.R':{share:.03},neck:{share:.08},gear:{hz:1.3,damp:.25,share:.45,most:.3},'spade.L':{share:0},'spade.R':{share:0}}
 }
 export const gait={
   time:.95,rest:.08,start:.2,lead:.47,slack:.45,settle:.55,

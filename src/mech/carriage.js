@@ -83,7 +83,7 @@ export function carriage(drive){
   // The steel itself rings after a blow, much faster than the body sways.
   const ring=[new Spring({hz:4.6/tempo,damp:.13/man.shudder}),new Spring({hz:5.7/tempo,damp:.12/man.shudder})]
   const all=Object.values(body)
-  let falling=0,sunk=false,low=0,was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,rooted=0,habit=-1,wait=TICS,seen=0,from=[0,0]
+  let falling=0,sunk=false,low=0,was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS,seen=0,from=[0,0]
   const reach=walker?walker.legs.map(l=>({l,tall:l.h.y-l.a.y,out:l.a.clone().sub(l.h).setY(0),at:new Vector3()})):[]
   const level=(tall,d)=>sqrt(Math.max(.1,tall*tall-d*d))
   // Goes to the next habit when the time of this one is up. Any motion ends it.
@@ -104,8 +104,7 @@ export function carriage(drive){
   function aim(input={}){
     const {fly,boost,move,forward,surge,slew,stand,angular,rise}=drive
     // Rooted in a stance, or holding still for a new gun, the body stays over the middle.
-    rooted=Math.max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0)
-    const ground=(1-fly)*(1-rooted)*(1-Math.min(1,boost*1.4))
+    const rooted=Math.max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0),ground=(1-fly)*(1-rooted)*(1-Math.min(1,boost*1.4))
     let x=0,z=0,h=0,lead=0,bear=0
     for(const f of reach){
       const {l}=f
@@ -161,10 +160,10 @@ export function carriage(drive){
       const at=k=>body[k].at,calm=quiet*man.breathe,n=(k,hz)=>rig.noise(k,hz)
       const load=s.load,up=s.fly,squat=drive.prelaunch>0?crouch(drive,.5*size):0
       const breath=sin(drive.time*PI*2*.27/tempo),hum=calm*n(8,7.3)
-      // While it aims, handling.js says how it carries its arms. A stance leaves both a third.
-      const own=(1-drive.aiming)*(1-.65*drive.stand.eased)
+      // handling.js holds the arms while it aims, and the whole body in a stance.
+      const own=(1-drive.stand.eased)**2
       for(const joint in held){
-        const {arm,rows}=held[joint],free=arm?own:joint==='waist'||joint==='base'?1-rooted:1
+        const {arm,rows}=held[joint],free=arm?own*(1-drive.aiming):own
         sum.fill(0)
         for(const {fade,row} of rows)for(let i=0;i<6;i++)sum[i]+=free*fade.at*row[i]
         rig.turn(joint,sum[0],sum[1],sum[2]);rig.move(joint,sum[3],sum[4],sum[5])
@@ -176,7 +175,7 @@ export function carriage(drive){
       rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+at('peer')-.012*calm*breath,.24*at('steer')-man.gaze*at('counter')+at('look')-.28*at('follow'),-.83*man.gaze*at('tilt')-.4*at('roll'))
       // The lower the hips, the higher the arms, so that what they carry stays off the floor.
       const deep=Math.max(0,low-squat/size-.35),raise=.16*s.move+.25*up+.3*drive.boost+.3*load+1.1*man.carry*deep
-      if(deep||sunk||was.altitude>0||drive.stand.spec?.kind==='kneel')rig.floor()
+      if(deep||sunk||was.altitude>0)rig.floor()
       for(const [side,k] of [['L',1],['R',-1]]){
         if(!rig.has('shoulder.'+side))continue
         const b=drive.boost

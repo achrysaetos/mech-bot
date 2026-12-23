@@ -6,7 +6,11 @@ export const manner={
   lean:.1,dash:.31,brace:.21,stomp:.6,
   spring:1.2,damp:1.1,breathe:1.5,lead:1.2,
   // The hands stay where the eyes are, whatever the body does under them.
-  loose:{neck:{share:.18},'shoulder.R':{share:.12},'elbow.R':{share:.12},'shoulder.L':{share:.2},'elbow.L':{share:.2}},
+  // The plates of the shield slide in channels, so they don't swing against each other.
+  loose:{
+    neck:{share:.18},'shoulder.R':{share:.12},'elbow.R':{share:.12},'shoulder.L':{share:.2},'elbow.L':{share:.2},
+    ...Object.fromEntries(['leaf.L','leaf.R','stage','skirt'].map(n=>[n,{share:0}]))
+  },
   // The bearing on the left forearm turns the shield upright and to the front.
   poses:{
     stand:{

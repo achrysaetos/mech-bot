@@ -51,12 +51,14 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `arms` | How each arm fights: `aim`, `punch`, `chop`, `sweep` |
 | `mounts`, `weapons` | Where shots leave from and what they do. See [the combat interface](../combat/README.md) |
 | `support` | Where the smoke canisters, the interceptor, the reactive bricks and the heat vents sit. See [below](#support-systems) |
+| `chains` | Rows of links that hang between moving parts, such as an ammunition belt. See [below](#belts-and-chains) |
 | `zones`, `hit` | Changes to health and to the volumes that shots strike |
 | `glow` | One colour for eyes, lenses and lights |
 | `weather` | How worn the paint is. Without it a mech gets the usual amount. `{chips:1,dust:1,soot:1,grime:1}` run from 0 to 3, `reach` is how high the dust climbs in metres, `primer`, `steel` and `earth` are colours, and `parts:{shield:{chips:2}}` multiplies chips, dust or soot for single parts. [worn.js](../mech/worn.js) finds the edges, muzzles and corners by itself |
 | `finishes` | Paint. `{armor:[0x7f786f,.36,.487]}` is sRGB colour, metalness, roughness, and optionally emissive colour and strength. `light`, `armor` and `mid` are the three armour tones of [palette.js](../mech/palette.js), and `ivory` and `amber` are its markings. You can add your own names |
 | `chassis` | Speed, weight, turning and jump |
 | `jets` | Thruster flames that appear while boosting or climbing |
+| `vents` | Where steam leaves the body, as a list of `{part,at,dir}`: when it overheats, when the pilot opens the vents, and for as long as a signal called `steam` is above 0 |
 | `cooling` | Heat lost per second. 20 by default. A mech overheats at 100 |
 | `pilot` | Advice for computer pilots: `{range:[near,far]}`, the distance in metres that the mech fights best at |
 | `marks` | Painted marks, see [Marks](#marks). Every mech gets some without asking |
@@ -207,7 +209,7 @@ support:{
 
 You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
 
-Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip.
+Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip. A number in place of `true` turns the arms round the box by that angle: `side:Math.PI/2` reaches forward.
 
 | Field | Size (x, y, z) | Origin and axes |
 | --- | --- | --- |
@@ -217,6 +219,16 @@ Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only t
 | `vents` | .84, .96, .1 each | On the back, +z out. The flaps open with the signal `vent` |
 
 To see a pair, or what is left of it, use `PARAM='{"support":["smoke","bricks"]}' npm run render -- --mech=<id>`.
+
+### Belts and chains
+
+```js
+chains:{belt:{zone:'belt',pitch:.27,slack:.05,run:{'spun.gun':1.7},
+  through:[{joint:'chest',at:[-1.6,9.4,-2.9],dir:[-1,0,0],up:[0,1,0]},{joint:'elbow.R',at:[-3.9,7.6,0],dir:[0,-1,0],up:[-1,0,0]}],
+  draw:(f,i,count)=>{},hit:i=>i%3===1?[{capsule:[[0,0,-.3],[0,0,.3]],r:.32}]:[]}}
+```
+
+A row of links runs through two or more places, in model coordinates, that ride on joints. `dir` is the way it runs there and `up` its outer face. It keeps its length in every pose: it bends more when its ends come closer. `pitch` is the length of a link in metres and `slack` the share that it is longer than the shortest smooth way. `run` turns signals into metres that it feeds. Each link is a part and a joint, `belt.0` and so on, drawn with +z the way it runs, +y its outer face and x its width. The first and the last one belong inside something. A belt with a zone of its own that `sheds` falls off link by link.
 
 ### Joints and gain tables
 
@@ -274,6 +286,8 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
 
+A signal is worked out before the joints are placed, so the pose that it can read is the one before. What has to stop at the floor gives back a function instead: `floor:(s,{joints:{slab}})=>()=>…`. In a `turn` or a `move` table it is called when its joint is placed, and by then every joint above that one is where it belongs in this pose. Kestrel's shield does this.
+
 `heats:{part:signal}` makes the metal of a part glow with heat: 0 is cold, .3 dull red, .7 orange, 1 nearly white. Every bare metal does it, the finish `ember` most of all. Use that one for coils, vents and barrels.
 
 ## Movement
@@ -307,7 +321,7 @@ brace:{
   name:'Dig in',kind:'dig',              // the word on the display, and dig | kneel | lean | slide | trade for sound and effects
   start:'hold',                          // hold: the pilot's button | fire: while it fires and walks forward | dash: on thrusters or in the air
   in:1,out:1.2,                          // seconds
-  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet
+  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet. With start:'dash' they are 1
   limit:2.2,                             // times the kick it takes standing
   feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
                                          // A foot can also have heel, radians it is raised, knee, radians the knee turns out, and first:true to go first
