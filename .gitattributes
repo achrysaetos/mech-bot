@@ -3,5 +3,6 @@
 *.gif binary
 *.png binary
 *.woff2 binary
+*.avif binary
 docs/index.html -diff linguist-generated=true
 geometry-quality-kit/* linguist-vendored=true

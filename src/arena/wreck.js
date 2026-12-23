@@ -215,7 +215,8 @@ export class Body{
       if(fighter.mech.zones[e.zone].vital)return
       if(e.sheds)this.shed(zone,e)
       else{zone.lost=true;zone.char=.9;view.mark({char:.9},zone.parts.map(p=>p.name))}
-    }else if(e.type==='down')this.dying={t:0,length:.5+.02*fighter.mech.height,next:0,away:this.away(e,V())}
+    }else if(e.type==='crew'){if(e.stage==='done'&&e.zone)this.mend(e.zone)}
+    else if(e.type==='down')this.dying={t:0,length:.5+.02*fighter.mech.height,next:0,away:this.away(e,V())}
   }
   // A hit lights up the plates around it.
   light(parts,e){
@@ -255,6 +256,16 @@ export class Body{
     this.view.model.frustumCulled=false
     this.pieces.push(piece)
     return piece
+  }
+  // The crew has put a part back on.
+  mend(name){
+    const zone=this.zones[name],names=zone.parts.map(p=>p.name)
+    if(zone.gone){
+      this.pieces=this.pieces.filter(piece=>!piece.parts.some(p=>names.includes(p.name)))
+      for(const part of names)this.view.retrieve(part)
+    }
+    Object.assign(zone,{gone:false,lost:false,char:0})
+    this.view.mark({char:0,flash:0},names);this.hull?.mend(names)
   }
   // The machine comes apart: the core slumps, everything else is thrown clear of it.
   burst(){

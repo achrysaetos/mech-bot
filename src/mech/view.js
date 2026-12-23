@@ -1,7 +1,7 @@
 import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
-import {climate} from './worn.js'
 import {dress} from './support.js'
+import {climate} from './worn.js'
 
 const UP=new Vector3(0,1,0)
 const built=new Map()
@@ -25,8 +25,8 @@ export class MechView{
       this.model=root;this.root.add(root);this.stats=stats
       this.nodes=this.names.map(n=>root.getObjectByName(n))
       this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]
-      for(const m of this.materials)m.userData.weather=climate(mech)
       this.equip()
+      for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
     const {geometry,stats,centres}=light(mech,detail)
@@ -94,8 +94,8 @@ export class MechView{
   }
   // Undo release, hide and mark, and return to the pose the geometry was modelled in.
   restore(){
-    for(const part of this.loose)this.root.add(this.node(part))
-    this.loose.clear();this.hidden.clear()
+    for(const part of this.loose)this.retrieve(part)
+    this.hidden.clear()
     for(const n of this.nodes){n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true}
     this.root.position.set(0,0,0);this.root.quaternion.identity()
     this.mark({char:0,flash:0})

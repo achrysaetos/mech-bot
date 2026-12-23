@@ -305,4 +305,14 @@ export class Autopilot{
       return false
     }
   }
+
+  // Which of these jobs its crew should do in the break. crew.js describes the jobs and `seen`.
+  job(jobs,seen){return seen.chief}
+  // It stands in its corner again, everybody has moved, and so has the cover.
+  regroup(){
+    const {match,battle,f}=this
+    this.paths=pathsIn(match.ground.stages?.[match.round-1]??match.ground,battle.solids,f.mech.chassis.radius)
+    this.mark=null;this.quiet=this.stuck=this.detour=this.gear=0;this.hop=false;this.pull={}
+    this.drift.set(0,0,0);this.review=0
+  }
 }

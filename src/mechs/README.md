@@ -271,6 +271,7 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `turn`, `grip` | 1.2, 5 | Turn rate in rad/s, and how fast turning responds |
 | `accel`, `boostAccel` | 4.5, 4.2 | How eagerly it goes for the speed asked for |
 | `thrust`, `boostThrust`, `brake` | 7.5, 26, 19 | The most its speed can change in m/s²: on foot, on thrusters, and as it comes off them |
+| `heave`, `sway` | 7, 6 | How quickly the body settles after a landing or a step, and leans into a start or a stop |
 | `jump`, `gravity` | `{speed:8.2,windup:.26}`, 11 | `jump:null` for a mech that stays down |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
 | `gait` | scaled to the legs and the mass | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
@@ -329,7 +330,7 @@ The line-up is bipedal war machines in the spirit of Pacific Rim, not vehicles o
 Run `npm run check -- <id>` before you open a pull request. It must pass. It checks:
 
 - closed, clean meshes, no coincident faces and no floating parts, the same audits Kestrel passes
-- no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting and jumping
+- no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting, jumping and the stance
 - `height`, and hit volumes that cover at least 80% of the silhouette and are at most 30% empty
 - mounts that sit on the geometry with a clear line of fire, and weapons that each hit a Kestrel that stands still
 - the triangle budgets: 450,000 at full detail and 48,000 in the fight version, whose silhouette must match the full one
