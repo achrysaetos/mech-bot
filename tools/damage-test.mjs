@@ -13,7 +13,7 @@ const {Body}=await import('../src/arena/wreck.js')
 const [seed='5',pair='kestrel,thunderhead']=process.argv.slice(2),mechs=await Promise.all(pair.split(',').map(loadMech))
 const same=(a,b,what)=>{for(let i=0;i<b.length;i++)if(a[i]!==b[i])assert.fail(what+' differs at '+i+': '+a[i]+' instead of '+b[i])}
 function stage(match){
-  const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')}}
+  const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},shimmer:{heat(...at){bursts.haze=(bursts.haze||0)+1;assert(at.every(Number.isFinite),'heat haze at no place')}},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')}}
   return {bursts,root,fires,lamps,bodies:match.battle.fighters.map(fighter=>{
     const view=new MechView(fighter.mech);root.add(view.root)
     return new Body(fighter,view,{lamp:null,root:new Group(),update(){}},fx)
