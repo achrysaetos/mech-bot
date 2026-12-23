@@ -227,9 +227,10 @@ export class Battle{
   sees(from,e){return this.ask('sees',true,from,e)}
   fly(s,dt){
     const {spec}=s,owner=this.fighters[s.who]
-    if(s.target!==null&&this.fighters[s.target].alive&&this.sees(s.at,this.fighters[s.target])){
-      const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed),want=this.fighters[s.target].centre.sub(s.at).normalize()
-      s.vel.copy(steer(dir,want,spec.homing*s.seek*dt)).multiplyScalar(speed)
+    const foe=s.target===null?null:this.fighters[s.target],goal=foe?.alive&&this.sees(s.at,foe)?this.ask('seek',foe.centre,s):null
+    if(goal){
+      const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed)
+      s.vel.copy(steer(dir,goal.sub(s.at).normalize(),spec.homing*s.seek*dt)).multiplyScalar(speed)
     }
     if(spec.drop)s.vel.y-=spec.drop*dt
     // An item can move its own shot, or burst it early. It then hands back null.
