@@ -14,7 +14,7 @@ const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
 // What a cloud is made of, as the share of light it sends back.
-const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.78,.8,.82],PAINT=[.16,.15,.14]
+const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.5,.52,.54],PAINT=[.16,.15,.14]
 
 // The colour of a mech's own lights at full saturation, so that it reads as coloured light and blooms.
 const tints=new WeakMap()
@@ -353,8 +353,8 @@ export function effects({software,pipeline}){
     drive.locate(joint,at,p);drive.heading(joint,dir,u)
     for(let k=some(count);k>0;k--){
       const s=between(7,12)*force
-      gas.add(JET,p.x,p.y,p.z,u.x*2,u.y*2,u.z*2,{size:between(2.2,3.4)*force,life:between(.7,1.1),color:STEAM,opacity:.4,burn:0,way:[u.x+between(-.1,.1),u.y+between(-.1,.1),u.z+between(-.1,.1)],drag:2,delay:random()*.2})
-      smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*s,u.y*s+1,u.z*s,STEAM,between(.8,1.3)*force,1.6,.3,{rise:1.6,drag:2.4,delay:random()*.25})
+      gas.add(JET,p.x,p.y,p.z,u.x*2,u.y*2,u.z*2,{size:between(2.2,3.4)*force,life:between(.7,1.1),color:STEAM,opacity:.3,burn:0,way:[u.x+between(-.1,.1),u.y+between(-.1,.1),u.z+between(-.1,.1)],drag:2,delay:random()*.2})
+      smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*s,u.y*s+1,u.z*s,STEAM,between(.8,1.3)*force,1.6,.2,{rise:1.6,drag:2.4,delay:random()*.25})
     }
   }
   // Model coordinates of a mech to world coordinates.
