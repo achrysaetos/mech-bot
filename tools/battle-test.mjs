@@ -126,6 +126,10 @@ const tests={
     const pace=i=>(spun[i+1]-spun[i])*120
     assert.ok(pace(2)<.3&&pace(100)>.95&&pace(400)<.1&&pace(898)===0)
   },
+  'barrels run down when their mech falls during the wind-up'(){
+    const spun=[],{of}=fight(block({weapons:{w:{...shell,windup:.5}}}),block({weapons:{w:{...beam,damage:9999}}}),{ticks:900,reply:(b,i)=>({primary:i===30}),each:b=>spun.push(b.fighters[0].drive.cues['spun.w']||0)})
+    assert.equal(of('down',0).length,1);assert.ok(spun[60]>0);assert.equal(spun[899],spun[800])
+  },
   'a stun lowers a raised arm, and an interrupted attack still has to cool down'(){
     const zap=at=>(b,i)=>({primary:i===at}),stun=block({weapons:{w:{...beam,stun:.05,damage:1,cooldown:60}}})
     const slow=block({weapons:{w:{...melee,windup:.5,recover:.5,cooldown:3}}}),cues=[]
