@@ -227,7 +227,7 @@ vec3 hollow(vec3 q,vec3 e,float what,float heat,float seed,out vec3 steel){
   if(root>0.&&(-h-sqrt(root))/k<t){
     vec3 at=o+f*(-h-sqrt(root))/k;
     float face=abs(dot(at.xz,f.xz))/(R*sqrt(k)),hoop=vessel?smoothstep(.1,.17,abs(fract(at.y*3.1+seed)-.5)):exp(-at.y*at.y*7.);
-    steel=vessel?vec3(.03)*(.3+face):vec3(.3,.29,.28)*(.25+.75*face+pow(face,12.));
+    steel=vessel?vec3(.03)*(.3+face):vec3(.2,.195,.19)*face*face*(.7+.3*step(.3,fract(at.y*7.)))+.3*pow(face,30.);
     glow=fire*heat*hoop*(.25+.75*face)*(vessel?2.6:1.5);
   }else{
     float near=dot(w-c,w-c);
