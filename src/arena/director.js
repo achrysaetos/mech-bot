@@ -633,8 +633,8 @@ export function director({canvas}){
   const flying=()=>!!tracks[match.player]?.f.alive&&match.phase!=='break'&&match.phase!=='over'
   function run(dt){
     const player=tracks[match.player],{phase}=match,over=phase==='over'
-    // In a break the player sees the crew's work from the front, and can look across at the other corner.
-    if(phase==='break'&&player){
+    // In a break the player sees the crew's work from the front, and can look across at the other corner. So can those who only watch.
+    if(phase==='break'&&(player||followed!==null)){
       const main=tracks[followed]??player
       if(shot?.kind!=='hero'||shot.main!==main)cut('hero',main)
       return
