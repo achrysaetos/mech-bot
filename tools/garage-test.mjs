@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {loadMech, mechIds} from './mechs.mjs'
 import {RIVALS} from '../src/arena/rivals.js'
-import {SYSTEMS, gunsOf} from '../src/garage/catalogue.js'
+import {gunsOf} from '../src/arsenal/index.js'
+import {SYSTEMS} from '../src/combat/support.js'
 import {callsOf, fitsOf, garageBook, parse, setupOf, sheetOf} from '../src/garage/save.js'
 import {BERTHS, BLOCKS, START, beside, clear} from '../src/garage/plan.js'
 
