@@ -147,7 +147,7 @@ export function support({root,fx,eye,software}){
       const hot=screen.count?cast.filter(c=>c.fighter.alive&&battle.glows(c.fighter)).sort((a,b)=>b.fighter.heat-a.fighter.heat):[]
       for(let i=0;i<2;i++){
         const f=hot[i]?.fighter
-        screen.glow(i,f?f.centre:p,GLOW,f?30+f.heat*.7:0)
+        screen.glow(i,f?f.centre:p,GLOW,f?45+f.heat:0)
       }
       const own=eye.watch===null||eye.watch===undefined?null:cast[eye.watch]?.fighter
       screen.watch(own?.alive?p.copy(own.drive.pos).setY(own.drive.altitude+own.mech.height*.55):null,own?own.mech.height*.5:0)

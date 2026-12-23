@@ -119,7 +119,7 @@ void main(){
         // The first two are whole machines that glow, not points.
         if(j<2)l.y=sign(l.y)*max(0.,abs(l.y)-3.6);
         float far2=dot(l,l);
-        light+=lampHue[j]*exp(-sqrt(far2)*.13)/(far2+lampAt[j].w);
+        light+=lampHue[j]*exp(-sqrt(far2)*(j<2?.3:.13))/(far2+lampAt[j].w);
       }
       float a=1.-exp(-d*thick*stride);
       sum+=light*a*through;through*=1.-a;
