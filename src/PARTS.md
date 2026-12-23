@@ -55,6 +55,7 @@ export const vents=battle=>{
 | `input(input,f)` | Before a mech obeys its pilot. Returns the input to use |
 | `before(dt)` | Everyone has moved and is posed. No weapon has fired yet |
 | `ready(yes,f,w)` | A trigger is pulled and the weapon could fire. Return false to hold it back |
+| `cooling(rate,f)` | Heat that the mech loses per second. Return the rate to use, or 0 |
 | `spread(radians,f,spec)` | Scatter of the shot that is leaving. Returns the radians to use |
 | `fired(f,w,at,dir)` | A shot has just left the barrel |
 | `sees(yes,from,e)` | Can `e` be made out from this point? Ask with `battle.sees(from,e)`. Missiles, computer pilots and the display do |
@@ -66,6 +67,7 @@ export const vents=battle=>{
 
 - To stop a shot in flight, set `spent=true` on it in `before` and emit your event.
 - Report what happens with `battle.emit(type,{who,...})`. The match, the page and the sound get it.
+- Warm a mech with `battle.warm(f,amount)`. It trips the overheat at 100 like a shot does.
 - Keep your state on the fighter under one name of your own, such as `f.support`. `f.open` belongs to the brace: `{why,left}` while a mech cannot act, or null. Open vents are `f.venting` or `f.overheated`.
 
 ## Adding something to see or hear
@@ -73,7 +75,7 @@ export const vents=battle=>{
 A layer is a function that takes the stage and returns the hooks it needs. Register it in [arena/layers.js](arena/layers.js). The page makes it once and resets it for each fight.
 
 ```js
-export const smoke=({root,fx,place,eye,ground,software})=>({
+export const smoke=({root,fx,place,eye,ground,software,pipeline})=>({
   reset(match,cast){},          // a new fight. cast[i] is {fighter,view,wake,body}
   event(e,match){},             // every event, in order
   update(world,match,dt){},     // each picture. `world` seconds have passed in the fight, `dt` on the clock on the wall
@@ -82,7 +84,7 @@ export const smoke=({root,fx,place,eye,ground,software})=>({
 })
 ```
 
-`root` is the scene group for everything in the arena.
+`root` is the scene group for everything in the arena. A `MechView` that you add goes through `pipeline.adopt(view)` first.
 
 ## Moving a mech
 

@@ -56,10 +56,10 @@ function barrels(f){
     const b=g.at([0,y,0])
     b.turn('frame',O,'z',[[.08,REAR-.3],[.13,REAR-.28],[.13,REAR+1.18],[.108,REAR+1.26],[.1,TIP-.44],[.12,TIP-.42],[.185,TIP-.07],[.185,TIP],[.135,TIP],[.1,TIP-.2],[.07,TIP-.2]],26)
     // Recoil spring round the root of each barrel.
-    for(let i=0;i<7;i++)b.disk(i%2?'nickel':'dark',[0,0,REAR+.3+i*.105],'z',.165,.055,.01,24)
+    if(!f.crowd)for(let i=0;i<7;i++)b.disk(i%2?'nickel':'dark',[0,0,REAR+.3+i*.105],'z',.165,.055,.01,24)
     b.disk('mid',[0,0,REAR+1.08],'z',.17,.1,.014,24)
     b.disk('bore',[0,0,TIP-.19],'z',.104,.02,.004,20);b.disk('scorched',[0,0,TIP-.04],'z',.19,.05,.01,26)
-    for(let i=0;i<4;i++)b.disk('dark',[0,0,TIP-.62-i*.09],'z',.122,.04,.008,20)
+    if(!f.crowd)for(let i=0;i<4;i++)b.disk('dark',[0,0,TIP-.62-i*.09],'z',.122,.04,.008,20)
   }
   for(const z of [REAR+1.36,TIP-.56])g.pad('graphite',[0,0,z],.28,.72,.12,.07,.014)
   // A heat shield with slots over both barrels.

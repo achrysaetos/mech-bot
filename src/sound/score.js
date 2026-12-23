@@ -52,7 +52,8 @@ export class Score{
     mixer.listen(camera.position,Math.atan2(-e[8],-e[10]));mixer.tempo(pace);mixer.resound()
     // The veil of walls between a sound and the ear is looked up a few times a second.
     if((this.tuned-=dt)<=0){this.tuned=.12;this.shade.clear()}
-    for(const {e,spec,last} of merge(this.queue.splice(0)))MOMENTS[e.type]?.call(this,e,{spec,last,when:clamp((e.time-this.from)/pace,0,.1)})
+    // A sound that fails is not worth a fight that stops.
+    for(const {e,spec,last} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
     this.from=battle.time
     for(const a of this.actors)this.body(a,world,dt)
     this.shots(battle,pace);this.arena(match,dt);this.cockpit(match,dt)

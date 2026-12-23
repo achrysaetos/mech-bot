@@ -1,0 +1,115 @@
+// How the kick of a gun travels through a mech: gun, arm, chest, hips. Each is a weight on a spring, and
+// what one spring passes on is what pushes the next, so the wave runs down the body by itself, arrives
+// later and softer in every heavier part, and swings back the same way.
+// Forces keep their line: a rifle at the hip twists the body, a howitzer above the shoulders tips it.
+import {Vector3, Quaternion} from 'three'
+
+const {exp,sqrt,acos,PI,min,max,hypot}=Math,TAU=2*PI
+// A spring that is hit with speed v swings out to v/(w*peak).
+const peak=z=>exp(z/sqrt(1-z*z)*acos(z))
+// One weight on a spring, in three axes. `out` is the push that it hands on.
+class Link{
+  constructor(hz,damp){this.w=TAU*hz;this.z=damp;this.rise=this.w*peak(damp);this.reset()}
+  reset(){this.x=[0,0,0];this.v=[0,0,0];this.out=[0,0,0]}
+  hit(way,reach){for(let i=0;i<3;i++)this.v[i]+=way[i]*reach*this.rise}
+  step(push,dt,ease=1){
+    const {w,z,x,v,out}=this
+    for(let i=0;i<3;i++){
+      out[i]=w*w*x[i]+2*z*w*v[i]
+      v[i]+=(push[i]*ease-out[i])*dt;x[i]+=v[i]*dt
+    }
+  }
+  get still(){return this.x.every(n=>Math.abs(n)<1e-5)&&this.v.every(n=>Math.abs(n)<1e-4)}
+}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+const O=[0,0,0]
+// How big a shot looks for its share of what the body can take: a bullet is seen, a cannon is not absurd.
+const size=share=>min(2.3,1.55*share**.62)
+
+// Frequencies in Hz, reach in metres and radians for a kick of a third of what the body can take.
+//   arm    [hz, damp, metres the gun runs back, radians the muzzle climbs]
+//   gear   the same for a gun on the back or the chest
+//   chest  [hz, damp, twist]    hips [hz, damp, shift, sink]
+export const KICK={arm:[2.9,.5,.62,.1],gear:[4.2,.45,.3,.03],chest:[1.65,.42,1],hips:[1.1,.45,1,.35],head:.55}
+
+const point=new Vector3(),axis=new Vector3(),turn=new Quaternion()
+export class Kickback{
+  constructor(drive){
+    const {mech,tempo=1}=drive,given=mech.handling?.kick||{},row=name=>given[name]||KICK[name]
+    this.drive=drive;this.head=given.head??KICK.head
+    const slow=n=>n/tempo
+    this.guns={}
+    for(const {mounts:[mount],id} of Object.values(mech.weapons)){
+      if(!mount)continue
+      // The first of these joints that the gun hangs from carries it.
+      let joint=mech.mounts[mount].joint,side=null,carrier=joint
+      for(let n=joint;n;n=mech.joints[n].parent)if(/^shoulder\.[LR]$/.test(n))side=n.at(-1)
+      if(!side)while(mech.joints[carrier].parent&&!['chest','base','waist'].includes(mech.joints[carrier].parent))carrier=mech.joints[carrier].parent
+      this.guns[id]={side,carrier:side?'arm'+side:carrier}
+    }
+    this.links={}
+    for(const {side,carrier} of Object.values(this.guns)){
+      const [hz,damp,reach,climb]=row(side?'arm':'gear')
+      this.links[carrier]??={side,joint:side?null:carrier,reach,climb,run:new Link(slow(hz),damp),lift:new Link(slow(hz)*.72,.55),rattle:new Link(9,.22),arm:[0,0,0],from:[0,0,0]}
+    }
+    const [ch,cd,twist]=row('chest'),[hh,hd,shift,sink]=row('hips')
+    Object.assign(this,{twist,shift,sink,chest:new Link(slow(ch),cd),bend:new Link(slow(ch),cd),hips:new Link(slow(hh),hd)})
+    this.all=[this.chest,this.bend,this.hips,...Object.values(this.links).flatMap(l=>[l.run,l.lift,l.rattle])]
+    this.reset()
+  }
+  reset(){for(const l of this.all)l.reset();this.asleep=true;this.shots=0}
+  // A shot of `share` of what the body can take on its feet, along dir from the muzzle `at`, both in the
+  // mech's own frame.
+  shot(weapon,share,at,dir){
+    const gun=this.guns[weapon]
+    if(!gun||!(share>0))return
+    const link=this.links[gun.carrier],s=size(share)/size(1/3),back=dir.map(n=>-n),waist=this.drive.joints.chest.p
+    link.from=[at[0]-waist.x,at[1]-waist.y,at[2]-waist.z]
+    link.run.hit(back,link.reach*s)
+    // The muzzle climbs and swings a little outwards, never twice the same.
+    const drift=((this.shots++*2654435761>>>0)/4294967296-.5)*.9+(gun.side==='R'?-.25:gun.side==='L'?.25:0)
+    link.lift.hit([-1,drift,0],link.climb*s)
+    if(share<.12)link.rattle.hit([-1,drift*2.2,0],.022*sqrt(share/.02))
+    this.asleep=false
+  }
+  // `hold` is how firmly the stance ties the body down: 1 on its feet, more in the brace.
+  step(dt,hold=1){
+    if(this.asleep)return
+    const force=[0,0,0],moment=[0,0,0],ease=1/hold
+    for(const l of Object.values(this.links)){
+      l.run.step(O,dt);l.lift.step(O,dt);l.rattle.step(O,dt)
+      const m=cross(l.from,l.run.out)
+      for(let i=0;i<3;i++){force[i]+=l.run.out[i];moment[i]+=m[i]}
+    }
+    this.bend.step(moment,dt,.02*ease*this.twist);this.chest.step(force,dt,.3*ease);this.hips.step(this.chest.out,dt,.34*ease*this.shift)
+    this.asleep=this.all.every(l=>l.still)
+  }
+  // Where the body leans under the kick, in its own frame: for what stands by it, such as the feet.
+  get lean(){return this.hips.x}
+  pose(rig){
+    if(this.asleep)return
+    const {joints,mech}=this.drive,{x:b}=this.bend,{x:h}=this.hips,{x:c}=this.chest
+    // Into the frame of a joint's parent.
+    const kick=(joint,x,y,z)=>{
+      const {parent}=mech.joints[joint]
+      axis.set(x,y,z)
+      if(parent)axis.applyQuaternion(turn.copy(joints[parent].q).invert())
+      rig.kick(joint,axis.x,axis.y,axis.z)
+    }
+    for(const l of Object.values(this.links)){
+      const {x:d}=l.run,climb=l.lift.x[0]+l.rattle.x[0],swing=l.lift.x[1]+l.rattle.x[1]
+      if(l.side){
+        // The elbow is driven back and the forearm keeps its line: the gun runs back level.
+        const s=joints['shoulder.'+l.side].p,e=joints['elbow.'+l.side].p,a=[e.x-s.x,e.y-s.y,e.z-s.z],long=max(1e-6,hypot(...a)**2)
+        const [x,y,z]=cross(a,d).map(n=>n/long)
+        kick('shoulder.'+l.side,x+climb*.35,y+swing*.35,z)
+        kick('elbow.'+l.side,-x+climb*.65,-y+swing*.65,-z)
+      }else kick(l.joint,climb,swing,0)
+    }
+    kick('chest',b[0],b[1],b[2])
+    rig.turn('neck',-b[0]*this.head,-b[1]*this.head,-b[2]*this.head)
+    rig.move('base',h[0]+c[0]*.2,h[1]-hypot(h[0],h[2])*this.sink,h[2]+c[2]*.2)
+    rig.turn('base',h[2]*.16,-b[1]*.12,-h[0]*.16)
+    rig.turn('waist',0,b[1]*.35,0)
+  }
+}

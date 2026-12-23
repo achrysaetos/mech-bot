@@ -259,6 +259,25 @@ const tests={
     if(by.length>1)assert.ok(pace(by[0])>1.2*pace(by.at(-1)))
     for(const m of roster)assert.ok(Object.values(m.weapons).every(w=>w.impulse>=0))
   },
+  'guns, thrusters and jumps draw on one heat budget'(){
+    const hot=block({weapons:{w:{...shell,damage:1,heat:5,cooldown:.25}},chassis:{jump:{speed:8,windup:.1}}})
+    const peak=(input,top=0)=>{const {battle}=fight(hot,target,{ticks:60,input,each:b=>top=Math.max(top,b.fighters[0].heat)});return [top,battle.fighters[0].heat]}
+    assert.deepEqual(peak({boost:true,forward:1}),[7,7],'boosting does not cool');assert.ok(peak({jump:true})[0]>7)
+    const both=fight(hot,target,{ticks:600,input:{primary:true,boost:true,forward:1}}),guns=fight(hot,target,{ticks:600,input:{primary:true}})
+    assert.ok(both.of('overheat').length&&!guns.of('overheat').length,'the same fire overheats only a mech on thrusters')
+  },
+  'open vents dump the heat, hold the fire and cost armour'(){
+    const mech=block({weapons:{shell}}),run=vent=>fight(mech,block({weapons:{beam:{...beam,damage:10,cooldown:3}}}),{ticks:90,reply:TRIGGER,input:(b,i)=>({primary:i>2,boost:i>2,vent:vent&&i<60}),each:(b,i)=>{if(!i)b.fighters[0].heat=60}})
+    const open=run(true),shut=run(false)
+    assert.deepEqual(open.of('vent',0).map(e=>e.open),[true,false]);assert.ok(Math.abs(open.of('vent',0)[1].tick/120-.6)<.05,'they stay open for the shortest time')
+    assert.equal(shut.of('vent').length,0)
+  },
+  'the circle opens on thrusters and closes again'(){
+    const at={},mech=block({weapons:{shell:{...shell,damage:1}}}),{battle}=fight(mech,target,{ticks:480,input:(b,i)=>({boost:i>=60&&i<180,forward:1}),each:(b,i)=>{at[i]=b.fighters[0].spread}})
+    assert.ok(at[59]<.01&&at[179]>.02&&at[400]<.01)
+    const wide=(boost,n=0)=>{const {battle:b}=fight(mech,target,{ticks:2400,input:{primary:true,boost},each:b=>{for(const s of b.shots)n=Math.max(n,Math.abs(Math.atan2(s.vel.x,s.vel.z)))}});return n}
+    assert.ok(wide(true)>wide(false)*2)
+  },
   'smoke hides a cool mech and shows a hot one'(){
     const hidden=carrier(['smoke','bricks'],{weapons:{w:{...beam,range:300}}}),seen=[]
     const {battle,of}=fight(target,hidden,{far:60,ticks:1300,input:{},reply:(b,i)=>({smoke:i<200,primary:i>=300&&i<301}),each:(b,i)=>{
@@ -296,6 +315,15 @@ const tests={
     assert.equal(off.of('intercept').length,0);assert.equal(off.of('hit').length,4);assert.deepEqual(off.of('guard').map(e=>e.on),[false])
     for(const w of [{...shell,cooldown:9},{...beam,cooldown:9},{...shell,damage:90,cooldown:9}])assert.equal(run(w).of('intercept').length,0)
     for(const {of} of [few,many])assert.deepEqual([...of('impact'),...of('fade')].map(e=>e.shot).sort((a,b)=>a-b),of('fire').map(e=>e.shot))
+  },
+  'the launcher rocks and comes to rest, and the turret follows a threat without a jump'(){
+    const rock=[],turn=[];let last=0
+    const {of}=fight(block({weapons:{w:{...guided,burst:14,gap:.05}}}),carrier(['interceptor','smoke']),{far:70,ticks:900,reply:(b,i)=>({smoke:i===700}),input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]}),each:b=>{
+      const {cues}=b.fighters[1].drive;rock.push(cues['smoke.recoil']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
+    }})
+    const [{dir}]=of('smoke'),shot=of('intercept')[0]
+    assert.ok(rock.slice(0,700).every(v=>!v)&&Math.max(...rock)>.1&&rock.at(-1)===0);assert.ok(Math.abs(Math.hypot(...dir)-1)<.01)
+    assert.ok(Math.max(...turn)<.13,'it turns no faster than its motor');assert.ok(shot.at[2]<shot.from[2],'it shoots at what comes from the front')
   },
   'a box that is shot off takes its system with it'(){
     const {battle}=fight(target,carrier(['interceptor','smoke']),{ticks:1}),[a,e]=battle.fighters,to=e.centre
