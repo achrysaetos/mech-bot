@@ -9,6 +9,7 @@ import {manner, gait} from './manner.js'
 const {LEAN,...plates}=armour
 const frame={hip:[1,6.2,-.3],knee:[1.3,3.95,1.15],ankle:[1.5,1.1,-.5],waist:[0,6.2,-.3],chest:[0,7.3,-.1],neck:[0,9.2,.5],
   shoulder:[1.95,8.88,.17],elbow:[2.42,7.35,-.3],wrist:[2.5,6.5,1.15]}
+const ease=t=>t*t*(3-2*t)
 const turned=(p,turn)=>new Vector3(...p).applyEuler(new Euler(...turn)).toArray()
 
 // The hand closes .6 m below the wrist, and the gun lies across the fist.
@@ -54,19 +55,17 @@ export default biped({
   })),
 
   // It leans into a dash, with the wings spread and both legs trailing.
-  signals:{dash:s=>Math.max(0,s.thrust)},
+  signals:{dash:s=>ease(s.boost)*ease(Math.max(0,s.forward))},
   joints:{
-    chest:{turn:{x:{dash:.18},z:{strafe:-.07}}},
-    neck:{turn:{x:{dash:-.16}}},
+    chest:{turn:{z:{strafe:-.07}}},
     ...both((side,s)=>({
-      ['shoulder.'+side]:{turn:{x:{dash:-.18}}},
       ['wing.'+side]:{parent:'chest',at:root(s),turn:{x:{boost:.3,land:.12},z:{boost:-.22*s,fly:-.3*s,idle:-.012*s}}}
     }))
   },
   manner,
   chassis:{gait,
     walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:9.8,windup:.16},
-    trail:{L:{y:{dash:.35},z:{dash:-1.1},tilt:{dash:.35}},R:{y:{dash:1.15},z:{dash:-1.7},tilt:{dash:.8}}}
+    trail:{L:{y:{dash:1.2},z:{dash:-3.2},tilt:{dash:1}},R:{y:{dash:1.8},z:{dash:-2.2},tilt:{dash:.7}}}
   },
   jets:['L','R'].map(side=>({part:'wing.'+side,at:offset(NOZZLE.at,exhaust.map(n=>n*.4)),dir:exhaust,radius:.3,length:4.6})),
 
