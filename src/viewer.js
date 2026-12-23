@@ -2,6 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mechs as roster } from 'mechs'
 import {carrying, gunNamed} from './arsenal/index.js'
+import {fitted, stockFit} from './armory/fit.js'
 import {gunMech} from './arsenal/view.js'
 import {stand} from './arsenal/stand.js'
 import {tackle} from './arsenal/tackle.js'
@@ -20,8 +21,9 @@ const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
 // ?gun=breach puts that gun in the hand of the mech.
 // ?prop=rack shows the gun rack, ?prop=tackle the hook above it, and ?prop=breach that gun on its own.
-const prop=params.get('prop')
-const mechs=prop?[{rack:stand,tackle}[prop]??gunMech(gunNamed(prop,roster))]:params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):roster
+// ?fit={"plates":{"chest":"steel"}} shows the mech in that fit. What it leaves out is as the mech was built.
+const prop=params.get('prop'),fit=params.has('fit')&&JSON.parse(params.get('fit'))
+const mechs=prop?[{rack:stand,tackle}[prop]??gunMech(gunNamed(prop,roster))]:fit?roster.map(m=>fitted(m,{...stockFit(m),...fit})):params.has('gun')?roster.map(m=>carrying(m,params.get('gun'),roster)):roster
 const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]
 const file=mech.name.trim().replace(/\W+/g,'-')
 // Framing for a mech without camera presets of its own: the box around its geometry for the whole mech,

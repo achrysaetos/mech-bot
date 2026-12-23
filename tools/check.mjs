@@ -1,4 +1,4 @@
-// npm run check -- <id> [--fast]   What a mech must pass before a pull request. --fast skips the mesh audits.
+// npm run check -- <id> [--fast] [--plates=steel]   What a mech must pass before a pull request. --fast skips the mesh audits.
 import {spawn} from 'node:child_process'
 import {Vector3, Quaternion, Box3, Ray, Triangle} from 'three'
 import {compile, compact} from '../src/mech/build.js'
@@ -7,9 +7,9 @@ import {cast} from '../src/combat/shapes.js'
 import {carrying, crane} from '../src/arsenal/index.js'
 import {Drive} from '../src/mech/drive.js'
 import {drill, hulls} from './gait.mjs'
-import {loadMech, pick} from './mechs.mjs'
+import {loadMech, pick, plated} from './mechs.mjs'
 
-const {rest,id:flagged}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
+const {rest,id:flagged,plates}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
 const FULL=600000,FIGHT=150000,CROWD=50000
 let failed=0
 const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
@@ -17,12 +17,12 @@ const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
 const worst=table=>Object.entries(table).sort((a,b)=>b[1]-a[1])[0]||['none',0]
 
 const audits=fast?[]:['','--merged'].map(mode=>new Promise(done=>{
-  const child=spawn(process.execPath,['--max-old-space-size=5000','tools/audit.mjs','--mech='+id,mode].filter(Boolean))
+  const child=spawn(process.execPath,['--max-old-space-size=5000','tools/audit.mjs','--mech='+id,plates&&'--plates='+plates,mode].filter(Boolean))
   let text='';for(const out of [child.stdout,child.stderr])out.on('data',d=>text+=d)
   child.on('close',code=>done({mode,code,text}))
 }))
 
-const mech=await loadMech(id),{root,stats}=compile(mech,{audit:false}),light=compact(mech),far=compact(mech,'crowd')
+const mech=plated(await loadMech(id),plates),{root,stats}=compile(mech,{audit:false}),light=compact(mech),far=compact(mech,'crowd')
 const [width,height,depth]=stats.size
 console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
 say(Math.abs(stats.max[1]-mech.height)<=.02*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
