@@ -9,20 +9,20 @@ const BLOWS={'metal-strikes':[0,.57,1.2,1.77],'metal-drum':[0,.53,1.06,1.62]}
 // Where the passes are in a recording of arrows, from and to.
 const PASS=[[.06,.24],[.5,.7],[.88,1.06],[1.11,1.3]]
 // One blow, from the moment it lands. `long` is how much of the original to keep, `rate` below 1 makes it bigger.
-function blow(name,rate=1,{from=0,long=9}={}){
+export function blow(name,rate=1,{from=0,long=9}={}){
   const x=level(clip(name,{rate,from,to:from+long})),n=min(x.length,count(.25))
   let i=0
   while(abs(x[i])<.15)i++
   for(let k=0;k<n;k++)x[x.length-1-k]*=k/n
   return x.slice(max(0,i-40))
 }
-const one=(rnd,name,rate,long=.5)=>{const at=BLOWS[name];return blow(name,rate,{from:at[floor(rnd()*at.length)],long})}
+export const one=(rnd,name,rate,long=.5)=>{const at=BLOWS[name];return blow(name,rate,{from:at[floor(rnd()*at.length)],long})}
 // Any stretch of a recording that goes on for a while, soft at both ends.
-function piece(rnd,name,seconds,rate=1,{rise=.03,out=.2,from=0,to=9}={}){
+export function piece(rnd,name,seconds,rate=1,{rise=.03,out=.2,from=0,to=9}={}){
   const x=clip(name,{from,to}),long=min(x.length/44100,seconds*rate),at=rnd()*(x.length/44100-long),y=level(tape(x.slice(round(at*44100),round((at+long)*44100)),rate)),s=y.length/44100
   return shape(y,t=>min(1,t/rise,(s-t)/out))
 }
-const thud=(size,from=170)=>fade(fall(.3+.25*size,from/sqrt(size),46,.03*sqrt(size)),.07*size+.02,.001)
+export const thud=(size,from=170)=>fade(fall(.3+.25*size,from/sqrt(size),46,.03*sqrt(size)),.07*size+.02,.001)
 
 // ---- Steel ----
 // Splinters that rain off the plate after the blow: the same hammer, small and quick.
