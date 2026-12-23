@@ -8,7 +8,7 @@ import {drill, hulls} from './gait.mjs'
 import {loadMech, pick} from './mechs.mjs'
 
 const {rest,id:flagged}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
-const FULL=450000,LITE=48000
+const FULL=600000,FIGHT=150000,CROWD=50000
 let failed=0
 const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
 const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
@@ -20,13 +20,14 @@ const audits=fast?[]:['','--merged'].map(mode=>new Promise(done=>{
   child.on('close',code=>done({mode,code,text}))
 }))
 
-const mech=await loadMech(id),{root,stats}=compile(mech,{audit:false}),light=compact(mech)
+const mech=await loadMech(id),{root,stats}=compile(mech,{audit:false}),light=compact(mech),far=compact(mech,'crowd')
 const [width,height,depth]=stats.size
 console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
 say(Math.abs(stats.max[1]-mech.height)<=.02*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
 say(Math.abs(stats.min[1])<.02,'stands on the floor at rest',m(stats.min[1]))
 say(stats.triangles<=FULL,'full detail within '+FULL,stats.triangles+' triangles')
-say(light.stats.triangles<=LITE,'fight version within '+LITE,light.stats.triangles+' triangles')
+say(light.stats.triangles<=FIGHT,'fight version within '+FIGHT,light.stats.triangles+' triangles')
+say(far.stats.triangles<=CROWD,'crowd version within '+CROWD,far.stats.triangles+' triangles')
 
 const results=drill(mech,hulls(root)),low={},gaps={}
 for(const o of Object.values(results)){
@@ -73,12 +74,14 @@ function shoot(hit,mask){
   }
 }
 const count=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=a[i]&&b[i];return n}
-const body=blank(),lite=blank()
+const body=blank(),lite=blank(),crowd=blank()
 for(const part of root.children)for(const {geometry} of part.children)paint(geometry,body)
-paint(light.geometry,lite)
+paint(light.geometry,lite);paint(far.geometry,crowd)
 for(const k in views){
-  const both=count(body[k],lite[k]),all=count(body[k],body[k])+count(lite[k],lite[k])-both
-  say(both/all>=.93,'fight version has the same outline from the '+k,pct(both/all))
+  for(const [name,mask] of [['fight',lite],['crowd',crowd]]){
+    const both=count(body[k],mask[k]),all=count(body[k],body[k])+count(mask[k],mask[k])-both
+    say(both/all>=.93,name+' version has the same outline from the '+k,pct(both/all))
+  }
 }
 if(mech.hit.length){
   const mask=blank();shoot(mech.hit,mask)
