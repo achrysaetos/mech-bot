@@ -1,6 +1,7 @@
 // Gulls of the harbour. Some sit on the wall in the south until something loud happens near them. The others
 // circle over the quay, keep their distance from each other, and glide more than they flap.
 import * as T from 'three'
+import {decal} from '../../render/layers.js'
 
 const {sin,cos,atan2,hypot,min,max,sqrt,PI}=Math
 const COUNT=34,SEATS=16,RIM=[124,9.02],SPAN=.72                    // wall, and half the span of the wings in metres. They are big gulls
@@ -38,7 +39,7 @@ export function gulls({put}){
       transformed*=${(SPAN).toFixed(2)};`)
     s.fragmentShader='varying float grey;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=vec3(.93,.95,1.)*grey*.72;')
   }
-  const mesh=new T.InstancedMesh(g,m,COUNT);mesh.frustumCulled=false;mesh.userData.quick=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name='gulls';put(mesh)
+  const mesh=new T.InstancedMesh(g,m,COUNT);mesh.frustumCulled=false;mesh.userData.quick=true;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name='gulls';put(decal(mesh))
   const flock=Array.from({length:COUNT},(_,i)=>{
     // They sit in small groups, close together, and most of them look into the wind.
     const group=i%4,a=PI+[-.42,-.13,.21,.5][group]+(i>>2)*.012*(1+random()),seat=[sin(a)*RIM[0],RIM[1],cos(a)*RIM[0]]
@@ -98,7 +99,7 @@ export function gulls({put}){
           b.flap+=(work-b.flap)*min(1,dt*3.2);b.head=yaw
           b.roll+=(max(-1.1,min(1.1,-side/9.8))-b.roll)*min(1,dt*4);b.pitch+=(max(-.7,min(.7,-atan2(v[1],fast)*.7-max(0,6-fast)*.09))-b.pitch)*min(1,dt*4)
         }
-        b.phase+=dt*(12+6*b.flap)*(b.sits?1:1);const beat1=sin(b.phase),f=b.flap*(1-b.fold)
+        b.phase+=dt*(12+6*b.flap);const beat1=sin(b.phase),f=b.flap*(1-b.fold)
         beat.setXYZ(i,.14*(1-b.fold)+beat1*.72*f-.5*b.fold,-.2*(1-b.fold)+cos(b.phase)*.62*f,b.fold)
         o.position.set(p[0],p[1]+(b.sits?.06:0)-beat1*.05*f,p[2]);o.rotation.set(b.pitch-(b.sits?.12:0),b.head,b.roll);o.scale.setScalar(b.size);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)
       }

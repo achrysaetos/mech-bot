@@ -4,7 +4,7 @@ import * as T from 'three'
 import {build} from './kit.js'
 import {world, worldGLSL} from '../../render/world.js'
 
-const {sin,cos,min,max,abs,PI}=Math,FROM=118*PI/180,TO=242*PI/180,FAR=121
+const {sin,cos,min,max,abs,PI}=Math,FROM=118*PI/180,TO=242*PI/180,FAR=130                      // outside the reach of the camera, rotor included
 // 17 m long, nose towards +Z, the hub of the rotor over the origin.
 export function body(k){
   const side=[[5.4,-.7],[5.9,-.1],[5.2,.75],[3.7,1.75],[1.6,2.1],[-2.6,2.1],[-3.8,1.2],[-3.9,.2],[-2.4,-1.15],[3.9,-1.25]]
@@ -43,7 +43,7 @@ export function heli({steel,root}){
     void main(){float r=length(p);if(r>1.)discard;float a=atan(p.x,p.y)/6.2831853*4.+spin,f=abs(fract(a)-.5)*2.;
       float smear=(.07+.5*pow(f,7.))*smoothstep(.04,.12,r)*smoothstep(1.,.97,r)+.35*smoothstep(.02,0.,abs(r-.975));
       vec3 c=hazed(vec3(.02)+(skyColor*.5+keyColor*.12)*.12,where);gl_FragColor=vec4(c,smear*.62);}`})
-  const disc=new T.Mesh(new T.PlaneGeometry(16.5,16.5).rotateX(-PI/2),blade);disc.position.y=3.75;disc.renderOrder=6;ship.add(disc)
+  const disc=new T.Mesh(new T.PlaneGeometry(16.5,16.5).rotateX(-PI/2),blade);disc.position.y=3.75;disc.renderOrder=6;disc.frustumCulled=false;ship.add(disc)
   const tail=new T.Mesh(new T.PlaneGeometry(2.9,2.9).rotateY(PI/2),blade);tail.position.set(.34,3.1,-11);tail.renderOrder=6;ship.add(tail)
   const light={at:[0,0,0],to:[0,0,0],color:[.86,.94,1],power:0,angle:.055,shaft:true}
   const s={a:PI*1.12,v:0,want:PI*.86,wait:9,high:54,rise:0,lean:0,leanV:0,nose:0,roll:0,aim:[0,0,0],aimV:[0,0,0]},at=new T.Vector3(),to=new T.Vector3(),q=new T.Quaternion(),Z=new T.Vector3(0,0,1)

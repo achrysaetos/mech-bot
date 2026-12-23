@@ -40,5 +40,5 @@ export function heart({grit,time}){
       gl_FragColor=vec4((c*body*.5+spark)*clearness(where),body*.4);
     }`}))
   haze.frustumCulled=false;haze.renderOrder=12;root.add(haze)
-  return {root,set(glow){u.glow.value=glow;root.visible=glow>.004}}
+  return {root,set(glow,warm){u.glow.value=glow;root.visible=warm||glow>.004}}
 }

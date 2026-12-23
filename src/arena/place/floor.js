@@ -189,14 +189,14 @@ Marks marks(vec2 p,float gap){
   float s1=dash(bearing*115.+(r-115.),3.4413,.5,fr+ft),s2=dash(bearing*13.1+(r-13.1),2.0577,.5,fr+ft);
   ochre=max(ochre,band*s1+moat*s2);coal=max(coal,band*(1.-s1)+moat*(1.-s2));chalk=max(chalk,line(abs(r-115.)-1.3,.08,fr));
   float sum=chalk+ochre+coal+side;
-  return Marks((CHALK*chalk+OCHRE*ochre+COAL*coal+(p.x>0.?EAST:WEST)*side)/max(sum,.001),min(sum,1.),metal,min(groove,1.),min(drain,1.),bars);
+  return Marks((CHALK*chalk+OCHRE*ochre+COAL*coal+(p.x*home>0.?EAST:WEST)*side)/max(sum,.001),min(sum,1.),metal,min(groove,1.),min(drain,1.),bars);
 }
 #endif
 `
 
 // The marks in the shape that floorMaterial() asks for: colour and cover, how much steel, how low.
 export const floorLook={
-  marks:`uniform sampler2D lay;vec2 lies;
+  marks:`uniform sampler2D lay;uniform float home;vec2 lies;
 ${marksGLSL}
 vec4 floorMarks(vec2 p,float gap){
   Marks m=marks(p,gap);

@@ -55,7 +55,7 @@ class Kit{
   }
   // A box around p. `bevel` cuts its edges. `skip` leaves out sides nobody sees, such as 'y-' or 'z+ y-'.
   box(mat,p,size,{turn,bevel=0,skip=''}={}){
-    if(turn)return this.at(p,turn).box(mat,O,size,{bevel,skip})
+    if(turn){this.at(p,turn).box(mat,O,size,{bevel,skip});return this}
     const [w,h,d]=size.map(s=>s/2),[x,y,z]=p,b=Math.min(bevel,w*.9,h*.9,d*.9),half=[w,h,d]
     const at=(a,s,b1,s1,b2,s2)=>{const q=[0,0,0];q[a]=s*half[a];q[(a+1)%3]=s1*(half[(a+1)%3]-b1);q[(a+2)%3]=s2*(half[(a+2)%3]-b2);return [q[0]+x,q[1]+y,q[2]+z]}
     for(let a=0;a<3;a++)for(const s of [-1,1]){
@@ -88,7 +88,8 @@ class Kit{
     if(side.lengthSq()<1e-6)side.copy(X)
     side.normalize();const top=new Vector3().crossVectors(e1,side)
     const q1=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(side,top,e1))
-    return this.at([(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2],q1).box(mat,O,[w,h,long],{bevel,skip})
+    this.at([(p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2],q1).box(mat,O,[w,h,long],{bevel,skip})
+    return this
   }
   // A round bar or pipe from p to q, without ends unless `cap`.
   tube(mat,p,q,r=.1,sides=6,{cap=false,r2=r}={}){

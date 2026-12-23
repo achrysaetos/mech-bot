@@ -30,7 +30,8 @@ export function scenery(ground,{software=false}={}){
   root.name='crucible';far.name='harbour';root.add(far)
   const gale={value:new T.Vector2()}
   const u={ring:{value:radius},heat:{value:0},alarm:{value:0},time:{value:0},grit:{value:gritMap()},stencil:{value:ground_.stencilMap()},
-    past:{value:maps.past},lay:{value:maps.lay},span:{value:ground_.SPAN}}
+    past:{value:maps.past},lay:{value:maps.lay},span:{value:ground_.SPAN},
+    home:{value:1}}                                                // which end is teal: 1 east, -1 west
   const steel=steelMaterial(u),o=new T.Object3D()
   // What never moves casts its shadow into the map that is drawn once.
   const solid=(mesh,{still=true,shadow=true,into=root}={})=>{mesh.userData.still=still;mesh.castShadow=shadow;mesh.receiveShadow=true;into.add(mesh);return mesh}
@@ -66,10 +67,11 @@ export function scenery(ground,{software=false}={}){
 
   // ---- cover. Until the breakable kinds stand here, some borrow another drawing, stretched ----
   const LIKE={silo:['pylon',[1.35,25/15,2.1]],rampart:['bulwark',[20/11,9.4/6.4,5/4]],dome:['dome',[9/7,8.4/7,9/7]]}
+  const casts={},drawing=id=>casts[id]??=cast(id)
   const cover=ground.stages.map((stage,n)=>{
     const group=new T.Group();group.visible=n===0;root.add(group)
     for(const kind of new Set(stage.solids.map(s=>s.kind))){
-      const list=stage.solids.filter(s=>s.kind===kind),mesh=new T.InstancedMesh(cast(LIKE[kind]?.[0]??kind),steel,list.length)
+      const list=stage.solids.filter(s=>s.kind===kind),mesh=new T.InstancedMesh(drawing(LIKE[kind]?.[0]??kind),steel,list.length)
       list.forEach((s,i)=>{o.position.set(s.at[0],0,s.at[1]);o.rotation.set(0,s.yaw||0,0);o.scale.set(...LIKE[kind]?.[1]??[1,1,1]);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)})
       o.position.set(0,0,0);o.scale.setScalar(1);mesh.computeBoundingSphere();solid(mesh,{still:false,into:group})
     }
@@ -78,7 +80,7 @@ export function scenery(ground,{software=false}={}){
 
   // ---- what lives ----
   const put=mesh=>{root.add(mesh);return mesh}
-  const people=crowd({bays:BAYS,put}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put}),cars=fleet({steel,root}),birds=gulls({put}),above=sky({root,far,software})
+  const people=crowd({bays:BAYS,put,home:u.home}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put,home:u.home}),cars=fleet({steel,root}),birds=gulls({put}),above=sky({root,far,software})
   const flames=put(fire({grit:u.grit,ring:u.ring,heat:u.heat,time:u.time,gale}))
   const ember=heart({grit:u.grit,time:u.time});root.add(ember.root)
   const ship=heli({steel,root}),watch=new T.Vector3()
@@ -122,7 +124,10 @@ export function scenery(ground,{software=false}={}){
   // `dt` is time on the clock on the wall, `world` the time that has passed in the fight.
   function update(dt,match,world=dt){
     const {phase,clock,battle,round}=match,many=match.rounds>1,closing=phase==='overtime',last=phase==='fight'&&clock<10
-    if(match!==seen){seen=match;u.heat.value=u.alarm.value=0;thrill=0;if(!forced){above.go(round);pick(round-1)}}
+    if(match!==seen){
+      seen=match;u.heat.value=u.alarm.value=people.uniforms.rainy.value=thrill=0;if(!forced){above.go(round);pick(round-1)}
+      warmth=stage===2?1:0;u.home.value=(match.corners[0]?.at[0]??1)<0?-1:1
+    }
     // A match with rounds brings its weather with the round. Any other goes through all three on its way to the end.
     if(!forced){
       const n=many?round:closing?3:phase==='fight'&&clock<match.rules.limit[match.mode]*.45?2:0
@@ -132,14 +137,15 @@ export function scenery(ground,{software=false}={}){
     u.time.value=(u.time.value+world)%3600;u.ring.value=match.ring
     // The wall of heat rises in two seconds and dies down when the fight is decided.
     u.heat.value=min(1,max(0,u.heat.value+(closing?world/2:-world/2.4)))
-    // It is drawn once at the start, so that its shader is ready, and then only while it burns.
-    flames.visible=drawn++<4||u.heat.value>0
+    // What only comes later is drawn in the first pictures too, unseen, so that nothing has to be made in a fight.
+    const warm=drawn++<4
+    flames.visible=warm||u.heat.value>0
     const beat=closing?.86+.14*sin(u.time.value*4):last?.85+.15*cos(clock*2*PI):0
     u.alarm.value+=(beat-u.alarm.value)*min(1,dt*(last?14:4))
-    above.update(world,world);gale.value.set(weather.wind[0],weather.wind[1])
+    above.update(world,world,warm);gale.value.set(weather.wind[0],weather.wind[1])
     // The reactor glows through the seams of its dome. In the last round it has sunk, and the iris over it lights the middle.
     warmth+=((stage===2?1:0)-warmth)*min(1,world*.6);if(forced)warmth=stage===2?1:0
-    ember.set(warmth);glow.position.y=4-7*warmth;glow.distance=42+26*warmth
+    ember.set(warmth,warm);glow.position.y=4-7*warmth;glow.distance=42+26*warmth
     glow.intensity=(700+1500*warmth)*(1+.12*sin(u.time.value*5.1)+.08*sin(u.time.value*11.7))
     // The noise of the stands swells quickly and dies away slowly.
     thrill=max(0,thrill-dt*.16*(1+thrill));mood=min(1.15,(phase==='ready'?.34:phase==='over'?.95:closing?.62:.3)+thrill*.75);place.crowd.mood=mood
@@ -158,7 +164,7 @@ export function scenery(ground,{software=false}={}){
   }
   function dispose(){
     root.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose();if(m.isInstancedMesh)m.dispose()})
-    for(const {value} of Object.values(u))value?.dispose?.()
+    for(const {value} of [...Object.values(u),people.uniforms.people])value?.dispose?.()
     root.removeFromParent()
   }
   return place

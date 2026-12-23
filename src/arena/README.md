@@ -87,6 +87,26 @@ npm run arena -- duel 4 --toughness=3         # with other health
 
 The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for even duels that mostly reach the second or the third round, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
 
+## The place
+
+`scenery(ground)` in [scenery.js](scenery.js) puts the arena together and moves it. Units are metres, +Z is north, and bearings go from +Z towards +X. The south end is open to the harbour.
+
+| File in [place/](place/) | Draws |
+| --- | --- |
+| `kit.js` | Nothing itself. The drawing board that the others use: boxes, beams, tubes, girders, railings |
+| `stadium.js`, `gates.js`, `floor.js` | Wall, stands and roof, the three gates with their doors and tunnels, the floor with its paint, pits and lifts |
+| `crowd.js`, `flags.js`, `signs.js` | Who sits there, what they wave, and the big screens |
+| `cranes.js`, `moving.js` | The floodlight masts and both cranes, and how the cranes swing |
+| `harbour.js`, `gulls.js`, `heli.js` | The quay, the ship and the hills, the birds, and the helicopter with the searchlight |
+| `weather.js` | Sun, storm and night (`MOODS`), and the change from one to the next. Rain and lightning |
+| `heart.js`, `fire.js`, `vents.js` | The open reactor of the last round, the ring of fire, and steam |
+
+- Each round has its own weather and cover. `place.show(n)` shows those of round `n` at once.
+- `place.light` and `place.weather` are plain numbers for the renderer, new in every picture.
+- A shader that moves its corners by itself, like that of the flags, needs `decal(mesh)`. Otherwise the depth picture shows it where it does not stand.
+- Whatever appears later in a fight is also drawn in the first four pictures, unseen. Nothing has to be made ready in a fight then.
+- A floodlight costs time on every surface. Do not add one without taking one away.
+
 ## Files
 
 | File | Purpose |
@@ -96,7 +116,8 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
 | [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
-| [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
+| [scenery.js](scenery.js), [place/](place/) | The arena itself. See below |
+| [cover.js](cover.js), [materials.js](materials.js) | The cover on the floor, and the steel, concrete and floor that the place is made of |
 | [effects.js](effects.js), [particles.js](particles.js), [wreck.js](wreck.js) | Shots, explosions and smoke, and mechs that lose parts and fall |
 | [director.js](director.js) | The camera |
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
