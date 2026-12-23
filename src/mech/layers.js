@@ -7,7 +7,8 @@
 //   scene       entrances, crew breaks, finishing blows, victory
 //   follow      loose parts swing after the body
 import {carriage} from './carriage.js'
+import {reactions} from './reactions.js'
 import {scene} from './scene.js'
 import {follow} from './follow.js'
 
-export const stack=(extra=[])=>[carriage,scene,...extra,follow]
+export const stack=(extra=[])=>[carriage,reactions,scene,...extra,follow]
