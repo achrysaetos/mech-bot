@@ -291,11 +291,20 @@ export function service({root,fx,eye,ground,pipeline}){
     if(!on||!seen)return null
     const p=camera.picture(),c=seen
     if(!p)return null
-    const W=innerWidth,H=innerHeight,tall=W<761,busy=match.player>=0&&!c.job&&!c.leaving,wide=tall?0:min(.45,(match.player>=0?420:330)/W),low=tall?(busy?.62:.36):0
-    const t=Math.tan(p.fov*Math.PI/360),grown=tall?t*(1+low*.9):t
+    const W=innerWidth,H=innerHeight,tall=W<761&&H>W,busy=match.player>=0&&!c.job&&!c.leaving,wide=tall?0:min(.45,(match.player>=0?420:330)/W),low=tall?.36:0
     ahead.fromArray(p.to).sub(V().fromArray(p.at));const far=ahead.length();side.crossVectors(ahead,UP).normalize()
-    p.fov=Math.atan(grown)*360/Math.PI
-    ahead.fromArray(p.to).addScaledVector(side,-wide*grown*W/H*far);ahead.y-=low*grown*far
+    if(tall&&busy){
+      // While the player chooses, the whole mech fits above the list: its feet a little over the edge, its head under the top.
+      const flat=hypot(ahead.x,ahead.z),foot=Math.atan2(-p.at[1],flat),head=Math.atan2(c.fighter.mech.height*1.05-p.at[1],flat)
+      let low=0,high=1
+      for(let i=0;i<14;i++){const d=(low+high)/2;Math.tan(head-foot+d)>4*Math.tan(d)?low=d:high=d}
+      p.fov=Math.atan(Math.tan(head-foot+low)/.92)*360/Math.PI
+      ahead.y=flat*Math.tan(foot-low);ahead.add(V().fromArray(p.at))
+    }else{
+      const t=Math.tan(p.fov*Math.PI/360),grown=tall?t*(1+low*.9):t
+      p.fov=Math.atan(grown)*360/Math.PI
+      ahead.fromArray(p.to).addScaledVector(side,-wide*grown*W/H*far);ahead.y-=low*grown*far
+    }
     p.to=ahead.toArray();p.focus=[c.at.x,0,c.at.z];p.span=34;p.pace=1
     return p
   }
