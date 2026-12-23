@@ -7,7 +7,7 @@
 //   const g=steel(f,'armor',corners,{t:.26})    a thick plate with its outer face on these corners. Returns the frame of that face:
 //                                               the origin in its middle, z out, y up it, x to the right as you look at it
 //   boss, lug, bead, hinge, plug, scar, tally   what goes on such a face
-//   hold(f,from,to)                             a strut from a plate back to the hull
+//   hold(f,from,to), rib(f,points)              a strut from a plate back to the hull, and a channel across the back of a plate
 //   shell(core,{name:corners},t)                several of them: draw(f) gives their frames, `hit` what they stop
 //   box(core,corners,t)                         the hit volume of such a plate, for `hit`
 //   flat(a,b,c), seam(P,Q,y)                    find more corners on the plane of three, and on the edge between two planes
@@ -117,6 +117,16 @@ export function hold(f,from,to,r=.07){
   if(f.crowd)return f
   f.link('frame',from,to,r,.008,f.lite?6:16)
   if(!f.lite)f.link(CUT,mix(from,to,.86),to,r*1.5,.01,6)
+  return f
+}
+
+// A channel across the back of a plate, which keeps it stiff, through the points. The struts hold on to it.
+export function rib(f,points,w=.16){
+  if(f.crowd)return f
+  for(let i=1;i<points.length;i++){
+    const p=V(points[i-1]),d=V(points[i]).sub(p),long=d.length(),q=new Quaternion().setFromUnitVectors(new Vector3(1,0,0),d.normalize())
+    f.at(mix(points[i-1],points[i],.5),q).pad('frame',O,long,w,w,.03,.012)
+  }
   return f
 }
 

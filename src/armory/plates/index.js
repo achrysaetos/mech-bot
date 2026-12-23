@@ -3,7 +3,7 @@
 //   slabs:{thighplate:{pair:true,joint:'hip',hp:80,draw:f=>{},hit:[...]}}
 //     Drawn in model coordinates, for the left side. With `pair` there is one on each side, and `joint` goes without its side.
 //     The part is called 'thighplate.L' and its zone 'thighplateL', and the display reads that as 'Left thighplate'.
-//     Where the sides differ, `draw` gets 'L' or 'R' after f, and `hit` can be a function of it.
+//     Where the sides differ, `draw` gets 'L' or 'R' after f, `hit` can be a function of it, and `hp` {L,R}.
 //     `of:'thighplate'` makes it a piece of that plate, on a joint of its own, that comes and goes with it.
 //     `hinge:{at,parent,follow,by}` hangs it from a pin at `at` on `parent`, and it swings `by` times as far as `follow`.
 //   opens:['hullgun']               parts of the mech that look through a plate, for tools/plates-test.mjs
@@ -12,9 +12,10 @@
 import {O} from '../../mech/forge.js'
 import {broadside} from './broadside.js'
 import {kestrel} from './kestrel.js'
+import {longreach} from './longreach.js'
 import {thunderhead} from './thunderhead.js'
 
-export const PLATES={kestrel,thunderhead,broadside}
+export const PLATES={kestrel,thunderhead,broadside,longreach}
 // The limb that a joint belongs to, or the core. A brick guards what it hangs on, and a plate goes when its arm goes.
 const HOME={neck:'head',shoulder:'arm',pauldron:'arm',elbow:'arm',wrist:'arm',hip:'leg',knee:'leg',kneecap:'leg',ankle:'leg'}
 export function limbOf(joints,joint){
@@ -27,7 +28,7 @@ export function limbOf(joints,joint){
 // Limbs come in pairs, the trunk does not: 'hip' on the left side is 'hip.L', and 'waist' stays 'waist'.
 const sided=(joint,side)=>side&&/^(pauldron|shoulder|elbow|wrist|hip|knee|kneecap|ankle)$/.test(joint)?joint+'.'+side:joint
 // Every row of a table as {part,zone,side,...row}, both sides of a pair.
-const each=rows=>Object.entries(rows??{}).flatMap(([name,{pair,of=name,draw,hit,...row}])=>(pair?['L','R']:['']).map(side=>({...row,draw:f=>draw(f,side),hit:hit?.call?hit(side):hit,side,part:name+(side&&'.'+side),zone:of+side,joint:sided(row.joint,side)})))
+const each=rows=>Object.entries(rows??{}).flatMap(([name,{pair,of=name,draw,hit,hp,...row}])=>(pair?['L','R']:['']).map(side=>({...row,draw:f=>draw(f,side),hit:hit?.call?hit(side):hit,hp:hp?.[side]??hp,side,part:name+(side&&'.'+side),zone:of+side,joint:sided(row.joint,side)})))
 
 // ---- Heavy armor ----
 const OVER=1.2                      // metres that a plate may lie inside the hit volume of the hull and still be struck first
