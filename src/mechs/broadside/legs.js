@@ -1,7 +1,7 @@
 import {O} from '../../mech/forge.js'
 import {Shell, slab, mirrorX, edges} from '../../mech/plating.js'
 import {pin, ridge} from '../../mech/fittings.js'
-import {boss, clevis} from './trim.js'
+import {boss, clevis, rungs, eye} from './trim.js'
 
 // The bone runs up +y from the lower joint. l is its length.
 // Where the rams of the leg are pinned, in the frames of the thigh, the shin and the foot.
@@ -17,8 +17,8 @@ export function thigh(f,s,l){
   for(const k of [e.upout,e.upin]){
     const q=plate.on(f,k,1.28,.5)
     q.panel('armor',[[-.26,-.26],[-.3,.14],[-.18,.28],[.28,.28],[.28,-.14],[.16,-.26]],-.045,.034,.022,.026,.009);pin(q,[[-.2,.16],[.18,-.16]],.034,.02)
-    if(k===e.upout){q.grille([.0,.06,.034],.3,.2,3,'mid',.045);q.pad('glow',[-.02,-.13,.04],.24,.036,.024,.012,.004)}else q.slash(-.08,0,.034,.045,.2,'ivory',3)
-    plate.rivets(f,k,1.58,[.2,.8],.024).rivets(f,k,1.86,[.2,.8],.026)
+    if(k===e.upout){q.grille([.0,.06,.034],.3,.2,3,'mid',.045);q.slash(-.07,-.13,.034,.03,.07,'ivory',3)}else q.slash(-.08,0,.034,.045,.2,'ivory',3)
+    plate.rivets(f,k,1.58,[.2,.8],.023).rivets(f,k,1.86,[.2,.8],.023)
     plate.on(f,k,l-.46,.5).pad('mid',O,.34,.2,.05,.05,.01)
   }
   const side=plate.on(f,e.out,1.26,.5);side.panel('armor',[[-.4,-.28],[-.44,.18],[-.3,.3],[.4,.3],[.44,-.14],[.3,-.28]],-.06,.04,.026,.032,.011);side.grille([0,0,.04],.5,.32,4,'mid',.06);pin(side,[[-.34,-.2],[.34,.22]],.04,.022)
@@ -51,17 +51,18 @@ export function shin(f,s,l){
   for(const k of [e.upout,e.upin]){
     const q=greave.on(f,k,1,.5)
     q.panel('armor',[[-.28,-.32],[-.32,.22],[-.2,.34],[.3,.34],[.3,-.2],[.18,-.32]],-.05,.04,.024,.03,.011);q.grille([-.01,.06,.04],.36,.3,4,'mid',.055);pin(q,[[-.21,-.23],[.22,.25],[-.23,.2],[.2,-.2]],.04,.02)
-    greave.rivets(f,k,1.36,[.14,.86],.026).rivets(f,k,.43,[.26,.74],.026).rivets(f,k,1.64,[.14],.028)
+    greave.rivets(f,k,1.36,[.14,.86],.023).rivets(f,k,.43,[.26,.74],.023).rivets(f,k,1.64,[.14],.028)
   }
   const side=greave.on(f,e.out,1.02,.46)
   side.panel('armor',[[-.54,-.36],[-.6,.2],[-.42,.38],[.48,.38],[.6,.24],[.6,-.2],[.4,-.36]],-.07,.05,.028,.038,.013);boss(side,[.24,.04,.05],.21);side.slash(-.38,.02,.05,.065,.24,'ivory',3);pin(side,[[-.44,-.27],[.46,-.24],[-.42,.28],[.47,.28]],.05,.024)
   // Strut plate that ties the calf to the knee.
   const strap=greave.on(f,e.out,1.98,.46);strap.panel('mid',[[-.34,-.36],[-.26,.36],[.26,.36],[.34,-.36]],-.05,.04,.024,.03,.01);strap.grille([0,.04,.04],.36,.4,5,'frame',.055);pin(strap,[[-.24,-.28],[.24,-.28]],.04,.024)
   greave.on(f,e.in,1,.5).grille(O,.8,.6,5,'mid',.07)
+  rungs(greave.on(f,e.downout,.78,.5),5,.26,.32)
   // Calf thruster.
   const calf=greave.on(f,e.down,1.5,.5)
   calf.hull('frame','y',[[-.62,0,-.02,.7,.3,.08],[-.3,0,.02,.96,.38,.12],[.42,0,0,.92,.34,.12],[.66,0,-.04,.6,.24,.08]],.024);calf.grille([0,.16,.19],.66,.5,5,'mid',.075)
-  const vent=calf.at([0,-.33,.27],[.45,0,0]);vent.hoop('bronze',O,'z',.24,.17,.2,.014,30);vent.hoop('dark',[0,0,-.03],'z',.29,.23,.12,.014,30);vent.disk('gap',[0,0,-.02],'z',.18,.06,.006,24);vent.hoop('signal',[0,0,.02],'z',.13,.1,.02,.004,24)
+  const vent=calf.at([0,-.33,.27],[.45,0,0]);vent.hoop('bronze',O,'z',.24,.17,.2,.014,30);vent.hoop('dark',[0,0,-.03],'z',.29,.23,.12,.014,30);vent.disk('gap',[0,0,-.02],'z',.18,.06,.006,24);vent.disk('mid',[0,0,.0],'z',.075,.06,.008,16)
   for(const k of [e.out,e.in])greave.rivets(f,k,1.62,[.12,.88],.028)
 }
 export function foot(f){
@@ -89,7 +90,7 @@ export function foot(f){
   // Instep guard, from the toes up to the ankle.
   const guard=f.at([0,1.02,.76],[-.88,0,0])
   slab(guard,'light',mirrorX([[.5,.1],[.6,-.1],[.5,-.46]]),{t:.32,c:.085});guard.panel('armor',mirrorX([[.33,-.02],[.4,-.12],[.33,-.34]]),-.05,.034,.022,.026,.009);guard.slash(-.11,-.18,.034,.05,.14,'ivory',3);pin(guard,[[-.5,-.1],[.5,-.1]],0,.026)
-  f.face([0,.42,-1.2],'z',-1).grille(O,.72,.28,3,'dark',.06)
+  f.face([0,.42,-1.2],'z',-1).grille(O,.72,.28,3,'dark',.06);for(const x of [-.55,.55])eye(f.face([x,.42,-1.0],'z',-1),.1)
   // Heel cheeks on both sides of the ram.
   clevis(f,PINS.heel)
   for(const k of [-1,1]){const heel=f.flip(k).at([.5,.66,-1.16],[.12,Math.PI-.3,0]);slab(heel,'armor',[[-.2,-.22],[-.22,.14],[-.08,.26],[.16,.2],[.2,-.22]],{t:.3,c:.05});pin(heel,[[-.02,-.1],[-.02,.1]],0,.024)}

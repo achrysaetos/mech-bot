@@ -1,5 +1,6 @@
 import {Vector3, Quaternion, Euler, MathUtils} from 'three'
 import {Legs} from './legs.js'
+import {haul} from './chain.js'
 import {Brace} from './brace.js'
 
 const {clamp,damp,smoothstep}=MathUtils
@@ -47,7 +48,8 @@ export class Drive{
       const {parent,follow,look}=mech.joints[n]
       if(below.has(parent)||below.has(follow?.joint)||below.has(look)||below.has(mech.joints[look]?.parent))below.add(n)
     }
-    this.early=mech.order.filter(n=>!below.has(n)&&!own.has(n));this.late=mech.order.filter(n=>below.has(n)&&!own.has(n))
+    const alone=mech.order.filter(n=>!own.has(n)&&!mech.joints[n].chain)
+    this.early=alone.filter(n=>!below.has(n));this.late=alone.filter(n=>below.has(n))
     this.reset()
   }
   reset({at=[0,0],yaw=0}={}){
@@ -206,6 +208,7 @@ export class Drive{
     for(const n of this.early)this.solve(n,s)
     this.walker?.pose(s)
     for(const n of this.late)this.solve(n,s)
+    for(const c of this.mech.chains)haul(c,this,s)
   }
   // World position of a point that is given in the rest pose and rides on a joint.
   locate(joint,rest,out=vector()){
