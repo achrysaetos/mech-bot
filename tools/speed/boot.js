@@ -26,6 +26,8 @@
       const kind=loaders[path.match(/\.\w+$/)[0]]
       loads.push(kind?asset(path,kind).then(url=>{imports['game/'+path]=url}):text(path).then(code=>{
         if(path==='src/arena/arena.js')code=code.replace('window.arena=mode','window.arena=mode;window.parts={mode,r,pipeline,canvas}')
+        // The sound bakes in a worker of its own. Here that worker does nothing.
+        code=code.replace(/(['"])worker:[^'"]+\1/g,"'"+blob("export default ''")+"'")
         code=code.replace(/((?:from|import)\s*)(['"])(\.[^'"]+)\2/g,(_,word,q,near)=>word+q+part(new URL(near,'http://x/'+path).pathname.slice(1))+q)
         imports['game/'+path]=blob(code+'\n//# sourceURL='+path)
       }))
