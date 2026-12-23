@@ -10,6 +10,8 @@ const {clamp,damp,smoothstep}=MathUtils
 const vector=(...v)=>new Vector3(...v),PI=Math.PI,Y=vector(0,1,0)
 const mix=(a,b,u)=>a+(b-a)*u
 const angles=new Euler(),spare=new Quaternion(),arm=vector(),local=vector(),spot=vector(),inverse=new Quaternion()
+// A signal that is a function is read only when its joint is placed. The joints above it are then in their place.
+const level=(s,name)=>{const v=s[name]??0;return typeof v==='function'?v():v}
 export const quat=(x=0,y=0,z=0,out=new Quaternion())=>out.setFromEuler(angles.set(x,y,z,'YXZ'))
 // Turn a vector round the vertical axis.
 export const turned=(p,a)=>p.applyAxisAngle(Y,a)
@@ -193,7 +195,7 @@ export class Drive{
     const {rig}=this,{keep}=rig.slots[j.name]
     out.fromArray(j.at)
     // The height of a jump always counts.
-    for(const [axis,signal,gain] of j.move)out.setComponent(axis,out.getComponent(axis)+(signal==='lift'?gain:gain*keep)*(s[signal]??0))
+    for(const [axis,signal,gain] of j.move)out.setComponent(axis,out.getComponent(axis)+(signal==='lift'?gain:gain*keep)*level(s,signal))
     rig.shift(j.name,out)
     if(!j.parent)return out
     const parent=this.joints[j.parent]
@@ -212,7 +214,7 @@ export class Drive{
       return
     }
     const sum=[0,0,0],offset=this.offsets[name]
-    for(const [axis,signal,gain] of j.turn)sum[axis]+=gain*(s[signal]??0)
+    for(const [axis,signal,gain] of j.turn)sum[axis]+=gain*level(s,signal)
     quat(...sum,out.q)
     const limb=this.limbs[name]
     if(j.spin)out.q.multiply(spare.setFromAxisAngle(arm.fromArray(j.spin.axis),j.spin.by.reduce((a,[signal,gain])=>a+gain*(s[signal]??0),0)))
