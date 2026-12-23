@@ -6,7 +6,7 @@
 // chips, dust and soot for single parts.
 import {BufferAttribute, Color, Vector2, Vector3} from 'three'
 import {triangulateFace} from '../../geometry-quality-kit/procedural-mesh.js'
-import {PLAIN} from './palette.js'
+import {plain} from './palette.js'
 
 const USUAL={chips:1,dust:1,soot:1,grime:1,primer:0x43291e,steel:0x96938c,earth:0x8b7459,parts:{}}
 const METAL=['frame','graphite','dark','mid','nickel','bronze','chrome'],BARE=['rubber','gap','bore']
@@ -25,7 +25,9 @@ export function climate(mech){
   w.vents=[...[...mounts].map(m=>mech.mounts[m]&&{at:at(mech.mounts[m].at),r:SOOTY}),...(mech.jets||[]).map(j=>({at:at(j.at),r:SOOTY*1.6}))].filter(Boolean)
   return w
 }
-export const kind=(finish,[,,,glow])=>glow||PLAIN.includes(finish)||BARE.includes(finish)?0:METAL.includes(finish)?.5:1
+// A gun from another mech brings its own colours along, as in 'autocannon/dark'.
+const usual=finish=>finish.split('/').pop()
+export const kind=(finish,[,,,glow])=>glow||plain(finish)||BARE.includes(usual(finish))?0:METAL.includes(usual(finish))?.5:1
 
 // For every corner of every triangle of a piece, in the order of toTriangles(): how far it is from
 // the four nearest sharp outside edges of its face. Those distances are linear over the triangle, so
@@ -83,7 +85,7 @@ export function wearer(weather,finishes){
     for(const v of m.verts)for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],v[i]);hi[i]=Math.max(hi[i],v[i])}
     // Small fittings keep their paint, or the chips would be larger than the piece.
     const size=lo.map((n,i)=>hi[i]-n).sort((a,b)=>a-b)[1]
-    const chips=weather.chips*(own.chips??1)*(TRIM[mat]??1)*Math.min(1,Math.max(.2,size/.5)),dust=weather.dust*(own.dust??1),soot=weather.soot*(own.soot??1)
+    const chips=weather.chips*(own.chips??1)*(TRIM[usual(mat)]??1)*Math.min(1,Math.max(.2,size/.5)),dust=weather.dust*(own.dust??1),soot=weather.soot*(own.soot??1)
     const reach=weather.vents.filter(({at,r})=>near.set(...lo).max(spot.copy(at).min(near.set(...hi))).min(spot.set(...hi)).distanceTo(at)<4*r+1)
     const byte=n=>Math.round(255*Math.min(1,n)),fixed=[byte(what),byte(chips/MOST),0,byte(dust/MOST)]
     return (x,y,z,out)=>{

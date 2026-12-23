@@ -2,7 +2,7 @@
 // that makes the light lies in src/render/, and frame.js puts it in order.
 import * as T from 'three'
 import {coating,surface} from './surface.js'
-import {PLAIN} from './mech/palette.js'
+import {plain} from './mech/palette.js'
 import {Frame} from './render/frame.js'
 import {lit} from './render/lit.js'
 
@@ -69,7 +69,7 @@ export function studio(r,scene,seed){
   let driving=false,matte=null,eye=null
   // Give a mech view its worn surface and the light of the pipeline.
   function adopt(view){
-    for(const m of view.materials)surface(m,shared,!PLAIN.includes(m.name))
+    for(const m of view.materials)surface(m,shared,!plain(m.name))
   }
   // The inspection stage: a painted floor shadow and the light in the mech's eye.
   function stage(view){
