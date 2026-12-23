@@ -286,8 +286,8 @@ export class Ragdoll{
       o.turn(o.wx*h,o.wy*h,o.wz*h)
     }
     this.count=0
-    for(let i=links.length-1;i>=0;i--){this.limit(links[i]);this.hold(links[i])}
-    for(const p of this.pairs)this.part(p)
+    for(let i=links.length-1;i>=0;i--){this.limit(links[i],h);this.hold(links[i])}
+    for(const p of this.pairs)this.part(p,h)
     for(const o of bodies)this.ground(o,h)
     for(const l of links)this.hold(l)
     for(const o of bodies){
@@ -313,7 +313,7 @@ export class Ragdoll{
     const most=this.mass*gravity*this.scale*torque*(strength+.035)*h,by=min(n/give,most)
     o.wx+=d[0]*by;o.wy+=d[1]*by;o.wz+=d[2]*by;p.wx-=c[0]*by;p.wy-=c[1]*by;p.wz-=c[2]*by
   }
-  limit({parent:p,child:o,low,high,hinge:u,odd}){
+  limit({parent:p,child:o,low,high,hinge:u,odd},h){
     between(p,o,a)
     let x=0,y=0,z=0
     if(u){
@@ -326,8 +326,11 @@ export class Ragdoll{
     if(n<1e-6)return
     p.out(x/n,y/n,z/n,b)
     x=b[0];y=b[1];z=b[2]
+    // A correction turns into speed. So it takes away what comes in and little more, or the body would
+    // throw itself about.
+    const into=max(0,(p.wx-o.wx)*x+(p.wy-o.wy)*y+(p.wz-o.wz)*z)
     p.yield(x,y,z,c);o.yield(x,y,z,d)
-    const by=min(n,.05)*.5/(x*(c[0]+d[0])+y*(c[1]+d[1])+z*(c[2]+d[2]))
+    const by=min(n,(1.2+into)*h)/(x*(c[0]+d[0])+y*(c[1]+d[1])+z*(c[2]+d[2]))
     o.turn(d[0]*by,d[1]*by,d[2]*by);p.turn(-c[0]*by,-c[1]*by,-c[2]*by)
   }
   // Two bodies share the point of their joint.
@@ -340,14 +343,15 @@ export class Ragdoll{
     const by=n/(ease(p,a[0],a[1],a[2],x,y,z)+ease(o,b[0],b[1],b[2],x,y,z))
     nudge(p,a[0],a[1],a[2],x*by,y*by,z*by);nudge(o,b[0],b[1],b[2],-x*by,-y*by,-z*by)
   }
-  part(pair){
+  part(pair,h){
     const {A,B}=pair,p=A.o,q=B.o,far=A.r+B.r-pair.slack
     if(hypot(p.x-q.x,p.y-q.y,p.z-q.z)>p.reach+q.reach)return
     const gap=this.span(pair),deep=far-gap
     pair.slack=max(0,min(pair.slack,A.r+B.r-gap))
     if(deep<=0)return
     const [x,y,z]=a,[rx,ry,rz]=c,[sx,sy,sz]=d
-    const by=min(deep,.02)*.5/(ease(p,rx,ry,rz,x,y,z)+ease(q,sx,sy,sz,x,y,z))
+    const into=max(0,(q.vx-p.vx)*x+(q.vy-p.vy)*y+(q.vz-p.vz)*z)
+    const by=min(deep,(.6+into)*h)/(ease(p,rx,ry,rz,x,y,z)+ease(q,sx,sy,sz,x,y,z))
     nudge(p,rx,ry,rz,x*by,y*by,z*by);nudge(q,sx,sy,sz,-x*by,-y*by,-z*by)
   }
   // Keep the outline of a body above the floor, out of the cover and inside the wall.

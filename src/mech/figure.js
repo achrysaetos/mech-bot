@@ -107,14 +107,20 @@ export class Figure{
     this.solve(pose)
     const sunk=this.lowest(['waist','chest','neck'])
     if(sunk<0){pose.hips.at.y-=sunk;this.solve(pose)}
-    for(let pass=0;pass<2;pass++){
+    const {hand,foot,hips}=pose
+    for(let pass=0;pass<3;pass++){
+      let moved=0
       for(const s of SIDES){
-        const leg=this.lowest(['knee.'+s,'ankle.'+s]),arm=this.lowest(['elbow.'+s]),{hand,foot}=pose
-        if(leg<0)foot[s].at.y-=leg
-        if(arm<0)this.clear(s,hand[s].at)
-        else if(hand[s].plant>0)hand[s].at.y-=arm*hand[s].plant
+        const sole=this.lowest(['ankle.'+s]),arm=this.lowest(['elbow.'+s])
+        if(sole<-.004){foot[s].at.y-=sole;moved=1}
+        if(arm<-.004){this.clear(s,hand[s].at);moved=1}
+        else if(hand[s].plant>0&&arm>.004){hand[s].at.y-=arm*hand[s].plant;moved=1}
       }
-      this.solve(pose)
+      if(moved)this.solve(pose)
+      // A knee in the floor lifts the whole body.
+      const knee=this.lowest(['knee.L','knee.R','hip.L','hip.R'])
+      if(knee<-.004){hips.at.y-=knee;this.solve(pose)}
+      else if(!moved)break
     }
     return this
   }
