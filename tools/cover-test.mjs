@@ -11,7 +11,7 @@ import {mechIds, loadMech} from './mechs.mjs'
 const block=(o={})=>defineMech({id:'block',name:'Block',height:6,build(){},joints:{base:{at:[0,0,0]}},parts:{hull:{joint:'base'}},
   mounts:{gun:{part:'hull',at:[0,3,2.1]}},weapons:{},zones:{core:{hp:1000,vital:true}},hit:[{zone:'core',part:'hull',box:[[0,3,0],[4,6,4]]}],
   chassis:{radius:2,mass:1,walk:6,boost:18,full:4,strafe:1,boostStrafe:1,turn:1.4,grip:11,accel:9,boostAccel:18,hover:0,gravity:18},...o})
-const shell={kind:'shell',slot:'primary',mount:'gun',damage:60,cooldown:.2,speed:200,range:200,gimbal:.6}
+const shell={kind:'shell',slot:'primary',mount:'gun',damage:25,cooldown:.2,speed:200,range:200,gimbal:.6}
 const wall=(o={})=>({id:'w',kind:'bulwark',at:[0,20],size:[11,6.4,4],...o}),tower={id:'t',kind:'pylon',at:[0,20],size:[8,15,5]}
 const arm=(more={})=>block({weapons:{w:{...shell,...more}}}),dummy=block()
 function fight({gun=arm(),solids=[wall()],far=40,seconds=10,aim=[0,3,18],input,other=dummy,ring}={}){
@@ -73,7 +73,7 @@ const tests={
   'a mech at full boost breaks weak blocks and is stopped by strong ones'(){
     const run=hurt=>{
       const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]})
-      if(hurt)battle.cover[0].hp.fill(30)
+      if(hurt)battle.cover[0].hp.fill(14)
       const events=[];for(let i=0;i<480;i++)events.push(...battle.step([{forward:1,boost:true},{}]))
       return {z:battle.fighters[0].drive.pos.z,rams:events.filter(e=>e.type==='crumble'&&e.cause==='ram').length}
     }
@@ -87,6 +87,13 @@ const tests={
     for(let i=0;i<1200;i++)battle.step([{forward:1},{}])
     assert.ok(battle.fighters[0].drive.pos.z>26)
   },
+  'a pilot can ask what it takes to shoot through'(){
+    const {battle}=fight({solids:[wall(),{id:'d',kind:'dome',at:[-30,0],r:7,height:7}],seconds:0}),v=(...a)=>new Vector3(...a),ask=(...to)=>battle.barrier(v(0,3,0),v(...to)),[piece]=battle.cover
+    assert.equal(ask(30,3,0),null)
+    const whole=ask(0,3,40);assert.equal(whole.piece,'w');assert.equal(whole.blocks,2);assert.equal(whole.hp,2*piece.max);assert.ok(Math.abs(whole.at.z-18)<.5)
+    assert.equal(ask(-50,3,0).hp,Infinity)
+    piece.hp[piece.index(...[2,1,0])]-=10;piece.hp[piece.index(3,1,0)]-=10;assert.equal(ask(0,3,40).hp,whole.hp-10)
+  },
   'shots stop at the outer wall and mark it, but leave over the open end'(){
     const ring={r:60,height:9,glass:15,open:[170,190]},shoot=aim=>fight({solids:[],far:[40,0],seconds:1,aim,ring}).of('impact')
     assert.equal(shoot([0,3,60])[0].piece,'wall');assert.ok(Math.abs(Math.hypot(shoot([0,3,60])[0].at[0],shoot([0,3,60])[0].at[2])-60)<.5)
@@ -95,7 +102,7 @@ const tests={
   'the next round keeps the damage of what stays'(){
     const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall(),{...tower,at:[30,0]},{id:'d',kind:'dome',at:[-30,0],r:7,height:7}]},fighters:[{mech:arm()},{mech:dummy,at:[0,40]}]})
     for(let i=0;i<600;i++)battle.step([{primary:true,aim:[0,3,18]},{}])
-    const before=[...battle.cover[0].hp];assert.ok(before.some(h=>h<120))
+    const before=[...battle.cover[0].hp];assert.ok(before.some(h=>h<battle.cover[0].max))
     battle.solids.push({shape:'box',rack:1,x:50,z:50,yaw:0,height:5,half:[1,2.5,1]})
     battle.restage([wall(),wall({id:'new',at:[-20,10]})])
     assert.deepEqual([...battle.cover[0].hp],before)

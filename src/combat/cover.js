@@ -10,10 +10,10 @@ const clamp=(n,lo,hi)=>max(lo,min(hi,n)),tidy=v=>v.map(n=>round(n*1e3)/1e3)
 
 // block: about how big one is. hp: what it takes to break one, on the scale of a duel.
 export const KINDS={
-  rampart:{material:'concrete',block:[2,1.9,2.5],hp:150},
-  bulwark:{material:'concrete',block:[1.85,1.6,2],hp:120},
-  barrier:{material:'concrete',block:[1.9,1.7,1.7],hp:95},
-  pylon:{material:'concrete',block:[2,1.9,2.5],hp:170}
+  rampart:{material:'concrete',block:[2,1.9,2.5],hp:64},
+  bulwark:{material:'concrete',block:[1.85,1.6,2],hp:52},
+  barrier:{material:'concrete',block:[1.9,1.7,1.7],hp:40},
+  pylon:{material:'concrete',block:[2,1.9,2.5],hp:72}
 }
 const REACH=1            // blocks that may hang beside one with something under it
 const THROUGH=.6         // share of the rest of a blow that goes on into the block behind
@@ -24,7 +24,7 @@ const FALL=20            // m/s²
 const TALL=1.5           // a part topples in one piece when it is this many times higher than its foot is deep
 const HANG=.3            // seconds that loose blocks still hang on their steel before they fall
 const STUMP=2.4          // metres. Lower remains are trampled
-const RAM={from:8,force:.25,wait:.5,high:.9}
+const RAM={from:8,force:.2,wait:.5,high:.9}
 const TOWER={damage:80,parts:3,stun:1.4,shove:4},SLAB={damage:18,most:70,reach:1}
 const RISE=6             // seconds for new cover to come up and old cover to go down
 
@@ -453,6 +453,27 @@ export const cover=battle=>{
     for(const p of [...pieces])if(!next.has(p.fell?.piece??p.id)){battle.sinking.push(Object.assign(new Piece({...p},{grid:p.grid,hp:p.hp.slice(),fell:p.fell}),{lift:p.lift}));remove(p)}
     for(const [id,s] of next)if(KINDS[s.kind]&&!pieces.some(p=>p.id===id))add({...s,id},{lift:0})
     list()
+  }
+
+  // What stands on a line, for whoever wants to shoot through it: the first piece, how many blocks it
+  // takes to get through everything, and their health together. Infinity for steel. Null if the line is free.
+  battle.barrier=(from,to,r=.25)=>{
+    const step=to.clone().sub(from),found=[]
+    for(const s of battle.solids){const t=cast(from,step,s,r,1);if(t<1)found.push([t,s])}
+    if(!found.length)return null
+    found.sort((a,b)=>a[0]-b[0])
+    const [t,first]=found[0],at=from.clone().addScaledVector(step,t),far=step.length(),seen=new Set()
+    let hp=0,blocks=0
+    if(found.some(([,s])=>!s.piece))hp=Infinity
+    else for(let d=t*far;d<far;d+=.4){
+      const p=from.clone().addScaledVector(step,d/far)
+      for(const piece of new Set(found.map(f=>f[1].piece))){
+        const {size,block}=piece,q=piece.local(p),c=q.map((v,a)=>floor((a===1?v:v+size[a]/2)/block[a]))
+        if(!piece.stands(...c)||seen.has(piece.id+c))continue
+        seen.add(piece.id+c);hp+=piece.hp[piece.index(...c)];blocks++
+      }
+    }
+    return {at,hp,blocks,piece:first.piece?.id??null}
   }
 
   return {
