@@ -1,0 +1,83 @@
+// The big moments in the real page: they come, they end, they can be skipped, and they never change the fight.
+import assert from 'node:assert/strict'
+import {launch, pageURL} from './browser.mjs'
+
+const browser=await launch(),page=await browser.newPage({viewport:{width:160,height:90}}),errors=[]
+page.on('pageerror',e=>errors.push(e.stack));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+await page.goto(pageURL('?verify#arena'))
+await page.waitForFunction(()=>window.arena?.match&&document.body.classList.contains('ready'),null,{timeout:180000})
+await page.evaluate(()=>{
+  arena.suspend(true)
+  window.T={
+    pilots:(a,b)=>[{id:a,pilot:{skill:.6}},{id:b,pilot:{skill:.6}}],
+    async start(a,b,o={}){await arena.start({seed:11,entries:T.pilots(a,b),...o});arena.suspend(true)},
+    run(seconds){for(let i=0;i<seconds*60;i++)arena.advance(1/60)},
+    // Run until the scene is another one. Its name, how long it took and what it said.
+    pass(limit=30){
+      const was=arena.scene?.name,stages=[]
+      let t=0
+      for(;t<limit&&arena.scene?.name===was;t+=1/60){const s=arena.scene?.stage;if(s!==stages.at(-1))stages.push(s);arena.advance(1/60)}
+      return {name:was,t,stages,next:arena.scene?.name??null}
+    },
+    fight(ticks){const {match}=arena;while(match.phase==='ready')match.step();for(let i=0;i<ticks;i++)match.step();return JSON.stringify(match.battle.snapshot())},
+    // The last hit of a fight that has gone on for a while.
+    beat(loser=1){
+      const {match}=arena
+      T.fight(400)
+      match.tally[loser].last={by:1-loser,time:match.battle.time}
+      match.count=()=>{delete match.count;match.finish(match.battle.fighters[loser],'count',Infinity)}
+      arena.advance(1/60)
+    }
+  }
+})
+async function test(name,fn,...args){
+  const from=Date.now(),{checks,...facts}=await page.evaluate(fn,...args)
+  assert.deepEqual(errors,[],name)
+  for(const [what,ok] of Object.entries(checks))assert(ok,name+': '+what+' '+JSON.stringify(facts))
+  console.log('ok  ',name,((Date.now()-from)/1000).toFixed(1)+' s')
+}
+const LONG=16
+try{
+  for(const pair of [['kestrel','thunderhead'],['longreach','broadside'],['stiletto','kestrel']]){
+    await test('the entrance of '+pair.join(' and ')+' ends by itself, and the fight is the one without it',async([[a,b],long])=>{
+      await T.start(a,b);const plain=T.fight(600)
+      await T.start(a,b,{entrance:true});const first=T.pass(),after=T.fight(600)
+      await T.start(a,b,{entrance:true});const again=T.pass()
+      await T.start(a,b,{entrance:true});T.run(1.1);arena.skip();const off=arena.scene,skipped=T.fight(600)
+      return {first,again,checks:{'it plays':first.name==='entrance'&&first.next===null,'it says when both have arrived':first.stages.filter(s=>s==='ready').length===2,
+        'it is quick':first.t<long,'the second time is shorter':again.t<first.t*.72,'the fight is the same':after===plain,'skipping works':off===null&&skipped===plain}}
+    },[pair,LONG])
+    await test(pair[0]+' finishes '+pair[1],async([a,b])=>{
+      await T.start(a,b,{entrance:true});arena.skip();T.beat()
+      const end=T.pass(),{fighters}=arena.match.battle;T.run(2)
+      return {end,checks:{'the finish comes first':end.name==='finish','then the victory':end.next==='victory'&&arena.scene?.name==='victory','the loser is down':!fighters[1].alive&&fighters[0].alive,
+        'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<11}}
+    },pair)
+  }
+  for(const pair of [['thunderhead','stiletto'],['broadside','kestrel'],['kestrel','longreach'],['stiletto','thunderhead']])
+    await test(pair[0]+' finishes '+pair[1],async([a,b])=>{
+      await T.start(a,b,{entrance:true});arena.skip();T.beat()
+      const end=T.pass(),{fighters}=arena.match.battle
+      return {end,checks:{'the finish comes first':end.name==='finish','then the victory':end.next==='victory','the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'it is quick':end.t<11}}
+    },pair)
+  await test('a finish can be skipped, but not at once',async()=>{
+    await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.beat()
+    T.run(.4);arena.skip();const early=arena.scene?.name
+    T.run(.8);arena.skip();const late=arena.scene?.name,{fighters}=arena.match.battle
+    return {early,late,checks:{'not at once':early==='finish','later':late==='victory','the loser is down':!fighters[1].alive}}
+  })
+  await test('nobody wins a draw, and the result still comes',async()=>{
+    await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.fight(200)
+    const {match}=arena
+    for(const f of match.battle.fighters)f.alive=false
+    match.phase='over';match.winner=null
+    T.run(.5)
+    return {scene:arena.scene,checks:{'the result comes':arena.scene?.name==='victory'&&arena.scene.stage==='start'}}
+  })
+  await test('a mech without its main gun still ends the fight',async()=>{
+    await T.start('kestrel','thunderhead',{entrance:true});arena.skip()
+    for(const w of Object.values(arena.match.battle.fighters[0].weapons))w.disabled=true
+    T.beat();const end=T.pass(),{fighters}=arena.match.battle
+    return {end,checks:{'it ends':end.next==='victory','the loser is down':!fighters[1].alive}}
+  })
+}finally{await browser.close()}
