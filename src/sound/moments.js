@@ -41,6 +41,11 @@ export const MOMENTS={
     if(last)this.say(voice+'.after',at,{when:when+.02,follow:()=>this.chest(a.f),gain:own?3:0})
     if(own&&(spec?.cooldown??0)>=2)a.armed.add(weapon)
   },
+  // A part of a gun or a launcher moves: a drawer slams home, a lid shuts.
+  gear({who,weapon,what},{when}){
+    const {f}=this.actors[who],own=this.own(who),chest=()=>this.chest(f)
+    this.say('gun.'+voiceOf(weapon)+'.'+what,chest(),{when,follow:chest,near:own,gain:own?2:0})
+  },
   backblast({at,who},{when}){this.say('aid.backblast',at,{when,near:this.own(who)})},
   spent({who},{when}){if(this.own(who))this.tell('pit.empty',{when})},
   empty(e,o){MOMENTS.spent.call(this,e,o)},
