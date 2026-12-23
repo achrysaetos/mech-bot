@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLOW} from './mech/palette.js'
 import {controls as aging, vertexGLSL, fillGLSL, wornGLSL} from './mech/worn.js'
+import {markFillGLSL, markGLSL, markVertexGLSL} from './mech/marks.js'
 import {lit} from './render/lit.js'
 import {scans, scansGLSL} from './render/scans.js'
 
@@ -74,12 +75,12 @@ export function surface(mat,shared,paint=true){
   mat.customProgramCacheKey=()=>(wear?'fight':'full')+(old?' worn':'')
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u)
-    s.vertexShader='varying vec3 vehicleP; varying vec3 vehicleN;\n'+(wear?perPart.vertex:'')+(old?vertexGLSL:'')+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='varying vec3 vehicleP; varying vec3 vehicleN;\n'+(wear?perPart.vertex:'')+(old?vertexGLSL+markVertexGLSL:'')+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vehicleP = position;
       vehicleN = normal;
-    `+(wear?perPart.fill:'')+(old?fillGLSL:''))
-    s.fragmentShader=(wear?perPart.fragment:'uniform float enamelAmount;\n')+scansGLSL+fragment+(old?wornGLSL:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    `+(wear?perPart.fill:'')+(old?fillGLSL+markFillGLSL:''))
+    s.fragmentShader=(wear?perPart.fragment:'uniform float enamelAmount;\n')+scansGLSL+fragment+(old?markGLSL+wornGLSL:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       `+(wear?'roughnessFactor*=partFinish.y;':'')+`
     `).replace('#include <metalnessmap_fragment>',`
@@ -96,6 +97,7 @@ export function surface(mat,shared,paint=true){
       diffuseColor.rgb*=mix(1.,fine.r*2.,(kind==PAINT?.35:.7)*enamelAmount);
       roughnessFactor=clamp(roughnessFactor+(fine.g-.5)*(kind==PAINT?.3:.42)*enamelAmount,.1,.97);
       lip+=grain*(kind==PAINT?.07:.22)*enamelAmount;
+      marked(vMark,diffuseColor.rgb,roughnessFactor);
       worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,restN,vRim,vWorn,cavity,max(0.,(vec4(normal,0.)*viewMatrix).y),enamel);
       normal=normalize(normal+tilted(lip,restN,normal));`:'')+(wear?`
       float char_=partWear.x;
