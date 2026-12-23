@@ -287,6 +287,19 @@ export function effects({software,pipeline}){
       gas.add(PLUME,x,0,z,0,0,0,{size:2.2+1.8*w,life:2,color:FLOOR,opacity:.7,burn:0,turn:0})
       spray(x,.2,z,0,.35,0,14*w,13,.03,{wide:1.1});shards(STONE,x,.2,z,0,.9,0,5*w,7,.2);grit(x,z,26*w,5.5,2*w)
     },
+    // A part of a falling mech strikes the floor or a wall. A big one throws up a ring of dust.
+    thud(e,c){
+      const [x,y,z]=e.at,[a,b,d]=e.normal,w=c.weight*sqrt(e.load)
+      if(w<.25)return
+      if(b>.5){
+        skirt(x,z,3+12*w,.5+1.1*w,3+7*w,.6+1.2*w,{opacity:.35+.35*e.load,life:1.8+1.6*w})
+        gas.add(PLUME,x,0,z,0,0,0,{size:1.2+2.8*w,life:1.2+w,color:FLOOR,opacity:.55+.25*e.load,burn:0,turn:0})
+        grit(x,z,24*w,3+4*w,.8+1.6*w)
+      }else gas.add(JET,x,y,z,0,0,0,{size:1+2*w,life:1+.6*w,color:CONCRETE,opacity:.8,burn:0,way:[a,b+.1,d],drag:3})
+      shards(STONE,x,y+.2,z,a,b*.8,d,1+7*w*w,3+5*w,.12+.14*w)
+      // Steel that scrapes over concrete.
+      spray(x,y+.1,z,a*.7,b*.35,d*.7,5+16*w,7+8*w,.024,{wide:1.1})
+    },
     // Cover that breaks. The blocks themselves are drawn by the cover.
     crack(e){debris(e,1,.6)},
     crumble(e){debris(e,min(4,e.count||1),e.cause==='crash'?.7:1)},

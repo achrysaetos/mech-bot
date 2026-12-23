@@ -172,6 +172,12 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `recoil` | `who, weapon, impulse, share, thrown, at`: a gun kicked its mech. `share` is the kick over what the mech can take right now, and `thrown` the metres it was thrown back, or 0 |
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
 | `bite` | `who, id, at`: a spade of leg `id` went into the floor |
+| `stagger` | `who, dir, power`: a push was more than the mech could take, and it catches itself with quick steps. `power` is the push over what it can take |
+| `fall` | `who, way, kind, final`: it goes down. `way` is `back`, `front`, `left` or `right`, `kind` is `knee` for one knee or `flat` for the whole body, and `final` is true when it will not get up |
+| `thud` | `who, part, at, speed, load, normal`: a part of a falling mech struck the floor or a wall. `load` is how hard, from 0 to 1. A fall has several, also late ones after `down` |
+| `rise` | `who, seconds`: it starts to get up from the ground, and needs this long |
+| `stood` | `who`: it is on its feet again |
+| `settled` | `who`: the wreck lies still |
 | `end` | `team`: the winner, or null for a draw |
 | `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
 | `restage` | `solids`: the ids of the cover of the next round |
@@ -199,6 +205,19 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `battle.rearm(f)` gives a mech its own gun back, whole.
 
 A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
+
+## Footing
+
+Every hit pushes: a share of its damage in kN·s, by the kind of shot, in [balance.js](balance.js). What a mech can take is `fighter.kick.now`, the same number that its own guns kick against. Pushes add up and fade within a second. They count for more against a mech that is boosting, in the air, open or nearly beaten.
+
+| Push over what it can take | What happens |
+| --- | --- |
+| under 1 | The body rocks where it was hit |
+| from 1 | One to three catch steps. It keeps firing, badly aimed, but cannot choose where it goes. Hit in the air, it stumbles when it lands |
+| from 1.75, or a leg shot through | Down on one knee for about 2.5 seconds. It cannot fire |
+| from 3.6, from 2.9 at speed, or from 2.2 in the air | Flat on the ground, then up again in the manner of the mech, 4 to 8 seconds in all |
+
+A mech that was down stands firmer for a while: 11 seconds after a knee, 26 after lying on the ground. `drive.staggered` and `drive.fallen` hold the seconds left, and `fighter.open` reports both. How it looks is the `reactions` layer in [../mech/reactions.js](../mech/reactions.js), and what differs from mech to mech is in [../mech/poise.js](../mech/poise.js).
 
 ## State
 

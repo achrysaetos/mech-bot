@@ -12,6 +12,8 @@ export function settle(battle){
   const live=battle.fighters.filter(f=>f.alive)
   for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++)part(battle,live[i],live[j])
   for(const f of battle.fighters){
+    // A falling body finds its own way round the cover, see mech/ragdoll.js.
+    if(f.drive.loose)continue
     for(const s of battle.solids)leave(f,s,battle.solids)
     const {pos,limit}=f.drive
     if(pos.length()>limit)pos.setLength(limit)
@@ -24,7 +26,7 @@ function part(battle,a,b){
   if(d>=min)return
   if(d<1e-6)push.set(1,0,0);else push.divideScalar(d)
   ram(battle,a,b,push);ram(battle,b,a,push.clone().negate())
-  const ma=a.mech.chassis.mass,mb=b.mech.chassis.mass,share=mb/(ma+mb)
+  const ma=a.mech.chassis.mass,mb=b.mech.chassis.mass,share=a.drive.fallen?0:b.drive.fallen?1:mb/(ma+mb)   // nobody pushes a mech along the floor
   const deep=Math.min(min-d,EASE),closing=clamp(a.drive.vel.clone().sub(b.drive.vel).dot(push),0,GIVE)
   a.drive.pos.addScaledVector(push,-deep*share);b.drive.pos.addScaledVector(push,deep*(1-share))
   // They move on together, so leaning on an enemy is not another impact.
