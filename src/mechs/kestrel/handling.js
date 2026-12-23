@@ -2,7 +2,6 @@
 // up, the pike held close. Clip times for `wind` and `reload` run from 0 to 1.
 // How to read and write these: src/mech/HANDLING.md
 import {clip} from '../../mech/clip.js'
-import {CARRIED} from '../../mech/carried.js'
 
 // A little more than half way to the stance. The shield turns on the forearm as the arm comes up, so it hangs
 // upright in front of the left side.
@@ -40,7 +39,7 @@ export const handling={
       {t:1}
     ]})},
     // Behind the shield the arm works alone. A chest that rocked along would lift the shield off the floor.
-    breach:{...CARRIED.breach,dug:.25},
+    breach:{dug:.25},
     // The cassettes come forward one after the other, and it shrugs them home.
     rack:{reload:clip({keys:[
       {t:0},{t:.06,ease:'out',base:{move:[-.05,-.16,-.05]},chest:[-.06,.03,-.04]},{t:.16},
