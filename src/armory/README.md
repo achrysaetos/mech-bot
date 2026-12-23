@@ -114,6 +114,8 @@ Cal asked for models that are "designed intentionally but also look cool/epic". 
 8. It belongs to this world: painted steel with worn edges, bare metal where parts slide, soot where fire comes out. One colour of its own, used once or twice. Light only where something is hot or charged. No red outlines, no neon.
 9. It makes the mech look better. Look at the whole mech, on the lightest and the heaviest class that can carry it. It keeps clear of the head, the hips and the other hand.
 
+Armor is the exception to "epic". Cal, after the first pictures of heavy armor: "armor plates should be more understated". Plates follow the body of the mech, and the guns stay what you look at first.
+
 **Prove it with pictures.** Look at each of these yourself, and send Cal the first three:
 
 - the item alone, at three quarters, filling the picture
