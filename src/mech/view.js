@@ -33,8 +33,6 @@ export class MechView{
       for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
-    const {geometry:shared,pieces,stats,centres}=this.base=light(mech,detail)
-    this.stats=stats;this.centres=centres
     // One texel per bone: how charred it is, how brightly it flashes from a hit, how hot it is, and
     // the part it belongs to. The rows below hold wounds, see damage/scars.js.
     this.wear=new DataTexture(new Float32Array(WIDE*ROWS*4),WIDE,ROWS,RGBAFormat,FloatType)
@@ -44,18 +42,28 @@ export class MechView{
     Object.assign(material.userData,{wear:this.wear,weather:climate(mech),scars:controls()})
     this.materials=[material]
     this.nodes=this.names.map(name=>{const b=new Bone();b.name=name;return b})
-    // Mechs of one kind share the corners, but each draws its own stretch of the index, see trim().
-    const geometry=this.own=Object.assign(new BufferGeometry(),{index:shared.index,attributes:shared.attributes})
-    geometry.setDrawRange(0,shared.index.count)
-    this.starts={}
-    for(const {part,indices:[from]} of pieces)this.starts[part]??=from
     this.spares=Array.from({length:Math.min(SPARES,WIDE-this.names.length)},()=>new Bone())
-    const bones=[...this.nodes,...this.spares],mesh=this.model=new SkinnedMesh(geometry,material)
+    this.bodies={}
+    const bones=[...this.nodes,...this.spares],mesh=this.model=new SkinnedMesh(undefined,material)
+    this.refine(detail)
     mesh.bind(new Skeleton(bones,bones.map(()=>new Matrix4())),new Matrix4())
     mesh.castShadow=mesh.receiveShadow=true
     mesh.boundingSphere=new Sphere(new Vector3(0,mech.height*.5,0),mech.height*1.3)
     this.root.add(mesh,...bones)
     this.equip()
+  }
+  // Change to the body with more or with less detail, for a mech that comes near or stands far away. The first
+  // time, that body is built, which takes a while.
+  refine(detail){
+    if(this.detail===detail)return
+    this.detail=detail
+    const {geometry:shared,pieces,stats,centres}=this.base=light(this.mech,detail)
+    this.stats=stats;this.centres=centres;this.starts={}
+    for(const {part,indices:[from]} of pieces)this.starts[part]??=from
+    // Mechs of one kind share the corners, but each draws its own stretch of the index, see trim().
+    this.model.geometry=this.bodies[detail]??=Object.assign(new BufferGeometry(),{index:shared.index,attributes:shared.attributes})
+    this.model.geometry.setDrawRange(0,shared.index.count)
+    this.trim()
   }
   // Show the support systems that it carries, with what is left of them. Takes ids or fighter.support.
   equip(systems=this.mech.support?.carry){dress(this,systems)}
@@ -136,6 +144,6 @@ export class MechView{
     if(!this.wear){this.model.traverse(o=>o.geometry?.dispose());return}
     this.model.skeleton.dispose()
     // The corners stay for the next mech of this kind.
-    Object.assign(this.own,{index:null,attributes:{}}).dispose()
+    for(const body of Object.values(this.bodies))Object.assign(body,{index:null,attributes:{}}).dispose()
   }
 }

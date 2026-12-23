@@ -11,7 +11,7 @@ import {air as shine, edges} from './surfaces.js'
 const tone=n=>new T.Color(n),smooth=t=>t*t*(3-2*t),clamp=t=>Math.min(1,Math.max(0,t))
 const WARM=0xffd9ae,COLD=0xc6dbff
 // What the lamps of a berth do in each mood: [colour, power of the lamp in front, colour behind, power behind].
-const MOODS={off:[WARM,0,COLD,0],idle:[WARM,480,COLD,640],you:[0xfff1df,680,0xd0e2ff,940],foe:[0xffa068,380,0xff5a34,760]}
+const MOODS={off:[WARM,0,COLD,0],idle:[WARM,480,COLD,640],you:[0xfff1df,680,0xd0e2ff,940],foe:[0xffcfa6,340,0xff6238,130]}
 // A discharge lamp: one flash, dark, then it takes a second to come up.
 const strike=t=>t<.07?1.25:t<.36?.015:smooth(clamp((t-.36)/1.15))*.94+.06*clamp((t-1.2)/2)
 
@@ -27,7 +27,8 @@ export function hangar({software=false,known,adopt}){
     haze:{color:[.008,.011,.015],density:.0085,floor:18,high:.0035,sun:.1},
     floods:[...front,...back],exposure:1,room:25
   }
-  const place=hall(root,light.floods),docks=berths(root),guns=gunWall(root,known,adopt),loose=props(root,{software})
+  const place=hall(root,light.floods);root.traverse(o=>{o.userData.door=o.castShadow})
+  const docks=berths(root),guns=gunWall(root,known,adopt),loose=props(root,{software})
   root.traverse(o=>{if(o.isInstancedMesh&&o.geometry.attributes.finish)edges(o.geometry)})
   const mist=haze(air,light,{software});mist.collect(root)
   const now=BERTHS.map(()=>({mood:'off',age:9,level:0,warm:tone(WARM),cold:tone(COLD),powers:[0,0]})),tint=tone(0)
@@ -54,7 +55,7 @@ export function hangar({software=false,known,adopt}){
       if(n.mood==='off'){n.age=0;n.powers=[MOODS[mood][1],MOODS[mood][3]]}
       n.mood=mood;docks.set(i,mood)
     },
-    door(to){place.door(to)},
+    door(to){place.door(to)},get gap(){return place.gap},
     // `look` is the camera, `prize` the place of a gun that you just won. Returns what can be heard.
     update(dt,look,prize){
       const heard=[...docks.update(dt),...guns.update(dt)]
