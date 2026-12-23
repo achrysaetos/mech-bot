@@ -30,6 +30,8 @@ export function watch({r,pipeline,canvas,software,key=true}){
     if(software)return min(.68,640/height)
     return min(devicePixelRatio,2,sqrt(CANVAS/(width*height)))
   }
+  // How many lines of pixels the solids get on a canvas of this size.
+  const rows=(width,height)=>height*pipeline.quality.scale*min(1,sqrt(pipeline.quality.pixels/(width*height)))
   // The fight has just been drawn once, so every shader is made. Find out what this machine can hold.
   function settle(paint){
     // Later fights go on from where the last one ended, unless that was not enough.
@@ -96,7 +98,7 @@ export function watch({r,pipeline,canvas,software,key=true}){
   // Without a card, viewer.js has already switched everything off.
   if(!software)apply(level)
   if(key)addEventListener('keydown',e=>{if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)show()})
-  return {ratio,settle,show,fights,
+  return {ratio,rows,settle,show,fights,
     // Another mode had the screen, and may have left another level behind.
     resume(){if(!software)use()},
     reset(match){book.reset();ended=null},

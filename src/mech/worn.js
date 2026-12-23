@@ -16,7 +16,8 @@ const METAL=['frame','ember','graphite','dark','mid','nickel','bronze','chrome']
 const TRIM={white:.35}
 const ROUND=['hub','race','line','shaft','seat','fastener','socket']
 // Distances are stored in 16 bits, up to FAR metres. Amounts are stored in 8 bits, up to MOST.
-const FAR=4,MOST=3
+export const FAR=4
+const MOST=3
 const SOOTY=.55
 
 // How a mech is weathered, with the places where its guns and thrusters blacken it.
