@@ -91,20 +91,22 @@ export function compact(mech){
     const paint=PLAIN.includes(n)?0:1
     return {tint:[c.r,c.g,c.b],finish:[metal,rough,strength/GLOW,paint],glow:[e.r,e.g,e.b]}
   })
-  const data={position:[],normal:[],bone:[],tint:[],finish:[],glow:[],rim:[],wear:[]},index=[],seen=new Map(),worn=wearer(climate(mech),mech.finishes)
+  const data={position:[],normal:[],bone:[],tint:[],finish:[],glow:[],rim:[],wear:[]},index=[],seen=new Map()
+  // The arena's buildings are drawn here too. They have no legs to get dusty.
+  const worn=mech.weapons&&wearer(climate(mech),mech.finishes)
   const boxes=bones.map(()=>new Box3()),corner=new Vector3()
   for(const p of design(mech,true)){
     const slot=names.indexOf(p.mat),bone=bones.indexOf(p.unit)
-    const {positions,normals}=toTriangles(p.m),look=looks[slot],near=rims(p.m,p.tag),age=worn(p)
+    const {positions,normals}=toTriangles(p.m),look=looks[slot],near=worn&&rims(p.m,p.tag),age=worn?.(p)
     seen.clear()
     for(let k=0;k<positions.length;k+=3){
-      const j=k/3*4,key=[0,1,2].map(i=>Math.round(positions[k+i]*1e5)+','+Math.round(normals[k+i]*200)).join()+rimKey(near,j)
+      const j=k/3*4,key=[0,1,2].map(i=>Math.round(positions[k+i]*1e5)+','+Math.round(normals[k+i]*200)).join()+(near?rimKey(near,j):'')
       let id=seen.get(key)
       if(id===undefined){
         id=data.bone.length;seen.set(key,id);boxes[bone].expandByPoint(corner.fromArray(positions,k))
         data.position.push(positions[k],positions[k+1],positions[k+2]);data.normal.push(normals[k],normals[k+1],normals[k+2])
         data.bone.push(bone);data.tint.push(...look.tint);data.finish.push(...look.finish);data.glow.push(...look.glow)
-        data.rim.push(near[j],near[j+1],near[j+2],near[j+3]);age(positions[k],positions[k+1],positions[k+2],data.wear)
+        if(near)data.rim.push(near[j],near[j+1],near[j+2],near[j+3]),age(positions[k],positions[k+1],positions[k+2],data.wear)
       }
       index.push(id)
     }
@@ -118,7 +120,7 @@ export function compact(mech){
   g.setAttribute('color',new BufferAttribute(Uint16Array.from(data.tint,n=>Math.round(n*65535)),3,true))
   g.setAttribute('finish',bytes(data.finish,4))
   g.setAttribute('glow',bytes(data.glow,3))
-  aged(g,data.rim,data.wear)
+  if(worn)aged(g,data.rim,data.wear)
   g.setIndex(index)
   const centres=Object.fromEntries(bones.map((n,i)=>[n,boxes[i].getCenter(new Vector3())]))
   return {geometry:g,centres,stats:{triangles:index.length/3,vertices:count}}

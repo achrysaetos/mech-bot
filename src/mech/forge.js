@@ -208,10 +208,11 @@ export class Forge{
   }
   // r is the size of a bolt on a car. Drawn at half of it, or a 13 m machine looks like a toy.
   bolt(x,y,z,r=.026,mat='nickel'){
-    r*=FASTENER
+    // The seat still reaches as deep as the drawing says, so it meets plates that lie a little lower.
+    const deep=r*.195;r*=FASTENER
     const f=this.round([x,y,z])
     if(this.lite&&r*f.grow<.07)return
-    f.disk('gap',[x,y,z],'z',r*1.34,r*.39,r*.12,12,'seat')
+    f.disk('gap',[x,y,z+(r*.195-deep)/2],'z',r*1.34,r*.195+deep,r*.12,12,'seat')
     f.disk(mat,[x,y,z+r*.22],'z',r,r*.47,r*.09,6,'fastener')
     if(r>.033)f.disk('dark',[x,y,z+r*.455],'z',r*.49,r*.13,r*.022,6,'socket')
   }
