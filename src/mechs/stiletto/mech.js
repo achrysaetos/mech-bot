@@ -5,6 +5,8 @@ import {tailor, bone} from '../../mech/tailor.js'
 import * as armour from './armour.js'
 import {pistol, pod, fin, vane, vent, skeg, burner, cradle, MUZZLE, CELLS, NOZZLE, FIN, VANE, STRUT, VENT, SKEG, LIFT} from './gear.js'
 import {right} from './smg.js'
+import {paint} from './paint.js'
+import {slide, HOLD} from './slide.js'
 
 const {LEAN,...plates}=armour
 const frame={hip:[1,6.2,-.3],knee:[1.3,3.95,1.15],ankle:[1.5,1.1,-.5],waist:[0,6.2,-.3],chest:[0,7.3,-.1],neck:[0,9.2,.5],
@@ -46,14 +48,13 @@ export default biped({
     legs:[36,9,7.4,[0,3,.4],7]
   },
   glow:0xff3fb4,
-  // edge is ground steel. tint and straw are steel that the jets have coloured.
   finishes:{
-    light:[0x38303f,.34,.46],armor:[0x241f2a,.4,.48],graphite:[0x2a2a2e,.52,.46],mid:[0x504e52,.55,.44],frame:[0x3a3a3e,.66,.42],
-    white:[0x9a9484,.2,.5],edge:[0xa3a19d,.9,.3],tint:[0x3c4258,.88,.34],straw:[0x7d6242,.88,.36],
+    ...paint,white:[0x9a9484,.2,.5],
     warhead:[0x8f2a35,.2,.45],ember:[0x3a130a,.2,.6,0xff5a1c,1.5],glow:[0xffe6f5,.1,.2,0xff3fb4,4.2]
   },
 
   frame,
+  coupling,gun:{...right,slot:'primary'},
   girth:{legs:.82,arms:.86,waist:.86,hand:1.05},
   stance:{hand,toe},
   bones:{chest:null,back:null,head:null,forearm:null,shin:null,foot:null},
@@ -61,8 +62,7 @@ export default biped({
   parts:{
     'smg.L':{joint:'wrist.L',at:fist(1),turn:[hand[0]+Math.PI/2,0,0],draw:pistol,
       hit:[{box:[[0,.8,.3],[.6,1,2.6]]},{capsule:[[0,.86,1.5],[0,.86,2.7]],r:.24}]},
-    'cradle.R':{joint:coupling.joint,at:coupling.at,turn:coupling.turn,draw:f=>cradle(f,coupling)},
-    'smg.R':{joint:coupling.joint,at:coupling.at,turn:coupling.turn,draw:f=>right.parts.body.draw(f,coupling),hit:right.parts.body.hit},
+    'cradle':{joint:coupling.joint,at:coupling.at,turn:coupling.turn,draw:f=>cradle(f,coupling)},
     ...both((k,s)=>({
       ['pod.'+k]:{joint:'pod.'+k,...podded(s),draw:f=>pod(f,s),hit:[{box:[[.05,.35,-.1],[.75,2.3,1.2]]}]},
       ['fin.'+k]:{joint:'fin.'+k,...podded(s),zone:'wings',draw:f=>fin(f,s),hit:[{box:[[.62,2.1,-1.1],[.4,3.2,1.2]],turn:[-.42,0,-.3]}]},
@@ -75,51 +75,53 @@ export default biped({
     }))
   },
 
-  // Stand-ins until the shared brace signals arrive.
+  // Everything it does at speed is part of one slide. Its shots push it, and the blades bend its path.
+  brace:{name:'Slide',kind:'slide',start:'dash',in:.12,out:.35,speed:1,turn:1,gives:{spread:.6},carried:{wings:{off:.5}},move:slide},
+  // slip is how fast it slides to its left, skid how hard it brakes on its feet at the end.
+  // vents is a stand-in until the shared heat rules open them.
   signals:{
     dash:s=>Math.max(0,s.thrust),
-    brace:s=>Math.max(s.boost,s.fly),
-    carve:(s,d)=>Math.max(-1,Math.min(1,d.angular/1.3))*s.boost,
-    drift:s=>s.strafe*s.boost,
-    vent:()=>0
+    slip:(s,{vel,yaw})=>s.boost*(vel.x*Math.cos(yaw)-vel.z*Math.sin(yaw))/24,
+    bend:s=>s.carve*s.boost,
+    skid:(s,d)=>d.stand.phase==='out'?s.brace*Math.min(1,d.vel.length()/HOLD):0,
+    vents:(s,d)=>d.vent||0
   },
   joints:{
-    base:{turn:{z:{carve:-.1,drift:-.05}}},
-    chest:{turn:{x:{dash:.18},z:{strafe:-.07,carve:-.06}}},
-    neck:{turn:{x:{dash:-.16},z:{carve:.1}}},
+    base:{turn:{x:{skid:-.12,surge:.06},z:{bend:-.16,slip:-.06}}},
+    chest:{turn:{x:{dash:.18,skid:.1},z:{strafe:-.07,bend:-.08}}},
+    neck:{turn:{x:{dash:-.16},z:{bend:.16,slip:.05}}},
     ...both((k,s)=>({
       ['shoulder.'+k]:{turn:{x:{dash:-.18}}},
       // The pods tip back in a dash, and lean against the way it wants to go.
       ['pod.'+k]:{parent:'chest',at:root(s),turn:{x:{boost:.3,land:.12},z:{boost:-.08*s,fly:-.1*s,idle:-.012*s}}},
       // Raised blades spread, and turn flat into the wind to slow it down.
-      ['fin.'+k]:{parent:'pod.'+k,at:onPod(s,FIN),turn:{y:{carve:.3,surge:-.35*s,drift:.16},z:{boost:-.18*s,fly:-.2*s,vent:-.35*s}}},
+      ['fin.'+k]:{parent:'pod.'+k,at:onPod(s,FIN),turn:{y:{bend:.3,surge:-.35*s,slip:.16},z:{boost:-.18*s,fly:-.2*s,vents:-.35*s}}},
       // Lowered blades swing in beside the jet and turn in its exhaust.
-      ['vane.'+k]:{parent:'pod.'+k,at:onPod(s,VANE),turn:{x:{brace:.12},y:{carve:.6,drift:.25},z:{brace:-.3*s,vent:.3*s}}},
+      ['vane.'+k]:{parent:'pod.'+k,at:onPod(s,VANE),turn:{x:{brace:.12},y:{bend:.6,slip:.25},z:{brace:-.3*s,vents:.3*s}}},
       ['strut.'+k]:{parent:'pod.'+k,at:onPod(s,STRUT.pod),look:'rod.'+k},
       ['rod.'+k]:{parent:'vane.'+k,at:onPod(s,STRUT.vane),look:'strut.'+k},
-      ['vent.'+k]:{parent:'chest',at:onBack(s,hinge),turn:{y:{vent:-1.15*s}}},
-      ['skeg.'+k]:{parent:'waist',at:side(s,SKEG),turn:{x:{dash:.45},y:{carve:.4,drift:.2},z:{brace:-.1*s}}}
+      ['vent.'+k]:{parent:'chest',at:onBack(s,hinge),turn:{y:{vents:-1.15*s}}},
+      ['skeg.'+k]:{parent:'waist',at:side(s,SKEG),turn:{x:{dash:.45},y:{bend:.4,slip:.2},z:{brace:-.1*s}}}
     }))
   },
   // One leg trails far back. The feet swing out to the side that it slides from.
   chassis:{
     walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:9.8,windup:.16},
-    trail:{L:{x:{drift:-.7,carve:-.35},y:{dash:.35},z:{dash:-1.1},tilt:{dash:.35}},R:{x:{drift:-.7,carve:-.35},y:{dash:1.15},z:{dash:-1.7},tilt:{dash:.8}}}
+    trail:{L:{x:{slip:-.7,bend:-.35},y:{dash:.35},z:{dash:-1.1},tilt:{dash:.35}},R:{x:{slip:-.7,bend:-.35},y:{dash:1.15},z:{dash:-1.7},tilt:{dash:.8}}}
   },
   jets:['L','R'].flatMap(k=>[
     {part:'pod.'+k,at:offset(NOZZLE.at,exhaust.map(n=>n*.4)),dir:exhaust,radius:.3,length:4.6},
     {part:'burner.'+k,at:burn,dir:lift,radius:.12,length:1.5}
   ]).sort((a,b)=>b.radius-a.radius),
 
-  arms:{L:aim('gunL',{kick:.05}),R:aim('gunR',{kick:.05})},
+  arms:{L:aim('gunL',{kick:.05})},
   mounts:{
-    gunL:{part:'smg.L',at:MUZZLE},gunR:{part:'smg.R',at:right.muzzle},
+    gunL:{part:'smg.L',at:MUZZLE},
     ...both(k=>({['cell'+k]:{part:'pod.'+k,at:offset(CELLS.at,[0,.06,.3]),dir:turned([0,0,1],CELLS.turn)}}))
   },
   pilot:{range:[12,26]},
   weapons:{
-    smgL:{...right.weapon,name:'Left submachine gun',slot:'primary',mount:'gunL'},
-    smgR:{...right.weapon,name:right.name,slot:'primary',mount:'gunR'},
+    smgL:{...right.weapon,name:'Left submachine gun',slot:'primary',mount:'gunL',family:right.family,impulse:right.kick},
     micro:{...cells,name:'Micro missiles',slot:'secondary',damage:10,burst:6,gap:.07,cooldown:5,speed:45,spread:.12,heat:14},
     swarm:{...cells,name:'Swarm',slot:'special',damage:6,burst:16,gap:.05,cooldown:11,speed:42,spread:.3,heat:32}
   },

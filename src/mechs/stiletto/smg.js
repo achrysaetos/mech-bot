@@ -4,6 +4,7 @@ import {O, shape} from '../../mech/forge.js'
 import {Shell, slab, fit, edges} from '../../mech/plating.js'
 import {barrel, brake} from '../../mech/fittings.js'
 import {chute, louvre, pin, seam} from './detail.js'
+import {paint} from './paint.js'
 
 const L='light',A='armor',M='mid',F='frame',D='dark',G='graphite',E='edge',T='tint',S='straw'
 const {PI}=Math
@@ -55,7 +56,7 @@ export function body(f,s){
 // The right gun, in the frame of the coupling: the locking plate faces -x, and the forearm is at +x.
 const AT=[-.58,-.84,.3]
 export const right={
-  id:'smgR',name:'Right submachine gun',family:'stream',shots:null,kick:.3,hp:110,
+  id:'smgR',name:'Right submachine gun',family:'stream',shots:null,kick:.6,hp:110,finishes:paint,
   weapon:{kind:'shell',damage:2.7,burst:8,gap:.05,cooldown:.3,spread:.035,speed:170,range:42,heat:4,kick:.09},
   muzzle:[AT[0],AT[1]+.86,AT[2]+2.86],
   parts:{body:{

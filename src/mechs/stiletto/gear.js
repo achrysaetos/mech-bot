@@ -125,8 +125,8 @@ export function burner(f){
 // on two saddles, and the bracket of the elbow socket.
 export function cradle(f,{feed}){
   f.hull(F,'x',[[.16,-.0,0,1,.8,.1],[.3,0,0,.96,.74,.12],[.62,0,0,.6,.36,.1]].map(([x,y,z,d,h,c])=>[x,z,y,d,h,c]),.018)
-  f.pad(E,[.165,0,0],.98,.78,.03,.09,.008,'x');for(const y of [-.3,.3])for(const z of [-.4,.4])f.face([.15,y,z],'x',-1).bolt(0,0,0,.026)
+  f.pad(E,[.178,0,0],.98,.78,.03,.09,.008,'x');for(const y of [-.3,.3])for(const z of [-.4,.4])f.face([.15,y,z],'x',-1).bolt(0,0,0,.026)
   for(const z of [-.3,.3])f.pad(M,[.36,0,z],.14,.86,.12,.05,.012,'x')
   const [x,y,z]=feed
-  f.hull(G,'x',[[x+.02,z,y,.34,.34,.08],[x+.3,z+.04,y-.04,.46,.44,.1]],.018);f.link(F,[x+.2,y-.1,z+.1],[.4,.1,-.4],.07)
+  f.hull(G,'x',[[x+.14,z,y,.36,.36,.08],[x+.3,z+.04,y-.04,.46,.44,.1]],.018);f.link(F,[x+.2,y-.1,z+.1],[.4,.1,-.4],.07)
 }

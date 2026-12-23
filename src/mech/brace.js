@@ -70,7 +70,7 @@ export class Brace{
     const {lost,most}=this
     if(this.phase==='in'){
       this.level=Math.min(most,this.level+dt/(spec.in*lost.in))
-      const down=!drive.walker?.busy
+      const down=dash||!drive.walker?.busy
       if(this.level>=most&&down&&spec.bite)this.bite=Math.min(1,this.bite+dt/spec.bite[0])
       if(this.level>=most&&down&&(!spec.bite||this.bite===1))this.go('set')
     }else if(this.phase==='out'){
