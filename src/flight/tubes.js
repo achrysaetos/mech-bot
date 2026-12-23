@@ -5,13 +5,12 @@
 //   LIGHT  a tracer: only adds light. Its heat is how white the core is, and the tail keeps its colour
 //   FLAME  burning gas, marched through in short steps. The head is the nozzle, the tail is the tip
 //   BEAM   light that dust in the air scatters towards the eye
-//   HEAT   hot air: shifts the picture behind it
-// Smoke belongs in a Tubes on the MIST layer, heat in one on WARP, and the rest in one on AIR.
+// Smoke belongs in a Tubes on the MIST layer, and the rest in one on AIR.
 import * as T from 'three'
 import {world, worldGLSL} from '../render/world.js'
 import {gas} from './gas.js'
 
-export const SMOKE=0,LIGHT=1,FLAME=2,BEAM=3,HEAT=4
+export const SMOKE=0,LIGHT=1,FLAME=2,BEAM=3
 const {min,max}=Math,WIDTH=20,NAMES=['tail','head','tone','power','span']
 
 // tail, head   where it ends, and how thick it is there: the distance at which it falls to 61%
@@ -99,13 +98,6 @@ void main(){
   vec3 place=cameraPosition+back*d*at;
   float level_=mix(level.x,level.y,share),heat=facts.x,age=facts.y,ragged=course.w;
 
-  if(kind==4.){
-    // Rolls backwards and up, finer than the smoke. In parts of the height of the picture, so less far away.
-    vec3 q=back*(from+axis*held)+cameraPosition;
-    vec2 push=texture(gas,q*.45+vec3(0.,-clock*.9,clock*.4)).rg+texture(gas,q*1.3-vec3(clock*.7,clock*1.6,0.)).gr*.6-.8;
-    gl_FragColor=vec4(push*level_*body*min(1.,14./at),0.,0.);
-    return;
-  }
   if(kind==1.){
     float core=exp(-1.6*far)*heat*smoothstep(0.,.5,share),light=min(body,4.)*level_;
     gl_FragColor=vec4(mix(hue.rgb,vec3(1.,.9,.76)*max(hue.r,hue.b),core*.8)*light*clearness(place),0.);

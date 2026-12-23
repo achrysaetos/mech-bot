@@ -90,14 +90,14 @@ export function support({root,fx,eye,software,pipeline}){
       const {turn:rest}=fighter.mech.hit.find(v=>v.zone===e.zone),out=V(0,0,1).applyQuaternion(turn.set(...rest)).applyQuaternion(view.node(e.zone).quaternion).applyQuaternion(view.root.quaternion)
       const {x,y,z}=body.where(e.zone,at).addScaledVector(out,.3),way=out.toArray(),[a,b,c]=way
       // A flat brick blows straight out, and a little to every side along the armour.
-      gas.add(BLAST,x+a*.9,y+b*.9,z+c*.9,a*3,b*3,c*3,{size:2.7,life:1.7,color:SOOT,burn:1.35,glare:7,drag:3,rise:.8,turn:random()*2*PI})
+      gas.add(BLAST,x+a*.9,y+b*.9,z+c*.9,a*3,b*3,c*3,{size:2.7,life:1.1,color:SOOT,burn:1.35,glare:7,drag:3,rise:.8,turn:random()*2*PI})
       gas.add(JET,x-a*.2,y-b*.2,z-c*.2,a*2,b*2,c*2,{size:3.4,life:.5,color:SOOT,burn:1.4,glare:6,way,drag:3})
       for(let i=0;i<3;i++){
         n.randomDirection();n.addScaledVector(out,.35-n.dot(out)).normalize()
         const v=between(5,9)
-        gas.add(BLAST,x+n.x,y+n.y,z+n.z,n.x*v,n.y*v,n.z*v,{size:between(1,1.5),life:between(1,1.5),color:SOOT,burn:1.2,glare:5,drag:4.5,rise:.9,turn:random()*2*PI})
+        gas.add(BLAST,x+n.x,y+n.y,z+n.z,n.x*v,n.y*v,n.z*v,{size:between(1,1.5),life:between(.7,1),color:SOOT,burn:1.2,glare:5,drag:4.5,rise:.9,turn:random()*2*PI})
       }
-      for(let i=0;i<3;i++)gas.add(PUFF,x+a,y+b,z+c,a*between(2,7)+between(-2,2),b*4+between(0,2),c*between(2,7)+between(-2,2),{size:between(1.7,2.6),life:between(2.4,4),color:[.11,.1,.092],opacity:.5,drag:2.2,rise:.7,swell:.9,delay:.1,turn:random()*2*PI})
+      gas.add(PUFF,x+a,y+b,z+c,a*5,b*4+1,c*5,{size:between(1.5,2),life:1.2,color:[.11,.1,.092],opacity:.4,drag:2.2,rise:2,swell:.9,delay:.1,turn:random()*2*PI})
       fx.spray(x,y,z,a,b,c,46,30,.036,{wide:.75,life:1.1});fx.shards(STEEL,x,y,z,a,b+.2,c,7,13,.2,.6)
       fx.light(x+a*1.2,y+b*1.2,z+c*1.2,EMBER,520,.09)
       for(let i=0;i<4;i++)bits.add('plate',p.copy(at).addScaledVector(n.randomDirection(),.25),q.copy(out).multiplyScalar(between(9,18)).addScaledVector(n,5).addScaledVector(UP,between(1,5)),{life:between(3,5),spin:between(9,20),scale:between(.7,1.1),hot:true})
@@ -110,9 +110,9 @@ export function support({root,fx,eye,software,pipeline}){
       fx.spray(x,y,z,i,j,k,6,22,.02,{wide:.3,life:.4});fx.light(x+i,y+j,z+k,WHITE,70,.05)
       streaks.bolt(a,b,c,x,y,z,.05,.045,WHITE,8,1.2);streaks.bolt(a,b,c,x,y,z,.3,.05,GREY,.3,0,3)
       // A small dense burst in the air, and the torn body of the shot flies on.
-      gas.add(BLAST,a,b,c,-i*4,-j*4,-k*4,{size:1.7,life:1.1,color:[.08,.074,.07],burn:1.4,glare:9,drag:2.5,rise:.4})
+      gas.add(BLAST,a,b,c,-i*4,-j*4,-k*4,{size:1.7,life:.8,color:[.08,.074,.07],burn:1.4,glare:9,drag:2.5,rise:.4})
       gas.add(BLAST,a-i*.6,b-j*.6,c-k*.6,-i*11,-j*11,-k*11,{size:.9,life:.9,color:SOOT,burn:1.5,glare:6,drag:3,turn:random()*2*PI})
-      gas.add(PUFF,a,b,c,-i*3,-j*3,-k*3,{size:1.5,life:2.8,color:[.1,.095,.09],opacity:.5,drag:1.6,rise:.4,swell:.8,delay:.1})
+      gas.add(PUFF,a,b,c,-i*3,-j*3,-k*3,{size:1.4,life:1,color:[.1,.095,.09],opacity:.4,drag:1.6,rise:.4,swell:.8,delay:.1})
       fx.spray(a,b,c,-i*.7,-j*.7,-k*.7,30,24,.028,{wide:1,life:.9});fx.shards(STEEL,a,b,c,-i,-j,-k,4,12,.16,1);fx.light(a,b,c,WHITE,420,.08)
       for(let m=0;m<2;m++)bits.add('plate',to,q.copy(dir).multiplyScalar(-between(6,14)).addScaledVector(n.randomDirection(),6),{life:between(1.6,2.6),spin:16,scale:between(.5,.9),hot:true})
       // The rest of the volley goes up in the same burst.
