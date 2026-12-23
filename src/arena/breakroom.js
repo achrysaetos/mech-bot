@@ -141,13 +141,13 @@ export function breakroom({root,eye}){
   const job=()=>rows[at]?.jobs[rows[at].option]
   function pick(i){
     if(mine().job||!rows[i]?.jobs.length)return
-    at=i;draw()
+    at=i;button(mine())
   }
   // To the next part or system in the chosen row.
   function flip(step){
     const row=rows[at]
     if(!row||mine().job||row.jobs.length<2)return
-    row.option=(row.option+step+row.jobs.length)%row.jobs.length;draw()
+    row.option=(row.option+step+row.jobs.length)%row.jobs.length;button(mine())
   }
   const move=step=>{const can=rows.filter(r=>r.jobs.length);if(can.length)pick(rows.indexOf(can[(can.indexOf(rows[at])+step+can.length)%can.length]))}
   function act(){
