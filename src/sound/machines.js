@@ -1,6 +1,6 @@
 // What a mech sounds like when it moves: its feet, joints, engine, thrusters and stance. Interface: README.md
 import {white, pink, brown, crackle, tone, fall, ring, plate, knock, fade, shape, drive, low, high, band, filter, stack, loop, blast, jet, between, mix, scatter, silence} from './dsp.js'
-import {clack, ram, slide, tick} from './guns.js'
+import {clack, ram, slide, tick} from './parts.js'
 
 const {exp,sin,cos,PI,min,max,sqrt,abs,floor}=Math,TAU=PI*2
 

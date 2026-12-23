@@ -1,7 +1,8 @@
 // The list of every sound that a match needs, and the oven that turns recipes into samples.
 // It runs in a worker, in the page, or in Node. Plain data goes in and samples come out.
 import {dice, seedOf, finish} from './dsp.js'
-import {GUNS, guess, burn} from './guns.js'
+import {GUNS, guess} from './guns.js'
+import {burn} from './parts.js'
 import {machine} from './machines.js'
 import {IMPACTS, FLIGHT} from './impacts.js'
 import {PLACE, room} from './place.js'

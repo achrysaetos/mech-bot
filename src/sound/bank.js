@@ -28,9 +28,10 @@ export class Bank{
   async fill(mechs,place){
     const wanted=order(mechs,place),names=Object.keys(recipes(wanted)),needed=new Set(names),run=++this.run
     this.busy?.terminate();this.busy=null
-    for(const name of this.stock.keys())if(!needed.has(name))this.stock.delete(name)
+    // The garage has no mechs yet and lets the last ones stay.
+    if(mechs.length)for(const name of this.stock.keys())if(!needed.has(name))this.stock.delete(name)
     const skip=[...this.stock.keys()]
-    if(skip.length===names.length)return
+    if(names.every(n=>this.stock.has(n)))return
     let raw=await unpack()
     if(run!==this.run)return
     try{await this.work({wanted,skip,raw})}

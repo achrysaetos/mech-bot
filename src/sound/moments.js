@@ -168,5 +168,26 @@ export const MOMENTS={
   crash({at,count=1,tower},{when}){
     this.say(tower?'hit.crash':'hit.crumble',at,{when,rate:tower?1:.8,gain:tower?0:clamp(2*log2(count),0,5)})
     if(tower){this.mixer.duck(8,1);this.excite(.8);this.crowd('cheer',1.1,true)}
+  },
+
+  // ---- Entrances, finishing blows, the prize. Steps, shots and stances in a scene come as in a fight ----
+  scene({scene,stage,who,at},{when}){
+    const a=this.actors[who],where=at||a&&this.chest(a.f),say=(name,o)=>this.say(name,where,{when,...o}),all=(name,o)=>this.mixer.play(name,{when,...o})
+    const id=a?.id
+    ;({
+      'entrance dark':()=>all('place.hush'),
+      'entrance arrive':()=>{say(id==='kestrel'||id==='stiletto'?id+'.ignite':'place.gate');this.crowd('cheer',.3,true)},
+      'entrance land':()=>{say(id+'.land',{gain:4});say('hit.rubble',{gain:-2});this.mixer.duck(6,.8);this.crowd('roar',.35,true)},
+      'entrance ready':()=>{say(id+'.wake');say(id+'.creak',{gain:4})},
+      'break down':()=>say(id+'.dead'),
+      'break up':()=>say(id+'.wake'),
+      // It is dying: the motors run down and the stands go quiet.
+      'finish kneel':()=>{say(id+'.land',{gain:-1});say(id+'.dead',{when:when+.3,gain:4});say('hit.sear',{when:when+.6,gain:-4});this.thrill=0;this.held=true;all('place.hush',{when:when+.2})},
+      'finish blow':()=>{say('hit.reactor',{gain:3});this.held=false;this.mixer.duck(12,1.6);this.mixer.daze(.9,2.2);this.crowd('roar',1.1,true)},
+      'trophy drop':()=>say('aid.toss'),
+      'trophy grip':()=>say('aid.drop'),
+      'trophy lock':()=>{say('aid.claws',{gain:4});say('aid.prime',{when:when+.2,gain:2});this.crowd('roar',.5,true)},
+      'trophy raise':()=>{say(id+'.creak',{gain:6});all('place.go',{when:when+.4})}
+    })[scene+' '+stage]?.()
   }
 }

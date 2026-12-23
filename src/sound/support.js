@@ -1,6 +1,6 @@
 // Support systems and the gun swap: smoke, reactive bricks, the interceptor, the heat vents, and new guns on the arm.
 import {white, pink, brown, crackle, tone, fall, ring, plate, knock, fade, shape, drive, low, high, band, stack, loop, blast, between, scatter} from './dsp.js'
-import {clack, ram, slide, arcs} from './guns.js'
+import {clack, ram, slide, arcs} from './parts.js'
 
 const {exp,min,max,sin,PI}=Math
 

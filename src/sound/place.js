@@ -1,6 +1,6 @@
 // The arena itself: the people, the horn, the sirens, the crane, the crews, and the echo of the place.
 import {RATE, count, white, pink, brown, tone, fall, ring, plate, knock, fade, shape, drive, low, high, band, stack, loop, between, mix, scatter, silence, dice} from './dsp.js'
-import {clack, ram, slide, arcs, casing} from './guns.js'
+import {clack, ram, slide, arcs, casing} from './parts.js'
 
 const {exp,sin,cos,PI,min,max,sqrt,floor,round}=Math,TAU=PI*2
 

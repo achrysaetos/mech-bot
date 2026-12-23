@@ -1,6 +1,6 @@
 // What only the pilot hears: warnings, and the hull around him when it is hit.
 import {white, brown, tone, fall, ring, plate, knock, fade, shape, drive, low, band, stack, between, scatter} from './dsp.js'
-import {clack, arcs} from './guns.js'
+import {clack, arcs} from './parts.js'
 
 const {min,exp,sin,PI}=Math
 const note=(pitch,s,overtones=[1,.05,.3,.02,.1])=>shape(tone(s,pitch,overtones),t=>min(1,t/.003)*min(1,(s-t)/.02))
