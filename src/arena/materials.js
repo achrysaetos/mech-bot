@@ -357,6 +357,7 @@ const steelGround=`
 `
 export function steelMaterial(u){
   const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1})
+  m.userData.peeps=true                    // the depth pass has to leave the same holes
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans,peep)
     s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+s.vertexShader.replace('#include <begin_vertex>',`

@@ -5,6 +5,7 @@ import * as T from 'three'
 import {KINDS} from '../../combat/cover.js'
 import {Lattice, build, dice, hash, noise, sheet, unwrap} from './shape.js'
 import {SLOTS, coverMaterial, toGeometry, writeBlocks} from './material.js'
+import {PUFF} from '../gas.js'
 import {CHUNK, FLAKE, SHEET, WIRE, Rubble} from './rubble.js'
 import {BURN, DENT, STAR, Dents} from './dents.js'
 import {silo} from './silo.js'
@@ -199,7 +200,9 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       if(out&&random()<(armoured?.8:.4)*few)toss(SHEET,armoured?between(1.3,1.7):between(.8,1.4))
     }
   }
-  const dust=(at,size)=>fx.burst('dust',{x:at[0],y:0,z:at[2]},{size}),puff=(at,size,vy=0)=>fx.burst('smoke',{x:at[0],y:at[1],z:at[2]},{size,v:{x:between(-1,1),y:vy,z:between(-1,1)}})
+  // The effects draw the dust of every event. This is for what happens between two of them.
+  const powder=(x,y,z,size,{life=2.6,opacity=.6,...more}={})=>fx.gas.add(PUFF,x,y,z,between(-1,1),between(-1.2,.2),between(-1,1),{size,life:life*between(.8,1.2),color:[.36,.33,.29],opacity,drag:1.6,rise:-.3,swell:.8,turn:random()*2*PI,spin:between(-.1,.1),...more})
+  const skirt=(x,z,...rest)=>fx.skirt(x,z,...rest)
 
   // ---- marks ----
   const local=new T.Matrix4(),point=new T.Vector3(),way=new T.Vector3()
@@ -242,21 +245,18 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
   const show={
     impact,
     crumble(e){
-      const body=find(e.piece)??(e.cause==='crash'?null:null)
+      const body=find(e.piece)
       if(!body)return
       const [a,b,c]=e.dir,ram=e.cause==='ram',low=e.cause==='trample',crash=e.cause==='crash',push=ram?[-a,.15,-c]:low?[-a*.5,.1,-c*.5]:[a,max(b,.05),c]
       if(e.cause==='shot'||ram||low||crash)scatter(body,e.blocks,{push,speed:ram?between(9,14):low?4:crash?1.5:7.5,spread:crash?2.4:ram?3.5:2.6,through:e.cause==='shot'?.42:0,lift:crash?1:3.4,share:e.count>12?.7:1})
       const [x,,z]=body.shape.local({x:body.shape.x+push[0],y:0,z:body.shape.z+push[2]})
       body.hit(x,z,(ram?420:160)*sqrt(e.count))
       floorMark(DUST,e.at[0]+push[0]*1.5,e.at[2]+push[2]*1.5,2+e.size*1.1,{power:.8})
-      for(let i=min(6,1+e.count);i>0;i--)puff([e.at[0]+between(-1,1)*e.size*.4,e.at[1]+between(-1,1),e.at[2]+between(-1,1)*e.size*.4],1+e.size*.3)
-      if(e.at[1]<5)dust(e.at,.5+e.size*.16)
       loosen(body.piece)
     },
     crack(e){
       const [x,y,z]=e.at,[a,,c]=e.dir
       for(let i=3;i>0;i--)rubble.add(FLAKE,x+a*1.2,y+between(-.6,.6),z+c*1.2,a*between(1,4)+between(-1,1),between(0,2),c*between(1,4)+between(-1,1),between(.18,.5),8)
-      puff([x+a*1.3,y,z+c*1.3],.8)
     },
     drop(e){
       const from=find(e.piece)
@@ -279,7 +279,6 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       body.tilt={at,axis:far>.05?new T.Vector3(z/far,0,-x/far):new T.Vector3(random()-.5,0,random()-.5).normalize(),angle:0,to:between(.09,.17)*(far>.05?1:.5)}
       Object.assign(body,{age:0,hang:e.hang,left:e.left,blocks:e.blocks,mid,host:e.piece})
       body.draw();body.mesh.visible=false;from.look()
-      for(let i=min(8,2+e.count);i>0;i--)puff([e.at[0]+between(-1,1)*e.size*.5,e.at[1],e.at[2]+between(-1,1)*e.size*.5],1)
     },
     topple(e){
       const fall=battle.falling.find(f=>f.id===e.piece),from=find(e.piece)
@@ -291,8 +290,6 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       // The foot is crushed on the side that carries everything now.
       const {row,axis,sign:way}=body.fall,cells=[...hp.hp.keys()].filter(n=>{const c=from.shape.cell(n);return c[1]===row&&(way>0?c[axis]===from.shape.grid[axis]-1:c[axis]===0)})
       scatter(from,cells,{push:fall.way,speed:4.5,spread:2.4,lift:1.6,share:.8})
-      for(let i=9;i>0;i--)puff([e.at[0]+fall.way[0]*between(0,3),body.fall.low+between(-1,1),e.at[2]+fall.way[2]*between(0,3)],1.6)
-      dust(e.at,2)
     },
     crash(e){
       if(!e.tower){
@@ -302,7 +299,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
         scatter(body,e.blocks,{speed:0,spread:3.4,lift:2.2,fall:2,big:true})
         const at=v.set(...body.mid).applyMatrix4(body.mesh.matrix).toArray(),size=e.size
         floorMark(CRUSH,at[0],at[2],1.1+size*.7,{power:.75});floorMark(DUST,at[0],at[2],2.5+size*1.3,{power:.9})
-        dust(at,.8+size*.22);body.remove()
+        body.remove()
         return
       }
       const piece=battle.cover.find(p=>p.id===e.piece),body=[...bodies].find(b=>b.kind==='tower'&&b.rule&&b.id+'-down'===e.piece)
@@ -313,16 +310,14 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       scatter(body,gone,{push:[dir[0]*.5,.2,dir[2]*.5],speed:6,spread:6,lift:4.5,big:true})
       if(piece){body.piece=piece;body.stamp=-1;body.cells=lying(body,piece);body.bits=bitsOf(body.shape,body.cells);body.key='';body.look()}
       else body.remove()
-      // The strip that it hit: crushed plates, and a wall of dust to both sides.
+      // The strip that it hit: crushed plates, and lumps that skid out to both sides.
       for(let d=1;d<height;d+=2.2){
         const x=x0+dir[0]*d,z=z0+dir[2]*d
         floorMark(CRUSH,x+between(-1,1),z+between(-1,1),width*.55+between(.4,1.6),{power:.95});floorMark(DUST,x+across[0]*between(-3,3),z+across[1]*between(-3,3),width*.9+between(1,4),{power:1})
         for(const s of [-1,1]){
-          dust([x+across[0]*s*width*.5,0,z+across[1]*s*width*.5],1.8)
           const k=between(5,12);rubble.add(random()<.5?CHUNK:FLAKE,x+across[0]*s*width*.5,.6,z+across[1]*s*width*.5,across[0]*s*k,between(1,5),across[1]*s*k,between(.3,1),9)
         }
       }
-      for(let i=14;i>0;i--){const d=between(0,height);puff([x0+dir[0]*d+across[0]*between(-3,3),between(1,4),z0+dir[2]*d+across[1]*between(-3,3)],2.6,1)}
       for(const p of battle.cover)loosen(p)
     },
     down(e){floorMark(CRUSH,e.at[0],e.at[2],3.6,{power:.7});floorMark(DUST,e.at[0],e.at[2],6,{power:.6})},
@@ -371,6 +366,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     if(b.kind==='slab'){
       if(!queue.has(b)&&![...queue].some(o=>o.piece&&o.id===b.id))b.mesh.visible=true
       b.pose(slabPose(b,b.age));moving=true
+      if(b.age>b.hang&&random()<dt*14){v.set(...b.mid).applyMatrix4(b.mesh.matrix);powder(v.x+between(-1.5,1.5),v.y,v.z+between(-1,1),between(.9,1.7))}
       if(b.age>b.left+1)b.remove()
     }else if(b.rule){
       // On its way over. It starts from the lean that it had.
@@ -383,7 +379,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     }else if(b.piece){
       const {size}=b.shape,h=b.kind==='tower'?size[b.fall.axis]:size[1],up=b.lift*b.lift*(3-2*b.lift),rising=b.lift<1
       if(b.kind==='piece'){const l=leaning(b);if(l)moving=true}
-      if(rising){moving=true;b.jolt.x+=between(-1,1)*4e-4;b.jolt.z+=between(-1,1)*4e-4;if(random()<dt*5)dust([b.shape.x+between(-.5,.5)*size[0],0,b.shape.z+between(-.5,.5)*size[2]],.7)}
+      if(rising){moving=true;b.jolt.x+=between(-1,1)*4e-4;b.jolt.z+=between(-1,1)*4e-4;if(random()<dt*4)skirt(b.shape.x+between(-.4,.4)*size[0],b.shape.z+between(-.4,.4)*size[2],2,size[2]*.4,3,1.1,{opacity:.4})}
       b.pose({drop:-(h+1.2)*(1-up),fall:b.fall,angle:b.angle});b.mesh.visible=up>.002&&!queue.has(b)||b.mesh.visible&&up>.002
     }
     const still=!moving
@@ -424,9 +420,8 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     for(let i=0;i<16;i++){
       const a=i/16*2*PI,x=cos(a)*W*.55,z=sin(a)*D*.6,[X,,Z]=s.world([x,0,z]),dx=X-s.x,dz=Z-s.z,k=between(4,11)/hypot(dx,dz)
       rubble.add(random()<.55?CHUNK:FLAKE,X,between(.4,b.rule.seat+1),Z,dx*k,between(1,4),dz*k,between(.25,.85),9)
-      if(i%2)puff([X,b.rule.seat+.5,Z],1.8)
     }
-    dust([s.x,0,s.z],2.4);floorMark(CRUSH,s.x,s.z,hypot(W,D)*.62,{power:.7});floorMark(DUST,s.x,s.z,hypot(W,D)*1.1,{power:.9})
+    skirt(s.x,s.z,11,D*.5,11,2.4,{color:[.38,.35,.31],opacity:.75,life:3.4});floorMark(CRUSH,s.x,s.z,hypot(W,D)*.62,{power:.7});floorMark(DUST,s.x,s.z,hypot(W,D)*1.1,{power:.9})
   }
   // The lamps of a tower that falls stutter and die.
   function flicker(b){
@@ -445,7 +440,7 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
     v.set(edge[0],low+high,edge[2]);v.setComponent(2-axis,k);v.applyMatrix4(b.mesh.matrix)
     const [x,,z]=b.rule.way,go=b.rule.spin*high*.5
     rubble.add(random()<.5?CHUNK:FLAKE,v.x,v.y,v.z,x*go+between(-1.5,1.5),between(-1,1),z*go+between(-1.5,1.5),between(.25,.8),7)
-    if(random()<.6)puff(v.toArray(),between(1,2))
+    if(random()<.5)powder(v.x,v.y,v.z,between(1.2,2.6),{life:3})
   }
   // Mechs wade through what lies there.
   function kicks(dt){

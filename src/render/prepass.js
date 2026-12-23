@@ -3,18 +3,19 @@
 import {DepthTexture, FloatType, GLSL3, HalfFloatType, Matrix4, NearestFilter, RedFormat, RGBAFormat, ShaderMaterial, UnsignedIntType, WebGLRenderTarget} from 'three'
 import {world} from './world.js'
 import {SOLID} from './layers.js'
+import {peep, peepGLSL} from './peep.js'
 
 export class Prepass{
   constructor(){
     this.now=new Matrix4();this.was=new Matrix4()
-    this.uniforms={wasWorld:{value:new Matrix4()},nowView:{value:this.now},wasView:{value:this.was},wasBones:{value:null},quick:{value:0}}
+    this.uniforms={wasWorld:{value:new Matrix4()},nowView:{value:this.now},wasView:{value:this.was},wasBones:{value:null},quick:{value:0},peeps:{value:0},...peep}
     this.material=new ShaderMaterial({name:'prepass',glslVersion:GLSL3,uniforms:this.uniforms,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2,
       vertexShader:`
 #include <common>
 #include <skinning_pars_vertex>
 uniform mat4 wasWorld,nowView,wasView;
 uniform highp sampler2D wasBones;
-out highp vec4 nowAt,wasAt;out vec3 side;out highp float away;
+out highp vec4 nowAt,wasAt;out vec3 side,spot;out highp float away;
 #ifdef USE_SKINNING
 mat4 wasBone(float i){
   int size=textureSize(wasBones,0).x,j=int(i)*4,x=j%size,y=j/size;
@@ -34,7 +35,7 @@ void main(){
   #ifdef USE_INSTANCING
     now=instanceMatrix*now;was=instanceMatrix*was;
   #endif
-  now=modelMatrix*now;
+  now=modelMatrix*now;spot=now.xyz;
   #ifdef USE_SKINNING
     vec4 rest=bindMatrix*was;
     was=wasBone(skinIndex.x)*rest*skinWeight.x+wasBone(skinIndex.y)*rest*skinWeight.y+wasBone(skinIndex.z)*rest*skinWeight.z+wasBone(skinIndex.w)*rest*skinWeight.w;
@@ -46,9 +47,12 @@ void main(){
       fragmentShader:`
 layout(location=0) out highp vec4 surface;
 layout(location=1) out highp vec4 depth;
-uniform float quick;
-in highp vec4 nowAt,wasAt;in vec3 side;in highp float away;
+uniform float quick,peeps;
+in highp vec4 nowAt,wasAt;in vec3 side,spot;in highp float away;
+${peepGLSL}
 void main(){
+  // What dissolves in front of the player's mech must leave no depth behind either.
+  if(peeps>.5)peepAt(spot);
   vec3 n=normalize(side);n/=abs(n.x)+abs(n.y)+abs(n.z);
   if(n.z<0.)n.xy=(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);
   surface=vec4(quick>.5||wasAt.w<=0.?vec2(99.):(nowAt.xy/nowAt.w-wasAt.xy/wasAt.w)*.5,n.xy);
@@ -60,7 +64,7 @@ void main(){
     const {uniforms:u,material}=this
     u.wasWorld.value.copy(o.userData.was&&!o.userData.still?o.userData.was:o.matrixWorld)
     u.wasBones.value=o.isSkinnedMesh?o.skeleton.was:null
-    u.quick.value=o.userData.quick?1:0
+    u.quick.value=o.userData.quick?1:0;u.peeps.value=o.material?.userData?.peeps?1:0
     material.uniformsNeedUpdate=true
   }
   size(w,h){
