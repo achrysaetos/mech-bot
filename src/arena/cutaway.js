@@ -208,9 +208,10 @@ const SIZE={reactor:.5,cooling:.42,gyro:.42,optics:.42,feed:.36,barrel:.38,thrus
 const marks=new WeakMap()
 function signs(mech){
   if(!marks.has(mech)){
-    const list=Object.values(mech.works).map(w=>({w,x:w.at[0],y:w.at[1]}))
+    const list=Object.values(mech.works).map(w=>({w,x:w.at[0],y:w.at[1]})),guns=mech.hand?.guns??{}
     for(let n=0;n<40;n++)for(const a of list)for(const b of list){
-      if(a===b)continue
+      // Of the guns for one hand only one is ever there.
+      if(a===b||a.w.zone!==b.w.zone&&a.w.zone in guns&&b.w.zone in guns)continue
       const x=b.x-a.x,y=b.y-a.y+(a.w.id<b.w.id?.01:-.01),d=hypot(x,y),gap=1.62*(sizeOf(a.w)+sizeOf(b.w))-d
       if(gap>0){const k=gap*.26/d;a.x-=x*k*.4;b.x+=x*k*.4;a.y-=y*k;b.y+=y*k}
     }
@@ -254,7 +255,8 @@ export function cutaway({mirror=true}={}){
     return most
   }
   const place=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]
-  const share=z=>z.plate?Object.fromEntries(SIDES.map(s=>[s,z.whole[s]?z.plate[s]/z.whole[s]:1])):{front:1,side:1,rear:1,top:1}
+  // A shield, a box or a wing is all armour, and wears as such.
+  const share=z=>{const k=z.hp/z.max;return z.plate?Object.fromEntries(SIDES.map(s=>[s,z.whole[s]?z.plate[s]/z.whole[s]:1])):{front:k,side:k,rear:1,top:k}}
   // Draw a limb again when its armour has changed by a step that can be seen.
   function dress(s){
     const z=f.zones[s.zone],left=share(z),weak=clamp((.4-z.hp/z.max)/.25,0,1),key=[...SIDES.map(n=>ceil(left[n]*12)),round(weak*3)].join()
