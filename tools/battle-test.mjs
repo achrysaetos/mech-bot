@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import './assets.mjs'
 import {readFileSync} from 'node:fs'
 import {Vector3} from 'three'
 import {defineMech} from '../src/mech/blueprint.js'
@@ -6,12 +7,13 @@ import {Battle} from '../src/combat/battle.js'
 import {Drive} from '../src/mech/drive.js'
 import {cast, first} from '../src/combat/shapes.js'
 import {loadMech, mechIds} from './mechs.mjs'
+const {effects}=await import('../src/arena/effects.js')
 
 // A 4 x 6 x 4 m block with a gun on its nose. Every rule can be tried on it alone.
 const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',height:6,build(){},brace:o.brace,
   joints:{base:{at:[0,0,0],move:{y:{lift:1}}},...o.joints},
   parts:{hull:{joint:'base'},...o.parts},
-  mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,
+  mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,signals:o.signals,vents:o.vents,jets:o.jets,
   support:o.support,zones:{core:{hp:1000,vital:true},...o.zones},
   hit:[{zone:'core',part:'hull',box:[[0,3,0],[4,6,4]]},...o.hit||[]],
   chassis:{radius:2,mass:1,walk:6,boost:18,full:4,strafe:1,boostStrafe:1,turn:1.4,grip:11,accel:9,boostAccel:8.4,hover:0,gravity:18,...o.chassis}})
@@ -265,6 +267,15 @@ const tests={
     const mech=block({weapons:{w:{...shell,impulse:10,brace:.5,windup:.5,heat:60,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
     const {of}=fight(mech,target,{ticks:300,input:(b,i)=>({primary:i===0}),each:(b,i)=>{if(!i)b.fighters[0].heat=90}})
     assert.ok(of('overheat').length);assert.equal(of('fire').length,1);assert.deepEqual(of('brace').map(e=>e.phase),['in','set','out','up'])
+  },
+  'steam leaves a mech where its blueprint says, or else through the jets on its back'(){
+    for(const [vents,x] of [[[{part:'hull',at:[1.5,3,0],dir:[1,0,0]}],1.5],[undefined,-1.5]]){
+      const mech=block({signals:{steam:()=>1},vents,jets:[{part:'hull',at:[-1.5,4,0],dir:[0,1,0],radius:.2,length:1}]})
+      const fx=effects({pipeline:new Proxy({},{get:()=>()=>{}})}),match={battle:new Battle({fighters:[{mech},{mech:target,at:[0,40]}]})},puffs=[],{add}=fx.gas
+      fx.gas.add=(look,...at)=>{puffs.push(at[0]);return add.call(fx.gas,look,...at)}
+      for(let i=0;i<120;i++){match.battle.step([{}]);fx.update(1/120,match)}
+      assert.ok(puffs.length>5);assert.ok(puffs.every(at=>Math.sign(at)===Math.sign(x)),x+': '+puffs)
+    }
   },
   'a shot that needs the stance and has begun to wind up leaves from the stance'(){
     const mech=block({weapons:{w:{...shell,impulse:10,brace:.5,windup:1,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
