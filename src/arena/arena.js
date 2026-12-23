@@ -150,7 +150,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     pipeline.shadow(eye.focus,eye.span,190)
     pipeline.draw(camera,fx.root)
     panel.update(match,{camera,watch:eye.watch,paused})
-    front.update(drawn,{hands,camera,hidden:panel.clean});drawn=0
+    front.update(drawn,{hands,camera,hidden:panel.clean||scenes.on});drawn=0
   }
   function frame(now){
     request=0

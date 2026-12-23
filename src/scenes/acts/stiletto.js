@@ -12,8 +12,8 @@ export const slide=clip({keys:[
   {t:2.2}
 ],marks:[[.86,'stop'],[1.4,'up']]})
 export const cool=clip({keys:[{t:0},
-  {t:1,ease:'soft',base:{move:[-.25,-.25,0],turn:[0,.22,.04]},chest:[-.06,-.2,-.05],head:[.06,.4,0],hand:{R:{at:[-3.4,9.8,1.4]},L:{at:[3.4,4.4,.4]}}},
-  {t:60,ease:'hold',base:{move:[-.25,-.25,0],turn:[0,.22,.04]},chest:[-.06,-.2,-.05],head:[.06,.4,0],hand:{R:{at:[-3.4,9.8,1.4]},L:{at:[3.4,4.4,.4]}}}
+  {t:1,ease:'soft',base:{move:[-.25,-.25,0],turn:[0,.22,.04]},chest:[-.06,-.2,-.05],head:[.06,.4,0],hand:{R:{at:[-3.7,8.3,2],elbow:[-1,-.4,-.5]},L:{at:[3.4,4.4,.4]}}},
+  {t:60,ease:'hold',base:{move:[-.25,-.25,0],turn:[0,.22,.04]},chest:[-.06,-.2,-.05],head:[.06,.4,0],hand:{R:{at:[-3.7,8.3,2],elbow:[-1,-.4,-.5]},L:{at:[3.4,4.4,.4]}}}
 ]})
 
 export const stiletto={
@@ -43,7 +43,7 @@ export const stiletto={
     me.aim(()=>me.ahead(40,8));s.send('ready')
     yield short?.7:1.05
   },
-  range:10,
+  range:10,needs:['primary','special'],
   // Round behind it, both guns running, and a stop with its back to the blast.
   *aim(s,me,foe){
     me.aim(foe)

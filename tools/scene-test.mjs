@@ -78,6 +78,6 @@ try{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip()
     for(const w of Object.values(arena.match.battle.fighters[0].weapons))w.disabled=true
     T.beat();const end=T.pass(),{fighters}=arena.match.battle
-    return {end,checks:{'it ends':end.next==='victory','the loser is down':!fighters[1].alive}}
+    return {end,checks:{'it ends':end.next==='victory','the loser is down':!fighters[1].alive,'it does not wait for a shot':end.t<10}}
   })
 }finally{await browser.close()}

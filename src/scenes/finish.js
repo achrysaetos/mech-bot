@@ -1,6 +1,6 @@
 // The end of a duel. The loser is beaten already when this begins: it goes down on a knee, the winner
 // takes its stance and fires its main gun, and the wreck falls. Then the winner behind the result.
-import {acts} from './acts/index.js'
+import {acts, lastAct} from './acts/index.js'
 import {cast} from '../combat/shapes.js'
 import {Vector3} from 'three'
 
@@ -35,7 +35,7 @@ export function* finish(s){
     yield 2.5
     return
   }
-  const act=acts(me.mech.id),quiet=()=>{battle.shots=battle.shots.filter(shot=>shot.who===me.id)}
+  const act=lastAct(me),quiet=()=>{battle.shots=battle.shots.filter(shot=>shot.who===me.id)}
   // A shot that comes late must not hit the winner either.
   foe.spare();me.ready();me.steady();quiet()
   try{
@@ -82,7 +82,7 @@ export function* finish(s){
         {of:foe.facing(me),from:[[12,3,6],[13,3.2,6]],look:[0,5,0],fov:44,time:2.4,hand:.3}
       )
     }})
-    let wait=1.6
+    let wait=act.cold?0:1.6
     yield ()=>foe.heard('hit')||(wait-=1/120)<=0
     if(act.silence){s.pace(.5);yield act.silence*.5;s.pace(1)}
   }finally{foe.fall(me)}

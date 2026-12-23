@@ -48,7 +48,7 @@ export const broadside={
     s.name();s.send('ready')
     yield short?.9:1.4
   },
-  range:19,
+  range:19,needs:['primary','secondary'],
   // It walks in on the kneeling mech, firing everything it has.
   *aim(s,me,foe){
     me.play(lean);me.aim(foe)

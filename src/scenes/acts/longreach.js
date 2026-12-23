@@ -55,7 +55,7 @@ export const longreach={
     me.aim(()=>me.ahead(90,8));s.send('ready')
     yield short?.7:1.05
   },
-  range:64,
+  range:64,needs:['special'],
   *aim(s,me,foe){
     me.input.brace=true;me.play(shoot);me.aim(foe)
     s.cut(
