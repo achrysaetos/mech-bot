@@ -2,11 +2,12 @@
 //   node tools/damage-test.mjs [seed] [a,b]
 import assert from 'node:assert/strict'
 import {Group, Vector3} from 'three'
+import './assets.mjs'
 import {Match} from '../src/arena/match.js'
 import {MechView} from '../src/mech/view.js'
-import {Body} from '../src/arena/wreck.js'
 import {loadMech} from './mechs.mjs'
 
+const {Body}=await import('../src/arena/wreck.js')
 const [seed='5',pair='kestrel,thunderhead']=process.argv.slice(2),mechs=await Promise.all(pair.split(',').map(loadMech))
 const same=(a,b,what)=>{for(let i=0;i<b.length;i++)if(a[i]!==b[i])assert.fail(what+' differs at '+i+': '+a[i]+' instead of '+b[i])}
 function stage(match){

@@ -11,7 +11,7 @@ void main(){
   vec3 ray=vec3((st*2.-1.)*lens,-1.);
   float slant=length(ray),far=solidDepth(st)*slant,end=min(far,340.),past=0.,left=1.;
   ray=eyeTurn*(ray/slant);
-  vec3 sum=vec3(0.),d;
+  vec3 sum=vec3(0.);
   float jump=dither(gl_FragCoord.xy+turnBy),face=forward(dot(ray,keyDir))*.6;
   for(int i=0;i<steps;i++){
     float next=end*pow((float(i)+1.)/float(steps),1.5),s=mix(past,next,jump);
@@ -20,14 +20,32 @@ void main(){
     vec3 l=hazeColor;
     if(shafts>0.){
       l+=hazeSun*face*keyOnce(p)*keyReach(p);
-      for(int k=0;k<${FLOODS};k++){
-        if(k>=floodCount)break;
-        if(floodAt[k].w<.5)continue;
-        vec3 f=floodLight(k,p,d);
-        l+=f*(.022+.4*pow(max(dot(ray,d),0.),8.));
-      }
     }else l+=hazeSun*face*.75;
     sum+=left*(1.-keep)*l;left*=keep;past=next;
+  }
+  // Floodlights. The ray is cut with each cone first, and the few steps are taken only inside it, closer
+  // together where the lamp is near.
+  if(shafts>0.)for(int k=0;k<${FLOODS};k++){
+    if(k>=floodCount)break;
+    vec4 lamp=floodAt[k],beam=floodDir[k];
+    if(lamp.w<.5)continue;
+    vec3 away=eyeAt-lamp.xyz;
+    float ra=dot(ray,beam.xyz),ca=dot(away,beam.xyz),cr=dot(away,ray),cc=dot(away,away),w=beam.w*beam.w;
+    float a=ra*ra-w,b=ra*ca-w*cr,disc=b*b-a*(ca*ca-w*cc);
+    if(disc<=0.)continue;
+    float root=sqrt(disc),t0=(-b-root)/a,t1=(-b+root)/a,from=min(t0,t1),to=max(t0,t1);
+    if(a>0.){if(ra>0.){from=to;to=end;}else{to=from;from=0.;}}
+    else if(ca+ra*(from+to)*.5<=0.)continue;
+    from=max(from,0.);to=min(to,end);
+    if(to<=from)continue;
+    float h=sqrt(max(cc-cr*cr,1.)),low=atan((from+cr)/h),high=atan((to+cr)/h),part=(high-low)/4.;
+    vec3 light=vec3(0.);
+    for(int i=0;i<4;i++){
+      float t=h*tan(low+(float(i)+jump)*part)-cr;
+      vec3 p=eyeAt+ray*t,d=lamp.xyz-p;d*=inversesqrt(max(dot(d,d),1.));
+      light+=smoothstep(beam.w,mix(beam.w,1.,.5),-dot(d,beam.xyz))*(.022+.4*pow(max(dot(ray,d),0.),8.))*thick(p.y)*clearness(p);
+    }
+    sum+=floodColor[k]*light*part/h;
   }
   // Lamps and flashes: the light they leave along the whole ray, which needs no steps.
   for(int k=0;k<${POOL};k++){
