@@ -5,6 +5,12 @@ import {plate, SWAP} from '../src/combat/hands.js'
 import {berth, RACK} from '../src/combat/racks.js'
 import {gunMech} from '../src/arsenal/view.js'
 import {loadMech, mechIds} from './mechs.mjs'
+import {registerHooks} from 'node:module'
+import {Group} from 'three'
+
+// What the pictures of the arena need from a browser: the animated ones are left out.
+registerHooks({load:(url,context,next)=>url.endsWith('.avif')?{format:'module',shortCircuit:true,source:'export default ""'}:next(url,context)})
+const {armoury}=await import('../src/arena/armoury.js')
 
 const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>m.hand.guns[m.hand.home]
 const mechs=Object.fromEntries(all.map(m=>[m.id,m.refit([...Object.values(crane),...all.map(home)])]))
@@ -148,6 +154,28 @@ const tests={
   'a gun that lies about can be taken without a rack, at its own place'(){
     const pose={at:[-5,1,2],dir:[0,0,1]},{f,battle}=fight(kestrel,thunderhead,{racks:[{at:[-6,2],gun:'autocannon',pose}],seconds:3})
     assert.equal(battle.solids.length,0);assert.deepEqual(armed(f),['autocannon'])
+  },
+  'a gun in the picture never jumps, and leaves with its rack'(){
+    // `cut` spoils the swap halfway, or takes the rack away while the loader lifts the old gun.
+    const show=(cut,seconds)=>{
+      const battle=new Battle({fighters:[{mech:kestrel},{mech:thunderhead,at:[0,60],yaw:Math.PI}]}),root=new Group(),match={battle}
+      const layer=armoury({root,fx:{burst(){}},place:{},pipeline:{adopt(){},glow(){},flash(){}}})
+      layer.reset(match,battle.fighters.map(({mech})=>({fighter:{mech,weapons:{}}})))
+      battle.racks.push(battle.rack({at:[-6,2],gun:'breach'}))
+      const seen=()=>new Map(root.children[0].children.filter(o=>o.visible&&o.name.startsWith('gun-')).map(o=>[o,o.position.clone()]))
+      let last=seen(),jump=0,done=false
+      for(let i=0;i<seconds*60;i++){
+        for(let k=0;k<2;k++)for(const e of battle.step([{swap:i<5},{}]))layer.event(e,match)
+        if(!done)done=!!cut(battle)
+        layer.update(1/60)
+        const now=seen();if(done)for(const [o,p] of now)if(last.has(o))jump=Math.max(jump,Math.hypot(p.x-last.get(o).x,p.z-last.get(o).z))
+        last=now
+      }
+      assert(done,'the swap was not cut');return {jump,left:last.size}
+    }
+    const stunned=show(({fighters:[f]})=>f.swap?.phase==='lock'&&(f.stun=.3),3)
+    assert(stunned.jump<.6,'the gun jumps '+stunned.jump.toFixed(1)+' m')
+    assert.equal(show(b=>b.racks[0].load>2.2&&(b.lift(b.racks[0]),true),12).left,0)
   },
   'the same swap gives the same fight'(){
     const run=()=>{const {events,battle}=fight(kestrel,thunderhead,{input:(b,i)=>({swap:true,primary:true,special:i%200<9}),reply:{primary:true,secondary:true},seconds:12,far:35});return JSON.stringify([events,battle.snapshot()])}

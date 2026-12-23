@@ -99,6 +99,7 @@ export const armoury=({root,fx,place,pipeline})=>{
   }
   function strike(s){
     if(s.gun)give(s.gun)
+    if(s.pick&&!s.pick.g.piece)give(s.pick.g)
     if(s.view){s.view.root.visible=false;pool.push({stand:true,view:s.view,gun:{}})}
     s.hook?.removeFromParent();for(const c of s.cables)c.removeFromParent()
     stands.delete(s.rack.id)
@@ -173,6 +174,11 @@ export const armoury=({root,fx,place,pipeline})=>{
       const swap=taker?.swap,part=swap?.phase==='lock'?1:swap?.phase==='reach'?1-swap.left/swap.time:0,home=smoothstep(part,.5,1)
       if(!rack.bare)b.at.add(spare.copy(shapeOf(s.gun).sit).multiplyScalar(1-smoothstep(part,0,.3)).applyQuaternion(turn))
       if(home){const p=V(),q=Q();plateOf(taker,p,q);b.at.lerp(p,home);turn.slerp(q,home)}
+      // A swap that is cut leaves the gun halfway, and the loader takes half a second to carry it back.
+      const {position,quaternion}=s.gun.root
+      if(home)s.out=true
+      else if(s.out&&rack.phase==='ready'&&position.distanceTo(b.at)>.03){const k=1-Math.exp(-dt*6);b.at.lerpVectors(position,b.at,k);turn.slerpQuaternions(quaternion,turn,k)}
+      else s.out=false
       put(s.gun,b.at,turn)
       s.grab.copy(clasp(s,s.gun,V()));s.grab.y-=y
     }else if(s.pick){
@@ -181,9 +187,9 @@ export const armoury=({root,fx,place,pipeline})=>{
       if(!g.piece&&t>PICK){
         const u=smoothstep(t,PICK,RACK.load),b=berth(rack)
         b.at.add(spare.copy(shapeOf(g).sit).applyAxisAngle(UP,rack.yaw))
-        g.root.position.copy(from).lerp(b.at,u).y+=sin(u*PI)*1.4
+        g.root.position.copy(from).lerp(b.at,u).y+=sin(u*PI)*1.4+y
         g.root.quaternion.copy(q).slerp(turn.setFromAxisAngle(UP,rack.yaw),smoothstep(t,PICK,PICK+1))
-        s.grab.copy(clasp(s,g,V()))
+        s.grab.copy(clasp(s,g,V()));s.grab.y-=y
       }else{
         pose(g,V(),Q());const goal=clasp(s,g,V());goal.y=max(goal.y,.9)
         s.grab.lerp(goal,1-Math.exp(-dt*4.5))
