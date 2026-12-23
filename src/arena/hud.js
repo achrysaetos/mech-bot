@@ -93,7 +93,7 @@ export function hud({mechs,stills,actions}){
     resume=false;mood(false)
     setup.node.close();record.node.close();actions.start(next)
   }
-  function file(){if(!busy()){hush();filed=true;record.open(match,brief,toneOf)}}
+  function file(){if(!busy()){hush();filed=true;if(!actions.over?.(match))record.open(match,brief,toneOf)}}
 
   addEventListener('keydown',e=>{
     if(!shown)return

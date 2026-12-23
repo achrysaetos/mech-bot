@@ -94,11 +94,8 @@ try{
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
   await page.evaluate(()=>{for(const f of arena.match.battle.fighters)f.refit(f.support[0].id,f.spare)});await run(.1)
   assert.match(await words('.dk-own'),/Bricks/);assert.match(await words('.dk-rival'),/Bricks/)
-  await page.evaluate(()=>window.kept=arena.match)
-  await page.click('.ar-leave');await page.waitForSelector('body.garageMode')
-  assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('header'))
-  await page.click('[data-arena]:visible');await ready()
-  assert.ok(await page.evaluate(()=>arena.match===window.kept),'the fight is still there after leaving')
+  await page.click('.ar-leave');await page.waitForSelector('body.inGarage')
+  assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('.gm-title'),'the way out of a fight does not lead to the garage')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
   console.log('Arena mode, dialogs, controls, phone screens, offline requests and console checked')
 }finally{await browser.close()}

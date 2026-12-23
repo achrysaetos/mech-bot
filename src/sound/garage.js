@@ -13,9 +13,15 @@ export function garage({bank,settle,mixer,still}){
     // The ear is where the person stands. Which way they look is not told, so nothing is left or right.
     step({at}){const m=mixer();if(m&&at){m.listen({x:at[0],y:1.7,z:at[2]},0);m.side={x:0,z:0}}play('ui.foot',{rate:.94+Math.random()*.12})},
     near:({mech})=>{play('ui.near');play(mech+'.creak',{when:.5,gain:-8})},
+    // The berth lets go: arms that open, walkways that fold up, locks and hoses.
+    clamp:({at,end})=>play('place.setdown',{at,gain:end?-8:-16,near:true}),
+    bridge:({at})=>play('place.stand',{at,gain:-12,near:true}),
+    lock:({at})=>play('aid.claws',{at,gain:-6,near:true}),
+    hose:({at})=>play('place.wrench',{at,gain:-6,near:true}),
+    clank:({at,level=.5})=>play('place.setdown',{at,gain:-22+16*level,near:true}),
     lamp:({at})=>play('place.lamp',{at,gain:-4}),
     stomp:({at,mass=1})=>play((mass>1.2?'thunderhead':'kestrel')+'.step',{at,gain:-3,near:true}),
-    fit:({what})=>play(what==='gun'||what==='call'?'aid.claws':'place.hoist',{gain:-6}),
+    fit:({what})=>what==='rivals'?play('ui.pick'):play(what==='guns'?'place.hoist':'aid.claws',{gain:-6}),
     launch:()=>{play('place.siren',{gain:-6});play('place.gate',{when:.5})},
     prize:()=>{play('aid.claws',{gain:-2,when:3.4});play('place.hoist')},
     ui:({kind})=>play({move:'ui.move',pick:'ui.pick',back:'ui.back'}[kind])

@@ -3,7 +3,7 @@ import {launch, pageURL} from './browser.mjs'
 import assert from 'node:assert/strict'
 const browser=await launch()
 const remote=process.env.SITE
-const url=remote?remote+'?verify':pageURL('?verify','docs/index.html')
+const url=remote?remote+'?verify#pilot':pageURL('?verify#pilot','docs/index.html')
 mkdirSync('checks',{recursive:true})
 try{
  const p=await browser.newPage({viewport:{width:1440,height:900},hasTouch:true,offline:!remote})

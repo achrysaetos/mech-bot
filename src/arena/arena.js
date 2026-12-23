@@ -5,6 +5,7 @@ import {Wake} from '../mech/wake.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {hull} from '../mech/hull.js'
 import {Match} from './match.js'
+import {gunNamed} from '../arsenal/index.js'
 import {grounds} from './grounds.js'
 import {scenery} from './scenery.js'
 import {effects} from './effects.js'
@@ -21,10 +22,10 @@ import {stage} from '../scenes/stage.js'
 import {DUSK} from '../render/lights.js'
 
 const clamp=T.MathUtils.clamp,ASIDE=1000
-export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
+export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select('garage'),over,pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software})
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let raised=null,place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
@@ -74,7 +75,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(loading)return
     loading=true;setup=next
     await raise()
-    const plan={entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)}
+    const plan={entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id),loan:gunNamed(e.call,mechs)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)}
     const fight=new Match(plan),first=next.entrance&&fight.mode==='duel'&&!scenes.calm()?new Match(plan):null
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
     const old=cast
@@ -196,14 +197,16 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(paused){hands.free();paint()}
     else request||=requestAnimationFrame(frame)
   }
-  async function switchOn(on){
+  // `next` starts that fight. Without it the last one goes on.
+  async function switchOn(on,next){
     running=on;root.visible=on
     if(on){
+      steady.resume()
       before={background:scene.background,fog:scene.fog}
       pipeline.pilot(true);classList.remove('light')
       Object.assign(pipeline.settings,{mode:'final',occlusion:1,light:false,shadow:true,bloom:.42})
-      if(match&&!loading)enter()
-      else await start()
+      if(match&&!loading&&!next)enter()
+      else await start(next)
     }else{
       cancelAnimationFrame(request);request=0
       eye.enable(false);hands.enable(false);panel.show(false);front.show(false);classList.add('ready')
