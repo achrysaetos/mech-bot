@@ -5,8 +5,8 @@ import {Matrix4, Quaternion, Euler, Color} from 'three'
 import {defineMech, both, blend, offset, frameOf, place, direct} from './blueprint.js'
 import {heft, cube} from './brace.js'
 import {body} from '../mechs/kestrel/armour.js'
-import {equip} from '../arsenal/carry.js'
-import {equip as furnish} from './support.js'
+import {equip} from './support.js'
+import {equip as arm} from '../arsenal/carry.js'
 
 const PI=Math.PI,O=[0,0,0]
 // The pose the art is drawn in: left side, metres.
@@ -145,7 +145,7 @@ function spine(f,length){
 
 // Every field there is. A misspelt one would otherwise do nothing, without a word.
 const words=text=>text.split(' ')
-const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis brace jets lamp shots pilot cooling signals coupling gun guns swap weather support')
+const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis brace jets lamp shots pilot cooling signals support coupling gun guns swap weather')
 const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
   chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel thrust boostAccel boostThrust brake heave sway gravity hover jump gait trail')}
 const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin'),zones:words('hp vital sheds armor lost weapons parts')}
@@ -163,7 +163,7 @@ export function biped(given){
   return mech
 }
 function build(given,refit){
-  const spec=furnish(given.coupling?equip(given):given),hand=spec.hand
+  const spec=equip(given.coupling?arm(given):given),hand=spec.hand
   const fail=message=>{throw Error('Mech '+(spec.id||'?')+': '+message)}
   const only=(table,known,what)=>{for(const key of Object.keys(table||{}))if(!known.includes(key))fail(what+' has no '+key+'. It takes '+known.join(', '))}
   only(given,SPEC,'the blueprint')

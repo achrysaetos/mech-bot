@@ -28,9 +28,9 @@ export const SKID=9
 //   cues            recoil., strike., raise. and spun.<weapon> levels, written by the battle
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
 //   stand           the stance it takes and how it rocks under its own guns, see brace.js
+//   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
 //   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
 //   point           {mount: world position} where an aimed arm points instead of at the target
-//   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   constructor(mech){

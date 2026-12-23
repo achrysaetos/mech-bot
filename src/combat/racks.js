@@ -56,7 +56,8 @@ export const racks=battle=>{
     r.phase='ready';r.left=0
     if(!r.bare){
       r.solid=Object.assign(solid({at:r.at,size:RACK.size,yaw:r.yaw}),{rack:r.id})
-      battle.solids=[...battle.solids,r.solid]   // the pilots keep the first list, shared between fights
+      // A new list, because the pilots keep the old one for every later fight.
+      battle.solids=[...battle.solids,r.solid]
       for(const f of battle.fighters){
         if(f.drive.pos.distanceTo(at3(r))>=CLEAR-1.4+f.mech.chassis.radius-2.9||f.drive.altitude>RACK.size[1])continue
         // It slides off, as it would off a roof.

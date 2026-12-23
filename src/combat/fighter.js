@@ -57,8 +57,8 @@ export class Fighter{
   }
   // The hit volumes changed, or the joints moved within a tick.
   touch(){this.stamp=-1}
-  // Hit volumes in world space at this tick. Zones that broke off, were thrown or are not carried are
-  // left out, and so are the guns that the hand does not hold.
+  // Hit volumes in world space at this tick. Zones that broke off, were thrown or are not carried are left out,
+  // and so are the guns that the hand does not hold.
   get volumes(){
     const {drive,mech}=this
     if(this.stamp===drive.tick)return this.cache

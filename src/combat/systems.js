@@ -4,10 +4,14 @@ import {recoil} from './recoil.js'
 import {hands} from './hands.js'
 import {racks} from './racks.js'
 import {support} from './support.js'
+import {racks} from './racks.js'
+import {hands} from './hands.js'
 
 export const systems=[
   racks,
   hands,
   recoil,
-  support
+  support,
+  racks,
+  hands
 ]
