@@ -71,8 +71,7 @@ export default biped({
       back:{joint:'chest',at:[0,8,-2]},
       // Smoke behind the left hip, the interceptor behind the left shoulder plate.
       hip:{joint:'waist',at:[-1.9,6.4,-.9],fits:{smoke:{at:[1.9,6.4,-.86],turn:[0,Math.PI,0],mirror:true,side:true},interceptor:{joint:'chest',at:[2.12,10.15,-1.2],side:true}}},
-      // In a row across the chest.
-      armor:{bricks:[[.6,9.3,1.16,.42],[1.2,9.42,.9,.61]].flatMap(([x,y,z,out])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[.13,out*k,0]})))}
+      armor:{}
     }
   },
   manner,

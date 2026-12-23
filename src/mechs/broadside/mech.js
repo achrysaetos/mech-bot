@@ -59,7 +59,7 @@ export default biped({
         smoke:{at:[-1.74,5.72,-1.76],turn:[0,-Math.PI/2,0],mirror:true,side:Math.PI,scale:.85},
         interceptor:{at:[1.74,5.72,-1.76],side:Math.PI/2,scale:.85}
       }},
-      armor:{bricks:[-1,1].flatMap(k=>[[.98,8.6,1.96,.08],[1.98,8.72,1.57,.4]].map(([x,y,z,out])=>({joint:'chest',at:[k*x,y,z],turn:[-.16,k*out,0]})))}
+      armor:{}
     }
   },
   // How far the right gun has turned. With another gun in the hand nothing pulls at the belt.

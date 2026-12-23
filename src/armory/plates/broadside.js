@@ -1,6 +1,6 @@
 // Heavy armor for Broadside: a second skin round the front of the breast, over the shoulders, the thighs and the shins. The
 // belt of the right gun runs down the outside of its shoulder, so that side has no plate.
-import {skin, field, bolts} from './shop.js'
+import {skin, field, bolts, seats} from './shop.js'
 
 // ---- Chest: along the breast to both sides of the grille, and the slope below it ----
 const breast=skin({
@@ -45,5 +45,10 @@ export const broadside={
     thighplate:{pair:true,joint:'hip',hp:70,draw:drawThigh,hit:thigh.hit},
     shinplate:{pair:true,joint:'knee',hp:80,draw:drawShin,hit:[...front.hit,...ankle.hit]}
   },
-  bricks:[]
+  bricks:seats([
+    {joint:'chest',on:[[.49,8.88,1.91],[.61,8.53,1.96],[1.32,8.53,1.91],[1.3,8.94,1.83]],scale:.95},
+    {joint:'chest',on:[[1.6,9.0,1.68],[1.6,8.6,1.72],[2.14,8.77,1.47],[2.14,9.05,1.41]],scale:.8},
+    {joint:'pauldron',on:[[2.93,9.84,.68],[3.05,9.53,1.5],[3.89,9.645,1.5],[4.08,10.07,.66]],scale:1.2},
+    {joint:'hip',on:[[1.63,5.46,1.19],[1.73,5.12,1.34],[2.4,5.1,1.03],[2.36,5.45,.87]],scale:.9}
+  ])
 }

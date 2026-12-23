@@ -14,7 +14,7 @@ import {thunderhead} from './thunderhead.js'
 
 export const PLATES={kestrel,thunderhead,broadside,longreach,stiletto}
 
-const OVER=1.2                      // metres that a plate may lie inside the hit volume of the hull and still be struck first
+const OVER=1.4                      // metres that a plate may lie inside the hit volume of the hull and still be struck first
 // The plates of a class as parts and zones of its blueprint. `tonnes` is what the mech weighs with all of them, and `mass`
 // what they weigh together. Each has its share of that by its health, and the mech is that much quicker without it.
 export function wearSlabs(spec,{id,mass,tonnes,lag}){

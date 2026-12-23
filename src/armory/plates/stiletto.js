@@ -1,6 +1,6 @@
 // Heavy armor for Stiletto, the lightest: a thin second skin on the breast beside the keel, on the blades of its shoulders,
 // over the thighs and down the shins. Pods, fins and vanes stay free, because it lives by them.
-import {skin, field, bolts} from './shop.js'
+import {skin, field, bolts, seats} from './shop.js'
 
 const thin={out:.13,t:.11}
 const breast=skin({a:[.31,8.79,1.11],b:[.37,7.73,1.17],c:[.51,7.61,1.1],d:[1.2,8.47,.74],e:[1.32,8.82,.65],f:[.97,8.93,.8]},{front:'a b c d e f'},{core:[0,8.2,0],pair:true,...thin})
@@ -25,5 +25,10 @@ export const stiletto={
     thighplate:{pair:true,joint:'hip',hp:45,draw:drawThigh,hit:thigh.hit},
     shinplate:{pair:true,joint:'knee',hp:45,draw:drawShin,hit:shin.hit}
   },
-  bricks:[]
+  bricks:seats([
+    {joint:'chest',on:[[.31,8.79,1.11],[.37,7.73,1.17],[1.2,8.47,.74],[1.32,8.82,.65]],at:[0,.24],scale:.84},
+    {joint:'chest',on:[[.31,8.79,1.11],[.37,7.73,1.17],[1.2,8.47,.74],[1.32,8.82,.65]],at:[-.14,-.27],scale:.66},
+    {joint:'pauldron',on:[[1.62,9.33,1.07],[2.08,8.98,1.23],[2.42,9.21,1.13],[1.74,9.51,.98]],scale:.82},
+    {joint:'hip',on:[[.63,5.55,.75],[.76,5.0,1.05],[1.19,5.11,1.185],[1.11,5.72,.83]],scale:.7}
+  ])
 }

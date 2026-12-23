@@ -14,6 +14,8 @@
 //   hit          what it stops, for the zone
 //   field(g,edge,mat)   a raised panel on a face, `edge` metres in from its outline, as the hull has them
 //   bolts(g,points)   what holds it: small and few, like those of the hull
+//   seats([{joint,on:[[x,y,z],…],at:[0,0,0],scale}])   bricks that lie flat on faces of the hull, for both sides. `on` are corners of
+//     the face, and `at` moves the brick from its middle: metres to the right as you look at it, up, and off it
 import {Vector3, Matrix4, Quaternion, Euler} from 'three'
 import {ccw, insetPoly} from '../../../geometry-quality-kit/procedural-mesh.js'
 import {V} from '../../mech/forge.js'
@@ -61,3 +63,12 @@ export function skin(points,faces,{core,out=.2,t=.16,pair}){
 }
 export function field(g,edge=.12,mat='armor'){g.panel(mat,insetPoly(g.outline,edge),-.03,.03,.022,.026,.009)}
 export function bolts(g,points,r=.034){for(const [x,y] of points)g.bolt(x,y,0,r)}
+
+const PAD=.05                       // metres that a tray stands off the face
+const seat=(joint,on,[u,v,w=0],scale)=>{
+  const points=on.map(p=>V(p)),height=points.reduce((sum,p)=>sum+p.y,0)/points.length
+  const {mid,turn}=lay([0,height,-1],points),{x,y,z}=new Euler().setFromQuaternion(turn)
+  return {joint,at:new Vector3(u,v,PAD+w).applyQuaternion(turn).add(mid).toArray(),turn:[x,y,z],scale}
+}
+export const seats=rows=>rows.flatMap(({joint,on,at:[u,v,w]=[0,0],scale=1})=>[1,-1].map(s=>
+  seat(joint==='chest'?joint:joint+(s>0?'.L':'.R'),on.map(([x,y,z])=>[s*x,y,z]),[s*u,v,w],scale)))

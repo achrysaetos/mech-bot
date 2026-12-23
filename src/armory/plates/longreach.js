@@ -1,6 +1,6 @@
 // Heavy armor for Longreach: a second skin on both sides of the keel of its breast, over the shoulders, the thighs and the
 // shins. Its shoulders differ: a tall shield on the left, a hood on the right, where the rifle is.
-import {skin, field, bolts} from './shop.js'
+import {skin, field, bolts, seats} from './shop.js'
 
 const thin={out:.14,t:.12}
 // ---- Chest ----
@@ -36,5 +36,10 @@ export const longreach={
     thighplate:{pair:true,joint:'hip',hp:55,draw:drawThigh,hit:thigh.hit},
     shinplate:{pair:true,joint:'knee',hp:60,draw:drawShin,hit:shin.hit}
   },
-  bricks:[]
+  bricks:seats([
+    {joint:'chest',on:[[.16,9.74,1.49],[.16,8.8,1.35],[.82,9.08,1.1],[.8,9.84,1.22]],at:[0,.23],scale:.74},
+    {joint:'chest',on:[[.16,9.74,1.49],[.16,8.8,1.35],[.82,9.08,1.1],[.8,9.84,1.22]],at:[-.04,-.24],scale:.66},
+    {joint:'pauldron',on:[[2.09,10.26,.51],[2.57,10.23,.51],[2.58,10.42,.17],[2.1,10.45,.17]],scale:.72},
+    {joint:'hip',on:[[1.06,6.15,.89],[1.165,5.45,1.16],[1.35,5.46,1.155],[1.57,5.46,.98],[1.56,6.16,.67]],scale:.7}
+  ])
 }

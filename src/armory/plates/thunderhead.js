@@ -1,6 +1,6 @@
 // Heavy armor for Thunderhead: a second skin over the glacis, the cheeks, the shoulders, the thighs and the shins. The glacis
 // plate stops beside the hull machine gun, which needs its room to turn.
-import {skin, field, bolts} from './shop.js'
+import {skin, field, bolts, seats} from './shop.js'
 
 // ---- Chest ----
 const glacis=skin({a:[-.42,7.33,2.235],b:[.55,7.33,2.235],c:[1.05,7.41,2.19],d:[1.3,7.6,2.08],e:[1.32,7.8,1.965],f:[1.26,8.14,1.77],g:[1.1,8.36,1.64],h:[-.42,8.44,1.59]},{front:'a b c d e f g h'},{core:[0,7.6,0],out:.17,t:.15})
@@ -37,5 +37,10 @@ export const thunderhead={
     thighplate:{pair:true,joint:'hip',hp:80,draw:drawThigh,hit:thigh.hit},
     shinplate:{pair:true,joint:'knee',hp:90,draw:drawShin,hit:shin.hit}
   },
-  bricks:[]
+  bricks:seats([
+    {joint:'chest',on:[[1.56,7.5,1.7],[1.98,7.16,1.2],[2.06,8.06,.82],[1.7,8.34,1.22]],scale:1.05},
+    {joint:'chest',on:[[0,7.02,1.97],[1.13,7.02,1.97],[.62,6.44,1.64],[0,6.44,1.64]],at:[0,.06],scale:1},
+    {joint:'pauldron',on:[[2.94,8.83,1.48],[3.8,8.68,1.48],[3.93,8.91,.85],[2.8,9.11,.85]],scale:1.2},
+    {joint:'hip',on:[[1.55,4.91,1.07],[1.69,4.49,1.3],[2.3,4.64,1.21],[2.3,5,1.02]],at:[.2,.04],scale:1.05}
+  ])
 }

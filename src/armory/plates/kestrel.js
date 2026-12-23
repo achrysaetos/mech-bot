@@ -1,6 +1,6 @@
 // Heavy armor for Kestrel: a second skin over the snout and the yoke, the shoulders, the thighs and the shins. It follows the
 // faces of the hull. The eye in the chest, the crew hatches, the lamps and the whole back stay as they are.
-import {skin, bolts} from './shop.js'
+import {skin, bolts, seats} from './shop.js'
 
 // ---- Chest: the brow over the eye, a cheek on each side of it, the chin, and the tops of the yoke ----
 const snout=skin({b:[.47,8.17,1.93],c:[.4,7.82,2.3],e:[.64,7.95,1.96],f:[.48,7.42,2.18],g:[.71,7.42,1.9],i:[.36,7.4,2.21],j:[.27,7.05,1.72]},
@@ -48,5 +48,10 @@ export const kestrel={
     thighplate:{pair:true,joint:'hip',hp:65,draw:drawThigh,hit:thigh.hit},
     shinplate:{pair:true,joint:'knee',hp:65,draw:drawShin,hit:shin.hit}
   },
-  bricks:[]
+  bricks:seats([
+    {joint:'chest',on:[[.84,8.61,1.38],[1.27,8.54,1.38],[1.45,8.87,.53],[.74,8.98,.53]],scale:.94},
+    {joint:'chest',on:[[.02,8.17,1.93],[.47,8.17,1.93],[.4,7.82,2.3],[.02,7.82,2.3]],at:[.06,0],scale:.72},
+    {joint:'pauldron',on:[[2.07,8.91,1.38],[2.73,8.955,1.43],[3.18,9.51,-.03],[1.98,9.44,0]],at:[0,-.2,.08],scale:1.15},
+    {joint:'hip',on:[[1.22,5.01,.89],[1.34,4.565,1.1],[1.98,4.71,1.035],[1.85,5.16,.82]],scale:.95}
+  ])
 }

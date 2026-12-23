@@ -5,7 +5,7 @@ import {MathUtils} from 'three'
 import {fist} from '../../mech/fist.js'
 import {handling} from './handling.js'
 import {pointing} from '../../arsenal/carry.js'
-import {chest, back, magazine, waist, guard, skirt, slat, RADIATOR, BRICKS} from './torso.js'
+import {chest, back, magazine, waist, guard, skirt, slat, RADIATOR} from './torso.js'
 import * as works from './works.js'
 import {head} from './head.js'
 import {pauldron, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
@@ -72,8 +72,7 @@ export default biped({
       back:{joint:'chest',at:[0,7.2,-2.6]},
       // A smoke rack or an interceptor stands on each shoulder.
       hip:{joint:'waist',at:[1.6,5.9,-1.5],fits:Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}]))},
-      // On the cheeks and the lower glacis.
-      armor:{bricks:BRICKS.map(b=>({joint:'chest',at:place(frameOf(b),b.on),turn:b.turn}))}
+      armor:{}
     }
   },
   joints:{

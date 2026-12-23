@@ -81,8 +81,7 @@ export default biped({
         // The smoke canisters stand on the outrigger behind the left hip, the interceptor on the deck behind the head.
         smoke:{at:lifted([1.25,5.25,-1.45]),turn:[0,Math.PI,0]},interceptor:{joint:'chest',at:SEAT}
       }},
-      // Two on the bare plates of the yokes, two side by side on the glacis.
-      armor:{bricks:[[1.095,8.8,.83,-1.15,.34,.96],[.31,8.13,1.99,-.93,0,.8]].flatMap(([x,y,z,tip,yaw,scale])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,yaw*k,0],scale})))}
+      armor:{}
     }
   },
   signals:{
