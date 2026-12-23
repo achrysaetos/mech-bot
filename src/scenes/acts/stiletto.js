@@ -1,9 +1,9 @@
 // Stiletto is a light at the far end of the floor, and then it is here.
-import {clip} from '../clip.js'
+import {clip} from '../../mech/clip.js'
 import {glide} from './moves.js'
 
 // Flat out sideways, one hand on the floor.
-const slide=clip({keys:[
+export const slide=clip({keys:[
   {t:0,base:{move:[0,-1.5,0],turn:[.2,-.5,.12]},chest:[.2,-.5,0],head:[0,.7,0],foot:{L:{at:[3.2,1.1,2]},R:{at:[-2.6,1.2,-2.4],turn:[.5,-.3,0]}},hand:{L:{at:[4.8,6,2.6]},R:{at:[-5,7,-2]}}},
   {t:.5,ease:'flow',base:{move:[0,-2.9,.2],turn:[.34,-.62,.16]},chest:[.2,-.4,0],head:[-.2,.9,0],foot:{L:{at:[4,1.1,2.6]},R:{at:[-2.6,1.4,-2.8],turn:[.8,-.3,0]}},hand:{L:{at:[4.2,1.9,3.2]},R:{at:[-5.4,7.6,-2.2]}}},
   {t:.86,ease:'hit',base:{move:[0,-3.1,.3],turn:[.3,-.5,.06]},chest:[.1,-.3,0],head:[-.2,.7,0],foot:{L:{at:[4,1.1,2.6]},R:{at:[-2.6,1.4,-2.8],turn:[.8,-.3,0]}},hand:{L:{at:[4,1.9,3.2]},R:{at:[-5,7,-1.8]}}},
@@ -11,7 +11,7 @@ const slide=clip({keys:[
   {t:1.42,ease:'out',base:{move:[0,-.9,.1],turn:[.08,-.2,0]},chest:[0,.1,0],head:[0,.1,0],foot:{L:{at:[2.4,1.1,1.6]},R:{at:[-2.2,1.1,-1.4],turn:[0,-.4,0]}}},
   {t:2.2}
 ],marks:[[.86,'stop'],[1.4,'up']]})
-const cool=clip({keys:[{t:0},
+export const cool=clip({keys:[{t:0},
   {t:1,ease:'soft',base:{move:[-.25,-.25,0],turn:[0,.22,.04]},chest:[-.06,-.2,-.05],head:[.06,.4,0],hand:{R:{at:[-3.4,9.8,1.4]},L:{at:[3.4,4.4,.4]}}},
   {t:60,ease:'hold',base:{move:[-.25,-.25,0],turn:[0,.22,.04]},chest:[-.06,-.2,-.05],head:[.06,.4,0],hand:{R:{at:[-3.4,9.8,1.4]},L:{at:[3.4,4.4,.4]}}}
 ]})

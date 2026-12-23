@@ -23,13 +23,9 @@ export class Actor{
   joint(name,out=new Vector3()){return this.drive.locate(name,this.mech.joints[name].at,out)}
   heart(out=new Vector3()){return this.joint('chest',out).lerp(this.joint('neck',new Vector3()),.5)}
   // Put it somewhere at a cut.
-  place({at=[this.at.x,this.at.z],yaw=this.drive.yaw,altitude=0,vy=0}){
+  place({at=[this.at.x,this.at.z],yaw=this.drive.yaw,altitude=0,vy=0,deck=0}={}){
     const {drive}=this
-    if(drive.place)drive.place({at,yaw,altitude,vy})
-    else{
-      drive.pos.set(at[0],0,at[1]);drive.yaw=yaw;drive.vel.set(0,0,0);drive.push.set(0,0,0);drive.angular=0
-      Object.assign(drive,{altitude,vy,move:0,boost:0,impact:0,fly:altitude>0?1:0});drive.walker?.reset();drive.pose()
-    }
+    drive.place({at,yaw,altitude,vy,deck})
     this.fighter.touch();this.view.cut?.()
   }
   show(on=true){this.shown=on;this.view.root.visible=on;this.wake.root.visible=on}
@@ -96,7 +92,7 @@ export class Actor{
     if(body.fall)body.fall(e)
     else body.event({...e,type:'down'})
   }
-  play(clip,options){return this.drive.scene?.play(clip,options)}
+  play(clip,options){this.drive.scene.play(clip,options)}
   update(){if(!this.shown)this.wake.root.visible=false}
-  leave(){this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene?.clear?.()}
+  leave(){this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene.clear()}
 }

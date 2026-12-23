@@ -1,12 +1,12 @@
 // Broadside is heard first. Its guns light it up from inside its own smoke, then it walks out.
-import {clip} from '../clip.js'
+import {clip} from '../../mech/clip.js'
 
-const lean=clip({keys:[{t:0},
+export const lean=clip({keys:[{t:0},
   {t:.4,ease:'soft',base:{move:[0,-.9,.5],turn:[.14,0,0]},chest:[.08,0,0],head:[-.1,0,0]},
   {t:8,ease:'hold',base:{move:[0,-.9,.5],turn:[.14,0,0]},chest:[.08,0,0],head:[-.1,0,0]},
   {t:8.8}
 ]})
-const proud=clip({keys:[{t:0},
+export const proud=clip({keys:[{t:0},
   {t:1.2,ease:'soft',base:{turn:[-.05,0,0]},chest:[-.08,0,0],head:[-.04,-.12,0],hand:{L:{at:[5.6,5.4,1]},R:{at:[-5.6,5.4,1]}}},
   {t:60,ease:'hold',base:{turn:[-.05,0,0]},chest:[-.08,0,0],head:[-.04,-.12,0],hand:{L:{at:[5.6,5.4,1]},R:{at:[-5.6,5.4,1]}}}
 ]})
@@ -15,14 +15,14 @@ const DEEP=13.6    // metres of shaft under its corner
 export const broadside={
   // Out of the floor on the lift, both guns up, firing before there is anything to fire at.
   *entrance(s,me,{short}){
-    const {home}=me,floor=()=>({at:me.at.clone().setY(0),yaw:home.yaw,size:me.size}),lift=depth=>{me.at.y=-depth;s.place.lift?.(me.corner(s.ground),depth)}
+    const {home}=me,floor=()=>({at:me.at.clone().setY(0),yaw:home.yaw,size:me.size}),lift=depth=>{me.drive.deck=-depth;s.place.lift?.(me.corner(s.ground),depth)}
     const smoke=(count,size,low=0)=>{
       for(let i=0;i<count;i++){
         const a=Math.random()*6.283,r=3+Math.random()*5
         me.burst('smoke',{x:me.at.x+Math.sin(a)*r,y:low+Math.random()*3,z:me.at.z+Math.cos(a)*r},{size:size*(.7+Math.random()*.7)})
       }
     }
-    me.place(home);lift(DEEP);s.send('arrive')
+    me.place({...home,deck:-DEEP});lift(DEEP);s.send('arrive')
     me.aim(()=>me.ahead(26,70))
     smoke(short?6:14,2.6)
     yield .2

@@ -1,29 +1,29 @@
 // Kestrel falls out of the sky, catches itself on its thrusters and lands behind its shield.
-import {clip} from '../clip.js'
+import {clip} from '../../mech/clip.js'
 import {drop} from './moves.js'
 
-const falling=clip({loop:1.4,keys:[
+export const falling=clip({keys:[
   {t:0,base:{move:[0,.2,0],turn:[-.16,0,.03]},chest:[-.1,.12,0],head:[.42,0,0],foot:{L:{at:[2.1,1.5,1.1],turn:[.35,.1,0]},R:{at:[-1.9,1.1,-1.5],turn:[.7,-.15,0]}},hand:{L:{at:[4.6,8.2,2.6]},R:{at:[-6.2,8.4,-1.2]}}},
   {t:.7,base:{move:[0,.1,0],turn:[-.12,0,-.03]},chest:[-.06,.08,0],head:[.46,0,0],foot:{L:{at:[2.2,1.7,1.3],turn:[.3,.1,0]},R:{at:[-2,1.2,-1.3],turn:[.75,-.15,0]}},hand:{L:{at:[4.8,8.6,2.4]},R:{at:[-6.4,8.1,-1.1]}}},
   {t:1.4,base:{move:[0,.2,0],turn:[-.16,0,.03]},chest:[-.1,.12,0],head:[.42,0,0],foot:{L:{at:[2.1,1.5,1.1],turn:[.35,.1,0]},R:{at:[-1.9,1.1,-1.5],turn:[.7,-.15,0]}},hand:{L:{at:[4.6,8.2,2.6]},R:{at:[-6.2,8.4,-1.2]}}}
 ]})
 // On one knee behind the shield, up slowly, and the shield swings aside.
-const landing=clip({keys:[
-  {t:0,base:{turn:[-.1,0,0]},head:[.4,0,0],foot:{L:{at:[2.2,.8,1.7]},R:{at:[-2,1.1,-1.9],turn:[.6,-.1,0]}},hand:{L:{at:[4,7.6,3]},R:{at:[-6,8,-1.4]}}},
-  {t:.1,ease:'hit',base:{move:[0,-2.95,.5],turn:[.3,.08,0]},chest:[.3,.2,0],head:[.1,-.2,0],foot:{L:{at:[2.2,.79,2.2]},R:{at:[-2,1.25,-2.5],turn:[1,-.1,0]}},hand:{L:{at:[2.5,3.7,4.6]},R:{at:[-6.4,4.6,-2.2]}}},
-  {t:.62,ease:'out',base:{move:[0,-2.72,.45],turn:[.24,.06,0]},chest:[.24,.18,0],head:[-.12,-.2,0],foot:{L:{at:[2.2,.79,2.2]},R:{at:[-2,1.25,-2.5],turn:[1,-.1,0]}},hand:{L:{at:[2.5,3.8,4.6]},R:{at:[-6.2,4.7,-2.1]}}},
-  {t:1.02,ease:'hold',base:{move:[0,-2.72,.45],turn:[.26,.06,0]},chest:[.26,.18,0],head:[-.2,-.2,0],foot:{L:{at:[2.2,.79,2.2]},R:{at:[-2,1.25,-2.5],turn:[1,-.1,0]}},hand:{L:{at:[2.5,3.8,4.6]},R:{at:[-6.2,4.7,-2.1]}}},
+export const landing=clip({keys:[
+  {t:0,base:{turn:[-.1,0,0]},head:[.4,0,0],foot:{L:{at:[2.2,.8,1.7]},R:{at:[-2,1.75,-2.1],turn:[.7,-.1,0]}},hand:{L:{at:[4,7.6,3]},R:{at:[-6,8,-1.4]}}},
+  {t:.1,ease:'hit',base:{move:[0,-2.95,.5],turn:[.3,.08,0]},chest:[.3,.2,0],head:[.1,-.2,0],foot:{L:{at:[2.2,.79,2.2]},R:{at:[-2,2.02,-2.7],turn:[1.1,-.1,0]}},hand:{L:{at:[2.5,3.7,4.6]},R:{at:[-6.4,4.6,-2.2]}}},
+  {t:.62,ease:'out',base:{move:[0,-2.72,.45],turn:[.24,.06,0]},chest:[.24,.18,0],head:[-.12,-.2,0],foot:{L:{at:[2.2,.79,2.2]},R:{at:[-2,2.02,-2.7],turn:[1.1,-.1,0]}},hand:{L:{at:[2.5,3.8,4.6]},R:{at:[-6.2,4.7,-2.1]}}},
+  {t:1.02,ease:'hold',base:{move:[0,-2.72,.45],turn:[.26,.06,0]},chest:[.26,.18,0],head:[-.2,-.2,0],foot:{L:{at:[2.2,.79,2.2]},R:{at:[-2,2.02,-2.7],turn:[1.1,-.1,0]}},hand:{L:{at:[2.5,3.8,4.6]},R:{at:[-6.2,4.7,-2.1]}}},
   {t:1.9,ease:'soft',base:{move:[0,-.3,.2],turn:[.05,0,0]},chest:[.05,.24,0],head:[-.05,-.24,0],foot:{L:{at:[2.2,.79,2]},R:{at:[-2.1,.79,-1.1],turn:[.1,-.2,0]}},hand:{L:{at:[2.2,6.6,4.2]},R:{at:[-5.2,5.4,.2]}}},
   {t:2.35,ease:'out',base:{move:[0,-.2,.1]},chest:[0,-.2,0],head:[0,.2,0],hand:{L:{at:[5.2,5.8,1.6]},R:{at:[-3.6,5.6,1.6]}}},
   {t:2.9}
 ],marks:[[.1,'knee'],[2.3,'guard']]})
 // Behind the shield for the last shot, the pike over its rim.
-const brace=clip({keys:[{t:0},
+export const brace=clip({keys:[{t:0},
   {t:.45,ease:'soft',base:{move:[0,-1.5,.2],turn:[.1,.35,0]},chest:[.06,.1,0],foot:{L:{at:[2.1,.79,2.6]},R:{at:[-2.4,.79,-2.2],turn:[0,-.4,0]}},hand:{L:{at:[2.6,5,4.4]}}},
   {t:6,ease:'hold',base:{move:[0,-1.55,.2],turn:[.1,.35,0]},chest:[.06,.1,0],foot:{L:{at:[2.1,.79,2.6]},R:{at:[-2.4,.79,-2.2],turn:[0,-.4,0]}},hand:{L:{at:[2.6,5,4.4]}}},
   {t:6.8}
 ]})
-const proud=clip({keys:[{t:0},
+export const proud=clip({keys:[{t:0},
   {t:1.2,ease:'soft',base:{turn:[-.03,.12,0]},chest:[-.05,.1,0],head:[-.06,-.2,0],hand:{R:{at:[-4.4,7.4,2],elbow:[-1,-.2,-.6]},L:{at:[4.2,5.2,1.6]}}},
   {t:60,ease:'hold',base:{turn:[-.03,.12,0]},chest:[-.05,.1,0],head:[-.06,-.2,0],hand:{R:{at:[-4.4,7.4,2],elbow:[-1,-.2,-.6]},L:{at:[4.2,5.2,1.6]}}}
 ]})
@@ -33,7 +33,7 @@ export const kestrel={
     const {home}=me,floor=()=>({at:me.at.clone().setY(0),yaw:home.yaw,size:me.size})
     const high=short?46:118,body=(up=0)=>()=>me.heart().setY(me.heart().y+up)
     me.place({...home,altitude:high})
-    me.play(falling)
+    me.play(falling,{loop:true,fade:0})
     if(!short){
       // From the floor, straight up: a spark in the sky that grows legs.
       s.cut({of:floor,from:[4.6,1.1,15],look:body(),fov:[17,15],time:1.5,ease:'line',lag:.05,hand:.35,sees:[]})

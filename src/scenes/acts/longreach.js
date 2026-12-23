@@ -1,24 +1,24 @@
 // Longreach has been waiting for you all along: on one knee, under its cloak, in the steam.
-import {clip} from '../clip.js'
+import {clip} from '../../mech/clip.js'
 import {TIMESTEP} from '../../mech/drive.js'
 
 const KNEEL={base:{move:[0,-3.5,-.1],turn:[.2,.1,0]},foot:{L:{at:[1.7,.86,2.3]},R:{at:[-1.6,1.3,-2.6],turn:[1.05,-.1,0]}}}
 const waiting={...KNEEL,chest:[.26,.1,0],head:[.5,0,0],hand:{L:{at:[2.6,4.6,3.6]},R:{at:[-2.6,3.6,2.6]}}}
-const kneeling=clip({loop:3,keys:[{t:0,...waiting},{t:1.5,...waiting,base:{move:[0,-3.56,-.1],turn:[.215,.1,0]}},{t:3,...waiting}]})
-const rising=clip({keys:[{t:0,...waiting},
+export const kneeling=clip({keys:[{t:0,...waiting},{t:1.5,...waiting,base:{move:[0,-3.56,-.1],turn:[.215,.1,0]}},{t:3,...waiting}]})
+export const rising=clip({keys:[{t:0,...waiting},
   {t:.55,ease:'out',...KNEEL,chest:[.12,.06,0],head:[-.15,0,0],hand:{L:{at:[2.6,4.6,3.6]},R:{at:[-2.6,3.6,2.6]}}},
   {t:.9,ease:'hold',...KNEEL,chest:[.12,.06,0],head:[-.18,.05,0],hand:{L:{at:[2.6,4.6,3.6]},R:{at:[-2.6,3.6,2.6]}}},
   {t:2.2,ease:'soft',base:{move:[0,-.2,0]},chest:[-.04,-.1,0],head:[-.06,.08,0],foot:{L:{at:[1.7,.86,1.4]},R:{at:[-1.7,.86,-1.2],turn:[0,-.3,0]}},hand:{L:{at:[2.9,6,2.4]},R:{at:[-3.4,5.4,1.6]}}},
   {t:3}
 ]})
 // The stance of the last shot: down on the right knee, the left foot far ahead.
-const shoot=clip({keys:[{t:0},
+export const shoot=clip({keys:[{t:0},
   {t:.5,ease:'soft',...KNEEL,chest:[.04,0,0],head:[.02,0,0]},
   {t:.56,ease:'hit',...KNEEL,base:{move:[0,-3.7,-.1],turn:[.16,.1,0]},chest:[.05,0,0],head:[.04,0,0]},
   {t:8,ease:'hold',...KNEEL,base:{move:[0,-3.6,-.1],turn:[.14,.1,0]},chest:[.04,0,0],head:[.02,0,0]},
   {t:9.2}
 ],marks:[[.56,'knee']]})
-const proud=clip({keys:[{t:0},
+export const proud=clip({keys:[{t:0},
   {t:1.6,ease:'soft',base:{turn:[-.02,-.15,0]},chest:[-.05,-.12,0],head:[.06,.3,0],hand:{R:{at:[-4.2,7.4,1.4]}}},
   {t:60,ease:'hold',base:{turn:[-.02,-.15,0]},chest:[-.05,-.12,0],head:[.06,.3,0],hand:{R:{at:[-4.2,7.4,1.4]}}}
 ]})
@@ -32,7 +32,7 @@ const steam=(me,count,size)=>{
 export const longreach={
   *entrance(s,me,{short}){
     const {home}=me,floor=me.ground(home.yaw)
-    me.place(home);me.play(kneeling)
+    me.place(home);me.play(kneeling,{loop:true,fade:0})
     steam(me,16,1.6);s.send('arrive')
     if(!short){
       // The eye opens in the dark.
