@@ -153,10 +153,14 @@ const tests={
     assert.ok(Math.abs(lower.time-siren.time-RACK.called)<.05);assert.ok(Math.abs(down.time-lower.time-RACK.falling)<.05)
     assert.equal(battle.solids.length,1);assert.ok(f.drive.pos.length()>4)
   },
-  'the cutting beam bites deeper the longer it stays on one arm'(){
-    const cutter=kestrel.refit([],{instead:crane.cutter}),still=b=>({primary:true,aim:b.fighters[1].drive.locate('elbow.R',thunderhead.joints['elbow.R'].at).toArray()})
-    const {of}=fight(cutter,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9}),heat=of('beam').map(e=>e.heat)
-    assert.ok(heat.at(-1)>.9,'heat '+heat);assert.ok(of('hit').at(-1).damage>3*of('hit')[0].damage)
+  'the laser bites deeper the longer it stays on one arm, once the plate is gone'(){
+    const laser=kestrel.refit([],{instead:crane.cutter}),burn=bare=>{
+      const still=(b,i)=>{const [,e]=b.fighters;if(bare&&!i)Object.assign(e.zones.armR.plate,{front:0,side:0});return {primary:true,aim:e.drive.locate('elbow.R',thunderhead.joints['elbow.R'].at).toArray()}}
+      const {of}=fight(laser,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9});return {heat:of('beam').map(e=>e.heat),hits:of('hit').map(e=>e.damage),gone:of('breach').length}
+    }
+    const bare=burn(true),plated=burn(false)
+    assert.ok(bare.heat.at(-1)>.9,'heat '+bare.heat);assert.ok(bare.hits.at(-1)>3*bare.hits[0])
+    assert.ok(!plated.gone&&plated.heat.every(h=>h===0),'plated '+plated.heat)
   },
   'the siege tube burns who stands right behind it, and nobody beside it'(){
     for(const m of all)for(const [far,x] of [[8,0],[18,0],[4,14]]){

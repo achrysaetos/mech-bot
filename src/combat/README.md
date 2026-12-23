@@ -68,7 +68,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
 | `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
-| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
+| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder, once the plate on that side is gone. Not a vital part |
 | `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
