@@ -1,0 +1,115 @@
+// Three rounds, the breaks between them and the prize, without a browser.
+import assert from 'node:assert/strict'
+import {Match, RULES} from '../src/arena/match.js'
+import {BREAK} from '../src/arena/crew.js'
+import {grounds} from '../src/arena/grounds.js'
+import {loadMech} from './mechs.mjs'
+
+const [kestrel,thunderhead]=await Promise.all(['kestrel','thunderhead'].map(loadMech))
+const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
+// Both mechs are flown by hand on bare ground, so nothing happens but what the test does.
+const hands=()=>new Match({entries:[{mech:kestrel,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}})
+const until=(match,phase,each=()=>{})=>{for(let i=0;i<300*120&&match.phase!==phase;i++)each(match.step(),match);assert.equal(match.phase,phase);return match}
+const hurt=(match,who,zone,amount)=>match.battle.damage(match.battle.fighters[1-who],match.battle.fighters[who],zone,amount,'pike',match.battle.fighters[who].centre,match.battle.fighters[1-who].centre.sub(match.battle.fighters[who].centre).normalize())
+const crewOf=(match,who)=>match.crew.corners[who]
+{
+  const phases=[],m=hands()
+  run(m,420,events=>events.forEach(e=>e.type==='phase'&&phases.push([e.phase,e.round])))
+  assert.deepEqual(phases,[['fight',1],['bell',1],['break',2],['fight',2],['bell',2],['break',3],['fight',3],['overtime',3],['over',3]])
+  assert.ok(m.fought<60+60+RULES.patience+RULES.warning+RULES.closing+1,'the third round ends even if nobody fights')
+  assert.equal(new Match({entries:[0,1,2].map(()=>({mech:kestrel}))}).rounds,1,'a brawl has one round')
+}
+{
+  // Damage stays, and one job each: the healthier mech chooses first.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters
+  hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',200)
+  assert.ok(a.weapons.pike.disabled&&a.wounds.speed<1&&!a.wounds.jump)
+  a.drive.pos.set(10,0,0)
+  const core=a.zones.core.hp
+  until(m,'break')
+  assert.ok(Math.hypot(a.drive.pos.x-m.corners[0].at[0],a.drive.pos.z-m.corners[0].at[1])<.1,'it stands in its corner')
+  const patches=who=>crewOf(m,who).jobs.filter(j=>j.kind==='patch').map(j=>j.id)
+  assert.deepEqual(patches(0),['patch:armR','patch:legL']);assert.deepEqual(patches(1),[])
+  assert.ok(crewOf(m,0).turn===1&&crewOf(m,1).turn===0)
+  assert.equal(m.choose(0,'patch:armR'),false,'it has to wait for the healthier side')
+  m.step();m.crew.hurry(1)
+  assert.equal(crewOf(m,1).phase,'done','a mech without a scratch needs nothing');m.step()
+  assert.equal(m.choose(0,'patch:core'),false)
+  assert.ok(m.choose(0,'patch:legL'));assert.equal(m.choose(0,'patch:armR'),false,'one job only')
+  assert.equal(a.zones.legL.lost,true,'the work takes its time')
+  until(m,'fight')
+  assert.equal(a.zones.core.hp,core,'the core stays as it was')
+  assert.equal(a.zones.legL.hp,a.zones.legL.max*BREAK.share)
+  assert.ok(!a.zones.legL.lost&&a.wounds.speed===1&&a.wounds.jump,'it walks and jumps again')
+  assert.ok(a.zones.armR.lost&&a.weapons.pike.disabled,'the other part is still gone')
+  assert.equal(b.health,1)
+  // A pilot who says nothing gets the job that the chief would take.
+  until(m,'break');until(m,'fight')
+  assert.ok(!a.zones.armR.lost&&!a.weapons.pike.disabled)
+  m.step({primary:true});m.step({primary:true})
+  assert.equal(a.weapons.pike.phase==='ready'&&!a.weapons.pike.clock,false,'the patched arm shoots')
+}
+{
+  // The healthier side is hurt too: the other one has to wait for its choice, and sees it.
+  const m=until(hands(),'fight')
+  hurt(m,0,'armL',1e4);hurt(m,1,'armR',1e4);hurt(m,1,'core',300)
+  until(m,'break');m.step()
+  assert.equal(crewOf(m,1).phase,'waits');assert.equal(m.choose(1,'patch:armR'),false)
+  assert.ok(m.choose(0,'patch:armL'));m.step()
+  assert.equal(crewOf(m,1).phase,'picks');assert.ok(m.choose(1,'patch:armR'))
+  // Nobody has to wait for the bell when the work is done.
+  m.crew.hurry(0);m.crew.hurry(1)
+  const from=m.battle.time
+  until(m,'fight')
+  assert.ok(m.battle.time-from<BREAK.work+BREAK.last+.1)
+  // The last possible choice is still ready in time.
+  assert.ok(BREAK.second+BREAK.work<BREAK.length&&BREAK.first<BREAK.second)
+}
+{
+  // The horn: triggers are dead, but a shot in the air still counts.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,pull=(primary=true)=>m.step({primary,aim:b.centre.toArray()})
+  a.drive.pos.set(0,0,-30);b.drive.pos.set(0,0,30);a.drive.yaw=0
+  while(m.phase==='fight')pull(m.clock<.1)
+  assert.ok(m.battle.shots.length,'a shot is on its way')
+  const late=[]
+  while(m.phase==='bell')late.push(...pull())
+  assert.ok(late.some(e=>e.type==='hit'&&e.who===1),'and it lands after the horn')
+  assert.ok(!late.some(e=>e.type==='fire'))
+  assert.equal(m.battle.shots.length,0,'nothing flies through the break')
+  until(m,'fight');hurt(m,1,'core',1e5);m.step()
+  assert.equal(m.phase,'over');assert.equal(m.round,2);assert.equal(m.winner,a.team)
+  assert.deepEqual(m.prize,{mech:'kestrel',weapon:'pike',name:kestrel.weapons.pike.name})
+}
+{
+  // The break saves a mech that was being counted out. A destroyed gun is no prize.
+  const m=until(hands(),'fight'),[,b]=m.battle.fighters
+  while(m.clock>5)m.step()
+  for(const zone of ['armR','guns','rack'])hurt(m,1,zone,1e4)
+  while(m.phase==='fight')m.step()
+  assert.ok(m.tally[1].unarmed>4)
+  until(m,'fight')
+  assert.equal(m.tally[1].unarmed,0);assert.ok(!b.weapons.pike.disabled,'an empty mech gets a gun back first')
+  hurt(m,1,'armR',1e4);hurt(m,1,'core',1e5)
+  until(m,'over');assert.equal(m.prize,null)
+}
+{
+  // Support systems keep what they had left. Full ones need no crew, and the one left behind can be fitted.
+  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,left=f=>Object.fromEntries(f.support.map(s=>[s.id,s.left]))
+  const {spare}=a,[one,two]=a.support.map(s=>s.id)
+  hurt(m,0,'core',50);hurt(m,1,'core',90)
+  until(m,'break');m.step()
+  assert.deepEqual(crewOf(m,0).jobs.map(j=>j.id),['refit:'+one,'refit:'+two],'full systems need no re-arming')
+  assert.ok(m.choose(0,'refit:'+two));until(m,'fight')
+  assert.deepEqual([a.support.map(s=>s.id),a.spare],[[one,spare],two])
+  a.support[0].rounds=1;const rest=left(a)
+  until(m,'break');assert.deepEqual(left(a),rest);m.step()
+  assert.ok(m.choose(0,'rearm'));until(m,'fight')
+  assert.ok(a.support.every(s=>s.left===s.full))
+  assert.equal(b.support.length,2)
+}
+{
+  const trail=m=>JSON.stringify([m.battle.snapshot(),m.tally,m.standings])
+  const both=[0,1].map(()=>run(new Match({entries:[{mech:thunderhead},{mech:kestrel}],seed:6})))
+  assert.equal(trail(both[0]),trail(both[1]),'the same seed gives the same breaks');assert.ok(both[0].round>1)
+}
+console.log('Three rounds carry their damage, and each crew does one job in a break')
