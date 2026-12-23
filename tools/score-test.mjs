@@ -108,6 +108,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
   // A plate lands after it has torn off, and later from higher up.
   const lands=y=>{const l=hear([{type:'breach',who:1,by:0,zone,side:'front',dir:[0,0,-1],at:[0,y,0]}]);return one(l,'hurt.plate').at-one(l,'hurt.breach').at}
   assert.ok(lands(4)>.4&&lands(12)>lands(4)+.3,'plates hang in the air or fall like stones')
+  assert.ok(!names([{type:'breach',who:1,by:0,zone:'head',side:'front',at:[0,9,0],fell:0}],2).includes('hurt.plate'),'a plate lands that never fell')
 
   // Wear alone makes no sound, whatever fails does.
   for(const f of [me,foe])for(const w of Object.values(f.works))for(const stage of [1,2,3]){

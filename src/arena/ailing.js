@@ -8,6 +8,7 @@
 import {Vector3, Quaternion, Color, MathUtils} from 'three'
 import {OIL, COOLANT, STEEL} from './effects.js'
 import {OPEN, TEAR} from '../damage/scars.js'
+import {DEEP} from '../combat/wear.js'
 
 const {random,min,max,exp,sin,cos,hypot}=Math,{clamp,smoothstep}=MathUtils
 const V=()=>new Vector3(),between=(a,b)=>a+random()*(b-a)
@@ -33,12 +34,14 @@ export class Ailing{
     this.depth={}
   }
   // ---- Where ----
-  // The nearest way out for what is wrong in there: a short one, and one without armour in front of it.
+  // The nearest way out for what is wrong in there. A side without armour comes first, as long as a shot gets that deep.
   side(w){
-    const {hull,fighter}=this.body,{plate,whole}=fighter.zones[w.zone],{spec}=w
+    const {hull,fighter}=this.body,{plate,whole}=fighter.zones[w.zone],{spec}=w,was=this.sores.get(w.id),through=DEEP*fighter.mech.height/13.5
+    // A hole stays where it is while its side is open.
+    if(was?.open&&plate?.[was.side]<=0)return was.side
     const deep=this.depth[w.id]??=SIDES.map(s=>{const m=hull.mouth(spec,s);return m?m.at.distanceTo(at.fromArray(spec.at)):9})
     let best=0,least=Infinity
-    SIDES.forEach((s,i)=>{const far=deep[i]+HIDDEN*(whole?.[s]?plate[s]/whole[s]:0);if(far<least){least=far;best=i}})
+    SIDES.forEach((s,i)=>{const far=deep[i]+(whole?.[s]?HIDDEN*plate[s]/whole[s]:0)-(plate?.[s]<=0&&deep[i]<=through?9:0);if(far<least){least=far;best=i}})
     return SIDES[best]
   }
   // Bring the sores in step with the rules. The hull has to be done with its cutting, or they would sit on a plate that is

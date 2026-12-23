@@ -132,9 +132,10 @@ export function effects({software,pipeline,weather}){
       d[row+11]=0;d[row+12]=life*between(.7,1.4);d[row+13]=scale*(.3+1.1*big);d[row+14]=big>.5?smoking*big*between(.6,1.2):0;d[row+15]=kind;d[row+16]=0
     }
   }
-  // Fluid that leaves a machine under pressure, and falls in drops. The floor below gets wet.
+  // Fluid that leaves a machine under pressure, and falls in drops. The floor below gets wet. It leaves room for the
+  // sparks, which are in the same pool.
   function fluid({drop,mist},{x,y,z},v,count,speed,{wide=.2,width=.05,fog=0}={}){
-    for(let i=some(count*full);i>0;i--){
+    for(let i=some(count*full*(1-streaks.rows.count/streaks.rows.most));i>0;i--){
       n.randomDirection();const s=speed*between(.55,1.1)
       streaks.drop(x,y,z,(v.x+n.x*wide)*s,(v.y+n.y*wide)*s,(v.z+n.z*wide)*s,3,width*between(.6,1.4),drop)
     }

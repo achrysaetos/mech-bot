@@ -102,11 +102,12 @@ export const MOMENTS={
     if(this.own(who))this.warn('lost',when+.25)
   },
   // ---- Armour and machinery, see src/combat/wear.js ----
-  // A plate tears off. It falls as long as it has to, and lands on the side that the shot came from.
-  breach({who,by,zone,side,at,dir=[0,0,0]},{when}){
+  // A plate tears off. It falls as long as it has to, and lands on the side that the shot came from. A head has none that
+  // could fall: `fell` is what the picture shows.
+  breach({who,by,zone,side,at,dir=[0,0,0],fell=1},{when}){
     const {f}=this.actors[who],own=this.own(who),size=dealt(this,by,who,60)+clamp(3*log2((f.zones[zone].whole?.[side]??60)/60),-5,3),fall=Math.sqrt(max(0,at[1]-.5)/DROP)
     this.say('hurt.breach',at,{when,gain:size+(own?2:0),near:own})
-    this.say('hurt.plate',[at[0]-4*dir[0],.3,at[2]-4*dir[2]],{when:when+fall,gain:size})
+    if(fell)this.say('hurt.plate',[at[0]-4*dir[0],.3,at[2]-4*dir[2]],{when:when+fall,gain:size})
     this.excite(.2)
     if(own)this.tell('pit.jolt',{when,gain:-5})
   },
