@@ -136,7 +136,7 @@ export const hands=battle=>{
     s.left=Math.max(0,s.left-dt)
     if(s.left>1e-6)return
     // The body has to face the right way before the claws can close.
-    if(s.phase==='reach'&&Math.abs(wrap(s.yaw-yaw))>.12&&s.late<2){s.late+=dt;return}
+    if(s.phase==='reach'&&Math.abs(wrap(s.yaw-yaw))>.12&&s.late<4){s.late+=dt;return}
     if(s.phase==='drop'){const old=release(f);if(old)rack.spare=old}
     if(s.phase==='lock'){hold(f,rack.gun);rack.gun=null;rack.taker=null;delete f.drive.point[f.mech.hand.mounts[f.mech.hand.home]]}
     if(s.phase==='wake'){s.left=0;say(f,'ready');f.swap=null;return}
@@ -175,7 +175,9 @@ export const hands=battle=>{
       const s=f.swap
       if(!s)return input
       const planted=s.phase==='reach'||s.phase==='lock'
-      return {...input,boost:false,jump:false,...s.phase!=='wake'&&{steer:clamp(wrap(s.yaw-f.drive.yaw)*5,-1,1)},...planted&&{forward:0,side:0}}
+      // Spades in the floor would hold it. It lets go, turns and digs in again.
+      const turning=(s.phase==='drop'||s.phase==='reach')&&Math.abs(wrap(s.yaw-f.drive.yaw))>=.12
+      return {...input,boost:false,jump:false,...turning&&{brace:false},...s.phase!=='wake'&&{steer:clamp(wrap(s.yaw-f.drive.yaw)*5,-1,1)},...planted&&{forward:0,side:0}}
     },
     before(dt){
       for(const f of armed)if(f.swap)f.alive?advance(f,dt):end(f)
