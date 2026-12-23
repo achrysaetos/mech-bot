@@ -247,8 +247,9 @@ export function hud({mechs,stills,actions}){
     if(phase!=='over')return
     ended||=now
     flag(root,'over',filed&&!record.node.open)
-    // Slow motion stretches the fight clock, so the wall clock sets the latest moment.
-    if(!filed&&(match.clock>=2.5||now-ended>4000))file()
+    // The camera shows the last explosion and then the winner first. Slow motion stretches the fight
+    // clock, so the wall clock sets the latest moment.
+    if(!filed&&(match.clock>=4.5||now-ended>7500))file()
   }
 
   function standings(now){

@@ -13,7 +13,7 @@ try{
   // The fight stands still and moves on only by run(), so that a slow machine sees the same one.
   const hold=()=>page.evaluate(()=>arena.suspend(true))
   const run=seconds=>page.evaluate(s=>{for(let i=0;i<s*60;i++)arena.advance(1/60);arena.paint()},seconds)
-  const finish=()=>page.evaluate(()=>{const {match}=arena;while(match.phase!=='over'||match.clock<3)arena.advance(1/30);arena.paint()})
+  const finish=()=>page.evaluate(()=>{const {match}=arena;while(match.phase!=='over'||match.clock<5)arena.advance(1/30);arena.paint()})
   const snap=async name=>{await page.screenshot({path:'checks/arena-'+name+'.png',timeout:90000});console.log(name,'OK')}
   const begin=async()=>{await page.click('.ar-setup .ar-foot .ar-go');await page.waitForFunction(()=>!arena.paused&&arena.match.battle.tick<400,null,{timeout:120000});await ready();await hold()}
 

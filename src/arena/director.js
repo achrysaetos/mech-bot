@@ -249,7 +249,7 @@ export function director({canvas}){
     }
     // Two pictures of the same mech from nearly the same place look like a mistake.
     if(shot&&shot!==s&&s.main&&s.main===shot.main&&abs(wrap(view.yaw-yaw.x))<.5)cost+=.7
-    if(cost<most)cost+=4*clutter(p,lens,min(...s.cast.map(c=>p.distanceTo(c.t.at))))
+    if(cost<most)cost+=7*clutter(p,lens,min(...s.cast.map(c=>p.distanceTo(c.t.at))))
     if(cost>=most)return cost
     later.copy(p).addScaledVector(way,SOON.ahead)
     s.cast.forEach(({t},i)=>cost+=wide?3/n*(1-seen(p,t,FAR)):(i?1.6:2.4)*(1-(seen(p,t,FRESH)+seen(later,t,SOON))/2))
@@ -277,13 +277,14 @@ export function director({canvas}){
   }
   const lift=s=>(9+9*exp(-max(0,apart(s.main,s.other))/14))*deg
   const FIND={
-    // Low past one mech of the line-up, with its neighbour beyond, and nothing in the way.
+    // Low past one mech of the line-up, with its neighbour beyond, and nothing in the way. The near one
+    // is better on the right, because the names lie on the left.
     sweep(s){
       const row=living().sort((p,q)=>atan2(p.at.x,p.at.z)-atan2(q.at.x,q.at.z)),n=row.length
       row.forEach((main,i)=>{
         for(const way of [1,-1])for(const out of [.75,1]){
           const other=row[(i+way+n)%n],trip={main,other,way,out}
-          let cost=(1-out)*.5+.2*random()
+          let cost=(1-out)*.5+(way<0?.15:0)+.4*random()
           for(const k of [0,.5,1]){
             along(trip,k,trial)
             const near=min(...match.battle.solids.map(o=>clearance(o,trial.x,trial.z)))
@@ -519,11 +520,12 @@ export function director({canvas}){
     let el=clamp(((tall?25:17)+9*near)*deg+look.el-intro*.16,-.02,1.25)
     s.reach=max(main.h*1.75+main.w*1.3,main.w/half(s.fov)/aspect/.58)
     s.zoom=look.zoom*mix(1,.82,intro);s.loose=max(intro,min(1,hypot(look.turn,look.el)/.5))
-    // Over the other shoulder when cover hides the target from this one.
+    // Over the other shoulder when cover hides the target from this one. On a tall screen the names
+    // on the left would cover a target on that side, so come back from there as soon as possible.
     if(s.other&&!s.loose&&(s.wait-=dt)<=0){
       const clear=side=>seen(place(s,s.line+side*step,el,trial),s.other,FRESH)>.5
       s.wait=.25
-      if(!clear(s.side)&&clear(-s.side)){s.side=-s.side;s.wait=2.5}
+      if((tall&&s.side<0||!clear(s.side))&&clear(-s.side)){s.side=-s.side;s.wait=2.5}
     }
     const turn=s.line+s.side*step+look.turn+intro*2.3
     // Come in front of whatever stands between the camera and the mech, or over it when it is too near.
@@ -553,7 +555,7 @@ export function director({canvas}){
     const top=atan2(other.at.y+other.top-from.y,e)
     // The buttons of a phone cover the lowest part of a tall screen, and it has no width to spare.
     // With the wall behind it the camera comes close, and the mech sinks to the foot of the picture.
-    const [side,high,deep]=aspect<1?[.75,.86,mix(1.2,.58,back)]:[.55,.72,mix(1.6,.72,back)],most=atan(tv*aspect*side)
+    const [side,high,deep]=aspect<1?[.75,.86,mix(.85,.58,back)]:[.55,.72,mix(1.2,.72,back)],most=atan(tv*aspect*side)
     view.yaw+=clamp(wrap(atan2(ex,ez)-view.yaw)*.58,-most,most)*free
     view.pitch=max(view.pitch,min(top-atan(tv*high),own+atan(tv*deep))*free+view.pitch*(1-free))
     view.need=tan((top-own)/2)/.72*free
@@ -668,7 +670,7 @@ export function director({canvas}){
     })?1:0,hidden=0
     if(s.main){
       const pair=s.kind==='duel'||s.kind==='follow',mine=1-seen(p,s.main),theirs=pair?1-seen(p,s.other):mine
-      hidden=max(mine,.8*theirs,2*clutter(p,lens.x,p.distanceTo(s.main.at)));soon=max(soon,1-seen(trial,s.main,SOON),pair?1-seen(trial,s.other,SOON):0)
+      hidden=max(mine,.8*theirs,3*clutter(p,lens.x,p.distanceTo(s.main.at)));soon=max(soon,1-seen(trial,s.main,SOON),pair?1-seen(trial,s.other,SOON):0)
       // Nothing left to look at: no time for a move.
       if(mine===1&&theirs===1)hidden=4
       if(s.kind==='low'){
@@ -692,11 +694,11 @@ export function director({canvas}){
     if(!calm.matches&&(last||e.who===match.player||(playing?mine:ours)&&knock.age>REST))knock={age:0,hold:last?3:mine?.5:1.4}
     if(playing||!ours||shot?.kind==='free'&&idle<IDLE)return
     if(shot?.age<(shot.kind==='down'?2:1.2)&&!last)return
-    // A victim that is already well in the picture gets a swing, everybody else a cut.
+    // A victim that is already well in the picture and seen from low down gets a swing, everybody else a cut.
     const s=make('down',victim,by),near=camera.position.distanceTo(victim.at)
     ray.copy(victim.at).setY(victim.at.y+victim.top*.5).sub(camera.position)
-    const turn=atan2(ray.x,ray.z),el=clamp(-atan2(ray.y,hypot(ray.x,ray.z)),6*deg,.7),big=victim.h/near/2/lens.x
-    if(shot&&abs(wrap(turn-yaw.x))<.35&&big>.2&&near<s.reach*1.7&&seen(camera.position,victim)>.6){
+    const turn=atan2(ray.x,ray.z),el=max(6*deg,-atan2(ray.y,hypot(ray.x,ray.z))),big=victim.h/near/2/lens.x
+    if(shot&&el<.3&&abs(wrap(turn-yaw.x))<.35&&big>.2&&near<s.reach*1.7&&seen(camera.position,victim)>.6){
       Object.assign(s,{turn,el})
       if(seen(place(s,turn+s.drift*3,el,trial),victim,FRESH)>.6&&trial.distanceTo(camera.position)<18){round_.set(turn);rise.set(el);air(s,true);return}
     }
