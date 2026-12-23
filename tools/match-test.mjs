@@ -123,6 +123,12 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.equal(m.prize?.weapon,'pike')
 }
 {
+  // No crew can refill a box that was shot off, so its chief hangs up another system.
+  const m=until(hands(),'fight'),{support}=m.battle.fighters[0]
+  hurt(m,0,support[1].id,1e4);support[0].rounds--
+  until(m,'break');assert.equal(crewOf(m,0).chief.id,'refit:'+support[1].id)
+}
+{
   // Support systems keep what they had left. Full ones need no crew, and the one left behind can be fitted.
   const m=until(hands(),'fight'),[a,b]=m.battle.fighters,left=f=>Object.fromEntries(f.support.map(s=>[s.id,s.left]))
   const {spare}=a,[one,two]=a.support.map(s=>s.id)
