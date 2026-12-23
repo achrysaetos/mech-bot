@@ -23,7 +23,7 @@ export const clear=drive=>{
   const brim=a=>BRIM[0]+(BRIM[1]-BRIM[0])*(drive.strain.k[a.shoulder]??0)
   const reset=()=>{for(const a of arms)a.by=0}
   return {
-    reset,arms,
+    reset,
     step(dt){
       const down=drive.limp.fallen||drive.fallen,low=a=>brim(a)-min(...rig.steel.filter(o=>a.on(o.part)).map(o=>rig.lowest(o.part)))
       for(const a of arms){
