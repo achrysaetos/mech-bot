@@ -1,62 +1,55 @@
-// Times what the graphics card does for each step of a picture. It wraps the two calls of the
-// renderer through which every step goes, so a new step is measured without code here. A step is
-// called after its override material, its scene or its full-screen mesh. Browsers without
-// timer queries, such as Safari, still get draw calls and triangles.
-const nameOf=(scene,k)=>scene.overrideMaterial?.name||scene.overrideMaterial?.type||scene.name||(scene.isMesh&&(scene.material.name||'step '+k))||'solids'
+// Times each step of a picture. It wraps the two calls of the renderer that every step goes
+// through, so a new step is measured without code here. A step is called after its override
+// material, its scene or its full-screen mesh.
+//
+// The card is made to finish after each step. Timer queries would not do: Chrome on a Mac hands
+// the card several steps in one packet and gives each of them the time of the whole packet.
+const nameOf=(scene,k)=>scene.overrideMaterial?.name||scene.overrideMaterial?.type||scene.name||(scene.isMesh&&(scene.material.name||'full screen '+k))||'solids'
 
 export function meter(r){
-  const gl=r.getContext(),timer=gl.getExtension('EXT_disjoint_timer_query_webgl2')
-  const {render}=r,{render:shade}=r.shadowMap,spare=[],waiting=[],steps=new Map(),open=[]
-  let live=false,running=null,k=0
-  const entry=name=>{
-    if(!steps.has(name))steps.set(name,{name,ms:0,calls:0,triangles:0,times:0})
-    return steps.get(name)
+  const gl=r.getContext(),{render}=r,{render:shade}=r.shadowMap,pixel=new Uint8Array(4),steps=new Map()
+  let live=false,k=0,since=0,shadow=null
+  // Reading a pixel back is the one call that waits for the card in every browser.
+  function finish(){
+    const bound=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,bound)
   }
-  // One query at a time is allowed, so a step inside another one interrupts it.
-  function pause(){
-    if(!running)return
-    gl.endQuery(timer.TIME_ELAPSED_EXT);waiting.push(running);running=null
-  }
-  function resume(name){
-    if(!timer)return
-    running={name,query:spare.pop()??gl.createQuery()}
-    gl.beginQuery(timer.TIME_ELAPSED_EXT,running.query)
-  }
-  function step(name,draw){
-    pause();open.push(name);resume(name)
-    // The shadow map draws inside a picture, which counts its triangles too.
-    const {render:info}=r.info,inside=name==='shadow map',calls=info.calls,triangles=info.triangles,it=entry(name)
-    draw()
-    it.times++
-    it.calls+=info.calls-(inside?calls:0);it.triangles+=info.triangles-(inside?triangles:0)
-    if(inside){const outer=entry(open.at(-2));outer.calls-=info.calls-calls;outer.triangles-=info.triangles-triangles}
-    pause();open.pop()
-    if(open.length)resume(open.at(-1))
+  // Give the time since the last call to `name`.
+  function charge(name,calls=0,triangles=0){
+    finish()
+    const now=performance.now()
+    if(!steps.has(name))steps.set(name,{name,ms:0,calls:0,triangles:0})
+    const it=steps.get(name)
+    it.ms+=now-since;it.calls+=calls;it.triangles+=triangles;since=now
   }
   r.render=function(scene,camera){
     if(!live)return render.call(r,scene,camera)
-    step(nameOf(scene,k++),()=>render.call(r,scene,camera))
+    charge('between');shadow={calls:0,triangles:0}
+    render.call(r,scene,camera)
+    const {calls,triangles}=r.info.render
+    charge(nameOf(scene,++k),calls-shadow.calls,triangles-shadow.triangles)
   }
+  // The shadow map is drawn inside a picture. three.js counts both together.
   r.shadowMap.render=function(...args){
     if(!live||!args[0].length||!r.shadowMap.enabled||!r.shadowMap.autoUpdate&&!r.shadowMap.needsUpdate)return shade.apply(r.shadowMap,args)
-    step('shadow map',()=>shade.apply(r.shadowMap,args))
+    const {calls,triangles}=r.info.render
+    charge('between')
+    shade.apply(r.shadowMap,args)
+    shadow={calls:r.info.render.calls-calls,triangles:r.info.render.triangles-triangles}
+    charge('shadow map',shadow.calls,shadow.triangles)
   }
-  // Answers come a few pictures later. `lost` tells that the card was busy with something else.
-  function collect(){
-    const lost=timer&&gl.getParameter(timer.GPU_DISJOINT_EXT)
-    while(waiting.length&&(lost||gl.getQueryParameter(waiting[0].query,gl.QUERY_RESULT_AVAILABLE))){
-      const {name,query}=waiting.shift()
-      if(!lost)entry(name).ms+=gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6
-      spare.push(query)
+  return {finish,
+    // Averages over `times` pictures, and what the waiting itself costs per step.
+    run(times,picture){
+      finish()
+      const t=performance.now()
+      for(let i=0;i<20;i++)finish()
+      const wait=(performance.now()-t)/20
+      steps.clear();live=true;since=performance.now()
+      for(let i=0;i<times;i++){k=0;picture();charge('between')}
+      live=false
+      return {wait:+wait.toFixed(2),steps:[...steps.values()].map(s=>({name:s.name,ms:+(s.ms/times).toFixed(2),calls:Math.round(s.calls/times),triangles:Math.round(s.triangles/times)}))}
     }
-    return waiting.length
-  }
-  return {
-    timed:!!timer,collect,
-    picture(){k=0},
-    start(){steps.clear();live=true},
-    stop(){live=false},
-    // Averages over the pictures drawn since start().
-    read:pictures=>[...steps.values()].map(s=>({name:s.name,ms:timer?+(s.ms/pictures).toFixed(3):null,calls:Math.round(s.calls/pictures),triangles:Math.round(s.triangles/pictures)}))
   }
 }

@@ -9,8 +9,7 @@ const round=(n,d=2)=>+n.toFixed(d)
 const TICK=1/60
 
 export function bench({mode,r,pipeline,canvas}){
-  const gl=r.getContext(),pixel=new Uint8Array(4),clock=meter(r)
-  const finish=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+  const gl=r.getContext(),clock=meter(r),{finish}=clock
   function card(){
     const info=gl.getExtension('WEBGL_debug_renderer_info')
     return info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
@@ -29,15 +28,7 @@ export function bench({mode,r,pipeline,canvas}){
     finish()
     return (performance.now()-t)/times
   }
-  // Milliseconds per step. The card has to be idle before each picture, or a step is also charged
-  // for the pictures that wait in front of it.
-  async function steps(times=12){
-    clock.start()
-    for(let i=0;i<times;i++){clock.picture();mode.paint();finish()}
-    clock.stop()
-    for(let i=0;i<60&&clock.collect();i++)await sleep(16)
-    return clock.read(times)
-  }
+  const steps=(times=12)=>clock.run(times,()=>mode.paint())
   // Move the fight on without drawing it.
   function skip(seconds){
     const t=performance.now(),n=Math.round(seconds/TICK)
