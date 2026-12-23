@@ -72,7 +72,7 @@ export function scenery(ground,{software=false}={}){
 
   // ---- what lives ----
   const put=mesh=>{root.add(mesh);return mesh},air=(mesh,order)=>{mesh.renderOrder=order;return mesh}
-  const people=crowd({bays:BAYS,put,air}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put}),cars=fleet({steel,root}),above=sky({root,far,software})
+  const people=crowd({bays:BAYS,put}),words=signs({bays:BAYS,put}),cloth=flags({bays:BAYS,put}),cars=fleet({steel,root}),above=sky({root,far,software})
   const flames=put(fire({grit:u.grit,ring:u.ring,heat:u.heat,time:u.time,gale}))
   const glow=new T.PointLight(0xffa055,900,42,2);glow.position.set(0,10.5,0);root.add(glow)
   const {light,weather}=above
