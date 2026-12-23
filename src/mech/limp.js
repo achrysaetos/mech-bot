@@ -21,7 +21,7 @@ const FLING=.3         // hips turned to throw a leg forward that its own drive 
 const WADDLE=.2        // chest over a hip that carries the weight
 const WADE=.55         // hips down when both legs are bad
 const GUARD=.8         // metres down at which an arm is all the way in its `guard`
-const LIST=.055,FALL=.12 // a body without a gyro always leans a little, and falls this much further before it notices
+const LIST=.08,FALL=.125 // a body without a gyro always leans a little, and falls this much further before it notices
 const STEP=.5          // metres that its feet come out to catch it
 const SLUMP=[.17,.5]   // chest down for good with a dead reactor, and while its power is gone
 const DROOP=[.5,.6]    // how far a dead head hangs, and how far to the wrong side it looks when it comes up
@@ -175,7 +175,7 @@ export function limp(drive){
       const g=max(felt(now.gyro),.9*abs(now.jet))
       if(g>1e-4){
         const list=LIST*felt(now.gyro)*(1-boost)+HANG*now.jet,roll=list+FALL*g*now.x,pitch=.7*FALL*g*now.z
-        rig.move('base',size*(3.2*roll*(1-boost)),-.7*size*abs(now.jet),size*2.2*pitch*(1-boost));rig.turn('base',pitch,1.1*felt(now.gyro)*swirl.at+.6*boost*(roll-.4*now.jet),-.6*roll)
+        rig.move('base',size*(2.4*roll*(1-boost)),-.7*size*abs(now.jet),size*2.2*pitch*(1-boost));rig.turn('base',pitch,1.1*felt(now.gyro)*swirl.at+.6*boost*(roll-.4*now.jet),-.6*roll)
         rig.turn('chest',.5*pitch,.5*felt(now.gyro)*swirl.at,-.6*roll);rig.turn('neck',-.5*pitch,0,.5*roll)
         for(const s of SIDES)rig.turn('shoulder.'+s,-.15*g*free,0,SIDE[s]*g*free*(.16+.2*max(0,-SIDE[s]*now.x)))
       }
@@ -192,7 +192,9 @@ export function limp(drive){
       if(spent){rig.move('base',0,-.22*size*spent,0);rig.turn('chest',.13*spent,0,0);rig.turn('neck',.08*spent,0,0)}
       const {gone}=drive.stand,arm=(gone.has('armR')?1:0)-(gone.has('armL')?1:0)
       if(arm){rig.turn('chest',0,0,-.07*arm);rig.turn('neck',0,0,.05*arm)}
-      if(sum>.01||wade.at>.01||spent)rig.floor(.12*size*min(1,2*(max(0,sum)+wade.at)))
+      // Only this deep does anything but the feet come near the floor.
+      const deep=sum+wade.at+.22*spent-.08
+      if(deep>0)rig.floor(.12*size*min(1,2*deep))
     }
   })
 }
