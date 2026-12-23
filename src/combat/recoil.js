@@ -72,8 +72,13 @@ export const recoil=battle=>{
         r.own&&=r.left>0||stand.broken
         for(const id in r.reload)r.reload[id]=max(0,r.reload[id]-dt/f.given('cooldown'))
         r.load=max(0,r.load-stand.limit*dt/FADE)
-        // A stance that helps lets the clocks of the guns run faster.
-        const faster=(w,name)=>{const k=f.given(name);if(k!==1&&w.clock)w.clock=max(1e-5,w.clock-dt*(1/k-1))}
+        // A stance that helps lets the clocks of the guns run faster, and what moves on them.
+        const faster=(w,name)=>{
+          const k=f.given(name),ahead=dt*(1/k-1)
+          if(k===1||!w.clock)return
+          w.clock=max(1e-5,w.clock-ahead)
+          if(w.at!==undefined)w.at-=ahead
+        }
         for(const w of Object.values(f.weapons)){
           if(w.phase==='ready')faster(w,'cooldown')
           if(w.phase==='windup')faster(w,'windup')
