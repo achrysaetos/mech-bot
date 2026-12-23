@@ -73,7 +73,7 @@ kneel.pose(rig,t,{add:true})                          // only adds, takes nothin
 const run=kneel.start({tempo:drive.tempo,size:drive.size})
 for(const m of run.step(dt))drive.mark(m)             // in step(). run.pose(rig,w) in pose(), run.done at the end
 ```
-`ease` is how the key is reached: `flow` (default, passes through without stopping), `soft`, `in`, `out`, `hit` (arrives at full speed and stops dead), `line`, `hold`. A clip takes over exactly the joints that it names. Lengths are for a mech of Kestrel's size; `drive.size` is this mech's.
+`ease` is how the key is reached: `flow` (default, passes through without stopping), `soft`, `in`, `out`, `hit` (arrives at full speed and stops dead), `line`, `hold`. A joint takes three angles, or `{turn,move,kick}` with any of the three; a `kick` is not seen by the aim, so a gun can tip for a reload and is on target again when it comes back. A clip takes over exactly the joints that it names. Lengths are for a mech of Kestrel's size; `drive.size` is this mech's.
 
 ## What the drive offers
 | Name | Meaning |

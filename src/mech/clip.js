@@ -56,7 +56,7 @@ class Track{
 
 class Clip{
   // name       for the event that its marks report
-  // keys       [{t,ease,base:{move,turn},<joint>:[x,y,z],foot:{L:{at,turn,space,knee}},hand:{...},hang:{L:1},floor:true}]
+  // keys       [{t,ease,base:{move,turn},<joint>:[x,y,z] or {turn,move,kick},foot:{L:{at,turn,space,knee}},hand:{...},hang:{L:1},floor:true}]
   // marks      [[t,'name']]
   // mode       'take' (default) replaces what is below for the joints it names, 'add' comes on top
   // aims       true keeps the arms on target. Otherwise an arm that the clip moves stops aiming
@@ -69,7 +69,7 @@ class Clip{
     const empty=k=>Object.keys(k).every(n=>n==='t'||n==='ease'),track=read=>keys.some(read)?new Track(keys,read,empty):null
     const joints=new Set(keys.flatMap(k=>Object.keys(k).filter(n=>!WORDS.includes(n))))
     this.base={move:track(k=>k.base?.move),turn:track(k=>k.base?.turn)}
-    this.joints=[...joints].map(n=>[n,track(k=>k[n])])
+    this.joints=[...joints].map(n=>[n,track(k=>Array.isArray(k[n])?k[n]:k[n]?.turn),track(k=>k[n]?.move),track(k=>k[n]?.kick)])
     this.limbs=Object.entries(GOALS).flatMap(([kind,[,bends]])=>['L','R'].filter(s=>keys.some(k=>k[kind]?.[s])).map(side=>{
       const spaces=new Set(keys.map(k=>k[kind]?.[side]?.space).filter(Boolean))
       if(spaces.size>1)throw Error('Clip '+name+': the '+kind+' goal of '+side+' changes its space')
@@ -89,16 +89,18 @@ class Clip{
       if(a)rig.move(rig.drive.mech.root,m*at[0]*size*a*w,at[1]*size*a*w,at[2]*size*a*w)
       if(b)rig.turn(rig.drive.mech.root,angle[0]*b*w,m*angle[1]*b*w,m*angle[2]*b*w)
     }
-    for(const [n,track] of this.joints){
+    for(const [n,turns,moves,kicks] of this.joints){
       const joint=name(n)
       if(!rig.has(joint))continue
-      const k=track.read(t,angle)*w
-      if(!k)continue
-      if(take){
-        rig.take(joint,k)
-        if(!this.aims&&/^(shoulder|elbow|wrist)/.test(joint))rig.unaim(joint,k)
+      const a=turns?turns.read(t,angle)*w:0,b=moves?moves.read(t,at)*w:0
+      if(take&&(a||b)){
+        rig.take(joint,Math.max(a,b))
+        if(a&&!this.aims&&/^(shoulder|elbow|wrist)/.test(joint))rig.unaim(joint,a)
       }
-      rig.turn(joint,angle[0]*k,m*angle[1]*k,m*angle[2]*k)
+      if(a)rig.turn(joint,angle[0]*a,m*angle[1]*a,m*angle[2]*a)
+      if(b)rig.move(joint,m*at[0]*size*b,at[1]*size*b,at[2]*size*b)
+      const c=kicks?kicks.read(t,angle)*w:0
+      if(c)rig.kick(joint,angle[0]*c,m*angle[1]*c,m*angle[2]*c)
     }
     for(const l of this.limbs){
       const k=l.at.read(t,at)*w
