@@ -13,6 +13,7 @@ import {player} from './player.js'
 import {hud} from './hud.js'
 import {watch} from '../speed/watch.js'
 import {bench} from '../speed/bench.js'
+import {warm} from '../speed/warm.js'
 import {layers} from './layers.js'
 
 const clamp=T.MathUtils.clamp,ASIDE=1000
@@ -81,14 +82,12 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(running)enter()
     for(const c of old){c.view.dispose();c.wake.dispose()}
   }
-  // The first picture compiles the shaders, so it is drawn while the loading screen still covers it,
-  // with the thruster flames that would come later.
+  // The first picture compiles the shaders, so it is drawn while the loading screen still covers it.
   function enter(){
     scene.background=place.background;scene.fog=place.fog
     eye.enable(true);hands.enable(true);panel.show(true);suspend(document.querySelector('#manual').open)
     advance(0)
-    for(const {wake} of cast)wake.flames.visible=true
-    paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
+    warm(root,paint);paint();steady.settle(paint);classList.add('ready');performance.mark('load ready')
   }
   // Move the fight on by dt seconds of real time. The camera may slow the fight down for a knockout.
   function advance(dt){

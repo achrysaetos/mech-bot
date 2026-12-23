@@ -589,7 +589,8 @@ export function scenery(real,{software=false}={}){
 
   // Three big screens with the live standings. They share one canvas.
   function board(){
-    const W=1280,H=640,ctx=sketch(W,H),map=new T.CanvasTexture(ctx.canvas)
+    // Not a `sketch`: that one stays in ordinary memory, and copying it to the card takes 20 ms each second.
+    const W=1280,H=640,ctx=Object.assign(document.createElement('canvas'),{width:W,height:H}).getContext('2d'),map=new T.CanvasTexture(ctx.canvas)
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
     const [w,h]=SCREEN.size,g=new T.PlaneGeometry(w,h)
     g.rotateX(SCREEN.tilt);g.rotateY(Math.PI);g.translate(...SCREEN.at)

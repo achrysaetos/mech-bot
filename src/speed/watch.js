@@ -1,40 +1,38 @@
 // Keeps the arena smooth and knows how smooth it is. The page tells it when a picture starts and
 // ends. It chooses the level of quality behind the loading screen, lets the pacer change the number
 // of pixels during the fight, and writes down how each fight ran.
-import {LEVELS, ORDER} from './quality.js'
-import {pacer, timer, fit, GOAL, LEAST} from './pacer.js'
+import {LEVELS, ORDER, WAYS} from './quality.js'
+import {pacer, timer, fit, GOAL} from './pacer.js'
 import {log} from './log.js'
 
 const KEY='mech-bot quality',MARGIN=1.25          // a fight has smoke and wrecks that the first picture lacks
-const {round,sqrt,min}=Math
+const {sqrt,min}=Math
 // Storage is closed to pages in some frames.
 const recall=()=>{try{return JSON.parse(localStorage.getItem(KEY))??{}}catch{return {}}}
 const keep=value=>{try{localStorage.setItem(KEY,JSON.stringify(value))}catch{}}
 
 export function watch({r,pipeline,canvas,software}){
-  const gl=r.getContext(),pixel=new Uint8Array(4),pace=pacer(software?null:timer(gl)),book=log(),fights=[]
+  const way='taa' in pipeline.quality?WAYS.solids:WAYS.canvas
+  const gl=r.getContext(),pixel=new Uint8Array(4),pace=pacer(software?null:timer(gl),way),book=log(),fights=[]
   const wait=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
   let {choice='auto',level='medium'}=recall(),began=0,busy=0,board=null,told=0,ended=null,settled=false,held=false
   if(!LEVELS[choice])choice='auto'
   if(!LEVELS[level])level='medium'
-  // `pipeline.scales` says that src/render/ builds the full picture from fewer pixels. Until then
-  // the canvas itself gets smaller.
-  const inside=()=>pipeline.scales===true
   function apply(name){
     level=name
     const {pixels,...values}=LEVELS[name]
     Object.assign(pipeline.quality,values);tune()
   }
-  function tune(){if(inside())pipeline.quality.scale=LEVELS[level].scale*pace.scale}
+  function tune(){pipeline.quality.scale=LEVELS[level].scale*way.at(pace.scale).solids}
   // Pixels of the canvas per CSS pixel.
   function ratio(width,height){
     if(software)return min(.68,640/height)
-    return min(devicePixelRatio,2,sqrt(LEVELS[level].pixels/(width*height)))*(inside()?1:pace.scale)
+    return min(devicePixelRatio,2,sqrt(LEVELS[level].pixels/(width*height)))*way.at(pace.scale).canvas
   }
   // The fight has just been drawn once, so every shader is made. Find out what this machine can hold.
   function settle(paint){
     // Later fights go on from where the last one ended, unless that was not enough.
-    if(software||held||settled&&pace.scale>LEAST+.02)return
+    if(software||held||settled&&pace.scale>way.least+.02)return
     settled=true
     const cost=()=>{
       pace.set(1);tune();paint();paint();wait()
@@ -47,7 +45,7 @@ export function watch({r,pipeline,canvas,software}){
     let ms=cost()
     if(choice==='auto'){
       const at=()=>ORDER.indexOf(level)
-      while(at()>0&&fit(1,ms)<LEAST){apply(ORDER[at()-1]);ms=cost()}
+      while(at()>0&&ms*way.cost(way.least)>GOAL){apply(ORDER[at()-1]);ms=cost()}
       if(level!==ORDER.at(-1)&&ms<GOAL*.4){
         const now=level
         apply(ORDER[at()+1])
@@ -57,7 +55,7 @@ export function watch({r,pipeline,canvas,software}){
       }
       keep({choice,level})
     }
-    pace.set(fit(1,ms));tune()
+    pace.set(fit(1,ms,way));tune()
   }
   // Everything about one fight, once it is decided or left.
   function close(match){
@@ -94,7 +92,7 @@ export function watch({r,pipeline,canvas,software}){
     if(!board||now-told<500)return
     told=now
     const {perSecond,busy:page}=book.recent()
-    board.textContent=`${perSecond} pictures a second   card ${pace.card?.toFixed(1)??'?'} ms   page ${page} ms   ${canvas.width} x ${canvas.height}   ${level} ${round((inside()?pipeline.quality.scale:pace.scale)*100)}%`
+    board.textContent=`${perSecond} pictures a second   card ${pace.card?.toFixed(1)??'?'} ms   page ${page} ms   ${canvas.width} x ${canvas.height}   solids ${pipeline.quality.scale.toFixed(2)}   ${level}`
   }
   apply(level)
   addEventListener('keydown',e=>{if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)show()})

@@ -2,21 +2,27 @@
 // long, and more again when it has time. It asks the card how long a picture took. Browsers that do
 // not tell, such as Safari, get the older way: draw less when pictures come late, and go back if
 // that did not help, because then something else is the limit.
-export const GOAL=12.5,LATE=14.8,EARLY=11,LEAST=.55
-const FIXED=3,WINDOW=30,SETTLE=8        // ms that no pixel pays for, pictures per decision, pictures to skip after a change
-const {min,max,sqrt}=Math
+export const GOAL=12.5,LATE=14.8,EARLY=11
+const WINDOW=30,SETTLE=8        // pictures per decision, pictures to skip after a change
+const {min,max}=Math
 const middle=list=>list.toSorted((a,b)=>a-b)[list.length>>1]
 
-// The scale at which a picture that took `ms` at `scale` takes GOAL. Pixels go with its square.
-export const fit=(scale,ms)=>scale*sqrt(max(.05,(GOAL-FIXED)/max(.1,ms-FIXED)))
+// The scale at which a picture that took `ms` at `scale` takes GOAL. `way` is one of WAYS in quality.js.
+export function fit(scale,ms,{cost,least}){
+  const want=cost(scale)*GOAL/ms
+  let low=least,high=1
+  for(let i=0;i<12;i++){const mid=(low+high)/2;cost(mid)>want?high=mid:low=mid}
+  return low
+}
 
 // `ask` is the timer of the graphics card, or null.
-export function pacer(ask){
+export function pacer(ask,way){
+  const {least}=way
   let scale=1,list=[],skip=SETTLE,late=0,early=0,shown=null
   // For the older way.
   let sum=0,count=0,slow=0,before=null,rest=0,wait=12
   function change(to){
-    to=min(1,max(LEAST,to))
+    to=min(1,max(least,to))
     if(Math.abs(to-scale)<.02)return
     scale=to;list=[];skip=SETTLE;late=early=0
   }
@@ -25,8 +31,8 @@ export function pacer(ask){
     list=[]
     late=ms>LATE?late+1:0;early=ms<EARLY&&scale<1?early+1:0
     // Down at once when it is far off, otherwise after a second look. Up only after a calm while.
-    if(late>1||ms>LATE*1.3)change(max(scale*.8,fit(scale,ms)))
-    else if(early>5)change(min(scale*1.1,fit(scale,ms)))
+    if(late>1||ms>LATE*1.3)change(fit(scale,ms,way))
+    else if(early>5)change(min(scale*1.1,fit(scale,ms,way)))
   }
   function guess(interval){
     sum+=interval
@@ -37,13 +43,13 @@ export function pacer(ask){
     before=null
     if(rest>0){rest--;return}
     slow=mean>18.5?slow+1:0
-    if(slow>1&&scale>LEAST){before={mean,scale};scale=max(LEAST,scale*.82)}
+    if(slow>1&&scale>least){before={mean,scale};scale=max(least,scale*.82)}
   }
   return {
     get scale(){return scale},
     // Milliseconds of the card for a picture, the middle value of the last half second. Null if it does not tell.
     get card(){return shown},
-    set(value){scale=min(1,max(LEAST,value));list=[];skip=SETTLE;late=early=0;before=null},
+    set(value){scale=min(1,max(least,value));list=[];skip=SETTLE;late=early=0;before=null},
     draw(picture){ask?ask.time(picture):picture()},
     // After every picture, with the time since the last one.
     frame(interval){
