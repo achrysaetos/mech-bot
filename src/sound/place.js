@@ -114,7 +114,12 @@ export const PLACE={
   }},
   screen:{db:-20,loops:true,make:rnd=>{const s=4;return stack([[high(hum(rnd,'electric-mains',s,50),80),0,1],[bed(rnd,'electric-weld',s,{rate:1.2,piece:1.2}),0,.12]],s)}},
   flag:{db:-18,loops:true,make:flag},
-  pump:{db:-17,loops:true,make:pump}
+  pump:{db:-17,loops:true,make:pump},
+  // The camera ship, 120 m away. After 3.3295 s of the recording the blades stand the same way again.
+  heli:{db:-2,loops:true,make:()=>{
+    const rate=.85,over=.15/rate
+    return loop(clip('machine-helicopter',{rate}).slice(0,Math.round((3.3295/rate+over)*RATE)),over)
+  }}
 }
 
 // A strike: torn air first, then the roll that comes back from clouds and towers. The last take is far away.

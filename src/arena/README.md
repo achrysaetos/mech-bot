@@ -167,7 +167,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [place/](place/) | The arena itself. See below |
 | [materials.js](materials.js) | The steel, the concrete and the floor that the place is made of |
-| [cover.js](cover.js) | The dome of the reactor. All other cover is in [cover/](cover/README.md) |
+| [cover.js](cover.js), [cover/](cover/README.md) | The dome of the reactor. All other cover is in [cover/](cover/README.md), and the cover that breaks |
 | [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
 | [wreck.js](wreck.js) | The body of a mech in a fight: what breaks off it, and the wreck that stays. The armour itself is in [damage](../damage/README.md) |
 | [director.js](director.js) | The camera |

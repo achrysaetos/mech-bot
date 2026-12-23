@@ -7,6 +7,7 @@ import {triggers, zoneName, unarmed, landing} from './readout.js'
 
 const {ceil,max,min,round}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const SAY=3.4,GAP=.35          // seconds that a line stays, and until the next one
+const HINT=7                   // seconds into the fight that the keys of the camera are shown
 const FAST=5                   // support with more charges than this is written as a number
 const STEPS={drop:'Old gun away',reach:'Reaching for the gun',lock:'Locking on, the arm is open',wake:'Gun powers up'}
 const OPEN={fallen:'Down',thrown:'Thrown back',staggered:'Stumbling',rising:'Getting up',vent:'Vents open',heat:'Overheated'}
@@ -79,6 +80,8 @@ const css=`
 .dk-gun small b{font-weight:500}.dk-gun small .warn{color:var(--you)}
 .dk-ask{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);text-align:center;white-space:nowrap;display:grid;justify-items:center;gap:6px;font-size:22px;padding:7px 16px;background:var(--shade)}
 .dk-ask p{margin:0}
+.dk-hint{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);white-space:nowrap;display:flex;gap:26px;font-size:18px;color:var(--ink2)}
+.dk-hint[hidden]{display:none}
 .dk-ask .key{border-color:var(--you);color:var(--you)}
 .dk-steps{display:flex;gap:4px}
 .dk-steps i{width:58px;height:4px;background:linear-gradient(var(--you),var(--you)) no-repeat left/calc(var(--v,0)*100%) 100%,var(--ink3)}
@@ -171,8 +174,8 @@ export function cockpit({follow}){
   const top=el('div.dk-top',{},sides[0].node,el('div.dk-clock',{},round_,time,left),sides[1].node)
   const mine=el('div.dk-own.dk-me'),other=el('div.dk-rival.dk-foe'),arms=el('div.dk-guns')
   const out=el('p.foe'),word=el('span'),steps=el('div.dk-steps',{},...Object.keys(STEPS).map(()=>el('i'))),ask=el('div.dk-ask',{hidden:true},out,word,steps)
-  const line=el('div.dk-lines.gone',{role:'status'})
-  const node=el('div.ui',{id:'arenaDash'},top,mine,other,arms,ask,line)
+  const line=el('div.dk-lines.gone',{role:'status'}),hint=el('div.dk-hint',{hidden:true},el('span',{},key('Q'),key('E'),'Turn the view'),el('span',{},key('V'),'High or low camera'))
+  const node=el('div.ui',{id:'arenaDash'},top,mine,other,arms,ask,hint,line)
 
   // The mech whose instruments these are: the player's, or the one that the camera follows.
   function seat(f){
@@ -244,7 +247,7 @@ export function cockpit({follow}){
     }else if(offer&&word.offer!==offer.gun){
       const {name,shots}=offer.gun
       word.offer=offer.gun;word.seen=null
-      word.replaceChildren(key('E'),`Take the ${lower(name)}`+(shots===null?'':', '+rounds(shots)))
+      word.replaceChildren(key('G'),`Take the ${lower(name)}`+(shots===null?'':', '+rounds(shots)))
     }
   }
   // One line at a time: the rival on the radio, or your crew on what broke.
@@ -312,6 +315,7 @@ export function cockpit({follow}){
         rival.update(part?.who===foe.id?part.zone:null);theirs.update();put(rival.open,duel?'':stateOf(foe)[0])
       }
       prompt()
+      show(hint,playing&&hands.mode!=='touch'&&match.round===1&&match.fought<HINT&&ask.hidden)
     }
   }
 }

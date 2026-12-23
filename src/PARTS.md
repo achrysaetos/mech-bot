@@ -21,7 +21,7 @@ A fight has three stages, and a new part belongs in one or two of them.
 | Smoke, bricks, interceptor | `src/combat/support.js` | a layer |
 | Rounds, carried damage, crews | `src/arena/match.js` and new files | a layer |
 | The place | `src/arena/grounds.js` | `scenery.js` |
-| Cover that breaks | a system. `battle.solids` is what stops shots and mechs | `cover.js`, a layer |
+| Cover that breaks | `cover.js`, a system. `battle.solids` is what stops shots and mechs | [cover/](arena/cover/README.md), a layer |
 | Shots in flight and their trails | none: speed, drop and range are the gun's numbers | a layer, taken out of `effects.js` |
 | Muzzle blasts, explosions, sparks, dust, camera | | `effects.js`, `particles.js`, `director.js` |
 | Armour that dents and tears, limbs that come off, wrecks | none: `zones` decide what is lost | `src/damage/` for the armour, `wreck.js` for the body and the pieces on the floor |
@@ -75,7 +75,7 @@ export const vents=battle=>{
 A layer is a function that takes the stage and returns the hooks it needs. Register it in [arena/layers.js](arena/layers.js). The page makes it once and resets it for each fight.
 
 ```js
-export const smoke=({root,fx,place,eye,ground,software,pipeline})=>({
+export const smoke=({root,fx,place,eye,ground,software,pipeline,r})=>({
   reset(match,cast){},          // a new fight. cast[i] is {fighter,view,wake,body}
   event(e,match){},             // every event, in order
   update(world,match,dt){},     // each picture. `world` seconds have passed in the fight, `dt` on the clock on the wall
@@ -84,7 +84,7 @@ export const smoke=({root,fx,place,eye,ground,software,pipeline})=>({
 })
 ```
 
-`root` is the scene group for everything in the arena. A `MechView` that you add goes through `pipeline.adopt(view)` first. `pipeline.flash()` and `pipeline.glow()` light the solids and the air.
+`root` is the scene group for everything in the arena, and `r` the WebGL renderer. A `MechView` that you add goes through `pipeline.adopt(view)` first. `pipeline.flash()` and `pipeline.glow()` light the solids and the air.
 
 ## Moving a mech
 

@@ -50,8 +50,11 @@ class Paths{
   // Can this mech walk straight from a to b? An end that touches a wall does not count as blocked, and
   // a place inside a solid, such as a gun rack, counts as reached at its side.
   open(a,b){
-    const from=new Vector3(a.x,1,a.z),step=new Vector3(b.x-a.x,0,b.z-a.z),{solids,radius}=this
+    const from=new Vector3(a.x,1,a.z),step=new Vector3(b.x-a.x,0,b.z-a.z),{solids,radius}=this,{x:u,z:w}=step,long=u*u+w*w||1
     for(const s of solids){
+      // Most of them are nowhere near the line, and this is asked thousands of times for each new map.
+      const p=s.x-a.x,q=s.z-a.z,t=max(0,min(1,(p*u+q*w)/long)),slack=radius+.3,far=s.half?hypot(s.half[0]+slack,s.half[2]+slack):s.r+slack
+      if((p-u*t)**2+(q-w*t)**2>far*far)continue
       const near=min(room(s,a.x,a.z),room(s,b.x,b.z)),wide=min(radius+.2,max(0,near-.05))
       if(near<0)continue
       if(cast(from,step,s,wide,1)<1)return false
@@ -86,7 +89,8 @@ export function pathsIn(battle,radius){
   const key=size+'|'+now.key
   if(!maps.has(key)){
     if(maps.size>24)maps.delete(maps.keys().next().value)
-    maps.set(key,new Paths([...solids],size,battle.arena.radius))
+    // Copies, because cover changes its boxes when it breaks. A hole in a wall is no way through for a mech.
+    maps.set(key,new Paths(solids.map(s=>({...s,boxes:null})),size,battle.arena.radius))
   }
   return maps.get(key)
 }
