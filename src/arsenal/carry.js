@@ -9,7 +9,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail tip chambers casing vents clasp joints parts slot aim'.split(' ')
+const GUN='id name good cost family shots kick mass hp finishes weapon after muzzle tail tip chambers casing vents clasp joints parts signals slot aim'.split(' ')
 
 // The joints and parts of one gun, named after it, in the format of a biped blueprint.
 // Without `feed` and `grip` the gun hangs in a rack.
@@ -30,6 +30,8 @@ export function mounted(gun,{joint,at,turn=O,feed,grip,fist=.4},lamps){
     [name==='body'?id:own(name),{joint:own(on),at,turn,zone:id,hit,draw:f=>draw(f.with({paint}),feed?{feed,grip,fist}:null)}]))
   return {joints,parts}
 }
+// Signals that a gun works out itself from its own levels: {name:level=>number}, where level('raise') reads one.
+export const senses=g=>Object.fromEntries(Object.entries(g.signals||{}).map(([name,read])=>[name+'.'+g.id,s=>read(level=>s[level+'.'+g.id]||0)]))
 export const paints=g=>Object.fromEntries(Object.entries({...palette,...g.finishes}).map(([name,row])=>[g.id+'/'+name,row]))
 const muzzles=gun=>Array.isArray(gun.muzzle[0])?gun.muzzle:[gun.muzzle]
 const mountsOf=gun=>muzzles(gun).map((_,i,all)=>all.length>1?gun.id+'.'+(i+1):gun.id)
@@ -42,7 +44,7 @@ export function equip(spec){
   const all=[home,...guns],slot=home.slot||'primary'
   for(const g of all)for(const key of Object.keys(g))if(!GUN.includes(key))fail('gun '+g.id+' has no '+key+'. It takes '+GUN.join(', '))
   const lamps={glow:rest.finishes?.glow?'glow':'signal',signal:'signal',hot:'hot',glass:'glass'}
-  const out={...rest,finishes:{...rest.finishes},joints:{...rest.joints},parts:{...rest.parts},mounts:{...rest.mounts},weapons:{...rest.weapons},zones:{...rest.zones},arms:{...rest.arms}}
+  const out={...rest,finishes:{...rest.finishes},joints:{...rest.joints},parts:{...rest.parts},mounts:{...rest.mounts},weapons:{...rest.weapons},zones:{...rest.zones},arms:{...rest.arms},signals:{...rest.signals}}
   const {joint,at,turn=O,feed}=coupling,frame=frameOf({at,turn})
   out.parts.coupler={joint,at,turn,draw:f=>coupler(f,{feed})}
   CLAWS.forEach(([p,s],i)=>{
@@ -52,7 +54,7 @@ export function equip(spec){
   for(const g of all){
     const {joints,parts}=mounted(g,coupling,lamps),mounts=mountsOf(g)
     Object.assign(out.joints,joints);Object.assign(out.parts,parts)
-    Object.assign(out.finishes,paints(g))
+    Object.assign(out.finishes,paints(g));Object.assign(out.signals,senses(g))
     muzzles(g).forEach((p,i)=>out.mounts[mounts[i]]={part:g.tip?g.id+':'+g.tip:g.id,at:p})
     out.weapons[g.id]={...g.weapon,name:g.name,slot,family:g.family,impulse:g.kick,mass:g.mass??4,mount:mounts}
     out.zones[g.id]={hp:g.hp,sheds:true}

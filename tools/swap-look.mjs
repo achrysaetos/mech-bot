@@ -3,6 +3,7 @@ import {launch, pageURL} from './browser.mjs'
 
 // Pictures of a gun swap in the arena, step by step.
 //   node tools/swap-look.mjs --mech=kestrel --gun=breach fall drop reach lock wake done spare
+//   `after` is half a second after the picture before it.
 //   --rival=thunderhead   --side=-6,2  the rack from the mech   --size=1200x800   --eye=x,y,z --at=x,y,z  from the mech
 const args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v='1']=a.slice(2).split('=');return [k,v]}))
 const names=args.filter(a=>!a.startsWith('--')),[width,height]=(flags.size||'1200x800').split('x').map(Number),list=s=>s.split(',').map(Number)
@@ -31,15 +32,18 @@ try{
   const until=(test,more=0)=>page.evaluate(([test,more])=>{
     const {match}=arena,{battle}=match,[f]=battle.fighters,rack=battle.racks[0],ok=new Function('f','rack','battle','return '+test)
     for(let i=0;i<2400&&!ok(f,rack,battle);i++)arena.advance(1/60)
-    for(let i=0;i<more*60;i++)arena.advance(1/60)
+    // The lamps of every step since the last picture would shine at once, so a tiny picture goes before the last step.
+    for(let i=1;i<more*60;i++)arena.advance(1/60)
+    arena.paint(.05);arena.advance(1/60)
     return f.swap?.phase??rack.phase
   },[test,more])
   const steps={fall:["rack.phase==='falling'&&rack.left<1.05"],land:["rack.phase==='ready'",.12],ready:["rack.phase==='ready'",3],
-    drop:["f.swap",.2],reach:["f.swap?.phase==='reach'",.3],near:["f.swap?.phase==='reach'&&f.swap.left<.12"],lock:["f.swap?.phase==='lock'",.12],wake:["f.swap?.phase==='wake'",.05],done:["f.hand.gun&&!f.swap",.1],pick:["rack.load>1.9"],spare:["rack.gun&&rack.phase==='ready'&&!rack.spare",.6],
-    fire:["f.weapons[f.hand.gun.id].phase==='firing'",.03],blast:["f.weapons[f.hand.gun?.id]?.shots===0",.1],eject:["f.weapons[f.hand.gun.id].phase==='firing'",.62],open:["f.weapons[f.hand.gun.id].phase==='firing'",.8],brass:["f.weapons[f.hand.gun.id].phase==='firing'",1.5]}
+    drop:["f.swap",.2],reach:["f.swap?.phase==='reach'",.3],near:["f.swap?.phase==='reach'&&f.swap.left<.12"],lock:["f.swap?.phase==='lock'",.12],wake:["f.swap?.phase==='wake'",.05],done:["f.hand.gun&&f.hand.gun!==f.hand.own&&!f.swap",.1],pick:["rack.load>1.9"],spare:["rack.gun&&rack.phase==='ready'&&!rack.spare",.6],
+    fire:["f.weapons[f.hand.gun.id].phase==='firing'",.03],blast:["f.weapons[f.hand.gun?.id]?.shots===0",.1],after:['true',.5],eject:["f.weapons[f.hand.gun.id].phase==='firing'",.62],open:["f.weapons[f.hand.gun.id].phase==='firing'",.8],brass:["f.weapons[f.hand.gun.id].phase==='firing'",1.5]}
   mkdirSync('checks/swap',{recursive:true})
+  const seen={}
   for(const name of names.length?names:Object.keys(steps)){
-    const [test,more=0]=steps[name]
+    const [test,more=0]=steps[name];seen[name]=(seen[name]??0)+1
     if(['fire','blast','eject','open','brass'].includes(name))await until(steps.done[0])
     await page.evaluate(name=>{if(['drop','reach','near','lock','wake','done'].includes(name))swapLook.press={swap:true};if(['fire','blast','eject','open','brass'].includes(name)){const [f]=arena.match.battle.fighters;swapLook.press={[f.weapons[f.hand.gun.id].spec.slot]:true}}},name)
     const phase=await until(test,more)
@@ -49,7 +53,7 @@ try{
       arena.paint(1)
       return document.querySelector('canvas').toDataURL('image/png')
     },[eye,look,fov])
-    const file=`checks/swap/${setup.mech}-${setup.gun}-${name}${flags.tag?'-'+flags.tag:''}.png`
+    const file=`checks/swap/${setup.mech}-${setup.gun}-${name}${seen[name]>1?seen[name]:''}${flags.tag?'-'+flags.tag:''}.png`
     writeFileSync(file,Buffer.from(out.split(',')[1],'base64'));console.log(file,phase)
   }
 }finally{await browser.close()}

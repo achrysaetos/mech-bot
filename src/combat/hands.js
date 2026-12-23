@@ -51,9 +51,8 @@ export const hands=battle=>{
   battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,hp:spec.hp*battle.toughness,max:spec.hp*battle.toughness})
   // Longreach's overcharge leaves the barrel of its rifle. Such a weapon of the mech works only with that gun in the hand.
   const riders=f=>Object.values(f.weapons).flatMap(w=>{
-    const {hand,mounts,zones}=f.mech,part=!hand.guns[w.id]&&w.spec.mounts?.length&&mounts[w.spec.mounts[0]].part
-    const gun=part&&Object.keys(hand.guns).find(id=>zones[id]?.parts.includes(part))
-    return gun?[[w,gun]]:[]
+    const {hand,zones}=f.mech,id=!hand.guns[w.id]&&Object.keys(hand.guns).find(g=>zones[g].weapons.includes(w.id))
+    return id?[[w,id]]:[]
   })
   // Put a gun, or nothing, into the hand. Every other gun that this mech could carry is hidden.
   const hold=(f,gun)=>{
@@ -79,14 +78,23 @@ export const hands=battle=>{
   battle.offer=f=>{
     if(!f.alive||!f.hand||f.swap||f.stun>0||f.zones[arm(f)]?.lost||f.drive.altitude>0||f.drive.prelaunch)return null
     const far=r=>Math.hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z)
-    return battle.racks.filter(r=>r.phase==='ready'&&r.gun&&!r.taker&&f.weapons[r.gun.id]&&far(r)<=REACH+Math.max(0,f.mech.chassis.radius-2.9)).sort((a,b)=>far(a)-far(b))[0]??null
+    return battle.racks.filter(r=>r.phase==='ready'&&r.gun&&r.taker===null&&f.weapons[r.gun.id]&&far(r)<=REACH+Math.max(0,f.mech.chassis.radius-2.9)).sort((a,b)=>far(a)-far(b))[0]??null
   }
-  // The mech gets the gun back that it was built with, wherever that is. For a new round or a repair.
+  // The mech gets a new gun of its own. Another mech may still have the old one, but nobody brings that back any more.
   battle.rearm=f=>{
     if(!f.hand)return
     const {home,guns}=f.mech.hand
     if(f.swap)end(f)
-    if(f.hand.gun?.id!==home||f.hand.gun.hp<f.hand.gun.max)hold(f,battle.forge(guns[home]))
+    if(f.hand.gun?.id!==home||f.hand.gun.hp<f.hand.gun.max)hold(f,f.hand.own=battle.forge(guns[home]))
+  }
+  // An empty hand gets its own gun back, as it was, if the crew has it. True if it did.
+  battle.rehang=f=>{
+    if(!f.hand||f.hand.gun||f.zones[arm(f)].lost)return false
+    const gun=battle.recall(f)
+    if(!gun)return false
+    for(const r of battle.racks)if(r.gun===gun)r.gun=null
+    hold(f,gun)
+    return true
   }
   const begin=(f,rack)=>{
     const {pos,yaw}=f.drive,to=Math.atan2(rack.at[0]-pos.x,rack.at[1]-pos.z),side=wrap(to-yaw)
@@ -131,8 +139,13 @@ export const hands=battle=>{
     s.left=Math.max(0,s.left-dt)
     if(s.left>1e-6)return
     // The body has to face the right way before the claws can close.
-    if(s.phase==='reach'&&Math.abs(wrap(s.yaw-yaw))>.12&&s.late<2){s.late+=dt;return}
-    if(s.phase==='drop'){const old=release(f);if(old)rack.spare=old}
+    if(s.phase==='reach'&&Math.abs(wrap(s.yaw-yaw))>.12&&s.late<4){s.late+=dt;return}
+    if(s.phase==='drop'){
+      const old=release(f)
+      // Nobody lays an empty gun into a rack.
+      if(old?.shots===0)battle.emit('discard',{who:f.id,weapon:old.id,at:round(plate(f).at)})
+      else if(old)rack.spare=old
+    }
     if(s.phase==='lock'){hold(f,rack.gun);rack.gun=null;rack.taker=null;delete f.drive.point[f.mech.hand.mounts[f.mech.hand.home]]}
     if(s.phase==='wake'){s.left=0;say(f,'ready');f.swap=null;return}
     s.phase=NEXT[s.phase];s.left=s.time=SWAP[s.phase]*s.pace
@@ -160,11 +173,11 @@ export const hands=battle=>{
   for(const f of battle.fighters){
     f.stowed=new Set();f.swap=null;f.hand=null
     if(!f.mech.hand)continue
-    f.hand={home:f.mech.hand.home,gun:null,riders:null}
+    f.hand={home:f.mech.hand.home,gun:null,own:null,riders:null}
     f.hand.riders=riders(f)
     // It takes a tenth of a second, so not in the middle of the first gun change.
     stance(f.mech)
-    hold(f,battle.forge(f.mech.hand.guns[f.mech.hand.home]));pose(f)
+    hold(f,f.hand.own=battle.forge(f.mech.hand.guns[f.mech.hand.home]));pose(f)
   }
   const armed=battle.fighters.filter(f=>f.hand)
   return {
@@ -172,7 +185,9 @@ export const hands=battle=>{
       const s=f.swap
       if(!s)return input
       const planted=s.phase==='reach'||s.phase==='lock'
-      return {...input,boost:false,jump:false,...s.phase!=='wake'&&{steer:clamp(wrap(s.yaw-f.drive.yaw)*5,-1,1)},...planted&&{forward:0,side:0}}
+      // Spades in the floor would hold it. It lets go, turns and digs in again.
+      const turning=(s.phase==='drop'||s.phase==='reach')&&Math.abs(wrap(s.yaw-f.drive.yaw))>=.12
+      return {...input,boost:false,jump:false,...turning&&{brace:false},...s.phase!=='wake'&&{steer:clamp(wrap(s.yaw-f.drive.yaw)*5,-1,1)},...planted&&{forward:0,side:0}}
     },
     before(dt){
       for(const f of armed)if(f.swap)f.alive?advance(f,dt):end(f)
@@ -199,8 +214,8 @@ export const hands=battle=>{
           gun.hp=f.zones[gun.id].hp
           const at=()=>round(plate(f).at)
           // Its own hits already said that the gun is gone. An arm takes its gun along.
-          if(f.zones[gun.id].lost)hold(f,null)
-          else if(f.zones[arm(f)].lost&&f.alive){battle.emit('discard',{who:f.id,weapon:gun.id,at:at()});hold(f,null)}
+          if(f.zones[gun.id].lost){gun.broken=true;hold(f,null)}
+          else if(f.zones[arm(f)].lost&&f.alive){gun.broken=true;battle.emit('discard',{who:f.id,weapon:gun.id,at:at()});hold(f,null)}
           else if(gun.shots===0&&f.weapons[gun.id].phase==='ready'&&f.alive){
             if(gun.toss===undefined){gun.toss=TOSS;battle.emit('spent',{who:f.id,weapon:gun.id})}
             else if((gun.toss-=dt)<=0&&!f.swap){battle.emit('discard',{who:f.id,weapon:gun.id,at:at()});hold(f,null)}
@@ -218,8 +233,9 @@ export const hands=battle=>{
     battle.emit('backblast',{who:f.id,weapon:w.id,at:round(at),dir:round(dir),length:blast.length})
     for(const e of battle.fighters){
       if(!e.alive||e.team===f.team)continue
-      const to=e.centre.sub(at),d=to.length()
-      if(d>blast.length+e.mech.chassis.radius||to.angleTo(dir)>blast.angle)continue
+      const to=e.centre.sub(at),d=to.length(),{radius}=e.mech.chassis
+      // A body reaches into the fire well before its middle does.
+      if(d>blast.length+radius||to.angleTo(dir)>blast.angle+Math.atan2(radius,d))continue
       const hit=first(at,to,e.volumes,.6,1),wall=battle.trace(at,to,.1,f)
       if(hit&&wall.who===e.id)battle.strike(f,{...w.spec,damage:blast.damage*clamp(1-d/(blast.length*1.4),.2,1),splash:0,stun:0,shove:.8},{...hit,who:e.id},at.clone().addScaledVector(to,hit.t),to.normalize())
     }
