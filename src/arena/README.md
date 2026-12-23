@@ -171,6 +171,20 @@ Holding every button must lose to a veteran pilot, and careful play must beat bo
 
 Scenery that comes between the eye and the player's mech dissolves, and in the raised view everything in front of the mech above 5.5 m. A material that draws scenery takes part with `peep` and `peepGLSL` from [render/peep.js](../render/peep.js).
 
+## How guns and gear are shown
+
+What a mech carries is chosen in the garage, so nothing here is written for one gun. A new item gets its place on the display by itself.
+
+- **The five buttons.** `controls(f,battle)` in [readout.js](readout.js) gives one row for each button in use: a gun from `triggers(f)`, or gear from `gear(s)` in [gauges.js](gauges.js). A row says whether the thing is `ready`, loads (`load`), fires (`wind`), runs (`on`), or is `hot`, jammed (`jam`), `empty` or `lost`, how far along it is, and what is left. An item that wants to say more gets a line in `OWN` in gauges.js.
+- **The drawings.** [portrait.js](portrait.js) draws every gun and every piece of gear from its real model, in the same hand as the figure of the mech ([engrave.js](engrave.js)). [arms.js](arms.js) is the list of them in the corner. A drawing fills from the breech to the muzzle while the gun loads, kicks with each shot, glows while it fires, and hangs in two pieces once it is shot off. The buttons on a touch screen show the same drawings.
+- **The crosshair.** `kind(spec)` in [reticle.js](reticle.js) picks it from how the shot flies: a circle for bullets, two brackets for pellets, a diamond for missiles that steer, a square with a pip for each row of rockets, and a ring that closes for a beam that cuts deeper. A shell that falls has a ring on the floor where it will land, as wide as its blast, with the seconds that it needs. `path()` follows that shell through the arena as the battle would, so a mortar is only blocked by what really stops it. A shell that flies flat but bursts shows the ring when it would strike the floor or a wall. Out of range, the crosshair tells the metres that are missing, and an arc on the floor shows how far the gun carries.
+- **Names.** [names.js](names.js) gives every part and every piece of machinery a name in words, and a side only where two are alike.
+
+```sh
+node tools/display-test.mjs                                        # crosshairs, landing places, rows and names of every item
+node tools/glass-look.mjs kestrel right:grenades,back:drones       # pictures from a real fight, also --phone, --view and --hold
+```
+
 ## How damage is shown
 
 No screen has a bar or a number for the health of a mech. It is read off the machine, as on the arena floor.
@@ -244,7 +258,8 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | [director.js](director.js) | The camera |
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
 | [sight.js](sight.js), [overview.js](overview.js), [shoulder.js](shoulder.js) | What the player looks and aims at, from the shoulder and from above, and where the eye is |
-| [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
+| [glass.js](glass.js), [reticle.js](reticle.js), [readout.js](readout.js) | What is round the crosshair, the crosshair for each kind of gun, and the numbers that they show |
+| [arms.js](arms.js), [gauges.js](gauges.js), [portrait.js](portrait.js), [engrave.js](engrave.js) | Guns and gear with their buttons, what gear says about itself, and how both are drawn |
 | [cockpit.js](cockpit.js) | The instruments at the edges: clock, the own mech with what is wrong with it, the rival as its gunner sees it, guns, support, stance, swaps, and what the rival says |
 | [cutaway.js](cutaway.js) | The drawing of the own mech: its armour, its frame and its machinery |
 | [condition.js](condition.js) | Damage in words, for every screen |
