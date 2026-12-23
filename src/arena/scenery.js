@@ -110,7 +110,7 @@ export function scenery(ground,{software=false}={}){
     },
     update,dispose
   }
-  gate(0,0);above.go(1);people.uniforms.spill.value.set(.02,.02,.02)
+  gate(0,0);above.go(1)
 
   function pick(n){if(n===stage||!cover[n])return;stage=n;cover.forEach((g,i)=>g.visible=i===n)}
   // `dt` is time on the clock on the wall, `world` the time that has passed in the fight.
@@ -138,14 +138,14 @@ export function scenery(ground,{software=false}={}){
     // The noise of the stands swells quickly and dies away slowly.
     thrill=max(0,thrill-dt*.16*(1+thrill));mood=min(1.15,(phase==='ready'?.34:phase==='over'?.95:closing?.62:.3)+thrill*.75);place.crowd.mood=mood
     people.update(world,mood);people.uniforms.phones.value=above.mood.phones;people.uniforms.rainy.value=weather.wet>.3&&weather.rain>.1?1:people.uniforms.rainy.value*(weather.rain>.05?1:.999)
-    const m=above.mood.spill,b=above.mood.floods/9000;people.uniforms.spill.value.setRGB(m[0]*(1+b),m[1]*(1+b),m[2]*(1+b))
+    people.uniforms.spill.value.fromArray(above.mood.spill)
     cloth.update(world,weather.wind,mood);words.update(dt,match,u.time.value)
     cars.update(world,battle.racks,weather.wind)
     // The camera ship looks between the fighters, at the winner once it is over.
     let n=0;watch.set(0,0,0)
     for(const f of battle.fighters)if(f.alive){watch.add(f.drive.pos);n++}
     if(n)watch.divideScalar(n);watch.y+=6
-    ship.update(world,{target:watch,wind:weather.wind,power:b*15000})
+    ship.update(world,{target:watch,wind:weather.wind,power:above.mood.floods*1.8})
     if(ship.light.power>0)light.floods.push(ship.light)
     by.heli.at[0]=ship.ship.position.x;by.heli.at[1]=ship.ship.position.y;by.heli.at[2]=ship.ship.position.z
     by.crane0.level=cars.list[0].level;by.crane1.level=cars.list[1].level;by.rain.level=weather.rain;by.flag.level=min(1,Math.hypot(...weather.wind)/16)
