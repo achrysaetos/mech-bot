@@ -87,6 +87,12 @@ export const hands=battle=>{
     if(f.swap)end(f)
     if(f.hand.gun?.id!==home||f.hand.gun.hp<f.hand.gun.max)hold(f,battle.forge(guns[home]))
   }
+  // An empty hand gets its own gun back, as it was, if the crew has it.
+  battle.rehang=f=>{
+    if(!f.hand||f.hand.gun||f.zones[arm(f)].lost)return
+    const gun=battle.recall(f.hand.home)
+    if(gun)hold(f,gun)
+  }
   const begin=(f,rack)=>{
     const {pos,yaw}=f.drive,to=Math.atan2(rack.at[0]-pos.x,rack.at[1]-pos.z),side=wrap(to-yaw)
     const turn=side>SIDE[0]&&side<SIDE[1]?0:SIDE.map(s=>wrap(side-s)).sort((a,b)=>Math.abs(a)-Math.abs(b))[0]

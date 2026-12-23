@@ -186,7 +186,7 @@ A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun
 | `lock` | .5 | Feet planted. The claws shut at the end of it |
 | `wake` | 1 | The mech walks, the new gun cannot fire yet |
 
-Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. A stun, a shove away from the rack or a lost arm ends the swap, and the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty.
+Boosters and jumps are off all through, the other weapons go on firing, and the arm takes double damage until the claws shut. A stun, a shove away from the rack or a lost arm ends the swap, and the arm stays bare. The old gun goes into the rack after 3 s, for anyone. A gun keeps its shots and its damage. A crane gun is thrown away when it is empty. In a match the crew then sets the mech's own gun down beside it (`RETURN` in `src/arena/supply.js`), and hangs it back in an empty hand between rounds. A gun that was shot to pieces does not come back.
 
 - `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
 - `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
@@ -194,6 +194,7 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
 - `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
 - `battle.rearm(f)` gives a mech its own gun back, whole.
+- `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(id)` takes one out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was.
 
 A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
 

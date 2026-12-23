@@ -40,6 +40,7 @@ export default {
 }
 ```
 
+- The mech reaches for a gun with its right arm straight, to the point `stance(mech)` in `coupling.js`. A pose that swings the arm off that line misses the gun.
 - Everything is in the frame of the coupling. `fit` is `{feed,grip,fist}` of the mech that carries it. It is `null` when the gun hangs in a rack: leave out the handle and stow the hose.
 - The shoe of the gun fills x from -.2 to 0, y to ±.34 and z to ±.45. Keep the space round it free down to x = -.3, because the claws close over it.
 - The handle is an upright bar round `grip`, .16 m thick, `fit.fist`+.12 long to each side. The arm that carries it joins it there, clear of the fist.

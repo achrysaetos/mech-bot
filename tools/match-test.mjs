@@ -20,6 +20,37 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.equal(new Match({entries:[0,1,2].map(()=>({mech:kestrel}))}).rounds,1,'a brawl has one round')
 }
 {
+  // Once the gun of a crane is empty, the crew sets the mech's own gun down beside it, as worn as it was.
+  const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,home=a.hand.home,step=(seconds,input={},done=()=>false)=>{for(let i=0;i<seconds*120&&!done();i++)m.step(input)}
+  const from=(r,x)=>a.drive.pos.set(r.at[0]+x,0,r.at[1])
+  a.zones[home].hp-=20
+  const worn=a.zones[home].hp,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);from(rack,6)
+  step(4,{swap:true},()=>a.hand.gun?.id==='cutter'&&!a.swap)
+  assert.equal(a.hand.gun.id,'cutter')
+  step(4);a.drive.pos.set(-30,0,20);a.hand.gun.shots=0
+  step(8)
+  const own=battle.racks.find(r=>r.gun?.id===home&&r.phase==='ready')
+  assert.ok(own&&own!==rack,'the own gun is there within eight seconds')
+  assert.ok(Math.hypot(own.at[0]-a.drive.pos.x,own.at[1]-a.drive.pos.z)<21)
+  assert.equal(a.hand.gun,null)
+  from(own,6);step(4,{swap:true},()=>a.hand.gun&&!a.swap)
+  assert.equal(a.hand.gun.id,home);assert.equal(a.zones[home].hp,worn);assert.equal(battle.store.length,0)
+}
+{
+  // Nobody starts a round with an empty hand while the own gun lies in a rack. A gun in pieces stays away.
+  for(const broken of [false,true]){
+    const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,home=a.hand.home,rack=battle.rack({at:[40,0],gun:'cutter'})
+    battle.racks.push(rack);a.drive.pos.set(46,0,0)
+    for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+    if(broken)rack.gun=rack.spare=null
+    hurt(m,0,'cutter',1e4);m.step()
+    assert.equal(a.hand.gun,null)
+    until(m,'break')
+    assert.equal(a.hand.gun?.id,broken?undefined:home)
+  }
+}
+{
   // Damage stays, and one job each: the healthier mech chooses first.
   const m=until(hands(),'fight'),[a,b]=m.battle.fighters
   hurt(m,0,'armR',1e4);hurt(m,0,'legL',1e4);hurt(m,0,'core',200)
@@ -119,7 +150,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.ok(!crewOf(m,0).jobs.some(j=>j.zone==='pike'||j.zone==='cutter'))
   until(m,'fight');assert.equal(battle.racks.length,0);assert.equal(a.hand.gun.id,'cutter','the gun stays across the break')
   a.hand.gun.shots=0;while(a.hand.gun)m.step()
-  until(m,'break');m.step();assert.ok(m.choose(0,'patch:pike')||crewOf(m,0).phase==='waits')
+  until(m,'break');assert.equal(a.hand.gun.id,'pike','the own gun is back without a job')
 }
 {
   // Every round has its own guns from the crane, and so has a match with one round.

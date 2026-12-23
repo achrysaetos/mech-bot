@@ -29,6 +29,9 @@ export function berth(rack,taker){
 
 export const racks=battle=>{
   battle.racks=[]
+  // Guns that belong to a mech and that a crane has carried off. Its crew keeps them.
+  battle.store=[]
+  battle.recall=id=>{const i=battle.store.findIndex(g=>g.id===id);return i<0?null:battle.store.splice(i,1)[0]}
   let count=0
   const mechs=battle.fighters.map(f=>f.mech)
   const say=(r,stage,extra)=>battle.emit('rack',{rack:r.id,weapon:r.gun?.id??null,stage,left:r.left,at:r.at,...extra})
@@ -39,15 +42,18 @@ export const racks=battle=>{
     if(!spec)throw Error('A rack cannot hold '+gun+'. Known: '+[...Object.keys(crane),...mechs.map(m=>m.hand?.home)].join(', '))
     return {id,at:[...at],yaw,phase,left:RACK[phase]??0,gun:battle.forge(spec),spare:null,load:0,taker:null,pose,bare,solid:null}
   }
-  // The crane brings a gun to a place. A rack that still stands there goes first.
+  // The crane brings a gun to a place {at,yaw?}. A rack that still stands there goes first. `siren` is the
+  // time before it comes down, and `own` a gun from the store instead of a new one.
   battle.drop=(gun,pad)=>{
     const rack=battle.rack({at:pad.at,yaw:pad.yaw??0,gun,phase:'called'})
     for(const old of battle.racks)if(Math.hypot(old.at[0]-rack.at[0],old.at[1]-rack.at[1])<8)lift(old)
-    rack.news='siren';battle.racks.push(rack)
+    if(pad.own)rack.gun=pad.own
+    rack.left=pad.siren??rack.left;rack.news='siren';battle.racks.push(rack)
     return rack
   }
   const lift=r=>{
     if(r.phase==='leaving')return
+    battle.store.push(...[r.gun,r.spare].filter(g=>g&&!crane[g.id]))
     r.phase='leaving';r.left=RACK.leaving;r.news='lift';clear(r)
   }
   battle.lift=lift
