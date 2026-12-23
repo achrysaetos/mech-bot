@@ -130,12 +130,6 @@ export function defineMech(spec){
     return {joint:part.joint,at:place(part.frame,j.at),dir:direct(part.frame,j.dir||[0,0,-1]),radius:j.radius||.3,length:j.length||4}
   })
 
-  // Where steam and hot air leave the body.
-  const vents=(spec.vents||[]).map((v,i)=>{
-    const part=known(parts,v.part,'vent '+i)
-    return {joint:part.joint,at:place(part.frame,v.at),dir:direct(part.frame,v.dir||[0,0,-1])}
-  })
-
   const zones={},owner={}
   for(const [name,z] of Object.entries(spec.zones||{})){
     need(z.hp>0,'zone '+name+' needs hp')
@@ -147,6 +141,11 @@ export function defineMech(spec){
     }
     zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
   }
+  // Where steam and hot air leave the body, and the zone that takes the place with it when it falls off.
+  const vents=(spec.vents||[]).map((v,i)=>{
+    const part=known(parts,v.part,'vent '+i),zone=owner[v.part]
+    return {joint:part.joint,at:place(part.frame,v.at),dir:direct(part.frame,v.dir||[0,0,-1]),zone:zones[zone]?.sheds?zone:null}
+  })
   const hit=(spec.hit||[]).map((v,i)=>{
     const what='hit volume '+i,part=known(parts,v.part,what)
     known(zones,v.zone,what)

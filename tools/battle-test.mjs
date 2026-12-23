@@ -251,6 +251,19 @@ const tests={
     assert.deepEqual(shots.slice(0,3).map(e=>e.weapon),['rail','charge','rail']);assert.ok(shots.slice(0,2).every(e=>e.thrown===0))
     assert.ok(into.tick>=shots[0].tick&&set.tick<of('charge').find(e=>e.weapon==='charge').tick,'it kneels once the first shot is out')
     shots.forEach((e,i)=>assert.ok(!i||e.tick-shots[i-1].tick>=240,'and reloads after every shot'))
+    // One tap on the big trigger is enough at any moment: winding up, thrown by the shot, reloading.
+    const strong=block({weapons:{rail:{...rail,impulse:45},charge},brace:mech.brace})
+    for(let at=10;at<290;at+=20){
+      const [big]=fight(strong,target,{ticks:900,input:(b,i)=>({primary:i<290,special:i>=at&&i<at+10})}).of('fire').filter(e=>e.weapon==='charge')
+      assert.ok(big&&big.tick-at<440,'a tap at '+at+' fires at '+big?.tick)
+    }
+    // On its thrusters it cannot kneel, so the big shot does not keep the rifle quiet.
+    assert.ok(fight(mech,target,{ticks:480,input:{primary:true,special:true,boost:true,forward:1}}).of('fire').filter(e=>e.weapon==='rail').length>1)
+  },
+  'a shot that overheats its mech does not let go of the stance'(){
+    const mech=block({weapons:{w:{...shell,impulse:10,brace:.5,windup:.5,heat:60,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    const {of}=fight(mech,target,{ticks:300,input:(b,i)=>({primary:i===0}),each:(b,i)=>{if(!i)b.fighters[0].heat=90}})
+    assert.ok(of('overheat').length);assert.equal(of('fire').length,1);assert.deepEqual(of('brace').map(e=>e.phase),['in','set','out','up'])
   },
   'one pull of a gun that needs the stance is one shot, with a wind-up or without'(){
     for(const windup of [0,.2]){
@@ -317,6 +330,27 @@ const tests={
     const {of}=fight(mech,target,{far:60,ticks:200,input:(b,i)=>({brace:true,boost:i>=60,forward:1}),each:b=>at.push(b.fighters[0].drive.pos.z)})
     const [,set,out,up]=of('brace')
     assert.equal(out.tick,60);assert.ok(up.tick-out.tick>=58);assert.ok(at[up.tick]-at[set.tick]<.05);assert.ok(at[199]-at[up.tick]>3)
+  },
+  'no part flies off while a mech aims, walks, jumps, boosts and takes its stance'(){
+    const plays=[{forward:1},{side:1},{brace:true},{forward:1,brace:true},{forward:1,jump:true},{forward:1,boost:true,brace:true}]
+    for(const m of roster){
+      let far=0,part
+      const input=play=>({fighters:[,foe]},i)=>({...i<60||i>220?{}:play,target:1,aim:foe.middle.toArray()})
+      const each=({fighters:[{drive}]})=>{
+        drive.pose()
+        for(const [n,{p}] of Object.entries(drive.joints)){
+          const d=p.distanceTo(drive.joints[m.root].p),gone=Number.isFinite(d)?d:Infinity
+          if(gone>far){far=gone;part=n}
+        }
+      }
+      for(const play of plays)fight(m,target,{ticks:300,far:60,input:input(play),each})
+      assert.ok(far<1.2*m.height,`${part} of ${m.id} is ${far.toFixed(1)} m from its hips`)
+    }
+  },
+  'a stance that takes all grip away leaves a mech where it is'(){
+    const d=new Drive(block({brace:{name:'Dig',kind:'dig',in:.1,out:.1,stop:0}}))
+    for(let i=0;i<60;i++)d.step({brace:true,forward:+(i>30)})
+    assert.ok(d.stand.set);for(const p of [d.coast(.5),d.pos])assert.ok(p.length()<.01)
   },
   'heavy mechs start and stop slower, and every mech takes a kick its own way'(){
     const pace=mech=>{const d=new Drive(mech);for(let i=0;i<60;i++)d.step({forward:1});return d.vel.length()/mech.chassis.walk}

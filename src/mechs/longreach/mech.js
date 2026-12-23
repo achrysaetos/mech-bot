@@ -31,7 +31,7 @@ export default biped({
   glow:0x38d8ff,
   finishes:{...PAINT,glow:[0xe2fbff,.1,.2,0x38d8ff,4.2],lamp:[0xfff0d2,.05,.2,0xffdca8,7]},
   frame,girth:{legs:.86,arms:.84,foot:.95},
-  bones:{chest:null,back:null,head:null,waist:null,forearm:null,hand:null,thigh:null,knee:null,shin:null,foot:null},
+  bones:{chest:null,back:null,head:null,waist:null,upperarm:null,forearm:null,hand:null,thigh:null,knee:null,shin:null,foot:null},
   armour:tailor(frame,{upperarm:{L:along('L',upperarm),R:along('R',upperarm)},chest,back,head,waist,pauldron:{L:plateL,R:plateR},forearm:{L:forearm,R:gunarm},hand:{L:hand,R:fist},thigh,knee,shin,foot},{shoulder:[0,0,-.06],hand:{L:[-1,0,.04],R:[-1.62,0,0]},foot:1,toe:TOE}),
   hit:{pauldron:{L:[{box:[[.62,-.15,-.05],[1.45,3.3,1.9]]}],R:[{box:[[.35,.3,-.3],[1.6,1.1,3.4]]}]}},
 
