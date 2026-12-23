@@ -9,7 +9,7 @@ const span=(a,b)=>s=>smoothstep(s.brace,a,b)
 // How far the foot of the kneeling leg stands on its toes, in radians.
 export const HEEL=.95
 const leg=(drive,side)=>drive.legs.find(l=>l.id===side)
-const heel=(drive,side)=>Math.max(0,leg(drive,side).pitch)
+const heel=(drive,side)=>Math.max(0,leg(drive,side).roll)
 // Where the feet go: the left one forward, and then the right one back onto its toes.
 export const FEET={L:{at:[1.81,0,2.4],first:true},R:{at:[-1.66,0,-3.1]}}
 // How far a foot has got from under its hip to its place in the stance.
