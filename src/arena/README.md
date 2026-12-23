@@ -89,9 +89,12 @@ npm run arena -- duel 2                       # every pairing, twice
 npm run arena -- brawl 12                     # everyone at once, twelve times
 npm run arena -- duel 4 --mechs=kestrel,other # only these
 npm run arena -- duel 4 --toughness=3         # with other health
+node tools/crew-lab.mjs patch,rearm 3         # what a job of the crew is worth in the round after it
 ```
 
 The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for even duels that mostly reach the second or the third round, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
+
+A job of the crew should win at least 10 more fights in 100 than no job, or the break is only a wait. The best job must change with the damage.
 
 ## The place
 
