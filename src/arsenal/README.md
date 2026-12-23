@@ -6,8 +6,11 @@ The gun on the right arm comes off. Any mech can carry any gun: its own, the riv
 | --- | --- |
 | `numbers.js` | What the three crane guns do: shots, damage, kick, health |
 | `breach.js`, `cutter.js`, `siege.js` | Their models |
+| `gunsmith.js` | What those models share: paint, open pipes, stencil letters, handle, hose, shot counter, mount shoe |
 | `coupling.js` | The locking plate, the four claws and the feed socket that every mech gets |
 | `carry.js` | Turns a gun and a coupling into joints, parts, mounts, a weapon and a zone of a blueprint |
+| `view.js` | A gun without a mech: in a rack, on the floor, on a wall of the garage |
+| `stand.js` | The rack and its loader arm |
 | `index.js` | The list of guns, and `carrying(mech,'breach')`: that mech with another gun in its hand |
 | `../combat/hands.js`, `../combat/racks.js` | The rules of the swap and of the racks |
 
@@ -45,8 +48,25 @@ export default {
 - The shoe of the gun fills x from -.2 to 0, y to ±.34 and z to ±.45. Keep the space round it free down to x = -.3, because the claws close over it.
 - The handle is an upright bar round `grip`, .16 m thick, `fit.fist`+.12 long to each side. The arm that carries it joins it there, clear of the fist.
 - `glow`, `signal`, `hot` and `glass` take the colour of the mech that carries the gun.
-- A joint moves with `move`, on any axis, and turns about one axis with `turn` or `spin`. It may hang from another joint of the gun with `parent`. The signals are the gun's own: `recoil`, `raise`, `spun`, `burn` (1 while it fires), `spent` (1 once empty), `used` (shots fired so far: 0 to 6, not 0 to 1), `open`, `case` and `load`.
-- Up to 7,000 triangles in the fight version (`f.lite`), about 25,000 in the full one.
+- A joint moves with `move`, on any axis, and turns about one axis with `turn` or `spin`. It may hang from another joint of the gun with `parent`. The signals are the gun's own: `recoil`, `raise`, `spun`, `burn` (1 while it fires), `spent` (1 once empty), `used` (shots fired so far: 0 to 6, not 0 to 1), and `open`, `case`, `lift`, `load`, `tray` and `ram`, which follow the curves in `after`. Several signals on one joint add up.
+- Up to 20,000 triangles in the fight version (`f.lite`) and 80,000 in the full one. The crowd version (`f.kit.lite==='crowd'`) takes about 6,000, and every part has to draw something in it.
+- Barrels are open pipes. `turn` and `revolve` close their ends, so use `pipe()` from `gunsmith.js`.
+- In a rack the gun lies on two saddles, at z = .2 and z = 3.15. They rise to its underside by themselves, as long as that is between 1.38 and .08 m below the barrel's axis (y = 0). The middle of the gun at z = 3.15 lies over the middle of the rack.
+
+These fields are optional:
+
+| Field | What |
+| --- | --- |
+| `after` | `{open:[[.25,0],[.45,1]]}`: what a signal does after a shot, as seconds since the first shot of the burst and a level |
+| `signals` | `{lid:level=>smoothstep(level('raise'),.2,.7)}`: signals that the gun works out from its other ones. Use them to let parts move one after the other, and to keep a sum between 0 and 1 |
+| `heats` | `{core:'heat'}`: the bare metal of that part glows as far as the signal says. .4 is still dark, .6 dull red, .7 orange, 1 nearly white. A finish with a metalness of .7 or more glows fully and one of .3 not at all, so two or three finishes make a hot throat and a dark lip |
+| `chambers`, `casing` | Where the rounds sit, and how a fired one is drawn. It falls out as `case` starts |
+| `vents` | Points that blow off steam after a burn |
+| `tail` | Where the blast out of the back starts |
+| `clasp` | Where the loader takes the gun, if not in the middle of its outer side at z = .3 |
+| `good`, `cost` | One line each for the garage |
+
+The last word in the name of a finish says how it wears. `'steel/mid'` is rubbed bright at its edges like `mid`, `'brass/bore'` stays clean like `bore`, and any name that is not metal in `src/mech/worn.js` is paint that chips.
 
 ```sh
 npm run page && npm run render -- --mech=thunderhead --gun=breach main:final upper:final
