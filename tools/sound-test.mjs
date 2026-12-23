@@ -65,7 +65,10 @@ try{
     for(let k=0;k<3;k++){rack.left=.01;for(let i=0;i<4;i++)arena.advance(1/60)}
     battle.lift(rack);for(let i=0;i<4;i++)arena.advance(1/60)
   })
-  await page.click('.ar-leave');await until('it plays outside the arena',()=>sound.context.state==='suspended')
+  await page.click('.ar-leave');await until('the garage is silent',()=>document.body.classList.contains('inGarage')&&sound.context.state==='running'&&level()>.0005)
+  assert.ok(await page.isVisible('#sound'),'no sound button in the garage')
+  await page.waitForFunction(()=>garage.state().built,null,{timeout:240000});await page.click('.gm-title .ways button:last-child')
+  await until('it plays in the inspector',()=>sound.context.state==='suspended')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
   console.log('First click, worker, mute, pause, level and leaving OK')
 }finally{await browser.close()}
