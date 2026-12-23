@@ -2,7 +2,6 @@
 // Fire, smoke and dust are gas.js, sparks and marks are particles.js, shots in flight are not here.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {world} from '../render/world.js'
 import {air} from '../render/layers.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
