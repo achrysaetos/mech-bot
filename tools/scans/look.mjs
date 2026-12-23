@@ -16,4 +16,5 @@ try{
     const start=Date.now(),png=await page.evaluate(n=>window.look(n),name)
     writeFileSync('checks/scans-'+name.toLowerCase()+'.png',Buffer.from(png.split(',')[1],'base64'));console.log(name,Date.now()-start,'ms')
   }
+  console.log('decode and unpack, ms',await page.evaluate(()=>window.time))
 }finally{await browser.close()}

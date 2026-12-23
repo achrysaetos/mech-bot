@@ -50,13 +50,12 @@ vec4 scanBox(float layer,vec3 p,vec3 n,out vec3 bump){
   return sum;
 }
 // A wide floor or wall without a visible repeat: two copies of the picture, shifted by an amount that changes from place
-// to place, and blended where the amount changes. Three reads.
+// to place, and blended where the amount changes. Two reads. Not for patterns (TREAD, GRATE, CLAD, HOSE): they would break.
 vec4 scanGround(float layer,vec2 uv){
-  float k=texture(scanMap,vec3(uv*.043+.17,WEAR)).b*8.,i=floor(k),f=fract(k);
+  float k=4.+1.7*sin(uv.x*.61+1.3*sin(uv.y*.37))+1.7*sin(uv.y*.53+1.9*sin(uv.x*.29)),i=floor(k),f=k-i;
   vec2 dx=dFdx(uv),dy=dFdy(uv);
-  vec2 a=sin(vec2(3.,7.)*i),b=sin(vec2(3.,7.)*(i+1.));
-  vec4 A=textureGrad(scanMap,vec3(uv+a,layer),dx,dy),B=textureGrad(scanMap,vec3(uv+b,layer),dx,dy);
-  return mix(A,B,smoothstep(.2,.8,f-.35*(A.r-B.r)));
+  vec4 A=textureGrad(scanMap,vec3(uv+sin(vec2(3.,7.)*i),layer),dx,dy),B=textureGrad(scanMap,vec3(uv+sin(vec2(3.,7.)*(i+1.)),layer),dx,dy);
+  return mix(A,B,smoothstep(.3,.7,f-.5*(A.r-B.r)));
 }
 // How much of the paint is gone, 0 or 1 with a soft edge. chips is scan(WEAR,..).r and amount is the share of the surface.
 float scanChips(float chips,float amount){float t=1.-sqrt(clamp(amount,0.,1.));return smoothstep(t-.012,t+.03,chips)*step(1e-4,amount);}
@@ -71,20 +70,24 @@ async function pixels(bytes,type){
   return {width,height,data:c.getImageData(0,0,width,height).data}
 }
 // A grey sheet holds the four channels as quarters: R G above B A. Its rows run from the top, where v is 1.
+// It comes as pixels of four equal bytes, so one 32-bit read and a mask are enough.
 function unpack({width,data},into,layer,size){
-  const half=width/2,out=layer*size*size*4,step=half/size
-  const start=[0,half,half*width,half*width+half]
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-    const o=out+((size-1-y)*size+x)*4
-    for(let k=0;k<4;k++){
-      if(step>=1)into[o+k]=data[(start[k]+Math.floor(y*step)*width+Math.floor(x*step))*4]
-      else{
-        // A small sheet: smooth enlargement that wraps round the borders of the quarter.
-        const fx=(x+.5)*step-.5+half,fy=(y+.5)*step-.5+half,ix=Math.floor(fx),iy=Math.floor(fy),s=fx-ix,t=fy-iy
-        const x0=ix%half,x1=(ix+1)%half,y0=start[k]+iy%half*width,y1=start[k]+(iy+1)%half*width
-        into[o+k]=(data[(y0+x0)*4]*(1-s)+data[(y0+x1)*4]*s)*(1-t)+(data[(y1+x0)*4]*(1-s)+data[(y1+x1)*4]*s)*t+.5
-      }
+  const half=width/2,from=new Uint32Array(data.buffer),to=new Uint32Array(into.buffer,into.byteOffset+layer*size*size*4,size*size)
+  if(half===size){
+    for(let y=0;y<size;y++){
+      const o=(size-1-y)*size,a=y*width,b=a+size,c=(y+size)*width,d=c+size
+      for(let x=0;x<size;x++)to[o+x]=from[a+x]&0xff|from[b+x]&0xff00|from[c+x]&0xff0000|(from[d+x]&0xff)<<24
     }
+    return
+  }
+  // A sheet of half the size: smooth enlargement to twice, wrapping round the borders of each quarter.
+  if(half*2!==size)throw Error('A sheet must be as large as the array, or half')
+  const start=[0,half,half*width,half*width+half],line=[new Uint8Array(half),new Uint8Array(half)]
+  for(let k=0;k<4;k++)for(let y=0;y<size;y++){
+    const near=y>>1,next=(near+(y&1?1:half-1))%half
+    for(const [n,row] of [near,next].entries())for(let x=0,s=start[k]+row*width;x<half;x++)line[n][x]=data[(s+x)*4]
+    const [p,q]=line,o=((size-1-y)*size+layer*size*size)*4+k
+    for(let x=0;x<size;x++){const i=x>>1,j=x&1?(i+1)%half:(i+half-1)%half;into[o+x*4]=(9*p[i]+3*p[j]+3*q[i]+q[j]+8)>>4}
   }
 }
 // A colour picture with its height as a grey copy underneath.
@@ -95,6 +98,8 @@ function unpackTint({width,data},into,layer,size){
     into[o]=data[i];into[o+1]=data[i+1];into[o+2]=data[i+2];into[o+3]=data[h]
   }
 }
+// Milliseconds that decoding and unpacking took, for tests.
+export const scansTime={decode:0,unpack:0}
 const breathe=()=>new Promise(done=>setTimeout(done))
 let loading
 // sheets is {steel:{map:Uint8Array,tint:Uint8Array},..}. One layer at a time, with a pause between, so that the page stays awake.
@@ -104,8 +109,10 @@ export function loadScans(sheets,type='image/avif'){
     for(const [name,sheet] of Object.entries(sheets)){
       const layer=LAYER[name.toUpperCase()]
       if(layer===undefined)throw Error('No layer for the scan '+name)
-      unpack(await pixels(sheet.map,type),m.image.data,layer,SIZE)
-      if(sheet.tint)unpackTint(await pixels(sheet.tint,type),t.image.data,layer,TINT)
+      const a=performance.now(),[grey,tinted]=await Promise.all([pixels(sheet.map,type),sheet.tint&&pixels(sheet.tint,type)]),b=performance.now()
+      unpack(grey,m.image.data,layer,SIZE)
+      if(tinted)unpackTint(tinted,t.image.data,layer,TINT)
+      scansTime.decode+=b-a;scansTime.unpack+=performance.now()-b
       await breathe()
     }
     m.needsUpdate=t.needsUpdate=true
