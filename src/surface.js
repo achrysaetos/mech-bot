@@ -102,8 +102,8 @@ export function surface(mat,shared,paint=true){
       // What the fight did: marks, soot and scorching.
       totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y;
       scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,totalEmissiveRadiance,vehicleP,restN,cavity,enamel);
-`:'')+`      normal=normalize(normal+tilted(lip,restN,normal));
-      if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));
+      if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));`:'')+`
+      normal=normalize(normal+tilted(lip,restN,normal));
     `).replace('void main() {',`
 float partMetal(float m){return step(.55,m);}
 // A tilt that was found in the pose the model was drawn in, turned with the part to where it is now.
