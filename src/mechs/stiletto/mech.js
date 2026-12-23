@@ -32,6 +32,7 @@ const hinge=offset(VENT.at,turned([VENT.hinge,0,-.04],VENT.turn))
 const [tilt,splay]=NOZZLE.turn,exhaust=turned([0,-Math.sin(tilt),-Math.cos(tilt)],[0,splay,0])
 const lift=turned(turned([0,0,1],[LIFT.tilt,0,0]),LIFT.turn),burn=offset(LIFT.at,turned(LIFT.jet,LIFT.turn))
 
+const leftward=({vel,yaw})=>(vel.x*Math.cos(yaw)-vel.z*Math.sin(yaw))/24
 const cells={kind:'missile',mount:['cellL','cellR'],range:60,homing:3,splash:1.2}
 
 export default biped({
@@ -85,20 +86,22 @@ export default biped({
 
   // Everything it does at speed is part of one slide. Its shots push it, and the blades bend its path.
   brace:{name:'Slide',kind:'slide',start:'dash',in:.12,out:.35,speed:1,turn:1,gives:{spread:.6},carried:{wings:{off:.5}},move:slide},
-  // slip is how fast it slides to its left, skid how hard it brakes on its feet at the end.
+  // slip is how fast it slides to its left, skid how hard it brakes on its feet at the end. The trailing
+  // foot reaches down with reach, which is gone before the feet land.
   signals:{
     dash:s=>Math.max(0,s.thrust),
-    slip:(s,{vel,yaw})=>s.boost*(vel.x*Math.cos(yaw)-vel.z*Math.sin(yaw))/24,
+    slip:(s,d)=>s.boost*leftward(d),
+    reach:(s,d)=>s.boost**4*leftward(d),
     bend:s=>s.carve*s.boost,
     skid:(s,d)=>d.stand.phase==='out'?s.brace*Math.min(1,d.vel.length()/HOLD):0
   },
   joints:{
-    base:{move:{y:{skid:-.9}},turn:{x:{dash:.2,skid:-.16,surge:.06},z:{bend:-.18,slip:-.14}}},
-    chest:{turn:{x:{dash:.16,skid:.12},z:{strafe:-.05,bend:-.08,slip:.05}}},
+    base:{move:{y:{skid:-.9}},turn:{x:{dash:.2,skid:-.16,surge:.06},z:{bend:-.18,slip:-.3}}},
+    chest:{turn:{x:{dash:.16,skid:.12},z:{strafe:-.05,bend:-.08,slip:.1}}},
     // Each shot throws the bolt back. The magazine can drop out of the left gun.
     'bolt.L':{parent:'wrist.L',at:fist(1),move:{y:{'recoil.smgL':slam[1]},z:{'recoil.smgL':slam[2]}}},
     'mag.L':{parent:'wrist.L',at:offset(fist(1),turned([0,.3,.94],held))},
-    neck:{turn:{x:{dash:-.32},z:{bend:.2,slip:.08}}},
+    neck:{turn:{x:{dash:-.32},z:{bend:.2,slip:.18}}},
     ...both((k,s)=>({
       ['shoulder.'+k]:{turn:{x:{dash:-.36}}},
       // The pods tip back in a dash, and lean against the way it wants to go.
@@ -116,7 +119,7 @@ export default biped({
   // One leg trails far back. The feet swing out to the side that it slides from.
   chassis:{
     walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:9.8,windup:.16},
-    trail:{L:{x:{slip:-1.1,bend:-.5,skid:.35},y:{dash:.3},z:{dash:-1.2,skid:1.1},tilt:{dash:.4}},R:{x:{slip:-1.1,bend:-.5,skid:-.35},y:{dash:1.2,slip:.4},z:{dash:-1.65,skid:-.5},tilt:{dash:.8}}}
+    trail:{L:{x:{slip:-1.5,bend:-.5,skid:.35},y:{dash:.45,reach:.5},z:{dash:-1.2,skid:1.1},tilt:{dash:.4}},R:{x:{slip:-1.5,bend:-.5,skid:-.35},y:{dash:1.2,reach:-.5},z:{dash:-1.65,skid:-.5},tilt:{dash:.8}}}
   },
   jets:['L','R'].flatMap(k=>[
     {part:'pod.'+k,at:offset(NOZZLE.at,exhaust.map(n=>n*.4)),dir:exhaust,radius:.3,length:4.6},
