@@ -24,7 +24,7 @@ void main(){
         if(k>=floodCount)break;
         if(floodAt[k].w<.5)continue;
         vec3 f=floodLight(k,p,d);
-        l+=f*(.08+.5*pow(max(dot(ray,d),0.),6.));
+        l+=f*(.022+.4*pow(max(dot(ray,d),0.),8.));
       }
     }else l+=hazeSun*face*.75;
     sum+=left*(1.-keep)*l;left*=keep;past=next;
