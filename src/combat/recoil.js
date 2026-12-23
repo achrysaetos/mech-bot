@@ -12,10 +12,11 @@ const KNEEL=1.7                 // its own gun never hits it harder than this, w
 const LOOSE=2.2                 // a mech off the ground or on its thrusters is pushed this much further
 
 export const recoil=battle=>{
-  for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null,forced:null}
+  for(const f of battle.fighters)f.recoil={asked:0,firing:0,left:0,load:0,pending:null,forced:null,own:false,reload:{}}
   const at=f=>round(f.middle)
   // A big shot that needs the stance can share its barrel with a plain one on another trigger. The barrel
-  // fires one of them at a time, and after any shot both wait for the reload.
+  // fires one of them at a time and reloads after any shot. The big one goes into its stance and winds up
+  // in that time, so `reload` holds only what is left of the wait before its wind-up.
   const shared=(a,b)=>a.spec.slot!==b.spec.slot&&(a.spec.brace||b.spec.brace)&&a.spec.mounts?.some(m=>b.spec.mounts?.includes(m))
   const taken=(f,w)=>Object.values(f.weapons).some(o=>(o.phase==='windup'||o.phase==='firing')&&shared(o,w))
   function report(f){
@@ -33,21 +34,25 @@ export const recoil=battle=>{
     input(input,f){
       const {brace}=f.mech,r=f.recoil
       if(!brace)return input
+      // A pull on the trigger while it stumbles from its own last shot counts too.
+      if(r.own&&!r.pending&&brace.start==='hold')r.pending=Object.values(f.weapons).find(w=>w.spec.brace&&input[w.spec.slot]&&!w.clock&&!w.disabled)?.id??null
       const gun=r.pending&&f.weapons[r.pending]
-      if(gun&&(input.boost||input.jump||gun.disabled||f.stun>0||f.overheated||!f.drive.stand.most||f.drive.stand.broken))r.pending=null
+      // The kick of its own gun or the heat of the shot itself does not make it forget the shot.
+      if(gun&&(input.boost||input.jump||gun.disabled||!r.own&&(f.stun>0||f.drive.stand.broken)||f.overheated&&gun.phase==='ready'||!f.drive.stand.most))r.pending=null
       r.forced=r.pending&&!input[gun.spec.slot]?gun.spec.slot:null
       if(r.forced)input={...input,[r.forced]:true}
       return {...input,brace:brace.start==='fire'?r.firing>0&&input.forward>.2:!!input.brace||r.asked>0||!!r.pending&&!taken(f,f.weapons[r.pending])}
     },
     // The trigger of a gun that needs the stance puts the mech in it first.
     ready(yes,f,w){
-      const {stand}=f.drive,{pending,forced}=f.recoil
+      const {stand,altitude}=f.drive,{pending,forced,own,reload}=f.recoil,{boost,jump}=f.input
       // Only the guns that wait for the stance hear a trigger that is no longer held.
       if(forced===w.spec.slot&&!w.spec.brace)return false
       if(!yes||pending&&shared(f.weapons[pending],w))return false
-      const free=!taken(f,w)
+      const free=!taken(f,w)&&!reload[w.id]
       if(!w.spec.brace||f.mech.brace?.start!=='hold'||!stand.most||stand.set&&free)return free
-      if(!stand.broken)f.recoil.pending=w.id
+      // On its thrusters or in the air it cannot get into the stance, so nothing else has to wait for it.
+      if((own||!stand.broken)&&!boost&&!jump&&altitude<=0)f.recoil.pending=w.id
       return false
     },
     spread:(radians,f)=>radians*f.given('spread'),
@@ -56,6 +61,8 @@ export const recoil=battle=>{
         const r=f.recoil,{stand}=f.drive
         report(f)
         for(const key of ['asked','firing','left'])r[key]=max(0,r[key]-dt)
+        r.own&&=r.left>0||stand.broken
+        for(const id in r.reload)r.reload[id]=max(0,r.reload[id]-dt/f.given('cooldown'))
         r.load=max(0,r.load-stand.limit*dt/FADE)
         // A stance that helps lets the clocks of the guns run faster.
         const faster=(w,name)=>{const k=f.given(name);if(k!==1&&w.clock)w.clock=max(1e-5,w.clock-dt*(1/k-1))}
@@ -69,7 +76,11 @@ export const recoil=battle=>{
     fired(f,w,from,dir){
       const {drive}=f,{stand}=drive,{impulse,brace}=w.spec,r=f.recoil
       r.firing=FIRING
-      for(const o of Object.values(f.weapons))if(shared(o,w))o.clock=max(o.clock,min(o.spec.cooldown,w.spec.cooldown))
+      for(const o of Object.values(f.weapons))if(shared(o,w)){
+        const wait=min(o.spec.cooldown,w.spec.cooldown)
+        if(o.spec.brace)r.reload[o.id]=max(0,wait-o.spec.windup)
+        else o.clock=max(o.clock,wait)
+      }
       if(brace){r.asked=max(r.asked,brace);if(r.pending===w.id)r.pending=null}
       if(!impulse)return
       const back=dir.clone().setY(0).normalize().negate(),heavy=impulse>HEAVY*stand.limit,share=(impulse+(heavy?r.load:0))/stand.limit
@@ -79,7 +90,7 @@ export const recoil=battle=>{
       const grounded=drive.altitude<=0&&drive.boost<.3,slide=share>1?SLIDE[0]+SLIDE[1]*(share-1):0,thrown=grounded?slide:0
       if(slide)r.load=0
       if(thrown){
-        r.asked=0;f.input.brace=false
+        r.asked=0;r.own=true;f.input.brace=false
         r.left=min(DAZE[2],DAZE[0]+DAZE[1]*(share-1))
         stand.fall()
         if(drive.stagger)drive.stagger({x:back.x,z:back.z,power:min(share,KNEEL)})

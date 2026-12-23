@@ -107,6 +107,7 @@ function receiver(r){
   }
   const t=h.on(r,UP,-1.62,.5);t.pad(D,[0,0,.01],.16,.5,.05,.04,.01);t.pad('gap',[0,0,.036],.07,.36,.012,.02,.003)
   // Lower receiver, long and swept.
+  eye(h.on(r,UP,-1.27,.5),.72)
   const b=shell([[-1.2,.2,-.44,-.24,.06,.06],[-.7,.24,-.56,-.2,.08,.08],[.78,.28,-.58,-.2,.08,.08],[.98,.36,-.84,-.24,.08,.12],[1.6,.36,-.82,-.24,.08,.12],[1.84,.28,-.68,-.3,.07,.1]])
   b.piece(r,A,-1.2,.76,{bevel:.018}).piece(r,A,.8,1.84,{bevel:.02})
   // The waist over the locking plate, with the recoil rod in a trough along its top.
@@ -173,8 +174,8 @@ function coils(r){
   // Cowl above and cradle below. Both taper onto the rails.
   const c=shell([[1.7,.38,.38,.62,.13,.03],[2.0,.49,.32,.69,.2,.03],[2.78,.47,.32,.67,.2,.03],[3.16,.37,.38,.645,.15,.03],[3.4,.31,.42,.63,.11,.03]])
   c.piece(r,L,1.7,3.4,{bevel:.026})
-  // The crane lifts the rifle by two eyes, and two people steady it by the bars.
-  for(const z of [2.12,2.86])eye(c.on(r,UP,z,.5),.72)
+  // The crane lifts the rifle by two eyes, one in front of the sight and one behind it. Two people steady it by the bars.
+  eye(c.on(r,UP,3.2,.5),.72)
   const d=shell([[1.78,.36,-.76,-.38,.03,.16],[2.06,.46,-.73,-.33,.03,.19],[2.78,.44,-.7,-.33,.03,.19],[3.2,.31,-.61,-.37,.03,.13],[3.5,.25,-.56,-.4,.03,.08]])
   d.piece(r,L,1.78,3.5,{bevel:.024})
   if(!r.lite)grab(d.on(r,LOWOUT,2.42,.5),[-.42,.17,.07],[.42,.17,.07],{feet:3,r:.018})
