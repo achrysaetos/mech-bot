@@ -1,5 +1,6 @@
 import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
+import {climate} from './worn.js'
 
 const UP=new Vector3(0,1,0)
 const built=new Map()
@@ -19,10 +20,11 @@ export class MechView{
     this.root=new Group();this.root.name=mech.id
     this.loose=new Set()
     if(detail==='full'){
-      const {root,stats}=compile(mech,{audit:false})
+      const {root,stats}=compile(mech,{audit:false,worn:true})
       this.model=root;this.root.add(root);this.stats=stats
       this.nodes=this.names.map(n=>root.getObjectByName(n))
       this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]
+      for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
     const {geometry,stats,centres}=light(mech,detail)
@@ -31,7 +33,7 @@ export class MechView{
     this.wear=new DataTexture(new Float32Array(this.names.length*4),this.names.length,1,RGBAFormat,FloatType)
     this.wear.magFilter=this.wear.minFilter=NearestFilter;this.wear.needsUpdate=true
     const material=new MeshStandardMaterial({name:'fight',vertexColors:true,metalness:1,roughness:1})
-    material.userData.wear=this.wear
+    Object.assign(material.userData,{wear:this.wear,weather:climate(mech)})
     this.materials=[material]
     this.nodes=this.names.map(name=>{const b=new Bone();b.name=name;return b})
     const mesh=this.model=new SkinnedMesh(geometry,material)
