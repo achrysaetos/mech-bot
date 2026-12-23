@@ -1,4 +1,5 @@
 // node tools/effects-lab.mjs blast,muzzle,wall,floor,hit,step,tower [--at=.02,.06,.15,.3,.6,1.2,2.2,4] [--w=640] [--h=420]
+// The scene `gun` fires a real gun from its own barrels: --mech=broadside --gun=rotaryL.
 // One effect at a time in the real arena, as a strip of moments in checks/effect-<name>.png.
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
@@ -13,15 +14,15 @@ try{
   page.on('pageerror',e=>console.error(e.stack));page.on('console',m=>['error','warning'].includes(m.type())&&console.error(m.text().slice(0,3000)))
   await page.goto(pageURL('?verify#arena'))
   await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
-  await page.evaluate(async()=>{
-    arena.suspend(true)
-    await arena.start({seed:7,entries:['kestrel','thunderhead'].map(id=>({id,pilot:{skill:.9}}))})
+  await page.evaluate(async second=>{
+    await scansReady();arena.suspend(true)
+    await arena.start({seed:7,entries:['kestrel',second].map(id=>({id,pilot:{skill:.9}}))})
     arena.suspend(true)
     for(let i=0;i<60;i++)arena.advance(1/60)
     window.fx=arena.cast[0].body.fx
-  })
+  },flag('mech','thunderhead'))
   for(const name of names){
-    const url=await page.evaluate(({name,at,W,H})=>{
+    const url=await page.evaluate(({name,at,W,H,gun})=>{
       const {match,cast,eye}=arena,{fighters}=match.battle,[a,b]=fighters,{camera}=eye
       const canvas=document.querySelector('canvas'),cols=Math.min(4,at.length),sheet=Object.assign(document.createElement('canvas'),{width:W*cols,height:H*Math.ceil(at.length/cols)}),c=sheet.getContext('2d')
       const near=['muzzle','howitzer','autocannon','rockets','hit','light','step','land','vent'].includes(name)
@@ -30,6 +31,14 @@ try{
       const look=(from,to,fov)=>{camera.position.set(...from);camera.lookAt(...to);camera.fov=fov;camera.updateMatrixWorld()}
       const big=b.mech.weapons,fire=(who,weapon,at,dir)=>fx.event({type:'fire',who,weapon,mount:Object.keys(fighters[who].mech.mounts)[0],shot:1,at,dir,time:match.battle.time+Math.random()},match)
       const scenes={
+        gun(){
+          const spec=b.mech.weapons[gun],mount=[spec.mount].flat()[0],{at,dir}=b.drive.muzzle(mount),d=b.mech.height
+          camera.position.copy(at).addScaledVector(dir,d*.25);camera.position.x+=dir.z*d*.75;camera.position.z-=dir.x*d*.75
+          camera.lookAt(at.clone().addScaledVector(dir,d*.2));camera.fov=42;camera.updateMatrixWorld()
+          let wait=0,left=spec.burst||1
+          tick=()=>{if(left>0&&(wait-=1/60)<=0){left--;wait+=spec.gap||1;const {at,dir}=b.drive.muzzle(mount);fx.event({type:'fire',who:1,weapon:gun,mount,shot:left,at:at.toArray(),dir:dir.toArray(),time:match.battle.time},match)}}
+        },
+        chips(){look(spot(0,1.1,3),spot(0,.5,6),40);fx.shards(0,...spot(-.8,1.4,6),0,.4,0,40,1.4,1.1,0,60);fx.shards(1,...spot(.9,1.4,6),0,.4,0,30,1.4,.9,0,60)},
         blast(){look(spot(-26,3,22),spot(0,6,22),46);fx.event({type:'impact',who:1,weapon:'howitzerR',shot:991,at:spot(6,.2,22),splash:7,struck:null,time:0},match)},
         muzzle(){look(spot(-15,7,6),spot(0,8.5,9),52);fire(0,'pike',spot(0,8.5,4),[f[0],0,f[1]])},
         howitzer(){look(spot(-20,5,10),spot(0,9,10),52);fire(1,'howitzerR',spot(0,9,4),[f[0],.06,f[1]])},
@@ -53,13 +62,13 @@ try{
       const from=camera.position.clone(),turn=camera.quaternion.clone()
       let now=0
       at.forEach((t,i)=>{
-        while(now<t-1e-6){const d=Math.min(1/60,t-now);tick();fx.update(d,match);now+=d}
+        while(now<t-1e-6){const d=Math.min(1/60,t-now);tick();arena.advance(d);now+=d}
         camera.position.copy(from);camera.quaternion.copy(turn)
         for(let k=0;k<4;k++)arena.paint()
         c.drawImage(canvas,i%cols*W,Math.floor(i/cols)*H,W,H)
       })
       return sheet.toDataURL('image/png')
-    },{name,at,W,H})
+    },{gun:flag('gun','autocannon'),name,at,W,H})
     writeFileSync(`checks/effect-${name}.png`,Buffer.from(url.split(',')[1],'base64'));console.log(name)
   }
 }finally{await browser.close()}

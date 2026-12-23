@@ -105,7 +105,7 @@ export function support({root,fx,eye,software,pipeline}){
     },
     intercept(e){
       const [x,y,z]=e.from,[a,b,c]=e.at,from=V(x,y,z),to=V(a,b,c),dir=to.clone().sub(from).normalize(),{x:i,y:j,z:k}=dir
-      gas.add(JET,x,y,z,i*3,j*3,k*3,{size:1.5,life:.18,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.7})
+      gas.add(JET,x,y,z,i*3,j*3,k*3,{size:1.3,life:.1,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.7})
       fx.burst('puff',p.copy(from).addScaledVector(dir,-.9),{size:.45,v:q.copy(dir).multiplyScalar(-7)});fx.burst('puff',p.copy(from).addScaledVector(dir,.8),{size:.45,v:q.copy(dir).multiplyScalar(10)})
       fx.spray(x,y,z,i,j,k,6,22,.02,{wide:.3,life:.4});fx.light(x+i,y+j,z+k,WHITE,70,.05)
       streaks.bolt(a,b,c,x,y,z,.05,.045,WHITE,8,1.2);streaks.bolt(a,b,c,x,y,z,.3,.05,GREY,.3,0,3)

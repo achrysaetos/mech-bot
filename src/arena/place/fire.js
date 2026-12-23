@@ -38,8 +38,8 @@ export function fire(u){
       float soot=smoothstep(.36,.62,t+.1)*smoothstep(.18,.6,h)*(1.-smoothstep(.7,1.,h))*.42;
       // From outside, the near side of the ring stands between the camera and the fight.
       if(gl_FrontFacing){c*=.5;soot*=.35;}
-      float clear=clearness(where);
-      gl_FragColor=vec4((c*(1.-soot*.6)+soot*vec3(.05,.022,.012))*edge*clear,clamp(soot+body*fade*.25,0.,1.)*edge);
+      float shown=throughSmoke(where),clear=clearAir(where)*shown;
+      gl_FragColor=vec4((c*(1.-soot*.6)+soot*vec3(.05,.022,.012))*edge*clear,clamp(soot+body*fade*.25,0.,1.)*edge*shown);
     }`})
   const mesh=new T.Mesh(tube,m);mesh.frustumCulled=false;mesh.renderOrder=20
   return mesh

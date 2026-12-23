@@ -24,7 +24,7 @@ void main(){
     vec3 p=eyeAt+ray*s;
     float soak=thick(p.y)*(next-past),keep=exp(-soak);
     vec3 l=hazeColor;
-    if(shafts>0.){
+    if(shafts>0.&&keySize<.05){
       l+=hazeSun*face*keyOnce(p)*keyReach(p);
     }else l+=hazeSun*face*.75;
     sum+=left*(1.-keep)*l;left*=keep;past=next;
@@ -101,7 +101,7 @@ export class Haze{
       this.free();this.a=new WebGLRenderTarget(w,h,{type:HalfFloatType,format:RGBAFormat,depthBuffer:false,magFilter:NearestFilter,minFilter:NearestFilter})
     }
     const {uniforms:u,a}=this
-    u.eyeTurn.value.copy(eyeTurn);u.shafts.value=shafts?1:0;u.steps.value=shafts?14:4;u.mist.value=a.texture;u.size.value=[w,h]
+    u.eyeTurn.value.copy(eyeTurn);u.shafts.value=shafts?1:0;u.steps.value=shafts&&world.keySize.value<.05?14:5;u.mist.value=a.texture;u.size.value=[w,h]
     this.march.run(r,a);this.lay.run(r,target)
   }
   free(){this.a?.dispose();this.a=null}

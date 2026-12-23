@@ -12,7 +12,7 @@ A fight has three stages, and a new part belongs in one or two of them.
 | --- | --- | --- |
 | Weight, movement, recoil, the brace | `src/mech/drive.js`, `legs.js`, `brace.js`, `src/combat/recoil.js` | signals for the joints |
 | The animation system, and how each mech walks, turns, boosts, lands and stands | none: movement numbers stay with the part above | `src/mech/body.js`, the poses in `legs.js` |
-| Hits, stumbles, falls, getting up, limping | `src/mech/fall.js`: a mech that is down cannot act | `reel.js` |
+| Hits, stumbles, falls, getting up, limping, going down for good | `src/combat/balance.js` | `src/mech/reactions.js`, and `poise.js` for each mech's own way |
 | Aiming, firing, reloads, gun changes, getting into and out of the brace | none: the timing comes from the rules | poses in `src/mech/` |
 | Entrances, crew breaks, finishing blows, victory | none | a layer, and `eye.guest` for the camera |
 | Heat and steady aim | `src/combat/heat.js`, `aim.js` | |

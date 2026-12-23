@@ -3,7 +3,7 @@
 import {dice, seedOf, finish} from './dsp.js'
 import {GUNS, guess} from './guns.js'
 import {burn} from './guns/crane.js'
-import {machine} from './machines.js'
+import {CHARACTERS, machine} from './machines.js'
 import {IMPACTS, FLIGHT} from './impacts.js'
 import {PLACE, room} from './place.js'
 import {STANDS} from './stands.js'
@@ -33,6 +33,8 @@ export function recipes({mechs,guns,radius}){
   add('ui',UI);add('place',STANDS);add('place',PLACE)
   all['place.echo']={db:0,takes:1,wide:true,raw:true,make:(_,take,__,both)=>(both.sides??=room({radius}))[take]}
   for(const m of mechs)add(m.id,machine(m))
+  // The garage has no fight, but the mechs in it creak and one of them walks out.
+  if(!mechs.length)for(const id in CHARACTERS){const {step,creak}=machine({id});add(id,{step,creak})}
   for(const g of guns){
     const {charge,shot,after}=GUNS[g.id]||guess(g)
     add('gun.'+g.id,{shot,after})
