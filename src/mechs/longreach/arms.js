@@ -1,8 +1,9 @@
 import {Matrix4, Quaternion, Vector3} from 'three'
 import {O, V, mix, shape} from '../../mech/forge.js'
 import {shift} from './vector.js'
-import {Shell, edges, oct} from '../../mech/plating.js'
+import {Shell, edges, oct, slab} from '../../mech/plating.js'
 import {pin, ridge} from '../../mech/fittings.js'
+import {eye, grab, seam} from '../thunderhead/kit.js'
 import {insetPoly, recalcNormals, smoothShade} from '../../../geometry-quality-kit/procedural-mesh.js'
 
 const L='light',A='armor',W='white',M='mid',F='frame',D='dark',G='graphite'
@@ -91,6 +92,44 @@ function clamp(f,x,r=.66){
   g.link(D,[0,-.13,.01],[0,.13,.01],.05,.01,12);for(const u of [-.07,.07])g.link('nickel',[u,-.17,.01],[u,.17,.01],.026,.006,6)
 }
 
+// The upper arm: a forged beam between the shoulder drum and a fork that holds the elbow, with the ram that bends the
+// arm in front of it and its lines down the back. The origin is the shoulder, and the elbow is n further down.
+export function upperarm(f,s,n){
+  const e=[0,-n,0]
+  f.disk(D,O,'x',.58,1.1,.03,36);for(const x of [-.4,.4])f.disk('bronze',[x,0,0],'x',.6,.05,.012,36)
+  f.disk(M,O,'x',.615,.34,.02,36)
+  // Beam with two pockets milled into each side, so that a rib is left between them.
+  f.hull(F,'y',[[-n+.26,0,0,.32,.36,.07],[-n*.55,0,0,.36,.46,.09],[-.38,0,0,.5,.62,.13]],.022)
+  for(const k of [-1,1])for(const [y,h] of [[-n*.42,.3],[-n*.42-.42,.34]]){
+    const g=f.face([k*(.2-.045*(-y-.38)),y,0],'x',k)
+    g.border(M,shape(.24,h,.05),-.03,.022,.032,.006);g.pad('gap',O,.17,h-.07,.02,.03,.003)
+  }
+  // Fork and elbow drum.
+  for(const k of [-1,1]){
+    f.plate(G,'x',[[-.27,-n+.42],[.27,-n+.42],[.34,-n+.05],[.26,-n-.28],[-.26,-n-.28],[-.34,-n+.05]],k*.29-.05,k*.29+.05,.018)
+    const h=f.face([k*.43,-n,0],'x',k);h.disk(M,O,'z',.3,.16,.02,32);h.at([0,0,.06]).hub(O,.22,F,6)
+  }
+  f.disk(D,e,'x',.33,.86,.02,32);for(const x of [-.17,.17])f.disk('bronze',[x,...e.slice(1)],'x',.345,.05,.01,32)
+  // The ram that bends the arm, between two lugs, and a pair of thin ones that straighten it.
+  const top=[0,-.46,.46],low=[0,-n+.12,.42]
+  for(const [x,y,z] of [top,low]){f.hull(G,'z',[[z-.26,x,y,.3,.24,.06],[z,x,y,.3,.18,.07],[z+.09,x,y,.3,.1,.04]],.014);f.disk('nickel',[x,y,z],'x',.055,.38,.01,16)}
+  f.ram(top,low,.1)
+  for(const x of [-.13,.13])jack(f,[x,-.5,-.36],[x,-n+.16,-.36],.05)
+  // Two hoses and a pipe down the back, in clips.
+  const clip=[-n*.42,-n*.72]
+  ;[['rubber',-.07,.036],['rubber',.02,.036],['bronze',.1,.024]].forEach(([m,x,r])=>f.hose(m,[[x-.05,-.12,-.6],[x,-.5,-.5],[x,-n*.42,-.35],[x,-n*.72,-.32],[x*1.4,-n+.05,-.47]],r))
+  for(const y of clip)f.pad(M,[.015,y,-.36+.03*(y===clip[1])],.3,.07,.13,.02,.008)
+  // A blue plate stands off the outer side on four posts.
+  const w=slabPlate(f.at([.33,-n*.56,0],[0,Math.PI/2,0]),n)
+  if(f.lite)return
+  w.slash(-.05,.14,0,.034,.13,'ivory',3);w.ticks([0,-.12,0],.09,M);pin(w,[[-.13,.4],[.13,.4],[-.1,-.36],[.1,-.36]],0,.022)
+}
+function slabPlate(f,n){
+  for(const [x,y] of [[-.13,.4],[.13,.4],[-.1,-.36],[.1,-.36]])f.disk(D,[x,y,-.14],'z',.045,.2,.008,14)
+  slab(f,L,[[-.21,.38],[-.13,.5],[.13,.5],[.21,.38],[.18,-.36],[.1,-.48],[-.1,-.48],[-.18,-.36]],{t:.07,c:.035,under:null})
+  return f
+}
+
 // Left shoulder: a marksman's shield of three layers that wraps the front and the outside of the arm.
 export function plateL(f){
   // Drum with its dressing, and the yoke behind it.
@@ -142,6 +181,8 @@ export function plateL(f){
     [[1.0,.55,.91],[1.29,.63,.52],[1.33,.91,-.64],[1.09,.93,-1.01]]],{t:.13,c:.055,well:{at:[1,1],edge:.14,cut:.12,deep:.04}})
   if(f.lite)return
   if(cap.bed){const {f:p,poly}=cap.bed;p.plate(A,'z',insetPoly(poly,.014),-.02,.018,.008);p.grille([.1,0,.018],.36,.22,4,M,.045);pin(p,[[-.3,.06],[-.3,-.06]],.018,.02)}
+  eye(cap.on(1,2,0,.1),.9);grab(cap.on(0,1),[-.3,-.05,.1],[.3,-.05,.1],{feet:3})
+  seam(main.on(0,2),[-.55,-.02],[.1,-.02],[.1,.14]);seam(main.on(2,1),[-.2,.1],[.2,.1]);seam(under.on(2,2),[-.3,.06],[.28,.06])
   for(const u of [-.42,-.14,.14,.42])strake.on(0,1,u,-.24).bolt(0,0,0,.022)
   strake.on(0,0,0,-.24).bolt(0,0,0,.022)
   for(const [u,v] of [[-.42,-.44],[.42,-.44]])main.on(1,2,u,v).bolt(0,0,0,.024)
@@ -197,6 +238,9 @@ export function plateR(f){
   const line=[[.165,.957,-.3,.12],[.17,.977,-.72,.13],[.2,.937,-1.24,.1],[.25,.848,-1.84,.05]]
   bent(f,A,[[-1,.95],[0,-.25],[1,.3]].map(([k,drop])=>line.map(([x,y,z,w])=>[x+k*w,y-w*drop,z])),{t:.06,c:.018,b:.006})
   if(f.lite)return
+  // Lifting eye, a step along the edge and panel lines, all in the size of the people who work on it.
+  eye(tail.on(1,1,-.18,.05).at(O,[0,0,.2]),.9);const step=tail.on(0,1,0,.05);grab(step,[-.2,0,.1],[.2,0,.1])
+  seam(tail.on(2,1),[-.3,.24],[.17,.24],[.17,-.3]);seam(hood.on(1,0),[-.24,.34],[-.24,-.05],[.2,-.05])
   if(tail.bed){const {f:p,poly}=tail.bed;p.plate(A,'z',insetPoly(poly,.014),-.02,.018,.008);p.grille([0,.04,.018],.3,.3,4,M,.045)}
   for(const u of [-.42,.42])tail.on(2,0,u,-.44).bolt(0,0,0,.022)
   tail.on(2,1).slash(-.05,0,0,.034,.13,'ivory',3)

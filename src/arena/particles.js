@@ -222,7 +222,7 @@ void main(){
 export const SCORCH=0,SHEEN=1
 export class Marks{
   constructor(scorches,rest){
-    this.old=new Rows(scorches,12);this.rows=new Rows(rest,12)
+    this.old=new Rows(scorches,12);this.rows=new Rows(rest,12);this.both=[this.old,this.rows]
     this.sheet=new Sheet(scorches+rest,['spot','form','light'],{order:5,
       vertex:`
 varying vec2 st,ground;varying vec4 mark;varying vec3 hue;
@@ -263,10 +263,10 @@ void main(){
     d[i]=x;d[i+1]=z;d[i+2]=size;d[i+3]=random()*6.283;d[i+4]=0;d[i+5]=life;d[i+6]=kind;d[i+7]=alpha
     d[i+8]=tint.r*heat;d[i+9]=tint.g*heat;d[i+10]=tint.b*heat;d[i+11]=random()
   }
-  step(dt){for(const rows of [this.old,this.rows])for(let k=rows.count-1;k>=0;k--)if((rows.data[k*12+4]+=dt)>=rows.data[k*12+5])rows.drop(k)}
+  step(dt){for(const rows of this.both)for(let k=rows.count-1;k>=0;k--)if((rows.data[k*12+4]+=dt)>=rows.data[k*12+5])rows.drop(k)}
   draw(){
     this.sheet.begin()
-    for(const rows of [this.old,this.rows]){
+    for(const rows of this.both){
       const d=rows.data
       for(let k=0;k<rows.count;k++){
         const i=k*12,t=d[i+4]/d[i+5],old=d[i+6]===SCORCH,heat=old?exp(-d[i+4]*1.5):1

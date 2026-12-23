@@ -51,8 +51,9 @@ export const hands=battle=>{
   battle.forge=(spec,shots=spec.shots??null)=>({id:spec.id,name:spec.name,shots,hp:spec.hp*battle.toughness,max:spec.hp*battle.toughness})
   // Longreach's overcharge leaves the barrel of its rifle. Such a weapon of the mech works only with that gun in the hand.
   const riders=f=>Object.values(f.weapons).flatMap(w=>{
-    const {hand,mounts,parts}=f.mech,zone=!hand.guns[w.id]&&w.spec.mounts?.length&&parts[mounts[w.spec.mounts[0]].part]?.zone
-    return zone&&hand.guns[zone]?[[w,zone]]:[]
+    const {hand,mounts,zones}=f.mech,part=!hand.guns[w.id]&&w.spec.mounts?.length&&mounts[w.spec.mounts[0]].part
+    const gun=part&&Object.keys(hand.guns).find(id=>zones[id]?.parts.includes(part))
+    return gun?[[w,gun]]:[]
   })
   // Put a gun, or nothing, into the hand. Every other gun that this mech could carry is hidden.
   const hold=(f,gun)=>{

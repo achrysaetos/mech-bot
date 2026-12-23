@@ -55,6 +55,7 @@ varying vec4 partFinish;
 varying vec3 partGlow;
 varying vec3 partWear;
 #define enamelAmount partFinish.w
+#define LIT_KICK
 `+scarsGLSL
 }
 const fragment=`

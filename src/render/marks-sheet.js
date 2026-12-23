@@ -15,7 +15,7 @@ export const sheet={
   'emblem-thunderhead':[0,211,7,190,190],
   'emblem-longreach':[0,415,7,190,190],
   'emblem-broadside':[0,619,7,190,190],
-  'emblem-stiletto':[0,823,7,190,190],
+  'emblem-stiletto':[0,823,7,118,190],
   'zebra':[0,7,357,260,120],
   'arrow':[0,281,357,120,120],
   'cross':[0,415,357,120,120],

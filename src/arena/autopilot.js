@@ -211,7 +211,7 @@ export class Autopilot{
     judge(0,0)
     for(const way of COMPASS)for(const gear of c.boost>c.walk*1.05?[1,2]:[1])judge(way,gear)
     const moving=drive.vel.length()
-    this.stuck=this.gear&&f.stun<=0&&moving<c.walk*slow*.18?this.stuck+1:0
+    this.stuck=this.gear&&f.stun<=0&&!drive.staggered&&moving<c.walk*slow*.18?this.stuck+1:0
     if(this.stuck>9){this.stuck=0;this.detour=7;best={way:this.random()*PI*2,gear:1};this.flip*=-1}
     if(this.random()<.025)this.flip*=-1
     this.way=best.way;this.gear=best.gear

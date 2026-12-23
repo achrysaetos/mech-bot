@@ -1,7 +1,7 @@
 // The sound button and its slider. The choice is remembered. M turns the sound off and on.
 const KEY='mech-bot.sound',css=`
 #sound{position:fixed;z-index:6;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:none;align-items:center;gap:9px;color:#ece8dd;font:600 13px/1 var(--text,Arial,sans-serif);text-shadow:0 1px 3px #000a}
-body.inArena #sound,body.garage #sound{display:flex}
+body.inArena #sound,body.inGarage #sound{display:flex}
 body.scene #sound{opacity:.35}
 #sound button{all:unset;display:flex;align-items:center;gap:8px;min-height:32px;padding:0 2px;cursor:pointer}
 #sound button:focus-visible{outline:2px solid #f0a63c;outline-offset:3px}
