@@ -564,6 +564,7 @@ export function director({canvas}){
     else peepLook.value.copy(sight.dir)
     if(high&&s.other)peepFoe.value.set(s.other.at.x,s.other.at.y+s.other.top*.5,s.other.at.z,s.other.h*.62)
     else peepFoe.value.w=0
+    peep.peepCut.value=high?k:1-k
   }
 
   // ---- Hands on ----
