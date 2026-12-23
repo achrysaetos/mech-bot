@@ -34,6 +34,35 @@ export class Fighter{
   }
   // The strongest slow that has not run out.
   get slow(){return this.slows.reduce((a,b)=>a&&a.factor<=b.factor?a:b,null)}
+  // What its lost zones cost it: factors on speed and turn, and whether it can still jump.
+  assess(){
+    this.wounds={speed:1,turn:1,jump:true}
+    for(const zone of this.gone){
+      const {speed=1,turn=1,jump=true}=this.mech.zones[zone].lost
+      this.wounds.speed*=speed;this.wounds.turn*=turn;this.wounds.jump&&=jump
+    }
+  }
+  // Give a zone back `share` of its armour. A zone that was lost works again, with its weapons.
+  mend(name,share){
+    const z=this.zones[name]
+    z.hp=Math.max(z.hp,z.max*share)
+    if(!z.lost)return
+    z.lost=false
+    for(const id of this.mech.zones[name].weapons)this.weapons[id].disabled=false
+    this.assess();this.drive.stand.regain(this.gone);this.touch()
+  }
+  get gone(){return Object.values(this.zones).filter(z=>z.lost).map(z=>z.name)}
+  // Drop every shot that is being wound up or fired, or that waits for the stance.
+  cease(){
+    for(const w of Object.values(this.weapons))if(w.phase!=='away')Object.assign(w,{phase:'ready',left:0})
+    if(this.recoil)this.recoil.pending=null
+  }
+  // Put it down somewhere else, at rest. Damage and heat stay.
+  station({at,yaw}){
+    for(const w of Object.values(this.weapons))Object.assign(w,{phase:'ready',clock:0})
+    this.away.clear();this.stun=0;this.slows=[]
+    this.drive.reset({at,yaw});this.drive.stand.regain(this.gone);this.touch()
+  }
   // Its stance, for pilots and the display, or null for a mech without one.
   get braceState(){
     const {stand}=this.drive,{spec}=stand
