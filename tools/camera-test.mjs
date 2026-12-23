@@ -68,8 +68,8 @@ try{
     for(let i=0;i<60;i++){arena.advance(1/60);const {y}=camera.position;rush=Math.max(rush,Math.abs(y-way.at(-1)));way.push(y)}
     const lift={rush,from:way[0],to:way.at(-1),early:way[6]};hands.look();run(1)
     const pilot=[eye.kind,eye.watch],{battle}=arena.match,[me,foe]=battle.fighters
-    // The rival stands in the clear, under the crosshair.
-    const {eye:lens,yaw}=arena.hands.sight
+    // The rival stands in the clear, away from the shoulder of the own mech.
+    const {eye:lens}=arena.hands.sight,yaw=arena.hands.sight.yaw-.1
     me.drive.pos.set(-14,0,-32);run(.1);foe.station({at:[lens.x+Math.sin(yaw)*44,lens.z+Math.cos(yaw)*44],yaw:yaw+Math.PI});run(.3)
     const step=battle.step,point=foe.centre.clone(),dir=point.clone().sub(me.centre).normalize()
     battle.step=function(...a){

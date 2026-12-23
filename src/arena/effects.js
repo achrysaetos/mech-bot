@@ -7,6 +7,7 @@ import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {Shimmer} from './shimmer.js'
 import {scans, scansGLSL} from '../render/scans.js'
+import {dice, noise} from './cover/shape.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
 const {clamp}=T.MathUtils,TAU=PI*2
@@ -38,7 +39,7 @@ export function facing(p,s,normal){
 
 // Splinters of steel, lumps of concrete and empty cases are real little models.
 export const STEEL=0,STONE=1
-const BRASS=2
+const BRASS=2,SLAB=3
 function models(root,most){
   const part=(geometry,hex)=>{
     const g=geometry.index?geometry.toNonIndexed():geometry,c=new T.Color(hex),n=g.attributes.position.count
@@ -46,13 +47,15 @@ function models(root,most){
     g.computeVertexNormals()
     return g
   }
-  // A ball whose corners are pulled out or pushed in, and pressed flat.
-  const lump=(detail,flat,rough)=>{
-    const g=new T.IcosahedronGeometry(.5,detail),at=g.attributes.position,v=new T.Vector3()
+  // Concrete breaks along flat planes, and every plane is rough with gravel.
+  const chunk=(seed,flat)=>{
+    const g=new T.IcosahedronGeometry(1,2),at=g.attributes.position,v=new T.Vector3(),rnd=dice(seed)
+    const planes=Array.from({length:9},()=>new T.Vector4(...new T.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize(),.32+.18*rnd()))
     for(let i=0;i<at.count;i++){
       v.fromBufferAttribute(at,i)
-      const k=1-rough+2*rough*abs(sin(v.x*47+v.y*31+v.z*73))
-      at.setXYZ(i,v.x*k*1.25,v.y*k*flat,v.z*k)
+      const r=min(.68,...planes.map(p=>{const d=p.x*v.x+p.y*v.y+p.z*v.z;return d>.01?p.w/d:9}))
+      v.multiplyScalar(r*(1+.13*noise(v.x*5,v.y*5,v.z*5,seed)))
+      at.setXYZ(i,v.x*1.2,v.y*flat,v.z)
     }
     return g
   }
@@ -88,8 +91,9 @@ function models(root,most){
   }
   return [
     make({metalness:.6,roughness:.55},['CAST',.7,.6,3],part(scrap(),0x2c2b2a)),
-    make({metalness:0,roughness:.95},['RUBBLE',1.3,1.1,1],part(lump(0,.7,.34),0x5d5852)),
-    make({metalness:.85,roughness:.36},null,tube(.13,.13,.86,-.05,0x7d5a2c),tube(.09,.13,.16,.46,0x5d431f),tube(.15,.15,.07,-.5,0x4a3417))
+    make({metalness:0,roughness:.95},['RUBBLE',1.3,1.1,1],part(chunk(4,.8),0x7b7b78)),
+    make({metalness:.85,roughness:.36},null,tube(.13,.13,.86,-.05,0x7d5a2c),tube(.09,.13,.16,.46,0x5d431f),tube(.15,.15,.07,-.5,0x4a3417)),
+    make({metalness:0,roughness:.95},['RUBBLE',1.3,1.1,1],part(chunk(11,.45),0x7b7b78))
   ]
 }
 
@@ -457,9 +461,11 @@ export function effects({software,pipeline,wind}){
     for(const mesh of solid)mesh.count=0
     const d=chips.data
     for(let k=0;k<chips.count;k++){
-      const i=k*17,mesh=solid[d[i+15]]
+      const i=k*17,kind=d[i+15],mesh=solid[kind===STONE&&d[i+6]>0?SLAB:kind]
       turn.setFromAxisAngle(n.set(d[i+6],d[i+7],d[i+8]),d[i+9])
-      mesh.setMatrixAt(mesh.count++,place.compose(p.set(d[i],d[i+1],d[i+2]),turn,shape(d,i,size)))
+      // A piece that flies past the lens stays small, or it would hide the fight.
+      p.set(d[i],d[i+1],d[i+2]);const far=p.distanceTo(camera.position)/(d[i+13]+.01)
+      mesh.setMatrixAt(mesh.count++,place.compose(p,turn,shape(d,i,size).multiplyScalar(min(1,.02+far*far/60))))
     }
     for(const {count,instanceMatrix:m} of solid)if(count){m.clearUpdateRanges();m.addUpdateRange(0,count*16);m.needsUpdate=true}
     streaks.end();flares.end();marks.draw();shimmer.draw();gas.draw(camera)
