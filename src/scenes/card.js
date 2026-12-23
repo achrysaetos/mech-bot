@@ -29,7 +29,8 @@ export function card({skip}){
   look();document.head.append(el('style',{},css));document.body.append(root)
   let on=null
   const pass=e=>{
-    if(!on||e.repeat)return
+    // The keys belong to the result once the victory has begun.
+    if(!on||on==='victory'||e.repeat)return
     if(e.type==='keydown'&&!['Space','Enter','Escape'].includes(e.code))return
     if(e.type==='pointerdown'&&!(e.target instanceof HTMLCanvasElement&&e.pointerType!=='mouse'))return
     e.preventDefault();e.stopImmediatePropagation();skip()

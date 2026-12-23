@@ -182,14 +182,15 @@ export function hud({mechs,stills,actions}){
       if(n!==digit&&n>0){digit=n;hush();say(String(n),mode==='duel'?`${brief[0]} against ${brief[1]}`:`${battle.fighters.length} fighters`,.95,'count')}
     }
     if(phase!=='over')return
-    // The finishing blow and the rival's gun come first. The result stands beside the victory after them.
+    // The finishing blow and the rival's gun come first. The pilot's result stands beside the
+    // victory after them. Who only watched gets a card in the middle, so the winner is seen alone first.
     const {classList}=document.body,won=classList.contains('scene-victory')
     if(!won&&classList.contains('scene'))staged=true
     if(!ended||staged&&!won)ended=now
     flag(root,'over',filed&&!record.node.open)
     // The camera shows the last explosion and then the winner first. Slow motion stretches the fight
     // clock, so the wall clock sets the latest moment.
-    if(!filed&&(staged?won:match.clock>=4.5||now-ended>7500))file()
+    if(!filed&&(!staged||won)&&(staged&&match.player>=0||match.clock>=4.5||now-ended>7500))file()
   }
 
   function standings(now){
