@@ -33,7 +33,7 @@ export class Match{
     for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
     const places=stations(ground,order.map(i=>teams[i])),place=[]
     order.forEach((who,k)=>place[who]=places[k])
-    this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids},toughness:this.rules.toughness[mode],
+    this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids,wall:ground.wall},toughness:this.rules.toughness[mode],
       fighters:entries.map((e,i)=>({mech:e.mech,name:e.name,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined
