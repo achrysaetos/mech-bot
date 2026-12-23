@@ -40,7 +40,7 @@ try{
   mkdirSync('checks/swap',{recursive:true})
   for(const name of names.length?names:Object.keys(steps)){
     const [test,more=0]=steps[name]
-    await page.evaluate(name=>{if(['drop','reach','near','lock','wake','done'].includes(name))swapLook.press={swap:true};if(['fire','eject','open','brass'].includes(name))swapLook.press={primary:true}},name)
+    await page.evaluate(name=>{if(['drop','reach','near','lock','wake','done'].includes(name))swapLook.press={swap:true};if(['fire','eject','open','brass'].includes(name)){const [f]=arena.match.battle.fighters;swapLook.press={[f.weapons[f.hand.gun.id].spec.slot]:true}}},name)
     const phase=await until(test,more)
     const out=await page.evaluate(([eye,look,fov])=>{
       const {camera}=arena.eye,{drive}=arena.match.battle.fighters[0],yaw=.6,at=([x,y,z])=>[drive.pos.x+x*Math.cos(yaw)+z*Math.sin(yaw),y,drive.pos.z+z*Math.cos(yaw)-x*Math.sin(yaw)]
