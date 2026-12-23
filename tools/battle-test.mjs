@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {defineMech} from '../src/mech/blueprint.js'
 import {Battle} from '../src/combat/battle.js'
+import {Drive} from '../src/mech/drive.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 // A 4 x 6 x 4 m block with a gun on its nose. Every rule can be tried on it alone.
-const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',height:6,build(){},
+const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',height:6,build(){},brace:o.brace,
   joints:{base:{at:[0,0,0],move:{y:{lift:1}}},...o.joints},
   parts:{hull:{joint:'base'},...o.parts},
   mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,
@@ -193,11 +194,45 @@ const tests={
     const {battle}=fight(kestrel,target,{ticks:240,input:(b,i)=>({steer:9,aim:i===50?[NaN,0,0]:[0,5,20]})})
     assert.ok(battle.fighters[0].drive.angular<=kestrel.chassis.turn+1e-9);assert.ok(Number.isFinite(battle.fighters[0].drive.muzzle('pike').at.x))
   },
+  'a gun over the limit throws its mech back, and a stance holds it'(){
+    const gun={...shell,impulse:60,cooldown:9,damage:1}
+    const loose=fight(block({weapons:{w:gun}}),target),[shot]=loose.of('recoil')
+    assert.ok(Math.abs(shot.share-60/36)<.01&&shot.thrown>2);assert.ok(Math.abs(loose.battle.fighters[0].drive.pos.z+shot.thrown)<.3,'slid '+loose.battle.fighters[0].drive.pos.z)
+    const dig={name:'Dig',kind:'dig',in:.5,out:.5,limit:2,bite:[.1,.3]}
+    const held=fight(block({weapons:{w:gun},brace:dig}),target,{input:(b,i)=>({brace:true,primary:i>100})}),[kept]=held.of('recoil')
+    assert.equal(kept.thrown,0);assert.ok(kept.share<1);assert.ok(held.battle.fighters[0].drive.pos.length()<.05)
+    assert.deepEqual(held.of('brace').map(e=>e.phase),['in','set']);assert.equal(held.battle.fighters[0].braceState.phase,'set')
+  },
+  'a gun can put its mech into the stance before it fires'(){
+    const mech=block({weapons:{w:{...shell,impulse:60,brace:.5,windup:.2,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    const {of}=fight(mech,target,{ticks:400,input:(b,i)=>({primary:i===10,forward:+(i>150)})}),[into,set,out,up]=of('brace')
+    assert.deepEqual([into,set,out,up].map(e=>e.phase),['in','set','out','up'])
+    assert.ok(of('charge')[0].tick>=set.tick);assert.equal(of('fire').length,1);assert.ok(out.tick>=of('fire')[0].tick+59&&out.tick<=of('fire')[0].tick+63)
+    assert.ok(of('recoil')[0].thrown===0)
+  },
+  'losing what carries it ends a stance'(){
+    const arm=block({parts:{spade:{joint:'base'}},zones:{spade:{hp:60,parts:['spade']}},hit:[{zone:'spade',part:'spade',box:[[0,3,2.3],[4,6,.5]]}],brace:{name:'Dig',kind:'dig',in:.3,out:.5,limit:2,carried:{spade:{off:1}}}})
+    const {battle,of}=fight(block({weapons:{w:beam}}),arm,{ticks:600,reply:{brace:true},input:(b,i)=>({primary:i>70})}),e=battle.fighters[1]
+    assert.deepEqual(of('brace',1).map(e=>[e.phase,e.broken]),[['in',false],['set',false],['out',true],['up',true]])
+    assert.ok(of('brace',1)[2].tick===of('zone')[0].tick);assert.equal(e.kick.now,e.kick.standing)
+  },
+  'boosting lets go of a stance, and the feet stay locked until it is out'(){
+    const mech=block({brace:{name:'Dig',kind:'dig',in:.3,out:.5,limit:2}}),at=[]
+    const {of}=fight(mech,target,{far:60,ticks:200,input:(b,i)=>({brace:true,boost:i>=60,forward:1}),each:b=>at.push(b.fighters[0].drive.pos.z)})
+    const [,set,out,up]=of('brace')
+    assert.equal(out.tick,60);assert.ok(up.tick-out.tick>=58);assert.ok(at[up.tick]-at[set.tick]<.05);assert.ok(at[199]-at[up.tick]>3)
+  },
+  'heavy mechs start and stop slower, and every mech takes a kick its own way'(){
+    const pace=mech=>{const d=new Drive(mech);for(let i=0;i<60;i++)d.step({forward:1});return d.vel.length()/mech.chassis.walk}
+    const by=[...roster].sort((a,b)=>a.chassis.mass-b.chassis.mass)
+    if(by.length>1)assert.ok(pace(by[0])>1.2*pace(by.at(-1)))
+    for(const m of roster)assert.ok(Object.values(m.weapons).every(w=>w.impulse>=0))
+  },
   'events carry the fields that the documentation lists'(){
     const text=readFileSync('src/combat/README.md','utf8'),table=text.slice(text.indexOf('## Events'),text.indexOf('## State')),listed={}
     for(const [,names,fields] of table.matchAll(/^\| (`.*?) \| (.*?) \|$/gm))for(const [,n] of names.matchAll(/`(\w+)`/g))listed[n]=[...fields.split(':')[0].matchAll(/`([^`]+)`/g)].flatMap(m=>m[1].split(/,\s*/))
-    const mechs=roster.length>1?roster:[kestrel,kestrel],seen=new Set()
-    for(const mech of mechs)for(const e of fight(mech,kestrel,{far:20,ticks:1500,input:pilot,reply:pilot}).events){
+    const mechs=[...roster.length>1?roster:[kestrel],{...kestrel,brace:{...kestrel.brace,name:'Dig',kind:'dig',start:'hold',in:.4,out:.4,speed:0,turn:0,stop:1,limit:2,bite:[.1,.2],feet:null,move:null,gives:{},carried:{}}}],seen=new Set()
+    for(const mech of mechs)for(const e of fight(mech,kestrel,{far:20,ticks:1500,input:(b,i,n)=>({...pilot(b,i,n),...i%400>200&&{brace:true,boost:false,jump:false}}),reply:pilot}).events){
       seen.add(e.type);assert.ok(listed[e.type],'undocumented event '+e.type)
       for(const key of Object.keys(e))assert.ok(['type','time','tick','shot','field',...listed[e.type]].includes(key),e.type+' has undocumented field '+key)
     }
