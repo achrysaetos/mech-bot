@@ -760,8 +760,8 @@ export function director({canvas}){
     const fade=exp(-k/4)
     for(let i=0;i<heat.length;i++)heat[i]*=fade
     knock.age+=dt
-    const view=early?null:guest?.(match,dt)??null
-    pace=view?.pace??(knock.age<knock.hold?SLOW:mix(SLOW,1,smoothstep(knock.age,knock.hold,knock.hold+.7)))
+    const seen=early?null:guest?.(match,dt),view=seen?.at?seen:null
+    pace=view?view.pace??1:knock.age<knock.hold?SLOW:mix(SLOW,1,smoothstep(knock.age,knock.hold,knock.hold+.7))
 
     const playing=match.player>=0&&tracks[match.player].f.alive&&match.phase!=='over'
     let sway=0,tilt=0
