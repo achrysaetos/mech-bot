@@ -184,7 +184,14 @@ A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match
 
 ## State
 
-Read anything below. Change nothing but `battle.arena.radius`.
+Read anything below. Change nothing but `battle.arena.radius`, except with these calls between two rounds:
+
+| Call | Effect |
+| --- | --- |
+| `fighter.mend(zone,share)` | Gives a zone back `share` of its armour. A zone that was lost works again, with its weapons |
+| `fighter.station({at,yaw})` | Puts a mech somewhere else, at rest. Damage and heat stay |
+| `fighter.cease()` | Stops every shot that is being wound up or fired |
+| `battle.clear()` | Takes away every shot, mine and pool, with a `fade` for each |
 
 | Where | What |
 | --- | --- |

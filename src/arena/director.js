@@ -639,6 +639,7 @@ export function director({canvas}){
       return
     }
     if(phase==='ready'){opening();return}
+    if(!shot){next();return}
     if(shot.kind==='free'){
       if(followed===null&&idle>IDLE)over?finale():next()
       return
@@ -838,6 +839,8 @@ export function director({canvas}){
       else if(e.type==='fire'&&tracks[e.who].foe)heat[e.who*tracks.length+tracks[e.who].foe.id]+=.02
       if(!calm.matches)JOLTS[e.type]?.(e)
       if(e.type==='down')knockout(e)
+      // Both mechs are in their corners from one moment to the next.
+      if(e.type==='phase'&&e.phase==='break')shot=null
     },
     follow(id){
       followed=id!==null&&tracks[id]?.f.alive?id:null

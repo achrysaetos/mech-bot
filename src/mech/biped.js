@@ -142,7 +142,7 @@ function spine(f,length){
 
 // Every field there is. A misspelt one would otherwise do nothing, without a word.
 const words=text=>text.split(' ')
-const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets lamp shots pilot cooling signals support coupling gun guns swap weather')
+const SPEC=words('id name mark blurb height glow finishes frame girth stance armour bones without parts joints arms mounts weapons zones hit chassis manner brace jets lamp shots pilot cooling signals coupling gun guns swap support weather')
 const FIELDS={armour:REGIONS,bones:REGIONS,hit:REGIONS,girth:[...REGIONS,'arms','legs','torso'],frame:Object.keys(STANDARD),stance:['toe','hand','head'],arms:['L','R'],
   chassis:words('radius mass walk boost strafe boostStrafe full turn grip accel thrust boostAccel boostThrust brake heave sway gravity hover jump gait trail')}
 const ROWS={parts:words('joint off at turn scale mirror draw hit zone'),joints:words('parent part off at turn move aim follow look spin'),zones:words('hp vital sheds armor lost weapons parts')}
@@ -301,7 +301,7 @@ function build(given,refit){
       }),
       // Step timing in seconds, and lift and slack in metres, tuned on Kestrel. time is the swing and rest the beat with
       // both feet down. toe is the pitch of the swinging foot, and stamp how hard it comes down.
-      gait:{lead:.48,toe:.2,time:.64*slow,rest:.16*slow,settle:.4*slow,stamp:2.4,lift:.115*legs,arch:.62*legs,reach:.59/legs,slack:.075*legs,stance:2.35*mean('ankle',0)/S.ankle[0],glide:1.6,...gait}
+      gait:{lead:.48,toe:.2,time:.64*slow,rest:.16*slow,settle:.4*slow,stamp:2.4,lift:.115*legs,arch:.62*legs,reach:.59/legs,slack:.075*legs,stance:2.35*mean('ankle',0)/S.ankle[0],glide:1.6,narrow:.28,...gait}
     }
   })
 }

@@ -172,7 +172,8 @@ export function hud({mechs,stills,actions}){
   const felled=e=>e.by===null?[who(e.who),e.unarmed?' has no weapon left':' burned out in the ring']:[who(e.by),el('i.ar-by'),who(e.who)]
   function event(e,next){
     if(e.type==='phase'){
-      if(e.phase==='fight'){hush();say('Fight','',.9,'fight')}
+      if(e.phase==='fight'){hush();say(next.rounds>1?'Round '+e.round:'Fight',e.round>1&&e.round===next.rounds?'Until one mech is down':'',e.round>1?1.4:.9,'fight')}
+      if(e.phase==='bell'){hush();say('End of round '+e.round,'',1.6,'bell')}
       if(e.phase==='overtime')say('Overtime','The ring is closing',2.2,'alarm')
       if(e.phase==='over')say(...verdict(next,full),4,'win')
     }else if(e.type==='down'){
@@ -234,15 +235,15 @@ export function hud({mechs,stills,actions}){
     const {phase,mode,battle}=match,alive=battle.fighters.filter(f=>f.alive).length
     if(phase==='ready'){
       const n=Math.ceil(match.clock)
-      put(time,clockOf(match.rules.limit[mode]))
+      put(time,clockOf(match.lengths[0]))
       if(n!==digit&&n>0){digit=n;hush();say(String(n),mode==='duel'?`${brief[0]} against ${brief[1]}`:`${battle.fighters.length} fighters`,.95,'count')}
-    }else if(phase==='fight')put(time,clockOf(Math.ceil(match.clock)))
+    }else if(phase==='fight'||phase==='bell'||phase==='break')put(time,match.clock===Infinity?'–:––':clockOf(phase==='bell'?0:Math.ceil(match.clock)))
     else if(phase==='overtime'){
       put(time,'Overtime')
       const share=round(match.ring/match.ground.radius*100)/100
       if(hoop.at!==share)hoop.firstChild.style.transform=`scale(${hoop.at=share})`
-    }else put(time,clockOf(battle.time-match.clock-match.rules.countdown))
-    put(count,phase==='over'?'Fight over':phase==='overtime'?`Ring ${round(match.ring)} m`+(mode==='duel'?'':` · ${alive} left`):mode==='duel'?'':`${alive} of ${battle.fighters.length} left`)
+    }else put(time,clockOf(match.fought))
+    put(count,phase==='over'?'Fight over':phase==='overtime'?`Ring ${round(match.ring)} m`+(mode==='duel'?'':` · ${alive} left`):match.rounds>1?phase==='break'?'Round '+match.round+' next':match.clock===Infinity?'Until one is down':`Round ${match.round} of ${match.rounds}`:mode==='duel'?'':`${alive} of ${battle.fighters.length} left`)
     flag(root,'late',phase==='overtime');flag(root,'final',phase==='fight'&&match.clock<=10)
     if(phase!=='over')return
     // A finishing blow comes first.

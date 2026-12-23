@@ -80,8 +80,10 @@ export class Fall{
       if(this.final)k*=1-ramp(lie,LAST[l.name]*.6,LAST[l.name])
       l.strength=k*stiff
     }
+    // Grease and bent plates take up the last of it.
+    rag.thick=3.5*ramp(lie,1.2,4)
     rag.step(dt,world)
   }
   // Whether it has come to rest.
-  get rests(){return this.down>0&&(this.rag.still>.3||this.lie>(this.final?6:2.6))&&(!this.final||this.lie>2.2)}
+  get rests(){return this.down>0&&(this.rag.still>.3||this.lie>(this.final?5.5:1.8))&&(!this.final||this.lie>2.2)}
 }
