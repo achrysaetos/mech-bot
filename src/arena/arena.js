@@ -15,10 +15,10 @@ import {governor} from './governor.js'
 import {layers} from './layers.js'
 
 const clamp=T.MathUtils.clamp,ASIDE=1000
-export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
+export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
+  const panel=hud({mechs,stills,actions:{start,leave:()=>select('garage'),over,pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
 
@@ -146,14 +146,15 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(paused)paint()
     else request||=requestAnimationFrame(frame)
   }
-  async function switchOn(on){
+  // `next` starts that fight. Without it the last one goes on.
+  async function switchOn(on,next){
     running=on;root.visible=on
     if(on){
       before={background:scene.background,fog:scene.fog}
       pipeline.pilot(true);classList.remove('light')
       Object.assign(pipeline.settings,{mode:'final',occlusion:software?0:1,light:false,shadow:true,bloom:.42})
-      if(match&&!loading)enter()
-      else await start()
+      if(match&&!loading&&!next)enter()
+      else await start(next)
     }else{
       cancelAnimationFrame(request);request=0
       eye.enable(false);hands.enable(false);panel.show(false);classList.add('ready')

@@ -4,6 +4,7 @@ import { mechs } from 'mechs'
 import { createArena } from 'arena'
 import { MechView } from './mech/view.js'
 import { createPilot } from './pilot.js'
+import { createGarage, TITLE } from './garage/garage.js'
 import { inspector } from './lab.js'
 import { studio } from './studio.js'
 
@@ -32,17 +33,21 @@ async function boot(){
   const controls=new OrbitControls(camera,canvas)
   controls.minDistance=7.25*Math.min(1,mech.scale);controls.maxDistance=297
   controls.rotateSpeed=.76;controls.zoomSpeed=1.105;controls.zoomToCursor=true
-  document.title=mech.name
   document.querySelectorAll('[data-name]').forEach(e=>e.textContent=e.dataset.name.replace('*',mech.name))
   canvas.setAttribute('aria-label',mech.name+'. Drag to orbit, scroll to zoom. Press the question mark key for controls.')
   // Building the geometry blocks for about a second. Let the loading screen appear first.
   await new Promise(ok=>setTimeout(ok,30))
-  const view=new MechView(mech,{detail:'full'}),shots=mech.shots||frames(view.stats)
-  scene.add(view.root)
   const pipeline=studio(r,scene,Number(params.get('seed')||7007)),settings=pipeline.settings
-  pipeline.adopt(view);pipeline.stage(view)
-  // The pilot or the arena, while one of them has the screen. Null in the inspector.
-  let stage=null,pilot,arena,gallerySettings
+  // The full-detail model, which only the inspector and the pilot need.
+  let view=null,shots=null
+  function model(){
+    if(view)return view
+    view=new MechView(mech,{detail:'full'});shots=mech.shots||frames(view.stats)
+    scene.add(view.root);pipeline.adopt(view);pipeline.stage(view)
+    return view
+  }
+  // The garage, the pilot or the arena, while one of them has the screen. Null in the inspector.
+  let stage=null,garage,pilot,arena,gallerySettings
   let turning=false,transition=null,dirty=false,active='main',viewLocked=false,dragging=false
   let request=0,lastTime=0,fullTimer=0
   const motionOK=!matchMedia('(prefers-reduced-motion:reduce)').matches&&!software
@@ -115,19 +120,22 @@ async function boot(){
     if(transition||turning)queue()
   }
   if(lab){
+    model()
     document.body.classList.add('clean','ready','test')
     Object.assign(window,inspector({r,scene,pipeline,view,shots,setLook,render,camera}))
     return
   }
   const record=params.has('film')
   const stages={
-    pilot:()=>pilot??=createPilot({view,scene,r,canvas,pipeline,software,select,record}),
-    arena:()=>arena??=createArena({scene,r,canvas,pipeline,software,select,mechs})
+    garage:()=>garage??=createGarage({scene,r,canvas,pipeline,software,select,mechs}),
+    pilot:()=>pilot??=createPilot({view:model(),scene,r,canvas,pipeline,software,select,record}),
+    arena:()=>arena??=createArena({scene,r,canvas,pipeline,software,select,mechs,over:match=>stages.garage().over(match)})
   }
-  // 'pilot', 'arena', or false for the inspector.
-  function select(name){
+  // 'garage', 'pilot', 'arena', or false for the inspector. `setup` is what the next one starts with.
+  function select(name,setup){
+    if(!name)model()
     const next=name?stages[name]():null
-    if(next&&next===stage)return
+    if(next&&next===stage){if(setup)stage.start(setup);return}
     if(stage){
       stage.switchOn(false)
       Object.assign(settings,gallerySettings)
@@ -135,14 +143,15 @@ async function boot(){
     }else gallerySettings={...settings}
     stage=next
     const fight=name==='arena'
-    view.root.visible=!fight
+    if(view)view.root.visible=!name||name==='pilot'
+    document.title=name==='garage'||fight?TITLE:mech.name
     document.querySelector('h1 span').textContent=fight?'Arena':mech.name
     document.body.classList.toggle('garageMode',!stage)
     document.body.classList.toggle('inArena',fight)
     controls.enabled=!stage
     if(stage){
       auto(false);transition=null;clearTimeout(fullTimer)
-      stage.switchOn(true)
+      stage.switchOn(true,setup)
     }else{focus('main',true);render();dirty=false}
     document.activeElement?.blur()
   }
@@ -198,8 +207,9 @@ async function boot(){
   })
   canvas.addEventListener('dblclick',()=>{if(!stage)focus('main')})
   addEventListener('resize',()=>{if(stage){stage.resize();return}if(active)focus(active,true);else queue()})
-  document.body.classList.add('ready')
-  select(location.hash==='#arena'&&createArena?'arena':(record||location.hash!=='#gallery')&&'pilot')
+  const door=record?'#pilot':location.hash
+  if(door==='#pilot'||door==='#gallery')document.body.classList.add('ready')
+  select(door==='#arena'&&createArena?'arena':door==='#pilot'?'pilot':door!=='#gallery'&&'garage')
   if(record)document.body.classList.add('test','clean')
   if(params.has('verify'))window.pilotState=()=>pilot?.state()
 }
