@@ -10,18 +10,26 @@ A fight has three stages, and a new part belongs in one or two of them.
 
 | Part | Rules | Picture and sound |
 | --- | --- | --- |
-| Weight, movement, recoil, the brace | `src/mech/drive.js`, `legs.js`, `brace.js`, `src/combat/recoil.js` | joints and signals of each mech |
+| Weight, movement, recoil, the brace | `src/mech/drive.js`, `legs.js`, `brace.js`, `src/combat/recoil.js` | signals for the joints |
+| Walks, hit reactions, falls | none: movement numbers stay with the part above | signals and poses in `src/mech/` |
 | Heat and steady aim | `src/combat/heat.js`, `aim.js` | |
-| Changing guns, crane drops, new guns | `src/combat/hands.js`, `racks.js`, `src/arsenal/` | `src/arena/armoury.js`, a layer |
+| Changing guns, crane drops | `src/combat/hands.js`, `racks.js`, `src/arsenal/numbers.js` | `src/arena/armoury.js` |
+| The three crane guns | | `src/arsenal/breach.js`, `cutter.js`, `siege.js` |
 | Smoke, bricks, interceptor | `src/combat/support.js` | a layer |
 | Rounds, carried damage, crews | `src/arena/match.js` and new files | a layer |
-| The place | `src/arena/grounds.js` | `scenery.js`, `cover.js` |
-| Hits, damage looks, camera | | `effects.js`, `particles.js`, `wreck.js`, `director.js` |
-| Light, materials, renderer | | `src/studio.js`, `src/render/` |
-| Controls and display | `src/arena/player.js` | `hud.js`, `card.js`, `style.js`, `cockpit.js` |
+| The place | `src/arena/grounds.js` | `scenery.js` |
+| Cover that breaks | a system. `battle.solids` is what stops shots and mechs | `cover.js`, a layer |
+| Shots in flight and their trails | none: speed, drop and range are the gun's numbers | a layer, taken out of `effects.js` |
+| Muzzle blasts, explosions, sparks, dust, camera | | `effects.js`, `particles.js`, `director.js` |
+| Armour that dents and tears, limbs that come off, wrecks | none: `zones` decide what is lost | `wreck.js` |
+| Light, materials, final picture | | `src/studio.js`, `src/render/` |
+| Surface textures | | `src/render/scans/` |
+| Controls and display in a fight | `src/arena/player.js` | `hud.js`, `cockpit.js` |
+| Title, garage, choices, results | the setup that `arena.start({entries,seed})` takes | `card.js` and new files |
 | Computer pilots | `src/arena/autopilot.js` | |
 | Sound | | `src/sound/`, a layer |
-| Mechs | `src/mechs/<id>/` | `src/mechs/<id>/` |
+| Mechs | `src/mechs/<id>/mech.js` | `src/mechs/<id>/` |
+| Frame rate and loading | nothing may change a result | any file, by agreement with its owner |
 
 Change another part's files only by agreement with its thread.
 
@@ -73,7 +81,9 @@ export const smoke=({root,fx,place,eye,ground,software})=>({
 
 ## Before you open a pull request
 
-Work on your own branch and open the pull request into `claude/project-thread-wm243a`.
+Work on your own branch and open the pull request into `claude/project-thread-wm243a`. Open it early with the first part that works, and send more later. Small ones join within minutes, big ones collide.
+
+Merge the shared branch into yours first. Then run:
 
 ```sh
 npm run test:battle && npm run test:arena    # rules, pilots, and the real page
