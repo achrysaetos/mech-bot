@@ -170,30 +170,38 @@ const floorGround=`
   // What this fight has done to it: holes with broken concrete in them, dents in steel, scrapes, dust and soot.
   float pit=0.;
   vec4 hit=scar(p);
-  if(max(max(hit.r,hit.g),max(hit.b,hit.a))>.004){
-    // What lies deeper is seen further along the line of sight, so a hole has a near wall that hides its floor.
-    vec2 past3=p-eyeAt.xz,e1=p;past3*=min(1./max(eyeAt.y,.5),2.6/max(length(past3),.01))*.5*(1.-plate);
-    for(int i=0;i<4;i++){e1=p+past3*smoothstep(.1,.75,hit.r);hit=scar(e1);}
-    vec4 raw=textureGrad(scanMap,vec3(e1/1.9,RUBBLE),dx/1.9,dy/1.9),lump=textureGrad(scanTint,vec3(e1/1.9,RUBBLE),dx/1.9,dy/1.9);
-    float deep=hit.r+((lump.a-.5)*.42+(fine.r-.5)*.16)*smoothstep(.02,.14,hit.r);
-    pit=smoothstep(.17,.17+max(.045,broad*.5),deep)*(1.-plate);
-    float lip1=smoothstep(.07,.16,deep)*(1.-pit)*(1.-plate);
-    // The low sun leaves the wall on its own side in the dark.
-    vec2 sun=keyDir.xz/max(length(keyDir.xz),.01);float climb=2.*keyDir.y/max(length(keyDir.xz),.01),dark=0.;
-    if(pit>0.)for(int i=1;i<4;i++){float t=.16*float(i*i);dark=max(dark,hit.r-scar(e1+sun*t).r-t*climb*.8);}
-    dark=smoothstep(.02,.22,dark);
-    ground=mix(ground,ground*1.5+.035,lip1*(.4+.6*near.r));
-    ground=mix(ground,lump.rgb*vec3(.62,.59,.55)*mix(.22,1.2,smoothstep(.15,.7,lump.a))*(1.-.7*smoothstep(.3,.85,hit.r)),pit);
-    ground*=1.-.8*dark*pit;
-    ground=mix(ground,vec3(.17,.165,.16)*near.r*2.,plate*smoothstep(.2,.5,hit.r)*.7);
+  if(max(max(hit.r,hit.g),max(hit.b,hit.a))>.012){
+    float grain=near.r,lip1=0.;vec2 fall=vec2(0.);
+    // Only a few places are broken open, and only those are worth a closer look.
+    if(hit.r>.04){
+      vec2 e1=p;bool close=broad<.13;
+      if(plate<.5&&close){
+        // What lies deeper is seen further along the line of sight, so a hole has a near wall that hides its floor.
+        vec2 past3=p-eyeAt.xz;past3*=min(1./max(eyeAt.y,.5),2.6/max(length(past3),.01))*.5;
+        for(int i=0;i<4;i++){e1=p+past3*smoothstep(.1,.75,hit.r);hit=scar(e1);}
+      }
+      vec4 raw=textureGrad(scanMap,vec3(e1/1.9,RUBBLE),dx/1.9,dy/1.9),lump=textureGrad(scanTint,vec3(e1/1.9,RUBBLE),dx/1.9,dy/1.9);
+      float deep=hit.r+((lump.a-.5)*.42+(fine.r-.5)*.16)*smoothstep(.02,.14,hit.r);
+      pit=smoothstep(.17,.17+max(.045,broad*.5),deep)*(1.-plate);
+      lip1=smoothstep(.07,.16,deep)*(1.-pit)*(1.-plate);
+      // The low sun leaves the wall on its own side in the dark.
+      vec2 sun=keyDir.xz/max(length(keyDir.xz),.01);float climb=2.*keyDir.y/max(length(keyDir.xz),.01),dark=0.;
+      if(pit>0.&&close)for(int i=1;i<4;i++){float t=.16*float(i*i);dark=max(dark,hit.r-scar(e1+sun*t).r-t*climb*.8);}
+      dark=smoothstep(.02,.22,dark);
+      ground=mix(ground,ground*1.5+.035,lip1*(.4+.6*near.r));
+      ground=mix(ground,lump.rgb*vec3(.62,.59,.55)*mix(.22,1.2,smoothstep(.15,.7,lump.a))*(1.-.7*smoothstep(.3,.85,hit.r)),pit);
+      ground*=1.-.8*dark*pit;
+      ground=mix(ground,vec3(.17,.165,.16)*near.r*2.,plate*smoothstep(.2,.5,hit.r)*.7);
+      grain=mix(near.r,raw.r,pit);fall=scarBump(e1).xz;
+      slope=mix(slope,(.5-raw.ba)*5.+fall*1.5,pit);
+    }
     ground+=vec3(.09,.088,.085)*hit.a*(.4+near.r);
     float lies=clamp(hit.b*(.35+1.1*fine.b)*(1.-.75*wetness),0.,.85);
-    ground=mix(ground,vec3(.215,.205,.19)*(.7+.6*raw.r),lies);
+    ground=mix(ground,vec3(.215,.205,.19)*(.7+.6*grain),lies);
     float burnt1=clamp(hit.g*(.55+.5*fine.b+.35*near.r),0.,.93);
     ground=mix(ground,ground*.12+.003,burnt1);
     roughs=mix(roughs,.94,max(max(pit,lies),burnt1));metals*=1.-max(max(pit,lies),burnt1);
-    vec2 fall=scarBump(e1).xz;
-    slope=mix(slope,(.5-raw.ba)*5.+fall*1.5,pit)+fall*(plate>.5?1.4:lip1*1.2)*(1.-pit);
+    slope+=fall*(plate>.5?1.4:lip1*1.2)*(1.-pit);
   }
   // Water gathers in the low places first: worn hollows, and along the joints.
   // The shape of a puddle comes from a blurred picture. The sharp one has steps that show along the edge.
@@ -227,7 +235,7 @@ export function floorMaterial(u,{marks,call,plate,water='0.'}){
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans,scars)
     s.vertexShader='varying vec2 spot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nspot=(modelMatrix*vec4(position,1.)).xz;')
-    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.42)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.2,.42,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
+    s.fragmentShader=shared+'uniform sampler2D past;uniform float span;varying vec2 spot;\n#define LIT_WET\n#define LIT_MIRROR vec4 seen=vec4(0.);if(material.roughness<.36)seen=mirrorAt(spotAt,bounce,0.);seen.a*=1.-smoothstep(.18,.36,material.roughness);radiance=mix(radiance,seen.rgb,seen.a);\n'+scansGLSL+scarGLSL+marks+mirror+rain+
       s.fragmentShader.replace('#include <color_fragment>',floorGround.replace('MARKS',call).replace('PLATE',plate).replace('WATER',water))
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(roughs,.04,1.);')
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=clamp(metals,0.,1.);')
