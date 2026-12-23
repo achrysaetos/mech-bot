@@ -3,7 +3,7 @@
 import {BufferAttribute, BufferGeometry, DynamicDrawUsage, Vector3} from 'three'
 import {STEPS, carve, ready} from './carve.js'
 
-const {ceil,max}=Math
+const {ceil,max,min}=Math
 const MOST=1,HOLD=1.08                            // pixels that an error may be wide on the screen, and how firmly a body is kept
 const bodies=new WeakMap(),at=new Vector3()
 
@@ -35,7 +35,9 @@ class Thin{
     const {view}=this,{model,mech}=view,levels=bodies.get(view.base.geometry)
     this.full=model.geometry
     if(!levels)return
-    const away=max(.1,at.setFromMatrixPosition(view.root.matrixWorld).setY(at.y+mech.height*.5).distanceTo(camera.position)-mech.height*.5)
+    let away=max(.1,at.setFromMatrixPosition(view.root.matrixWorld).setY(at.y+mech.height*.5).distanceTo(camera.position)-mech.height*.5)
+    // An arm on the floor may lie much closer than the mech that lost it.
+    for(const name of view.loose)if(!view.hidden.has(name))away=min(away,max(.1,at.copy(view.centres[name]).applyMatrix4(view.node(name).matrixWorld).distanceTo(camera.position)))
     const room=MOST*pixel*away
     this.level=only??STEPS.findLastIndex(({error},k)=>error*(k>this.level?HOLD:1)<=room)
     if(this.level<0)return
@@ -46,20 +48,25 @@ class Thin{
     model.geometry=g
   }
   back(){this.view.model.geometry=this.full}
-  // The body of a mech that is hurt: its own triangles wherever a piece has changed, and the thin pieces of its kind.
+  // The body of a mech that is hurt: its own triangles wherever a piece has changed, the thin pieces of its kind,
+  // and what the damage has added, like torn cables.
   patched(level,skin,{index:{array:thin},starts}){
     const {version}=skin.geometry.index,h=this.hurt[level]??={version:-1,starts:[0],index:null}
     if(h.version===version)return h
     h.version=version
-    const {owned,index:own}=skin,size=owned.reduce((n,{changed,indices},id)=>n+(changed?indices.reduce((sum,[,count])=>sum+count,0):starts[id+1]-starts[id]),0)
+    const {owned,grafts=[],index:own}=skin,all=list=>list.reduce((n,[,count])=>n+count,0)
+    const size=owned.reduce((n,{changed,indices},id)=>n+(changed?all(indices):starts[id+1]-starts[id]),0)+[...grafts].reduce((n,{indices})=>n+all(indices),0)
     if(!(h.index?.count>=size))h.index=new BufferAttribute(new Uint32Array(ceil(size*1.3)),1).setUsage(DynamicDrawUsage)
     const {array}=h.index
     let used=0
+    const copy=indices=>{for(const [from,count] of indices)for(let i=from;i<from+count;i+=3)if(own[i]!==own[i+1]){array[used++]=own[i];array[used++]=own[i+1];array[used++]=own[i+2]}}
     owned.forEach(({changed,gone,indices},id)=>{
       if(!changed){array.set(thin.subarray(starts[id],starts[id+1]),used);used+=starts[id+1]-starts[id]}
-      else if(!gone)for(const [from,count] of indices)for(let i=from;i<from+count;i+=3)if(own[i]!==own[i+1]){array[used++]=own[i];array[used++]=own[i+1];array[used++]=own[i+2]}
+      else if(!gone)copy(indices)
       h.starts[id+1]=used
     })
+    for(const {indices} of grafts)copy(indices)
+    h.starts[owned.length+1]=used
     h.index.clearUpdateRanges();h.index.addUpdateRange(0,used);h.index.needsUpdate=true
     return h
   }

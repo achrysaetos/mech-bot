@@ -5,7 +5,7 @@ import {Vector3} from 'three'
 import {TIMESTEP, wrap} from '../mech/drive.js'
 import {HEAT} from '../combat/heat.js'
 import {cast} from '../combat/shapes.js'
-import {gone} from './crew.js'
+import {returns} from './crew.js'
 import {clearance, pathsIn} from './paths.js'
 import {corner} from './corners.js'
 import {bearing, dodge, flat, steer} from './feet.js'
@@ -347,7 +347,9 @@ export class Autopilot{
   // Which of these jobs its crew should do in the break. crew.js describes the jobs and `seen`.
   // Whatever its plans depend on comes first. For the rest it takes the advice of the chief.
   job(jobs,seen){
-    const wanted=(this.book.needs||[]).find(zone=>jobs.some(j=>j.zone===zone)&&gone(this.f,zone))
+    const {f}=this,arm=[f.mech.hand?.zone,f.hand?.home]
+    // The gun in the hand and the hand itself come back in one job, which may bear either name.
+    const wanted=(this.book.needs||[]).flatMap(zone=>f.hand&&arm.includes(zone)?arm:zone).find(zone=>jobs.some(j=>j.zone===zone)&&returns(f,zone))
     return wanted?jobs.find(j=>j.zone===wanted):seen.chief
   }
   // It stands in its corner again, everybody has moved, and so has the cover.

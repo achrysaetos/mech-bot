@@ -135,7 +135,8 @@ class Corner{
     }else{
       for(const s of f.support)if(!s.lost)for(const [i,n] of (mech.support.charges[s.id]??[]).entries())if(i>=s.left&&n in body.parts)w.feed.push(n)
       for(const z of Object.values(body.zones))if(z.gone&&z.parts.some(p=>w.feed.includes(p.name)))body.mend(z.name)
-      w.names=w.feed.length?w.feed:boxOf(mech,f.support[0]?.id).filter(n=>n in body.parts)
+      const thin=f.support.find(s=>!s.lost&&s.left<s.full)
+      w.names=w.feed.length?w.feed:thin?boxOf(mech,thin.id).filter(n=>n in body.parts):of([job.load])
     }
     if(!w.names.length)w.names=['chest' in body.parts?'chest':view.names[0]]
     // What came back lay on the floor until now.

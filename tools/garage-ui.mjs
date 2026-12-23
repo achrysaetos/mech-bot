@@ -132,6 +132,7 @@ try{
   await go.context.close();console.log('Keyboard: arena, result, prize and reload OK')
   }if(part('mouse')){
   go=await visit(DESK);({page}=go);await go.open();await go.built();await go.still()
+  await page.click('#sound button');await page.keyboard.press('m');await go.phase('title','the sound walks in')
   await page.mouse.click(640,200);await go.phase('walk')
   await page.evaluate(()=>{Object.assign(garage.me,{at:[-2.5,-2],yaw:-1.72,pitch:.42})});await go.run(3);await go.still()
   await page.mouse.click(...await page.$eval('.plate .go',n=>{const r=n.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}))

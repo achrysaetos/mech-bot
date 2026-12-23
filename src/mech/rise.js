@@ -26,10 +26,10 @@ function take(figure,stand){
   const bulk=max(...figure.points['knee.L'].map(p=>p.z),.5)
   const m={l1,l2,reach,hip:at['hip.L'].x,foot:at['ankle.L'].x,ankle:at['ankle.L'].y,shoulder:at['shoulder.L'].x,neck:at.neck.y-figure.middle.y,girdle:at['shoulder.L'].y-figure.middle.y,
     kneel:l1*.96+min(1.15,bulk*.9),tall:stand.hips.at.y,size:figure.middle.y/5.5}
-  // Lower the kneeling pose until its knee touches. The knee plate of each mech is another size.
+  // Lower or raise the kneeling pose until its knee touches. The knee plate of each mech is another size.
   for(let i=0;i<4;i++){
     const pose=new Motion(figure,{at:vector(),yaw:0}).at(0,kneeling(m)).sample(0)
-    m.kneel+=pose.hips.at.y-m.kneel-max(0,figure.lowest(['knee.R',...figure.between.filter(b=>b.to==='knee.R').map(b=>b.name)]))
+    m.kneel+=pose.hips.at.y-m.kneel-figure.lowest(['knee.R',...figure.between.filter(b=>b.to==='knee.R').map(b=>b.name)])
   }
   return m
 }

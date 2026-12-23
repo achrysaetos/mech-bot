@@ -1,7 +1,7 @@
 // The thinner bodies of the mechs, without a browser: that they look like the full ones, and what is drawn of a mech
 // that is hurt.
 import assert from 'node:assert/strict'
-import {Matrix4, PerspectiveCamera} from 'three'
+import {Matrix4, PerspectiveCamera, Vector3} from 'three'
 import {compact} from '../src/mech/build.js'
 import {FAR} from '../src/mech/worn.js'
 import {STEPS} from '../src/speed/carve.js'
@@ -12,7 +12,7 @@ await thin.ready
 for(const id of ids){
   const {default:mech}=await import(`../src/mechs/${id}/mech.js`),base=compact(mech,'fight'),{geometry,pieces}=base
   const before={index:geometry.index.array.slice(),position:geometry.attributes.position.array.slice(),normal:geometry.attributes.normal.array.slice()},count=before.position.length/3
-  const model={geometry},view={model,mech,base,detail:'fight',root:{matrixWorld:new Matrix4()}}
+  const model={geometry},view={model,mech,base,detail:'fight',root:{matrixWorld:new Matrix4()},loose:new Set(),hidden:new Set()}
   let skin=null
   thin.prepare(view);thin.reset([{view,skin:()=>skin}])
   const {position:{array:P},normal:{array:N},rim:{array:R},mark:{array:M}}=geometry.attributes
@@ -58,4 +58,13 @@ for(const id of ids){
   assert.deepEqual(of(hurt,dented),whole(dented),id+': a dent shows');assert.equal(of(hurt,lost).length,0,id+': what broke off is gone')
   assert.ok(hurt.length<before.index.length*.72,id+': the rest stays thin')
   assert.equal(model.geometry,geometry,id+': the full body is back after each picture')
+  // A torn cable hangs from it. Its corners lie past those of the mech.
+  const cable=[0,1,2,0,2,3].map(i=>i+count)
+  skin={...skin,index:new Uint32Array([...before.index,...cable]),geometry:{index:{version:2}},grafts:new Set([{indices:[[before.index.length,cable.length]]}])}
+  assert.deepEqual([...drawn(STEPS[0].error).slice(-cable.length)],cable,id+': a torn cable shows from far away too')
+  // An arm lies on the floor next to the camera, and the mech stands far away.
+  const arm=Object.keys(mech.parts)[0],far=mech.height+STEPS[1].error*1.1*camera.projectionMatrix.elements[5]*rows/2
+  skin=null;Object.assign(view,{centres:{[arm]:new Vector3(0,mech.height/2,far)},node:()=>view.root})
+  assert.ok(drawn(STEPS[1].error).length<before.index.length)
+  view.loose.add(arm);assert.equal(drawn(STEPS[1].error).length,before.index.length,id+': an arm that lies close is drawn in full')
 }

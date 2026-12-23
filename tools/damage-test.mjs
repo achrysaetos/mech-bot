@@ -6,6 +6,7 @@ import {Group, Vector3} from 'three'
 import './assets.mjs'
 import {Match} from '../src/arena/match.js'
 import {MechView} from '../src/mech/view.js'
+import {Shell} from '../src/damage/shell.js'
 import {reach} from '../src/damage/survey.js'
 import {loadMech} from './mechs.mjs'
 
@@ -43,6 +44,14 @@ const sound=body=>{
   for(const x of [...hull.ropes,...hull.leaks])if(x.on!==undefined)assert(!shell.owned[x.on].gone&&here(x),'a cable or a fire on metal that is gone: '+x.part)
   const off=new Set(Object.values(zones).filter(z=>z.gone&&z.parts.some(p=>p.name.startsWith('upperarm'))).flatMap(z=>z.parts.map(p=>mech.parts[p.name].joint)))
   for(const z of Object.values(zones))if(!z.gone)for(const p of body.shown(z))for(let j=mech.parts[p.name].joint;j;j=mech.joints[j].parent)assert(!off.has(j),z.name+' is there without its arm')
+}
+// The thinner bodies for far away are made again when the index changes, and must hear of every plate that comes loose.
+{
+  const {hang}=Shell.prototype
+  Shell.prototype.hang=function(ids,bone){
+    const {index}=this.geometry,{version}=index
+    hang.call(this,ids,bone);assert(index.version>version,'a plate came loose, and the thinner bodies do not know')
+  }
 }
 const whole=body=>{
   const {shell}=body.hull,{base}=shell

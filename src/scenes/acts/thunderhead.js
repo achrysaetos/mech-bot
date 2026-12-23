@@ -6,15 +6,15 @@ const SILL=39,WARM=new Color(1,.72,.42),WHITE=new Color(1,.93,.84)       // metr
 
 // The spades are down, the body drops into them and the howitzers come up like two heads.
 export const settle=clip({keys:[{t:0},
-  {t:.35,ease:'in',base:{move:[0,-.5,0],turn:[.05,0,0]},chest:[.06,0,0],head:[-.05,0,0]},
-  {t:.45,ease:'hit',base:{move:[0,-.95,.1],turn:[.08,0,0]},chest:[.1,0,0],head:[.12,0,0]},
-  {t:.9,ease:'out',base:{move:[0,-.7,.1],turn:[.05,0,0]},chest:[.05,0,0],head:[-.1,0,0]},
-  {t:3,ease:'hold',base:{move:[0,-.7,.1],turn:[.05,0,0]},chest:[.05,0,0],head:[-.1,0,0]},
+  {t:.35,ease:'in',base:{move:[0,-.5,0],turn:[.05,0,0]},chest:[.06,0,0],neck:[-.05,0,0]},
+  {t:.45,ease:'hit',base:{move:[0,-.95,.1],turn:[.08,0,0]},chest:[.1,0,0],neck:[.12,0,0]},
+  {t:.9,ease:'out',base:{move:[0,-.7,.1],turn:[.05,0,0]},chest:[.05,0,0],neck:[-.1,0,0]},
+  {t:3,ease:'hold',base:{move:[0,-.7,.1],turn:[.05,0,0]},chest:[.05,0,0],neck:[-.1,0,0]},
   {t:3.8}
 ],marks:[[.45,'settle']]})
 export const proud=clip({keys:[{t:0},
-  {t:1.4,ease:'soft',base:{turn:[-.04,.1,0]},chest:[-.05,-.22,0],head:[-.05,.2,0],hand:{L:{at:[4.6,4.6,1.2]}}},
-  {t:60,ease:'hold',base:{turn:[-.04,.1,0]},chest:[-.05,-.22,0],head:[-.05,.2,0],hand:{L:{at:[4.6,4.6,1.2]}}}
+  {t:1.4,ease:'soft',base:{turn:[-.04,.1,0]},chest:[-.05,-.22,0],neck:[-.05,.2,0],hand:{L:{at:[4.6,4.6,1.2]}}},
+  {t:60,ease:'hold',base:{turn:[-.04,.1,0]},chest:[-.05,-.22,0],neck:[-.05,.2,0],hand:{L:{at:[4.6,4.6,1.2]}}}
 ]})
 
 export const thunderhead={

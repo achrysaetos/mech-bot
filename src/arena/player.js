@@ -60,6 +60,9 @@ export function player({canvas,pause,resume}){
   const active=()=>!resting&&playing()
   const captured=()=>document.pointerLockElement===canvas
   function release(){keys.clear();taps.clear();fingers.clear();mouse=0;buttons.release()}
+  // Every trigger that is down, also in a scene, when the fight does not listen. The finishing blow waits for one.
+  const pressed=new Set()
+  const press=e=>{for(const bit of [1,2,4])pressed[e.buttons&bit?'add':'delete']('Mouse'+bit)}
   function show(){
     const on=active()
     buttons.show(on&&mode==='touch')
@@ -146,6 +149,7 @@ export function player({canvas,pause,resume}){
     if(active())pause()
   })
   canvas.addEventListener('pointerdown',e=>{
+    press(e)
     if(resting&&playing()&&e.pointerType==='mouse')resume()
     if(!active())return
     if(e.pointerType!=='mouse'){finger(e);return}
@@ -157,6 +161,7 @@ export function player({canvas,pause,resume}){
   addEventListener('pointermove',e=>{
     if(e.pointerType!=='mouse'){drag(e);return}
     // A second button that goes down while the first is held arrives as a move, so read the whole set.
+    press(e)
     if(mouse)mouse=e.buttons
     if(!active())return
     if(captured())for(const m of e.getCoalescedEvents?.()??[e])high()?glide(m.movementX,m.movementY):sight.turn(-m.movementX*MOUSE/zoom,-m.movementY*MOUSE/zoom)
@@ -164,6 +169,7 @@ export function player({canvas,pause,resume}){
     else if(e.target===canvas&&!taking&&(e.movementX||e.movementY)){if(mode==='touch')mode='cursor';point(e)}
   })
   for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{
+    press(e)
     if(e.pointerType==='mouse'){if(mouse)mouse=type==='pointercancel'?0:e.buttons}
     else lift(e)
   })
@@ -198,6 +204,7 @@ export function player({canvas,pause,resume}){
 
   // ---- Keyboard ----
   addEventListener('keydown',e=>{
+    pressed.add(e.code)
     if(!active()||e.ctrlKey||e.altKey||e.metaKey)return
     const code=ALIASES[e.code]||e.code
     if(code==='Tab'||code==='KeyT'){e.preventDefault();if(!e.repeat)sight.next();return}
@@ -209,19 +216,19 @@ export function player({canvas,pause,resume}){
     if(!e.repeat)taps.set(code,ticks+TAP)
     keys.add(code)
   })
-  addEventListener('keyup',e=>keys.delete(ALIASES[e.code]||e.code))
+  addEventListener('keyup',e=>{keys.delete(ALIASES[e.code]||e.code);pressed.delete(e.code)})
   for(const type of ['contextmenu','selectstart'])document.addEventListener(type,e=>{if(active())e.preventDefault()})
-  addEventListener('blur',release)
+  addEventListener('blur',()=>{pressed.clear();release()})
   document.addEventListener('visibilitychange',release)
   buttons.on('guard',()=>guard=!guard);buttons.on('next',()=>sight?.next())
 
-  return {input,
+  return {input,trigger:()=>Object.fromEntries(Object.entries(TRIGGERS).map(([slot,codes])=>[slot,codes.some(code=>pressed.has(code))])),
     get sight(){return playing()||match?.phase==='break'?sight:null},get target(){return playing()?sight.lock:null},
     get zoom(){return zoom},get guard(){return guard},get mode(){return mode},get gun(){return me&&gun()},get view(){return view},look,
     // The camera says how wide the picture is and how broad the mech, which decides where the eye goes.
     frame,
     reset(m){
-      match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;spin=0;guard=true;slot='primary';again=false;release()
+      match=m;me=m.battle.fighters[m.player]??null;ticks=round=0;lastArrow=-99;zoom=1;spin=0;guard=true;slot='primary';again=false;pressed.clear();release()
       aspect=innerWidth/innerHeight;sight=me&&sighted()
       if(me){sight.begin();round=match.round;buttons.build(me)}
       if(matchMedia('(pointer:coarse)').matches)mode='touch'

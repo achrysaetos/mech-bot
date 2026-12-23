@@ -18,7 +18,7 @@ export const ambush=({near,far,say,main,out=3,cap=72,brace=false,want=.82,fire=(
   return {
     hold:[3,14],say,done:over,fail:lost,
     want:(s,p)=>{
-      if(s.calm>CALM)return 0
+      if(s.calm>CALM||!p.kit.some(w=>main(w,p)||w.id===p.borrowed?.id))return 0
       // Once it is there it stays for its turns, unless something better than good comes up.
       if(p.nook&&!over(s,p)&&!lost(s,p)&&p.battle.time-p.plan.since<p.plan.most)return .82
       const reach=p.borrowed?p.f.weapons[p.borrowed.id].spec.range:far,post=reach>=near*1.4&&s.met&&s.lost<2&&s.d>near*.9&&s.d<far*1.25&&p.post(near,far)

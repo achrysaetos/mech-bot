@@ -168,8 +168,8 @@ export function menu({title,act}){
       return {node:el('section.gm-title',{},el('button.all',{type:'button',ariaLabel:'Enter the garage',onclick:act.begin}),wash(),h,sill,
         el('div.gm-foot',{},line,el('p.soft',{'data-in':''},'Choose a mech, fit it out, walk it into the arena.'),el('div.ways',{},way('Watch a fight',act.watch),way('Inspect the mechs',act.inspect)))),
       set(){sill.classList.toggle('busy',!!busy);reword(line,busy||(root.dataset.hand==='touch'?'Tap to enter':'Press any key'))},
-      // Any key at all, but not the ones that move the focus or belong to the browser.
-      key:e=>/^(Tab|Escape|F\d+|Shift|Control|Alt|Meta|CapsLock|ContextMenu|OS)/.test(e.code)?null:act.begin}
+      // Any key at all, but not the ones that move the focus, belong to the browser or turn the sound off.
+      key:e=>/^(Tab|Escape|F\d+|Shift|Control|Alt|Meta|CapsLock|ContextMenu|OS|KeyM$)/.test(e.code)?null:act.begin}
     },
     walk(){
       const dot=el('i.dot'),node=el('section.gm-walk',{},dot);let card=null,shown='',hint=null

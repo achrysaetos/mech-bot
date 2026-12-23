@@ -140,7 +140,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
       const input=match.player<0?undefined:hands.input(match)
-      for(const e of scenes.on?scenes.step(input):[...match.step(input),...scenes.crews.said()]){
+      for(const e of scenes.on?scenes.step(hands.trigger()):[...match.step(input),...scenes.crews.said()]){
         for(const c of cast)c.body.event(e,match)
         fx.event(e,match);eye.event(e,match);panel.event(e,match);front.event(e)
         steady.event(e)

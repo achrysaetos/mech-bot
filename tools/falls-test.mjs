@@ -4,6 +4,8 @@ import {Vector3} from 'three'
 import {Drive} from '../src/mech/drive.js'
 import {Figure, blank} from '../src/mech/figure.js'
 import {hull} from '../src/mech/hull.js'
+import {Motion} from '../src/mech/motion.js'
+import {kneeling, measure} from '../src/mech/rise.js'
 import {Battle} from '../src/combat/battle.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
@@ -37,6 +39,12 @@ for(const mech of mechs){
     assert(Math.abs(r.hips.at(-1).y-tall)<.35,named(mech.id,name,'stands as tall as before',r.hips.at(-1).y,tall))
     assert(r.fastest<24,named(mech.id,name,'never jumps',r.fastest))
     assert(r.lowest>-.4,named(mech.id,name,'stays out of the floor',r.lowest))
+  }
+  {
+    const {figure,stand}=new Drive(mech).reactions,motion=new Motion(figure,{at:new Vector3(),yaw:0})
+    motion.at(0,kneeling(measure(figure,stand))).sample(0)
+    const knee=figure.lowest(['knee.R',...figure.between.filter(b=>b.to==='knee.R').map(b=>b.name)])
+    assert(Math.abs(knee)<.05,named(mech.id,'kneels with its knee',knee.toFixed(2),'m from the floor'))
   }
   const step=play(mech,once({...ways.back,power:1.3}),5)
   ends('stumble',step);assert.deepEqual(step.types,['stagger'],named(mech.id,'only stumbles'))

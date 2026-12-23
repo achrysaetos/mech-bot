@@ -96,6 +96,22 @@ try{
     removeEventListener('keydown',hear)
     return {early,late,taken,left,checks:{'not at once':early==='finish','later':late==='victory','the loser is down':!fighters[1].alive,'the key skips and goes no further':taken===0,'the next one reaches the result':left===1}}
   })
+  for(const way of ['key','mouse','finger'])await test('the finishing blow hears the trigger: '+way,async way=>{
+    await T.start('kestrel','thunderhead',{entrance:true,entries:[{id:'kestrel',pilot:'player'},{id:'thunderhead',pilot:{skill:.6}}]});arena.skip();T.beat()
+    // These pointers exist only here, and nobody can capture them.
+    const canvas=document.querySelector('canvas');canvas.setPointerCapture=()=>{}
+    const asked=()=>document.querySelector('.sc-act').classList.contains('on')
+    const send=down=>way==='key'?dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:'KeyF',key:'f',bubbles:true}))
+      :canvas.dispatchEvent(new PointerEvent(down?'pointerdown':'pointerup',{pointerId:7,pointerType:way==='mouse'?'mouse':'touch',button:0,buttons:+down,bubbles:true,cancelable:true}))
+    // It is still held from the fight, and that is not the shot.
+    if(way!=='finger')send(true)
+    let t=0
+    const wait=(until,limit)=>{for(t=0;t<limit&&!until();t+=1/60)arena.advance(1/60);return t}
+    wait(asked,10);const came=asked();wait(()=>!asked(),.5);const held=asked()
+    send(false);T.run(.1);const free=asked();send(true);T.run(.1)
+    const fired=!asked()&&arena.scene?.name==='finish';send(false)
+    return {way,came,held,free,fired,checks:{'it asks':came,'a trigger that is still held does not count':held,'it waits':free,'the trigger fires':fired}}
+  },way)
   await test('nobody wins a draw, and the result still comes',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.fight(200)
     const {match}=arena
