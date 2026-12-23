@@ -56,7 +56,7 @@ More fields, all of them optional:
 
 | Field | What |
 | --- | --- |
-| `gear:{full,runs}` | It has a button but is no gun. `full` is how often it works, `null` for without end. `runs:true` for something that is switched on. The state is `f.system(id)`: `pressed`, `held`, `left`, `rounds`, `on`, `clock`, `lost` |
+| `gear:{full,runs,zones}` | It has a button but is no gun. `full` is how often it works, `null` for without end. `runs:true` for something that is switched on. The state is `f.system(id)`: `pressed`, `held`, `left`, `rounds`, `on`, `clock`, `lost`. `zones` are more zones that belong to it, such as `drone0`: the crew brings them back with the gear. If its rules set `cease()` and `home()` on the state, the bell calls the first and a scene the second |
 | `rules:battle=>hooks` | Its own rules, once for each battle, with the hooks of [src/PARTS.md](../PARTS.md). They read `f.system(id)` or `f.weapons[id]`, and count `rounds` down |
 | `pilot:(pilot,system)=>true` | When a computer pilot presses the button of this gear |
 | `answers:spec=>true` | Which shots it is an answer to. The crew and the pilots ask |

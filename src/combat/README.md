@@ -58,6 +58,7 @@ A mount called `case.<weapon>` is where a gun throws out its empty case. The cas
 | `slam` | `windup`, `leap` in m/s, `splash` | Leaps, and strikes everything within `splash` metres of where it lands. No mount. A mech that has lost its jump cannot do it |
 | `mine` | `trigger` radius, `life` | Left on the floor under the mount. It strikes the nearest enemy in reach, and `splash` is `trigger` + 3 unless you set it |
 | `ram` | `min` closing speed | No trigger and no mount. `damage` is per m/s above `min`, when it runs into an enemy nose first |
+| `gear` | | It hangs on no trigger. The rules of the item fire its rounds, with `battle.stray(line,spread)` for their scatter |
 
 All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after the last shot of a burst, or after a swing has recovered. Optional fields:
 
@@ -191,7 +192,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
 | `hit` | `who, by, weapon, struck, zone, side, damage, hp, at, dir`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost. `dir` is the way of the blow. `weapon` is not always a gun: `tower`, `slab` and `rack` fell on the mech, `ring` and `count` are rules of the match. The page adds `surface`, the real spot on the armour, see [damage](../damage/README.md) |
 | `hinder` | `who, by, stun, slow` |
-| `zone` | `who, by, zone, sheds, at`: a zone was lost |
+| `zone` | `who, by, zone, sheds, at`: a zone was lost. `vel` says how fast it flew, for one that was `aloft` |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
 | `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long. It works again |
@@ -206,6 +207,8 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `intercept` | `who, by, shot, also, from, at, left`: the interceptor of `who` hit a shot of `by`. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
 | `empty` | `who, system`: the last charge is used |
 | `guard` | `who, on`: the interceptor was switched |
+| `drone` | `who, n, stage, at`: one attack drone, 0 or 1. `spin`, `throw`, `launch`, `aim` (it hangs still, the burst comes .4 s later), `home`, `catch`, `load`, `loaded`, or `down` when it was shot down in the air |
+| `drones` | `who, on`: the pilot called them back, or sent them on again |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
 | `motion` | `who, mark, leg, speed, clip`: a moment of a movement, for sound, dust and the camera. `mark` names it, see [ANIMATION.md](../mech/ANIMATION.md). The rest only where it fits |
@@ -286,6 +289,8 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
 | `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds) |
 | `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |
+| `battle.drones[i]` | The attack drones in the air: `who`, `team`, `n`, `zone`, `at`, `vel`, `r` (metres), `phase`. Empty or missing without any. `battle.damage` on that zone of `battle.fighters[who]` hurts one |
+| `fighter.aloft` | Zones that fly on their own, by name: `{at,vel}`. What strikes one does not push, shake or slow the mech, and an explosion meets each on its own (`fighter.bodies`) |
 
 `battle.glows(fighter)` says whether a machine is hot enough to show through smoke. `battle.veiled(from,fighter)` says whether smoke hides it, where `from` is a point or another fighter.
 

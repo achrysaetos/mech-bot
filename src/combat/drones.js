@@ -30,7 +30,7 @@ const WAIT=1.5                         // seconds without a clear line before it
 const SETTLE=.85,STOW=.5               // seconds to sit down on the sled, and for the sled to go down with it
 const FALL=1                           // and to fall as itself when it is shot down
 const ROOM=1.5,CEILING=19,FLOOR=3.2    // metres of air that it wants round it, above the floor and below the roof
-const SIDES=[1.2,.85,1.6,.5,2.1],FAR=[19,25,14],HIGH=[8.5,12]     // places round the enemy: radians off the line to the owner, metres away and up
+const SIDES=[1.2,.85,1.6,.5,2.1,.1,-.4],FAR=[19,25,14],HIGH=[8.5,12]     // places round the enemy: radians off the line to the owner, metres away and up
 
 export const flyers=mech=>[0,1].filter(n=>mech.zones['drone'+n])
 
@@ -56,7 +56,7 @@ export const drones=battle=>{
   const teams=battle.fighters.map(f=>{
     const s=f.system('drones'),n=s?flyers(f.mech):[]
     if(!n.length)return null
-    const w=f.weapons.drones,team={f,s,w,list:n.map(i=>new Drone(f,i)),shot:{...w.spec,kind:'shell'},mark:null,seen:Infinity,known:vector(),drift:vector(),was:f.drive.pos.clone(),quiet:false}
+    const w=f.weapons.drones,team={f,s,w,list:n.map(i=>new Drone(f,i)),shot:{...w.spec,kind:'shell'},mark:null,seen:Infinity,known:vector(),drift:vector(),count:s.rounds,was:f.drive.pos.clone(),quiet:false}
     // Of what an earlier fight has left it lost the last ones.
     team.list.slice(s.rounds).forEach(d=>Object.assign(f.zones[d.zone],{hp:0,lost:true}))
     s.on=false;s.drones=team.list;s.cease=()=>{for(const d of team.list)d.recall=true;team.quiet=true};s.home=()=>home(team)
@@ -162,6 +162,8 @@ export const drones=battle=>{
   const muzzle=d=>vector(0,-.6*d.size,0).applyQuaternion(d.turn).add(d.at)
 
   // ---- where they go ----
+  // Whether a round from there meets that part first, and neither a wall nor another part of the enemy.
+  const bares=(t,from,goal)=>{const {who,row}=t.mark,hit=battle.trace(from,goal.clone().sub(from).multiplyScalar(1.05),t.shot.radius,t.f);return hit.who===who&&(!row||hit.zone===row.zone)}
   // A place on its own side of the enemy with a clear line to the part, and not where it has just been.
   function post(t,d){
     const {known}=t,o=t.f.drive.pos,base=atan2(o.x-known.x,o.z-known.z),side=d.n?-1:1,all=[...battle.solids,...bodies(null)],goal=part(t.mark).sub(battle.fighters[t.mark.who].middle).add(known)
@@ -170,7 +172,7 @@ export const drones=battle=>{
     for(const a of SIDES)for(const far of FAR)for(const high of HIGH){
       const p=vector(sin(base+side*a)*far,high,cos(base+side*a)*far).add(known)
       if(!free(p,ROOM+.4,all))continue
-      const cost=abs(a-1.2)*7+abs(far-19)*.5+(high-8.5)*.5+d.at.distanceTo(p)*.12+battle.random()*5+(d.post&&d.post.distanceTo(p)<7?9:0)+(other&&other.post.distanceTo(p)<8?14:0)+(open(p,goal)?0:45)
+      const cost=abs(a-1.2)*7+abs(far-19)*.5+(high-8.5)*.5+d.at.distanceTo(p)*.12+battle.random()*5+(d.post&&d.post.distanceTo(p)<7?9:0)+(other&&other.post.distanceTo(p)<8?14:0)+(open(p,goal)?0:45)+(t.seen<LOST&&!bares(t,p,goal)?22:0)
       if(cost<least){least=cost;best=p}
     }
     d.post=best??d.at.clone().setY(clamp(d.at.y+3,FLOOR,CEILING));d.blind=0
@@ -295,7 +297,7 @@ export const drones=battle=>{
   function fall(d,dt){
     if(d.phase!=='wreck'){if(!d.aloft)return;d.go('wreck');say(d,'down')}
     if((d.clock+=dt)>FALL){d.dock();return}
-    d.vel.y-=9.8*dt;d.at.addScaledVector(d.vel,dt);d.at.y=max(.6,d.at.y);cue(d);place(d)
+    d.vel.y-=9.8*dt;d.at.addScaledVector(d.vel,dt);d.at.y=max(.6,d.at.y);cue(d);place(d);d.f.aloft.set(d.zone,d)
   }
   function press(t){
     const out=t.list.filter(d=>!d.lost&&d.phase!=='rest'&&d.phase!=='stow'),ready=t.list.filter(d=>waits(d))
@@ -318,10 +320,9 @@ export const drones=battle=>{
         if(!t)continue
         const {f,s,list}=t,{drive}=f
         // Put down somewhere else, or filled up again by the crew.
-        const alive=list.filter(d=>!d.lost)
         if(t.was.distanceTo(drive.pos)>4)home(t)
         t.was.copy(drive.pos)
-        if(s.rounds>alive.length||t.fresh!==undefined&&s.on!==t.fresh){for(const d of list)if(d.lost)f.zones[d.zone]=f.whole(d.zone);for(const d of list)d.rounds=DRUM;home(t);f.touch()}
+        if(s.rounds>t.count||t.fresh!==undefined&&s.on!==t.fresh){for(const d of list)if(d.lost)f.zones[d.zone]=f.whole(d.zone);for(const d of list)d.rounds=DRUM;home(t);f.touch()}
         f.aloft.clear()
         if(!f.alive)for(const d of list)if(!d.lost&&d.aloft)drop(d)
         for(const d of list)if(d.lost)fall(d,dt)
@@ -354,8 +355,10 @@ export const drones=battle=>{
         }
         if(changed)f.touch()
         const left=list.filter(d=>!d.lost)
-        s.rounds=left.length;s.on=t.fresh=left.some(d=>d.aloft||d.sent);s.ready=!s.lost&&left.some(waits)
+        s.rounds=t.count=left.length;s.on=t.fresh=left.some(d=>d.aloft||d.sent);s.ready=!s.lost&&left.some(waits)
         s.load=left.length?left.reduce((n,d)=>n+d.rounds,0)/left.length/DRUM:0
+        // What the display says: on the way home, and seconds until they can go again.
+        s.back=s.on&&left.every(d=>d.recall||d.phase==='home'||d.phase==='perch'||!d.aloft&&!d.sent);s.wait=left.length?min(...left.map(d=>(DRUM-d.rounds)/DRUM*LOAD+(d.phase==='rest'?0:STOW))):0
         t.w.disabled=!left.length||s.lost&&!left.some(d=>d.aloft)
       }
     },

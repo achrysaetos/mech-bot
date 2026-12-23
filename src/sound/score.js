@@ -134,6 +134,11 @@ export class Score{
     run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(max(clamp((drive.push.length()-1)/5,0,1.4),drive.reactions?.dragging?.9*max(lame.L,lame.R):0)):-60,.8+.05*drive.push.length())
     const open=f.alive&&(f.overheated||f.venting)
     run('steam','aid.steam',open?-1:-60,1)
+    // The fans of its drones, wherever those fly. One that comes closer sounds higher.
+    for(const d of f.system('drones')?.drones??[]){
+      const {ear}=mixer,dx=ear.x-d.at.x,dy=ear.y-d.at.y,dz=ear.z-d.at.z,closing=(dx*d.vel.x+dy*d.vel.y+dz*d.vel.z)/(hypot(dx,dy,dz)||1),key='drone'+f.id+d.n,turns=d.rate/75
+      run('drone'+d.n,'gun.drones.fan',turns>.12&&!f.zones[d.zone].lost?louder(min(1,turns*turns))+(own&&!d.aloft?2:0):-60,(.35+.65*turns)*(d.n?1.05:.97)*343/(343-clamp(closing,-60,60)),{at:d.at.toArray(),behind:d.aloft?this.behind(d.at.toArray(),key):veil,time:.04})
+    }
     this.arms(a,run)
     // Nothing takes the heat away from a dead radiator, so the metal around it stretches and ticks.
     if(!open&&f.alive&&k.cooling>.35&&f.heat>45&&this.clock>a.ticked){a.ticked=this.clock+between(1.8,2.6);this.say(id+'.cool',this.piece(f,'cooling'),{gain:8*k.cooling*f.heat/100+(own?4:0),near:own})}
