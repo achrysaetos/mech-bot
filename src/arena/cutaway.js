@@ -10,6 +10,7 @@ const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 export const TONES=[INK,INK,YOU,FOE]              // by stage
 // The joints that the figure bends at. Everything else moves with the one above it.
 const MAIN=/^(waist|chest|neck|(hip|knee|ankle|shoulder|elbow)\.[LR])$/
+const UPPER=/^(chest|neck|shoulder|elbow)/,NEXT={hip:'knee',knee:'ankle',shoulder:'elbow'}
 const SKIN=.24                                    // metres that a side plate is thick in the drawing, more than it is
 const FINE=2                                      // samples for each pixel, both ways
 const SPECK=.16                                   // metres: what is smaller leaves no line
@@ -222,25 +223,31 @@ function signs(mech){
 export function cutaway({mirror=true}={}){
   const node=canvas(0,0),c=node.getContext('2d'),drafts=new WeakMap()
   let f=null,scale=0,sheets=[],box=null,since=0,clock=0,seen='',falling=[],told=[]
-  const jolt={},pose={},turned=new Matrix4(),q=new Quaternion(),p=new Vector3(),UP=new Vector3(0,1,0)
+  const jolt={},pose={},turned=new Matrix4(),q=new Quaternion(),p=new Vector3(),n=new Vector3(),seat=new Vector3(),UP=new Vector3(0,1,0)
   node.setAttribute('aria-hidden','true')
 
   // Where each limb is, as seen from the front without the way the body turns: six numbers, as for a canvas.
   const yawOf=({q:{x,y,z,w}})=>atan2(2*(x*z+w*y),1-2*(x*x+y*y))
   function stand(dt){
     const {joints}=f.drive,{mech}=f,soft=dt===null?1:1-exp(-dt*CALM);let most=0
-    const root=joints.waist??joints[mech.root],low=yawOf(root),high=joints.chest?yawOf(joints.chest):low
+    const root=joints.waist??joints[mech.root],low=yawOf(root),high=joints.chest?yawOf(joints.chest):low,upper=name=>UPPER.test(name)&&joints.chest
+    const back=(out,yaw)=>out.applyQuaternion(q.setFromAxisAngle(UP,-yaw))
+    // The body under the chest turns with the hips, what hangs on the chest with the chest.
+    const spot=(name,out)=>{const hub=upper(name);back(out.copy(joints[name].p).sub((hub||root).p),hub?high:low);return hub?out.add(back(seat.copy(hub.p).sub(root.p),low)):out}
     for(const s of sheets){
-      const upper=/^(chest|neck|shoulder|elbow)/.test(s.joint),j=joints[s.joint],at=mech.joints[s.joint].at,hub=upper?joints.chest:null
-      // The body under the chest turns with the hips, what hangs on the chest with the chest.
-      p.copy(j.p).sub(hub?hub.p:root.p).applyQuaternion(q.setFromAxisAngle(UP,-(hub?high:low)))
-      if(hub){const seat=pose.seat??=new Vector3();p.add(seat.copy(hub.p).sub(root.p).applyQuaternion(q.setFromAxisAngle(UP,-low)))}
-      turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(hub?high:low)).multiply(j.q))
-      const e=turned.elements
-      let a=e[0],b=e[1],u=e[4],v=e[5]
+      const j=joints[s.joint],{at}=mech.joints[s.joint]
+      spot(s.joint,p);turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(upper(s.joint)?high:low)).multiply(j.q))
+      let [a,b,,,u,v]=turned.elements
       const wide=hypot(a,b)||1,long=hypot(u,v)||1
       if(wide<SQUAT){a*=SQUAT/wide;b*=SQUAT/wide}
       if(long<SQUAT){u*=SQUAT/long;v*=SQUAT/long}
+      // A limb reaches the next joint, also where that one lies in front of it or behind.
+      const next=s.joint.replace(/^\w+/,k=>NEXT[k]??'')
+      if(joints[next]){
+        const x=mech.joints[next].at[0]-at[0],y=mech.joints[next].at[1]-at[1],rest=hypot(x,y)
+        spot(next,n).sub(p);const k=max(1,SQUAT*rest/(hypot(n.x,n.y)||1)),dx=(n.x*k-a*x-u*y)/rest**2,dy=(n.y*k-b*x-v*y)/rest**2
+        a+=dx*x;u+=dx*y;b+=dy*x;v+=dy*y
+      }
       const x=p.x+root.p.x,y=p.y+root.p.y,to=[a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]],now=pose[s.joint]??=[...to]
       for(let i=0;i<6;i++){const step=(to[i]-now[i])*soft;now[i]+=step;most=max(most,abs(to[i]-now[i])*(i<4?4:1))}
     }
