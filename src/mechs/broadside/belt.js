@@ -28,7 +28,7 @@ export function drum(f){
   }
   // Rear face: an eight-sided armour door on a ring of bolts, with the drive in the middle.
   f.plate('graphite','z',ring(.99),.49,.55,.014)
-  slab(f.at([0,0,.68]),'light',ring(.86),{t:.16,c:.06,back:.03})
+  slab(f.at([0,0,.68]),'light',ring(.86),{t:.16,c:.06,back:.02})
   for(let i=0;i<8;i++){const a=i*PI/4;f.at([0,0,.55],[0,0,a]).at([.935,0,0]).bolt(0,0,0,.05)}
   const face=f.at([0,0,.68])
   face.panel('armor',ring(.62),-.05,.035,.026,.034,.012);face.hoop('mid',[0,0,.05],'z',.4,.32,.07,.014,40)
@@ -46,7 +46,7 @@ export function drum(f){
 export function reel(f){
   around(f.lite?16:30,a=>round(f.at([.93*Math.cos(a),.93*Math.sin(a),0],[0,PI/2,0]),.6,f.lite?.09:.075))
   const end=f.at([0,0,.74]);end.disk('dark',O,'z',.31,.1,.014,32);boss(end,[0,0,.05],.2)
-  around(3,a=>{const q=end.at(O,[0,0,a]);q.pad('frame',[.2,0,.08],.2,.09,.07,.02,.01);q.bolt(.25,0,.115,.026)})
+  around(3,a=>{const q=end.at(O,[0,0,a]);q.pad('frame',[.2,0,.076],.2,.09,.078,.02,.01);q.bolt(.25,0,.115,.026)})
 }
 // The fixed part of the belt's way, from the top of the drum to the right.
 function chute(f){
