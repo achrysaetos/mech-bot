@@ -12,17 +12,18 @@ import {director} from './director.js'
 import {player} from './player.js'
 import {hud} from './hud.js'
 import {governor} from './governor.js'
+import {layers} from './layers.js'
 
-const clamp=T.MathUtils.clamp,FEWEST=6,ASIDE=1000
+const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
   const eye=director({canvas}),hands=player({canvas}),stills=new Map()
   const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let place=null,fx=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
+  let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
 
-  // Everyone, or a few copies while the line-up is short.
-  const open=()=>({entries:Array.from({length:Math.max(FEWEST,mechs.length)},(_,i)=>({id:mechs[i%mechs.length].id}))})
+  // Everyone, or six copies while there is no real line-up.
+  const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
   // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the same light.
   const lens=new T.PerspectiveCamera(20,240/300,1,120),spot=new T.Vector3(),box=new T.Box2()
   function still({mech,root,model}){
@@ -58,6 +59,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(!place){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
+      extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
     }
     const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
@@ -68,12 +70,13 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       const view=new MechView(f.mech),wake=new Wake(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
       if(running&&!stills.has(f.mech.id))still(view)
-      cast.push({view,wake,body:new Body(f,view,wake,fx)})
+      cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
     }
     await announce(eye,'Opening the gates')
     match=fight;spare=0;loading=false
     for(const c of old)root.remove(c.view.root,c.wake.root)
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match)
+    for(const l of extras)l.reset?.(match,cast)
     if(running)enter()
     for(const c of old){c.view.dispose();c.wake.dispose()}
   }
@@ -95,12 +98,14 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       for(const e of match.step(match.player<0?undefined:hands.input(match))){
         for(const c of cast)c.body.event(e)
         fx.event(e,match);eye.event(e,match);panel.event(e,match)
+        for(const l of extras)l.event?.(e,match)
       }
     }
     for(const c of cast)c.body.update(world)
     fx.update(world,match)
     eye.update(dt,match,hands)
     place.update(dt,match)
+    for(const l of extras)l.update?.(world,match,dt)
   }
   function paint(){
     const ratio=software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale
@@ -109,6 +114,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     const {camera}=eye
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camera.updateMatrixWorld()
     fx.face(camera)
+    for(const l of extras)l.face?.(camera)
     pipeline.shadow(eye.focus,eye.span,190)
     pipeline.draw(camera,fx.root)
     panel.update(match,{camera,watch:eye.watch,target:hands.target,paused})
@@ -135,6 +141,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   for(const type of ['pointerdown','pointermove','wheel'])canvas.addEventListener(type,e=>{if(type!=='pointermove'||e.buttons)look()},{passive:true})
   function suspend(value){
     paused=value;last=0
+    for(const l of extras)l.enable?.(running&&!paused)
     if(!running||loading)return
     if(paused)paint()
     else request||=requestAnimationFrame(frame)
@@ -150,6 +157,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     }else{
       cancelAnimationFrame(request);request=0
       eye.enable(false);hands.enable(false);panel.show(false);classList.add('ready')
+      for(const l of extras)l.enable?.(false)
       if(before)Object.assign(scene,before)
       pipeline.pilot(false)
     }
