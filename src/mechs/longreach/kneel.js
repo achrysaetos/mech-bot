@@ -12,8 +12,8 @@ export const HEEL=.95
 // How far the calf spade can run down along the shin, in metres.
 export const RUN=1.65
 const leg=(drive,side)=>drive.legs.find(l=>l.id===side)
-// The toes bend back as much as the heel comes up, so they stay flat on the floor. In the air they hang.
-const toes=side=>(s,drive)=>{const l=leg(drive,side);return Math.max(0,l.spec.tilt.reduce((sum,[,name,gain])=>sum+gain*(s[name]||0),l.roll))*(1-.7*s.fly)}
+// The toes bend back as much as the heel comes up, so they stay flat on the floor. Well clear of it they hang.
+const toes=side=>(s,drive)=>{const l=leg(drive,side);return Math.max(0,l.spec.tilt.reduce((sum,[,name,gain])=>sum+gain*(s[name]||0),l.roll))*(1-.7*s.fly*smoothstep(s.lift,.5,1.5))}
 // Where the feet go: the left one forward, and then the right one back onto its toes.
 export const FEET={L:{at:[1.81,0,2.4],yaw:0,first:true},R:{at:[-1.66,0,-3.1]}}
 // How far a foot has got from under its hip to its place in the stance.

@@ -199,16 +199,16 @@ export class Legs{
     }
     // How far the hip has left the foot behind, along the foot.
     heading.set(Math.sin(l.footYaw),0,Math.cos(l.footYaw))
-    const behind=spot.copy(this.anchor(l)).sub(l.sole).setY(0).dot(heading)/size,peel=this.gait.peel??1,back=drive.vel.dot(heading)<-.3
+    const behind=spot.copy(this.anchor(l)).sub(l.sole).setY(0).dot(heading)/size,peel=this.gait.peel??1,back=clamp(-1.5*drive.vel.dot(heading)-.2,0,1)
     // A leg that rests stands on its toes.
-    const easy=this.walking?0:.2*clamp(1-3*l.load,0,1),want=held||(behind>.75&&!back?Math.min(.62,(behind-.75)*.34)*peel:behind<-1.1&&back?Math.max(-.3,(behind+1.1)*.2)*peel:easy)
-    l.roll=damp(l.roll,want,held?6:!this.walking?3:back&&l.roll>0?5:14,dt)
+    const easy=this.walking?0:.2*clamp(1-3*l.load,0,1),want=held||(behind>.75&&back<1?Math.min(.62,(behind-.75)*.34)*peel*(1-back):behind<-1.1&&back?Math.max(-.3,(behind+1.1)*.2)*peel*back:easy)
+    l.roll=damp(l.roll,want,held?6:!this.walking?3:back>.5&&l.roll>0?5:14,dt)
   }
   swing(a,dt){
     const {drive,gait,size}=this,{stand,lame,yaw}=drive,l=this.legs[a.id],drag=lame[l.id]||0
     a.elapsed+=dt
-    const t=Math.min(1,a.elapsed/a.duration),easing=ease(t)
-    // The foot rises gently and falls with its weight.
+    // The foot is off the floor before it goes anywhere. It rises gently and falls with its weight.
+    const t=Math.min(1,a.elapsed/a.duration),easing=ramp(t,.04,1)
     const lift=t<.5||gait.stamp<=1?Math.sin(t*PI)**2:1-(2*t-1)**gait.stamp
     const horizon=(1-t)*a.duration+gait.lead*(a.duration+2*a.rest)
     // Forecast the touchdown, reducing lead while decelerating. A change of mind reaches the foot over a tenth of a second.
