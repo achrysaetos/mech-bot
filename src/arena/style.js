@@ -106,6 +106,11 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
 .ar-resting .ar-paused{display:flex}
 .ar-resting .ar-stage{display:none}
 .ar-paused .ar-heading{font:600 96px/.86 "Barlow Condensed",Arial Narrow,sans-serif;letter-spacing:0}
+#arenaHud .ar-paused .ar-view{display:none;gap:10px;align-items:center;height:44px;padding:0 14px;font:500 18px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#ece8dd;background:none;border:0}
+#arenaHud.ar-playing .ar-paused .ar-view{display:flex}
+.ar-view:hover{text-decoration:underline;text-underline-offset:4px}
+.ar-view kbd{border:1px solid #ece8dd99;padding:2px 6px;font:inherit;font-size:14px}
+.ar-touch .ar-view kbd{display:none}
 #arenaHud .ar-paused .ar-go{height:46px;padding:0 24px;font:600 20px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#07090a;background:#f0a63c;clip-path:none}
 
 .ar-go{height:44px;padding:0 26px 0 20px;font:700 15px var(--text);background:#f46345;color:#101820;clip-path:${cut(11)}}
