@@ -25,7 +25,7 @@ function merge(queue){
 
 export class Score{
   constructor(mixer,eye,place){this.mixer=mixer;this.eye=eye;this.place=place;this.actors=[];this.queue=[];this.flying=new Map();this.beds=new Map();this.quiet()}
-  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map()})}
+  quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,lockAt:0,coreAt:0,outAt:0,tuned:0,shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
     this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),venting:false,hot:false}))
@@ -160,9 +160,11 @@ export class Score{
     const {phase,clock}=match
     this.thrill*=Math.exp(-dt/7)
     if(this.thrill>.75&&this.clock-this.cheered>5){this.crowd('cheer',.3);this.thrill*=.7}
-    this.bed('place.air',0);this.bed('place.murmur',this.held?-18:-3+9*min(1,this.thrill),1+.08*min(1,this.thrill))
+    const mood=min(1,max(this.thrill,this.place.crowd?.mood??0))
+    this.bed('place.air',0);this.bed('place.murmur',this.held?-18:-3+9*mood,1+.08*mood)
     this.scenery()
-    if(phase==='ready'){
+    // The last three seconds before a round starts, and before its bell.
+    if(phase!=='over'){
       const left=Math.ceil(clock-1e-6)
       if(left<this.count&&left<=3&&left>0)this.mixer.play('place.count')
       this.count=left
@@ -176,13 +178,15 @@ export class Score{
 
   // Machines of the arena, and the weather over it. scenery.js moves their levels.
   scenery(){
-    const {noises=[],weather}=this.place,wet=weather?.rain??0
+    const {noises=[],weather}=this.place,wet=weather?.rain??0,wind=hypot(...[weather?.wind??.12].flat())
     for(const {id,kind,at,level} of noises){
-      const name='place.'+kind
-      if(kind==='rain'||!this.mixer.has(name))continue
-      this.bed(name,level>.02?louder(level):-60,1,{key:name+id,at,time:.15})
+      const name='place.'+kind,key=name+id,sound=this.mixer.stock.get(name)
+      if(kind==='rain'||!sound)continue
+      if(sound.loops)this.bed(name,level>.02?louder(level):-60,1,{key,at,time:.15})
+      // A horn in the harbour, a slab that starts to move: once each time that it comes on.
+      else{if(level>.3&&!(this.levels.get(key)>.3))this.say(name,at,{key});this.levels.set(key,level)}
     }
-    this.bed('place.rain',wet>.02?louder(wet):-60);this.bed('place.wind',-6+louder(max(.02,weather?.wind??.12))/2)
+    this.bed('place.rain',wet>.02?louder(wet):-60);this.bed('place.wind',-6+louder(max(.02,wind))/2)
     // Light first, then the sound: the strike is a few hundred metres away.
     const flash=weather?.flash??0
     if(flash>.8&&this.bolt<=.8)this.mixer.play('place.thunder',{when:between(.5,1.8),gain:between(-5,1),rate:between(.85,1.1)})

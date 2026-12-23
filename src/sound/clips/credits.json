@@ -1,0 +1,772 @@
+{
+ "air-brake": {
+  "freesound": 140036,
+  "title": "Depressurization of the brakes of a train.mp3",
+  "by": "Oscar de Ávila",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.15,
+   2.05
+  ]
+ },
+ "air-fan": {
+  "freesound": 241701,
+  "title": "Fan_Ventilation_Mono 4.wav",
+  "by": "addiofbaddi",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.0,
+   4.7
+  ]
+ },
+ "air-whizz": {
+  "freesound": 394004,
+  "title": "Arrows Fly By.mp3",
+  "by": "DigPro120",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.42,
+   1.72
+  ]
+ },
+ "blast-cannon": {
+  "freesound": 162258,
+  "title": "Mk 46 30mm gun - single shot",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.02,
+   1.04
+  ]
+ },
+ "blast-field": {
+  "freesound": 249298,
+  "title": "rpg launcher  three shots.wav",
+  "by": "klangfabrik",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.93,
+   5.95
+  ]
+ },
+ "blast-machinegun": {
+  "freesound": 67585,
+  "title": "machine_gun_shot_1.flac",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   0.36
+  ]
+ },
+ "blast-mortar": {
+  "freesound": 162263,
+  "title": "Heavy Mortar Artillery System and \"FIRE!\" voice commands",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.79,
+   3.95
+  ]
+ },
+ "cloth-flag": {
+  "freesound": 78966,
+  "title": "Bike Flag.wav",
+  "by": "RoofDog",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.7,
+   4.95
+  ]
+ },
+ "cloth-flap": {
+  "freesound": 244977,
+  "title": "Wing Flap (Flag Flapping) 3a",
+  "by": "ani_music",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.02,
+   0.34
+  ]
+ },
+ "cloth-snap": {
+  "freesound": 244976,
+  "title": "Wing Flap (Flag Flapping) 4a",
+  "by": "ani_music",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.02,
+   0.36
+  ]
+ },
+ "crowd-gasp": {
+  "freesound": 106237,
+  "title": "reaction_moment.aiff.aif",
+  "by": "CaptainVideo890",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.85,
+   5.1
+  ]
+ },
+ "crowd-murmur": {
+  "freesound": 354058,
+  "title": "Crowd4.wav",
+  "by": "eeease",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.0,
+   8.0
+  ]
+ },
+ "crowd-roar": {
+  "freesound": 369419,
+  "title": "Maraca_05.aif",
+  "by": "_vk",
+  "licence": "CC0 1.0",
+  "cut": [
+   10.6,
+   15.6
+  ]
+ },
+ "crowd-shout": {
+  "freesound": 130568,
+  "title": "RoaringCrowd.wav",
+  "by": "benfree",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.3,
+   3.3
+  ]
+ },
+ "electric-lamp": {
+  "freesound": 262510,
+  "title": "Gym Lights Powering Up",
+  "by": "OBXJohn",
+  "licence": "CC0 1.0",
+  "cut": [
+   7.05,
+   7.85
+  ]
+ },
+ "electric-mains": {
+  "freesound": 341609,
+  "title": "Electricity 1",
+  "by": "PureAudioNinja",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.0,
+   3.9
+  ]
+ },
+ "electric-weld": {
+  "freesound": 396240,
+  "title": "Welding_Electric Sparks.wav",
+  "by": "weaveofkev",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.2,
+   2.05
+  ]
+ },
+ "engine-bus": {
+  "freesound": 186940,
+  "title": "engine3_idle_loop.wav",
+  "by": "ReadeOnly",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.2,
+   3.15
+  ]
+ },
+ "engine-ship": {
+  "freesound": 328615,
+  "title": "Diesel engine 1.WAV",
+  "by": "Sandermotions",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.5,
+   3.5
+  ]
+ },
+ "engine-truck": {
+  "freesound": 370189,
+  "title": "Stationary truck.wav",
+  "by": "238310",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.8,
+   5.1
+  ]
+ },
+ "fire-whoosh": {
+  "freesound": 186374,
+  "title": "Bonfire Being Lit",
+  "by": "samararaine",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.08,
+   1.75
+  ]
+ },
+ "gun-bolt": {
+  "freesound": 351777,
+  "title": "Sniper Rifle M24 SFX.mp3",
+  "by": "kennysvoice",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.445,
+   1.72
+  ]
+ },
+ "gun-chain": {
+  "freesound": 67560,
+  "title": "m230_chain_gun_burst_1.flac",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   0.43
+  ]
+ },
+ "gun-pump": {
+  "freesound": 145209,
+  "title": "shotgun sounds",
+  "by": "lensflare8642",
+  "licence": "CC0 1.0",
+  "cut": [
+   6.85,
+   7.6
+  ]
+ },
+ "gun-shells": {
+  "freesound": 337234,
+  "title": "bullet shells - linearly 02.wav",
+  "by": "Anthousai",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.905,
+   2.2
+  ]
+ },
+ "heat-sizzle": {
+  "freesound": 405755,
+  "title": "sizzle2-water-into-hot-pan.wav",
+  "by": "davidh4976",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.38,
+   2.6
+  ]
+ },
+ "horn-ship": {
+  "freesound": 317386,
+  "title": "Ocean Cruise Liner Ship",
+  "by": "TiredHippo",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.12,
+   3.9
+  ]
+ },
+ "horn-war": {
+  "freesound": 120832,
+  "title": "Museumship Friesland Horn.wav",
+  "by": "odilonmarcenaro",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.95,
+   4.4
+  ]
+ },
+ "jet-idle": {
+  "freesound": 187734,
+  "title": "Idle F-22 Jet Plane.flac",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   4.0,
+   5.5
+  ]
+ },
+ "jet-launch": {
+  "freesound": 187708,
+  "title": "F-15 Launch.flac",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   4.4,
+   6.2
+  ]
+ },
+ "jet-pass": {
+  "freesound": 189446,
+  "title": "Jet Plane Flyby.flac",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.1,
+   4.4
+  ]
+ },
+ "jet-takeoff": {
+  "freesound": 162408,
+  "title": "F-35C Liftoff and Fly-by",
+  "by": "qubodup",
+  "licence": "CC0 1.0",
+  "cut": [
+   4.5,
+   6.0
+  ]
+ },
+ "machine-crane": {
+  "freesound": 340634,
+  "title": "Factory_Crane_Roll.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.2,
+   3.4
+  ]
+ },
+ "machine-creak": {
+  "freesound": 399449,
+  "title": "cemeterygate16.aif",
+  "by": "celadon_noise",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   2.9
+  ]
+ },
+ "machine-gantry": {
+  "freesound": 340648,
+  "title": "Laser_Machine_Move_Towards_and_Shift.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.7,
+   3.7
+  ]
+ },
+ "machine-hoist": {
+  "freesound": 340708,
+  "title": "Hand_Crane.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.6,
+   4.4
+  ]
+ },
+ "machine-ram": {
+  "freesound": 340686,
+  "title": "JCB_Hydraulic_Power_Steering.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.3,
+   2.3
+  ]
+ },
+ "machine-servo": {
+  "freesound": 331355,
+  "title": "Printer Startup.wav",
+  "by": "soundjoao",
+  "licence": "CC0 1.0",
+  "cut": [
+   15.0,
+   16.6
+  ]
+ },
+ "machine-slam": {
+  "freesound": 48980,
+  "title": "Metal Door Slam_SoundSmith.wav",
+  "by": "Lunardrive",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.03,
+   1.1
+  ]
+ },
+ "machine-tread": {
+  "freesound": 340632,
+  "title": "Factory_Crane_Bang.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.22,
+   1.35
+  ]
+ },
+ "metal-anvil": {
+  "freesound": 321889,
+  "title": "Hammer and anvil",
+  "by": "Duasun",
+  "licence": "CC0 1.0",
+  "cut": [
+   5.24,
+   6.7
+  ]
+ },
+ "metal-bang": {
+  "freesound": 414848,
+  "title": "metal bang.mp3",
+  "by": "Link-Boy",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.01,
+   0.95
+  ]
+ },
+ "metal-chain": {
+  "freesound": 386173,
+  "title": "Chain pulley 750kg - Pulled down 1 short",
+  "by": "ldezem",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.02,
+   0.62
+  ]
+ },
+ "metal-creak": {
+  "freesound": 274085,
+  "title": "rusty creak 1.wav",
+  "by": "sforsman",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.45,
+   1.5
+  ]
+ },
+ "metal-drop": {
+  "freesound": 386219,
+  "title": "Steel - Drop to forge",
+  "by": "ldezem",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   0.4
+  ]
+ },
+ "metal-drum": {
+  "freesound": 340498,
+  "title": "Steel_Drum_Bangs.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.02,
+   3.2
+  ]
+ },
+ "metal-forge": {
+  "freesound": 386374,
+  "title": "Power hammer - Billeter Klunz 50kg - Quantized forging red glow 8 hit",
+  "by": "ldezem",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.183,
+   0.93
+  ]
+ },
+ "metal-gate": {
+  "freesound": 406197,
+  "title": "door metal big heavy close kinda slam thud echo offmic.wav",
+  "by": "kyles",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   2.5
+  ]
+ },
+ "metal-hammer": {
+  "freesound": 146257,
+  "title": "huge_hammer.aif",
+  "by": "Ferdinger",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   0.85
+  ]
+ },
+ "metal-rattle": {
+  "freesound": 340574,
+  "title": "Metallic_Rattle_Heavy_2.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.29,
+   1.6
+  ]
+ },
+ "metal-scrape": {
+  "freesound": 340606,
+  "title": "Steel_Disk_Scrape_3.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.2,
+   1.85
+  ]
+ },
+ "metal-screech": {
+  "freesound": 392055,
+  "title": "METAL SFX & FOLEY, Long light Screeching metal scrapes on stone.wav",
+  "by": "Alexbuk",
+  "licence": "CC0 1.0",
+  "cut": [
+   22.85,
+   24.4
+  ]
+ },
+ "metal-shed": {
+  "freesound": 334683,
+  "title": "Metal Shed Door Close 1",
+  "by": "Yoyodaman234",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.775,
+   1.7
+  ]
+ },
+ "metal-shutter": {
+  "freesound": 414820,
+  "title": "Opening Garage.mp3",
+  "by": "bokal",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.6,
+   4.9
+  ]
+ },
+ "metal-slide": {
+  "freesound": 164632,
+  "title": "Door sliding open 2.wav",
+  "by": "Adam_N",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.55,
+   3.1
+  ]
+ },
+ "metal-smash": {
+  "freesound": 340566,
+  "title": "Metallic_Smash.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.1,
+   0.8
+  ]
+ },
+ "metal-strikes": {
+  "freesound": 340493,
+  "title": "Steel_On_Steel_Impacts_Many.wav",
+  "by": "mickyman5000",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.795,
+   3.13
+  ]
+ },
+ "motor-servo": {
+  "freesound": 199929,
+  "title": "Drill",
+  "by": "thedapperdan",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.0,
+   4.1
+  ]
+ },
+ "motor-spindown": {
+  "freesound": 185823,
+  "title": "Food mixer motor",
+  "by": "LloydEvans09",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.9,
+   4.95
+  ]
+ },
+ "rocket-woosh": {
+  "freesound": 88532,
+  "title": "Woosh_northern87",
+  "by": "northern87",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.3,
+   1.12
+  ]
+ },
+ "siren-motor": {
+  "freesound": 117120,
+  "title": "siren_med.wav",
+  "by": "UncleSigmund",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.85,
+   3.1
+  ]
+ },
+ "steam-burst": {
+  "freesound": 405407,
+  "title": "gas_steam.wav",
+  "by": "joseph.larralde",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.07,
+   1.25
+  ]
+ },
+ "steam-jet": {
+  "freesound": 174628,
+  "title": "Steam",
+  "by": "altfuture",
+  "licence": "CC0 1.0",
+  "cut": [
+   3.0,
+   4.4
+  ]
+ },
+ "steam-vent": {
+  "freesound": 234782,
+  "title": "Steam/hiss",
+  "by": "wubitog",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.15,
+   1.35
+  ]
+ },
+ "stone-crush": {
+  "freesound": 164747,
+  "title": "stonecrushing",
+  "by": "rucisko",
+  "licence": "CC0 1.0",
+  "cut": [
+   10.5,
+   12.6
+  ]
+ },
+ "stone-fall": {
+  "freesound": 132929,
+  "title": "Explosion and Rubble/Debris",
+  "by": "CkSned",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.9,
+   5.95
+  ]
+ },
+ "stone-smash": {
+  "freesound": 321143,
+  "title": "Concrete and Glass breaking in dumpster",
+  "by": "rodincoil",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   1.0
+  ]
+ },
+ "thunder-near": {
+  "freesound": 347854,
+  "title": "thunder crack 2.wav",
+  "by": "cognito perceptu",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.95,
+   4.4
+  ]
+ },
+ "thunder-roll": {
+  "freesound": 234737,
+  "title": "thunder 1.wav",
+  "by": "FenrirFangs",
+  "licence": "CC0 1.0",
+  "cut": [
+   1.2,
+   4.6
+  ]
+ },
+ "tool-grinder": {
+  "freesound": 386136,
+  "title": "Belt grinder - Arboga - Grinding steel hit",
+  "by": "ldezem",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   1.4
+  ]
+ },
+ "tool-ratchet": {
+  "freesound": 386206,
+  "title": "Ratchet - Stahlwille - Tighten 1",
+  "by": "ldezem",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.09,
+   0.72
+  ]
+ },
+ "tool-wrench": {
+  "freesound": 179725,
+  "title": "impact_drill.flac",
+  "by": "wjoojoo",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.87,
+   2.25
+  ]
+ },
+ "water-mud": {
+  "freesound": 352904,
+  "title": "Bubbling Mud with Steam",
+  "by": "ProductionNow",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.0,
+   1.7
+  ]
+ },
+ "water-rain": {
+  "freesound": 50057,
+  "title": "rain_session_11sec_2006.wav",
+  "by": "vibe_crc",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.0,
+   3.4
+  ]
+ },
+ "whip-crack": {
+  "freesound": 394099,
+  "title": "Whip Crack Swish",
+  "by": "deleted_user_6479820",
+  "licence": "CC0 1.0",
+  "cut": [
+   0.06,
+   0.42
+  ]
+ },
+ "wind-gust": {
+  "freesound": 182910,
+  "title": "living room window 4 - 3.2.11.wav",
+  "by": "toiletrolltube",
+  "licence": "CC0 1.0",
+  "cut": [
+   2.1,
+   4.0
+  ]
+ },
+ "wind-howl": {
+  "freesound": 182904,
+  "title": "kitchen window 15 - 3.2.11.wav",
+  "by": "toiletrolltube",
+  "licence": "CC0 1.0",
+  "cut": [
+   4.1,
+   5.7
+  ]
+ }
+}

@@ -6,7 +6,9 @@ import {burn} from './parts.js'
 import {machine} from './machines.js'
 import {IMPACTS, FLIGHT} from './impacts.js'
 import {PLACE, room} from './place.js'
+import {STANDS} from './stands.js'
 import {COCKPIT} from './cockpit.js'
+import {UI} from './ui.js'
 import {SUPPORT} from './support.js'
 import {breach, cutter, siege} from '../arsenal/numbers.js'
 
@@ -28,7 +30,7 @@ export function order(mechs,{radius=80}={}){
 // name -> {db, takes, loops, wide, seconds, make}. Names read as group.sound, or gun.id.moment.
 export function recipes({mechs,guns,radius}){
   const all={},add=(group,set)=>{for(const n in set)if(set[n])all[group+'.'+n]=set[n]}
-  add('place',PLACE)
+  add('ui',UI);add('place',STANDS);add('place',PLACE)
   all['place.echo']={db:0,takes:1,wide:true,raw:true,make:(_,take,__,both)=>(both.sides??=room({radius}))[take]}
   for(const m of mechs)add(m.id,machine(m))
   for(const g of guns){
@@ -42,7 +44,7 @@ export function recipes({mechs,guns,radius}){
   return all
 }
 // What a fight needs in its first seconds comes first.
-const EARLY=[/^place\.(echo|count|go|air)$/,/\.(engine|servo|step)$/,/\.shot$/,/^hit\.(ping|hit|clang|bang|dirt|rubble)$/,/\.charge/,/\.(thrust|ignite|land|after)$/,/^(hit|fly)\./,/^pit\./]
+const EARLY=[/^ui\./,/^place\.(echo|hall|wind|count|go|air)$/,/\.(engine|servo|step)$/,/\.shot$/,/^hit\.(ping|hit|clang|bang|dirt|rubble)$/,/\.charge/,/\.(thrust|ignite|land|after)$/,/^(hit|fly)\./,/^pit\./]
 const rank=name=>{const i=EARLY.findIndex(r=>r.test(name));return i<0?EARLY.length:i}
 export const inOrder=names=>[...names].sort((a,b)=>rank(a)-rank(b))
 

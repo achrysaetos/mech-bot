@@ -1,12 +1,20 @@
 // Every recipe gives clean samples, and the page plays them: it starts with the first click, bakes without a
 // request, stands still with the fight, follows M, and stays below full scale.
 import assert from 'node:assert/strict'
+import {readdirSync, readFileSync, statSync} from 'node:fs'
 import {cook, order, recipes} from '../src/sound/bake.js'
 import {peak, loudness} from '../src/sound/dsp.js'
 import {GUNS} from '../src/sound/guns.js'
 import {loadMech, mechIds} from './mechs.mjs'
 import {launch, pageURL} from './browser.mjs'
+import {load} from './clips.mjs'
 
+// Every recording has to be ours to use, and all of them together have to stay small.
+const folder='src/sound/clips/',credits=JSON.parse(readFileSync(folder+'credits.json','utf8')),files=readdirSync(folder).filter(f=>f.endsWith('.mp3'))
+assert.deepEqual(files.map(f=>f.slice(0,-4)).sort(),Object.keys(credits).sort(),'recordings and credits do not match')
+for(const [name,c] of Object.entries(credits))assert.ok(c.licence==='CC0 1.0'&&c.freesound&&c.by,name+' is not credited as public domain')
+assert.ok(files.reduce((sum,f)=>sum+statSync(folder+f).size,0)<1100*1024,'the recordings are too big for the page')
+await load()
 const mechs=await Promise.all(mechIds().map(loadMech)),wanted=order(mechs)
 // A gun that nobody has written a recipe for still has to sound like something.
 wanted.guns.push(...[['shell',90,1,.1,150,1],['beam',12,3,.1,0,0],['missile',10,8,.05,40,0]].map(([kind,damage,burst,gap,speed,windup],i)=>({id:'new'+i,kind,damage,burst,gap,speed,windup,cooldown:2,windups:[windup]})))

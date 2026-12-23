@@ -206,7 +206,7 @@ export function scatter(rnd,seconds,many,{make,when=()=>rnd()*seconds,level=()=>
 }
 
 // ---- Recordings ----
-// Real sounds from the public domain, listed in clips/CREDITS.md. bank.js and tools/clips.mjs fill the shelf.
+// Real sounds from the public domain, listed in clips/credits.json. bank.js and tools/clips.mjs fill the shelf.
 export const shelf={}
 // A copy to work on. `rate` below 1 makes it bigger and slower. `from` and `to` cut it, in seconds of the original.
 export function clip(name,{rate=1,from=0,to=Infinity}={}){
