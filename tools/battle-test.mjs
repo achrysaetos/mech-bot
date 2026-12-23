@@ -295,6 +295,14 @@ const tests={
       input:(b,i)=>({primary:i===0,target:1}),each:b=>{b.fighters[1].heat=heat}}).of('hit').length
     assert.equal(hits(0),0);assert.ok(hits(80)>0)
   },
+  'a gun that has lost its feed fires on, but slower'(){
+    const run=cut=>{
+      const mech=block({weapons:{w:shell},zones:{belt:{hp:10,sheds:true,lost:{feed:{w:2}}}},hit:[{zone:'belt',part:'hull',box:[[0,7,0],[1,1,1]]}]})
+      return fight(mech,target,{ticks:1200,each:(b,i)=>{if(cut&&i===0)b.damage(b.fighters[1],b.fighters[0],'belt',50,'w',b.fighters[0].centre,b.fighters[0].centre.clone().set(0,0,1))}}).of('fire').filter(e=>e.who===0).length
+    }
+    const whole=run(false),cut=run(true)
+    assert.equal(whole,10);assert.equal(cut,5)
+  },
   'explosions thin smoke'(){
     const lob={...shell,splash:6,range:300},run=w=>fight(block({weapons:{w}}),carrier(['smoke','interceptor']),{far:40,ticks:300,reply:(b,i)=>({smoke:i===0,guard:false}),input:(b,i)=>({primary:i===100})}).battle.clouds[0].left
     assert.ok(Math.abs(run(lob)-run(shell)+1.5)<1e-6)

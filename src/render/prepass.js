@@ -1,9 +1,9 @@
 // The solids once without light: how far away they are, which way they face, and how far they have
 // moved across the picture since the last one.
 import {DepthTexture, FloatType, GLSL3, HalfFloatType, Matrix4, NearestFilter, RedFormat, RGBAFormat, ShaderMaterial, UnsignedIntType, WebGLRenderTarget} from 'three'
-import {peep, peepGLSL} from './peep.js'
 import {world} from './world.js'
 import {SOLID} from './layers.js'
+import {peep, peepGLSL} from './peep.js'
 
 export class Prepass{
   constructor(){
@@ -64,7 +64,7 @@ void main(){
     const {uniforms:u,material}=this
     u.wasWorld.value.copy(o.userData.was&&!o.userData.still?o.userData.was:o.matrixWorld)
     u.wasBones.value=o.isSkinnedMesh?o.skeleton.was:null
-    u.quick.value=o.userData.quick?1:0;u.peeps.value=o.material.userData?.peep?1:0
+    u.quick.value=o.userData.quick?1:0;u.peeps.value=o.material.userData?.peeps?1:0
     material.uniformsNeedUpdate=true
   }
   size(w,h){

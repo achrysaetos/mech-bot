@@ -24,7 +24,7 @@ function steer(dir,want,most){
 export class Battle{
   // `systems` are the extra rules in systems.js. An empty list gives the bare battle.
   constructor({fighters,arena={},seed=1,toughness=1,systems=standard}){
-    this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[]}
+    this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[],wall:arena.wall||null}
     this.solids=this.arena.solids.map(solid)
     Object.assign(this,{toughness,seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness))
@@ -353,7 +353,7 @@ export class Battle{
     if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
     z.hp=Math.max(0,z.hp-amount)
-    this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at)})
+    this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir)})
     if(z.hp>0||z.lost)return
     z.lost=true;e.touch()
     const {weapons,sheds}=e.mech.zones[z.name]

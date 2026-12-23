@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {world, worldGLSL} from '../render/world.js'
-import {air, decal as mark} from '../render/layers.js'
+import {veil, decal as mark} from '../render/layers.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 let blot=null
@@ -90,6 +90,6 @@ function nozzle({joint,at,dir,radius,length},parent){
       gl_FragColor=vec4(hot,heat*(.26+.74*edge)*pow(1.-y,1.7)*tooth*clearness(where));
     }`})
   const jet=new T.Mesh(core,mat)
-  jet.renderOrder=4;group.add(air(jet));parent.add(group)
+  jet.renderOrder=4;group.add(veil(jet));parent.add(group)
   return {joint,group,jet,mat,at:V(...at).addScaledVector(axis,radius*.73).toArray(),rest:new T.Quaternion().setFromUnitVectors(V(0,1,0),axis)}
 }

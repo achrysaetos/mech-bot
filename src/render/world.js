@@ -25,7 +25,8 @@ export const world={
   floodAt:v(new Float32Array(FLOODS*4)),floodDir:v(new Float32Array(FLOODS*4)),floodColor:v(new Float32Array(FLOODS*3)),floodCount:v(0),
   bankAt:v(new Float32Array(BANKS*4)),bankIs:v(new Float32Array(BANKS*2)),bankCount:v(0),   // smoke: middle and radius, how thick and how worn
   aisle:v(new Vector4(0,0,0,0)),                                            // what the camera follows, and how wide the smoke in front of it stays thin
-  wetness:v(0),raining:v(0)
+  wetness:v(0),raining:v(0),
+  seeing:v(0)                                                               // 1 while solids holds the depth of this picture
 }
 export const worldGLSL=`
 #ifndef WORLD
@@ -33,7 +34,7 @@ export const worldGLSL=`
 uniform vec3 keyDir,keyColor,skyColor,groundColor,eyeAt,hazeColor,hazeSun,hazeShape;
 uniform vec4 keyAt,nearFacts,farFacts;
 uniform vec2 pixel,lens;
-uniform float keySize,clock,shutter,turnBy,wetness,raining;
+uniform float keySize,clock,shutter,turnBy,wetness,raining,seeing;
 uniform highp sampler2D solids,surfaces,nearShade,farShade;
 uniform mat4 nearBox,farBox;
 uniform vec4 poolAt[${POOL}],floodAt[${FLOODS}],floodDir[${FLOODS}];

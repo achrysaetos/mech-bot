@@ -115,7 +115,7 @@ hit:[
 ]
 ```
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull reaches up to 1.1 m out past it. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull reaches up to 1.1 m out past it. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
@@ -151,11 +151,11 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
 | `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
-| `impact` | `who, weapon, at, splash, struck`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery |
+| `impact` | `who, weapon, at, splash, struck, normal, piece`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
-| `hit` | `who, by, weapon, struck, zone, side, damage, hp, at`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost |
+| `hit` | `who, by, weapon, struck, zone, side, damage, hp, at, dir`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost. `dir` is the way of the blow. The page adds `surface`, the real spot on the armour, see [damage](../damage/README.md) |
 | `hinder` | `who, by, stun, slow` |
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `down` | `who, by, at` |
@@ -173,6 +173,8 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
 | `bite` | `who, id, at`: a spade of leg `id` went into the floor |
 | `end` | `team`: the winner, or null for a draw |
+| `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
+| `restage` | `solids`: the ids of the cover of the next round |
 
 Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
 
@@ -211,7 +213,7 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 
 | Where | What |
 | --- | --- |
-| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields`, `clouds` |
+| `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields`, `clouds`, `solids` (what stops shots and mechs now). `cover`, `falling`, `sinking` and `terrain` are in [breakable cover](../arena/cover/README.md) |
 | `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `venting`, `ventLeft` (seconds until the vents have done their work), `spread` (radians), `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes`, `kick` (`{standing,now}`, what it can take in kN·s), `braceState` (`{name,kind,phase,clock,level,bite}` or null), `open` (`{why,left}` while it cannot act or defend itself, or null), `given(name)` (what its stance does to `cooldown`, `spread`, `windup`, `heat` or `swap`), `askBrace(seconds)` |
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
