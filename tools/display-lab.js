@@ -22,7 +22,7 @@ window.figures=(id,rows,{scale=15,ratio=1,sky='#5a6672',mirror=true}={})=>{
     for(const z of lost)battle.damage(battle.fighters[1],f,z,1e5,'test',f.centre,f.centre.set(0,0,-1))
     const t0=performance.now(),figure=cutaway({mirror});figure.seat(f,scale*ratio);times.push(Math.round(performance.now()-t0))
     for(let i=0;i<seconds*120;i++){for(const e of battle.step([input??{}]))figure.event(e);if(i%2)figure.update(1/60)}
-    figure.node.style.width=figure.node.width/ratio+'px';document.body.append(figure.node)
+    figure.node.style.cssText=`position:static;width:${figure.node.width/ratio}px;height:${figure.node.height/ratio}px`;document.body.append(figure.node)
   }
   return times
 }
