@@ -633,6 +633,12 @@ export function director({canvas}){
   }
   function run(dt){
     const player=tracks[match.player],{phase}=match,over=phase==='over'
+    // In a break the player sees the crew's work from the front, and can look across at the other corner.
+    if(phase==='break'&&player){
+      const main=tracks[followed]??player
+      if(shot?.kind!=='hero'||shot.main!==main)cut('hero',main)
+      return
+    }
     if(player?.f.alive&&!over){
       // The very first call comes before the lock, so start again when that is there.
       if(shot?.kind!=='chase'||shot.main!==player||match.battle.tick<3)air(make('chase',player,null,{side:1,wait:0,boom:new Spring()}))
