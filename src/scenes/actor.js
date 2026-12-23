@@ -48,7 +48,7 @@ export class Actor{
   // The parts of its wreck where they lie now: a box each, and the way from the world into its frame.
   debris(){
     const {view,body,fighter}=this
-    if(fighter.alive||!body.fallen)return []
+    if(fighter.alive)return []
     view.root.updateWorldMatrix(true,true)
     return view.names.filter(n=>!view.hidden.has(n)).map(n=>[body.parts[n].box,view.node(n)]).filter(([box])=>box.max.distanceTo(box.min)>1.2)
       .map(([box,node])=>(node.updateWorldMatrix(true,false),{box,into:node.matrixWorld.clone().invert()}))
@@ -135,7 +135,7 @@ export class Actor{
     const {fighter,drive,body}=this,x=this.at.x-by.at.x,z=this.at.z-by.at.z,d=hypot(x,z)||1,e={who:this.id,by:by.id,at:this.heart().toArray(),dir:[x/d,0,z/d],power:1.6,time:0}
     fighter.alive=false;drive.spared=false
     drive.reactions.collapse({x:x/d,z:z/d,power:3})
-    if(body.fall)body.fall(e)
+    if(body.fall)body.fall({at:this.heart(),dir:new Vector3(x/d,0,z/d),power:1.6})
     else{body.event({...e,type:'down'});if(body.dying)body.dying.length=.24}
   }
   // Nothing knocks it over, its own guns least of all.

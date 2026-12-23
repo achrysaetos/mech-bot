@@ -116,7 +116,7 @@ export function* trophy(s){
   // The frame of the gun: +z is where the winner looks.
   const there={of:()=>({at:at.clone().setY(0),yaw,size:me.size})},high=at.y/me.size
   try{
-    foe.strip();s.send('fall',foe)
+    foe.strip()
     me.stop();me.aim(null)
     me.place({at:[place.start.x,place.start.z],yaw});me.drive.vel.set(sin(yaw)*walk,0,cos(yaw)*walk)
     me.walk([place.stand.x,place.stand.z],{near:.5})
@@ -133,7 +133,7 @@ export function* trophy(s){
       root.position.copy(at).addScaledVector(dir,-SPEED*FALL*(1-k))
       root.quaternion.copy(turn).multiply(more.setFromAxisAngle(SIDE,-.5*(1-k))).multiply(more.setFromAxisAngle(new Vector3(0,0,1),1.4*(1-k)))
     })
-    me.emit('land',{who:foe.id,at:[hole.x,0,hole.z]})
+    s.send('drop',foe);me.emit('land',{who:foe.id,at:[hole.x,0,hole.z]})
     me.burst('sparks',hole,{size:3.4,v:new Vector3(0,.8,0)});me.burst('dust',hole,{size:6})
     // It shivers in the rock while the winner comes and drops its own gun.
     let dropped=false
@@ -144,16 +144,16 @@ export function* trophy(s){
     root.position.copy(at);root.quaternion.copy(turn)
     // The claws.
     me.stop();me.place({at:[place.stand.x,place.stand.z],yaw});me.play(stoop(deep),{fade:.12})
-    s.send('grasp',me)
+    s.send('grip',me)
     s.cut(...gunside([[-5.4,4.2],[-6.6,1.2],[-3,6.4],[-5.8,-2.2]].map(([x,z])=>[[x,high*.55,z],[x*.86,high*.7,z*.86],[.2,high*.95,-.6],[.1,high,-.4]]),{fov:[44,38],time:1,ease:'out',hand:.3}))
     yield me.grasp('reach',.58,dock)
     yield me.grasp('lock',.3,dock)
     spoils.give(me)
-    s.send('take',me)
+    s.send('lock',me)
     const free=me.grasp('wake',.95,dock)
     s.pace(.3);yield .09;s.pace(1)
     // Out of the floor and up, from below.
-    me.play(heave(deep),{fade:.05})
+    s.send('raise',me);me.play(heave(deep),{fade:.05})
     me.aim(()=>me.ahead(60,64))
     me.burst('dust',hole,{size:7});me.burst('sparks',hole,{size:2.4,v:new Vector3(0,1,0)})
     s.cut(...gunside([[-7.6,8.6],[-10.4,4.4],[-3.6,11],[7.6,8.6]].map(([x,z])=>[[x,.9,z],[x*.93,1,z*.95],[0,5,0],[.2,9,0]]),{fov:[46,44],time:1.1,ease:'soft',hand:.4}))

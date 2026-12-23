@@ -75,7 +75,7 @@ try{
       await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass();T.run(.5);arena.skip()
       const skipped=arena.scene?.name==='victory'&&gun().holder===arena.match.battle.fighters[0]
       await T.start(a,b);const [n]=arena.match.battle.fighters
-      return {end,gap,checks:{'it plays':end.name==='trophy'&&end.next==='victory','in order':end.stages.join().endsWith('fall,grasp,take'),'it is quick':end.t<5,'the claws are at the gun':gap<.4,
+      return {end,gap,checks:{'it plays':end.name==='trophy'&&end.next==='victory','in order':end.stages.join().endsWith('drop,grip,lock,raise'),'it is quick':end.t<5,'the claws are at the gun':gap<.4,
         'the winner holds it':held&&shown===match.prize.weapon,'the rival has lost it':bare,'it can be skipped':skipped,'the next fight starts with the own gun':n.hand.gun.id===own(n)&&!n.stowed.has(own(n))&&!gun().holder&&!gun().shown}}
     },[a,b])
   await test('a gun that was shot off is not taken',async()=>{
