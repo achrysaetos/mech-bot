@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {defineMech} from '../src/mech/blueprint.js'
 import {Battle} from '../src/combat/battle.js'
+import {cover} from '../src/combat/cover.js'
 import {Match} from '../src/arena/match.js'
 import {clearance} from '../src/arena/paths.js'
 import {mechIds, loadMech} from './mechs.mjs'
@@ -14,7 +15,7 @@ const shell={kind:'shell',slot:'primary',mount:'gun',damage:60,cooldown:.2,speed
 const wall=(o={})=>({id:'w',kind:'bulwark',at:[0,20],size:[11,6.4,4],...o}),tower={id:'t',kind:'pylon',at:[0,20],size:[8,15,5]}
 const arm=(more={})=>block({weapons:{w:{...shell,...more}}}),dummy=block()
 function fight({gun=arm(),solids=[wall()],far=40,seconds=10,aim=[0,3,18],input,other=dummy,ring}={}){
-  const battle=new Battle({arena:{radius:100,solids,wall:ring},fighters:[{mech:gun},{mech:other,at:Array.isArray(far)?far:[0,far],yaw:Math.PI}]}),events=[]
+  const battle=new Battle({systems:[cover],arena:{radius:100,solids,wall:ring},fighters:[{mech:gun},{mech:other,at:Array.isArray(far)?far:[0,far],yaw:Math.PI}]}),events=[]
   for(let i=0;i<seconds*120;i++)for(const e of battle.step([input?input(battle):{primary:true,aim},{}]))events.push(e)
   return {battle,events,of:type=>events.filter(e=>e.type===type)}
 }
@@ -42,9 +43,9 @@ const tests={
     const left=more=>fight({gun:arm(more),seconds:2}).battle.cover[0].hp.reduce((sum,h)=>sum+h)
     assert.ok(left({breach:8})<left({}));assert.ok(left({splash:6})<left({}))
   },
-  'a wall that is cut in two is two boxes, with a way through'(){
+  'a wall that is cut in two leaves a box on each side, with a way through'(){
     const {battle}=fight({gun:arm({damage:200,cooldown:.1,spread:.0}),seconds:14,input:b=>({primary:true,aim:[Math.sin(b.time*3)*1.6,1+b.time*.42,18]})})
-    assert.equal(battle.solids.length,2);assert.ok(battle.solids.every(s=>s.id==='w'));assert.ok(battle.terrain>3)
+    assert.ok(battle.solids.some(s=>s.x<-1)&&battle.solids.some(s=>s.x>1)&&battle.solids.every(s=>s.id==='w'));assert.ok(battle.terrain>3)
     assert.ok(battle.solids.every(s=>clearance(s,0,20)>.5),'the middle is not free')
     assert.ok(battle.trace(new Vector3(0,3,0),new Vector3(0,0,30),.2,battle.fighters[0]).t>1)
   },
@@ -71,7 +72,7 @@ const tests={
   },
   'a mech at full boost breaks weak blocks and is stopped by strong ones'(){
     const run=hurt=>{
-      const battle=new Battle({arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]})
+      const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]})
       if(hurt)battle.cover[0].hp.fill(30)
       const events=[];for(let i=0;i<480;i++)events.push(...battle.step([{forward:1,boost:true},{}]))
       return {z:battle.fighters[0].drive.pos.z,rams:events.filter(e=>e.type==='crumble'&&e.cause==='ram').length}
@@ -80,7 +81,7 @@ const tests={
     assert.ok(strong.z<17,'it went through a whole wall');assert.ok(weak.rams&&weak.z>24,'it did not break through: '+weak.z)
   },
   'low stumps are trampled'(){
-    const battle=new Battle({arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]}),[piece]=battle.cover
+    const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall()]},fighters:[{mech:dummy},{mech:dummy,at:[60,0]}]}),[piece]=battle.cover
     piece.hp.forEach((h,n)=>{if(piece.cell(n)[1]>0)piece.hp[n]=0})
     piece.solids.forEach(s=>s.height=1.6)
     for(let i=0;i<1200;i++)battle.step([{forward:1},{}])
@@ -92,7 +93,7 @@ const tests={
     assert.equal(shoot([0,14,60])[0].piece,'wall');assert.equal(shoot([0,30,60]).length,0)
   },
   'the next round keeps the damage of what stays'(){
-    const battle=new Battle({arena:{radius:100,solids:[wall(),{...tower,at:[30,0]},{id:'d',kind:'dome',at:[-30,0],r:7,height:7}]},fighters:[{mech:arm()},{mech:dummy,at:[0,40]}]})
+    const battle=new Battle({systems:[cover],arena:{radius:100,solids:[wall(),{...tower,at:[30,0]},{id:'d',kind:'dome',at:[-30,0],r:7,height:7}]},fighters:[{mech:arm()},{mech:dummy,at:[0,40]}]})
     for(let i=0;i<600;i++)battle.step([{primary:true,aim:[0,3,18]},{}])
     const before=[...battle.cover[0].hp];assert.ok(before.some(h=>h<120))
     battle.solids.push({shape:'box',rack:1,x:50,z:50,yaw:0,height:5,half:[1,2.5,1]})
