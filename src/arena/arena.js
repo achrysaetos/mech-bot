@@ -14,7 +14,7 @@ import {hud} from './hud.js'
 import {glass} from './glass.js'
 import {watch} from '../speed/watch.js'
 import {bench} from '../speed/bench.js'
-import {warm} from '../speed/warm.js'
+import {launch, launched, warm} from '../speed/warm.js'
 import {layers} from './layers.js'
 import {DUSK} from '../render/lights.js'
 
@@ -29,7 +29,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
-  // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the same light.
+  // A picture of a mech on a clear ground for the dialogs, taken beside the arena in the light of the hall.
   const lens=new T.PerspectiveCamera(20,240/300,1,120),spot=new T.Vector3(),box=new T.Box2()
   function still({mech,root,model}){
     const {settings}=pipeline,was={...settings},{position}=model.geometry.attributes,{height}=mech
@@ -42,7 +42,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     lens.projectionMatrix.premultiply(new T.Matrix4().makeScale(zoom,zoom,1).setPosition(-(min.x+max.x)/2*zoom,-.98-min.y*zoom,0))
     lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
     root.position.x=ASIDE;lens.position.x+=ASIDE;lens.updateMatrixWorld()
-    scene.background=null;Object.assign(settings,{cutout:true,bloom:0})
+    scene.background=null;pipeline.light();Object.assign(settings,{cutout:true,bloom:0})
     r.setSize(480,600,false);pipeline.shadow(root.position,height);pipeline.draw(lens)
     const small=document.createElement('canvas');small.width=240;small.height=300
     small.getContext('2d').drawImage(canvas,0,0,240,300)
@@ -65,6 +65,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
       extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
+      prepare()
     }
     const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
@@ -74,10 +75,12 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       await announce(f.mech,'Building '+f.mech.name)
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
-      if(running&&!stills.has(f.mech.id))still(view)
       cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
+      prepare()
     }
     await announce(eye,'Opening the gates')
+    await launched(r)
+    if(running)for(const {view} of cast)if(!stills.has(view.mech.id))still(view)
     steady.close(match);match=fight;spare=0;loading=false
     for(const c of old)root.remove(c.view.root,c.wake.root)
     fx.reset();eye.reset(match);hands.reset(match);panel.reset(match);front.reset(match)
@@ -86,7 +89,14 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(running)enter()
     for(const c of old){c.view.dispose();c.wake.dispose()}
   }
-  // The first picture compiles the shaders, so it is drawn while the loading screen still covers it.
+  // Its light is a copy, so that the first real picture finds a new light and starts afresh.
+  function prepare(){
+    pipeline.light({...place.light||DUSK},place.weather)
+    launch(r,root,()=>pipeline.draw(eye.camera,fx.root))
+    const {probe}=pipeline.frame
+    probe.result?.dispose();probe.result=null
+  }
+  // The first picture is drawn while the loading screen still covers it.
   function enter(){
     pipeline.light(place.light||DUSK,place.weather)
     eye.enable(true);hands.enable(true);panel.show(true);front.show(true);suspend(document.querySelector('#manual').open)
