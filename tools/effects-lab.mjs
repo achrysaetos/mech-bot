@@ -55,7 +55,8 @@ try{
       at.forEach((t,i)=>{
         while(now<t-1e-6){const d=Math.min(1/60,t-now);tick();fx.update(d,match);now+=d}
         camera.position.copy(from);camera.quaternion.copy(turn)
-        arena.paint();c.drawImage(canvas,i%cols*W,Math.floor(i/cols)*H,W,H)
+        for(let k=0;k<4;k++)arena.paint()
+        c.drawImage(canvas,i%cols*W,Math.floor(i/cols)*H,W,H)
       })
       return sheet.toDataURL('image/png')
     },{name,at,W,H})

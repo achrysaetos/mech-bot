@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {lcg, sketch} from '../materials.js'
 import {LOWER, UPPER, SLOT, HALF} from './stadium.js'
+import {far} from '../../render/layers.js'
 import {world, worldGLSL} from '../../render/world.js'
 
 const TAU=Math.PI*2,PITCH=.56,TALL=2.3,WHO=16,POSES=4,CW=64,CH=256
@@ -44,7 +45,7 @@ function people(){
   const t=new T.CanvasTexture(c.canvas);t.anisotropy=4;t.colorSpace=T.NoColorSpace;t.premultiplyAlpha=false
   return t
 }
-export function crowd({bays,put,air}){
+export function crowd({bays,put}){
   const position=[],seat=[],index=[]
   // From the highest row to the lowest, so that whoever sits in front is drawn last.
   const add=(r,y,row,x0,x1)=>{
@@ -118,13 +119,13 @@ export function crowd({bays,put,air}){
       float phone=step(e.x,phones)*(1.-smoothstep(.02,.05,length(hand*vec2(1.,.7))));
       float tick=floor(time*9.+e.z*9.);float snap=step(.9992-.0009*clamp(hot,0.,1.),dice(n+tick*1.7).x)*(1.-smoothstep(.03,.12,length(hand)));
       col3+=phone*vec3(.8,1.1,1.5)*1.6+snap*vec3(22.);
-      gl_FragColor=vec4(hazed(col3,where),smoothstep(.08,.5,s.a));
+      gl_FragColor=vec4(col3,smoothstep(.08,.5,s.a));
     }`})
   const o=new T.Object3D()
   for(let i=0;i<bays.length;i+=4){
     const list=bays.slice(i,i+4),mesh=new T.InstancedMesh(g,m,list.length)
     list.forEach((b,k)=>{o.rotation.set(0,b*SLOT,0);o.updateMatrix();mesh.setMatrixAt(k,o.matrix)})
-    mesh.computeBoundingSphere();put(air(mesh,1))
+    mesh.computeBoundingSphere();put(far(mesh))
   }
   let tide=0,next=20
   return {

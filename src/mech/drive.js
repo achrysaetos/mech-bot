@@ -11,6 +11,8 @@ const {clamp,damp,smoothstep}=MathUtils
 const vector=(...v)=>new Vector3(...v),PI=Math.PI,Y=vector(0,1,0)
 const mix=(a,b,u)=>a+(b-a)*u
 const angles=new Euler(),spare=new Quaternion(),arm=vector(),local=vector(),spot=vector(),inverse=new Quaternion()
+// A signal that is a function is read only when its joint is placed. The joints above it are then in their place.
+const level=(s,name)=>{const v=s[name]??0;return typeof v==='function'?v():v}
 export const quat=(x=0,y=0,z=0,out=new Quaternion())=>out.setFromEuler(angles.set(x,y,z,'YXZ'))
 // Turn a vector round the vertical axis.
 export const turned=(p,a)=>p.applyAxisAngle(Y,a)
@@ -99,11 +101,13 @@ export class Drive{
   get footing(){return this.limp.jump&&this.altitude<=0&&!this.prelaunch}
   get brace(){return this.stand.eased}
   get bite(){return this.stand.bite}
+  // How well its feet push, as a share. A stance can take some of that away.
+  get purchase(){const {spec,eased}=this.stand;return spec?mix(1,spec.stop,eased):1}
   // How far it travels in the next h seconds, if the pilot keeps asking for the same.
   coast(h,out=vector()){
-    const {thrust=Infinity,accel}=this.mech.chassis
+    const {thrust=Infinity,accel}=this.mech.chassis,{purchase}=this
     out.copy(this.want).sub(this.vel)
-    const change=out.length(),time=change/Math.min(thrust,Math.max(1e-6,change*accel))
+    const change=out.length(),time=change/purchase/Math.min(thrust,Math.max(1e-6,change*accel))
     return turned(out.multiplyScalar(h<time?h*h/(2*time):h-time/2).addScaledVector(this.vel,h),this.angular*h/2)
   }
   step(input){
@@ -122,10 +126,10 @@ export class Drive{
     const speed=mix(c.walk,c.boost,this.boost)*limp.speed
     const v=turned(vector(side*mix(c.strafe,c.boostStrafe,this.boost),0,fw),this.yaw).multiplyScalar(speed/Math.max(1,Math.hypot(fw,side)))
     const before=turned(this.vel.clone(),-this.yaw)
-    this.want.copy(v);this.skid=stand.bite>0?60:SKID;this.steering=clamp(this.angular/c.turn,-1,1)
+    this.want.copy(v);this.skid=stand.bite>0&&!stand.broken?60:SKID;this.steering=clamp(this.angular/c.turn,-1,1)
     if(!stand.level||!stand.spec.move?.(this,dt,{want:v,level:stand.eased})){
       // A heavy body gains and sheds speed no faster than its legs or its thrusters can push it.
-      const {thrust=Infinity,boostThrust=Infinity,brake=Infinity}=c,grip=stand.spec?mix(1,stand.spec.stop,stand.eased):1
+      const {thrust=Infinity,boostThrust=Infinity,brake=Infinity}=c,grip=this.purchase
       const most=(input.boost?boostThrust:this.vel.length()>1.15*c.walk?brake:thrust)*grip
       this.vel.add(v.sub(this.vel).multiplyScalar(1-Math.exp(-dt*(input.boost?c.boostAccel:c.accel)*grip)).clampLength(0,most*dt))
     }
@@ -193,7 +197,7 @@ export class Drive{
     const {rig}=this,{keep}=rig.slots[j.name]
     out.fromArray(j.at)
     // The height of a jump always counts.
-    for(const [axis,signal,gain] of j.move)out.setComponent(axis,out.getComponent(axis)+(signal==='lift'?gain:gain*keep)*(s[signal]??0))
+    for(const [axis,signal,gain] of j.move)out.setComponent(axis,out.getComponent(axis)+(signal==='lift'?gain:gain*keep)*level(s,signal))
     rig.shift(j.name,out)
     if(!j.parent)return out
     const parent=this.joints[j.parent]
@@ -212,7 +216,7 @@ export class Drive{
       return
     }
     const sum=[0,0,0],offset=this.offsets[name]
-    for(const [axis,signal,gain] of j.turn)sum[axis]+=gain*(s[signal]??0)
+    for(const [axis,signal,gain] of j.turn)sum[axis]+=gain*level(s,signal)
     quat(...sum,out.q)
     const limb=this.limbs[name]
     if(j.spin)out.q.multiply(spare.setFromAxisAngle(arm.fromArray(j.spin.axis),j.spin.by.reduce((a,[signal,gain])=>a+gain*(s[signal]??0),0)))

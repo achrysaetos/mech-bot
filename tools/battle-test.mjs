@@ -233,6 +233,9 @@ const tests={
     assert.deepEqual(twin(.3),[false,true]);assert.deepEqual(twin(3),[false,false])
     const {of}=fight(block({weapons:{w:{...shell,impulse:3,cooldown:.1,damage:1}}}),target,{ticks:900})
     assert.ok(of('recoil').length>60&&of('recoil').every(e=>e.share<.1))
+    // Nor does a light shot pay for the heavy one before it.
+    const pair=block({weapons:{big:{...shell,impulse:34,cooldown:9,damage:1},small:{...shell,slot:'secondary',impulse:4,cooldown:.1,damage:1}}})
+    assert.ok(fight(pair,target,{ticks:300,input:{primary:true,secondary:true}}).of('recoil').every(e=>!e.thrown&&(e.weapon==='big'||e.share<.12)))
   },
   'a gun can put its mech into the stance before it fires'(){
     const mech=block({weapons:{w:{...shell,impulse:60,brace:.5,windup:.2,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
@@ -240,6 +243,68 @@ const tests={
     assert.deepEqual([into,set,out,up].map(e=>e.phase),['in','set','out','up'])
     assert.ok(of('charge')[0].tick>=set.tick);assert.equal(of('fire').length,1);assert.ok(out.tick>=of('fire')[0].tick+59&&out.tick<=of('fire')[0].tick+63)
     assert.ok(of('recoil')[0].thrown===0)
+  },
+  'one barrel fires one gun at a time, and the big shot waits for a quiet body'(){
+    const rail={...shell,impulse:34,windup:.4,cooldown:2,damage:1},charge={...shell,slot:'special',impulse:60,brace:.5,windup:.8,cooldown:9,damage:1}
+    const mech=block({weapons:{rail,charge},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    const {of}=fight(mech,target,{ticks:1000,input:(b,i)=>({primary:true,special:i===20})}),shots=of('recoil'),[into,set]=of('brace')
+    assert.deepEqual(shots.slice(0,3).map(e=>e.weapon),['rail','charge','rail']);assert.ok(shots.slice(0,2).every(e=>e.thrown===0))
+    assert.ok(into.tick>=shots[0].tick&&set.tick<of('charge').find(e=>e.weapon==='charge').tick,'it kneels once the first shot is out')
+    shots.forEach((e,i)=>assert.ok(!i||e.tick-shots[i-1].tick>=240,'and reloads after every shot'))
+  },
+  'one pull of a gun that needs the stance is one shot, with a wind-up or without'(){
+    for(const windup of [0,.2]){
+      const mech=block({weapons:{w:{...shell,impulse:10,brace:.5,windup,cooldown:1}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+      const {of}=fight(mech,target,{ticks:900,input:(b,i)=>({primary:i===10,forward:1})})
+      assert.equal(of('fire').length,1);assert.deepEqual(of('brace').map(e=>e.phase),['in','set','out','up'])
+    }
+    // Another gun on the same trigger does not go on after the pilot has let go.
+    const pair=block({weapons:{big:{...shell,impulse:10,brace:.5,windup:.2,cooldown:9},small:{...shell,cooldown:.05}},brace:{name:'Kneel',kind:'kneel',in:1,out:.4,limit:2}})
+    const {of}=fight(pair,target,{ticks:600,input:(b,i)=>({primary:i===10})})
+    assert.deepEqual(['big','small'].map(w=>of('fire').filter(e=>e.weapon===w).length),[1,1])
+  },
+  'a stance that leaves the legs free is also set while the mech walks'(){
+    const trade={start:'hold',name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,stop:1,limit:2,bite:null,move:null,feet:{R:{at:[-2.35,0,-1.55],yaw:-.3}},gives:{},carried:{}}
+    for(const go of [{forward:1},{side:1},{steer:1},{}]){
+      const {of}=fight({...kestrel,brace:trade},target,{ticks:120,input:{brace:true,...go}})
+      assert.deepEqual(of('brace',0).map(e=>e.phase),['in','set'],JSON.stringify(go))
+    }
+  },
+  'Thunderhead can go on firing its howitzers while it is dug in, and not on its feet'(){
+    const thunderhead=roster.find(m=>m.id==='thunderhead')
+    if(!thunderhead)return
+    const run=brace=>fight(thunderhead,target,{ticks:2400,toughness:50,input:(b,i)=>({brace,primary:i>300})})
+    const dug=run(true);assert.ok(dug.of('recoil',0).length>8);assert.ok(dug.of('recoil',0).every(e=>!e.thrown));assert.deepEqual(dug.of('brace',0).map(e=>e.phase),['in','set'])
+    assert.ok(run(false).of('recoil',0).some(e=>e.thrown))
+  },
+  'a mech that was thrown out of its stance takes it again while the button is held'(){
+    const mech=block({weapons:{w:{...shell,impulse:80,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    const {of}=fight(mech,target,{ticks:480,input:(b,i)=>({brace:true,primary:i===100})})
+    assert.deepEqual(of('brace').map(e=>e.phase+(e.broken?'!':'')),['in','set','out!','up!','in','set'])
+  },
+  'off the ground a gun that is too big moves its mech as far, and nothing is left to pay on landing'(){
+    const far=(at,air)=>{
+      const mech=block({weapons:{w:{...shell,impulse:60,cooldown:.5,damage:1}},chassis:{jump:{speed:8,windup:.1}}}),x=[]
+      const run=fight(mech,target,{ticks:600,far:80,input:(b,i)=>({primary:at.includes(i),jump:air&&i<20}),each:b=>x.push(b.fighters[0].drive.pos.z)})
+      return {moved:-x[at[0]+110],thrown:run.of('recoil').map(e=>e.thrown)}
+    }
+    const foot=far([40]),sky=far([40],true)
+    assert.ok(foot.thrown[0]>2&&Math.abs(foot.moved-foot.thrown[0])<.2);assert.equal(sky.thrown[0],0);assert.ok(sky.moved>foot.moved&&sky.moved<foot.moved+.6,sky.moved+' '+foot.moved)
+    // The shot after landing is an ordinary one.
+    assert.equal(far([40,100,400],true).thrown[2],foot.thrown[0])
+  },
+  'a mech that is thrown out of the floor goes as far as the event says'(){
+    const mech=block({weapons:{w:{...shell,impulse:120,cooldown:9}},parts:{spade:{joint:'base'}},zones:{spade:{hp:60,parts:['spade']}},hit:[{zone:'spade',part:'spade',box:[[0,1,-3],[1,1,1]]}],brace:{name:'Dig',kind:'dig',in:.3,out:.5,limit:2,bite:[.1,.5],carried:{spade:{limit:.5}}}}),z=[]
+    const {of}=fight(mech,target,{ticks:400,input:(b,i)=>({brace:i<200,primary:i===190}),each:b=>z.push(b.fighters[0].drive.pos.z)})
+    assert.ok(of('recoil')[0].thrown>2);assert.ok(Math.abs(-z.at(-1)-of('recoil')[0].thrown)<.2,z.at(-1))
+  },
+  'the stance changes scatter and heat, not only the clocks'(){
+    const run=gives=>{
+      const mech=block({weapons:{w:{...shell,spread:.1,heat:5,cooldown:.1}},brace:{name:'Kneel',kind:'kneel',in:.1,out:.1,limit:2,gives}});let hot=0
+      const {of}=fight(mech,target,{ticks:60,input:(b,i)=>({brace:true,primary:i===40}),each:b=>hot=Math.max(hot,b.fighters[0].heat)})
+      const [x,,z]=of('fire')[0].dir;return [Math.abs(Math.atan2(x,z)),hot]
+    }
+    const [wide,hot]=run({}),[tight,cool]=run({spread:.1,heat:.2});assert.ok(tight<wide/4,tight+' '+wide);assert.ok(cool<hot-3)
   },
   'losing what carries it ends a stance'(){
     const arm=block({parts:{spade:{joint:'base'}},zones:{spade:{hp:60,parts:['spade']}},hit:[{zone:'spade',part:'spade',box:[[0,3,2.3],[4,6,.5]]}],brace:{name:'Dig',kind:'dig',in:.3,out:.5,limit:2,carried:{spade:{off:1}}}})

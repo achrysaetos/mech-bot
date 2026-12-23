@@ -75,12 +75,12 @@ export default biped({
   signals:{
     // The arm is across the body before the plates slide out.
     wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
-    // Standing still behind the wall it sinks, and the skirt bites into the floor.
+    // Standing still behind the wall it sinks, and the skirt comes down to the floor.
     plant:s=>s.wall*(1-Math.min(1,2.5*s.move))*(1-Math.min(1,s.fly)),
-    // How far the floor holds the skirt back, from where its teeth stood a moment ago.
-    floor:(s,{joints:{slab,skirt}})=>{
-      const [a,b]=TEETH.map(p=>spot.copy(p).applyQuaternion(skirt.q).y+skirt.p.y),up=spot.set(0,1,0).applyQuaternion(skirt.q).y
-      return Math.max(0,SKIRT*s.wall+DEEP*s.plant-slab.p.distanceTo(skirt.p)-Math.min(a,b)/up+.03)
+    // How far the floor holds the skirt back from all the way out, below the slab as it stands in this pose.
+    floor:(s,{joints:{slab:{p,q}}})=>()=>{
+      const teeth=Math.min(...TEETH.map(t=>spot.copy(t).applyQuaternion(q).y))+p.y,up=spot.set(0,1,0).applyQuaternion(q).y
+      return Math.max(0,SKIRT*s.wall+DEEP*s.plant+.01-teeth/up)
     }
   },
   joints:{
