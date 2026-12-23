@@ -4,6 +4,7 @@
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {Spring} from '../../mech/spring.js'
 import {quat, turned, wrap} from '../../mech/drive.js'
+import {bearing} from '../../mech/servo.js'
 import {sole} from '../../mech/hull.js'
 
 const {clamp,lerp:mix}=MathUtils,{PI,abs,sign,sin,cos,atan2,hypot,max}=Math
@@ -14,7 +15,7 @@ const STROKE=1.15               // seconds on one leg when it goes straight on
 const SKIM=.14                  // metres between the sole and the floor
 const SETTLE=.16                // seconds in which the feet lie down flat after the stop
 const ACROSS=1.15               // the furthest that the hips turn to put the blades across its path
-const spot=new Vector3(),step=new Vector3(),tip=new Quaternion()
+const spot=new Vector3(),step=new Vector3(),tip=new Quaternion(),thrown=new Quaternion()
 
 export const skate=drive=>{
   const spring=(hz,damp)=>new Spring({hz,damp})
@@ -104,12 +105,19 @@ export const skate=drive=>{
       // Down over the folded leg, ahead of it at the start and behind its blades in the stop.
       rig.move('base',dx*(.5*b-.75*st)+.3*q*straight*b,LOW*b*(1-clamp(st,0,1))+DEEP*st,dz*(.5*b-.75*st))
       const lean=LEAN*b*(1-clamp(st,0,1))-BACK*st,steer=.2*tilt.at*b
-      rig.turn('base',0,turn*st,0);rig.turn('base',dz*lean,0,-dx*lean-steer-.1*q*straight*b)
+      thrown.identity()
+      const bend=(joint,...by)=>{rig.turn(joint,...by);joint==='base'?thrown.premultiply(quat(...by,tip)):thrown.multiply(quat(...by,tip))}
+      bend('base',0,turn*st,0);bend('base',dz*lean,0,-dx*lean-steer-.1*q*straight*b)
       // The shoulders throw themselves that way before the hips do.
       const throwing=(h-b)*.7
-      rig.turn('waist',.3*st*dz,-.5*turn*st,.06*q*straight*b)
-      rig.turn('chest',.2*straight*h+throwing*dz+.22*st*dz,-.4*turn*st,dx*(.14*h-throwing)-dx*.2*st+.06*steer)
+      bend('waist',.3*st*dz,-.5*turn*st,.06*q*straight*b)
+      bend('chest',.2*straight*h+throwing*dz+.22*st*dz,-.4*turn*st,dx*(.14*h-throwing)-dx*.2*st+.06*steer)
       rig.turn('neck',-.8*(dz*lean+.2*straight*h+throwing*dz),0,.75*(dx*lean-.14*dx*h+steer))
+      // The guns stay on the target while the body whips round under them, faster than their motors run.
+      if(drive.sight){
+        const to=turned(spot.copy(drive.sight).sub(drive.pos).setY(drive.sight.y-drive.pos.y-drive.joints.chest.p.y),-drive.yaw).normalize(),[y,p]=bearing(to),[ny,np]=bearing(to.applyQuaternion(thrown.invert()))
+        for(const k of ['L','R'])rig.turn('shoulder.'+k,(np-p)*drive.aiming,wrap(ny-y)*drive.aiming,0)
+      }
       const fade=clamp(grip.at,0,1)*ground
       if(fade>.002)for(const k of ['L','R']){
         const {at,turn:t}=feet[k],spot=rest[k]

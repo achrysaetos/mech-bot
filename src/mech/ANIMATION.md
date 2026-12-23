@@ -43,6 +43,7 @@ Angles in radians, order Y X Z as in the blueprints, lengths in metres. +x is th
 | `rig.take(what,w)` | fade out everything below in the stack by the share w, before you add your own. `what` is a region, a joint, or a list. Aiming stays |
 | `rig.blend(()=>{...})` | the turns written inside are added up as angles and make one turn. Use it to fade from one clip into another: half of a big turn after half of the same turn is not that turn |
 | `rig.unaim(what,w)` | fade out the aiming of these joints as well |
+| `rig.free(w)` | hands let go of what they hold, a knee of the floor. `take` does not do that |
 | `rig.foot(side,{at,turn,space,knee},w)` | the goal of an ankle, with its full rotation, and the direction the knee points: `space:'world'`, or `'body'` (model coordinates, from the middle between the feet). Without it the walk decides |
 | `rig.hang(side,w)` | the leg stops standing on its foot and hangs from the hip. Bend it with `rig.turn('hip.L',...)`, `'knee.L'`, `'ankle.L'` |
 | `rig.hand(side,{at,turn,space,elbow},w)` | the goal of a wrist: on the floor, on a gun, on a knee. `space` also takes a joint name, for a point that rides on it. `fore`, a Quaternion, sets the full turn of the forearm, for an arm that locks onto something |
