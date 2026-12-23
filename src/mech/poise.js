@@ -20,7 +20,7 @@ const COMMON={
   rise:{style:'knee',wait:1.1,seconds:3.9,hold:.25},
   hurt:1
 }
-const MANNERS={
+const OWN={
   // A duellist: always gets the shield between itself and the shot, props itself on the pike.
   kestrel:{
     knee:{guard:'L',hold:.4},
@@ -62,7 +62,7 @@ const MANNERS={
     hurt:.8
   }
 }
-export const mannerOf=mech=>{
-  const own=MANNERS[mech.id]??{}
+export const poiseOf=mech=>{
+  const own=OWN[mech.id]??{}
   return Object.fromEntries(Object.entries(COMMON).map(([k,v])=>[k,typeof v==='object'?{...v,...own[k]}:own[k]??v]))
 }

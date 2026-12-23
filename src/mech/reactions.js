@@ -8,7 +8,7 @@ import {Reel} from './reel.js'
 import {Fall} from './fall.js'
 import {getUp} from './rise.js'
 import {stagger, drop} from './stumble.js'
-import {mannerOf} from './manner.js'
+import {poiseOf} from './poise.js'
 
 const {min,max,hypot,exp}=Math,SIDES=['L','R'],UP=new Vector3(0,1,0),NONE=new Quaternion()
 const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)}
@@ -30,8 +30,8 @@ export const reactions=drive=>BODY.every(n=>drive.rig.has(n))?new Reactions(driv
 // falling body. After each comes what `next` says.
 export class Reactions{
   constructor(drive){
-    this.drive=drive;this.manner=mannerOf(drive.mech)
-    this.reel=new Reel(drive,this.manner.reel);this.gone=new Set();this.told=[];this.spot=vector();this.back=new Quaternion()
+    this.drive=drive;this.poise=poiseOf(drive.mech)
+    this.reel=new Reel(drive,this.poise.reel);this.gone=new Set();this.told=[];this.spot=vector();this.back=new Quaternion()
     this.reset()
   }
   reset(){
@@ -48,7 +48,7 @@ export class Reactions{
   get figure(){return this.shape??=new Figure(this.drive.mech)}
   get fall(){return this.doll??=new Fall(this.drive.mech)}
   get stand(){return standing(this.drive.mech,this.figure)}
-  get tempo(){return this.drive.tempo*this.manner.tempo}
+  get tempo(){return this.drive.tempo*this.poise.tempo}
   // What the battle says, oldest first. The page or the rules read `told` and empty it.
   tell(type,detail={}){this.told.push({type,...detail})}
   crash({at,speed,load,normal,...rest}){this.tell('crash',{...rest,at:at.map(round),speed:round(speed),load:round(load),normal:normal.map(round)})}
@@ -78,7 +78,7 @@ export class Reactions{
   }
   // Beaten: down for good, in its own way, or in the way that the last blow leaves it.
   collapse({x,z,power=1,twist=0}){
-    const {drive,manner,act}=this,{death}=manner,speed=hypot(drive.vel.x,drive.vel.z)
+    const {drive,poise,act}=this,{death}=poise,speed=hypot(drive.vel.x,drive.vel.z)
     this.dead=true;drive.fallen=Infinity
     if(act?.kind==='fall'){this.fall.final=true;this.fall.lie=0;act.quiet=false;return}
     const style=drive.altitude>.3||power>=2.6?'thrown':act&&act.kind!=='stagger'||this.lost.L||this.lost.R?'crumple':speed>9||power>=1.7?'slam':death.style
@@ -92,20 +92,20 @@ export class Reactions{
     return figure.read(n=>({at:joints[n].p.clone().applyQuaternion(turn).add(pos),turn:turn.clone().multiply(joints[n].q)}),out)
   }
   begin(ask){
-    const {drive,manner,tempo}=this,{x,z}=ask,power=ask.power??1.5,size=drive.mech.height/13.5
+    const {drive,poise,tempo}=this,{x,z}=ask,power=ask.power??1.5,size=drive.mech.height/13.5
     const lame=this.lost.L>=1?'L':this.lost.R>=1?'R':null,grounded=drive.altitude<=.05
     // A shove that is still running carries it on its feet instead of sliding it.
     const slide=vector(drive.push.x,0,drive.push.z).divideScalar(drive.skid??9),far=min(5,max(slide.length(),(.6+.9*max(0,power-1))*size)),slip=vector(drive.vel.x,0,drive.vel.z)
     const common={at:drive.pos.clone().setY(0),yaw:drive.yaw,x,z,far,power,tempo,twist:ask.twist??0}
     const down=!!ask.down||power>=1.9
-    if(ask.kind==='topple'&&ask.style==='kneel')return this.play('sink',drop(this.figure,this.pose0(),this.stand,{...common,...manner.sink,stay:true}),{slip,rest:manner.sink.rest,next:()=>this.tumble({...ask,style:'kneel'})})
+    if(ask.kind==='topple'&&ask.style==='kneel')return this.play('sink',drop(this.figure,this.pose0(),this.stand,{...common,...poise.sink,stay:true}),{slip,rest:poise.sink.rest,next:()=>this.tumble({...ask,style:'kneel'})})
     if(ask.kind==='topple')return this.tumble(ask)
     if(this.act?.kind==='fall')return
     if(down&&(!grounded||ask.flat))return this.tumble({...ask,style:ask.style??(grounded?'slam':'thrown')})
     if(!grounded)return
     drive.push.set(0,0,0);drive.vel.set(0,0,0);drive.stand.fall()
-    if(down)this.play('knee',drop(this.figure,this.pose0(),this.stand,{...common,...manner.knee,...lame&&{down:lame},...typeof ask.down==='string'&&{down:ask.down}}),{slip})
-    else this.play('stagger',stagger(this.figure,this.pose0(),this.stand,{...common,...manner.stagger,lame}),{slip,push:[x,0,z],power})
+    if(down)this.play('knee',drop(this.figure,this.pose0(),this.stand,{...common,...poise.knee,...lame&&{down:lame},...typeof ask.down==='string'&&{down:ask.down}}),{slip})
+    else this.play('stagger',stagger(this.figure,this.pose0(),this.stand,{...common,...poise.stagger,lame}),{slip,push:[x,0,z],power})
   }
   play(kind,motion,{next=null,slip=null,rest=false,push=null,power=1}={}){
     const {drive}=this
@@ -119,7 +119,7 @@ export class Reactions{
     const {drive}=this,{x,z}=ask
     drive.stand.fall()
     drive.vel.x+=drive.push.x*.5;drive.vel.z+=drive.push.z*.5
-    this.fall.start(drive,{x,z,power:ask.power,style:ask.style??'slam',gone:this.gone,final:this.dead,weak:this.lost.L?'L':this.lost.R?'R':ask.weak,stiff:this.manner.fall.stiff})
+    this.fall.start(drive,{x,z,power:ask.power,style:ask.style??'slam',gone:this.gone,final:this.dead,weak:this.lost.L?'L':this.lost.R?'R':ask.weak,stiff:this.poise.fall.stiff})
     drive.vel.set(0,0,0);drive.push.set(0,0,0);drive.altitude=drive.vy=0
     this.act={kind:'fall',t:0};this.spot.copy(drive.pos);drive.loose=true
     this.tell('fall',{way:this.fall.way,kind:'flat',final:this.dead})
@@ -196,16 +196,16 @@ export class Reactions{
       if(fall.rests){act.quiet=true;this.tell('settled')}
       return
     }
-    drive.fallen=max(.2,this.manner.rise.seconds*this.tempo+max(0,1.8-act.t))
-    if(!fall.rests||act.t<this.manner.rise.wait)return
-    this.read(rag);const motion=getUp(this.figure,this.lies,this.stand,{tempo:this.tempo,...this.manner.rise,...this.lost.L?{down:'L'}:this.lost.R?{down:'R'}:{},...this.lost.L||this.lost.R?{style:'knee'}:{}})
+    drive.fallen=max(.2,this.poise.rise.seconds*this.tempo+max(0,1.8-act.t))
+    if(!fall.rests||act.t<this.poise.rise.wait)return
+    this.read(rag);const motion=getUp(this.figure,this.lies,this.stand,{tempo:this.tempo,...this.poise.rise,...this.lost.L?{down:'L'}:this.lost.R?{down:'R'}:{},...this.lost.L||this.lost.R?{style:'knee'}:{}})
     drive.loose=false
     this.play('rise',motion)
   }
   read(rag){this.lies=this.figure.read(n=>rag.joint(n),this.lies)}
   // The arms go out against a stumble. Where the guns point suffers for it.
   balance(rig,{t,motion},w){
-    const {arms}=this.manner.stagger,u=t/motion.length,k=min(1,arms*min(1,t/.12)*(1-u)**1.3*1.5)*w,flap=Math.sin(t*9/this.tempo)
+    const {arms}=this.poise.stagger,u=t/motion.length,k=min(1,arms*min(1,t/.12)*(1-u)**1.3*1.5)*w,flap=Math.sin(t*9/this.tempo)
     rig.unaim(['shoulder.L','elbow.L','shoulder.R','elbow.R'],.75*k)
     for(const s of SIDES){
       const out=s==='L'?1:-1
@@ -214,7 +214,7 @@ export class Reactions{
   }
   // Near its end it hangs over, breathes hard and leans to where an arm is gone.
   hurt(rig,w){
-    const worn=smooth((this.worn-.45)/.5)*this.manner.hurt*w*(this.dead?0:1),{drive}=this
+    const worn=smooth((this.worn-.45)/.5)*this.poise.hurt*w*(this.dead?0:1),{drive}=this
     if(worn>.001){
       const heave=rig.noise(41,.35/this.tempo),size=drive.mech.height/13.5
       rig.move('base',0,-.22*size*worn+.03*size*heave*worn,0)
