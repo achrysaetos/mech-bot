@@ -88,13 +88,13 @@ const MODES={
   teams:['Teams','Two sides. The last side standing wins.'],
   duel:['Duel','One against one. You may pick the same mech twice.']
 }
-const KEYS=[['W A S D','Move'],['Shift','Boost'],['Space','Jump'],['J K L','Fire, or use the mouse buttons'],['Tab','Next target']]
+const KEYS=[['Mouse','Aim, fire'],['Q','Rockets'],['W A S D','Move'],['Shift','Boost'],['Space','Jump'],['C','Brace'],['E','Take a gun'],['R','Vent heat'],['1','Smoke'],['2','Interceptor']]
 export const SIDES=['Side A','Side B']
 
 // The New fight dialog. It keeps the last choices until the page is closed.
 export function chooser({mechs,stills,start,closed}){
   const ids=mechs.map(m=>m.id),names=mechs.map(m=>short(m.name,m)),STATS=['Speed','Armour','Firepower']
-  let mode=ids.length<NEEDS.brawl?'duel':'brawl',skill=.65,picked=new Set(ids),side=ids.map((_,i)=>i%2),pair=[0,Math.min(1,ids.length-1)],turnOf=0,play=false,own=0,seat=0
+  let mode='duel',skill=.65,picked=new Set(ids),side=ids.map((_,i)=>i%2),pair=['kestrel','thunderhead'].map(id=>Math.max(0,ids.indexOf(id))),turnOf=0,play=true,own=0,seat=0
   const {node,body}=sheet('New fight','.ar-setup',closed)
   body.onsubmit=()=>{if(!problem())start({entries:lineup().map((e,i)=>({id:ids[e.mech],team:e.team,pilot:play&&i===flown()?'player':{skill}}))})}
 
