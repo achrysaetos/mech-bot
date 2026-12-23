@@ -28,7 +28,7 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `aim` | World point `[x,y,z]` to point every weapon at, or null |
 | `target` | Fighter id for guided missiles. Without it they pick the enemy nearest the line of fire, up to 50 degrees off it, or fly straight |
 | `primary`, `secondary`, `special` | true while the trigger is held |
-| `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it. A mech that was thrown out of it goes back in while this stays true |
+| `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it, but not while a shot that needs the stance winds up. A mech that was thrown out of it goes back in while this stays true |
 | `vent` | true for as long as the pilot wants the heat vents open |
 | `smoke` | true while the key is held. One canister goes for each new press |
 | `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
@@ -44,6 +44,8 @@ The battle does not lead a target. A pilot aims ahead for the weapon it is about
 mounts:{muzzle:{part:'rifle',at:[0,0,5.5],dir:[0,0,1]}},
 weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',damage:38,cooldown:.85,speed:150,range:130}}
 ```
+
+A mount called `case.<weapon>` is where a gun throws out its empty case. The case then leaves when the signal `open.<weapon>` says that the breech is open, not with the shot.
 
 `slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
 
@@ -73,7 +75,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |
 | `shove` | 0 | Metres that a hit slides a mech of mass 1. Negative pulls |
 | `impulse` | shells .3 × `damage`, missiles .02 × | The kick on the mech that fires, in kN·s a shot. See [Recoil](#recoil) |
-| `brace` | 0 | The trigger puts the mech into its stance first. It stays there this many seconds after the shot |
+| `brace` | 0 | The trigger puts the mech into its stance first. Once it winds up, the mech is committed to the shot. It stays there this many seconds after it |
 | `stun` | 0 | Seconds. A stunned mech cannot move, aim or fire. A burst or a swing in progress stops, and its cooldown starts |
 | `slow` | none | `{factor,time}`. The strongest one counts |
 | `leaves` | none | `{radius,time,dps,slow}` for a burning pool, or `{mine:true,trigger,life,damage}`. `chance` makes it happen only sometimes |
@@ -152,7 +154,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `spent`, `discard` | `who, weapon, at`: the last shot has left. The gun is thrown away, at the place `at` |
 | `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
-| `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover or `'wall'` for the outer wall, and `material` is `concrete`, `steel` or `glass`. Both are missing on the floor. `material` is there when it met scenery that has one, such as `steel` |
+| `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one: `concrete`, `steel` or `glass` |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |

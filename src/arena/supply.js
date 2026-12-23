@@ -1,5 +1,6 @@
 // Which guns the cranes bring into a match, and when. A pilot asks for one before the fight with
-// `call:'breach'` in its entry. Both guns come down at once, one on each pad, for whoever gets there.
+// `call:'breach'` in its entry. The arena adds `loan`, the gun itself, because a pilot can also ask for one
+// that it won from a mech. Both guns come down at once, one on each pad, for whoever gets there.
 // Late in the match a single siege tube comes down, in the middle once the last round has cleared it.
 import {crane} from '../arsenal/index.js'
 import {RACK} from '../combat/racks.js'
@@ -15,12 +16,12 @@ export const WISH={kestrel:'cutter',thunderhead:'breach',longreach:'breach',stil
 // already lies within `near` metres. A mech that runs off has to come back for it, up to `lost` metres.
 export const RETURN={siren:2,near:18,lost:45,steps:[11,15,20],room:6}
 const PRIZE='siege',TAU=Math.PI*2
-export const wishOf=({call,mech})=>crane[call]?call:WISH[mech.id]??'breach'
+export const wishOf=({call,loan,mech})=>loan||crane[call]?call:WISH[mech.id]??'breach'
 
 // Each mech of a match, able to carry the guns that will be there. In a duel that includes the rival's own.
 export function outfit(entries){
   const own=entries.length===2?entries.map(e=>e.mech.hand?.guns[e.mech.hand.home]).filter(Boolean):[]
-  const guns=[...entries.map(e=>crane[wishOf(e)]),crane[PRIZE],...own]
+  const guns=[...entries.map(e=>crane[wishOf(e)]??e.loan),crane[PRIZE],...own]
   return entries.map(({mech})=>mech.refit?.(guns)??mech)
 }
 // Pads that an arena without its own gets: off the line between the two corners of a duel.

@@ -49,7 +49,7 @@ const css=`
 #crew.watching :is(.count,.says,.jobs,.act,.head),#crew:not(.watching) .own{display:none}
 /* Hidden, but still laid out: the display measures itself during the break too. Who only watches keeps the clock. */
 .crew-break #arenaHud>:is(#arenaDash,.ar-table,.ar-feed,.ar-tags,.ar-stage),body:has(>#arenaHud:is(.ar-clean,.ar-resting))>#crew{visibility:hidden!important}
-body:has(>#crew.watching) .dk-top{visibility:visible}
+.crew-break:has(>#crew.watching) .dk-top{visibility:visible}
 .crew-break #arenaPad{display:none!important}
 @media(max-width:760px) and (orientation:portrait){
   #crew{--edge:16px;--foot:max(14px,env(safe-area-inset-bottom));flex-direction:column-reverse;justify-content:flex-start;align-items:stretch}

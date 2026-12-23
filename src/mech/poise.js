@@ -25,7 +25,7 @@ const OWN={
   // A duellist: always gets the shield between itself and the shot, props itself on the pike.
   kestrel:{
     knee:{guard:'L',hold:.4},
-    rise:{guard:'L',prop:'R',hold:.35},
+    rise:{guard:'L',prop:'R',gun:'R',hold:.35},
     sink:{down:'R',hand:'R',guard:'L',hold:.9},
     death:{ahead:.3,aside:2.5}
   },

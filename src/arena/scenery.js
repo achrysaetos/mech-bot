@@ -101,6 +101,8 @@ export function scenery(ground,{software=false}={}){
     show(n){forced=n;above.go(n);pick(n-1)},
     // The breakable cover draws every piece itself once it stands here.
     get cover(){return cover},
+    // Pictures that the card draws itself. Again when it has lost its memory.
+    develop:people.develop,
     // Something happened in the fight. The stands answer, louder the bigger it was.
     event(e,match){
       const f=match.battle.fighters[e.who],at=f?.drive?.pos,where=e.at??at,shout=(loud,p=at)=>{if(p)people.cheer(p.x,p.z,loud);thrill=min(1.2,thrill+loud*.5)}
@@ -162,7 +164,8 @@ export function scenery(ground,{software=false}={}){
   }
   function dispose(){
     root.traverse(m=>{m.geometry?.dispose();m.material?.map?.dispose();m.material?.dispose();if(m.isInstancedMesh)m.dispose()})
-    for(const {value} of [...Object.values(u),people.uniforms.people])value?.dispose?.()
+    for(const {value} of Object.values(u))value?.dispose?.()
+    people.dispose()
     root.removeFromParent()
   }
   return place
@@ -182,4 +185,8 @@ function sea(time){
   return mesh
 }
 // The stands feel the fight through this layer, and the vents blow off their steam.
-export const audience=({place,fx})=>{const steam=vents({place,fx});return {event(e,match){place.event(e,match)},update(world){steam.update(world)}}}
+export const audience=({place,fx,r})=>{
+  const steam=vents({place,fx}),develop=()=>place.develop(r)
+  develop();r.domElement.addEventListener('webglcontextrestored',develop)
+  return {dispose(){r.domElement.removeEventListener('webglcontextrestored',develop)},event(e,match){place.event(e,match)},update(world){steam.update(world)}}
+}

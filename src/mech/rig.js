@@ -158,6 +158,8 @@ export class Rig{
     if(where.fore)(g.fore??=new Quaternion()).copy(where.fore)
     g.fores=!!where.fore
   }
+  // Hands let go of what the layers below made them hold, and a knee of the floor.
+  free(w=1){const left=1-clamp(w*this.share,0,1),{hand}=this.goals;hand.L.w*=left;hand.R.w*=left;this.knee.w*=left}
   hang(side,w=1){this.loose[side]=1-(1-this.loose[side])*(1-clamp(w*this.share,0,1))}
   // The middle of the hips and the turn of the whole body, in the world.
   root({at,turn:q=[0,0,0],space='world'},w=1){

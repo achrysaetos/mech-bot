@@ -93,6 +93,21 @@ export const PLACE={
     return stack([[slam(rnd,.9,1),0,.3],[shape(level(clip('metal-shutter',{rate:[.72,.64][k]})),t=>min(1,t/.25)*(.7+.3*t/s)*min(1,max(0,s+.1-t)/.15)),.05,.9],[shape(bed(rnd,'machine-crane',s,{rate:.6,piece:1.5}),ramp(s,.3,.1)),.1,.14],
       [slam(rnd,.45),s,1],[hammer(rnd,.4),s,.5],[thud(rnd,.7,130,38),s,.35]])
   }},
+  // The same doors for an entrance: Thunderhead's take 1.5 s, and Stiletto's spring open in .42 s.
+  door:{db:-2,takes:1,make:rnd=>{
+    const s=1.5
+    return stack([[slam(rnd,.66,1.2),0,.7],[level(clip('steam-burst',{rate:.55})),.02,.35],[shape(even(bed(rnd,'metal-shutter',s,{rate:.55,piece:1.2})),ramp(s,.12,.08)),.04,.22],[shape(bed(rnd,'machine-crane',s,{rate:.55,piece:1.1}),ramp(s,.1,.08)),.04,.2],
+      [slam(rnd,.4),s,1],[hammer(rnd,.36),s,.6],[thud(rnd,.8,120,34),s,.5]])
+  }},
+  spring:{db:-4,takes:1,make:rnd=>{
+    const s=.42
+    return stack([[hammer(rnd,.95,.3),0,.5],[level(clip('steam-burst',{rate:1.1})),0,.5],[shape(even(bed(rnd,'metal-shutter',s,{rate:1.35,piece:.4})),ramp(s,.03,.02)),.01,.25],[slam(rnd,.72),s,1],[hammer(rnd,.62),s,.6],[slam(rnd,.95,.8),s+.07,.35]])
+  }},
+  // The platform under Broadside. The last blow is its own landing.
+  lift:{db:-7,takes:1,make:rnd=>{
+    const s=2.7,up=ramp(s,.2,.25)
+    return stack([[slam(rnd,.6,1),0,.6],[shape(bed(rnd,'machine-gantry',s,{rate:.7,piece:1.4}),up),.03,.25],[shape(bed(rnd,'machine-hoist',s,{rate:.62,piece:1.2}),up),.03,.2],[shape(even(low(bed(rnd,'metal-shutter',s,{rate:.45,piece:1.2}),1200)),up),.03,.14]])
+  }},
   cover:{db:-8,takes:2,make:(rnd,k)=>{
     const s=[2.1,2.4][k]
     return stack([[slam(rnd,.75,1.2),0,.4],[shape(bed(rnd,'machine-gantry',s,{rate:[.62,.54][k],piece:1.4}),ramp(s,.15,.1)),.04,.26],[shape(even(low(bed(rnd,'metal-shutter',s,{rate:.4,piece:1.2}),900)),ramp(s,.3,.1)),.04,.2],

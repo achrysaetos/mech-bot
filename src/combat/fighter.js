@@ -19,8 +19,9 @@ export class Fighter{
     this.weapons=Object.fromEntries(Object.values(mech.weapons).map(w=>[w.id,{id:w.id,spec:w,phase:'ready',clock:0,left:0,turn:0,disabled:false,struck:null,last:null}]))
     // The body shows what its guns are doing.
     this.drive.arms=this.weapons
-    Object.defineProperty(this.drive,'swap',{get:()=>this.swap})
-    this.stamp=-1
+    // A scene can move the arm as a swap does, without the rules: `staged` is {phase,left,time,dock}.
+    Object.defineProperty(this.drive,'swap',{get:()=>this.swap??this.staged})
+    this.stamp=-1;this.staged=null
     fit(this,support)
   }
   // A zone without a scratch.
