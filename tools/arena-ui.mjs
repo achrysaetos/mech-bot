@@ -50,7 +50,7 @@ try{
     const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
     window.broken=arm.name;battle.damage(me,foe,arm.name,1e4,'test',foe.centre,foe.centre.set(0,0,1))
     const {home,guns}=me.mech.hand
-    window.fresh=Object.keys(guns).find(id=>id!==home);battle.drop(fresh,{at:[me.drive.pos.x+4,me.drive.pos.z+4]}).left=.01
+    window.fresh=Object.keys(guns).find(id=>id!==home&&guns[id].shots>1);battle.drop(fresh,{at:[me.drive.pos.x+4,me.drive.pos.z+4]}).left=.01
     return guns[fresh].name.toLowerCase()
   })
   await run(.1);await page.evaluate(()=>arena.match.battle.racks.forEach(r=>r.left=.01));await run(.2)
@@ -58,12 +58,13 @@ try{
   assert.ok((await words('.dk-ask')).includes('Take the '+gun),'the rack in reach is not offered')
   await page.keyboard.down('e');await run(.4);await page.keyboard.up('e');assert.match(await words('.dk-ask'),/Reaching|Locking|away/)
   await run(2.6);assert.ok((await words('.dk-guns')).toLowerCase().includes(gun),'the new gun is not in the list')
+  const shots=await page.evaluate(i=>arena.match.battle.fighters[i].hand.gun.shots,me)
   await snap('play')
   for(const [width,height] of PHONES){
     await page.setViewportSize({width,height});await run(.2);await snap('play-'+width)
     const off=await page.evaluate(()=>[...document.querySelectorAll('#arenaPad button,#arenaHud button')].filter(b=>b.offsetParent&&getComputedStyle(b).visibility!=='hidden').filter(b=>{const r=b.getBoundingClientRect();return r.width&&(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)}).map(b=>b.title||b.ariaLabel||b.textContent))
     assert.deepEqual(off,[],'buttons outside a '+width+' px screen')
-    if(width===PHONES[0][0]){await page.touchscreen.tap(200,330);await run(.1);assert.ok(await shown('#arenaPad')&&!await shown('.dk-guns'),'a finger brings the buttons');await snap('touch')}
+    if(width===PHONES[0][0]){await page.touchscreen.tap(200,330);await run(.1);assert.ok(await shown('#arenaPad')&&!await shown('.dk-guns'),'a finger brings the buttons');assert.equal(await words('#arenaPad [data-of=primary] b'),String(shots),'the trigger does not count the shots');await snap('touch')}
   }
   await page.setViewportSize({width:1280,height:720})
   // A pause gives the mouse back, and the hands rest until it ends.
@@ -75,6 +76,10 @@ try{
   await page.keyboard.press('?');await page.waitForSelector('#manual[open]')
   await page.keyboard.press('n');assert.ok(await page.evaluate(()=>!document.querySelector('.ar-setup').open),'N works behind the help')
   await page.keyboard.press('Escape');await hold()
+  // The rival falls. The sound button comes back, and the list of guns makes room for it.
+  await page.evaluate(i=>{const {battle}=arena.match,f=battle.fighters[1-i];battle.damage(battle.fighters[i],f,Object.values(f.zones).find(z=>z.vital).name,1e6,'test',f.centre,f.centre.set(0,0,1))},me);await run(.2)
+  await page.evaluate(()=>arena.suspend(false));await page.waitForSelector('#arenaHud:not(.ar-halted):not(.ar-playing)');assert.ok(await shown('.dk-guns')&&await shown('#sound button'))
+  assert.ok(await page.evaluate(()=>document.querySelector('.dk-guns').getBoundingClientRect().bottom<=document.querySelector('#sound button').getBoundingClientRect().top),'the sound button covers a gun');await hold()
   // Two of the same mech, seen from one side and the other, and a crew that puts another support system on.
   await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}

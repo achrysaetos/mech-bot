@@ -1,5 +1,6 @@
 // What the body does with the guns that come from the crane. Any mech can hold them, so the clips are
 // written once, for the right arm, and scale with the mech. Their fields are those of `guns` in HANDLING.md,
+// and `climb`, how many radians the muzzle goes up in place of the number that the arm has for its own gun,
 // and their times follow `after` in src/arsenal/numbers.js.
 import {clip} from './clip.js'
 
@@ -8,6 +9,7 @@ export const CARRIED={
   // A break-action gun as long as a bus: the barrels fall open and pull the arm down, two shells go in with
   // a shove, and a flick of the whole arm snaps it shut.
   breach:{
+    climb:.16,
     reload:both([
       {t:0},{t:.13},
       {t:.27,ease:'hit','elbow.R':{kick:[.11,0,.1]},'shoulder.R':{kick:[.02,0,0]},base:{move:[-.05,-.2,.04]},chest:[.06,-.07,-.05],neck:[.12,-.34,-.05],'shoulder.L':[.06,0,.1]},
@@ -31,7 +33,9 @@ export const CARRIED={
     shake:.016
   },
   // One rocket. The shoulder goes under the tube and the eye to its sight. The rocket pushes nothing but its
-  // own weight is gone, so the arm comes up, and then it lets the smoking tube sink and looks what it did.
+  // own weight is gone, so the arm comes up, and then it lets the smoking tube sink and looks what it did. All of
+  // it has to end by .233, when the empty tube is thrown away. `wind` is still on its way out at the shot, so
+  // the first keys only say what is new.
   siege:{
     wind:both([
       {t:0},
@@ -40,12 +44,11 @@ export const CARRIED={
       {t:1,base:{move:[-.12,-1.05,.24],turn:[.1,-.12,-.03]},chest:[.11,-.05,-.06],neck:[.02,-.18,-.2],'shoulder.L':[-.42,0,.34],'elbow.L':[-1,0,0]}
     ]),
     reload:both([
-      {t:0,base:{move:[-.12,-1.05,.24],turn:[.1,-.12,-.03]},chest:[.11,-.05,-.06],neck:[.02,-.18,-.2],'shoulder.L':[-.42,0,.34],'elbow.L':[-1,0,0]},
-      {t:.035,ease:'out',base:{move:[-.1,-1.25,-.05],turn:[-.02,-.1,-.02]},chest:[-.08,-.04,-.04],neck:[.1,-.1,-.12],'shoulder.R':{kick:[-.1,0,0]},'elbow.R':{kick:[-.12,0,0]},'shoulder.L':[-.2,0,.5],'elbow.L':[-.8,0,0]},
-      {t:.13,ease:'soft',base:{move:[0,-.2,-.1],turn:[-.02,-.04,0]},chest:[-.06,0,0],neck:[.04,-.04,-.04],'shoulder.R':{kick:[-.16,0,0]},'elbow.R':{kick:[-.1,0,0]},'shoulder.L':[-.2,0,.3],'elbow.L':[-.5,0,0]},
-      {t:.3,ease:'soft',base:{move:[-.05,-.32,0]},chest:[.05,-.03,-.03],neck:[0,0,0],'shoulder.R':{kick:[.12,0,0]},'elbow.R':{kick:[.24,0,0]}},
-      {t:.75,base:{move:[-.05,-.3,0]},chest:[.05,-.03,-.03],'shoulder.R':{kick:[.14,0,0]},'elbow.R':{kick:[.3,0,0]}},
-      {t:1}
+      {t:0},
+      {t:.035,ease:'out',base:{move:[.02,-.3,-.25],turn:[-.09,0,.01]},chest:[-.14,0,.02],neck:[.08,.04,.04],'shoulder.R':{kick:[-.1,0,0]},'elbow.R':{kick:[-.12,0,0]},'shoulder.L':[.12,0,.15]},
+      {t:.09,ease:'soft',base:{move:[0,-.2,-.1],turn:[-.02,-.04,0]},chest:[-.06,0,0],neck:[.04,-.04,-.04],'shoulder.R':{kick:[-.16,0,0]},'elbow.R':{kick:[-.1,0,0]},'shoulder.L':[-.2,0,.3],'elbow.L':[-.5,0,0]},
+      {t:.17,ease:'soft',base:{move:[-.05,-.32,0]},chest:[.05,-.03,-.03],'shoulder.R':{kick:[.1,0,0]},'elbow.R':{kick:[.2,0,0]}},
+      {t:.23,ease:'soft'},{t:1}
     ])
   }
 }

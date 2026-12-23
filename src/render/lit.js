@@ -17,8 +17,10 @@ ${shadeGLSL}
 uniform sampler2D corners;uniform vec2 cornerSize;uniform int channel;
 uniform vec3 probeAt;uniform float room,indirect;
 // Occlusion and contact shadow at this pixel. They come at half size, so only neighbours at the same depth count.
+vec2 cornersFound=vec2(-1.);
 vec2 cornersAt(float z){
   if(cornerSize.x<1.)return vec2(1.);
+  if(cornersFound.x>=0.)return cornersFound;
   vec2 q=gl_FragCoord.xy*pixel*cornerSize-.5,f=fract(q);ivec2 i=ivec2(floor(q)),most=ivec2(cornerSize)-1;
   vec2 sum=vec2(0.);float all=0.;
   for(int k=0;k<4;k++){
@@ -27,7 +29,7 @@ vec2 cornersAt(float z){
     float w=((c.x==0?1.-f.x:f.x)*(c.y==0?1.-f.y:f.y)+.002)/(.004+abs(s.z-z)/z);
     sum+=s.xy*w;all+=w;
   }
-  return sum/all;
+  return cornersFound=sum/all;
 }
 // The surroundings were photographed from one point. Seen from elsewhere, the walls around stand at another angle.
 vec3 roomward(vec3 at,vec3 d){

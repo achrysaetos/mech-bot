@@ -46,7 +46,7 @@ function people(){
   return t
 }
 // They are drawn with the solids, so the haze and the light beams in front of them are those of the steps.
-export function crowd({bays,put}){
+export function crowd({bays,put,home}){
   const position=[],seat=[],index=[]
   // From the highest row to the lowest, so that whoever sits in front is drawn last.
   const add=(r,y,row,x0,x1)=>{
@@ -61,7 +61,7 @@ export function crowd({bays,put}){
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('seat',new T.Float32BufferAttribute(seat,3));g.setIndex(index)
-  const u={...world,people:{value:people()},time:{value:0},mood:{value:0},wave:{value:-9},spill:{value:new T.Color(.1,.12,.15)},phones:{value:.05},rainy:{value:0},
+  const u={...world,people:{value:people()},time:{value:0},mood:{value:0},wave:{value:-9},spill:{value:new T.Color(.1,.12,.15)},phones:{value:.05},rainy:{value:0},home,
     burst:{value:new T.Vector4(0,0,0,0)}}                          // where something happened (x, z), how loud it was, seconds ago
   const m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,vertexShader:'#define VERTEX\n'+worldGLSL+`
     attribute vec3 seat;varying vec3 id,where,lamps;varying float bay;
@@ -72,7 +72,7 @@ export function crowd({bays,put}){
       gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:worldGLSL+`
     varying vec3 id,where,lamps;varying float bay;
-    uniform sampler2D people;uniform float time,mood,wave,phones,rainy;uniform vec3 spill;uniform vec4 burst;
+    uniform sampler2D people;uniform float time,mood,wave,phones,rainy,home;uniform vec3 spill;uniform vec4 burst;
     vec4 dice(float n){return fract(sin(vec4(n,n+17.3,n+41.7,n+93.1))*vec4(43758.5,22578.1,19642.3,31415.9));}
     void main(){
       float row=id.z,col=floor(id.x+.5*mod(row,2.)),x=fract(id.x+.5*mod(row,2.))-.5;
@@ -108,7 +108,7 @@ export function crowd({bays,put}){
       // Clothes are dull, and the ends of the arena wear the colour of their side.
       vec3 coat=d.w<.3?vec3(.035,.045,.06):d.w<.5?vec3(.09,.085,.08):d.w<.64?vec3(.16,.15,.135):d.w<.76?vec3(.05,.075,.1):d.w<.86?vec3(.17,.06,.035):d.w<.94?vec3(.1,.11,.06):vec3(.3,.29,.27);
       float fan=smoothstep(.62,.86,abs(where.x)/r)*step(e.z,.62);
-      coat=mix(coat,where.x>0.?vec3(.035,.24,.24):vec3(.42,.1,.025),fan);
+      coat=mix(coat,where.x*home>0.?vec3(.035,.24,.24):vec3(.42,.1,.025),fan);
       coat=mix(coat,e.y<.5?vec3(.05,.09,.15):vec3(.28,.24,.08),rainy*step(.45,e.x)*(1.-fan*.6));
       vec3 skin=mix(vec3(.36,.22,.15),vec3(.09,.05,.035),e.w*e.w),c=mix(vec3(.05)*s.r*2.,coat*s.r*1.7,clamp(s.g,0.,1.));c=mix(c,skin*s.r*1.4,clamp(s.b,0.,1.));
       // Light: the sky in front, the sun where the roof lets it in, the floodlights that miss the floor.

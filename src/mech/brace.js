@@ -30,7 +30,10 @@ export class Brace{
   get locked(){return this.bite>0||this.rooted&&(!this.spec.feet||this.phase==='set')}
   get set(){return this.phase==='set'}
   // The kick in kN·s that it can take now, and a factor that the stance gives, such as 'cooldown'.
-  get limit(){return this.standing*(this.spec?mix(1,mix(1,this.spec.limit,this.lost.limit),this.eased):1)}
+  get limit(){return this.bears(this.eased)}
+  // The same once it is as far in its stance as it can get.
+  get firm(){return this.bears(ease(this.most))}
+  bears(eased){return this.standing*(this.spec?mix(1,mix(1,this.spec.limit,this.lost.limit),eased):1)}
   given(name){return this.spec?mix(1,this.spec.gives[name]??1,this.eased):1}
   // Seconds until it is set, or up again.
   get clock(){
