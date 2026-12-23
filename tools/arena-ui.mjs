@@ -50,7 +50,8 @@ try{
   assert.ok(!await shown('#arenaPad')&&!await shown('.ar-toggle')||(await state()).paused,'buttons for a finger show to a mouse')
   const gun=await page.evaluate(()=>{
     const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
-    window.broken=arm.name;battle.damage(me,foe,arm.name,1e4,'test',foe.centre,foe.centre.set(0,0,1))
+    // The blow lands within a step, so that the display hears of it.
+    window.broken=arm.name;battle.systems.push({before(){if(!foe.zones[arm.name].lost)battle.damage(me,foe,arm.name,1e4,'test',foe.centre,foe.centre.set(0,0,1))}})
     const {home,guns}=me.mech.hand
     window.fresh=Object.keys(guns).find(id=>id!==home&&guns[id].shots>1);battle.drop(fresh,{at:[me.drive.pos.x+4,me.drive.pos.z+4]}).left=.01
     return guns[fresh].name.toLowerCase()
@@ -59,9 +60,9 @@ try{
   assert.match(await words('.dk-foe .dk-state'),/arm (gone|is dead)/,'the gunner does not see that the arm is lost')
   // What is wrong with the own mech stands beside its figure: three lines at most, the worst among them, and none once it is mended.
   const faults=()=>page.$$eval('.dk-faults p',list=>list.map(p=>[p.textContent,+p.dataset.stage])),own=works=>page.evaluate(([i,works])=>arena.match.battle.fighters[i].wound(works),[me,works])
-  await own({'knee.R':.6,cooling:1,'barrel.guns':.7,'hip.L':.3,'ankle.L':.2});await run(.4)
-  assert.deepEqual((await faults()).map(f=>f[0]).sort(),['Radiator dead','Right knee slipping','Twin guns barrel bent, shoots left']);await snap('hurt')
-  await own({'knee.R':0,cooling:0,'barrel.guns':0,'hip.L':0,'ankle.L':0});await run(.4);assert.deepEqual(await faults(),[])
+  await own({'knee.R':.6,cooling:1,'barrel.pike':.7,'hip.L':.3,'ankle.L':.2});await run(.4)
+  assert.deepEqual((await faults()).map(f=>f[0]).sort(),['Heavy cannon barrel bent, shoots left','Radiator dead','Right knee slipping']);await snap('hurt')
+  await own({'knee.R':0,cooling:0,'barrel.pike':0,'hip.L':0,'ankle.L':0});await run(.4);assert.deepEqual(await faults(),[])
   assert.ok((await words('.dk-ask')).includes('Take the '+gun),'the rack in reach is not offered')
   await page.keyboard.down('g');await run(.4);await page.keyboard.up('g');assert.match(await words('.dk-ask'),/Reaching|Locking|away/)
   await run(2.6);assert.ok((await words('.dk-guns')).toLowerCase().includes(gun),'the new gun is not in the list')
@@ -102,11 +103,10 @@ try{
     if(good)arena.suspend(true)
     return good
   },null,{timeout:60000}).catch(()=>assert.fail('the sound button is gone, or covers a gun'))
-  // Two of the same mech, seen from one side and the other, and a crew that puts another support system on.
+  // Two of the same mech, seen from one side and the other, in the gear that they came with.
   await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
-  await page.evaluate(()=>{for(const f of arena.match.battle.fighters)f.refit(f.support[0].id,f.spare)});await run(.1)
-  assert.match(await words('.dk-own'),/Bricks/)
+  assert.match(await words('.dk-own'),/Smoke/)
   await page.click('.ar-leave');await page.waitForSelector('body.inGarage',{timeout:120000})
   assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('.gm-title'),'the way out of a fight does not lead to the garage')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])

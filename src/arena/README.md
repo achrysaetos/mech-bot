@@ -47,7 +47,6 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 | --- | --- |
 | `{id:'patch:armR',kind:'patch',zone,cause}` | A part is as good as new, with its machinery and its armour. Offered for every part that is lost, has machinery that is failing, has a side without armour, or is below half of its health. Never for a gun from the crane. An empty right arm gets the mech's own gun back. On the core it changes the machinery and the armour, and the health of the frame stays as it is |
 | `{id:'rearm',kind:'rearm',load}` | Both support systems are full again, and so is the gun from the crane that the mech holds. `load` is the id of that gun, or null |
-| `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
 
 - `cause` of a patch is what is wrong with the part, the worst first: `{work:'knee.R'}`, `{side:'front'}`, or `{}` for one that is gone or badly shot up. `repair(mech,job)` in [names.js](names.js) turns it into words: "Rebuild the right knee". `workName(mech,'knee.R')` is the name of one piece.
 - `match.crew.corners[id]` is `{who,turn,phase,jobs,chief,job,ready}`. `phase` is `waits`, `picks`, `works` or `done`, and `chief` is the job that its crew recommends.
