@@ -34,7 +34,7 @@ export default {
         if(!fit)return
         const [x,y,z]=fit.feed,[gx,gy,gz]=fit.grip
         // An armoured feed tube from the elbow, up into the tray.
-        f.hose('dark',[[x-.02,y,z],[x-.24,y+.02,z],[X+.62,.38,Z-.5],[X+.44,.62,Z-.44]],.15)
+        f.hose('dark',[[x-.02,y,z],[x-.26,y+.03,z-.03],[X+.56,.36,Z-.43],[X+.44,.62,Z-.44]],.15)
         f.disk('mid',[x-.06,y,z],'x',.2,.1,.02,24);f.disk('bronze',[x-.14,y,z],'x',.175,.05,.01,24)
         f.disk('frame',fit.grip,'y',.08,1,.01,20)
         for(const k of [-1,1]){f.disk('mid',[gx,gy+k*.47,gz],'y',.13,.08,.012,20);f.link('frame',[X+.42,k*.36,gz-.24],[gx,gy+k*.47,gz],.06,.008,14)}
