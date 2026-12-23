@@ -3,8 +3,11 @@ import {compile, compact} from './build.js'
 import {dress} from './support.js'
 import {climate} from './worn.js'
 import './bones.js'
+import {controls, WIDE, ROWS} from '../damage/scars.js'
 
 const UP=new Vector3(0,1,0)
+// Bones without a part, for plates that come loose in a fight. src/damage/ uses them.
+const SPARES=64
 const built=new Map()
 const light=(mech,level)=>{
   const of=built.get(mech)||{}
@@ -30,13 +33,15 @@ export class MechView{
       for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
-    const {geometry:shared,pieces,stats,centres}=light(mech,detail)
+    const {geometry:shared,pieces,stats,centres}=this.base=light(mech,detail)
     this.stats=stats;this.centres=centres
-    // One texel per part: how charred it is, how brightly it flashes from a hit, and how hot its metal is.
-    this.wear=new DataTexture(new Float32Array(this.names.length*4),this.names.length,1,RGBAFormat,FloatType)
+    // One texel per bone: how charred it is, how brightly it flashes from a hit, how hot it is, and
+    // the part it belongs to. The rows below hold wounds, see damage/scars.js.
+    this.wear=new DataTexture(new Float32Array(WIDE*ROWS*4),WIDE,ROWS,RGBAFormat,FloatType)
+    this.names.forEach((_,i)=>this.wear.image.data[i*4+3]=i)
     this.wear.magFilter=this.wear.minFilter=NearestFilter;this.wear.needsUpdate=true
     const material=new MeshStandardMaterial({name:'fight',vertexColors:true,metalness:1,roughness:1})
-    Object.assign(material.userData,{wear:this.wear,weather:climate(mech)})
+    Object.assign(material.userData,{wear:this.wear,weather:climate(mech),scars:controls()})
     this.materials=[material]
     this.nodes=this.names.map(name=>{const b=new Bone();b.name=name;return b})
     // Mechs of one kind share the corners, but each draws its own stretch of the index, see trim().
@@ -44,11 +49,12 @@ export class MechView{
     geometry.setDrawRange(0,shared.index.count)
     this.starts={}
     for(const {part,indices:[from]} of pieces)this.starts[part]??=from
-    const mesh=this.model=new SkinnedMesh(geometry,material)
-    mesh.bind(new Skeleton(this.nodes,this.names.map(()=>new Matrix4())),new Matrix4())
+    this.spares=Array.from({length:Math.min(SPARES,WIDE-this.names.length)},()=>new Bone())
+    const bones=[...this.nodes,...this.spares],mesh=this.model=new SkinnedMesh(geometry,material)
+    mesh.bind(new Skeleton(bones,bones.map(()=>new Matrix4())),new Matrix4())
     mesh.castShadow=mesh.receiveShadow=true
     mesh.boundingSphere=new Sphere(new Vector3(0,mech.height*.5,0),mech.height*1.3)
-    this.root.add(mesh,...this.nodes)
+    this.root.add(mesh,...bones)
     this.equip()
   }
   // Show the support systems that it carries, with what is left of them. Takes ids or fighter.support.

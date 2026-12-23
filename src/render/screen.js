@@ -10,6 +10,11 @@ precision highp float;precision highp sampler2D;precision highp int;
 in vec2 st;
 `
 export const noiseGLSL=`
+// Grain without a pattern, from -1 to 1, most often near 0.
+float speck(vec2 p){
+  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);
+  vec2 h=fract((q.xx+q.yz)*q.zy);return h.x+h.y-1.;
+}
 float dither(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec2 vogel(int i,int n,float turn){
   float r=sqrt((float(i)+.5)/float(n)),a=float(i)*2.3999632+turn;

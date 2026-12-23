@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLOW} from './mech/palette.js'
 import {controls as aging, vertexGLSL, fillGLSL, wornGLSL} from './mech/worn.js'
+import {vertexGLSL as scarVertex, fillGLSL as scarFill, scarsGLSL} from './damage/scars.js'
 import {lit} from './render/lit.js'
 import {scans, scansGLSL} from './render/scans.js'
 
@@ -44,17 +45,17 @@ uniform highp sampler2D wear;
 varying vec4 partFinish;
 varying vec3 partGlow;
 varying vec3 partWear;
-`,
+`+scarVertex,
   fill:`
       partFinish=finish;partGlow=glow*finish.z*${GLOW.toFixed(1)};
       partWear=texelFetch(wear,ivec2(int(skinIndex.x),0),0).xyz;
-`,
+`+scarFill,
   fragment:`
 varying vec4 partFinish;
 varying vec3 partGlow;
 varying vec3 partWear;
 #define enamelAmount partFinish.w
-`
+`+scarsGLSL
 }
 const fragment=`
 uniform sampler2D enamel;
@@ -70,7 +71,7 @@ vec3 ember(float hot){
 // The paint, metal and rubber of a mech. The scans give the fine grain, worn() the years in the field.
 export function surface(mat,shared,paint=true){
   const {wear,weather:old}=mat.userData
-  const u={...shared,...scans,...(wear?{wear:{value:wear}}:{enamelAmount:{value:paint?1:0}}),...old&&aging(old)}
+  const u={...shared,...scans,...(wear?{wear:{value:wear},...mat.userData.scars}:{enamelAmount:{value:paint?1:0}}),...old&&aging(old)}
   mat.customProgramCacheKey=()=>(wear?'fight':'full')+(old?' worn':'')
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u)
@@ -98,11 +99,11 @@ export function surface(mat,shared,paint=true){
       lip+=grain*(kind==PAINT?.07:.22)*enamelAmount;
       worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,restN,vRim,vWorn,cavity,max(0.,(vec4(normal,0.)*viewMatrix).y),enamel);
       normal=normalize(normal+tilted(lip,restN,normal));`:'')+(wear?`
-      float char_=partWear.x;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.013,.012),char_*.86);
-      roughnessFactor=mix(roughnessFactor,.93,char_);metalnessFactor*=1.-.7*char_;
-      totalEmissiveRadiance=partGlow*(1.-char_)+vec3(2.6,1.5,.7)*partWear.y;
-      if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));`:'')+`
+      totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y;
+      if(partWear.z>0.)totalEmissiveRadiance+=ember(partWear.z)*mix(.03,1.,smoothstep(.3,.7,metalnessFactor));
+      vec3 cut=vec3(0.);
+      scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,cut,totalEmissiveRadiance,vehicleP,restN,cavity,enamel);
+      normal=normalize(normal+tilted(cut,restN,normal));`:'')+`
     `).replace('void main() {',`
 float partMetal(float m){return step(.55,m);}
 // A tilt that was found in the pose the model was drawn in, turned with the part to where it is now.
