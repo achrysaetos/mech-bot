@@ -11,9 +11,9 @@ export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false
 // One mech in a battle: its movement, zones, weapons and what ails it.
 export class Fighter{
   // support: the ids of the systems it carries, or those of an earlier fighter with what they had left.
-  constructor({mech,team,name,at=[0,0],yaw=0,support=mech.support?.carry},id,toughness){
+  constructor({mech,team,name,at=[0,0],yaw=0,support=mech.support?.carry},id,toughness,parts=toughness){
     Object.assign(this,{id,team:team??id,mech,name:name||mech.name,alive:true,heat:0,overheated:false,input:IDLE,
-      toughness,stun:0,slows:[],away:new Set(),stowed:new Set(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
+      toughness,parts,stun:0,slows:[],away:new Set(),stowed:new Set(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
     this.drive=new Drive(mech);this.drive.reset({at,yaw})
     this.zones=Object.fromEntries(Object.keys(mech.zones).map(name=>[name,this.whole(name)]))
     this.weapons=Object.fromEntries(Object.values(mech.weapons).map(w=>[w.id,{id:w.id,spec:w,phase:'ready',clock:0,left:0,turn:0,disabled:false,struck:null,last:null}]))
@@ -25,7 +25,7 @@ export class Fighter{
   }
   // A zone without a scratch.
   whole(name){
-    const {hp,vital}=this.mech.zones[name],max=hp*this.toughness
+    const {hp,vital}=this.mech.zones[name],max=hp*(vital?this.toughness:this.parts)
     return {name,hp:max,max,vital,lost:false}
   }
   system(id){return this.support.find(s=>s.id===id)}

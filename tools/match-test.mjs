@@ -123,7 +123,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   until(m,'fight',events=>events.forEach(e=>e.type==='crew'&&told.push([e.who,e.stage,e.zone])))
   assert.deepEqual(told,[[0,'start','legL'],[0,'done','legL']],'a job that is chosen between two ticks is told too')
   assert.equal(a.zones.core.hp,core,'the core stays as it was')
-  assert.equal(a.zones.legL.hp,a.zones.legL.max*BREAK.share)
+  assert.equal(a.zones.legL.hp,a.zones.legL.max)
   assert.ok(!a.zones.legL.lost&&a.wounds.speed===1&&a.wounds.jump,'it walks and jumps again')
   assert.ok(a.zones.armR.lost&&a.weapons.pike.disabled,'the other part is still gone')
   assert.equal(b.health,1)
@@ -185,8 +185,12 @@ const crewOf=(match,who)=>match.crew.corners[who]
   m.pilots[0]=null
   assert.equal(a.hand.gun.id,'cutter');assert.equal(rack.gun.id,'pike')
   hurt(m,0,'cutter',a.zones.cutter.max*.8)
-  until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch'),[])
+  const full=a.hand.gun.shots;a.hand.gun.shots=a.weapons.cutter.shots=full-3;for(const s of a.support)s.rounds=s.full
+  until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind!=='refit'),[{id:'rearm',kind:'rearm',load:'cutter'}])
+  while(crewOf(m,0).phase!=='picks')m.step()
+  assert.ok(m.choose(0,'rearm'))
   until(m,'fight');assert.equal(a.hand.gun.id,'cutter');assert.deepEqual(battle.racks,[])
+  assert.deepEqual([a.hand.gun.shots,a.weapons.cutter.shots],[full,full],'the crew loads the gun as well')
   hurt(m,0,'cutter',1e4);m.step();assert.equal(a.hand.gun,null)
   until(m,'break');assert.equal(a.hand.gun.id,'pike','whole guns that the crane took along come back without a job')
 }
@@ -197,7 +201,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   until(m,'break');m.step();m.step()
   assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),['patch:pike'])
   assert.ok(m.choose(0,'patch:pike')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:pike')));until(m,'fight')
-  assert.equal(a.hand.gun.id,'pike');assert.ok(!a.weapons.pike.disabled);assert.equal(a.zones.pike.hp,a.zones.pike.max*BREAK.share)
+  assert.equal(a.hand.gun.id,'pike');assert.ok(!a.weapons.pike.disabled);assert.equal(a.zones.pike.hp,a.zones.pike.max)
 }
 {
   // The crew keeps the gun that a mech has swapped for another one, so the winner can still take it.
@@ -227,7 +231,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   const m=until(hands(),'fight'),[a]=m.battle.fighters
   hurt(m,0,'pike',1e5);hurt(m,0,'armR',a.zones.armR.max*.8);m.step();assert.equal(a.hand.gun,null)
   until(m,'break');assert.deepEqual([crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),crewOf(m,0).chief.id],[['patch:armR'],'patch:armR'])
-  until(m,'fight');assert.ok([a.zones.armR,a.zones.pike].every(z=>!z.lost&&z.hp===z.max*BREAK.share));assert.equal(a.hand.gun.id,'pike')
+  until(m,'fight');assert.ok([a.zones.armR,a.zones.pike].every(z=>!z.lost&&z.hp===z.max));assert.equal(a.hand.gun.id,'pike')
 }
 {
   // Nobody can load a box that was shot off, so the chief sends the crew to something that helps.
