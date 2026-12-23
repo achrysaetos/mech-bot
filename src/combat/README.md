@@ -70,6 +70,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
 | `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
 | `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
+| `back` | 2.4 and more | Metres from the mouth of a launcher to where its fire leaves behind it. With 0 a charge throws the missile out and its motor lights in the air |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |

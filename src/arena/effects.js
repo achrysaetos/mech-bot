@@ -249,8 +249,14 @@ export function effects({software,pipeline,weather}){
         return
       }
       if(spec.kind==='missile'){
-        // The motor lights in the tube and blows out behind the rack.
-        const w=2.4+s
+        // Thrown out cold: a cough of powder at the mouth, and the motor lights in the air.
+        if(spec.back===0){
+          gas.add(JET,x,y,z,a*9,b*9,d*9,{size:1.5+s,life:.34,color:POWDER,burn:.35,glare:1.5,way:[a,b,d],opacity:.55,drag:4})
+          light(x+a,y+b,z+d,FIRE,22+40*s,.07)
+          return
+        }
+        // The motor lights in the tube and blows out behind the launcher, `back` metres from the mouth.
+        const w=spec.back??2.4+s
         gas.add(JET,x-a*w,y-b*w,z-d*w,-a*3,-b*3,-d*3,{size:2.6+1.6*s,life:.4,color:POWDER,burn:1.2,glare:4,way:[-a,-b,-d],opacity:.7,drag:2})
         // One puff for a salvo.
         if(since>.6)smoke(x-a*w*1.7,y-b*w*1.7,z-d*w*1.7,-a*13,-b*13,-d*13,POWDER,1+.5*s,.9,.4,{drag:3.4})
