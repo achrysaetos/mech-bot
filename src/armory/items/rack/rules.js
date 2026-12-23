@@ -1,6 +1,8 @@
 // The missiles are blind. They follow what the eye on the launcher sees, so it needs a clear line to the target for as
-// long as they fly: no wall, no smoke, and not behind its back. Without one the eye shuts and they fly straight on.
+// long as they fly: no wall, no smoke, and not behind its back. Without one, or when the eye itself is shot to pieces, it
+// shuts and they fly straight on.
 import {cast} from '../../../combat/shapes.js'
+import {stageOf} from '../../../combat/wear.js'
 import {worn, counting, loading, slam, to} from '../tubes.js'
 
 const WIDE=1.4                      // radians that the eye can turn away from the front of the chest
@@ -16,7 +18,7 @@ export const rules=battle=>{
   const marked=b=>battle.shots.findLast(s=>s.who===b.f.id&&s.weapon==='rack'&&s.target!==null)?.target??b.f.input.target??null
   const clear=(b,foe)=>{
     const {f,w}=b
-    if(!f.alive||w.disabled||!foe?.alive)return false
+    if(!f.alive||w.disabled||!foe?.alive||stageOf(f.works['motor.rack:eye'].wear)===3)return false
     const {at}=f.drive.muzzle(EYE),step=foe.centre.sub(at),front=f.drive.heading('rack:pods',[0,0,1])
     return front.setY(0).angleTo(step.clone().setY(0))<WIDE&&battle.sees(at,foe)&&!battle.solids.some(s=>cast(at,step,s,0,1)<1)
   }

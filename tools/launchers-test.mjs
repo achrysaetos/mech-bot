@@ -61,12 +61,12 @@ const tests={
     const open=range(kestrel,'rack',{far:55,foe:stiletto}).run(4,go),shut=range(kestrel,'rack',{far:55,foe:stiletto,solids:[wall]}),blind=shut.run(4,go)
     assert.ok(hits(open,'rack').length>=4);assert.ok(gear(blind,'blind').length,'the wall does not hide it');assert.equal(hits(blind,'rack').length,0)
   },
-  'the eye shuts behind a wall, in smoke, behind its back and when the launcher is gone'(){
+  'the eye shuts behind a wall, in smoke, behind its back and when it is shot to pieces'(){
     const wall={at:[0,20],size:[18,20,2]}
     const cases={
       open:[{},()=>{},false],wall:[{solids:[wall]},()=>{},true],
       smoke:[{},({battle,e})=>battle.clouds.push({id:99,who:1,at:e.drive.pos.clone(),radius:14,life:9,left:6}),true],
-      back:[{},({e})=>{e.drive.pos.set(0,0,-40)},true],lost:[{},({f})=>{f.zones.rack.lost=true;f.weapons.rack.disabled=true},true]
+      back:[{},({e})=>{e.drive.pos.set(0,0,-40)},true],dead:[{},({f})=>f.wound({'motor.rack:eye':1}),true],lost:[{},({f})=>{f.zones.rack.lost=true;f.weapons.rack.disabled=true},true]
     }
     every(mech=>{for(const [name,[setup,change,shut]] of Object.entries(cases)){
       const r=range(mech,'rack',setup);change(r);r.run(.5,{aim:[0,7,45]})

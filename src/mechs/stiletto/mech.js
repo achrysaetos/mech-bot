@@ -38,7 +38,7 @@ export default biped({
   id:'stiletto',
   name:'Stiletto 05',
   mark:'05',
-  blurb:'Slides on its own recoil and steers with its blades. Two submachine guns, and micro missiles on its back.',
+  blurb:'Slides on its own recoil and steers with its blades. Two submachine guns, and a swarm of small missiles on its back.',
   height:12.5,
   shots:{
     main:[28,10,14.2,[0,6.1,.2],10.4],

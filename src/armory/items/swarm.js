@@ -12,7 +12,7 @@ const handling={
   salvo:clip({keys:[{t:0},{t:.5,ease:'soft',...duck},{t:1,...duck}]}),
   reload:clip({keys:[{t:0,...duck},{t:.09,...half},{t:.122,ease:'hit',base:{move:[0,-.4,0]},chest:[.14,0,0],neck:[-.1,0,0]},{t:.17,ease:'soft'},{t:1}]})
 }
-export default {id:'swarm',rules,handling,name:'Missile swarm',slot:'shoulders',pair:true,mass:3.5,hp:100,text:'Sixteen small missiles in one breath.',good:'light mechs, bare parts',cost:'a wall, flak, thick armor',
+export default {id:'swarm',rules,handling,name:'Missile swarm',slot:'shoulders',pair:true,mass:3.5,hp:100,text:'Sixteen small missiles in one breath. They look for parts that have lost their armor.',good:'light mechs, bare parts',cost:'a wall, flak, thick armor',
   weapon:{kind:'missile',back:1.5,damage:6.8,burst:16,gap:.05,windup:.35,cooldown:11,speed:42,range:60,homing:3,splash:1.2,spread:.3,heat:32},
   finishes:{...METAL,nose:[0x77767a,.35,.4],band:[0xb0801f,.12,.45],embers:[0x2a1008,.3,.7,0xff5a1c,1.1]},
   muzzle:CELLS.map(c=>mouth(c)),tip:'block',
