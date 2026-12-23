@@ -215,9 +215,12 @@ export function director({canvas}){
   // The rig follows a roomy version that looks ahead, so that the strict one hardly ever has to act.
   function free(p,room,ahead){
     for(let pass=0;pass<3;pass++){
+      const {x,y,z}=p
       for(const s of match.battle.solids){
-        const up=s.height+.8+room-p.y,gap=.9+room-clearance(s,p.x,p.z)
-        if(up<=0||gap<=0)continue
+        const up=s.height+.8+room-p.y,reach=.9+room+(s.r??s.half[0]+s.half[2])
+        if(up<=0||abs(p.x-s.x)>reach||abs(p.z-s.z)>reach)continue
+        const gap=.9+room-clearance(s,p.x,p.z)
+        if(gap<=0)continue
         if(up<gap){p.y+=up;continue}
         const e=.05,nx=clearance(s,p.x+e,p.z)-clearance(s,p.x-e,p.z),nz=clearance(s,p.x,p.z+e)-clearance(s,p.x,p.z-e),n=hypot(nx,nz)||1
         p.x+=nx/n*gap;p.z+=nz/n*gap
@@ -232,6 +235,7 @@ export function director({canvas}){
       const r=hypot(p.x,p.z)
       if(r>WALL){p.x*=WALL/r;p.z*=WALL/r}
       p.y=clamp(p.y,FLOOR,TOP)
+      if(p.x===x&&p.y===y&&p.z===z)break
     }
     return p
   }

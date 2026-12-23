@@ -53,7 +53,7 @@ try{
       const from=camera.position.clone(),turn=camera.quaternion.clone()
       let now=0
       at.forEach((t,i)=>{
-        while(now<t-1e-6){const d=Math.min(1/60,t-now);tick();fx.update(d,match);now+=d}
+        while(now<t-1e-6){const d=Math.min(1/60,t-now);tick();arena.advance(d);now+=d}
         camera.position.copy(from);camera.quaternion.copy(turn)
         for(let k=0;k<4;k++)arena.paint()
         c.drawImage(canvas,i%cols*W,Math.floor(i/cols)*H,W,H)
