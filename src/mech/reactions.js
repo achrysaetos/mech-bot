@@ -16,6 +16,8 @@ const vector=(...v)=>new Vector3(...v),smooth=u=>{u=min(1,max(0,u));return u*u*(
 const round=n=>Math.round(n*1e3)/1e3
 const DRAG=.045 // metres a tick
 const FADE=.28   // seconds in which the walk takes over again
+const RAISE=.8   // seconds in which the chest and the arms go back to the target, while the legs still stand up
+const LOWER=['hips','head','legL','legR'],UPPER=['torso','armL','armR']
 // Where each mech's joints are when it stands still, looking along z.
 const rest=new WeakMap()
 function standing(mech,figure){
@@ -53,6 +55,8 @@ export class Reactions{
   get fall(){return this.doll??=new Fall(this.drive.mech)}
   get stand(){return standing(this.drive.mech,this.figure)}
   get tempo(){return this.drive.tempo*this.poise.tempo}
+  // Whether a fall has the guns all to itself.
+  get holds(){const {act}=this;return !!act&&act.kind!=='stagger'&&!(act.upper<1)}
   // What the battle says, oldest first. The page or the rules read `told` and empty it.
   tell(type,detail={}){this.told.push({type,...detail})}
   thud({at,speed,load,normal,...rest}){this.tell('thud',{...rest,at:at.map(round),speed:round(speed),load:round(load),normal:normal.map(round)})}
@@ -178,6 +182,7 @@ export class Reactions{
       const {next}=act;this.act=null;next();return
     }
     act.w=act.next?1:smooth(left/FADE)
+    act.upper=act.next?1:smooth(left/min(RAISE,motion.length/4))
     const open=max(0,left-FADE)
     if(act.kind==='stagger')drive.staggered=open;else drive.fallen=this.dead?Infinity:open
     if(left<=FADE&&!act.next&&!act.set){
@@ -238,20 +243,20 @@ export class Reactions{
   }
   // Write the body to the rig.
   pose(rig){
-    const {act,figure,reel}=this,w=act?.w??(act?1:0)
+    const {act,figure,reel}=this,w=act?.w??(act?1:0),upper=act&&act.kind!=='stagger'?act.upper??1:w
     if(act&&w>0){
-      rig.take('all',w)
+      rig.take(LOWER,w);rig.take(UPPER,upper)
       if(act.kind==='fall'){
         const {rag}=this.fall;this.read(rag)
         rig.root(this.lies.hips,1)
         for(const l of rag.links)rig.hold(l.joint,rag.local(l.name),1)
       }else{
-        const arms=act.kind!=='stagger'
         rig.root(act.motion.pose.hips,w)
-        for(const n of ['chest','neck',...SIDES.flatMap(s=>[...(arms?['shoulder.'+s,'elbow.'+s]:[]),'hip.'+s,'knee.'+s,'ankle.'+s])])rig.hold(n,figure.local(n),w)
+        for(const n of ['neck',...SIDES.flatMap(s=>['hip.'+s,'knee.'+s,'ankle.'+s])])rig.hold(n,figure.local(n),w)
+        for(const n of ['chest',...act.kind==='stagger'?[]:SIDES.flatMap(s=>['shoulder.'+s,'elbow.'+s])])rig.hold(n,figure.local(n),upper)
       }
       rig.hold('waist',NONE,w);for(const s of SIDES)rig.hang(s,w)
-      if(act.kind!=='stagger'){rig.unaim('all',w);rig.bare(w)}
+      if(act.kind!=='stagger'){rig.unaim(LOWER,w);rig.unaim(UPPER,upper);rig.bare(w)}
     }
     if(act?.kind==='stagger')this.balance(rig,act,w)
     if(w<1)this.hurt(rig,1-w)
