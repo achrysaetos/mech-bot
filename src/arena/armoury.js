@@ -309,14 +309,11 @@ export const armoury=({root,fx,place,pipeline})=>{
       const gun=f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f),out=gun.after?.case?.[0][0]??.2
       brass.spend(gun,c.view,e.weapon+':'+gun.casing.part,out,f)
     }else if(e.type==='backblast'){
-      // The motor lights in the tube: one tongue of fire after the other tears out of the back, smoke rolls on behind it and
-      // the floor is swept.
+      // The motor lights in the tube: tongues of fire tear out of the back, smoke rolls on behind them and the floor is swept.
       const [x,y,z]=e.at,[a,b,c]=e.dir,l=e.length,out=(d,up=0)=>[x+a*d,y+b*d+up,z+c*d]
       const wide=v=>[a+between(-v,v),b+between(-v,v)*.5,c+between(-v,v)]
-      for(const beat of [0,.07,.15])for(let i=0;i<8;i++){
-        const u=i/7
-        fx.gas.add(JET,...out(l*.42*u-.6),a*7,b*7,c*7,{size:(2.6+5.4*u)*between(.9,1.15),way:wide(.1),life:between(.34,.46)+.16*u,burn:2.2-1.1*u,glare:beat?4:9-4*u,color:POWDER,opacity:.75,drag:3,start:.1,delay:beat+u*.035})
-      }
+      for(const [delay,reach,glare] of [[0,.42,10],[.03,.62,7],[.09,.74,4],[.17,.55,3]])
+        fx.gas.add(JET,...out(-.4),a*3,b*3,c*3,{size:l*reach*between(.95,1.05),way:wide(.05),life:between(.5,.65),burn:2.1,glare,color:POWDER,opacity:.85,drag:3,delay})
       for(let i=0;i<12;i++){
         const u=i/11,v=between(5,9)*(1-.4*u)
         fx.gas.add(PUFF,...out(l*(.06+.82*u),between(-.3,.5)),a*v+between(-1,1),b*v+between(0,1),c*v+between(-1,1),{size:1.5+3.3*u,life:between(3,4.6),color:POWDER,opacity:.8-.3*u,drag:1.5,rise:.45,delay:.05+u*.16})

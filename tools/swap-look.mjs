@@ -61,7 +61,7 @@ try{
   }
   // Three shots: the rack lands, the arm takes the gun, the gun fires past the camera. Each moves from one place to another.
   async function film(){
-    const shots=[{end:2.9,eye:[[-17,2,15],[-15.5,2.4,13.5]],at:[[-3.5,7.5,1.5],[-3.5,4.8,1.5]],fov:44},{end:5.35,eye:[[-13,5.8,9.5],[-11,5.2,9]],at:[[-3.6,4.6,1.6],[-3.2,4.9,1.6]],fov:38},{end:8.4,eye:[[8.5,2.2,18],[7.6,2.6,16.5]],at:[[-1.4,6,2],[-1.4,6,2]],fov:40}]
+    const shots=[{end:2.9,eye:[[-13.5,1.9,15],[-12.5,2.2,14]],at:[[-3.5,8,1.5],[-3.5,5,1.5]],fov:50},{end:5.35,eye:[[-13.5,6,10],[-11.5,5.4,9.5]],at:[[-3.6,5,1.6],[-3.2,5.4,1.6]],fov:42},{end:8.4,eye:[[8.5,2.2,18],[7.6,2.6,16.5]],at:[[-1.4,6,2],[-1.4,6,2]],fov:40}]
     const fps=+(flags.fps||24),file=`checks/swap/${setup.mech}-${setup.gun}`,video=fps<8?null:spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-framerate',fps,'-c:v','mjpeg','-i','-','-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-movflags','+faststart',file+'.mp4'],{stdio:['pipe','inherit','inherit']})
     await until("rack.phase==='falling'&&rack.left<2.2")
     for(let i=0,shot=0;i/fps<shots.at(-1).end;i++){
@@ -69,10 +69,13 @@ try{
       while(t>=shots[shot].end)shot++
       const {eye,at,fov,end}=shots[shot],from=shots[shot-1]?.end??0
       const out=await page.evaluate(({t,fps,eye,at,fov,part})=>{
-        const {match}=arena,[f]=match.battle.fighters,slot=f.weapons[f.hand.gun?.id]?.spec.slot,mix=([a,b])=>a.map((v,i)=>v+(b[i]-v)*part)
-        swapLook.press={swap:t>2.9&&t<3.2,...slot&&t>6.1&&t<6.4&&{[slot]:true}}
-        const steps=Math.max(1,Math.round(24/fps))
-        for(let k=0;k<steps;k++){if(steps>1&&k===steps-1)arena.paint(.05);arena.advance(1/fps/steps)}
+        const {match}=arena,[f]=match.battle.fighters,mix=([a,b])=>a.map((v,i)=>v+(b[i]-v)*part),steps=Math.max(1,Math.round(24/fps)),dt=1/fps/steps
+        for(let k=0;k<steps;k++){
+          const now=t+(k+1-steps)*dt,slot=f.weapons[f.hand.gun?.id]?.spec.slot
+          swapLook.press={swap:now>2.9&&now<3.2,...slot&&now>6.1&&now<6.4&&{[slot]:true}}
+          if(steps>1&&k===steps-1)arena.paint(.05)
+          arena.advance(dt)
+        }
         // The floor under the camera is that of the mech at the start, so that a kick is seen.
         const {camera}=arena.eye,{drive}=f,yaw=.6,o=window.filmAt??=drive.pos.clone(),to=([x,y,z])=>[o.x+x*Math.cos(yaw)+z*Math.sin(yaw),y,o.z+z*Math.cos(yaw)-x*Math.sin(yaw)]
         camera.position.set(...to(mix(eye)));camera.fov=fov;camera.updateProjectionMatrix();camera.lookAt(...to(mix(at)));camera.updateMatrixWorld()
