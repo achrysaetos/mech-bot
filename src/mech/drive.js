@@ -7,6 +7,7 @@ import {Rig} from './rig.js'
 import {stack} from './layers.js'
 import {reach} from './reach.js'
 import {SOUND} from './works.js'
+import {hale} from './limp.js'
 
 const {clamp,damp,smoothstep}=MathUtils
 const vector=(...v)=>new Vector3(...v),PI=Math.PI,Y=vector(0,1,0)
@@ -45,10 +46,12 @@ const VEER=.3,DRIFT=.14
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 //   strain          what worn machinery costs it, and in `k` how far each piece is gone. SOUND in works.js has the fields,
 //                   combat/wear.js the numbers
+//   ails            the same as the body feels it: eased, and as places for the feet, see limp.js
+//   worn            how much of its core is gone, written by the battle
 export class Drive{
   // `layers` are extra ones for this drive alone, on top of the usual stack.
   constructor(mech,{layers=[]}={}){
-    this.mech=mech;this.limit=LIMIT;this.strain=SOUND;this.hold={};this.point={}
+    this.mech=mech;this.limit=LIMIT;this.strain=SOUND;this.ails=hale();this.hold={};this.point={}
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
@@ -77,7 +80,7 @@ export class Drive{
   }
   reset({at=[0,0],yaw=0}={}){
     const {mech}=this
-    Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,carve:0,tread:0,yaw,angular:0,move:0,marks:[],lame:{L:0,R:0},staggered:0,fallen:0,
+    Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,carve:0,tread:0,yaw,angular:0,move:0,marks:[],ails:hale(),worn:0,staggered:0,fallen:0,
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
       forward:0,strafe:0,slide:0,rise:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
@@ -246,7 +249,7 @@ export class Drive{
     if(rig.grounded){
       // Lift the whole body out of the floor, which bends the legs less. The steel reaches up to 2 mm past the
       // points that stand for it.
-      const sunk=rig.sunk+.002
+      const deep=rig.sunk+.002,soft=rig.cushion,sunk=soft>.001?soft*Math.log(1+Math.exp(Math.min(40,deep/soft))):deep
       if(sunk>.001){this.heave(sunk);this.settle(s)}
     }
     if(rig.knee.part){

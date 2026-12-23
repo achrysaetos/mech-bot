@@ -197,7 +197,7 @@ const tests={
       let asked=false
       const {events}=duel(id,'thunderhead',{seconds:14,ground:open,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters
-        if(!asked)place(a,0,0)
+        if(!asked){place(a,0,0);p.mood={[plan]:0}}
         place(b,0,54,Math.PI);a.zones.core.hp=a.zones.core.max;b.zones.core.hp=b.zones.core.max
         // It takes up the plan by itself, in its next thought, with an older plan behind it and every gun loaded.
         if(phase!=='fight'||battle.time<6||asked||!p.mind.seen||p.tick%12||p.plan.id===plan)return

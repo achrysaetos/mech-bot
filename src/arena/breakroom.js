@@ -1,9 +1,10 @@
 // The screen of the break between two rounds: the three jobs, the chief's line, and what the rival's
 // crew is doing. It stays at the left and the lower edge, because the picture behind it shows the work.
 import {look, el, key, ticks} from '../ui/look.js'
-import {BREAK, gone, gunsOf, returns} from './crew.js'
+import {gone, gunsOf, returns} from './crew.js'
 import {chief} from './chief.js'
 import {partName, plain, repair} from './names.js'
+import {broken, condition, coreLevel, coreWord} from './condition.js'
 import {SYSTEMS} from '../combat/support.js'
 
 const css=`
@@ -34,7 +35,6 @@ const css=`
 #crew .turn i{padding:2px 8px;font-style:normal;cursor:pointer}
 #crew .bar{position:relative;display:block;height:4px;margin:8px 0 4px;background:var(--ink3)}
 #crew .bar b{position:absolute;inset:0 auto 0 0;background:var(--ink)}
-#crew .bar b.gain{background:var(--you)}
 #crew .foe-bar b{background:var(--foe)}
 #crew .box .dim{white-space:nowrap}
 #crew .box{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:2px}
@@ -102,12 +102,10 @@ const css=`
 }
 @media(pointer:coarse){#crew .key{display:none}#crew .job .more{padding-left:0}#crew .turn i{padding:8px 14px}}`
 
-const percent=z=>Math.round(z.hp/z.max*100)
 const list=words=>words.length<2?words.join(''):words.slice(0,-1).join(', ')+' and '+words.at(-1)
 const system=id=>SYSTEMS[id].name.toLowerCase()
 const is=name=>/s$| and /.test(name)?'are':'is'
 const say=(node,text)=>{if(node.said!==text)node.textContent=node.said=text}
-const bar=(now,gain=0)=>el('span.bar',{},el('b.gain',{style:`width:${Math.round((now+gain)*100)}%`}),el('b',{style:`width:${Math.round(now*100)}%`}))
 
 // A job in words: as an order, while it goes on, and when it is done.
 // What a crew can load: every system that still has its box, and a gun from the crane.
@@ -131,13 +129,12 @@ const supply=(name,full,left)=>{
 // The three rows. `why` says why there is nothing to do, and `show` what a job changes.
 const KINDS=[
   {kind:'patch',name:'Patch',label:(j,f)=>partName(f.mech,j.zone),
-    why:f=>`Nothing is failing, and no armour is open.${f.health<BREAK.broken?' The frame of the core cannot be patched.':''}`,
+    why:f=>`Nothing is failing, and no armour is open.${coreLevel(f)?' The frame of the core cannot be patched.':''}`,
     show(f,{zone}){
-      const z=f.zones[zone],off=gone(f,zone),name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
+      const name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
       const gains=returns(f,zone)?[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]:[]
-      if(z.vital)return [el('p',{},'New armour and new machinery. The frame stays as it is.')]
-      const now=off?0:z.hp/z.max
-      return [bar(now,1-now),el('p',{},off?`Comes back as new${gains.length?', with '+list(gains):''}.`:`Goes from ${percent(z)}% to full armour${gains.length?`, with ${list(gains)} back in its hand`:''}.`)]
+      return [el('p',{},gone(f,zone)?'Shot off.':(condition(f,zone)||'Worn')+'.'),
+        el('p',{},f.zones[zone].vital?'Gets new armour and new machinery. The frame stays as it is.':`Comes back as new${gains.length?', with '+list(gains):''}.`)]
     }},
   {kind:'rearm',name:'Re-arm',label:({load},f)=>load?'Systems and '+plain(f.mech.weapons[load].name):'Support systems',
     why:f=>f.support.length?'What is left of your support systems is full.':'This mech carries no support systems.',
@@ -162,10 +159,10 @@ export function breakroom({root,eye}){
 
   // One mech and what its crew is doing.
   function corner(tone){
-    const name=el('h2.t20.caps.'+tone),health=el('span.dim'),text=el('p'),fill=el('b'),lane=el('span.bar.'+tone+'-bar',{},fill)
-    return {node:el(tone==='you'?'div.own':'div',{},el('div.box',{},name,health),text,lane),set(f,c){
+    const name=el('h2.t20.caps.'+tone),core=el('span.dim'),harm=el('p.dim'),text=el('p'),fill=el('b'),lane=el('span.bar.'+tone+'-bar',{},fill)
+    return {node:el(tone==='you'?'div.own':'div',{},el('div.box',{},name,core),harm,text,lane),set(f,c){
       const whose=tone==='foe'&&match.player>=0?'Their':'The'
-      say(name,f.name+(match.player<0&&foe.name===match.battle.fighters[0].name?' '+'AB'[f.id]:''));say(health,`Core ${Math.round(f.health*100)}%`)
+      say(name,f.name+(match.player<0&&foe.name===match.battle.fighters[0].name?' '+'AB'[f.id]:''));say(core,'Core '+coreWord(f));say(harm,`Broken: ${broken(f)}.`)
       say(text,c.phase==='done'?c.job?word(f,c.job,'done'):`${whose} crew leaves it as it is.`
         :c.phase==='works'?`${whose} crew is ${word(f,c.job,'doing')}.`
         :c.phase==='picks'?`${whose} crew is choosing.`:`${whose} crew chooses second.`)
@@ -228,9 +225,7 @@ export function breakroom({root,eye}){
     if(at>=0)rows[at].option=rows[at].jobs.indexOf(best)
     const fact=chief(match.ledger,me.id,said)
     said.push(fact);say(words,fact.text)
-    const lost=who=>Math.round(Object.values(match.ledger.taken(who,'weapon')).reduce((a,b)=>a+b,0))
-    // Without anything better to say, the chief gives the same two numbers.
-    say(score,fact.kind==='totals'?'':`Round ${match.round-1}: you dealt ${lost(foe.id)} and took ${lost(me.id)}.`)
+    say(score,`Broken on your mech: ${broken(me)}.`)
   }
   function stop(){
     if(turned){turn(false);eye.follow(null)}
@@ -267,7 +262,7 @@ export function breakroom({root,eye}){
       if(!me){own.set(match.battle.fighters[0],crew.corners[0]);return}
       const c=mine(),now=[c.phase,c.ready,at,rows[at]?.option].join()
       say(title,`${round===rounds?'Last round':'Round '+round} starts in`);say(count,String(left))
-      say(core,`Core ${Math.round(me.health*100)}%`)
+      say(core,'Core '+coreWord(me))
       if(now!==drawn){drawn=now;button(c)}
       say(note,hint(c))
       if(c.phase==='works'||c.phase==='done'){

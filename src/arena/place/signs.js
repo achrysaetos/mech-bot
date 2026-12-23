@@ -3,6 +3,7 @@ import * as T from 'three'
 import {lcg} from '../materials.js'
 import {GATES, HALF, SLOT} from './stadium.js'
 import {SCREEN} from './gates.js'
+import {coreLevel, coreWord} from '../condition.js'
 
 // A canvas that is drawn again during a fight. It stays on the graphics card: a copy from memory costs 25 ms.
 const sketch=(width,height)=>Object.assign(document.createElement('canvas'),{width,height}).getContext('2d')
@@ -92,7 +93,6 @@ function screens(instanced){
     diffuseColor.rgb+=vec3(.012,.014,.018);`)}
   instanced(g,m,GATES.map(i=>i*SLOT))
   const text=(s,x,y,font,colour,align='left',max)=>{ctx.font=font;ctx.fillStyle=colour;ctx.textAlign=align;ctx.fillText(s,x,y,max)}
-  const slanted=(x,y,w,h,colour)=>{ctx.fillStyle=colour;ctx.beginPath();ctx.moveTo(x+h*.25,y);ctx.lineTo(x+w+h*.25,y);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.fill()}
   let shown='',wait=0,lit=1
   ctx.fillStyle='#060b11';ctx.fillRect(0,0,W,H);text('THE CRUCIBLE',W/2,H/2+44,'800 150px '+FACE,'#f5f3eb','center')
   return (dt,match)=>{
@@ -101,7 +101,7 @@ function screens(instanced){
     lit+=(+!behind-lit)*(1-Math.exp(-dt*5));m.color.copy(LIT).multiplyScalar(lit)
     if(!match||(wait-=dt)>0)return
     wait=.25
-    const {phase,battle:{fighters}}=match,endless=match.clock===Infinity,left=endless?0:Math.max(0,Math.ceil(match.clock)),state=[phase,match.round,endless,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
+    const {phase,battle:{fighters}}=match,endless=match.clock===Infinity,left=endless?0:Math.max(0,Math.ceil(match.clock)),state=[phase,match.round,endless,phase==='over'?0:left,...match.standings.map(id=>id+':'+(fighters[id].alive?coreLevel(fighters[id]):''))].join()
     if(state===shown)return
     shown=state
     const hot=phase==='overtime'||(phase==='fight'&&left<=10&&!endless),red='#ff5a3c',ink='#f5f3eb',win=phase==='over'
@@ -116,13 +116,11 @@ function screens(instanced){
     const top=138+(492-step*rows)/2
     order.forEach((id,i)=>{
       const f=fighters[id],x=36+Math.floor(i/rows)*(wide+36),y=top+i%rows*step,h=step-14,first=win&&f.team===match.winner
-      const own=['#7fe0da','#ff8456'][sides.indexOf(f.team)]??'#c9d1d6',colour=match.mode!=='brawl'?own:f.health<.3?red:f.health<.6?'#eda14a':'#9ee8e2'
+      const own=['#7fe0da','#ff8456'][sides.indexOf(f.team)]??'#c9d1d6',level=coreLevel(f)
       ctx.fillStyle=first?'#24402f':f.alive?'#111c26':'#0a1016';ctx.fillRect(x,y,wide,h)
       ctx.fillStyle=match.mode==='brawl'?'#2b3a47':own;ctx.fillRect(x,y,14,h)
       text(f.name.toUpperCase(),x+44,y+h*.56,'800 '+h*.6+'px '+FACE,f.alive?ink:'#5b6670','left',wide-330)
-      text(f.alive?Math.ceil(f.health*100):'DOWN',x+wide-20,y+h*.6,'800 '+h*(f.alive?.68:.42)+'px '+FACE,f.alive?ink:red,'right')
-      slanted(x+44,y+h*.7,wide-72,h*.18,'#1d2a36')
-      if(f.alive)slanted(x+44,y+h*.7,(wide-72)*Math.max(.01,f.health),h*.18,colour)
+      text(f.alive?level?'CORE '+coreWord(f).toUpperCase():'':'DOWN',x+44,y+h*.9,'700 '+h*.26+'px '+FACE,['#adb9bf',ink,'#eda14a',red][f.alive?level:3])
     })
     map.needsUpdate=true
   }

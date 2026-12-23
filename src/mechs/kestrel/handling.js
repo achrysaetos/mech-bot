@@ -29,6 +29,21 @@ export const handling={
       {t:.62,'elbow.R':cant(.44),chest:[0,-.03,-.02]},
       {t:.78,ease:'in','elbow.R':cant(-.1),chest:[.02,.02,0]},
       {t:1}
+    ]}),
+    // It knocks the barrel against the rim of the shield, and the flick of the wrist throws the bad round out.
+    jam:clip({keys:[
+      {t:0},{t:.12,ease:'soft','shoulder.R':{kick:[0,-.05,0]},'elbow.R':{kick:[.14,-.08,0]},chest:[.03,-.08,0],neck:[.18,-.3,0],'shoulder.L':[-.2,-.1,0]},
+      {t:.5,ease:'hit','shoulder.R':{kick:[0,.42,0]},'elbow.R':{kick:[.04,.92,0]},base:{move:[.1,-.16,.08]},chest:[.05,-.12,.03],neck:[.2,.12,0],'shoulder.L':[-.56,-.82,.05],'elbow.L':[-.1,-.3,0]},
+      {t:.59,ease:'out','shoulder.R':{kick:[0,.32,0]},'elbow.R':{kick:[-.02,.68,-.1]},base:{move:[0,-.06,-.02]},chest:[-.02,-.1,0],neck:[.18,0,0],'shoulder.L':[-.42,-.5,0],'elbow.L':[0,-.15,0]},
+      {t:.84,ease:'soft','elbow.R':cant(.4),chest:[0,-.05,-.03],neck:[.14,-.28,0]},
+      {t:.93,ease:'hit','elbow.R':cant(-.06),chest:[.02,.02,0]},
+      {t:1}
+    ]})},
+    // Nobody can reach them. They tip up, the barrels are drawn back once, and all of it is thrown forward.
+    guns:{cycle:{recoil:[[.3,0],[.58,1],[.66,1],[.72,0]]},jam:clip({keys:[
+      {t:0},{t:.07,ease:'out',guns:{kick:[.07,0,0]},neck:[-.05,-.15,0]},
+      {t:.34,ease:'soft',guns:{kick:[-.5,0,.1]},chest:[-.04,-.04,0],neck:[-.16,-.3,0]},{t:.64,guns:{kick:[-.54,0,.1]},chest:[-.06,-.04,0],neck:[-.16,-.3,0]},
+      {t:.84,ease:'hit',guns:{kick:[.08,0,0]},base:{move:[0,-.1,.06]},chest:[.08,0,0],neck:[-.04,-.1,0]},{t:1}
     ]})},
     // Behind the shield the arm works alone. A chest that rocked along would lift the shield off the floor.
     breach:{...CARRIED.breach,dug:.25},
@@ -38,6 +53,8 @@ export const handling={
       {t:.74},{t:.8,ease:'out',chest:[.03,-.04,.06],'pauldron.L':[0,0,.08]},{t:.84,ease:'hit',chest:[-.03,.03,-.05],'pauldron.L':[0,0,-.05]},{t:.92},{t:1}
     ]})}
   },
+  // The arm hangs straight, and the shield plumb from its bearing: beside the leg, where it covers nothing.
+  limp:{L:{'shoulder.L':[.1,0,.06],'elbow.L':[.5,0,-.05],bearing:[-.62,0,0]}},
   thump:.07,
   brace:{
     // The shield stands on the floor.

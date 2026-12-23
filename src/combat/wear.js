@@ -44,7 +44,7 @@ export const goneness=(f,w)=>f.zones[w.zone].lost?1:loss(w.wear)
 
 // Everything that follows from the wear, worked out again after every change.
 export function strain(f){
-  const s={...SOUND,lame:{L:0,R:0},servo:{},k:{}},sum={},push={L:0,R:0,C:0}
+  const s={...SOUND,lame:{L:0,R:0},servo:{},bend:{},k:{}},sum={},push={L:0,R:0,C:0}
   // What its sum says is how well a job is done that several pieces share: 1 for the usual set without a scratch.
   const share=(name,load,cost)=>{sum[name]=(sum[name]??0)+load*(1-cost)}
   const turn=(joint,k)=>{if(f.mech.joints[joint]?.aim)s.servo[joint]={slow:min(s.servo[joint]?.slow??1,1-.6*k),stick:max(s.servo[joint]?.stick??0,.05*k)}}
@@ -56,6 +56,7 @@ export function strain(f){
     if(kind==='knee'&&!lost){s.speed*=load*(1-.26*k);s.kick*=load*(1-.24*k);s.leap*=1-.35*k}
     if(kind==='ankle'&&!lost){s.speed*=load*(1-.1*k);s.grip*=load*(1-.4*k);s.leap*=1-.2*k}
     if(kind==='shoulder')turn('shoulder.'+side,k)
+    if(kind==='barrel'&&w.bent&&k)for(const m of w.spec.mounts)s.bend[m]=w.bent.map(n=>n*BEND*k)
     if(kind==='motor')turn(w.spec.turns,k)
     if(kind==='cooling')share('cooling',load,.62*k)
     if(kind==='reactor')share('reactor',load,.35*k)
@@ -79,10 +80,10 @@ export function strain(f){
 // What is wrong with a gun that fires from this mount: extra scatter in radians, which way and how far its
 // barrel is bent, how much longer it takes to load, how far barrel and loader are gone, and the share of its punch that is left.
 export function flaw(f,spec,mount=spec.mounts?.[0]){
-  const out={spread:0,bend:null,slow:1,feed:0,barrel:0,punch:1},{k}=f.strain,feeds=f.feeds[spec.id]??[]
+  const out={spread:0,bend:f.strain.bend[mount]??null,slow:1,feed:0,barrel:0,punch:1},{k}=f.strain,feeds=f.feeds[spec.id]??[]
   for(const w of f.guns[mount]??[]){
     const gone=k[w.id]??0
-    if(w.spec.kind==='barrel'){out.barrel=gone;out.spread+=.007*gone;out.bend=w.bent&&gone?w.bent.map(n=>n*BEND*gone):null}
+    if(w.spec.kind==='barrel'){out.barrel=gone;out.spread+=.007*gone}
     else out.feed=gone
   }
   // A gun with tubes on both sides of the body has two loaders, and waits for both.
@@ -154,7 +155,7 @@ export const wear=battle=>{
             w.jam.left=max(0,w.jam.left-dt);f.drive.cues['jam.'+w.id]=1-w.jam.left/w.jam.time
             if(!w.jam.left||w.disabled||!f.alive){w.jam=null;f.drive.cues['jam.'+w.id]=0;battle.emit('cleared',{who:f.id,weapon:w.id})}
           }
-          if(w.phase==='ready'&&w.clock&&w.spec.mounts.length){const {slow}=flaw(f,w.spec);if(slow>1)w.clock+=dt*(1-1/slow)}
+          if(w.phase==='ready'&&w.clock&&w.spec.mounts.length){const {slow}=flaw(f,w.spec);if(slow>1){const late=dt*(1-1/slow);w.clock+=late;if(w.at!==undefined)w.at+=late}}
         }
       }
     },

@@ -3,7 +3,7 @@ import {decal as mark} from '../render/layers.js'
 import {Jet} from './jet.js'
 import {Searchlights} from './search.js'
 
-const V=(x,y,z)=>new T.Vector3(x,y,z)
+const V=(x,y,z)=>new T.Vector3(x,y,z),SOUND={push:1,foul:0}
 let blot=null
 function shadowTexture(){
   if(blot)return blot
@@ -38,7 +38,8 @@ export class Wake{
       this.lampAt=at.addScaledVector(V(...mech.jets[0].dir),1.4*this.size).toArray();this.lampJoint=mech.jets[0].joint
     }
   }
-  update(drive,{world=true,shine=()=>1}={}){
+  // `shine` says how bright each searchlight is, and `burn` how a nozzle burns: {push,foul}, 1 and 0 for a sound one.
+  update(drive,{world=true,shine=()=>1,burn=()=>SOUND}={}){
     const {size,mech}=this
     if(world)this.root.position.copy(drive.pos)
     const height=drive.altitude+drive.boost*mech.chassis.hover
@@ -62,7 +63,8 @@ export class Wake{
     this.nozzles.forEach((n,i)=>{
       n.group.position.copy(this.local(drive,n.joint,n.at))
       n.group.quaternion.copy(q.copy(heading).multiply(drive.joints[n.joint].q)).multiply(n.rest)
-      n.jet.burn(drive.jet,drive.time+i*.32)
+      const {push,foul}=burn(i)
+      n.group.visible=push>.02;n.jet.burn(drive.jet*push,drive.time+i*.32,foul)
     })
   }
   local(drive,joint,at){return drive.locate(joint,at).sub(drive.pos)}
