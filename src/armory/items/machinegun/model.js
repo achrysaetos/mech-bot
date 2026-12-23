@@ -81,24 +81,30 @@ function receiver(f,g){
   // Where the empty cases fall, in front of the box: a chute with a lip, open at the bottom.
   g.hull(D,'y',[[-.66,.05,.86,.34,.26,.04],[-.38,.02,.84,.42,.32,.05]],.012);g.at([.05,-.662,.86]).pad('bore',O,.25,.02,.17,.03,.003,'z')
 }
-// The cover over the feed. It opens forwards, and the belt goes in on its outer side.
-function cover(f,g){
-  const s=(w,h)=>[[-w,.34],[-w,h-.09],[-w+.1,h],[w-.1,h],[w,h-.09],[w,.34]]
+// The tray that the belt runs into, under the cover. Its mouth is on the outer side of the gun.
+function tray(f,g){
+  if(far(f))return
+  const m=g.at([-.33,WHEEL[1]+RUN-.02,BELT],[0,-PI/2,0])
+  g.pad('bore',[0,.392,.02],.5,1.12,.02,.04,.003,'y')
+  for(const z of [-.47,.53])g.pad(S,[.02,.42,z],.54,.07,.07,.015,.008)
+  for(const x of [-.12,.12])g.pad(S,[x,.41,.03],.05,.9,.03,.01,.005,'y')
+  m.pad('bore',O,1.02,.2,.03,.03,.003);m.border(S,shape(1.14,.29,.05),-.04,.05,.05,.01)
+}
+// The cover over the feed. It is hinged at the front and opens when the crew has to clear a round.
+export const HINGE=[X,.42,1]
+export function lid(f){
+  const g=f.at([X,0,0]),s=(w,h)=>[[-w,.36],[-w,h-.09],[-w+.1,h],[w-.1,h],[w,h-.09],[w,.36]],y=WHEEL[1]+RUN
   const H=new Shell('z',[[-.62,s(.27,.47)],[-.5,s(.31,.62)],[.62,s(.31,.62)],[.98,s(.25,.47)]]),e=edges(H)
   H.piece(g,L,-.62,.62,{bevel:.022}).piece(g,A,.655,.98,{bevel:.018})
-  const u=H.on(g,e.up,.06,.5)
-  for(const k of [-1,1])u.pad(A,[k*.115,0,.012],.075,.92,.05,.03,.014)
-  for(const k of [-1,1])stud(u,k*.17,.5,0,.028)
-  g.link(S,[-.3,.42,1.0],[.3,.42,1.0],.05,.01,18);for(const x of [-.17,.17])g.disk(D,[x,.42,1.0],'x',.064,.1,.01,18)
-  // The latch at the back, with a finger loop.
-  g.pad(S,[0,.46,-.66],.2,.12,.08,.025,.012);g.link(C,[-.13,.5,-.7],[.13,.5,-.7],.028,.006,12)
   // A lip over the mouth keeps rain and splinters out.
-  const y=WHEEL[1]+RUN
   g.hull(L,'x',[[-.62,BELT,y+.1,1.0,.035,.012],[-.5,BELT,y+.145,1.1,.05,.015],[-.27,BELT,y+.155,1.1,.06,.015]],.01)
-  if(far(g))return
-  // The mouth: a steel frame round a dark gap.
-  const m=g.at([-.31,y-.005,BELT],[0,-PI/2,0])
-  m.pad('bore',[0,0,.0],1.02,.2,.03,.03,.003);m.border(S,shape(1.14,.29,.05),-.04,.05,.05,.01)
+  if(far(f))return
+  const u=H.on(g,e.up,.06,.5)
+  for(const k of [-1,1]){u.pad(A,[k*.115,0,.012],.075,.92,.05,.03,.014);stud(u,k*.17,.5,0,.028)}
+  g.link(S,[-.3,.42,1],[.3,.42,1],.05,.01,18);for(const x of [-.17,.17])g.disk(D,[x,.42,1],'x',.064,.1,.01,18)
+  // The latch, with a finger loop, and the pawls that hold the belt down.
+  g.pad(S,[0,.46,-.66],.2,.12,.08,.025,.012);g.link(C,[-.13,.5,-.7],[.13,.5,-.7],.028,.006,12)
+  for(const x of [-.1,.1])g.pad(D,[x,.35,.03],.09,.5,.06,.02,.01,'y')
 }
 // The box under the receiver, hung on two brackets. The slot at the back shows the brass inside.
 function box(f,g){
@@ -156,7 +162,7 @@ function cage(f,g){
 export function body(f,fit){
   const g=f.at([X,0,0])
   shoe(f,-.52)
-  receiver(f,g);cover(f,g);box(f,g);cheek(f,g);cage(f,g)
+  receiver(f,g);tray(f,g);box(f,g);cheek(f,g);cage(f,g)
   if(!far(f))umbilical(f,fit,[X+.12,-.41,-.98])
   if(fit)handle(f,fit,-.5)
 }

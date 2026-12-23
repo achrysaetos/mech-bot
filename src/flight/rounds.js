@@ -23,6 +23,12 @@ const GREY=[.36,.36,.37],PALE=[.52,.51,.5],DARK=[.2,.19,.185]
 export const ROUNDS={
   cannon:{body:'cannon',spin:40,every:2,tracer:{hue:HOT,power:34,width:.068,dull:.14},
     smoke:{from:.03,spread:.12,dense:.25,life:.25,tone:GREY,ragged:.5,gap:3,curl:.3},glow:{power:26,radius:8}},
+  // The machine gun: thin lines close behind each other, so that whoever fires sees the stream bend onto its target.
+  stream:{body:'cannon',spin:40,every:2,tracer:{hue:[1,.5,.12],power:44,width:.05,tail:[.45,.3],dull:.3},
+    smoke:{from:.02,spread:.06,dense:.1,life:.16,tone:GREY,ragged:.5,gap:3,curl:.2},glow:{power:20,radius:7}},
+  // The autocannon: each shell burns by itself, big and red, with a pause behind it.
+  slug:{body:'cannon',spin:22,every:1,tracer:{hue:[1,.27,.05],power:46,width:.12},
+    smoke:{from:.05,spread:.13,dense:.4,life:.45,tone:GREY,ragged:.6,gap:2.6,curl:.3},glow:{power:50,radius:11}},
   canister:{every:3,tracer:{hue:HOT,power:16,width:.036,dull:.3},
     smoke:{from:.025,spread:.1,dense:.2,life:.2,tone:GREY,ragged:.5,gap:3,curl:.25},glow:{power:12,radius:6}},
   ap:{body:'ap',spin:30,every:1,tracer:{hue:HOT,power:42,width:.075},
