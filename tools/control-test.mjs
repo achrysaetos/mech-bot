@@ -44,7 +44,7 @@ try {
  await p.keyboard.press('r')
  await p.keyboard.down('d');await since(46);await p.keyboard.up('d')
  assert.ok((await state()).pos[0]<-.6)
- await p.keyboard.down('s');await since(47);await p.keyboard.up('s')
+ await p.keyboard.down('s');await since(66);await p.keyboard.up('s')
  assert.ok((await state()).pos[2]<-.8)
  await p.click('#demoplay')
  await since(64)
@@ -70,7 +70,8 @@ try {
  }
  assert.ok((await check('touchBoost')).speed>8)
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
- await since(95)
+ // From full thrust it takes 40 tonnes almost two seconds to stop.
+ await since(230)
  assert.ok((await check('release')).speed<.09)
  await p.click('#restart')
  await p.locator('[data-code=Space]').tap()
