@@ -44,7 +44,7 @@ export const balance=battle=>{
         if(drive.fallen)b.tough=max(b.tough,drive.loose?FLOORED:TOUGH[0])
         if(!f.alive)continue
         for(const s of ['L','R']){const z=f.zones['leg'+s];if(z)drive.lame[s]=z.lost?1:max(0,.42-z.hp/z.max)}
-        drive.reactions.worn=1-f.health
+        if(drive.reactions)drive.reactions.worn=1-f.health
       }
     },
     blow(amount,{who:e,zone,spec,weapon,side,at,dir}){
@@ -61,7 +61,9 @@ export const balance=battle=>{
     after(){
       for(const e of battle.events)if(e.type==='zone'||e.type==='down')battle.fighters[e.who].drive.hear(e)
       for(const f of battle.fighters){
-        const {drive,balance:b}=f,{reactions}=drive,out=battle.events.find(e=>e.type==='down'&&e.who===f.id)
+        const {drive,balance:b}=f,{reactions}=drive
+        if(!reactions)continue
+        const out=battle.events.find(e=>e.type==='down'&&e.who===f.id)
         const way=hypot(b.x,b.z)>.02?{x:b.x,z:b.z}:turned(new Vector3(0,0,-1),drive.yaw),speed=drive.vel.length()
         if(out){if(!drive.spared)reactions.collapse({...way,power:max(1,b.load*1.6),twist:b.spin})}
         else if(f.alive&&!drive.fallen){
