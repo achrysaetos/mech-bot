@@ -265,6 +265,13 @@ const tests={
     const {of}=fight(mech,target,{ticks:300,input:(b,i)=>({primary:i===0}),each:(b,i)=>{if(!i)b.fighters[0].heat=90}})
     assert.ok(of('overheat').length);assert.equal(of('fire').length,1);assert.deepEqual(of('brace').map(e=>e.phase),['in','set','out','up'])
   },
+  'a shot that needs the stance and has begun to wind up leaves from the stance'(){
+    const mech=block({weapons:{w:{...shell,impulse:10,brace:.5,windup:1,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
+    for(const key of ['boost','jump']){
+      const {of}=fight(mech,target,{ticks:400,input:(b,i)=>({primary:i===0,[key]:i>90&&i<130})})
+      assert.equal(of('fire').length,1,key);assert.deepEqual(of('brace').map(e=>e.phase),['in','set','out','up'],key)
+    }
+  },
   'one pull of a gun that needs the stance is one shot, with a wind-up or without'(){
     for(const windup of [0,.2]){
       const mech=block({weapons:{w:{...shell,impulse:10,brace:.5,windup,cooldown:1}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
