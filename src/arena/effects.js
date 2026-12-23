@@ -350,13 +350,16 @@ export function effects({software,pipeline}){
   }
 
   // --- what goes on for as long as it lasts ---
-  function steam(c,i,count,force=1){
-    const {drive}=c.f,{joint,at,dir}=c.vents[i]
+  // `own` from 0 to 1 is for a mech that steams by itself: that steam has no pressure behind it, so the mech stays inside its cloud.
+  function steam(c,i,count,force=1,own=0){
+    const {drive,zones}=c.f,{joint,at,dir,zone}=c.vents[i]
+    if(zones[zone]?.lost)return
     drive.locate(joint,at,p);drive.heading(joint,dir,u)
     for(let k=some(count);k>0;k--){
       const s=between(7,12)*force
       gas.add(JET,p.x,p.y,p.z,u.x*2,u.y*2,u.z*2,{size:between(2.2,3.4)*force,life:between(.7,1.1),color:STEAM,opacity:.3,burn:0,way:[u.x+between(-.1,.1),u.y+between(-.1,.1),u.z+between(-.1,.1)],drag:2,delay:random()*.2})
       smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*s,u.y*s+1,u.z*s,STEAM,between(.8,1.3)*force,1.6,.2,{rise:1.6,drag:2.4,delay:random()*.25})
+      if(random()<.5*own)smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*1.6,.8,u.z*1.6,STEAM,between(1.9,2.8),3.4,.34,{rise:.35,drag:.9,swell:.9})
     }
   }
   // Model coordinates of a mech to world coordinates.
@@ -372,12 +375,7 @@ export function effects({software,pipeline}){
     const own=drive.levels?.steam||0,brew=max(f.venting?9:f.overheated?5:0,9*own)
     if(brew){
       c.brew+=dt*brew
-      for(;c.brew>1;c.brew--){
-        const i=Math.floor(random()*c.vents.length)
-        steam(c,i,1,f.venting||own>.3?1.3:.8)
-        // One that steams by itself stays inside its cloud, because this steam has no pressure behind it.
-        if(random()<.5*own)smoke(p.x+u.x,p.y+u.y,p.z+u.z,u.x*1.6,.8,u.z*1.6,STEAM,between(1.9,2.8),3.4,.34,{rise:.35,drag:.9,swell:.9})
-      }
+      for(;c.brew>1;c.brew--)steam(c,Math.floor(random()*c.vents.length),1,f.venting||own>.3?1.3:.8,own)
     }
     const speed=hypot(drive.vel.x,drive.vel.z)
     if(drive.boost<.25||speed<6||drive.altitude>1.2)return

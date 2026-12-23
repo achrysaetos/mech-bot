@@ -19,7 +19,7 @@ export class Brace{
     this.beat=2*PI/(1.05*sqrt(drive.mech.chassis.mass))
   }
   reset(){
-    Object.assign(this,{phase:'up',level:0,bite:0,want:false,broken:false,lost:{in:1,out:1,limit:1,off:0},kick:{x:0,z:0,vx:0,vz:0},changed:[]})
+    Object.assign(this,{phase:'up',level:0,bite:0,want:false,broken:false,lost:{in:1,out:1,limit:1,off:0},gone:new Set(),kick:{x:0,z:0,vx:0,vz:0},changed:[]})
   }
   // How far into its stance it can still get. Losing the zones that carry it takes that away.
   get most(){return this.spec?clamp(1-this.lost.off,0,1):0}
@@ -42,8 +42,9 @@ export class Brace{
   foot(id){return this.phase==='in'||this.phase==='set'||this.bite>0?this.spec?.feet?.[id]:null}
   // Seconds a foot takes to get to its place in the stance.
   get stepping(){return this.phase==='in'?.88*this.spec.in*this.lost.in/Math.max(1,Object.keys(this.spec.feet||{}).length):0}
-  // A zone that carries the stance is gone.
+  // A zone is gone, perhaps one that carries the stance.
   lose(zone){
+    this.gone.add(zone)
     const row=this.spec?.carried[zone]
     if(!row)return
     for(const key of ['in','out','limit'])this.lost[key]*=row[key]??1
@@ -52,7 +53,7 @@ export class Brace{
   }
   // The crew has put some of them back. `gone` are the zones that are still lost.
   regain(gone){
-    this.lost={in:1,out:1,limit:1,off:0}
+    this.lost={in:1,out:1,limit:1,off:0};this.gone.clear()
     for(const zone of gone)this.lose(zone)
   }
   // Knocked out of it.

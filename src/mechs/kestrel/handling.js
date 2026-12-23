@@ -49,7 +49,7 @@ export const handling={
     out:clip({keys:[
       {t:0,...cover},
       {t:.3,...cover,base:{move:[.08,-.16,-.2],turn:[.02,-.08,0]},chest:[0,.04,0],'elbow.R':[-.3,0,0]},
-      {t:.68,ease:'in',base:{move:[0,-.1,.28],turn:[.05,.06,0]},chest:[.05,0,0],'shoulder.L':[-.5,-.1,.1],'elbow.L':[.15,0,0],bearing:[.25,0,0]},
+      {t:.68,ease:'soft',base:{move:[0,-.1,.28],turn:[.05,.06,0]},chest:[.05,0,0],'shoulder.L':[-.5,-.1,.1],'elbow.L':[.15,0,0],bearing:[.25,0,0]},
       {t:1}
     ]})
   },

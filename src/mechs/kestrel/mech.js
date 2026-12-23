@@ -77,10 +77,12 @@ export default biped({
     wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
     // Standing still behind the wall it sinks, and the skirt comes down to the floor.
     plant:s=>s.wall*(1-Math.min(1,2.5*s.move))*(1-Math.min(1,s.fly)),
-    // How far the floor holds the skirt back from all the way out, below the slab as it stands in this pose.
+    // How much of its way out the floor takes from the skirt, below the slab as it stands in this pose. A slab
+    // that lies flat or hangs upside down pushes the skirt along the floor or away from it, and nothing stops it.
     floor:(s,{joints:{slab:{p,q}}})=>()=>{
-      const teeth=Math.min(...TEETH.map(t=>spot.copy(t).applyQuaternion(q).y))+p.y,up=spot.set(0,1,0).applyQuaternion(q).y
-      return Math.max(0,SKIRT*s.wall+DEEP*s.plant+.01-teeth/up)
+      const out=SKIRT*s.wall+DEEP*s.plant,up=spot.set(0,1,0).applyQuaternion(q).y
+      const room=Math.min(...TEETH.map(t=>spot.copy(t).applyQuaternion(q).y))+p.y-.01
+      return out-Math.min(out,Math.max(0,room)/Math.max(up,1e-6))
     }
   },
   joints:{

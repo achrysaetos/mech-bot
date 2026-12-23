@@ -60,7 +60,7 @@ export const handling={
   kick:{arm:[2.4,.5,.7,.1],chest:[1.55,.38,1.5],hips:[1.1,.4,1.5,.5]},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{rail:{wind:still,reload:bolt},overcharge:{wind:charge,reload:cool}},
-  // The shoe of the knee lock is what comes down on the floor.
-  knee:'lock',brace:{in:kneel,out:stand},thump:.38,
+  // The shoe of the knee lock comes down on the floor, or the bare knee once the lock is shot off.
+  knee:['lock','knee.R'],brace:{in:kneel,out:stand},thump:.38,
   vent:clip({keys:[{t:0},{t:1,base:{move:[0,-.35,0]},chest:[.14,0,.05],neck:[.12,0,0],'elbow.R':{kick:[.35,0,0]},'elbow.L':[-.3,0,0]}]})
 }

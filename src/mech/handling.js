@@ -20,6 +20,7 @@ export function curve(keys,t){
 const nudge=spec=>spec.kind==='missile'?spec.damage*.09:spec.kind==='beam'?spec.damage*.12:0
 const LIGHT=4           // tonnes of a gun that an arm carries without showing it
 const FAR=1.3           // metres that the hips shift to bring the coupling to the rack
+const CLEAR=.45         // metres that the muzzle of the gun in the hand stays above the floor
 const spot=new Vector3(),dock=new Vector3()
 
 export const handling=drive=>{
@@ -35,21 +36,31 @@ export const handling=drive=>{
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
     kick.reset();own?.reset();for(const s of all)s.reset()
-    Object.assign(now,{out:0,vent:0,grip:0,knee:0,down:false,fall:0,high:Infinity,lean:[0,0,0],rammed:{},set:{}})
+    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,clear:0,lean:[0,0,0],rammed:{},set:{}})
   }
   reset()
   // How far the wait for the next shot is, 0 to 1, or null when there is none.
   const waited=id=>{const w=drive.arms?.[id];return w&&!w.disabled&&w.phase==='ready'&&w.clock>0?1-w.clock/w.spec.cooldown:null}
   const held=()=>{for(const id in mech.hand?.guns||{})if(drive.arms?.[id]?.held)return drive.arms[id].spec.mass??LIGHT;return mech.hand&&drive.arms?0:LIGHT}
+  // What it kneels on: the first of these parts that is still there.
+  const knees=[plan.knee||[]].flat().map(part=>({part,zone:Object.values(mech.zones).find(z=>z.sheds&&z.parts.includes(part))?.name}))
+  const knee=()=>(knees.find(k=>!stand.gone.has(k.zone))||knees.at(-1))?.part
+  // The gun that hangs from the elbow joint of the right arm, or null for an empty hand.
+  const inHand=()=>{for(const id in mech.hand?.guns||{})if(!drive.arms||drive.arms[id]?.held)return [mech.weapons[id].mount].flat()[0];return null}
   const play=(clip,rig,t,w=1)=>{if(clip&&w>.002)clip.pose(rig,t,{w,size,add:true})}
 
   return {
     reset,
+    // The knee meets the floor.
     solved(){
-      if(!plan.knee||stand.phase!=='in'||now.down)return
-      const high=drive.rig.above(plan.knee),fall=(now.high-high)/TIMESTEP
-      if(high<.01&&now.high>=.01){const hard=clamp(fall/8,0,1.4);thump.kick((plan.thump??.16)*hard*2*PI*thump.hz*1.7);drive.mark('knee',{speed:fall})}
-      now.high=high
+      if(!knees.length||now.hit||stand.phase==='up'||stand.phase==='out')return
+      const high=drive.rig.above(knee()),fall=(now.high-high)/TIMESTEP
+      if(high<.01){
+        // The floor has cut the last tick short, so the ones before it tell how hard it was.
+        const speed=max(now.fall,fall<100?fall:0)
+        now.hit=true;thump.kick((plan.thump??.16)*clamp(speed/8,0,1.4)*2*PI*thump.hz*1.7);drive.mark('knee',{speed})
+      }
+      now.fall=max(now.fall*.92,fall<100?fall:0);now.high=high
     },
     hear(e){
       if(e.type==='fire'){
@@ -79,10 +90,19 @@ export const handling=drive=>{
       look.yaw.step(yaw,dt);look.pitch.step(pitch,dt);coil.step(drive.offsets.chest?.yaw||0,dt)
       thump.step(0,dt);weight.step(swap?.phase==='drop'?0:(held()-LIGHT)/5,dt)
       // The knee takes the weight when it hits the floor, and gives it up as the body starts to rise.
-      now.down=stand.phase!=='up'&&(now.down?stand.phase!=='out'||stand.level>.8:stand.phase!=='out'&&now.high<.01)
-      now.knee=damp(now.knee,+now.down,now.down?30:9,dt)
+      // One that has not found the floor by the end, because the body is turned far to the side, drops there.
+      now.down=stand.phase==='set'||stand.phase==='in'&&now.hit
+      if(stand.phase==='up'||stand.phase==='out')Object.assign(now,{hit:false,fall:0,high:Infinity})
+      now.rest=clamp(now.rest+dt/(now.down?.12:-.2),0,1);now.knee=smoothstep(now.rest,0,1)
       now.out=damp(now.out,stand.phase==='out'?1:0,14,dt)
       now.vent=damp(now.vent,drive.vent??0,5,dt)
+      now.square=clamp(now.square+dt/(swap&&swap.phase!=='wake'?-.22:swap?.8:.3),0,1)
+      // A long gun would go through the floor when the body folds over or loses its aim.
+      const mount=!swap&&!drive.limp.fallen&&inHand()
+      if(mount){
+        const {at}=drive.muzzle(mount),long=max(2,at.distanceTo(drive.locate('elbow.R',mech.joints['elbow.R'].at,spot)))
+        now.clear=clamp(now.clear+max((drive.deck+CLEAR-at.y)/long,-1.5*dt),0,1.2)
+      }else now.clear=damp(now.clear,0,8,dt)
       // The coupling has to meet the gun: the arm takes hold of the dock, and the whole body leans the last
       // metre towards it.
       const stage=swap?.dock&&mech.hand?swap.phase:null,part=swap?.time?1-swap.left/swap.time:1
@@ -90,7 +110,6 @@ export const handling=drive=>{
       const taking=stage==='reach'||stage==='lock'
       if(taking)meet(drive,swap.dock,now.goal)
       ;['x','y','z'].forEach((k,i)=>{now.lean[i]=taking?clamp(now.lean[i]+now.goal.shift[k]*(1-exp(-30*now.grip*dt)),-FAR,k==='y'?.3:FAR):damp(now.lean[i],0,6,dt)})
-      if(stand.phase==='up')now.high=Infinity
       if(!fighting)return
       for(const [id,row] of guns){
         const t=waited(id),{cues}=drive
@@ -110,7 +129,7 @@ export const handling=drive=>{
     },
     pose(rig,s){
       const {swap}=drive,free=1-now.vent,chest=drive.offsets.chest?.yaw||0
-      const ground=(1-.6*s.boost)*(1-.7*s.fly),aim=s.aiming*ground*(swap?.phase==='wake'?swapped(swap):swap?0:1)*(1-(1-(plan.brace?.ready??.35))*(own?own.share:stand.eased))
+      const ground=(1-.6*s.boost)*(1-.7*s.fly),aim=s.aiming*ground*smoothstep(now.square,0,1)*(1-(1-(plan.brace?.ready??.35))*(own?own.share:stand.eased))
       own?.pose(rig,s)
       for(const n of plan.brace?.firm||[])rig.take(n,stand.eased)
       play(plan.ready,rig,1,aim*free)
@@ -142,8 +161,9 @@ export const handling=drive=>{
       if(now.vent>.002){const heave=sin(drive.time*PI*1.15/tempo);play(plan.vent,rig,1,now.vent);rig.turn('chest',-.03*heave*now.vent,0,0);rig.move('base',0,-.05*heave*now.vent,0)}
       // A body on its knee cannot sink any further: the blow folds the chest over instead.
       rig.move('base',0,-thump.at*size*(1-now.knee),0)
-      if(plan.knee&&stand.phase!=='up'){
-        rig.kneel(plan.knee,now.knee)
+      if(now.clear>.001)rig.kick('elbow.R',-now.clear,0,0)
+      if(knees.length&&stand.phase!=='up'){
+        rig.kneel(knee(),now.knee)
         rig.turn('chest',thump.at*.55*now.knee,0,0);rig.turn('waist',thump.at*.3*now.knee,0,0);rig.turn('neck',-thump.at*.35*now.knee,0,0)
         // The gun stays where it points, or a long barrel would dive into the floor.
         rig.turn('shoulder.R',-thump.at*.85*now.knee)
