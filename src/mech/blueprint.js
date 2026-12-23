@@ -185,5 +185,5 @@ export function defineMech(spec){
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,zones,hit,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null})
+    mounts,weapons,jets,zones,hit,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,weather:spec.weather||{}})
 }

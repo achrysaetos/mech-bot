@@ -1,5 +1,6 @@
 import {Bone, DataTexture, FloatType, Group, MeshStandardMaterial, NearestFilter, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, Matrix4} from 'three'
 import {compile, compact} from './build.js'
+import {climate} from './worn.js'
 import {controls, WIDE, ROWS} from '../damage/scars.js'
 
 const UP=new Vector3(0,1,0)
@@ -22,10 +23,11 @@ export class MechView{
     this.root=new Group();this.root.name=mech.id
     this.loose=new Set()
     if(detail==='full'){
-      const {root,stats}=compile(mech,{audit:false})
+      const {root,stats}=compile(mech,{audit:false,worn:true})
       this.model=root;this.root.add(root);this.stats=stats
       this.nodes=this.names.map(n=>root.getObjectByName(n))
       this.materials=[...new Set(this.nodes.flatMap(n=>n.children.map(m=>m.material)))]
+      for(const m of this.materials)m.userData.weather=climate(mech)
       return
     }
     const {geometry,stats,centres}=this.base=light(mech,detail)
@@ -36,7 +38,7 @@ export class MechView{
     this.names.forEach((_,i)=>this.wear.image.data[i*4+3]=i)
     this.wear.magFilter=this.wear.minFilter=NearestFilter;this.wear.needsUpdate=true
     const material=new MeshStandardMaterial({name:'fight',vertexColors:true,metalness:1,roughness:1})
-    material.userData.wear=this.wear;material.userData.scars=controls()
+    Object.assign(material.userData,{wear:this.wear,weather:climate(mech),scars:controls()})
     this.materials=[material]
     this.nodes=this.names.map(name=>{const b=new Bone();b.name=name;return b})
     this.spares=Array.from({length:Math.min(SPARES,WIDE-this.names.length)},()=>new Bone())

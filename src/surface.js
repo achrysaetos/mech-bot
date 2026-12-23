@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLOW} from './mech/palette.js'
-import {vertexGLSL, fillGLSL, scarsGLSL} from './damage/scars.js'
+import {controls as aging, vertexGLSL, fillGLSL, wornGLSL} from './mech/worn.js'
+import {vertexGLSL as scarVertex, fillGLSL as scarFill, scarsGLSL} from './damage/scars.js'
 
 // One periodic field: overspray at three scales, fine abrasions and occasional scoring.
 // Projection uses the original vertex frame, so it survives inspection and turntable motion.
@@ -90,12 +91,12 @@ varying vec4 partFinish;
 varying vec3 partGlow;
 varying vec2 partWear;
 varying mat3 restTurn;
-`+vertexGLSL,
+`+scarVertex,
   fill:`
       partFinish=finish;partGlow=glow*finish.z*${GLOW.toFixed(1)};
       partWear=texelFetch(wear,ivec2(int(skinIndex.x),0),0).xy;
       restTurn=mat3(modelViewMatrix)*mat3(bindMatrixInverse)*mat3(getBoneMatrix(skinIndex.x))*mat3(bindMatrix);
-`+fillGLSL,
+`+scarFill,
   fragment:`
 varying vec4 partFinish;
 varying vec3 partGlow;
@@ -105,17 +106,17 @@ varying mat3 restTurn;
 `+scarsGLSL
 }
 export function surface(mat,controls,paint=true){
-  const wear=mat.userData.wear
-  const u={...controls,...(wear?{wear:{value:wear},...mat.userData.scars}:{enamelAmount:{value:paint?1:0}})}
-  mat.customProgramCacheKey=()=>wear?'fight':'full'
+  const {wear,weather:old}=mat.userData
+  const u={...controls,...(wear?{wear:{value:wear},...mat.userData.scars}:{enamelAmount:{value:paint?1:0}}),...old&&aging(old)}
+  mat.customProgramCacheKey=()=>(wear?'fight':'full')+(old?' worn':'')
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u)
-    s.vertexShader='varying vec3 vehicleP; varying vec3 vehicleN;\n'+(wear?perPart.vertex:'')+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='varying vec3 vehicleP; varying vec3 vehicleN;\n'+(wear?perPart.vertex:'')+(old?vertexGLSL:'')+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vehicleP = position;
       vehicleN = normal;
-    `+(wear?perPart.fill:''))
-    s.fragmentShader=(wear?perPart.fragment:'uniform float enamelAmount;\n')+header+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    `+(wear?perPart.fill:'')+(old?fillGLSL:''))
+    s.fragmentShader=(wear?perPart.fragment:'uniform float enamelAmount;\n')+header+(old?wornGLSL:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       `+(wear?'roughnessFactor*=partFinish.y;':'')+`
       vec4 paint = coatField(vehicleP*.88,normalize(vehicleN));
@@ -127,17 +128,20 @@ export function surface(mat,controls,paint=true){
       #include <normal_fragment_maps>
       vec3 grain = vec3(paint.yz-.5,paint.g*.5-paint.b*.5);
       normal = normalize(normal + mat3(viewMatrix)*grain*.125*enamelAmount);
-      `+(wear?`vec3 lip=vec3(0.),ember=vec3(0.);
-      scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,ember,vehicleP,normalize(vehicleN),1.,enamel);
-      normal=normalize(normal+restTurn*lip);`:'')+`
+      float cavity = indirectAmount>0. ? contact(-vViewPosition,normalize(normal)) : 1.;
     `).replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
       `+(wear?'metalnessFactor*=partFinish.x;':'')+`
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      `+(wear?'totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y+ember;':'')+`
+      `+(wear?'totalEmissiveRadiance=partGlow*(1.-partWear.x)+vec3(2.6,1.5,.7)*partWear.y;':'')+(old?`
+      vec3 lip=vec3(0.);
+      worn(diffuseColor.rgb,roughnessFactor,metalnessFactor,lip,vehicleP,normalize(vehicleN),vRim,vWorn,cavity,max(0.,dot(normal,mat3(viewMatrix)*vec3(0.,1.,0.))),enamel);
+      normal=normalize(normal+mat3(viewMatrix)*lip);`:'')+(wear?`
+      vec3 cut=vec3(0.),ember=vec3(0.);
+      scars(diffuseColor.rgb,roughnessFactor,metalnessFactor,cut,ember,vehicleP,normalize(vehicleN),cavity,enamel);
+      normal=normalize(normal+restTurn*cut);totalEmissiveRadiance+=ember;`:'')+`
     `).replace('#include <aomap_fragment>',`
-      float cavity = indirectAmount>0. ? contact(-vViewPosition,normalize(normal)) : 1.;
       float vis=mix(1.,cavity,indirectAmount);
       reflectedLight.indirectDiffuse*=vis;
       reflectedLight.indirectSpecular*=pow(vis,.83);
