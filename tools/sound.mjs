@@ -6,8 +6,10 @@
 //       --round=2 (its sky and weather) --sharp (every pixel, slow) --bare (without the interface) --skill=.75
 //       --scene=entrance (from the first mech on), --scene=ending (from the last hit to the victory)
 //       --solo='^gun' (only the sounds whose names match) --name=file
+//       --stage=file.mjs: its default export gets (seconds, match) before each picture, to hurt a mech at a set moment
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
+import {pathToFileURL} from 'node:url'
 import {order, recipes, cook} from '../src/sound/bake.js'
 import {RATE, peak} from '../src/sound/dsp.js'
 import {loadMech} from './mechs.mjs'
@@ -44,7 +46,7 @@ async function fight(){
     if(opts.film)await page.exposeFunction('keep',async i=>{frames[i]=await page.screenshot({type:'jpeg',quality:92,timeout:120000})})
     await page.evaluate(()=>document.querySelector('[data-arena]').dispatchEvent(new MouseEvent('click',{bubbles:true})))
     await page.waitForFunction(()=>window.arena?.match,null,{timeout:180000});await page.waitForSelector('body.ready',{state:'attached',timeout:120000})
-    const data=await page.evaluate(async({names,seed,fps,seconds,from,player,watch,film,solo,round,sharp,bare,skill,scene})=>{
+    const data=await page.evaluate(async({names,seed,fps,seconds,from,player,watch,film,solo,round,sharp,bare,skill,scene,stage})=>{
       if(film)await scansReady()
       arena.suspend(true)
       await arena.start({seed,...scene&&{entrance:true,rounds:1},entries:names.map((id,i)=>({id,pilot:player&&i===0?'player':{skill}}))})
@@ -64,11 +66,12 @@ async function fight(){
       const context=new OfflineAudioContext(2,seconds*44100,44100)
       sound.into(context)
       let i=0
-      const next=async()=>{arena.advance(1/fps);if(film){arena.paint(sharp);await keep(i)}i++;if((i+1)/fps<seconds)context.suspend((i+1)/fps).then(next);context.resume()}
+      const act=stage?new Function('return '+stage)():()=>{}
+      const next=async()=>{act(i/fps,arena.match);arena.advance(1/fps);if(film){arena.paint(sharp);await keep(i)}i++;if((i+1)/fps<seconds)context.suspend((i+1)/fps).then(next);context.resume()}
       context.suspend(1/fps).then(next)
       const b=await context.startRendering(),pack=x=>{const n=new Int16Array(x.length);for(let i=0;i<n.length;i++)n[i]=Math.max(-1,Math.min(1,x[i]))*32767;const u=new Uint8Array(n.buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)}
       return {sides:[0,1].map(c=>pack(b.getChannelData(c))),state:arena.match.phase+' '+arena.match.battle.time.toFixed(1)}
-    },{names,seed:+(opts.seed||7),fps,seconds,from,player:!!opts.player,watch:+(opts.watch??-1),film:!!opts.film,solo:opts.solo||'',round:+(opts.round||0),sharp:opts.sharp?1:undefined,bare:!!opts.bare,skill:+(opts.skill||.75),scene:opts.scene||''})
+    },{names,seed:+(opts.seed||7),fps,seconds,from,player:!!opts.player,watch:+(opts.watch??-1),film:!!opts.film,solo:opts.solo||'',round:+(opts.round||0),sharp:opts.sharp?1:undefined,bare:!!opts.bare,skill:+(opts.skill||.75),scene:opts.scene||'',stage:opts.stage?String((await import(pathToFileURL(opts.stage))).default):''})
     const sides=data.sides.map(s=>{const b=Buffer.from(s,'base64');return Float32Array.from(new Int16Array(b.buffer,b.byteOffset,b.length/2),v=>v/32767)}),file=`${out}/${opts.name||'fight'}`
     writeFileSync(file+'.wav',wav(sides));console.log(file+'.wav',data.state,'peak',Math.max(...sides.map(peak)).toFixed(3))
     if(opts.film){
