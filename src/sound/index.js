@@ -4,6 +4,7 @@ import {Mixer} from './mixer.js'
 import {Score} from './score.js'
 import {RATE} from './dsp.js'
 import {panel} from './panel.js'
+import {garage} from './garage.js'
 
 const bank=new Bank(),taste=panel(volume=>{if(mixer)mixer.volume=volume}),waiting=[]
 let context=null,mixer=null,wanted=false,resting=0
@@ -13,10 +14,11 @@ function open(){
   if(!context){
     context=new AudioContext({sampleRate:RATE,latencyHint:'interactive'});mixer=new Mixer(context,{stock:bank.stock,volume:taste.volume})
     for(const go of waiting.splice(0))go(mixer)
+    hall.wake()
   }
   settle()
 }
-const heard=()=>wanted&&!document.hidden
+const heard=()=>(wanted||hall.open)&&!document.hidden
 // The clock of the sound stands still with the fight. It goes on where it was.
 function settle(){
   if(!context)return
@@ -26,10 +28,12 @@ function settle(){
 }
 for(const type of ['pointerdown','pointerup','keydown','touchend'])addEventListener(type,open,{capture:true,passive:true})
 document.addEventListener('visibilitychange',settle)
+// The garage has no fight and no layers. It sends its own events through the window.
+const hall=garage({bank,settle,mixer:()=>mixer})
 
-export function sound({eye,ground}){
+export function sound({eye,ground,place}){
   let score=null,match=null
-  const begin=m=>{score=new Score(m,eye);if(match)score.reset(match)}
+  const begin=m=>{score=new Score(m,eye,place);if(match)score.reset(match)}
   mixer?begin(mixer):waiting.push(begin)
   return {
     reset(next,cast){

@@ -1,7 +1,7 @@
 // One picture, from the scene to the screen.
 import {DepthTexture, HalfFloatType, LinearFilter, Matrix3, Matrix4, NearestFilter, NoToneMapping, PCFShadowMap, PMREMGenerator, RGBAFormat, UnsignedIntType, Vector3, WebGLRenderTarget} from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {AIR, DECAL, FAR, MIST, SOLID, WARP} from './layers.js'
+import {AIR, DECAL, FAR, MIST, SOLID, VEIL, WARP} from './layers.js'
 import {Haze} from './haze.js'
 import {Lens} from './lens.js'
 import {Lights} from './lights.js'
@@ -79,8 +79,8 @@ export class Frame{
       if(jumped||resolve.fresh||!live){prepass.was.copy(prepass.now);resolve.fresh=true}
       if(live&&q.taa){const j=resolve.next(scale);P.elements[8]-=2*j.x/w;P.elements[9]-=2*j.y/h;back.copy(P).invert()}
       if(over)scene.overrideMaterial=over
-      const surveyed=live||occlusion>0&&!cutout||occlusion>0
-      if(surveyed){prepass.size(w,h);prepass.run(r,scene,camera)}
+      world.seeing.value=live||occlusion>0?1:0
+      if(world.seeing.value){prepass.size(w,h);prepass.run(r,scene,camera)}
       rig.corners.value=blank.white;rig.cornerSize.value.set(0,0)
       if(occlusion>0&&q.ao){
         const s=live?q.aoScale:1,cw=ceil(w*s),ch=ceil(h*s)
@@ -89,8 +89,8 @@ export class Frame{
       }
       const hdr=this.target(w,h,live),layers=camera.layers
       layers.set(SOLID);layers.enable(DECAL);layers.enable(FAR)
-      if(!live){layers.enable(MIST);layers.enable(AIR)}
-      rig.mirrored.value=live&&q.reflections&&resolve.last?resolve.last.texture:blank.black;rig.wasView.value=prepass.was
+      if(!live){layers.enable(VEIL);layers.enable(MIST);layers.enable(AIR)}
+      rig.mirrored.value=live&&q.reflections&&this.final&&!resolve.fresh?this.final.texture:blank.black;rig.wasView.value=prepass.was
       if(live)r.autoClearDepth=false
       if(outdoors)scene.background=null
       r.setRenderTarget(hdr);r.render(scene,camera);r.autoClearDepth=true
@@ -98,16 +98,19 @@ export class Frame{
       scene.overrideMaterial=null;scene.background=null
       if(live){
         this.haze.run(r,ceil(w*q.shaftScale),ceil(h*q.shaftScale),hdr,this.eyeTurn,q.shafts)
+        const lay=layer=>{layers.set(layer);r.autoClear=false;r.setRenderTarget(hdr);r.render(scene,camera);r.autoClear=autoClear}
+        if(this.survey.veils)lay(VEIL)
         if(this.survey.mists)this.mist.run(r,scene,camera,hdr)
-        layers.set(AIR);r.autoClear=false
-        r.setRenderTarget(hdr);r.render(scene,camera);r.autoClear=autoClear
+        if(q.taa)resolve.remember(r,hdr)
+        lay(AIR)
       }
       P.copy(straight);back.copy(P).invert()
       let result=hdr
       if(live&&q.taa)result=resolve.run(r,hdr,W,H)
       if(live){
         const warps=this.warps(camera,w,h)
-        if(q.motionBlur||warps)result=lens.blur(r,result,W,H,q.motionBlur&&gone>0?min(1.2,SHUTTER/max(gone,1/120)):0,warps)
+        if(q.taa||q.motionBlur||warps)result=lens.blur(r,result,W,H,q.motionBlur&&gone>0?min(1.2,SHUTTER/max(gone,1/120)):0,warps,q.taa?resolve:null)
+        this.final=result
       }
       if(bloom>0)lens.bloom(r,result,W,H,live?q.bloomLevels:5)
       const u=lens.film.uniforms
@@ -158,7 +161,7 @@ export class Frame{
     if(this.warped?.width!==W||this.warped.height!==H){
       this.warped?.dispose();this.warped=new WebGLRenderTarget(W,H,{type:HalfFloatType,format:RGBAFormat,depthBuffer:false})
     }
-    camera.layers.set(WARP);r.setRenderTarget(this.warped);r.render(scene,camera)
+    world.pixel.value.set(1/W,1/H);camera.layers.set(WARP);r.setRenderTarget(this.warped);r.render(scene,camera);world.pixel.value.set(1/w,1/h)
     return this.warped
   }
 }

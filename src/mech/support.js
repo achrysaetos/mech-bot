@@ -7,6 +7,7 @@ import {slab} from './plating.js'
 
 const {PI,sin,cos}=Math
 const HP={smoke:60,interceptor:70,brick:22}
+const OVER=1.1                      // metres that a brick may lie inside the hit volume of the hull and still be struck first
 const TURN=.3,PITCH=.36                                  // heights of the turret's two joints
 const CELLS=[...Array(8)].map((_,i)=>[(i%2?-1:1)*.3+(i&2?.082:-.082),i&4?-.082:.082])
 const PIVOT=[0,.2,-.24]                                   // the launcher rocks on this axle
@@ -183,7 +184,7 @@ export function equip(spec){
   if(bricks.length){
     bricks.forEach((b,i)=>{
       const {joint,row}=seat('brick',b),zone='brick'+i
-      zones[zone]={hp:HP.brick,sheds:true}
+      zones[zone]={hp:HP.brick,sheds:true,over:OVER}
       // A little wider than the tile, so that no gap between two of them lets a shot through.
       parts[zone]={joint,...row,zone,draw:tile(i),hit:[{box:[[0,0,.12],[.86,.6,.3]]}]}
     })
