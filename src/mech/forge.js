@@ -273,6 +273,8 @@ export class Forge{
   }
   // Stencilled digits, about h tall and centred on x, y. '07' is Kestrel's own drawing.
   code(x,y,z,h=.22,mat='ivory',text='07'){
+    // Half a digit is worse than none, so the light versions leave small ones out.
+    if(this.lite&&.44*h*this.grow<this.level.speck)return
     const f=this.at([x,y,z],O,[h,h,h])
     if(text==='07'){
       f.border(mat,shape(.63,1,.12).map(([x,y])=>[x-.384+y*.11,y]),-.008,.018,.142,.002)
