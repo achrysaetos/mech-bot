@@ -24,7 +24,7 @@ Entries without a `team` fight everyone else. Two entries make a duel. `skill` r
 | `bell` | Seconds between the end of a round and the break. Triggers are dead, shots in the air still count |
 | `patience`, `warning` | A round without a clock that lasts this long gets a clock of `warning` seconds, and then the ring |
 | `closing`, `burn` | Seconds until the ring is shut, and the damage outside it |
-| `count` | Seconds until a mech without a working weapon is out |
+| `count` | Seconds until a mech without a working weapon is out. The clock stands still while its crew is bringing its own gun and while it takes a gun |
 
 ## Three rounds
 
@@ -44,7 +44,7 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 
 | Job | Effect |
 | --- | --- |
-| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back |
+| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back, whole if the crane took it along |
 | `{id:'rearm',kind:'rearm'}` | Both support systems are full again |
 | `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
 
