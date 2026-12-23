@@ -55,7 +55,8 @@ export function lens({ground}){
     return count
   }
   return {
-    reset(m,actors){match=m;shot=null;players=actors},
+    // `actors` are those whose wrecks may lie about; a break has none.
+    reset(m,actors=[]){match=m;shot=null;players=actors},
     // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, real, round}
     // The first shot with a clear view is taken. If there is none, the first one goes round the actor,
     // unless `round` is false, and the clearest wins.
