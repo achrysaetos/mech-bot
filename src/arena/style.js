@@ -100,16 +100,6 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 .ar-tag[data-side] span{color:color-mix(in srgb,var(--side) 45%,#fff)}
 .ar-tag.ar-watched span{color:#14202a;background:#f0eee4;padding:2px 6px 1px;text-shadow:none}
 
-.ar-lock>*{will-change:transform}
-.ar-edge{position:absolute;left:0;top:0;width:0;height:0}
-.ar-edge:before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;border:solid var(--red);border-width:3px 0 0 3px;filter:drop-shadow(0 0 2px #0a1118)}
-.ar-arrow{position:absolute;left:-12px;top:-12px;width:24px;height:24px;background:var(--red);clip-path:polygon(20% 0,100% 50%,20% 100%,45% 50%);display:none}
-.ar-lock.ar-away .ar-arrow{display:block}
-.ar-lock.ar-away .ar-edge{display:none}
-.ar-sight{position:absolute;left:0;top:0;width:0;height:0;display:flex;justify-content:center;align-items:flex-end;gap:8px;white-space:nowrap;text-shadow:0 0 3px #04090e,0 1px 4px #04090e}
-.ar-sight strong{font:italic 700 16px/1 var(--text);padding-bottom:9px}
-.ar-sight span{font:600 14px/1 var(--text);color:#ffd9ce;padding-bottom:10px;font-variant-numeric:tabular-nums}
-.ar-sight .ar-bar{position:absolute;bottom:0;left:-55px;width:110px;height:5px;background:#0a1118d9;outline:1px solid #0a1118d9}
 
 .ar-detail{position:absolute;left:50%;bottom:var(--foot);transform:translateX(-50%);display:flex;align-items:center;gap:20px;padding:11px 20px 11px 14px;background:linear-gradient(135deg,#19242cf2,#0f151ce8 90%);border:1px solid #7d8e998c;clip-path:${cut(17)};z-index:2}
 .ar-body{width:96px;height:100px;display:flex}
