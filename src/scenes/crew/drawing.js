@@ -86,7 +86,10 @@ export function material(){
 export class Many{
   constructor(root,geometry,look,most){
     const mesh=this.mesh=new T.InstancedMesh(geometry,look,most)
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.count=0;mesh.userData.quick=true
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    // From the start, because the first colour would compile the shaders again in the middle of a fight.
+    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(most*3).fill(1),3)
+    mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.count=0;mesh.userData.quick=true
     root.add(mesh)
   }
   start(){this.mesh.count=0}
