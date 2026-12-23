@@ -81,6 +81,8 @@ export const handling=drive=>{
       if(!fighting)return
       for(const [id,row] of guns){
         const t=waited(id),{cues}=drive
+        // 0 when the shot has left, 1 when the next one can go.
+        cues['reload.'+id]=t??1
         if(row.open)cues['open.'+id]=t===null?0:curve(row.open,t)
         if(row.load)cues['load.'+id]=t===null?0:curve(row.load,t)
         // The rammer drives a shell home: the body feels it like a small shot the other way.

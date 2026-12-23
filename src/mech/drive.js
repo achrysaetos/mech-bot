@@ -72,7 +72,7 @@ export class Drive{
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
       forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
-    for(const a of this.aimed)Object.assign(a,{yaw:0,pitch:0,vy:0,vp:0,wy:undefined,wp:undefined})
+    for(const a of this.aimed)Object.assign(a,{yaw:0,pitch:0,vy:0,vp:0,goal:null})
     this.stand.reset()
     this.walker?.reset()
     for(const l of this.layers)l.reset?.()
@@ -277,6 +277,9 @@ export class Drive{
     const m=this.mech.mounts[mount]
     return {at:this.locate(m.joint,m.at,vector(),calm),dir:this.heading(m.joint,m.dir,vector(),calm)}
   }
+  // Where a shot leaves and the line it is aimed along. The gun may be thrown off that line by its own kick,
+  // but whoever fires it knows its swing and waits for the middle of it.
+  bore(mount){return {at:this.muzzle(mount).at,dir:this.muzzle(mount,true).dir}}
   get status(){
     return this.wall?'Limit':this.prelaunch?'Lift':this.altitude>.01?'Airborne':this.impact>.23?'Landing':this.boost>.18?'Boost':this.vel.length()>.35?'Walk':Math.abs(this.angular)>.08?'Turn':'Idle'
   }

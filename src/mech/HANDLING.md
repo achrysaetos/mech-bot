@@ -34,7 +34,7 @@ export const handling={
 | `ready` | what the body adds while it has a target, at `t` 1 |
 | `guns.<id>.wind` | clip over the windup, 0 to 1 |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
-| `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>` |
+| `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
 | `thump` | metres that the hips drop when the stance locks |
 | `brace.in`, `brace.out` | clips over the way down and the way up. `t` 1 is the finished stance. With `bite` in the rules, 1 to 2 is the bite |
@@ -48,6 +48,9 @@ export const handling={
 - Use `kick:[x,y,z]` in a clip for a swing that must take the gun off its target. `turn` on an arm that aims is taken back by the aim.
 - Heavy mechs get lower hertz and more reach. Never raise the damping above .6: the swing back is what sells the weight.
 - `swap.dock` moves with the mech. `meet()` solves the forearm onto it on every tick and leans the hips when the arm is too short.
+
+## Aim and hits
+`drive.servo()` points the guns, and it measures the pose without the kick. A shot leaves from where the muzzle is seen, along `drive.bore(mount)`, the line without the kick. So a body that is rocked by its own cannon looks the part and still hits what it aimed at.
 
 ## Checks
 `node tools/swap-test.mjs` checks that the arm meets the gun. `npm run check -- <id> --fast` checks that every gun still hits from every range. `node tools/motion.mjs` films a motion.
