@@ -58,7 +58,7 @@ export function facing(p,s,normal){
   return max(u,v,w)
 }
 
-// Missiles, mortar rounds, mines, torn metal and empty cases are real little models. +Z is the way they fly.
+// Mines, torn metal and empty cases are real little models. +Z is the way they fly.
 function models(root,most){
   const material=new T.MeshStandardMaterial({vertexColors:true,metalness:.55,roughness:.46})
   const part=(geometry,hex)=>{
