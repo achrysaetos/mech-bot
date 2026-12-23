@@ -71,6 +71,14 @@ export const armoury=({root,fx,place,pipeline})=>{
   const block=new T.BoxGeometry(.9,.7,.9),at=V(),to=V(),turn=Q(),spare=V()
   let match=null,cast=[],stands=new Map(),loose=[],shown=new Map(),pool=[]
 
+  // A fight has up to two racks. The crane brings the first one in the middle of it, so both are built and drawn
+  // behind the loading screen, and so are the block and the rope that they hang from.
+  for(let i=0;i<2;i++){
+    const view=new MechView(stand);view.root.visible=false
+    pipeline.adopt(view);group.add(view.root);pool.push({stand:true,view,gun:{}})
+  }
+  for(const shape of [block,rope]){const m=new T.Mesh(shape,steel);m.visible=false;group.add(m)}
+
   const mechs=()=>match.battle.fighters.map(f=>f.mech)
   function take(id){
     const i=pool.findIndex(g=>g.gun.id===id)
@@ -310,9 +318,10 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const g of loose){g.piece=null;give(g)}
       loose=[];shown=new Map();match=next;cast=crew
       // Everything that may turn up is built behind the loading screen, not in the fight.
-      const made=new Set(pool.map(p=>p.gun.id)),ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{})))
+      const ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{})))
       for(const g of pool.filter(p=>!p.stand&&!ids.has(p.gun.id))){g.dispose();pool=pool.filter(p=>p!==g)}
-      for(const id of ids)if(!made.has(id))give(take(id))
+      // Both racks may bring the same gun.
+      for(const id of ids){const two=[take(id),take(id)];shapeOf(two[0]);two.forEach(give)}
       brass.reset([...ids].map(id=>cast.map(c=>c.fighter.mech.hand?.guns[id]).find(Boolean)))
       for(const c of cast)if(c.fighter.hand)hands(c)
     },
