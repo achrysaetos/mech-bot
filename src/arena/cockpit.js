@@ -17,7 +17,7 @@ const OPEN={fallen:'Down',thrown:'Thrown back',staggered:'Stumbling',rising:'Get
 const WORDS={ready:'Ready',wind:'Firing',hot:'Too hot',empty:'Empty',lost:'Destroyed'}
 const METRE=16.5,FINGER=.5      // pixels that a metre of a mech takes up, so that a big one looks big, and how much of that beside the buttons for fingers
 const LINES=3                  // faults that are named beside the own mech, at most
-const FRESH=5                  // seconds that a new one comes before those that are worse
+const FRESH=5                  // seconds that a new one comes before those that are worse, and that wear is told
 const CALL=4                   // seconds that the gunner's last call stays, before the worst that can be seen takes its place
 const REST=8                   // seconds until the reactor is told of again
 const JOLT=[7,2*Math.PI*5,.3]  // the panels on their mounts: pixels that a hit of 60 throws them, how fast they swing, and how soon they stop
@@ -39,10 +39,10 @@ const css=`
 .dk-side .dk-state{height:20px;font-size:18px;line-height:20px;white-space:nowrap;text-shadow:0 0 3px #07090a,0 0 8px #07090acc}
 .dk-side:first-child .dk-state{text-align:right}
 .dk-me{--tone:var(--you)}.dk-foe{--tone:var(--foe)}
-.dk-own{left:var(--x);bottom:var(--y);display:flex;align-items:flex-end;gap:calc(8px*var(--u))}
+.dk-own{left:var(--x);bottom:var(--y);display:flex;align-items:flex-end;gap:var(--gap);--gap:calc(14px*var(--u))}
 .dk-own canvas{position:static;width:var(--wide);height:var(--high);margin:0 calc(-1*var(--spare)) -4px}
 /* What is wrong stands beside the part that it is about, with a line to it. */
-.dk-faults{position:absolute;left:calc(var(--wide) - 2*var(--spare) + 8px*var(--u));top:0;font-size:calc(17px*max(1,var(--u)));line-height:1.2;white-space:nowrap}
+.dk-faults{position:absolute;left:calc(var(--wide) - 2*var(--spare) + var(--gap));top:0;font-size:calc(17px*max(1,var(--u)));line-height:1.2;white-space:nowrap}
 .dk-faults p{position:absolute;left:0;top:-.6em}
 .dk-faults p.new{animation:dkNew .5s ease-out}
 .dk-faults [data-stage="2"]{color:var(--you)}.dk-faults [data-stage="3"]{color:var(--foe)}
@@ -276,12 +276,12 @@ export function cockpit({follow}){
   }
 
   // What is wrong with the own mech, at most three lines, each as high as the part that it is about. A new one goes first
-  // for a while, then those that are worse.
+  // for a while, then those that are worse. What is only worn is told once, where there is room, and keeps its sign.
   function inspect(){
     const all=faults(you).filter(x=>!x.side&&x.id!=='core')
     for(const x of all)if(fresh.get(x.id)?.stage!==(x.stage|0))fresh.set(x.id,{stage:x.stage|0,since:clock})
     for(const id of fresh.keys())if(!all.some(x=>x.id===id))fresh.delete(id)
-    const rank=x=>x.stage+(clock-fresh.get(x.id).since<FRESH?10:0),list=all.sort((a,b)=>rank(b)-rank(a)).slice(0,LINES),said=list.map(x=>x.text).join('|')
+    const young=x=>clock-fresh.get(x.id).since<FRESH,rank=x=>x.stage+(x.stage>=2&&young(x)?10:0),list=all.filter(x=>x.stage>=2||young(x)).sort((a,b)=>rank(b)-rank(a)).slice(0,LINES),said=list.map(x=>x.text).join('|')
     if(said===wrong.said)return
     const old=wrong.said?.split('|')??[],gap=22*max(1,size),ratio=min(2,devicePixelRatio||1);wrong.said=said
     // Read only when the words change: how much room support, stance and core leave under them.
