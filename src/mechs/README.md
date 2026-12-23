@@ -275,6 +275,8 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
 
+A signal is worked out before the joints are placed, so the pose that it can read is the one before. What has to stop at the floor gives back a function instead: `floor:(s,{joints:{slab}})=>()=>…`. In a `turn` or a `move` table it is called when its joint is placed, and by then every joint above that one is where it belongs in this pose. Kestrel's shield does this.
+
 `heats:{part:signal}` makes the metal of a part glow with heat: 0 is cold, .3 dull red, .7 orange, 1 nearly white. Every bare metal does it, the finish `ember` most of all. Use that one for coils, vents and barrels.
 
 ## Movement
