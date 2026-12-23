@@ -71,6 +71,15 @@ for(const mech of mechs){
   assert(told.find(e=>e.type==='rise')?.t<5,mech.id+' hangs on a wall')
 }
 
+// A dead leg is dragged. What it tells about the floor adds up to the way that its foot went.
+for(const mech of mechs){
+  const limp=play(mech,d=>{d.lame.R=1},5,{input:{forward:1}}),marks=limp.told.filter(e=>e.type==='scrape'),far=marks.reduce((n,{at,from})=>n+Math.hypot(at[0]-from[0],at[2]-from[2]),0)
+  assert(marks.length&&marks.every(e=>e.leg==='R'),mech.id+' drags its dead leg, and only that')
+  assert(Math.abs(far/limp.drive.pos.z-1)<.25,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
+  assert(limp.lowest>-.06,named(mech.id,'limps through the floor',limp.lowest.toFixed(3)))
+  assert(!play(mech,()=>{},2,{input:{forward:1}}).told.length,mech.id+' has whole legs and scrapes nothing')
+}
+
 // The rules. Two mechs, and blows of a given weight on one of them.
 const {kestrel,thunderhead}=Object.fromEntries(mechs.map(m=>[m.id,m]))
 function fight(each,{seconds=4,seed=3,mech=kestrel}={}){

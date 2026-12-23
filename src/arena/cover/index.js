@@ -352,7 +352,16 @@ export const breakable=({root,fx,ground,pipeline,r,software})=>{
       }
       for(const p of battle.cover)loosen(p)
     },
-    down(e){floorMark(CRUSH,e.at[0],e.at[2],3.6,{power:.7});floorMark(DUST,e.at[0],e.at[2],6,{power:.6})},
+    // A mech that falls breaks the plates that it lands on.
+    thud(e){
+      const [x,,z]=e.at,w=battle.fighters[e.who].mech.chassis.mass*sqrt(e.load)
+      if(e.normal[1]<.5||e.at[1]>1||w<.3)return
+      floorMark(CRUSH,x,z,1.2+3.2*w,{power:.3+.45*w});floorMark(DUST,x,z,2+4*w,{power:.35+.3*w})
+    },
+    scrape(e){
+      const [x,,z]=e.at,dx=x-e.from[0],dz=z-e.from[2],wide=.5
+      floorMark(SCRAPE,x-dx/2,z-dz/2,wide,{turn:atan2(dz,dx),long:hypot(dx,dz)/2/wide*1.7,power:1})
+    },
     step(e){if(rubble.count)rubble.kick(e.at[0],e.at[2],1.7,2.2)},
     restage(){
       // Lumps that lie on a wall come down when it goes, and steel that is gone takes its holes along.

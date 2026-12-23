@@ -103,7 +103,7 @@ export class Score{
     run('servo',id+'.servo',f.alive?louder(a.work)+(own?2:0):-60,.72+.5*a.work)
     run('engine',id+'.engine',f.alive?-5+4*min(1,speed)+3*jet+3*min(1,f.heat/100)+(own?3:0):-60,.94+.12*min(1.4,speed)+.22*jet)
     run('thrust',id+'.thrust',jet>.02?louder(jet)+(own?1:0):-60,.82+.26*jet)
-    run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(clamp((drive.push.length()-1)/5,0,1.4)):-60,.8+.05*drive.push.length())
+    run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(max(clamp((drive.push.length()-1)/5,0,1.4),drive.reactions?.dragging?.4:0)):-60,.8+.05*drive.push.length())
     const open=f.alive&&(f.overheated||f.venting)
     run('steam','aid.steam',open?-1:-60,1)
     if(jet>.25&&a.jet<=.25&&this.clock-a.burning>.35)this.say(id+'.ignite',at,{near:own})
