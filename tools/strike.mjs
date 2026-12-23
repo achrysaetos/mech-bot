@@ -3,7 +3,7 @@
 import {mkdirSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
 
-const flag=(name,or)=>{const a=process.argv.find(a=>a.startsWith('--'+name));return a?a.split('=')[1]??true:or}
+const flag=(name,or)=>{const a=process.argv.find(a=>a.split('=')[0]==='--'+name);return a?a.split('=')[1]??true:or}
 const ids=flag('fight','kestrel,thunderhead').split(','),times=flag('at','4,8,12').split(',').map(Number)
 const browser=await launch()
 mkdirSync('checks',{recursive:true})
@@ -24,6 +24,6 @@ try{
     const started=Date.now()
     await page.evaluate(d=>{for(let i=0;i<Math.round(d*60);i++)arena.advance(1/60);arena.paint()},t-now);now=t
     await page.screenshot({path:`checks/strike-${t}.png`,timeout:90000})
-    console.log(t,Date.now()-started+' ms',await page.evaluate(()=>JSON.stringify({pace:arena.eye.pace,cloud:arena.cast[0].body.fx.gas.cover(arena.eye.camera),hp:arena.match.battle.fighters.map(f=>+f.health.toFixed(2))})))
+    console.log(t,Date.now()-started+' ms',await page.evaluate(()=>JSON.stringify({pace:arena.eye.pace,clouds:arena.cast[0].body.fx.gas.geometry.instanceCount,screens:+arena.cast[0].body.fx.gas.cover.toFixed(1),hp:arena.match.battle.fighters.map(f=>+f.health.toFixed(2))})))
   }
 }finally{await browser.close()}
