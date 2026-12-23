@@ -58,6 +58,7 @@ Write everything for the left side. The right side is its mirror image. Where th
 | `finishes` | Paint. `{armor:[0x7f786f,.36,.487]}` is sRGB colour, metalness, roughness, and optionally emissive colour and strength. `light`, `armor` and `mid` are the three armour tones of [palette.js](../mech/palette.js), and `ivory` and `amber` are its markings. You can add your own names |
 | `chassis` | Speed, weight, turning and jump |
 | `jets` | Thruster flames that appear while boosting or climbing |
+| `vents` | Where steam leaves the body, as a list of `{part,at,dir}`: when it overheats, when the pilot opens the vents, and for as long as a signal called `steam` is above 0 |
 | `cooling` | Heat lost per second. 20 by default. A mech overheats at 100 |
 | `pilot` | Advice for computer pilots: `{range:[near,far]}`, the distance in metres that the mech fights best at |
 | `marks` | Painted marks, see [Marks](#marks). Every mech gets some without asking |
@@ -159,6 +160,8 @@ marks:{amount:1,seed:3,emblem:'emblem-kestrel',
 ```
 
 `at` is a point near the plate in metres, in the pose the mech is drawn in, and `facing` the direction it looks. `size` is the width in metres. `tint` is `white`, `black`, `yellow`, `red`, `orange` or `grey`. `amount:0` leaves only what `place` names, and `marks:false` leaves the armour plain. The names are in [marks-sheet.js](../render/marks-sheet.js), and `checks/scans/` shows them after `node tools/scans/marks.mjs`. Keep large numbers and stripes in the drawing, with `code`, `slash` and `warning`. Marks keep clear of them.
+
+The emblem has a fixed spot on a shoulder of each mech, in `EMBLEM.on` in marks.js, so it is in the same place in the garage and in a fight. When you redraw that armour, the emblem may look for another plate. `node tools/scans/marks-test.mjs <id>` then says so, and you can give it a new spot there.
 
 ## Weapons and other gear
 
@@ -285,6 +288,8 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 
 `signals:{tail:(s,drive)=>Math.sin(s.time*3)*s.move}` adds your own.
 
+A signal is worked out before the joints are placed, so the pose that it can read is the one before. What has to stop at the floor gives back a function instead: `floor:(s,{joints:{slab}})=>()=>…`. In a `turn` or a `move` table it is called when its joint is placed, and by then every joint above that one is where it belongs in this pose. Kestrel's shield does this.
+
 `heats:{part:signal}` makes the metal of a part glow with heat: 0 is cold, .3 dull red, .7 orange, 1 nearly white. Every bare metal does it, the finish `ember` most of all. Use that one for coils, vents and barrels.
 
 ## Movement
@@ -318,7 +323,7 @@ brace:{
   name:'Dig in',kind:'dig',              // the word on the display, and dig | kneel | lean | slide | trade for sound and effects
   start:'hold',                          // hold: the pilot's button | fire: while it fires and walks forward | dash: on thrusters or in the air
   in:1,out:1.2,                          // seconds
-  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet
+  speed:0,turn:0,stop:1,                 // shares of walking speed, turning and grip that it keeps. Speed 0 locks the feet. With start:'dash' they are 1
   limit:2.2,                             // times the kick it takes standing
   feet:{L:{at:[3,0,.55],yaw:.35},R:{at:[-3,0,-.35],yaw:-.35}},   // where the feet step to. Without it they stay.
                                          // A foot can also have heel, radians it is raised, knee, radians the knee turns out, and first:true to go first

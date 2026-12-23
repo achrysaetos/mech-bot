@@ -7,14 +7,14 @@ import {panel} from './panel.js'
 import {garage} from './garage.js'
 
 const bank=new Bank(),taste=panel(volume=>{if(mixer)mixer.volume=volume}),waiting=[]
-let context=null,mixer=null,wanted=false,resting=0
+let context=null,mixer=null,score=null,wanted=false,resting=0
 
 // Browsers let a page make a sound only after a click or a key. The first one opens it.
 function open(){
   if(!context){
     context=new AudioContext({sampleRate:RATE,latencyHint:'interactive'});mixer=new Mixer(context,{stock:bank.stock,volume:taste.volume})
     for(const go of waiting.splice(0))go(mixer)
-    hall.wake()
+    context.onstatechange=()=>{if(context.state==='running')hall.wake()}
   }
   settle()
 }
@@ -29,10 +29,10 @@ function settle(){
 for(const type of ['pointerdown','pointerup','keydown','touchend'])addEventListener(type,open,{capture:true,passive:true})
 document.addEventListener('visibilitychange',settle)
 // The garage has no fight and no layers. It sends its own events through the window.
-const hall=garage({bank,settle,mixer:()=>mixer})
+const hall=garage({bank,settle,mixer:()=>mixer,still(){score?.stop();mixer?.tempo(1)}})
 
 export function sound({eye,ground,place}){
-  let score=null,match=null
+  let match=null
   const begin=m=>{score=new Score(m,eye,place);if(match)score.reset(match)}
   mixer?begin(mixer):waiting.push(begin)
   return {
@@ -47,6 +47,6 @@ export function sound({eye,ground,place}){
   }
 }
 // For tools and tests: play the same layer into another context, such as an OfflineAudioContext.
-export const studio={bank,taste,get context(){return context},get mixer(){return mixer},
+export const studio={bank,taste,get context(){return context},get mixer(){return mixer},get score(){return score},hall,
   into(other){context=other;mixer=new Mixer(other,{stock:bank.stock,volume:1});for(const go of waiting.splice(0))go(mixer);return mixer}}
 if(new URLSearchParams(location.search).has('verify'))window.sound=studio

@@ -42,7 +42,38 @@ try{
     eye.guest(()=>ask);arena.advance(1/60)
     const {x,y,z}=camera.position,visit={at:Math.hypot(x-10,y-5,z-60),fov:camera.fov,pace:eye.pace,cut:eye.cut,kind:eye.kind,span:eye.span,roll:camera.rotation.z}
     ask=null;arena.advance(1/60)
-    return {count:high.length,middle:high[high.length>>1],top:high.at(-1),shown:shown.filter(Boolean).length/shown.length,kinds,visit,after:{kind:eye.kind,cut:eye.cut}}
+    const after={kind:eye.kind,cut:eye.cut}
+
+    // A mech falls while a guest has the camera.
+    ask={at:[10,5,60],to:[0,5,0]};arena.advance(1/60)
+    eye.event({type:'down',who:1,by:0,at:[0,2,0]});ask=null;arena.advance(1/60)
+
+    const duel=async(...pilots)=>{await arena.start({seed:3,entries:['kestrel','thunderhead'].map((id,i)=>({id,pilot:pilots[i]}))});arena.suspend(true)}
+    // A drag in the countdown.
+    const canvas=document.querySelector('canvas'),hand=(type,x)=>canvas.dispatchEvent(new PointerEvent(type,{pointerId:7,clientX:x,clientY:200})),drag=[]
+    canvas.setPointerCapture=()=>{}
+    await duel({skill:.9},{skill:.9});eye.enable(true);arena.advance(1/60);hand('pointerdown',200)
+    for(let i=0;i<10;i++){hand('pointermove',220+i*4);arena.advance(1/60);if(eye.kind==='free')drag.push(eye.cut)}
+    hand('pointerup',260)
+    // A name to follow, for those who watch.
+    run(4);eye.follow(1);run(1)
+    const chosen=[eye.followed,eye.watch]
+    // The same name for a pilot, who then wins with the last blow.
+    await duel('player',{skill:.1});run(5);eye.follow(1);arena.advance(1/60)
+    const pilot=[eye.kind,eye.watch],{battle}=arena.match,[me,foe]=battle.fighters
+    // The rival stands in the clear, under the crosshair.
+    const {eye:lens,yaw}=arena.hands.sight
+    me.drive.pos.set(-14,0,-32);run(.1);foe.station({at:[lens.x+Math.sin(yaw)*44,lens.z+Math.cos(yaw)*44],yaw:yaw+Math.PI});run(.3)
+    const step=battle.step,point=foe.centre.clone(),dir=point.clone().sub(me.centre).normalize()
+    battle.step=function(...a){
+      step.apply(this,a);this.step=step
+      this.damage(me,foe,Object.values(foe.zones).find(z=>z.vital).name,1e5,'test',point,dir)
+      return this.events
+    }
+    const from=camera.position.clone()
+    let leap=0,first=null
+    for(let i=0;i<30;i++){arena.advance(1/60);if(eye.kind==='down')first??=eye.cut;if(!eye.cut)leap=Math.max(leap,camera.position.distanceTo(from));from.copy(camera.position)}
+    return {drag,chosen,pilot,leap,first,last:eye.kind,count:high.length,middle:high[high.length>>1],top:high.at(-1),shown:shown.filter(Boolean).length/shown.length,kinds,visit,after}
   })
   console.log(JSON.stringify(seen.kinds))
   check('half the time the camera is no higher than a mech',seen.count>40&&seen.middle<13,seen)
@@ -50,5 +81,9 @@ try{
   const {visit:v,after}=seen
   check('a guest gets the camera',v.at<.6&&Math.abs(v.fov-30)<.01&&v.pace===.4&&v.cut&&v.kind==='guest'&&v.span===40&&v.roll>.03,v)
   check('and gives it back with a cut',after.kind!=='guest'&&after.cut,after)
+  check('a drag in the countdown takes the camera and keeps it',seen.drag.length>8&&!seen.drag.some(Boolean),seen.drag)
+  check('a name can be followed',seen.chosen.every(id=>id===1),seen.chosen)
+  check('but a pilot keeps the view of the own mech',seen.pilot[0]==='chase'&&seen.pilot[1]===0,seen.pilot)
+  check('at the last blow the camera swings away from the shoulder without a leap',seen.first===false&&seen.leap<2,[seen.first,seen.leap])
 }finally{await browser.close()}
 process.exit(bad?1:0)

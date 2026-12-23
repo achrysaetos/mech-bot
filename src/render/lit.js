@@ -104,6 +104,11 @@ const light=`
     edge=1.-edge*edge;
     lamp(poolColor[i]*edge*edge/max(far,.25),way*inversesqrt(max(far,1e-4)),faceN,toEye,gloss,lampColor,lampShine);
   }
+  #ifdef LIT_KICK
+    // What a film crew does for its hero: a light from behind and above, a little to one side, wherever the camera goes.
+    vec3 off=normalize(vec3(-toEye.x+toEye.z*.45,.7,-toEye.z-toEye.x*.45));
+    if(dot(off,faceN)>0.)lamp(kick*corner.x,off,faceN,toEye,gloss,lampColor,lampShine);
+  #endif
   #ifdef STANDARD
     reflectedLight.directDiffuse+=lampColor*shut*material.diffuseContribution;
     reflectedLight.directSpecular+=lampShine*shut*material.specularColorBlended;

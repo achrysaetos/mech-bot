@@ -75,24 +75,19 @@ export default biped({
   signals:{
     // The arm is across the body before the plates slide out.
     wall:s=>{const u=Math.min(1,Math.max(0,(s.brace-.4)/.6));return u*u*(3-2*u)},
-    // Standing still behind the wall it sinks, and the skirt bites into the floor.
+    // Standing still behind the wall it sinks, and the skirt comes down to the floor.
     plant:s=>s.wall*(1-Math.min(1,2.5*s.move))*(1-Math.min(1,s.fly)),
-    // How far the floor holds the skirt back, from where its teeth stood a moment ago. At most all of the
-    // way that it has come out, and a wall that lies flat never pushes against the floor.
-    floor:(s,{joints:{slab,skirt}})=>{
-      const out=SKIRT*s.wall+DEEP*s.plant
-      if(out<=0)return 0
-      const [a,b]=TEETH.map(p=>spot.copy(p).applyQuaternion(skirt.q).y+skirt.p.y),up=spot.set(0,1,0).applyQuaternion(skirt.q).y
-      return up<.3?0:Math.min(out,Math.max(0,out-slab.p.distanceTo(skirt.p)-Math.min(a,b)/up+.03))
-    },
-    // The jolt that goes through the body once the claws have slammed shut on a gun.
-    clack:s=>s['swap.wake']>0?Math.exp(-7*s['swap.wake'])*Math.sin(16*s['swap.wake']):0
+    // How much of its way out the floor takes from the skirt, below the slab as it stands in this pose. A slab
+    // that lies flat or hangs upside down pushes the skirt along the floor or away from it, and nothing stops it.
+    floor:(s,{joints:{slab:{p,q}}})=>()=>{
+      const out=SKIRT*s.wall+DEEP*s.plant,up=spot.set(0,1,0).applyQuaternion(q).y
+      const room=Math.min(...TEETH.map(t=>spot.copy(t).applyQuaternion(q).y))+p.y-.01
+      return out-Math.min(out,Math.max(0,room)/Math.max(up,1e-6))
+    }
   },
   joints:{
     base:{move:{y:{brace:-.4,plant:-DIG}}},
     waist:{turn:{y:{brace:-.3}}},
-    'shoulder.L':{turn:{x:{brace:-.924},y:{brace:-.883},z:{brace:.158}}},
-    'elbow.L':{turn:{x:{brace:.429},y:{brace:-.152},z:{brace:-.389}}},
     'pauldron.L':{turn:{x:{brace:-.35}}},
     bearing:{parent:'elbow.L',at:BEARING,turn:{x:{brace:.347},y:{brace:.096},z:{brace:.36}}},
     slab:{parent:'bearing',at:CENTRE,move:slide(ACROSS,-SLIDE,'brace')},
@@ -111,9 +106,7 @@ export default biped({
       ['heel.'+side]:{parent:'ankle.'+side,at:HEEL[side],look:'damper.'+side}
     })),
     pods:{parent:'chest',at:lifted([2.011,10.484,-2.283]),move:slide(turned([0,0,1],POD),-.09,'recoil.rack')},
-    chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2},turn:{z:{clack:.035}}},
-    neck:{turn:{x:{'swap.reach':.12},y:{'swap.reach':-.5}}},
-    'elbow.R':{turn:{x:{clack:-.07}}},
+    chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
     guns:{at:guns,parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}},
     tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')}
   },
@@ -162,6 +155,6 @@ export default biped({
   },
   zones:{guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.
-  brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.6,0,-.45],yaw:.2},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
+  brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.65,0,-.6],yaw:.22},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
   jets:['L','R'].flatMap(side=>JETS.map(([,tip],i)=>({part:'jet.'+side+i,at:[0,0,0],dir:[0,-Math.sin(tip),-Math.cos(tip)],radius:[.391,.264][i],length:[5.52,3.22][i]})))
 })

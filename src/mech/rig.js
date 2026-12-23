@@ -3,7 +3,7 @@
 // away from what is below. drive.js then solves the joints from what is written here.
 // The guide with every call is ANIMATION.md.
 import {Vector3, Quaternion, Euler, MathUtils} from 'three'
-import {hull} from './hull.js'
+import {hull, sole} from './hull.js'
 import {place} from './blueprint.js'
 
 const {clamp}=MathUtils,vector=(...v)=>new Vector3(...v),UP=vector(0,1,0),NONE=new Quaternion()
@@ -15,13 +15,13 @@ export const REGIONS=['hips','torso','head','armL','armR','legL','legR','gear','
 // Three angles or a Quaternion.
 export const facing=(q,out)=>q.isQuaternion?out.copy(q):turn(...q,out)
 
-const slot=()=>({keep:1,aim:1,over:new Quaternion(),turned:false,kick:new Quaternion(),kicked:false,x:0,y:0,z:0})
+const slot=()=>({keep:1,aim:1,over:new Quaternion(),turned:false,kick:new Quaternion(),kicked:false,mix:vector(),x:0,y:0,z:0})
 const goal=()=>({w:0,at:vector(),q:new Quaternion(),aims:0,bend:vector(),bends:0,fores:false})
 
 export class Rig{
   constructor(drive){
     const {mech}=drive,names=Object.keys(mech.joints)
-    this.drive=drive;this.share=1
+    this.drive=drive;this.share=1;this.blending=false;this.mixed=[]
     this.slots=Object.fromEntries(names.map(n=>[n,slot()]))
     this.all=Object.values(this.slots)
     // Which joints belong to a region. Joints that a mech added hang with the region above them.
@@ -39,6 +39,7 @@ export class Rig{
     }
     this.goals={foot:{L:goal(),R:goal()},hand:{L:goal(),R:goal()}}
     this.loose={L:0,R:0}
+    this.knee={part:null,w:0}
     this.body={w:0,at:vector(),q:new Quaternion()}
     const hips=['L','R'].map(s=>mech.joints['hip.'+s]?.at).filter(Boolean),base=mech.joints[mech.root].at
     // The middle of the hips, from the root joint.
@@ -53,7 +54,7 @@ export class Rig{
     }
     const {foot,hand}=this.goals
     foot.L.w=foot.R.w=hand.L.w=hand.R.w=this.body.w=this.loose.L=this.loose.R=0
-    this.grounded=false;this.share=this.swing=1
+    this.grounded=false;this.knee.part=null;this.share=this.swing=1
   }
   // Let every layer write. `layers` run from the bottom of the stack to the top.
   write(layers,s){
@@ -69,7 +70,20 @@ export class Rig{
   // Radians in the frame of the parent joint, metres in the same frame.
   turn(joint,x,y=0,z=0){
     const s=this.find(joint),k=this.share
+    if(this.blending){
+      if(!this.mixed.includes(s)){this.mixed.push(s);s.mix.set(0,0,0)}
+      s.mix.x+=x*k;s.mix.y+=y*k;s.mix.z+=z*k
+      return
+    }
     s.over.premultiply(turn(x*k,y*k,z*k,one));s.turned=true
+  }
+  // Shares of two poses of the same joints, written one after the other, make a pose between them. Without
+  // this, half of a big turn and half of the same turn are not that turn.
+  blend(write){
+    this.blending=true;this.mixed.length=0
+    write()
+    this.blending=false
+    for(const s of this.mixed){s.over.premultiply(turn(s.mix.x,s.mix.y,s.mix.z,one));s.turned=true}
   }
   move(joint,x,y=0,z=0){const s=this.find(joint),k=this.share;s.x+=x*k;s.y+=y*k;s.z+=z*k}
   // A turn that the aim does not see.
@@ -154,6 +168,9 @@ export class Rig{
     body.w=all
   }
   floor(){this.grounded=true}
+  // A part that the body kneels on. It never sinks into the floor, and with a full share it never leaves it
+  // either: the hips ride up and down over it, however hard the rest of the body is thrown about.
+  kneel(part,w=1){this.knee.part=part;this.knee.w=clamp(w*this.share,0,1)}
   // The arms and the head already move by their own weight, so `follow` leaves them alone by the share w.
   bare(w=1){this.swing*=1-clamp(w*this.share,0,1)}
   // A smooth value from -1 to 1 for each channel, which wanders at about `hz` turns a second.
@@ -185,12 +202,18 @@ export class Rig{
   get sunk(){
     const {drive,loose,goals}=this
     let low=Infinity
-    for(const {joint,points} of Object.values(hull(drive.mech))){
-      const side=joint==='ankle.L'?'L':joint==='ankle.R'?'R':null
-      if(side&&!loose[side]&&!goals.foot[side].w)continue
-      const {p,q}=drive.joints[joint],{x,y,z,w}=q,a=2*(x*y+w*z),b=1-2*(x*x+z*z),c=2*(y*z-w*x)
-      for(let i=0;i<points.length;i+=3)low=Math.min(low,p.y+a*points[i]+b*points[i+1]+c*points[i+2])
+    for(const part of Object.values(hull(drive.mech))){
+      const side=part.joint==='ankle.L'?'L':part.joint==='ankle.R'?'R':null
+      if(!side||loose[side]||goals.foot[side].w)low=Math.min(low,this.lowest(part))
     }
     return -low
+  }
+  // The height of the lowest point of one part.
+  above(part){return this.lowest(sole(this.drive.mech,part))}
+  lowest({joint,points}){
+    const {p,q:{x,y,z,w}}=this.drive.joints[joint],a=2*(x*y+w*z),b=1-2*(x*x+z*z),c=2*(y*z-w*x)
+    let low=Infinity
+    for(let i=0;i<points.length;i+=3)low=Math.min(low,p.y+a*points[i]+b*points[i+1]+c*points[i+2])
+    return low
   }
 }
