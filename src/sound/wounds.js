@@ -25,7 +25,7 @@ const tearing=(rnd,seconds,rate=.5)=>piece(rnd,'metal-slide',seconds,about(rnd,r
 // ---- A shot that goes in ----
 // No plate, so nothing rings. A dull blow in a hollow body, something in it crunches, oil spits, loose pieces fall about.
 function gut(rnd,size){
-  const s=.42+.5*size,k=size**-.28
+  const s=.3+.6*size,k=size**-.28
   return drive(stack([
     [fade(deaf(blow('metal-bang',about(rnd,.6*k)),1100),.11*size**.3,.002),0,1],[short(deaf(blow('metal-smash',about(rnd,.6*k)),2300),.1),.018,.6],
     [shape(piece(rnd,'water-mud',.3+.12*size,about(rnd,.8*k),{rise:.006}),t=>exp(-t/.13)),.02,.7],[low(spurt(rnd,.2+.15*size,.6),4200),.04,.14],
