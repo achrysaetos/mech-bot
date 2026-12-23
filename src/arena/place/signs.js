@@ -83,7 +83,7 @@ function screens(instanced){
   const W=1280,H=640,ctx=sketch(W,H),map=new T.CanvasTexture(ctx.canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
   const [w,h]=SCREEN.size,g=new T.PlaneGeometry(w,h).rotateX(SCREEN.tilt).rotateY(Math.PI).translate(...SCREEN.at)
   g.translate(0,0,-.35)
-  const m=new T.MeshBasicMaterial({map,color:new T.Color(1.5,1.55,1.6)})
+  const LIT=new T.Color(1.5,1.55,1.6),m=new T.MeshBasicMaterial({map,color:LIT.clone()})
   // Close up it is made of lamps, with the joints of its panels.
   m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     vec2 at=vMapUv*vec2(${W}.,${H}.)*.5,d=abs(fract(at)-.5),w=fwidth(at);
@@ -93,9 +93,12 @@ function screens(instanced){
   instanced(g,m,GATES.map(i=>i*SLOT))
   const text=(s,x,y,font,colour,align='left',max)=>{ctx.font=font;ctx.fillStyle=colour;ctx.textAlign=align;ctx.fillText(s,x,y,max)}
   const slanted=(x,y,w,h,colour)=>{ctx.fillStyle=colour;ctx.beginPath();ctx.moveTo(x+h*.25,y);ctx.lineTo(x+w+h*.25,y);ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.fill()}
-  let shown='',wait=0
+  let shown='',wait=0,lit=1
   ctx.fillStyle='#060b11';ctx.fillRect(0,0,W,H);text('THE CRUCIBLE',W/2,H/2+44,'800 150px '+FACE,'#f5f3eb','center')
   return (dt,match)=>{
+    // From your seat the screen over the other gate stands right behind your own display, and says the same.
+    const {classList}=document.body,behind=match?.player>=0&&match.phase!=='break'&&(!classList.contains('scene')||classList.contains('scene-victory'))
+    lit+=((behind?.1:1)-lit)*(1-Math.exp(-dt*5));m.color.copy(LIT).multiplyScalar(lit)
     if(!match||(wait-=dt)>0)return
     wait=.25
     const {phase,battle:{fighters}}=match,endless=match.clock===Infinity,left=endless?0:Math.max(0,Math.ceil(match.clock)),state=[phase,match.round,endless,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
