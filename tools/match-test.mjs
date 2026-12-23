@@ -4,6 +4,7 @@ import {Match, RULES} from '../src/arena/match.js'
 import {BREAK} from '../src/arena/crew.js'
 import {chief} from '../src/arena/chief.js'
 import {grounds} from '../src/arena/grounds.js'
+import {prizeOf} from '../src/arena/prize.js'
 import {loadMech} from './mechs.mjs'
 
 const [kestrel,thunderhead]=await Promise.all(['kestrel','thunderhead'].map(loadMech))
@@ -19,6 +20,85 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.deepEqual(phases,[['fight',1],['bell',1],['break',2],['fight',2],['bell',2],['break',3],['fight',3],['overtime',3],['over',3]])
   assert.ok(m.fought<60+60+RULES.patience+RULES.warning+RULES.closing+1,'the third round ends even if nobody fights')
   for(const rules of [{},{rounds:{brawl:[15,15]}}])assert.equal(new Match({entries:[0,1,2].map(()=>({mech:kestrel})),rules}).rounds,1,'a brawl has one round')
+}
+{
+  // Once the gun of a crane is empty, the crew sets the mech's own gun down beside it, as worn as it was.
+  const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,home=a.hand.home,step=(seconds,input={},done=()=>false)=>{for(let i=0;i<seconds*120&&!done();i++)m.step(input)}
+  const from=(r,x)=>a.drive.pos.set(r.at[0]+x,0,r.at[1])
+  a.zones[home].hp-=20
+  const worn=a.zones[home].hp,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);from(rack,6)
+  step(4,{swap:true},()=>a.hand.gun?.id==='cutter'&&!a.swap)
+  assert.equal(a.hand.gun.id,'cutter')
+  step(4);a.drive.pos.set(-30,0,20);a.hand.gun.shots=0
+  step(8)
+  const own=battle.racks.find(r=>r.gun?.id===home&&r.phase==='ready')
+  assert.ok(own&&own!==rack,'the own gun is there within eight seconds')
+  assert.ok(Math.hypot(own.at[0]-a.drive.pos.x,own.at[1]-a.drive.pos.z)<21)
+  assert.equal(a.hand.gun,null)
+  from(own,6);step(4,{swap:true},()=>a.hand.gun&&!a.swap)
+  assert.equal(a.hand.gun.id,home);assert.equal(a.zones[home].hp,worn);assert.equal(battle.store.length,0)
+}
+{
+  // Nobody starts a round with an empty hand while the own gun lies in a rack. A gun in pieces stays away.
+  for(const broken of [false,true]){
+    const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,home=a.hand.home,rack=battle.rack({at:[40,0],gun:'cutter'})
+    battle.racks.push(rack);a.drive.pos.set(46,0,0)
+    for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+    if(broken)rack.gun=rack.spare=null
+    hurt(m,0,'cutter',1e4);m.step()
+    assert.equal(a.hand.gun,null)
+    until(m,'break')
+    assert.equal(a.hand.gun?.id,broken?undefined:home)
+  }
+}
+{
+  // Two mechs of one kind do not get each other's gun, neither in the fight nor from the crew.
+  const m=until(hands(),'fight'),{battle}=m,[a,b]=battle.fighters,home=a.hand.home,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0);b.drive.pos.set(-40,0,0)
+  for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+  hurt(m,1,home,1e4)
+  until(m,'break',()=>assert.ok(!battle.racks.some(r=>r.gun===a.hand.own&&r!==rack),'the rival is sent the gun'))
+  assert.equal(b.hand.gun,null)
+}
+{
+  // A stun spoils the swap when the old gun has fallen. It lies under the full rack until the mech goes away.
+  const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0)
+  for(let i=0;i<480&&a.swap?.phase!=='lock';i++)m.step({swap:true})
+  a.stun=.4
+  for(let i=0;i<5*120;i++)m.step()
+  assert.equal(a.hand.gun,null);assert.equal(rack.spare,a.hand.own)
+  a.drive.pos.set(-30,0,20)
+  for(let i=0;i<8*120;i++)m.step()
+  assert.equal(rack.gun.id,'cutter');assert.equal(rack.spare,null)
+  assert.ok(battle.racks.some(r=>r.gun===a.hand.own&&r.phase==='ready'))
+}
+{
+  // A mech with nothing but an empty gun is not counted out while its crew brings the next one.
+  const m=until(hands(),'fight'),{battle}=m,[a]=battle.fighters,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0)
+  for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+  for(let i=0;i<480;i++)m.step()
+  for(const id of ['guns','rack'])a.weapons[id].disabled=true
+  a.drive.pos.set(-30,0,20);a.hand.gun.shots=0
+  for(let i=0;i<14*120;i++)m.step()
+  assert.ok(a.alive);assert.ok(battle.racks.some(r=>r.gun===a.hand.own&&r.phase==='ready'))
+  for(let i=0;i<4*120;i++)m.step()
+  assert.ok(!a.alive,'but it has to take it')
+}
+{
+  // The crew that mends an arm hangs the mech's own whole gun back, and there is only that one.
+  const m=until(hands(),'fight'),{battle}=m,[a,b]=battle.fighters,home=a.hand.home,rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0)
+  for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
+  hurt(m,0,'armR',1e4);until(m,'break')
+  assert.equal(battle.store.length,1)
+  const crew=crewOf(m,0);m.crew.start(crew,crew.jobs.find(j=>j.kind==='patch'&&j.zone==='armR'));m.crew.finish(crew)
+  assert.equal(a.hand.gun,a.hand.own);assert.equal(a.zones[home].hp,a.zones[home].max);assert.equal(battle.store.length,0)
+  // A gun that was shot to pieces in its rack is no prize.
+  assert.equal(prizeOf(a).weapon,home)
+  hurt(m,1,home,1e4);m.battle.step([{},{}]);assert.equal(prizeOf(b),null)
 }
 {
   // Damage stays, and one job each: the healthier mech chooses first.
@@ -108,6 +188,12 @@ const crewOf=(match,who)=>match.crew.corners[who]
   until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch'),[])
   until(m,'fight');assert.equal(a.hand.gun.id,'cutter');assert.deepEqual(battle.racks,[])
   hurt(m,0,'cutter',1e4);m.step();assert.equal(a.hand.gun,null)
+  until(m,'break');assert.equal(a.hand.gun.id,'pike','whole guns that the crane took along come back without a job')
+}
+{
+  // A gun that was shot to pieces costs a job.
+  const m=until(hands(),'fight'),[a]=m.battle.fighters
+  hurt(m,0,'pike',1e4);m.step();assert.equal(a.hand.gun,null)
   until(m,'break');m.step();m.step()
   assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),['patch:pike'])
   assert.ok(m.choose(0,'patch:pike')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:pike')));until(m,'fight')
@@ -195,7 +281,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.ok(!crewOf(m,0).jobs.some(j=>j.zone==='pike'||j.zone==='cutter'))
   until(m,'fight');assert.equal(battle.racks.length,0);assert.equal(a.hand.gun.id,'cutter','the gun stays across the break')
   a.hand.gun.shots=0;while(a.hand.gun)m.step()
-  until(m,'break');m.step();assert.ok(m.choose(0,'patch:pike')||crewOf(m,0).phase==='waits')
+  until(m,'break');assert.equal(a.hand.gun.id,'pike','the own gun is back without a job')
 }
 {
   // Every round has its own guns from the crane, and so has a match with one round.

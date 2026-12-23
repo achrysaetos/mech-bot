@@ -37,11 +37,11 @@ function skid(f){
     f.at([0,.48,z],[-PI/2,0,0]).grille([.55,0,0],.8,.9,6,'mid',.05)
   }
   // Power pack: a tank, a pump under a hood and its cooler.
-  f.pad('armor',[.62,.86,-1.62],1.1,.7,.9,.12,.03);f.at([.62,1.215,-1.62],[-PI/2,0,0]).grille(O,.78,.62,5,'mid',.05)
-  f.at([1.175,.88,-1.62],[0,PI/2,0]).code(0,.02,0,.34,'ivory','12')
-  f.at([.62,.86,-2.075],[0,PI,0]).grille([-.2,0,0],.5,.46,5,'mid',.05);f.lens([.3,.94,-2.09],.07)
-  f.disk('bronze',[.05,.76,-1.75],'y',.17,.56,.05,24);f.hose('rubber',[[.05,1.02,-1.75],[-.2,1.25,-1.7],[-.7,1.15,-1.5],[X+.3,1.0,Z]],.045)
-  f.hose('rubber',[[.2,.6,-1.3],[-.15,.72,-1.05],[-.6,.8,-1.1],[X+.34,.86,Z+.12]],.04)
+  f.pad('armor',[.62,.86,-.62],1.1,.7,.9,.12,.03);f.at([.62,1.215,-.62],[-PI/2,0,0]).grille(O,.78,.62,5,'mid',.05)
+  f.at([1.175,.88,-.62],[0,PI/2,0]).code(0,.02,0,.34,'ivory','12')
+  f.at([.62,.86,-.165]).grille([.2,0,0],.5,.46,5,'mid',.05);f.lens([.3,.94,-.15],.07)
+  f.disk('bronze',[-.12,.76,-.74],'y',.17,.56,.05,24);f.hose('rubber',[[-.12,1.02,-.74],[-.3,1.22,-.78],[-.74,1.12,-.98],[X+.3,1.0,Z+.1]],.045)
+  f.hose('rubber',[[.1,.6,-.4],[-.3,.6,-.42],[-.7,.72,-.8],[X+.34,.86,Z+.18]],.04)
 }
 // A saddle: a rubber lined fork on a post that slides out of the skid in two stages, so that it can rise
 // to the underside of any gun. `wide` is half the width of the fork.
@@ -69,7 +69,7 @@ function fork(f,wide){
 }
 // Where the two saddles are along a gun, in its coupling frame, how wide they are, and between which
 // heights of the rack they move. `top` is the lining of a fork over its joint, x metres from its middle.
-export const SADDLES={B:{z:.2,wide:.8},F:{z:3.15,wide:.66}},TRAVEL=[1.72,3.02]
+export const SADDLES={B:{z:.2,wide:.56},F:{z:3.15,wide:.66}},TRAVEL=[1.72,3.02]
 export const top=({wide},x)=>(x=Math.abs(x))>wide?-Infinity:x>wide-.22?.02:-.29+.14*Math.max(0,x-.2)/(wide-.42)
 function turntable(f){
   f.disk('dark',[X,.74,Z],'y',.52,.4,.05,36);f.disk('nickel',[X,.97,Z],'y',.47,.06,.012,36)

@@ -13,10 +13,10 @@ const still=clip({keys:[
 // The rifle tips up out of the shoulder, the bolt goes back and forward, and it drops into the aim again.
 const bolt=clip({keys:[
   {t:0},{t:.26},
-  {t:.4,ease:'soft','elbow.R':{kick:[-.3,.12,0]},chest:[-.02,.08,.03],neck:[.04,0,.04]},
-  {t:.47,ease:'hit','elbow.R':{kick:[-.42,.12,0]},chest:[-.05,.11,.04],neck:[.04,0,.04]},
-  {t:.56,'elbow.R':{kick:[-.36,.12,0]},chest:[-.02,.09,.03],neck:[.04,0,.04]},
-  {t:.62,ease:'hit','elbow.R':{kick:[-.24,.1,0]},chest:[.04,.05,.01],neck:[.03,0,.02]},
+  {t:.4,ease:'soft','elbow.R':{kick:[-.1,.05,0]},chest:[-.02,.08,.03],neck:[.04,0,.04]},
+  {t:.47,ease:'hit','elbow.R':{kick:[-.15,.05,0]},chest:[-.05,.11,.04],neck:[.04,0,.04]},
+  {t:.56,'elbow.R':{kick:[-.12,.05,0]},chest:[-.02,.09,.03],neck:[.04,0,.04]},
+  {t:.62,ease:'hit','elbow.R':{kick:[-.07,.04,0]},chest:[.04,.05,.01],neck:[.03,0,.02]},
   {t:.8,ease:'soft'},{t:1}
 ]})
 // On its knee: the left forearm lies along the raised thigh with the hand over the knee.
@@ -50,14 +50,14 @@ const charge=clip({keys:[
 // 1.6 of the 14 seconds to the next charge it sits in its own steam: thrown back, sagging forward, one slow
 // breath, before it can stand.
 const cool=clip({keys:[
-  {t:0},{t:.02},
+  {t:0},{t:.012,ease:'out',base:{move:[0,0,-.2]},waist:[-.06,0,0],chest:[-.2,0,0],neck:[.12,0,0]},
   {t:.052,ease:'soft',chest:[.2,.02,.02],waist:[.08,0,0],neck:[.14,0,.05]},
   {t:.08,ease:'soft',chest:[.07,.02,.02],waist:[.02,0,0],neck:[.02,0,.03]},
   {t:.108,ease:'soft',chest:[.13,0,0],waist:[.05,0,0],neck:[.02,0,0]},
   {t:.15,ease:'soft'},{t:1}
 ]})
 export const handling={
-  kick:{arm:[2.4,.5,.7,.1],chest:[1.55,.38,1.5],hips:[1.1,.4,1.5,.5]},
+  kick:{arm:[2.4,.5,.7,.18],chest:[1.55,.38,1.5],hips:[1.1,.4,1.5,.5]},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{rail:{wind:still,reload:bolt},overcharge:{wind:charge,reload:cool}},
   // The shoe of the knee lock comes down on the floor, or the bare knee once the lock is shot off.

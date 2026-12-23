@@ -94,7 +94,9 @@ float softShade(sampler2D map,mat4 box,vec4 facts,vec3 at,vec3 n,float turn){
     float d=texture2D(map,q.xy+o).r;
     if(d<q.z+dot(lean,o)-bias){sum+=d;count++;}
   }
+  // Nothing in the way, or shade all around: the edge is far and needs no closer look.
   if(count<.5)return 1.;
+  if(count>5.5)return 0.;
   float gap=max(0.,q.z-sum/count)*facts.z,wide=clamp(gap*keySize/facts.y,.8*facts.x,most),light=0.;
   for(int i=0;i<24;i++){
     if(i>=shadeTaps)break;

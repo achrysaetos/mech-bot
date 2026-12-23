@@ -137,7 +137,7 @@ float glyph(vec2 p,float n,float f){
 Marks marks(vec2 p,float gap){
   const vec3 CHALK=vec3(.5,.51,.48),OCHRE=vec3(.6,.28,.045),COAL=vec3(.012,.014,.018),EAST=vec3(.05,.36,.36),WEST=vec3(.55,.12,.03);
   float r=length(p),bearing=atan(p.x,p.y);
-  vec2 dx=dFdx(p),dy=dFdy(p),er=p/max(r,.001),et=vec2(er.y,-er.x);
+  vec2 dx=dFdx(p)*finer,dy=dFdy(p)*finer,er=p/max(r,.001),et=vec2(er.y,-er.x);
   #define FOOT(a) max(abs(dot(dx,a))+abs(dot(dy,a)),.0004)
   float fr=FOOT(er),ft=FOOT(et),fx=FOOT(vec2(1.,0.)),fz=FOOT(vec2(0.,1.)),fp=max(fx,fz);
   float chalk=0.,ochre=0.,coal=0.,side=0.,metal=0.,groove=0.;
@@ -189,14 +189,14 @@ Marks marks(vec2 p,float gap){
   float s1=dash(bearing*115.+(r-115.),3.4413,.5,fr+ft),s2=dash(bearing*13.1+(r-13.1),2.0577,.5,fr+ft);
   ochre=max(ochre,band*s1+moat*s2);coal=max(coal,band*(1.-s1)+moat*(1.-s2));chalk=max(chalk,line(abs(r-115.)-1.3,.08,fr));
   float sum=chalk+ochre+coal+side;
-  return Marks((CHALK*chalk+OCHRE*ochre+COAL*coal+(p.x>0.?EAST:WEST)*side)/max(sum,.001),min(sum,1.),metal,min(groove,1.),min(drain,1.),bars);
+  return Marks((CHALK*chalk+OCHRE*ochre+COAL*coal+(p.x*home>0.?EAST:WEST)*side)/max(sum,.001),min(sum,1.),metal,min(groove,1.),min(drain,1.),bars);
 }
 #endif
 `
 
 // The marks in the shape that floorMaterial() asks for: colour and cover, how much steel, how low.
 export const floorLook={
-  marks:`uniform sampler2D lay;vec2 lies;
+  marks:`uniform sampler2D lay;uniform float home;vec2 lies;
 ${marksGLSL}
 vec4 floorMarks(vec2 p,float gap){
   Marks m=marks(p,gap);
