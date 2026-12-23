@@ -87,7 +87,7 @@ export class Drive{
   set deck(height){this.pos.y=height}
   // Move it at a cut in the picture. Its clocks run on, and nothing swings or steps because of the jump.
   place({at,yaw=this.yaw,altitude=0,vy=0,deck=this.deck}){
-    this.pos.set(at[0],deck,at.at(-1));this.yaw=yaw;Object.assign(this,{altitude,vy,angular:0,impact:0,tread:0,surge:0,slew:0})
+    this.pos.set(at[0],deck,at.at(-1));this.yaw=yaw;Object.assign(this,{altitude,vy,angular:0,impact:0,tread:0,surge:0,slew:0,prelaunch:0,load:0})
     for(const v of [this.vel,this.push,this.want])v.set(0,0,0)
     this.walker?.reset()
     for(const l of this.layers)l.settle?.()
@@ -189,7 +189,7 @@ export class Drive{
     const swing=Math.cos(phase)*move,pace=swing*fw
     const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),rise:fly*this.rise,apex:fly*(1-Math.abs(this.rise)),veer:boost*this.strafe,slide:this.slide,lift:altitude+boost*mech.chassis.hover,
       forward:fw,strafe:this.strafe,steer:this.angular,bank:this.angular*fw,surge:this.surge,slew:this.slew,
-      stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
+      stride:move*fw,thrust:boost*fw,haul:boost*this.surge,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),
       jet:this.jet,aiming:this.aiming,down:this.down,brace:stand.eased,bite:stand.bite,kickX:stand.kick.x,kickZ:stand.kick.z,
       tread:4*tread*(1-tread),carve:this.carve,drift:clamp(turned(arm.copy(this.vel),-this.yaw).x/mech.chassis.walk,-1,1),vent:this.vent,heat:this.heat,...this.cues}

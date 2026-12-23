@@ -39,7 +39,7 @@ export class Legs{
   }
   leg(side){return this.legs.find(l=>l.id===side)}
   reset(){
-    this.active=null;this.next=0;this.gliding=false;this.rest=0;this.beat={id:0,elapsed:0,total:1};this.walking=false;this.asked=[];this.narrow=this.drop=this.shift=this.clear=0;this.still=1;this.at=this.drive.pos.clone()
+    this.active=null;this.next=0;this.gliding=this.fell=false;this.rest=0;this.beat={id:0,elapsed:0,total:1};this.walking=false;this.asked=[];this.narrow=this.drop=this.shift=this.clear=0;this.still=1;this.at=this.drive.pos.clone()
     for(const l of this.legs){l.sole.copy(this.anchor(l));l.was.copy(l.sole);l.footYaw=this.facing(l);l.roll=l.fall=0;l.load=.5}
   }
   // Short steps are quicker. So are steps faster than a walk, on the way down from the thrusters or while
@@ -76,6 +76,10 @@ export class Legs{
   get stranded(){return this.legs.some((l,i)=>i!==this.active?.id&&this.off(l)>l.far)}
   // A hit caught a foot in the air. It comes down before the mech steps again.
   get aloft(){return this.gliding&&this.legs.some(l=>l.sole.y>.03*this.size)}
+  // How far the trail table puts a foot from its place, off the floor.
+  reach({spec:{trail}}){const s=this.drive.levels;return spot.set(gain(trail,s,0),0,gain(trail,s,2))}
+  // Seconds to stand on both feet, but no longer than the body needs for so many metres.
+  hold(time,far){return Math.min(time*this.drive.tempo,far*this.size/Math.max(1e-3,this.drive.vel.length()))}
   // Ask for one step to a place in the world: a stumble, or a foot that has to be somewhere. It goes
   // before the walk's own steps. A foot that is in the air for another reason comes down first.
   ask(side,{at,yaw=this.drive.yaw,time=this.gait.time*.6,lift=.4*this.size}){this.asked.push({id:this.legs.findIndex(l=>l.id===side),at:vector(at[0],0,at.at(-1)),yaw,time,lift})}
@@ -89,7 +93,8 @@ export class Legs{
     const {drive,gait}=this,{yaw,stand,lame}=drive,moved=drive.pos.clone().sub(this.at).setY(0)
     this.at.copy(drive.pos)
     this.narrow=damp(this.narrow,(gait.narrow||0)*Math.max(0,drive.forward-2*Math.abs(drive.strafe))*drive.move,3,dt)
-    this.still=damp(this.still,free||drive.vel.length()+Math.abs(drive.angular)*gait.stance>.31?0:1,5,dt)
+    // The last step of a stop already lands where the mech will stand.
+    this.still=damp(this.still,drive.want.length()+Math.abs(drive.angular)*gait.stance>.31?0:1,5,dt)
     // Off the floor a foot turns about its ankle again, and not over its edge.
     this.clear=damp(this.clear,+free,8,dt)
     if(free||this.aloft||this.stranded&&!this.asked.length&&!this.active?.goal){
@@ -102,12 +107,12 @@ export class Legs{
         if(this.gliding)l.residual.add(l.seat).sub(seat)
         l.seat=seat
         if(!this.gliding){
-          l.residual=turned(l.sole.clone().sub(this.anchor(l)),-yaw).clampLength(0,l.far)
+          l.residual=turned(l.sole.clone().sub(this.anchor(l)),-yaw).sub(this.reach(l)).clampLength(0,l.far)
           // It goes on as it went. A foot that stood leaves the body behind for a moment.
           l.drift=turned(l.sole.clone().sub(l.was).divideScalar(dt).sub(drive.vel),-yaw).multiplyScalar(.6).clampLength(0,12*this.size)
         }
         // Braking on its feet it slides with one of them far ahead.
-        const lead=(way.x*l.s*.8+way.z*l.s>0?1.15:-.7)*slide*this.size,w=gait.gather??11,{residual:r,drift}=l
+        const lead=(way.x*l.s*.8+way.z*l.s>0?gait.brake??1.15:-.7)*slide*this.size,w=gait.gather??11,{residual:r,drift}=l
         for(const [axis,to] of [['x',way.x*lead],['y',0],['z',way.z*lead]]){drift[axis]+=(w*w*(to-r[axis])-2*w*drift[axis])*dt;r[axis]+=drift[axis]*dt}
         if(r.y<0)r.y=drift.y=0
         spot.copy(l.residual);const up=Math.max(0,spot.y);spot.y=0
@@ -118,7 +123,13 @@ export class Legs{
       this.gliding=true
       return
     }
-    for(const l of this.legs){if(this.gliding)l.sole.y=0;l.was.copy(l.sole)}
+    if(this.gliding){
+      // It stands where it came down. Both feet take the blow of a fall, and stay while the knees give.
+      for(const l of this.legs)l.sole.add(turned(this.reach(l),yaw)).setY(0)
+      this.fell=drive.impact>.5;this.rest=this.fell?this.hold(.3,.8):0
+      this.beat={id:this.next,elapsed:0,total:this.rest+gait.time}
+    }
+    for(const l of this.legs)l.was.copy(l.sole)
     this.gliding=false
     // Feet that are locked go along with a body that is shoved by a hit, another mech or a wall.
     if(stand.locked)for(const l of this.legs)if(l.id!==this.active?.id)l.sole.add(moved)
@@ -142,7 +153,8 @@ export class Legs{
         if(pace>.5){
           // Already on the move, from a landing or the thrusters: the foot that is left behind goes at once.
           const back=this.legs.map(l=>line.copy(l.sole).sub(drive.pos).setY(0).dot(drive.vel))
-          this.next=back.indexOf(Math.min(...back));this.quick=true
+          this.next=back.indexOf(Math.min(...back));this.quick=!this.fell;this.fell=false
+          this.rest=this.hold(.2,.6)
         }else{
           // From standing: the foot on the side it goes to leaves first, and the weight has to be off it.
           this.next=Math.abs(way)>.12?this.legs.findIndex(l=>l.s===Math.sign(way)):errors.indexOf(worst)
@@ -232,12 +244,12 @@ export class Legs{
       const {trail,tilt,joints:[hip]}=l.spec,goal=rig.goals.foot[l.id],loose=rig.loose[l.id]||0
       l.free=loose
       l.turn=wrap(l.footYaw-drive.yaw)
-      const roll=l.roll+gain(tilt,s,0)
+      const roll=l.roll+gain(tilt,s,0),{x,z}=this.gliding?this.reach(l):spot.set(0,0,0)
       // The foot turns over its own edge, so the ankle rises and comes forward with it.
       const flat=Math.min(clamp(s.lift/.4,0,1),this.clear),fore=l.foot.fore(roll)*(1-flat),rise=l.foot.rise(roll),deep=l.a.y+l.sole.y+rise
       l.ankle.copy(l.sole).sub(spot.set(drive.pos.x,0,drive.pos.z))
       turned(l.ankle,-drive.yaw)
-      l.ankle.x+=gain(trail,s,0)+Math.sin(l.turn)*fore;l.ankle.y=Math.max(deep,l.a.y+l.sole.y+s.lift+gain(trail,s,1)+rise*(1-flat));l.ankle.z+=gain(trail,s,2)+Math.cos(l.turn)*fore
+      l.ankle.x+=x+Math.sin(l.turn)*fore;l.ankle.y=Math.max(deep,l.a.y+l.sole.y+s.lift+gain(trail,s,1)+rise*(1-flat));l.ankle.z+=z+Math.cos(l.turn)*fore
       quat(roll,l.turn,0,l.footQ)
       l.point=(drive.stand.spec?.feet?.[l.spec.id]?.knee||0)*drive.stand.eased
       drive.solve(hip,s)
