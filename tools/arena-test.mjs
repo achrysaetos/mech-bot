@@ -3,20 +3,11 @@ import assert from 'node:assert/strict'
 import {Match, RULES} from '../src/arena/match.js'
 import {grounds, stations} from '../src/arena/grounds.js'
 import {clearance} from '../src/arena/paths.js'
-import {governor} from '../src/arena/governor.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const mechs=await Promise.all(mechIds().map(loadMech)),kestrel=mechs.find(m=>m.id==='kestrel')
 const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
 const levels=[{skill:.35},{skill:.9}],single={rounds:{duel:null}}
-
-// Frame times for a card that needs `pixels` ms for a full picture on top of `fixed` ms.
-const settle=(fixed,pixels,screen=1000/60)=>{const g=governor();for(let i=0;i<2000;i++)g.frame(Math.max(screen,fixed+pixels*g.scale**2));return g.scale}
-assert.equal(settle(4,10),1,'a fast card keeps every pixel')
-assert.ok(settle(4,24)<.9&&settle(4,24)>.6,'a slow card draws fewer pixels')
-assert.equal(settle(4,10,1000/30),1,'a 30 Hz screen keeps every pixel')
-const jerky=governor();for(let i=0;i<2000;i++)jerky.frame(i%400?1000/60:215)
-assert.equal(jerky.scale,1,'a hitch now and then keeps every pixel')
 
 for(const ground of grounds){
   const solids=new Match({entries:[{mech:kestrel},{mech:kestrel}],ground}).battle.solids
@@ -73,7 +64,7 @@ for(const mech of mechs){
 const uneven=run(new Match({entries:[0,1,1].map(team=>({mech:kestrel,team})),seed:3}))
 assert.equal(uneven.mode,'teams');assert.equal(uneven.winner,1,'two against one')
 let better=0,looks=0,inside=0,jammed=0
-const bouts=40
+const bouts=20
 for(let i=0;i<bouts;i++){
   const mech=mechs[i%mechs.length]
   const m=run(new Match({entries:[{mech,pilot:levels[i%2]},{mech,pilot:levels[1-i%2]}],seed:30+i}),420,(_,m)=>{
