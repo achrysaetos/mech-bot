@@ -67,6 +67,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `windup` | 0 | Seconds between the trigger and the shot of a gun, so that an enemy can see it coming. A stun cancels it |
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
+| `fuse` | none | Metres. A flak shell bursts when it passes this close to a mech, a missile or a drone. The rule is in [flak/rules.js](../armory/items/flak/rules.js) |
 | `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
 | `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
 | `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
@@ -204,6 +205,9 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
 | `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
 | `intercept` | `who, by, shot, also, from, at, left`: the interceptor of `who` hit a shot of `by`. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
+| `mark` | `who, weapon, at, radius, shells, gap, left`: a mortar marked the spot `at` on the floor. `left` is the seconds until the first of its `shells` lands there, and the others follow `gap` apart |
+| `flak` | `who, weapon, at, dir, met, shots, hurt`: a flak shell burst. `met` says what set it off: `mech`, `shot` or `drone` when it passed close to one, `hull` for a direct hit, `cover` for scenery or the floor, or `end` of its range. `shots` lists what it took out of the air, as `{shot,who,at}`, and a `fade` follows for each. `hurt` has the ids of the mechs in its splinters |
+| `swat` | `who, by, at`: a flak burst caught a mech in the air. Its thrusters are out for a moment and it drops |
 | `empty` | `who, system`: the last charge is used |
 | `guard` | `who, on`: the interceptor was switched |
 | `step` | `who, leg, at`: a foot came down |
@@ -280,7 +284,7 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `venting`, `ventLeft` (seconds until the vents have done their work), `spread` (radians), `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes`, `kick` (`{standing,now}`, what it can take in kN·s), `braceState` (`{name,kind,phase,clock,level,bite}` or null), `open` (`{why,left}` while it cannot act or defend itself, or null), `given(name)` (what its stance does to `cooldown`, `spread`, `windup`, `heat` or `swap`), `askBrace(seconds)` |
 | `.works[id]`, `.strain` | Its machinery and what the wear costs, see [Armour and machinery](#armour-and-machinery) |
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`, `plate`, `whole`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
-| `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
+| `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled`. The mortar also has `mark`, the spot where its bombs would land now, and `called` while they are on their way out |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
 | `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
