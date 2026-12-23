@@ -158,10 +158,11 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | `cranes.js`, `moving.js` | The floodlight masts and both cranes, and how the cranes swing |
 | `harbour.js`, `gulls.js`, `heli.js` | The quay, the ship and the hills, the birds, and the helicopter with the searchlight |
 | `weather.js` | Sun, storm and night (`MOODS`), and the change from one to the next. Rain and lightning |
-| `heart.js`, `fire.js`, `vents.js` | The open reactor of the last round, the ring of fire, and steam |
+| `heart.js`, `fire.js`, `vents.js` | What is left of the reactor in the last round, the ring of fire, and steam |
 
 - Each round has its own weather and cover. `place.show(n)` shows those of round `n` at once.
 - `place.light` and `place.weather` are plain numbers for the renderer, new in every picture.
+- `place.develop(renderer)` lets the card draw the crowd and the marks of the floor. Call it once, and again when the card has lost its memory. `place.face(camera)` goes before each picture and picks the plain version of what is far away. The `audience` layer calls both.
 - A shader that moves its corners by itself, like that of the flags, needs `decal(mesh)`. Otherwise the depth picture shows it where it does not stand.
 - Whatever appears later in a fight hangs under `place.root` from the start, hidden. [speed/warm.js](../speed/warm.js) then makes it ready behind the loading screen.
 - A floodlight costs time on every surface. Do not add one without taking one away.

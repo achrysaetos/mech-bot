@@ -93,8 +93,8 @@ export function floorMaps(ground,{stencil,home},n=1536){
       const o=(j*n+i)*4+3;px[o]=Math.min(px[o],Math.max(0,away((i+.5-n/2)/k,(j+.5-n/2)/k)+1)*51)
     }
   }
-  const picture=(data,format)=>{const t=new T.DataTexture(data,n,n,format);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t}
-  const past=picture(px,T.RGBAFormat),bare=picture(two,T.RGFormat)
+  const past=new T.DataTexture(px,n,n),bare=new T.DataTexture(two,n,n,T.RGFormat)
+  past.magFilter=T.LinearFilter;past.minFilter=T.LinearMipmapLinearFilter;past.generateMipmaps=true;past.anisotropy=4;past.needsUpdate=bare.needsUpdate=true
   const target=new T.WebGLRenderTarget(n,n,{depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,anisotropy:4})
   const trace=new Pass('floor marks',{past:{value:past},bare:{value:bare},stencil,home},`
 #define finer 1.5
@@ -105,7 +105,7 @@ void main(){
   Marks m=marks(p,texture(past,st).a*5.-1.,dFdx(p)*finer,dFdy(p)*finer);
   o=vec4(texture(bare,st).rg,step(.002,max(max(m.cover,m.metal),max(m.gap,m.drain))),1.);
 }`)
-  return {past,lay:target.texture,develop(r){trace.run(r,target);r.setRenderTarget(null)},dispose(){target.dispose();bare.dispose();trace.mesh.material.dispose()}}
+  return {past,lay:target.texture,develop(r){trace.run(r,target);r.setRenderTarget(null);bare.dispose()},dispose(){target.dispose();bare.dispose();trace.mesh.material.dispose()}}
 }
 // Stencils, blurred on purpose: the shader cuts them at half height, which keeps the edge sharp at any size.
 const STENCILS=['01','02','03','04','05','06','A','B','E','W','N','30','60','90','C7','KEEP CLEAR'],CELL=512

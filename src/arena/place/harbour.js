@@ -111,8 +111,12 @@ const quayCrane=(k,x,y,z,turn,s=1)=>{
 const ship=(k,x,z,turn,s,rand)=>{
   const g=k.at([x,SEA,z],[0,turn,0],s),L=150,B=15
   g.prism('primer',[[-B,-L*.92],[B,-L*.92],[B,L*.55],[B*.6,L*.84],[0,L],[-B*.6,L*.84],[-B,L*.55]],'y',0,5);g.prism('blue',[[-B,-L*.92],[B,-L*.92],[B,L*.55],[B*.6,L*.84],[0,L+4],[-B*.6,L*.84],[-B,L*.55]],'y',5,15)
-  g.box('white',[0,30,-L*.62],[26,30,13]);g.box('white',[0,47,-L*.62],[32,4,9]);g.box('primer',[0,40,-L*.74],[9,18,9]);for(let i=0;i<5;i++)g.box('warm',[0,20+i*5,-L*.62+6.6],[20,.8,.2])
-  for(let i=0;i<13;i++)for(let j=-2;j<=2;j++){const n=1+(rand()*5|0);for(let q=0;q<n;q++)g.box(BOXES[rand()*7|0],[j*5.6,17.6+q*5.2,-L*.44+i*14],[5.2,4.9,12.6],{skip:(q<n-1?'y- y+':'y-')+(Math.abs(j)<2?' x- x+':'')})}
+  g.box('white',[0,30,-L*.62],[26,30,13]);g.box('white',[0,47,-L*.62],[32,4,9]);g.box('white',[0,23,-L*.75],[18,16,14],{skip:'y-'});g.box('primer',[0,40,-L*.75],[9,18,9],{skip:'y-'});for(let i=0;i<5;i++)g.box('warm',[0,20+i*5,-L*.62+6.6],[20,.8,.2])
+  for(let i=0;i<13;i++){
+    // A side is left out only where the stack beside it is as high.
+    const high=[0,1,2,3,4].map(()=>1+(rand()*5|0))
+    high.forEach((n,j)=>{for(let q=0;q<n;q++)g.box(BOXES[rand()*7|0],[(j-2)*5.6,17.6+q*5.2,-L*.44+i*14],[5.2,4.9,12.6],{skip:'y-'+(q<n-1?' y+':'')+(high[j-1]>q?' x-':'')+(high[j+1]>q?' x+':'')})})
+  }
   g.beam('white',[0,15,L*.8],[0,34,L*.8],.8);g.box('lamp',[0,34.6,L*.8],[1.2,1.2,1.2]);g.box('beacon',[0,58,-L*.62],[1,1,1]);g.beam('white',[0,49,-L*.62],[0,58,-L*.62],.8)
 }
 export function docks(k){

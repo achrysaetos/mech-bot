@@ -3,8 +3,8 @@
 //   color   linear tint      finish  metal, roughness, strength of the glow, 1 on a bevel (paint wears off there)
 //   glow    colour of the glow
 // Concrete is what has no metal and a roughness of .85 or more. Units are metres.
-// A drawing can be built plain, for things that stand far away: what is thinner than `fine` metres is left out,
-// unless it glows, and edges lose their bevel.
+// A drawing can be built plain, for things that stand far away. Bars and pipes thinner than `fine` metres are left
+// out, and boxes shorter than three times that, unless they glow. Edges lose their bevel. Sheets and prisms stay.
 import {BufferAttribute, BufferGeometry, Color, Euler, Float32BufferAttribute, Matrix4, Quaternion, ShapeUtils, Vector2, Vector3} from 'three'
 import {GLOW} from '../../mech/palette.js'
 

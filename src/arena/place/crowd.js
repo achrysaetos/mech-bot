@@ -7,7 +7,7 @@ import {decal} from '../../render/layers.js'
 import {photograph, WHO, POSES, WIDE as PITCH, TALL} from './people.js'
 
 // They are drawn with the solids, so the haze and the light beams in front of them are those of the steps.
-export function crowd({bays,put,home}){
+export function crowd({bays,put,home,alarm}){
   const position=[],seat=[],index=[]
   // From the highest row to the lowest, so that whoever sits in front is drawn last.
   const add=(r,y,row,x0,x1)=>{
@@ -15,7 +15,7 @@ export function crowd({bays,put,home}){
     position.push(x1,y,r,x0,y,r,x0,y+TALL,r,x1,y+TALL,r);for(const [x,v] of [[x1,0],[x0,0],[x0,1],[x1,1]])seat.push(-x/PITCH,v,row)
     index.push(o,o+1,o+2,o,o+2,o+3)
   }
-  // The guests in the lounges stand behind the glass, and dark panes hide some of them. A few people stand in
+  // The guests stand right at the front of the lounges, and dark panes hide some of them. A few people stand in
   // the corridor that leads to the seats.
   const TIERS=LOWER.length+UPPER.length
   const hall=[LOWER[9][0]+1.6,LOWER[5][1]-.82]
@@ -27,7 +27,7 @@ export function crowd({bays,put,home}){
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(position,3));g.setAttribute('seat',new T.Float32BufferAttribute(seat,3));g.setIndex(index)
-  const film=photograph(),u={...world,people:{value:film.tone},facing:{value:film.side},time:{value:0},mood:{value:0},wave:{value:-9},spill:{value:new T.Color(.1,.12,.15)},phones:{value:.05},rainy:{value:0},home,
+  const film=photograph(),u={...world,people:{value:film.tone},facing:{value:film.side},time:{value:0},mood:{value:0},wave:{value:-9},spill:{value:new T.Color(.1,.12,.15)},phones:{value:.05},rainy:{value:0},home,alarm,
     burst:{value:new T.Vector4(0,0,0,0)}}                          // where something happened (x, z), how loud it was, seconds ago
   const m=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,vertexShader:'#define VERTEX\n'+worldGLSL+`
     attribute vec3 seat;varying vec3 id,where,lamps,toward;varying float bay;
@@ -39,7 +39,7 @@ export function crowd({bays,put,home}){
       gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader:worldGLSL+`
     varying vec3 id,where,lamps,toward;varying float bay;
-    uniform sampler2D people,facing;uniform float time,mood,wave,phones,rainy,home;uniform vec3 spill;uniform vec4 burst;
+    uniform sampler2D people,facing;uniform float time,mood,wave,phones,rainy,home,alarm;uniform vec3 spill;uniform vec4 burst;
     vec4 dice(float n){return fract(sin(vec4(n,n+17.3,n+41.7,n+93.1))*vec4(43758.5,22578.1,19642.3,31415.9));}
     void main(){
       // What says who sits here has to be exact, and values that come from the corners are not quite.
@@ -91,7 +91,7 @@ export function crowd({bays,put,home}){
       float sun=max(0.,dot(N,keyDir))*open;
       float deep=mix(.3,1.,smoothstep(.1,1.1,v))*(row<17.?1.:mix(1.,.62,(row-17.)/19.));
       vec3 light=(mix(groundColor*.6,skyColor,N.y*.4+.5)*(.6+.4*dot(N,-out_))+spill)*deep+(lamps*max(0.,dot(N,toward)+.12*(1.-length(toward)))+keyColor*sun)*mix(.35,1.,deep);
-      if(guest)light=vec3(.62,.38,.2)*(.3+.7*max(0.,N.y));
+      if(guest)light=mix(vec3(.62,.38,.2),vec3(.71,.023,.02),alarm)*(.3+.7*max(0.,N.y));
       vec3 col3=c*light;
       // Phones held up, and the flash of a camera now and then.
       vec2 hand=q-vec2(.1,pose<.5?1.0:pose>2.5?1.9:1.42);
