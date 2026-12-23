@@ -78,8 +78,9 @@ export function compile(mech,{named=false,audit=true}={}){
 }
 
 // The fight version: the whole mech in one mesh with one bone per part and its colours in the
-// vertices, so that it takes a single draw call. Bone order follows mech.parts.
-export function compact(mech){
+// vertices, so that it takes a single draw call. Bone order follows mech.parts. The level 'crowd' has a
+// third of the triangles.
+export function compact(mech,level='fight'){
   const bones=Object.keys(mech.parts),names=Object.keys(mech.finishes)
   const looks=names.map(n=>{
     const [hex,metal,rough,glow=0,strength=0]=mech.finishes[n]
@@ -89,7 +90,7 @@ export function compact(mech){
   })
   const data={position:[],normal:[],bone:[],tint:[],finish:[],glow:[]},index=[],seen=new Map()
   const boxes=bones.map(()=>new Box3()),corner=new Vector3()
-  for(const p of design(mech,true)){
+  for(const p of design(mech,level)){
     const slot=names.indexOf(p.mat),bone=bones.indexOf(p.unit)
     const {positions,normals}=toTriangles(p.m),look=looks[slot]
     seen.clear()

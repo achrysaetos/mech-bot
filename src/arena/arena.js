@@ -65,7 +65,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     cast=[]
     for(const f of fight.battle.fighters){
       await announce(f.mech,'Building '+f.mech.name)
-      const view=new MechView(f.mech),wake=new Wake(f.mech)
+      const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
       if(running&&!stills.has(f.mech.id))still(view)
       cast.push({view,wake,body:new Body(f,view,wake,fx)})
