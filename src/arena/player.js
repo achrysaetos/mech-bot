@@ -66,7 +66,7 @@ export function player({canvas,pause}){
     if(match.phase==='bell')pull.primary=pull.secondary=pull.special=false
     const state={...sight.steer({forward,side}),aim:sight.aim.toArray(),target:sight.lock,guard,...pull}
     for(const name in KEYS)state[name]=down(KEYS[name])
-    if(ticks%4===0)buttons.draw(me,state)
+    if(ticks%4===0)buttons.draw(me,{offer:!!match.battle.offer?.(me)||!!me.swap,many:sight.foes.length>1})
     return state
   }
   let lastArrow=-99
@@ -151,6 +151,7 @@ export function player({canvas,pause}){
     if(code==='Digit2'){if(!e.repeat)guard=!guard;return}
     if(!HELD.has(code))return
     e.preventDefault()
+    if(mode==='touch'){mode='cursor';cursor=[0,0]}
     if(!e.repeat)taps.set(code,ticks+TAP)
     keys.add(code)
   })

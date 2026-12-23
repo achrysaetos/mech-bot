@@ -244,7 +244,7 @@ export class Body{
       if(fighter.mech.zones[e.zone].vital||zone.gone)return
       if(e.sheds)this.shed(zone,e)
       else this.wreck(zone)
-    }else if(e.type==='crew'){if(e.stage==='done'&&e.zone)this.mend(e.zone)}
+    }else if(e.type==='crew'){if(e.stage==='done')for(const zone of new Set([e.zone,e.gun]))if(zone)this.mend(zone)}
     else if(e.type==='crash'){this.pose();hull.crash(e)}
     else if(e.type==='down'&&!this.held)this.fall({by:e.by})
   }

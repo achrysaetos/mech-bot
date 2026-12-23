@@ -44,7 +44,7 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 
 | Job | Effect |
 | --- | --- |
-| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core |
+| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core or a gun from the crane. An empty right arm gets the mech's own gun back |
 | `{id:'rearm',kind:'rearm'}` | Both support systems are full again |
 | `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
 
@@ -52,9 +52,13 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 - `match.choose(id,jobId)` picks a job. A pilot that says nothing gets the recommended one.
 - `match.crew.hurry(id)` says that a pilot does not want to wait. Computer pilots never do. The clock jumps to the last three seconds when everyone is ready and the work is done.
 - `match.crew.progress(corner)` and `match.crew.deadline(corner)` are for the display.
-- `{type:'crew',who,stage,job,at,zone,drop,take}` is the event. `stage` is `start` or `done`, and `job` is the kind of job.
+- `{type:'crew',who,stage,job,at,zone,drop,take,gun}` is the event. `stage` is `start` or `done`, and `job` is the kind of job. `gun` is there when the mech's own gun came back with the part.
 
 A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the damage of the round by weapon (`taken`) and by zone (`parts`), the recommended job (`chief`) and the other crew's job if that is known (`answer`).
+
+[breakroom.js](breakroom.js) is the screen of the break. The player chooses with 1, 2, 3 or the arrow keys and orders the job with Enter. A second Enter says that the round may start. Tab calls `eye.follow` with the rival's id, and with `null` to look back. The text stays at the left edge and in the lower right corner. While it is open, `body` has the class `crew-break`.
+
+[chief.js](chief.js) finds the one sentence that the crew chief says. Each fact about the round has a weight, and the heaviest one wins. The chief does not repeat a fact in the second break, and says so when a bad habit is gone.
 
 ## Computer pilots
 
@@ -90,6 +94,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [arena.js](arena.js), [governor.js](governor.js) | The page mode: loading, the loop, switching it on and off, and the picture size on slow graphics cards |
 | [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
 | [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
+| [breakroom.js](breakroom.js), [chief.js](chief.js), [names.js](names.js) | The screen of the break, what the crew chief says, and parts and guns in words |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
 | [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |
@@ -98,4 +103,5 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
 | [sight.js](sight.js), [shoulder.js](shoulder.js) | What the player looks and aims at, and where from |
 | [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
-| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | The display, the dialogs and their style |
+| [cockpit.js](cockpit.js) | The instruments at the edges: clock, cores, both mechs as figures, guns, support, stance, swaps, and what the rival says |
+| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | Standings and tags for those who watch, big calls, menu buttons, dialogs and their style |

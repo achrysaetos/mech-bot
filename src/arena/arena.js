@@ -62,7 +62,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(!place){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
-      await fx.load(r)
+      await fx.load(r);eye.through((from,to)=>fx.gas.hides(from,to))
       extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software,pipeline,r}))
     }
     const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
@@ -123,7 +123,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     for(const l of extras)l.face?.(camera)
     pipeline.shadow(eye.focus,eye.span,190)
     pipeline.draw(camera,fx.root,{lapse,pace:eye.pace});lapse=0
-    panel.update(match,{camera,watch:eye.watch,paused})
+    panel.update(match,{camera,hands,dt:drawn,watch:eye.watch,paused})
     front.update(drawn,{hands,camera,hidden:panel.clean});drawn=0
   }
   function frame(now){

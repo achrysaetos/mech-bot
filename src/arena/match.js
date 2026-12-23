@@ -80,7 +80,7 @@ export class Match{
     if(live)this.supply.step()
     this.events=battle.step(inputs)
     if(live){
-      this.fought+=dt;this.ledger.watch(dt)
+      this.fought+=dt
       // The battle has looked for a winner already, before the rules strike.
       if(!battle.ended){
         if(this.phase==='overtime')this.squeeze(dt)
@@ -91,6 +91,7 @@ export class Match{
     }
     this.crew?.step(dt)
     for(const e of this.events)this.record(e)
+    if(live||late)this.ledger.watch(dt)
     if(battle.ended&&(live||late)){
       this.winner=this.events.find(e=>e.type==='end')?.team??null
       this.standings.forEach((id,i)=>this.tally[id].place=i+1)

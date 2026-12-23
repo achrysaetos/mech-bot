@@ -7,6 +7,12 @@ const MARCH=`
 uniform mat3 eyeTurn;uniform int steps;uniform float shafts;
 out vec4 o;
 float thick(float y){return hazeShape.x*exp(-max(y,0.)/hazeShape.y)+hazeShape.z;}
+// The light that air throws towards the eye between two angles of a ray around a lamp: mostly what shines
+// nearly straight at the eye. It is the integral of .022+.4*sin^8 for the half of the ray before the lamp.
+float thrown(float a){
+  float b=min(a,0.),s=sin(b),q=s*s;
+  return .022*a+.4*(.2734375*b-cos(b)*s*(.2734375+q*(.1822917+q*(.1458333+q*.125))));
+}
 void main(){
   vec3 ray=vec3((st*2.-1.)*lens,-1.);
   float slant=length(ray),far=solidDepth(st)*slant,end=min(far,340.),past=0.,left=1.;
@@ -39,13 +45,14 @@ void main(){
     from=max(from,0.);to=min(to,end);
     if(to<=from)continue;
     float h=sqrt(max(cc-cr*cr,1.)),low=atan((from+cr)/h),high=atan((to+cr)/h),part=(high-low)/4.;
-    vec3 light=vec3(0.);
+    float light=0.,before=thrown(low);
     for(int i=0;i<4;i++){
-      float t=h*tan(low+(float(i)+jump)*part)-cr;
+      float t=h*tan(low+(float(i)+jump)*part)-cr,after=thrown(low+(float(i)+1.)*part);
       vec3 p=eyeAt+ray*t,d=lamp.xyz-p;d*=inversesqrt(max(dot(d,d),1.));
-      light+=smoothstep(beam.w,mix(beam.w,1.,.5),-dot(d,beam.xyz))*(.022+.4*pow(max(dot(ray,d),0.),8.))*thick(p.y)*clearness(p);
+      light+=smoothstep(beam.w,mix(beam.w,1.,.5),-dot(d,beam.xyz))*(after-before)*thick(p.y)*clearness(p);
+      before=after;
     }
-    sum+=floodColor[k]*light*part/h;
+    sum+=floodColor[k]*light/h;
   }
   // Lamps and flashes: the light they leave along the whole ray, which needs no steps.
   for(int k=0;k<${POOL};k++){

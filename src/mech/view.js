@@ -60,6 +60,10 @@ export class MechView{
       node.quaternion.copy(q)
       node.position.fromArray(this.mech.joints[joint].at).applyQuaternion(q).negate().add(p)
     })
+    for(const [part,signal] of this.mech.heats){
+      const hot=Math.round(Math.min(1,Math.max(0,drive.levels[signal]))*255)/255
+      if(this.wear&&hot!==this.wear.image.data[this.names.indexOf(part)*4+2])this.mark({hot},[part])
+    }
     this.root.quaternion.setFromAxisAngle(UP,drive.yaw)
     if(world)this.root.position.copy(drive.pos)
   }
@@ -85,16 +89,17 @@ export class MechView{
   // Put a part that broke off back on the mech.
   retrieve(part){
     if(!this.loose.delete(part))return
-    this.root.add(this.node(part));this.hide(part,false);this.mark({char:0,flash:0},[part]);this.dressed=null
+    this.root.add(this.node(part));this.hide(part,false);this.mark({char:0,flash:0,hot:0},[part]);this.dressed=null
   }
-  // char darkens a part and puts out its lights, flash makes it glow. Both run from 0 to 1.
-  mark({char,flash},parts=this.names){
+  // char darkens a part and puts out its lights, flash makes it glow, hot makes its metal glow with heat. All run from 0 to 1.
+  mark({char,flash,hot},parts=this.names){
     if(!this.wear)return
     const {data}=this.wear.image
     for(const part of parts){
       const i=this.names.indexOf(part)*4
       if(char!==undefined)data[i]=char
       if(flash!==undefined)data[i+1]=flash
+      if(hot!==undefined)data[i+2]=hot
     }
     this.wear.needsUpdate=true
   }
@@ -104,7 +109,7 @@ export class MechView{
     this.hidden.clear()
     for(const n of this.nodes){n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true}
     this.root.position.set(0,0,0);this.root.quaternion.identity()
-    this.mark({char:0,flash:0})
+    this.mark({char:0,flash:0,hot:0})
     this.dressed=null;this.equip()
   }
   // The pose has jumped, for one part or for all. The picture then forgets where it was before.
