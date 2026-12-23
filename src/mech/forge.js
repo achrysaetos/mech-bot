@@ -14,7 +14,7 @@ const orient=(m,a)=>{
 const radial=(r,n)=>Array.from({length:n},(_,i)=>[r*Math.cos(i*2*PI/n),r*Math.sin(i*2*PI/n)])
 const detail=r=>r<.035?10:r<.08?16:r<.16?24:36
 // The fight version: rounder than it needs to be at 25 m, without the parts you cannot see from there.
-const SPECK=.15
+const SPECK=.15,FASTENER=.55
 const coarse=r=>r<.09?5:r<.2?6:r<.36?8:r<.7?11:14
 function square(poly,tol){
   // Replace short chamfers by the corner they cut off.
@@ -114,7 +114,7 @@ export class Forge{
     const pt=new Vector3(),world=this.world
     m.verts=m.verts.map(v=>pt.fromArray(v).applyMatrix4(world).toArray())
     if(world.determinant()<0)m.faces.forEach(f=>f.reverse())
-    this.parts.push({mat,m,unit:this.unit,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
+    this.parts.push({mat,m,tag,unit:this.unit,name:this.unit+'_'+(tag||mat)+'_'+this.parts.length})
     return this
   }
   // Profiles in z: x/y, in y: x/z, in x: z/y. Stations can shift and change section.
@@ -206,7 +206,9 @@ export class Forge{
     this.link('chrome',s(.2),s(.94),r*.68)
     this.link('frame',s(.9),s(1),r*1.18)
   }
+  // r is the size of a bolt on a car. Drawn at half of it, or a 13 m machine looks like a toy.
   bolt(x,y,z,r=.026,mat='nickel'){
+    r*=FASTENER
     const f=this.round([x,y,z])
     if(this.lite&&r*f.grow<.07)return
     f.disk('gap',[x,y,z],'z',r*1.34,r*.39,r*.12,12,'seat')

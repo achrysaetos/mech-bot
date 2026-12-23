@@ -1683,6 +1683,7 @@ export {
   toYUp,
   transform4,
   translate,
+  triangulateFace,
   tubeAlong,
   wallRun,
   writeAll,
