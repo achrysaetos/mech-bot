@@ -35,7 +35,7 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
     if(on){
       reset()
       // Warm start the repeating walk so both contact and acceleration match at the edit.
-      for(let i=0;i<cycle;i++)drive.step(sequence(i*TIMESTEP))
+      for(let i=0;i<cycle;i++)drive.step(sequence(i*TIMESTEP,mech.chassis.turn))
     }
     $('demoplay').setAttribute('aria-pressed',String(on))
     $('demoplay').querySelector('span').textContent=on?'Take over':'Demo'
@@ -87,7 +87,7 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
       steer:+pressed('KeyQ')-pressed('KeyE'),jump:pressed('Space'),boost:pressed('ShiftLeft')}
   }
   function tick(){
-    const input=demo?sequence(sim%cycle*TIMESTEP):control()
+    const input=demo?sequence(sim%cycle*TIMESTEP,mech.chassis.turn):control()
     drive.step(input)
     sim++
     steadyY=damp(steadyY,drive.altitude,9,TIMESTEP)
@@ -128,7 +128,7 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
     room.update(drive);wake.update(drive,{world:false});compose()
     pipeline.draw(camera,room.root)
     if(!record){
-      const input=demo?sequence(sim%cycle*TIMESTEP):control()
+      const input=demo?sequence(sim%cycle*TIMESTEP,mech.chassis.turn):control()
       const states={KeyW:input.forward>0,KeyS:input.forward<0,KeyA:input.side>0,KeyD:input.side<0,KeyQ:input.steer>0,KeyE:input.steer<0,Space:input.jump,ShiftLeft:input.boost}
       for(const b of buttons)b.classList.toggle('held',!!states[b.dataset.code])
       $('speed').textContent=String(Math.round(drive.vel.length()*3.6)).padStart(2,'0')
