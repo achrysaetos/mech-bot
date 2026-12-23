@@ -9,6 +9,7 @@ import {
 } from './works.js'
 import {Forge} from '../mech/forge.js'
 import {LAYER} from '../render/scans.js'
+import {decal} from '../render/layers.js'
 import broadside from '../mechs/broadside/mech.js'
 import {annularPrism, flatShade, prism, smoothShade} from '../../geometry-quality-kit/procedural-mesh.js'
 
@@ -312,7 +313,7 @@ const NEAR=[...DECK.flatMap(y=>[[6.85,y-.45,-.3,26],[6.85,y-.45,-3.7,20],[2.6,y-
 
 export function berths(parent){
   const home=BERTHS.map(b=>place([b.at[0],0,b.at[1]],b.yaw)),steel=gear({near:NEAR,fold:FOLD}),open=gear({open:true,near:NEAR,fold:FOLD}),six=BERTHS.length
-  const still={frame:put(parent,cast(frame),home,{material:steel}),grate:put(parent,cast(gratings),home,{material:open,shadow:false})}
+  const still={frame:put(parent,cast(frame),home,{material:steel}),grate:decal(put(parent,cast(gratings),home,{material:open,shadow:false}))}
   const rig=new Rig(),moving={},MANY={bridge:4,arm:4,finger:4,barrel:4,rod:4,lock:4,lamp:2}
   for(const [name,draw] of Object.entries({bridge,arm,finger,barrel,rod,lock,lamp:lampArm}))moving[name]=rig.add(name,cast(draw),six*MANY[name])
   const signs=paint(home);signs.build(parent).name='berth signs'

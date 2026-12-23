@@ -39,6 +39,7 @@ void main(){
   #ifdef USE_SKINNING
     vec4 rest=bindMatrix*was;
     was=wasBone(skinIndex.x)*rest*skinWeight.x+wasBone(skinIndex.y)*rest*skinWeight.y+wasBone(skinIndex.z)*rest*skinWeight.z+wasBone(skinIndex.w)*rest*skinWeight.w;
+    was.w=1.;   // a bone may carry other numbers in its last row
   #else
     was=wasWorld*was;
   #endif

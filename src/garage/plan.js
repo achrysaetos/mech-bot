@@ -14,12 +14,18 @@ export const BERTHS=[
 const LINE=['kestrel','thunderhead','longreach','broadside','stiletto']
 export const lineUp=mechs=>[...LINE.map(id=>mechs.find(m=>m.id===id)).filter(Boolean),...mechs.filter(m=>!LINE.includes(m.id))].slice(0,BERTHS.length)
 export const PITCH=20                            // from one berth to the next, along the aisle
-// The gun wall closes the +z end and looks down the hall. Slots hold one gun each, muzzle to the left.
-// `at` is the middle of the gun. The wall is as thick as z 24.4 to 26.
-export const WALL={z:24.4,slots:[0,1,2,3,4,5,6,7].map(i=>({at:[(i%4-1.5)*8.6,i<4?9.2:4.4,23.4]}))}
+// The gun rack closes the +z end and looks down the hall. It is as thick as z 24.4 to 26, and the guns lie
+// in front of it, muzzle to the right. `x,y` is the middle of a gun, `w` the room for it. A gun without a bay
+// of its own takes the spare one. The hoist runs at height `rail`.
+export const WALL={z:24.4,width:32,rail:18.6}
+export const BAYS={
+  breach:{x:10.4,y:4.3,w:9.6},cutter:{x:0,y:4.3,w:9.6},siege:{x:-10.4,y:4.3,w:9.6},
+  rail:{x:6.6,y:8.5,w:16},pike:{x:-8.8,y:8.5,w:11},
+  smgR:{x:10.4,y:12.6,w:9.6},autocannon:{x:0,y:12.6,w:9.6},spare:{x:-10.4,y:12.6,w:9.6}
+}
 export const START={at:[2.6,17],look:[-1.5,5.2,-30]}
 // Where you may walk, before the things that stand in the way.
-export const FLOOR={x:[-23,23],z:[-57,22.5]}
+export const FLOOR={x:[-23,23],z:[-57,22.6]}
 // A point in the frame of a berth: `ahead` of the mech, `side` to its left, `up` from the floor.
 export const beside=({at,yaw},side,up,ahead)=>[at[0]+Math.sin(yaw)*ahead+Math.cos(yaw)*side,up,at[1]+Math.cos(yaw)*ahead-Math.sin(yaw)*side]
 // Rectangles [x0,z0,x1,z1] that a person cannot walk through: feet and service towers of a berth.

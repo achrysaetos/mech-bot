@@ -53,12 +53,12 @@ body:has(>.gm[data-screen=result])>#arenaPad,body:has(>.gm[data-screen=result])>
 .gm .plate{width:var(--col)}
 .gm .plate>.big{margin:.95em 0 .2em}
 .gm .plate>.go{margin-top:.55em}
-.gm .plate .wash{inset:-1.5em -1.6em calc(-1*var(--v)) calc(-1*var(--m));z-index:-1}
+.gm .plate .wash{inset:-7em -14em calc(-1*var(--v)) calc(-1*var(--m));z-index:-1;mask:linear-gradient(90deg,#000 calc(100% - 15em),#000a calc(100% - 9em),#0000),linear-gradient(0deg,#000 calc(100% - 7em),#000a calc(100% - 4em),#0000);mask-composite:intersect}
 .gm .plate{isolation:isolate}
 
 .gm .side{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);width:calc(var(--m) + var(--col));padding:var(--v) 0 var(--v) var(--m)}
 .gm .side>*{position:relative}
-.gm .side>.wash{position:absolute;inset:0 -1.6em 0 0}
+.gm .side>.wash{position:absolute;inset:0 -11em 0 0;mask:linear-gradient(90deg,#000 calc(100% - 11em),#000a calc(100% - 7em),#0000)}
 .gm-sheet{overflow:hidden auto;scrollbar-width:none;margin:0 0 0 calc(-1*var(--m));padding:.85em 3px 3px var(--m);pointer-events:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;justify-content:space-between;gap:.75em}
 .gm-sheet::-webkit-scrollbar{display:none}
 .gm-facts,.gm-group{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr) minmax(0,1fr);column-gap:1em}
@@ -108,12 +108,12 @@ body:has(>.gm[data-screen=result])>#arenaPad,body:has(>.gm[data-screen=result])>
 
 @media(max-aspect-ratio:1/1){
   .gm{--name:min((100vw - 2*var(--m))/6.6,10vh);--col:calc(100vw - 2*var(--m))}
-  .gm .plate .wash{right:calc(-1*var(--m))}
+  .gm .plate .wash{right:calc(-1*var(--m));mask:linear-gradient(0deg,#000 calc(100% - 7em),#000a calc(100% - 4em),#0000)}
   .gm-title .gm-foot{grid-template-columns:1fr;align-content:space-between}
   .gm-title .ways{justify-content:flex-start}
   .gm .side{width:auto;padding-right:var(--m);grid-template-rows:auto 1fr minmax(0,calc(50dvh - var(--v) - 4.2em)) 4.2em}
-  .gm .side>.wash{inset:50% 0 0;--least:.62}
-  .gm .side>.top{--least:0;inset:0 0 auto;height:calc(var(--v)*2 + var(--name)*.8)}
+  .gm .side>.wash{inset:calc(50% - 5em) 0 0;--least:.62;mask:linear-gradient(0deg,#000 calc(100% - 5em),#0000)}
+  .gm .side>.top{--least:0;mask:linear-gradient(#000 70%,#0000);inset:0 0 auto;height:calc(var(--v)*2 + var(--name)*.8)}
   .gm .side>.gm-sheet{grid-row:3;margin-right:calc(-1*var(--m));padding-right:var(--m);justify-content:flex-start;gap:1.3em}
   .gm-group.two .rows{grid-column:1/4;--next:.5}
   .gm-group.two .rows ul{grid-template-columns:1fr 1fr}

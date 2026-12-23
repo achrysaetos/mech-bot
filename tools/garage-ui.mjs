@@ -19,7 +19,7 @@ async function visit(options){
     run:seconds=>page.evaluate(s=>{for(let i=0;i<s*30&&garage.running;i++)garage.advance(1/30);if(garage.running)garage.paint()},seconds),
     text:()=>page.evaluate(()=>[...document.querySelectorAll('.gm>section:not(.gone)')].map(n=>n.innerText).join('\n')),
     open:()=>page.goto(pageURL('?verify')),
-    async built(){await page.waitForFunction(()=>window.garage?.state?.().built===5||document.body.dataset.error,null,{timeout:240000});await page.evaluate(()=>garage.suspend(true))},
+    async built(){await page.waitForFunction(()=>window.garage?.state?.().built||document.body.dataset.error,null,{timeout:240000});await page.evaluate(()=>garage.suspend(true))},
     // The words are where they belong when nothing moves any more.
     still:()=>page.waitForFunction(()=>!document.querySelector('.gm .gone')&&!document.querySelector('.gm').getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations===1),null,{timeout:30000}),
     async arena(){
@@ -76,7 +76,7 @@ try{
   await go.open()
   await page.waitForFunction(()=>window.garage?.state,null,{timeout:120000})
   const early=await page.evaluate(()=>{dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}));return [garage.state().built,garage.state().phase,document.querySelector('.gm-title').innerText]})
-  assert.ok(early[0]<5,'the page was ready too soon to see it wait');assert.equal(early[1],'title','a key goes in before the mechs stand there')
+  assert.ok(!early[0],'the page was ready too soon to see it wait');assert.equal(early[1],'title','a key goes in before the mechs stand there')
   assert.match(early[2],/Opening the hangar|Building/);assert.doesNotMatch(early[2],/Press any key/,'the way in shows too early')
   await go.built();await go.still()
   assert.ok(await page.isHidden('#loading'))

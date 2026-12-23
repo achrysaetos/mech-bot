@@ -5,6 +5,7 @@ import {flatShade, prism, tubeAlong} from '../../geometry-quality-kit/procedural
 import {compact} from '../mech/build.js'
 import {LAYER, scans, scansGLSL} from '../render/scans.js'
 import {lit} from '../render/lit.js'
+import {decal} from '../render/layers.js'
 import {O, PI, finishes as basic, nut, rect} from './kit.js'
 
 export const lcg=seed=>()=>{seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
@@ -254,14 +255,13 @@ export class Rig{
   add(name,geometry,n=1){
     const first=this.count;this.pieces.push({name,geometry,n,first});this.count+=n
     return {
-      place:(i,m)=>{const a=this.data,o=(first+i)*16;for(let k=0;k<16;k++)if((k&3)!==3)a[o+k]=m.elements[k];this.wet()},
-      lamps:(i,...v)=>{const a=this.data,o=(first+i)*16;v.forEach((n,k)=>{a[o+k*4+3]=n});this.wet()}
+      place:(i,m)=>{const a=this.bones[first+i].matrixWorld.elements;for(let k=0;k<16;k++)if((k&3)!==3)a[k]=m.elements[k]},
+      lamps:(i,...v)=>{const a=this.bones[first+i].matrixWorld.elements;v.forEach((n,k)=>{a[k*4+3]=n})}
     }
   }
-  wet(){if(this.bones.boneTexture)this.bones.boneTexture.needsUpdate=true}
   build(parent,material=gear()){
     const names=['position','normal','color','finish','glow','stuff'],sum=k=>this.pieces.reduce((s,p)=>s+p.n*k(p.geometry),0),total=sum(g=>g.attributes.position.count),g=new T.BufferGeometry()
-    const out=Object.fromEntries(names.map(k=>{const {itemSize,array}=this.pieces[0].geometry.attributes[k];return [k,new T.BufferAttribute(new array.constructor(total*itemSize),itemSize)]}))
+    const out=Object.fromEntries(names.map(k=>{const {itemSize,array,normalized}=this.pieces[0].geometry.attributes[k];return [k,new T.BufferAttribute(new array.constructor(total*itemSize),itemSize,normalized)]}))
     const bone=new Uint16Array(total*4),weight=new Uint8Array(total*4),index=new Uint32Array(sum(g=>g.index.count))
     let v=0,t=0
     for(const {geometry:q,n,first} of this.pieces)for(let c=0;c<n;c++){
@@ -273,10 +273,10 @@ export class Rig{
     }
     for(const k of names)g.setAttribute(k,out[k])
     g.setAttribute('skinIndex',new T.BufferAttribute(bone,4));g.setAttribute('skinWeight',new T.BufferAttribute(weight,4,true));g.setIndex(new T.BufferAttribute(index,1))
-    const still=new T.Bone(),mesh=this.mesh=new T.SkinnedMesh(g,material),bones=this.bones=new T.Skeleton(Array(this.count).fill(still),Array.from({length:this.count},()=>new T.Matrix4()))
-    bones.computeBoneTexture();bones.update=()=>{}            // place() writes the matrices, there are no bones to read
-    this.data=bones.boneTexture.image.data;this.data.fill(0)
-    mesh.bind(bones,new T.Matrix4());mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false
+    // The bones hang on nothing. place() writes where they are in the world, and a skeleton reads just that.
+    const mesh=this.mesh=new T.SkinnedMesh(g,material),bones=this.bones=Array.from({length:this.count},()=>new T.Bone())
+    for(const b of bones)b.matrixWorld.elements.fill(0)
+    mesh.bind(new T.Skeleton(bones,bones.map(()=>new T.Matrix4())),new T.Matrix4());mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false
     parent.add(mesh)
     return mesh
   }
@@ -463,7 +463,7 @@ export class Signs{
   }
   material(){
     if(this.look)return this.look
-    const m=new T.MeshStandardMaterial({map:this.texture(),alphaTest:.45,roughness:.58,metalness:.05,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
+    const m=new T.MeshStandardMaterial({map:this.texture(),transparent:true,depthWrite:false,alphaTest:.02,roughness:.58,metalness:.05,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
     m.customProgramCacheKey=()=>'signs'
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,scans)
@@ -479,7 +479,7 @@ export class Signs{
   }
   build(parent){
     const mesh=new T.Mesh(this.geometry(),this.material());mesh.receiveShadow=true;mesh.userData.still=true
-    parent.add(mesh)
+    parent.add(decal(mesh))
     return mesh
   }
 }

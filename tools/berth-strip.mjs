@@ -30,7 +30,7 @@ async function strip(){
     const page=await browser.newPage({viewport:{width,height}})
     page.on('pageerror',e=>console.error(e.stack));page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
     await page.goto(pageURL('?verify'))
-    await page.waitForFunction(()=>window.garage?.state?.().built===5||document.body.dataset.error,null,{timeout:240000})
+    await page.waitForFunction(()=>window.garage?.state?.().built||document.body.dataset.error,null,{timeout:240000})
     await page.evaluate(([i,play,cam,at,skip])=>{
       garage.suspend(true);window.log=[];window.now=0
       addEventListener('garage',({detail:d})=>{if(['step','ui','near','fit','launch','lamp'].includes(d.type))return;log.push([now,d])})

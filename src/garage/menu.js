@@ -278,7 +278,8 @@ export function menu({title,act}){
   function shade(){
     const canvas=document.querySelector('canvas'),k=canvas.width/innerWidth
     for(const w of view?.node.querySelectorAll('.wash')??[]){
-      const r=w.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),W=Math.min(innerWidth,r.right)-x,H=Math.min(innerHeight,r.bottom)-y
+      // It fades out past the text, so only what lies behind its parent counts.
+      const r=w.getBoundingClientRect(),p=w.parentNode.getBoundingClientRect(),x=Math.max(0,r.left,p.left),y=Math.max(0,r.top,p.top),W=Math.min(innerWidth,r.right,p.right)-x,H=Math.min(innerHeight,r.bottom,p.bottom)-y
       if(W<1||H<1)continue
       const c=document.createElement('canvas').getContext('2d');c.canvas.width=c.canvas.height=160
       c.imageSmoothingQuality='medium';c.drawImage(canvas,x*k,y*k,W*k,H*k,0,0,160,160)
