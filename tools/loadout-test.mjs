@@ -91,6 +91,15 @@ const tests={
       }
     }
   },
+  'every gun fires in the stance too'(){
+    for(const mech of all){
+      const {f,run}=meet(mech,25);run(3,{brace:true})
+      for(const w of Object.values(mech.weapons))if(w.place!==mech.brace?.rests||!w.place){
+        if(skips(f,f.weapons[w.id]))continue
+        assert.ok(mine(run(5,{brace:true,[w.slot]:true}),'fire',w.id).length,`${w.id} of ${mech.id} is silent`);run(2,{brace:true})
+      }
+    }
+  },
   'a stance can keep a hand busy'(){
     const {run}=meet(longreach);run(3,{brace:true})
     assert.ok(!mine(run(3,{brace:true,secondary:true}),'fire','machinegunL').length);run(2)
