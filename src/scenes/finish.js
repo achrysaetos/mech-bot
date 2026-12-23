@@ -1,0 +1,105 @@
+// The end of a duel. The loser is beaten already when this begins: it goes down on a knee, the winner
+// takes its stance and fires its main gun, and the wreck falls. Then the winner behind the result.
+import {acts} from './acts/index.js'
+import {cast} from '../combat/shapes.js'
+import {Vector3} from 'three'
+
+const PATIENCE=1.5     // seconds that a winner's pilot has for the trigger, before it goes by itself
+
+// A clear place for the winner: at its distance, near the way it stands now, with a free line of fire.
+function post(s,me,foe,range){
+  const {battle}=s,from=foe.bearing(me),limit=battle.arena.radius-me.mech.chassis.radius-2,muzzle=new Vector3(),to=foe.heart(),way=new Vector3()
+  for(const r of [1,.8,1.25,.65,1.5])for(let i=0;i<24;i++){
+    const yaw=from+(i%2?1:-1)*Math.ceil(i/2)*.26,d=range*r
+    muzzle.set(foe.at.x+Math.sin(yaw)*d,me.mech.height*.6,foe.at.z+Math.cos(yaw)*d)
+    if(Math.hypot(muzzle.x,muzzle.z)>limit)continue
+    way.copy(to).sub(muzzle)
+    if(battle.solids.some(w=>cast(muzzle,way,w,me.mech.chassis.radius,1)<1))continue
+    return {at:[muzzle.x,muzzle.z],yaw:yaw+Math.PI}
+  }
+  return null
+}
+
+export function* finish(s){
+  const {match,actors,text,battle}=s,won=battle.fighters.findIndex(f=>f.alive),me=actors[won],foe=actors[1-won]
+  if(!me)return
+  const act=acts(me.mech.id)
+  // A shot that comes late must not hit the winner either.
+  foe.spare()
+  try{
+    for(const a of actors)a.stop()
+    // The hit that beat it, slowly.
+    s.send('fatal',foe)
+    s.pace(.25)
+    s.cut(
+      {of:foe.facing(me),from:[[6.4,3.4,8.6],[5.2,3,7.6]],look:foe.heart.bind(foe,undefined),fov:[38,32],time:1,ease:'out',real:true,hand:.5,sees:[foe]},
+      {of:foe.facing(me),from:[[-6.4,3.4,8.6],[-5.2,3,7.6]],look:foe.heart.bind(foe,undefined),fov:[38,32],time:1,ease:'out',real:true,hand:.5}
+    )
+    me.aim(foe)
+    foe.kneel()
+    yield .26
+    s.pace(1);s.send('kneel',foe)
+    yield .75
+    // From behind the loser, at the one who comes for it.
+    const spot=post(s,me,foe,act.range)
+    if(spot)me.place(spot)
+    foe.fade()
+    s.cut(
+      {of:foe.facing(me),from:[[-4.6,2.4,-9.4],[-3.8,2.2,-8.6]],look:[[1.4,4.2,14],[1,4.6,14]],fov:[34,30],time:1.5,ease:'line',hand:.25,sees:[me]},
+      {of:foe.facing(me),from:[[4.6,2.4,-9.4],[3.8,2.2,-8.6]],look:[[-1.4,4.2,14],[-1,4.6,14]],fov:[34,30],time:1.5,hand:.25}
+    )
+    yield .95
+    s.send('aim',me)
+    yield* act.aim(s,me,foe)
+    if(won===match.player){
+      text.ask('Finish it','Fire')
+      let left=PATIENCE,ready=false
+      // The trigger may still be held from the fight.
+      yield ()=>{const down=me.trigger?.primary||me.trigger?.secondary||me.trigger?.special;if(!down)ready=true;return ready&&down||(left-=1/120)<=0}
+      text.ask(null)
+    }
+    s.send('fire',me)
+    foe.events.length=0
+    yield* act.fire(s,me,foe,{watch(){
+      // The loser with its back to the lens, and what comes for it.
+      s.cut(
+        {of:foe.facing(me),from:[[8.6,1.3,-7.4],[9.2,1.4,-8]],look:[[0,5,1],[0,5.4,0]],fov:[40,46],time:2.4,ease:'out',hand:.3,sees:[foe]},
+        {of:foe.facing(me),from:[[-8.6,1.3,-7.4],[-9.2,1.4,-8]],look:[[0,5,1],[0,5.4,0]],fov:[40,46],time:2.4,hand:.3,sees:[foe]},
+        {of:foe.facing(me),from:[[12,3,6],[13,3.2,6]],look:[0,5,0],fov:44,time:2.4,hand:.3}
+      )
+    }})
+    let wait=1.6
+    yield ()=>foe.heard('hit')||(wait-=1/120)<=0
+    if(act.silence){s.pace(.5);yield act.silence*.5;s.pace(1)}
+  }finally{foe.fall(me)}
+  s.send('blow',foe)
+  s.pace(.22);yield .16;s.pace(.6);yield .3;s.pace(1)
+  me.stop();me.input={}
+  yield 1.5
+  s.send('end',me)
+}
+
+// The winner, slowly, for as long as the result stands. The left third stays free for it.
+export function* victory(s){
+  const {actors,battle}=s,won=battle.fighters.findIndex(f=>f.alive),me=actors[won]
+  s.send('start',me)
+  if(!me){
+    s.cut({of:()=>({at:new Vector3(),yaw:0,size:1}),from:[[0,22,-62],[24,20,-58]],look:[0,3,0],fov:44,time:60,ease:'line',hand:.1})
+    for(;;)yield 60
+  }
+  me.stop();me.aim(null)
+  yield* acts(me.mech.id).victory(s,me)
+  for(;;){
+    const front=me.ground()
+    s.cut(
+      {of:front,from:[[5.6,1.5,14.5],[3.2,2,13]],look:[[4.4,7.2,0],[3.9,7.6,0]],fov:[38,36],time:14,ease:'line',hand:.12,sees:[me]},
+      {of:front,from:[[-4.6,1.5,14.5],[-6.2,2,13]],look:[[4.4,7.2,0],[3.9,7.6,0]],fov:[38,36],time:14,ease:'line',hand:.12}
+    )
+    yield 14
+    s.cut(
+      {of:front,from:[[-9.5,5.6,9.4],[-11.5,6.6,5.4]],look:[[3,7.8,0],[1.6,7.8,2.4]],fov:[33,33],time:14,ease:'line',hand:.12,sees:[me]},
+      {of:front,from:[[9.5,3.6,10],[7.5,4,12]],look:[3.6,7.4,-2],fov:34,time:14,ease:'line',hand:.12}
+    )
+    yield 14
+  }
+}

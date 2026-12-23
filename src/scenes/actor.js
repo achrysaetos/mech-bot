@@ -1,0 +1,85 @@
+// A mech that plays a part in a scene. It is moved by the same inputs as in a fight, and by key poses
+// on top. Everything it does is seen, heard and felt through the usual events.
+import {Vector3, MathUtils} from 'three'
+import {wrap} from '../mech/drive.js'
+
+const {clamp}=MathUtils,{hypot,atan2,sin,cos}=Math
+const KESTREL=13.4887
+
+export class Actor{
+  constructor({fighter,view,wake,body},match,fx){
+    Object.assign(this,{fighter,view,wake,body,match,fx,id:fighter.id,mech:fighter.mech,drive:fighter.drive,
+      size:fighter.mech.height/KESTREL,input:{},goal:null,trigger:null,events:[],shown:true})
+    this.home={at:[this.drive.pos.x,this.drive.pos.z],yaw:this.drive.yaw}
+  }
+  get at(){return this.drive.pos}
+  // Metres for a mech of Kestrel's size, from its place on the floor.
+  frame(){return {at:this.drive.pos.clone().setY(this.drive.altitude),yaw:this.drive.yaw,size:this.size}}
+  // The same frame, but on the floor and looking in a direction of its own.
+  ground(yaw=this.drive.yaw){return ()=>({at:this.drive.pos.clone().setY(0),yaw,size:this.size})}
+  // The frame that looks from this mech to another.
+  facing(other){return this.ground(this.bearing(other))}
+  bearing(other){return atan2(other.at.x-this.at.x,other.at.z-this.at.z)}
+  joint(name,out=new Vector3()){return this.drive.locate(name,this.mech.joints[name].at,out)}
+  heart(out=new Vector3()){return this.joint('chest',out).lerp(this.joint('neck',new Vector3()),.5)}
+  // Put it somewhere at a cut.
+  place({at=[this.at.x,this.at.z],yaw=this.drive.yaw,altitude=0,vy=0}){
+    const {drive}=this
+    if(drive.place)drive.place({at,yaw,altitude,vy})
+    else{
+      drive.pos.set(at[0],0,at[1]);drive.yaw=yaw;drive.vel.set(0,0,0);drive.push.set(0,0,0);drive.angular=0
+      Object.assign(drive,{altitude,vy,move:0,boost:0,impact:0,fly:altitude>0?1:0});drive.walker?.reset();drive.pose()
+    }
+    this.fighter.touch();this.view.cut?.()
+  }
+  show(on=true){this.shown=on;this.view.root.visible=on;this.wake.root.visible=on}
+  // Walk or run to a point. `then` faces that way when it is there.
+  walk(to,{boost=false,pace=1,near=1,yaw=null}={}){this.goal={to:new Vector3(to[0],0,to[1]),boost,pace,near,yaw,done:false};return ()=>!this.goal||this.goal.done}
+  stop(){this.goal=null;this.input={}}
+  // Aim at a point, at the heart of another mech, or at what a function returns. null lowers the guns.
+  aim(target){this.sight=target}
+  // A point ahead of it: so many metres away, so high.
+  ahead(far,high,yaw=this.drive.yaw){return new Vector3(this.at.x+sin(yaw)*far,high,this.at.z+cos(yaw)*far)}
+  // Pull a trigger until its guns have started.
+  pull(slot){this.pulled=slot;this.events.length=0}
+  // The input of this tick.
+  act(){
+    const {drive,goal,sight}=this,input={...this.input}
+    if(goal){
+      const dx=goal.to.x-drive.pos.x,dz=goal.to.z-drive.pos.z,d=hypot(dx,dz)
+      if(d<goal.near)goal.done=true
+      const turn=wrap((goal.done?goal.yaw??drive.yaw:atan2(dx,dz))-drive.yaw)
+      input.steer=clamp(turn*3,-1,1)
+      if(!goal.done){input.forward=goal.pace*clamp(1.2-Math.abs(turn)*1.6,0,1);input.boost=goal.boost&&Math.abs(turn)<.5}
+    }
+    if(this.pulled){
+      input[this.pulled]=true
+      if(this.events.some(e=>(e.type==='fire'||e.type==='charge')&&this.mech.weapons[e.weapon].slot===this.pulled))this.pulled=null
+    }
+    if(sight)input.aim=(sight.heart?sight.heart():typeof sight==='function'?sight():sight).toArray()
+    return input
+  }
+  hear(e){if(e.who===this.id)this.events.push(e)}
+  // The first event of this kind since the last call, or nothing.
+  heard(type,test=()=>true){
+    const i=this.events.findIndex(e=>e.type===type&&test(e))
+    return i<0?null:this.events.splice(0,i+1).at(-1)
+  }
+  // A flash, smoke or dust at a point. Kinds: see `burst` in src/arena/effects.js.
+  burst(kind,at,options){this.fx.burst(kind,at,options)}
+  // Beaten, but still on its feet: shots go on hitting it, and it falls when the scene says so.
+  spare(){this.fighter.alive=true;this.drive.spared=true;this.body.hold?.()??(this.body.dying=null)}
+  kneel(){this.drive.topple?.({x:-sin(this.drive.yaw),z:-cos(this.drive.yaw),power:1,style:'kneel'})}
+  // The lights go out.
+  fade(){this.body.dim?.(1)}
+  fall(by){
+    const {fighter,drive,body}=this,x=this.at.x-by.at.x,z=this.at.z-by.at.z,d=hypot(x,z)||1,e={who:this.id,by:by.id,at:this.heart().toArray(),dir:[x/d,0,z/d],power:1.6,time:0}
+    fighter.alive=false;drive.spared=false
+    drive.topple?.({x:x/d,z:z/d,power:1.6,style:'thrown'})
+    if(body.fall)body.fall(e)
+    else body.event({...e,type:'down'})
+  }
+  play(clip,options){return this.drive.scene?.play(clip,options)}
+  update(){if(!this.shown)this.wake.root.visible=false}
+  leave(){this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene?.clear?.()}
+}

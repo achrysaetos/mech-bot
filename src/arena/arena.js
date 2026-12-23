@@ -13,6 +13,7 @@ import {player} from './player.js'
 import {hud} from './hud.js'
 import {governor} from './governor.js'
 import {layers} from './layers.js'
+import {stage} from '../scenes/stage.js'
 
 const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
@@ -20,7 +21,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   const eye=director({canvas}),hands=player({canvas}),stills=new Map()
   const panel=hud({mechs,stills,actions:{start,leave:()=>select(false),pause:()=>suspend(!paused),follow:id=>{eye.follow(id);look()}}})
   const load=governor(),{classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let place=null,fx=null,extras=[],match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
+  let place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
@@ -60,8 +61,10 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software});root.add(place.root,fx.root)
       extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
+      extras.push(scenes=stage({root,place,fx,eye,ground:grounds[0],software}))
     }
-    const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
+    const plan={entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)}
+    const fight=new Match(plan),first=next.entrance&&fight.mode==='duel'&&!scenes.calm()?new Match(plan):null
     // They go after the new ones have been drawn, or three.js would drop the shaders and compile them again.
     const old=cast
     cast=[]
@@ -70,15 +73,28 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
       const view=new MechView(f.mech,{detail:fight.battle.fighters.length>4?'crowd':'fight'}),wake=new Wake(f.mech)
       pipeline.adopt(view);root.add(view.root,wake.root)
       if(running&&!stills.has(f.mech.id))still(view)
-      cast.push({fighter:f,view,wake,body:new Body(f,view,wake,fx)})
+      cast.push({view,wake})
     }
     await announce(eye,'Opening the gates')
-    match=fight;spare=0;loading=false
+    loading=false
     for(const c of old)root.remove(c.view.root,c.wake.root)
-    fx.reset();eye.reset(match);hands.reset(match);panel.reset(match)
-    for(const l of extras)l.reset?.(match,cast)
+    mount(first??fight)
+    // The entrance is played in a match of its own, so the fight that follows starts untouched.
+    if(first)scenes.play('entrance',{entries:next.entries,short:next.short},()=>mount(fight))
     if(running)enter()
     for(const c of old){c.view.dispose();c.wake.dispose()}
+  }
+  // Put a match on the page, with the mechs that stand there already.
+  function mount(next){
+    scenes.stop()
+    match=next;spare=0
+    cast=cast.map(({view,wake},i)=>{
+      const fighter=next.battle.fighters[i]
+      view.restore()
+      return {fighter,view,wake,body:new Body(fighter,view,wake,fx)}
+    })
+    fx.reset();eye.reset(match);hands.reset(match);panel.reset(match)
+    for(const l of extras)l.reset?.(match,cast)
   }
   // The first picture compiles the shaders, so it is drawn while the loading screen still covers it,
   // with the thruster flames that would come later.
@@ -95,7 +111,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     spare=Math.min(.1,spare+world)
     while(spare>=TIMESTEP){
       spare-=TIMESTEP
-      for(const e of match.step(match.player<0?undefined:hands.input(match))){
+      const input=match.player<0?undefined:hands.input(match)
+      for(const e of scenes.on?scenes.step(input):match.step(input)){
         for(const c of cast)c.body.event(e)
         fx.event(e,match);eye.event(e,match);panel.event(e,match)
         for(const l of extras)l.event?.(e,match)
@@ -106,7 +123,10 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     eye.update(dt,match,hands)
     place.update(dt,match)
     for(const l of extras)l.update?.(world,match,dt)
+    if(!scenes.on&&match.phase==='over'&&match.mode==='duel'&&!match.shown&&setup.entrance)close()
   }
+  // The end of a duel: the finishing blow, the rival's gun, and the winner behind the result.
+  function close(){match.shown=true;scenes.play('finish',{},()=>scenes.play('victory'))}
   function paint(){
     const ratio=software?Math.min(.68,640/innerHeight):Math.min(devicePixelRatio,1.6,Math.sqrt(2700000/(innerWidth*innerHeight)))*load.scale
     const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
@@ -164,7 +184,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
   }
   const mode={switchOn,suspend,start,advance,paint,
     resize(){if(running&&paused&&!loading)paint()},
-    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},eye,
+    get running(){return running},get paused(){return paused},get match(){return match},get cast(){return cast},eye,get scenes(){return scenes},get scene(){return scenes?.state??null},skip:()=>scenes?.skip(),close,
     state:()=>({running,paused,phase:match?.phase,clock:match?.clock,tick:match?.battle.tick,winner:match?.winner,watch:eye.watch,...match?.battle.snapshot()})}
   if(new URLSearchParams(location.search).has('verify'))window.arena=mode
   return mode

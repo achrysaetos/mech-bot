@@ -55,7 +55,7 @@ export function director({canvas}){
   camera.rotation.order='YXZ'
   const calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,tracks=[],heat=null,shot=null,seed=1,aspect=1,span=60,pace=1,watch=null
-  let clock=0,followed=null,idle=0,beat=0,lately=[],wideAt=0,knock={age:Infinity,hold:0},trauma=0,shudder=0
+  let guest=null,clock=0,followed=null,idle=0,beat=0,lately=[],wideAt=0,knock={age:Infinity,hold:0},trauma=0,shudder=0
 
   // The rig: where the camera is, where it looks, how wide, and how far obstacles have pushed it,
   // first in good time and then, close up, at once.
@@ -754,6 +754,8 @@ export function director({canvas}){
     }
     const fade=exp(-k/4)
     for(let i=0;i<heat.length;i++)heat[i]*=fade
+    const g=guest?.(m,dt)
+    if(g?.at){visit(g,dt);return}
     knock.age+=dt
     pace=knock.age<knock.hold?SLOW:mix(SLOW,1,smoothstep(knock.age,knock.hold,knock.hold+.7))
 
@@ -784,6 +786,19 @@ export function director({canvas}){
     shade(s)
     watch=followed??(playing?match.player:s.kind==='duel'||s.kind==='follow'?s.main.id:null)
   }
+  // A picture that a scene has composed. The shake of blasts and footfalls stays on top.
+  function visit(g,dt){
+    pace=g.pace??1;watch=null
+    camera.position.fromArray(g.at);ray.fromArray(g.to).sub(camera.position)
+    lens.set(tan(g.fov*deg/2)*stretch());camera.fov=2*atan(lens.x)/deg
+    trauma*=exp(-dt*3.4);shudder+=dt*mix(.45,1,pace)
+    const shake=calm.matches?0:trauma*lens.x
+    yaw.set(atan2(ray.x,ray.z));pitch.set(atan2(ray.y,hypot(ray.x,ray.z)))
+    camera.rotation.set(pitch.x+noise(shudder,1)*shake*.022,yaw.x+PI+noise(shudder,2)*shake*.018,noise(shudder,3)*shake*.012+(g.roll??0)*deg)
+    camera.position.y+=noise(shudder,4)*shake*.25
+    const [x,,z]=g.focus??g.to
+    span=g.span??48;focus.set(round(x/4)*4,0,round(z/4)*4)
+  }
   // Which part of the floor needs sharp shadows. It moves in steps, so that the shadows do not crawl.
   function shade(s){
     const actors=s.kind==='sweep'?living():s.kind==='chase'&&s.other?[s.main,s.other]:s.cast.map(c=>c.t)
@@ -798,6 +813,8 @@ export function director({canvas}){
     if(hypot(centre.x-focus.x,centre.z-focus.z)>5)focus.set(round(centre.x/4)*4,0,round(centre.z/4)*4)
   }
   return {camera,focus,update,
+    // While `fn(match,dt)` returns {at,to,fov}, that is the picture. Also: pace, roll, focus, span.
+    guest(fn){guest=fn;if(!fn&&match)shot=null},
     enable(value){live=value;fingers.clear();rest()},
     get span(){return span},get pace(){return pace},get watch(){return watch},
     reset(m){

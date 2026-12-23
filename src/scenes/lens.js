@@ -1,0 +1,65 @@
+// The camera of a scene. A shot is where the camera stands, what it looks at and how it moves in
+// between. Points are {x,y,z} arrays in the frame of an actor: metres for a mech of Kestrel's size,
+// +z ahead of it, +x to its left. The frame is taken when the shot begins, or followed with `ride`.
+import {Vector3, MathUtils} from 'three'
+import {cast} from '../combat/shapes.js'
+
+const {clamp,lerp,degToRad}=MathUtils,{sin,hypot,max,exp}=Math
+const UP=new Vector3(0,1,0),FLOOR=.45,EASE={
+  line:k=>k,
+  soft:k=>k*k*(3-2*k),
+  out:k=>1-(1-k)**3,
+  in:k=>k*k*k
+}
+const pair=v=>Array.isArray(v?.[0])?v:[v,v],range=v=>Array.isArray(v)?v:[v,v]
+const wave=(t,k)=>.55*sin(t*(1.1+k*.37)+k*5)+.3*sin(t*(2.3+k*.53)+k*11)+.15*sin(t*(4.9+k*.71)+k*3)
+
+export function lens({ground}){
+  let match=null,shot=null,clock=0,fresh=true
+  const at=new Vector3(),to=new Vector3(),want=new Vector3(),aim=new Vector3(),spare=new Vector3(),out={at:[0,0,0],to:[0,0,0],fov:40,roll:0,cut:false}
+  const frameOf=a=>typeof a==='function'?a():a.frame()
+  // A point of the shot in the world.
+  const point=(p,frame,target)=>typeof p==='function'?target.copy(p()):target.fromArray(p).multiplyScalar(frame.size).applyAxisAngle(UP,frame.yaw).add(frame.at)
+  // Is the way from a point to another free of cover?
+  function clear(a,b,wide=.5){
+    spare.copy(b).sub(a)
+    return !match.battle.solids.some(s=>cast(a,spare,s,wide,1)<1)
+  }
+  function inside(p){return hypot(p.x,p.z)<ground.radius+4&&!match.battle.solids.some(s=>p.y<s.height+.6&&cast(p,spare.set(0,-60,0),s,.6,1)<1)}
+  // Whether a shot shows what it looks at, from its first and its last place.
+  function good(s){
+    const frame=frameOf(s.of),[p0,p1]=pair(s.from),[q0,q1]=pair(s.look),seen=[].concat(s.sees??[])
+    return [[p0,q0],[p1,q1]].every(([p,q])=>{
+      const eye=point(p,frame,new Vector3()),goal=point(q,frame,new Vector3())
+      return inside(eye)&&clear(eye,goal)&&seen.every(a=>clear(eye,a.heart(new Vector3())))
+    })
+  }
+  return {
+    reset(m){match=m;shot=null},
+    clear,good,
+    // Shots in order of preference. The first one with a clear view is taken.
+    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, back}
+    cut(...shots){
+      const next=shots.flat().find(good)??shots.flat()[0]
+      shot={time:3,ease:'soft',hand:.12,roll:0,lag:.12,...next};shot.frame=frameOf(shot.of);clock=0;fresh=true
+      return shot
+    },
+    get shot(){return shot},
+    // `world` seconds have passed in the fight, `dt` on the clock on the wall.
+    update(world,dt){if(shot)clock+=shot.real?dt:world},
+    picture(){
+      if(!shot)return null
+      const k=EASE[shot.ease](clamp(clock/shot.time,0,1)),frame=shot.ride?frameOf(shot.of):shot.frame
+      const [a,b]=pair(shot.from),[c,d]=pair(shot.look),[f,g]=range(shot.fov??36)
+      point(a,frame,at).lerp(point(b,frame,want),k)
+      point(c,frame,aim).lerp(point(d,frame,want),k)
+      fresh?to.copy(aim):to.lerp(aim,1-exp(-.016/max(.001,shot.lag)))
+      at.y=max(FLOOR,at.y)
+      // A person holds this camera, a little.
+      const reach=at.distanceTo(to)*degToRad(1)*shot.hand
+      out.at=at.toArray();out.to=[to.x+wave(clock,1)*reach,to.y+wave(clock,2)*reach,to.z+wave(clock,3)*reach]
+      out.fov=lerp(f,g,k);out.roll=lerp(...range(shot.roll),k);out.cut=fresh;fresh=false
+      return out
+    }
+  }
+}
