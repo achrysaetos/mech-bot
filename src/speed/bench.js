@@ -3,7 +3,8 @@
 // pixel is read back so that the card has to finish.
 import {meter} from './meter.js'
 
-const sleep=ms=>new Promise(ok=>setTimeout(ok,ms))
+// Let the page answer for a moment. A timer would wait a whole second while the page is hidden.
+const breathe=()=>new Promise(ok=>{const {port1,port2}=new MessageChannel();port1.onmessage=()=>{port1.close();ok()};port2.postMessage(0)})
 const sorted=list=>[...list].sort((a,b)=>a-b),share=(list,p)=>sorted(list)[Math.min(list.length-1,Math.floor(p*list.length))]
 const round=(n,d=2)=>+n.toFixed(d)
 const TICK=1/60
@@ -46,7 +47,7 @@ export function bench({mode,r,pipeline,canvas}){
     const loading=await begin(entries,seed),moves=[],draws=[]
     for(let at=0;at<limit&&mode.match.phase!=='over';at+=every){
       moves.push(skip(every));draws.push({at,ms:cost(4)})
-      if(at%8===0)await sleep(0)
+      if(at%8===0)await breathe()
     }
     const ms=draws.map(d=>d.ms),worst=[...draws].sort((a,b)=>b.ms-a.ms).slice(0,3)
     return {entries,seed,loading:Math.round(loading),seconds:draws.length*every,
@@ -70,7 +71,7 @@ export function bench({mode,r,pipeline,canvas}){
       if(row[0]+row[1]>8||now.some((n,k)=>n>had[k]))stops.push({at:round(i*TICK,1),move:round(row[0],1),submit:round(row[1],1),after:round(row[2],1),
         ...(now.some((n,k)=>n>had[k])?{shaders:now[0]-had[0],geometries:now[1]-had[1],textures:now[2]-had[2]}:{})})
       had=now
-      if(performance.now()-seen>200){await sleep(0);seen=performance.now()}
+      if(performance.now()-seen>200){await breathe();seen=performance.now()}
     }
     const line=list=>({mean:round(list.reduce((a,b)=>a+b,0)/list.length),p99:round(share(list,.99)),worst:round(Math.max(...list))})
     return {entries,pictures:all.move.length,move:line(all.move),submit:line(all.submit),after:line(all.after),before:start,end:had,
