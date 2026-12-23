@@ -108,7 +108,8 @@ export function limp(drive){
     const cut=dt===null,go=(s,goal)=>cut?s.reset(goal):s.step(goal,dt)
     feel(dt)
     const {ails,stand,altitude,boost,fly,surge,forward,move}=drive,{leg,both}=ails
-    hold.share=1-(stand.spec?.speed===0?stand.eased:0)
+    // A new gun is taken from a rack that stands as high as for a sound mech, so it straightens up for that.
+    hold.share=1-max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0)
     const ground=(1-fly)*(1-min(1,1.4*boost)),still=(1-min(1,4*move))*ground*(altitude>0?0:1),on=walker.active?.id
     const brake=clamp(-1.3*surge*sign(forward),0,1)
     let up=0,ahead=0,throws=0,lean=0

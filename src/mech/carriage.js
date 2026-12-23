@@ -184,6 +184,7 @@ export function carriage(drive){
       rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+at('peer')-.012*calm*breath,.24*at('steer')-man.gaze*at('counter')+at('look')-.28*at('follow'),-.83*man.gaze*at('tilt')-.4*at('roll'))
       // The lower the hips, the higher the arms, so that what they carry stays off the floor.
       const deep=low.map(n=>Math.max(0,n-squat/size-.35)),chest=at('tilt')+at('roll')
+      drive.deep={L:deep[0],R:deep[1]}
       if(deep[0]||sunk||was.altitude>0)rig.floor()
       for(const [i,[side,k]] of [['L',1],['R',-1]].entries()){
         if(!rig.has('shoulder.'+side))continue

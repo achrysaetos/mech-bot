@@ -6,7 +6,7 @@ import {Vector3, MathUtils} from 'three'
 import {Spring} from './spring.js'
 import {quat} from './drive.js'
 
-const {clamp,damp,smoothstep}=MathUtils,{abs,exp,hypot}=Math,UP=new Vector3(0,1,0)
+const {clamp,damp,smoothstep}=MathUtils,{abs,exp,min}=Math,UP=new Vector3(0,1,0)
 const BENT=7              // how many times further a barrel is bent to the eye than for its shots
 const LIMP=side=>({['shoulder.'+side]:[.1,0,0],['elbow.'+side]:[.34,0,0]}) // how a dead arm hangs, in radians from the rest pose
 const TUCK=.46            // radians that the elbow is bent more, to carry the gun close to the body
@@ -58,9 +58,10 @@ export const slack=drive=>{
     },
     pose(rig,s){
       arms.forEach(({side,s:out,joints:[shoulder,elbow],falls,there,limp,aims,firm,heave,shake,shot},i)=>{
+        // A shield that hangs would stand on the floor when the hips are low.
         const gone=seen[shoulder]*there,weak=seen[elbow]*there,hold=1-(firm?1:.8)*stand.eased
         if(gone>.001){
-          const given=gone*free*hold,hung=given*(aims?1-s.aiming:1),held=aims?given*s.aiming:0,h=heave.at
+          const given=gone*free*hold,hung=given*(aims?1-s.aiming:1-min(1,2*(drive.deep?.[side]??0))),held=aims?given*s.aiming:0,h=heave.at
           rig.take(falls,hung)
           for(const [joint,[x,y,z]] of limp)rig.turn(joint,x*hung,y*hung,z*hung)
           if(aims){rig.turn(shoulder,TUCK*held);rig.turn(elbow,-TUCK*held)}

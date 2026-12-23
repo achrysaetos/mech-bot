@@ -1,7 +1,6 @@
 // Keeps what the arms carry off the floor. A long gun would go into it when the body folds over, loses its aim or
 // lets a dead arm hang, and a wide shield when the hips go down. So it stands above the layers that do that.
 import {Vector3, MathUtils} from 'three'
-import {hull} from './hull.js'
 
 const {clamp,damp,smoothstep}=MathUtils,{max,min,atan2,sin,cos,PI}=Math
 const CLEAR=.45  // metres that the muzzle of a gun stays above the floor
@@ -16,8 +15,8 @@ export const clear=drive=>{
   const arms=['L','R'].filter(s=>rig.has('shoulder.'+s)&&rig.has('elbow.'+s)).map(s=>{
     const elbow='elbow.'+s,own=Object.entries(mech.weapons).filter(([id])=>!(id in (mech.hand?.guns??{})))
     return {elbow,shoulder:'shoulder.'+s,work:'shoulder.'+s,zone:'arm'+s,hand:s==='R'&&mech.hand?.guns,by:0,
-      // The gun that is bolted to this arm, and all of it that can touch the floor.
-      gun:own.flatMap(([,w])=>w.mounts).find(m=>on(mech.mounts[m].joint,elbow)),aims:!!mech.joints['shoulder.'+s].aim,parts:Object.values(hull(mech)).filter(p=>on(p.joint,elbow))}
+      // The gun that is bolted to this arm.
+      gun:own.flatMap(([,w])=>w.mounts).find(m=>on(mech.mounts[m].joint,elbow)),aims:!!mech.joints['shoulder.'+s].aim,on:part=>on(part.joint,elbow)}
   })
   // The gun that hangs from the elbow, or nothing for an empty hand.
   const muzzle=({hand,gun})=>{for(const id in hand||{})if(!drive.arms||drive.arms[id]?.held)return [mech.weapons[id].mount].flat()[0];return hand?null:gun}
@@ -25,7 +24,7 @@ export const clear=drive=>{
   return {
     reset,arms,
     step(dt){
-      const down=drive.limp.fallen||drive.fallen,low=a=>BRIM-min(...a.parts.map(p=>rig.lowest(p)))
+      const down=drive.limp.fallen||drive.fallen,low=a=>BRIM-min(...rig.steel.filter(o=>a.on(o.part)).map(o=>rig.lowest(o.part)))
       for(const a of arms){
         const mount=a.aims&&muzzle(a),lift=far=>a.by=clamp(a.by+max(far,-LOWER*dt),0,1.2)
         if(down||a.aims&&(!mount||drive.swap&&a.hand)||stand.gone.has(a.zone)||!a.aims&&!(drive.strain.k[a.work]>0))a.by=damp(a.by,0,8,dt)
