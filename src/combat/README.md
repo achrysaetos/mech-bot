@@ -151,7 +151,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
 | `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
-| `impact` | `who, weapon, at, splash, struck, normal, piece`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor |
+| `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one, such as `steel` |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
