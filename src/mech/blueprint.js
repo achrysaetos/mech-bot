@@ -2,6 +2,7 @@
 // and weapon mount of a mech. Field reference: src/mechs/README.md
 import {Matrix4, Quaternion, Euler, Vector3} from 'three'
 import {palette} from './palette.js'
+import {START, KINDS} from './brace.js'
 
 export const SLOTS=['primary','secondary','special']
 export const WEAPONS={
@@ -15,7 +16,8 @@ export const WEAPONS={
 }
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
-  'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down']
+  'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down',
+  'brace','bite','kickX','kickZ','tread','carve','drift','vent','heat','guard.yaw','guard.pitch','guard.recoil']
 const AXES=['x','y','z']
 
 // Left and right copies of a table. s is +1 on the left (+X) and -1 on the right.
@@ -54,7 +56,7 @@ export function defineMech(spec){
     if(w.throws)known(spec.zones||{},w.throws,'weapon '+id)
     if(w.leaves)for(const key of w.leaves.mine?['trigger','life','damage']:['radius','time','dps'])need(w.leaves[key]>0,'weapon '+id+' leaves needs '+key)
     mounts.forEach(m=>known(spec.mounts||{},m,'weapon '+id))
-    weapons[id]={windup:0,burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,recover:.3,arm:1,stun:0,slow:null,pick:'turns',returns:!!w.throws,throws:null,
+    weapons[id]={windup:0,burst:1,gap:.1,spread:0,heat:0,splash:0,shove:0,radius:.18,drop:0,gimbal:.12,kick:.3,impulse:(w.damage||0)*(w.kind==='shell'?.3:w.kind==='missile'?.02:0),brace:0,recover:.3,arm:1,stun:0,slow:null,pick:'turns',returns:!!w.throws,throws:null,
       ...w.kind==='mine'&&{splash:w.trigger+3},...w,id,mounts,leaves:w.leaves?.mine?{arm:1,splash:w.leaves.trigger+3,...w.leaves}:w.leaves||null}
     const {returns,burst}=weapons[id]
     if(returns)need(['shell','missile'].includes(w.kind)&&burst===1,'weapon '+id+' comes back, so it must be a shell or a missile with a burst of 1')
@@ -167,7 +169,7 @@ export function defineMech(spec){
   const c=spec.chassis||{}
   need(c.walk>0,'chassis.walk (m/s) is missing')
   need(c.radius>0,'chassis.radius (m) is missing')
-  const chassis={...c}
+  const chassis={...c,...c.legs&&{gait:{rest:0,stamp:2,...c.gait}}}
   if(c.legs){
     chassis.legs=c.legs.map(({id,joints:chain,sole,trail:{tilt,...slide}={}})=>{
       chain.forEach((n,k)=>{
@@ -182,10 +184,29 @@ export function defineMech(spec){
   }
   const heats=Object.entries(spec.heats||{})
   for(const [part,signal] of heats){known(parts,part,'heats');need(allowed.has(signal),'heats of '+part+' uses unknown signal '+signal)}
+  let brace=null
+  if(spec.brace){
+    const b=spec.brace,GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
+    const only=(table,known,what)=>{for(const [key,n] of Object.entries(table||{})){need(known.includes(key),what+' has no '+key+'. It takes '+known.join(', '));need(Number.isFinite(n),what+' '+key+' is not a number')}}
+    need(b.name,'brace.name is missing');need(KINDS.includes(b.kind),'brace.kind must be one of '+KINDS.join(', '))
+    need(!b.start||START.includes(b.start),'brace.start must be one of '+START.join(', '))
+    need(b.in>0&&b.out>0,'brace needs in and out, in seconds')
+    need(!b.bite||b.bite.length===2&&b.bite.every(n=>n>0),'brace.bite needs [seconds down, seconds up]')
+    only(b.gives,GIVES,'brace.gives')
+    for(const [zone,row] of Object.entries(b.carried||{})){known(zones,zone,'brace.carried');only(row,FACTORS,'brace.carried.'+zone)}
+    for(const [id,foot] of Object.entries(b.feet||{})){need(chassis.legs?.some(l=>l.id===id),'brace.feet names '+id+', which is not a leg');point(foot.at,'brace.feet.'+id)}
+    brace={start:'hold',speed:0,turn:0,stop:1,limit:1,bite:null,feet:null,move:null,...b,gives:b.gives||{},carried:b.carried||{}}
+  }
+  const {support}=spec
+  if(support){
+    need(support.carry.length===2&&support.carry.every(id=>support.fits.includes(id)),'support.carry needs two of '+support.fits.join(', '))
+    for(const id of support.fits)need(id==='bricks'?zones.brick0:zones[id]?.sheds,'support '+id+' needs its zone')
+    if(support.fits.includes('interceptor'))known(mounts,'interceptor','support')
+  }
   const {range}=spec.pilot||{}
   if(spec.pilot)need(range?.length===2&&range[0]>=0&&range[1]>range[0],'pilot.range needs [near,far] in metres')
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
-    mounts,weapons,jets,zones,hit,heats,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null})
+    mounts,weapons,jets,zones,hit,heats,brace,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null})
 }

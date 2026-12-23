@@ -56,10 +56,19 @@ export default biped({
   },
   arms:{L:aim('wrist',{kick:.03}),R:aim('rail',{kick:0,yaw:[-.15,.65]})},
   mounts:{...gun.mounts,wrist:{part:'wristguns',at:[.72,-3.06,.05],dir:[0,-1,0]}},
-  signals:kneeling(2.4),
+  signals:kneeling,
   heats:{'rail.barrel':'rails',...Object.fromEntries(FOLDS.map((_,i)=>['vane'+i,'radiators']))},
   chassis:{walk:5.3,boost:21,mass:.85,
     trail:{L:{x:{lead:.25},y:{leadLift:.5},z:{lead:2.6}},R:{x:{rear:-.1},y:{rear:.29,rearLift:.2},z:{rear:-2.9},tilt:{rear:HEEL}}}},
+  // It kneels to fire the charged shot and cannot move until it stands. Without the lock or the leg the knee holds little.
+  brace:{name:'Kneel',kind:'kneel',in:.9,out:1,speed:0,turn:0,limit:1.7,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
+  // Smoke behind the left hip, the interceptor behind the left shoulder plate, bricks in a row across the chest.
+  support:{
+    carry:['smoke','bricks'],
+    smoke:{joint:'waist',at:[1.9,6.4,-.86],turn:[0,Math.PI,0],mirror:true,side:true},
+    interceptor:{joint:'chest',at:[2.12,10.15,-1.2],side:true},
+    bricks:[[.6,9.3,1.16,.42],[1.2,9.42,.9,.61]].flatMap(([x,y,z,out])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[.13,out*k,0]})))
+  },
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
   zones:{...gun.zones,lock:{hp:120,sheds:true},core:{hp:370},head:{hp:90},armL:{hp:150},armR:{hp:150},legL:{hp:170},legR:{hp:170}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
@@ -68,6 +77,6 @@ export default biped({
   weapons:{
     ...gun.weapons,
     wrist:{name:'Wrist guns',kind:'shell',slot:'secondary',mount:'wrist',damage:3.9,burst:6,gap:.07,cooldown:.9,speed:160,range:60,spread:.02,heat:6,kick:.12},
-    overcharge:{name:'Overcharge',kind:'shell',slot:'special',mount:'rail',damage:194,cooldown:14,windup:2.4,speed:420,range:220,heat:60,shove:.8,radius:.3,kick:2.6}
+    overcharge:{name:'Overcharge',kind:'shell',slot:'special',mount:'rail',damage:194,cooldown:14,windup:1.5,brace:1.6,impulse:52,speed:420,range:220,heat:60,shove:.8,radius:.3,kick:2.6}
   }
 })

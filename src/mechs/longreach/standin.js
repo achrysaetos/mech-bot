@@ -11,7 +11,7 @@ export function carry(gun,coupling){
     joints:Object.fromEntries(Object.entries(gun.joints).map(([name,j])=>[id(name),{part:'coupler',at:j.at,move:own(j.move),turn:own(j.turn)}])),
     mounts:{[gun.id]:gun.joints.barrel?{part:id('barrel'),at:less(gun.muzzle,gun.joints.barrel.at)}:{part:id('body'),at:gun.muzzle}},
     zones:{[gun.id]:{hp:gun.hp,sheds:true}},
-    weapons:{[gun.id]:{name:gun.name,slot:gun.slot,mount:gun.id,...gun.weapon}}
+    weapons:{[gun.id]:{name:gun.name,slot:gun.slot,mount:gun.id,impulse:gun.kick,...gun.weapon}}
   }
 }
 const less=(a,b)=>a.map((n,i)=>n-b[i])
