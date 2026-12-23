@@ -27,7 +27,8 @@ const audits=fast?[]:['','--merged'].map(mode=>new Promise(done=>{
 const mech=(await loadMech(id)).wear(read(wear)),{root,stats}=compile(mech,{audit:false}),light=compact(mech),far=compact(mech,'crowd')
 const [width,height,depth]=stats.size
 console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
-say(Math.abs(stats.max[1]-mech.height)<=.02*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
+// What it wears may stand up behind the head or not.
+say(Math.abs(stats.max[1]-mech.height)<=.12*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
 say(Math.abs(stats.min[1])<.02,'stands on the floor at rest',m(stats.min[1]))
 say(stats.triangles<=FULL,'full detail within '+FULL,stats.triangles+' triangles')
 say(light.stats.triangles<=FIGHT,'fight version within '+FIGHT,light.stats.triangles+' triangles')
@@ -131,7 +132,7 @@ for(const w of Object.values(mech.weapons)){
     if(!charge)me.drive.pos.set(0,0,0)
     else if(i%600===0){me.drive.reset();foe.drive.reset({at:[0,far]})}
     me.heat=0
-    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,forward:+charge,boost:charge}])){
+    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,brace:!!w.stance,forward:+charge,boost:charge}])){
       if(e.type==='fade')faded++
       if(e.weapon!==w.id)continue
       if(e.type==='hit'){damage+=e.damage;first??=e.time}

@@ -4,11 +4,15 @@ import {zoneName} from './readout.js'
 const HANDS={L:'left ',R:'right '},capital=s=>s[0].toUpperCase()+s.slice(1)
 // A gun without the hand it is on: 'Howitzer right' and 'Howitzer left' are both a howitzer.
 export const plain=name=>name.replace(/ ?\b(left|right)\b ?/i,'').toLowerCase()
+// Gear whose own name says what comes out of it.
+const BOX={smoke:'Smoke launcher'}
+const alike=(mech,gun)=>Object.values(mech.weapons).some(g=>g!==gun&&plain(g.name)===plain(gun.name))
 // 'armR' is 'Right arm', what it wears goes by the name of the item, and a mount with one gun by the name of that gun.
+// Only one of two guns alike has a side.
 export function partName(mech,key){
-  const {weapons}=mech.zones[key],worn=mech.items.find(i=>i.id===key)
-  if(worn)return worn.item.name
-  return /^(core|head|arm|leg)/.test(key)||weapons.length!==1?zoneName(key):capital((HANDS[key.at(-1)]||'')+plain(mech.weapons[weapons[0]].name))
+  const {weapons}=mech.zones[key],worn=mech.items.find(i=>i.id===key),gun=mech.weapons[weapons[0]]
+  if(/^(core|head|arm|leg)/.test(key)||weapons.length!==1)return worn?BOX[key]??worn.item.name:zoneName(key)
+  return capital((alike(mech,gun)?HANDS[gun.place?.[0].toUpperCase()]??HANDS[key.at(-1)]??'':'')+plain(gun.name))
 }
 // Whether a joint is this one or hangs on it.
 const under=(mech,joint,top)=>{for(let j=joint;j;j=mech.joints[j].parent)if(j===top)return true;return false}
@@ -18,8 +22,8 @@ export function workName(mech,id,name=mech.works[id].name){
   const w=mech.works[id],side=w.side??/\.([LR])(:|$)/.exec(w.turns??id)?.[1],guns=Object.values(mech.weapons)
   const gun=mech.weapons[id.split('.')[1]]??(w.kind==='motor'?guns.find(g=>g.mounts.some(m=>under(mech,mech.mounts[m].joint,w.turns))):null)
   if(!gun)return (HANDS[side]??'')+(w.kind==='thruster'&&/^leg/.test(w.zone)?'leg ':'')+name
-  const two=side||guns.some(g=>g!==gun&&plain(g.name)===plain(gun.name))
-  return ((two?HANDS[side??(w.at[0]>0?'L':'R')]:'')+plain(gun.name)+' '+name).trim()
+  if(w.kind==='feed'&&gun.kind==='beam')name='power feed'
+  return ((side||alike(mech,gun)?HANDS[side??(w.at[0]>0?'L':'R')]:'')+plain(gun.name).replace(/s$/,'')+' '+name).trim()
 }
 const are=name=>/s$/.test(name)?'are':'is'
 // What a crew does to a part, as an order, while it goes on, and when it is done. `cause` is what is wrong with it, see crew.js.
