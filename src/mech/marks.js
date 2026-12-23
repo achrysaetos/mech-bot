@@ -344,7 +344,7 @@ export const markFillGLSL='vMark=mark;\n'
 export const markGLSL=`
 varying vec4 vMark;
 void marked(vec4 m,inout vec3 albedo,inout float roughness){
-  vec2 dx=dFdx(m.xy),dy=dFdy(m.xy);
+  vec2 dx=dFdx(m.xy)*finer,dy=dFdy(m.xy)*finer;
   if(m.z<.06)return;
   vec4 s=textureGrad(scanMap,vec3(m.xy,MARKS),dx,dy);
   float k=floor(m.w*3.+.5),d=k<.5?s.r:k<1.5?s.g:k<2.5?s.b:s.a;

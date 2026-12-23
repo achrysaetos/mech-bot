@@ -137,7 +137,7 @@ float glyph(vec2 p,float n,float f){
 Marks marks(vec2 p,float gap){
   const vec3 CHALK=vec3(.5,.51,.48),OCHRE=vec3(.6,.28,.045),COAL=vec3(.012,.014,.018),EAST=vec3(.05,.36,.36),WEST=vec3(.55,.12,.03);
   float r=length(p),bearing=atan(p.x,p.y);
-  vec2 dx=dFdx(p),dy=dFdy(p),er=p/max(r,.001),et=vec2(er.y,-er.x);
+  vec2 dx=dFdx(p)*finer,dy=dFdy(p)*finer,er=p/max(r,.001),et=vec2(er.y,-er.x);
   #define FOOT(a) max(abs(dot(dx,a))+abs(dot(dy,a)),.0004)
   float fr=FOOT(er),ft=FOOT(et),fx=FOOT(vec2(1.,0.)),fz=FOOT(vec2(0.,1.)),fp=max(fx,fz);
   float chalk=0.,ochre=0.,coal=0.,side=0.,metal=0.,groove=0.;

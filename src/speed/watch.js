@@ -20,14 +20,16 @@ export function watch({r,pipeline,canvas,software}){
   if(!LEVELS[level])level='medium'
   function apply(name){
     level=name
-    const {pixels,...values}=LEVELS[name]
-    Object.assign(pipeline.quality,values);tune()
+    Object.assign(pipeline.quality,LEVELS[name]);tune()
   }
-  function tune(){pipeline.quality.scale=LEVELS[level].scale*way.at(pace.scale).solids}
+  function tune(){
+    const {solids,canvas}=way.at(pace.scale),{scale,pixels}=LEVELS[level]
+    pipeline.quality.scale=scale*solids;pipeline.quality.pixels=pixels*canvas**2
+  }
   // Pixels of the canvas per CSS pixel.
   function ratio(width,height){
     if(software)return min(.68,640/height)
-    return min(devicePixelRatio,2,sqrt(LEVELS[level].pixels/(width*height)))*way.at(pace.scale).canvas
+    return min(devicePixelRatio,2,sqrt(LEVELS[level].screen/(width*height)))
   }
   // The fight has just been drawn once, so every shader is made. Find out what this machine can hold.
   function settle(paint){

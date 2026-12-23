@@ -126,7 +126,7 @@ uniform vec3 primer,steel,earth;
 uniform vec2 field;
 ${scansGLSL}${markGLSL}
 void worn(inout vec3 albedo,inout float roughness,inout float metalness,inout vec3 bump,vec3 p,vec3 n,vec4 rim,vec4 age,float cavity,float level,sampler2D grain){
-  vec3 side=abs(n),px=dFdx(p),py=dFdy(p);
+  vec3 side=abs(n),px=dFdx(p)*finer,py=dFdy(p)*finer;
   bool flat1=side.y>max(side.x,side.z),turned=side.x>side.z;
   vec2 q=flat1?p.xz:turned?p.zy:p.xy,qx=flat1?px.xz:turned?px.zy:px.xy,qy=flat1?py.xz:turned?py.zy:py.xy;
   // Real wear at two sizes. The large one lies turned, so that the repeat does not show.
