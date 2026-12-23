@@ -161,7 +161,7 @@ export function effects({software,pipeline}){
     }
     // What is left stands and drifts for a while.
     for(let i=some((1.4+1.4*big)*smoky*full);i>0;i--)
-      smoke(x+between(-r,r)*.35,mid+r*between(.2,.9),z+between(-r,r)*.35,between(-1,1),between(.8,2),between(-1,1),[.075,.068,.062],r*.72,6.5*slow,.85,{delay:.4*slow,rise:.5,drag:.8,swell:1.1})
+      smoke(x+between(-r,r)*.35,mid+r*between(.2,.9),z+between(-r,r)*.35,between(-1,1),between(.8,2),between(-1,1),[.075,.068,.062],r*.68,4.6*slow,.75,{delay:.4*slow,rise:.5,drag:.8,swell:1.1})
     spray(x,mid,z,0,low?.5:.1,0,16+r*6,15+r*3.8,.03+r*.003,{wide:1,life:1.35})
     shards(STEEL,x,mid,z,0,.4,0,1+r*.8,8+r*1.5,.09+r*.022,r>4?1.2:0)
     light(x,mid+r*.3,z,FIRE,85*r*r,.16+.12*big);light(x,mid+r*.5,z,FIRE,16*r*r,.8*slow)

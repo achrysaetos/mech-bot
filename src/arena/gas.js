@@ -87,7 +87,7 @@ void main(){
     vec3 d=flashAt[i].xyz-place.xyz;
     float far=dot(d,d);
     // Close to a large cloud the light comes from all around the near side.
-    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far+place.w*place.w*1.6+9.));
+    lit(normalize(d+Z*place.w*.35),flashHue[i]/(far*1.3+place.w*place.w*2.4+12.));
   }
   // One number carries two: how thick the cloud is, in hundredths, and what is left of it.
   left=fract(tone.a);body=vec4(tone.rgb,floor(tone.a)*.01);
@@ -266,6 +266,20 @@ export class Gas{
     this.cover=cover;this.full+=(cover-this.full)*.1
     if(!m)return
     buffer.clearUpdateRanges();buffer.addUpdateRange(0,m*16);buffer.needsUpdate=true
+  }
+  // How much of a point is lost in the smoke between it and the eye, from 0 to 1.
+  hides(from,to){
+    const {rows}=this,d=rows.data,x=to.x-from.x,y=to.y-from.y,z=to.z-from.z,l=x*x+y*y+z*z
+    let clear=1
+    for(let k=0;k<rows.count&&clear>.05;k++){
+      const i=k*WIDTH,r=d[i+8]*(d[i+20]===PUFF||d[i+20]===BLAST?.8:.4),t=d[i+6]/d[i+7]
+      if(r<1||t<0)continue
+      const a=d[i]-from.x,b=d[i+1]-from.y,c=d[i+2]-from.z,u=(a*x+b*y+c*z)/l
+      if(u<.08||u>1)continue
+      const off=((a-x*u)**2+(b-y*u)**2+(c-z*u)**2)/(r*r)
+      if(off<1)clear*=1-d[i+14]*(1-off)*min(1,(1-t)*2)
+    }
+    return 1-clear
   }
   clear(){this.rows.count=this.cover=this.full=0;for(const f of this.flashes){f.left=0;f.now.setRGB(0,0,0)}}
 }

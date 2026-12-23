@@ -61,7 +61,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select}){
     if(!place){
       await announce(root,'Raising the arena')
       place=scenery(grounds[0],{software});fx=effects({software,pipeline});root.add(place.root,fx.root)
-      await fx.load(r)
+      await fx.load(r);eye.through((from,to)=>fx.gas.hides(from,to))
       extras=layers.map(make=>make({root,place,fx,eye,ground:grounds[0],software}))
     }
     const fight=new Match({entries:next.entries.map(e=>({...e,mech:mechs.find(m=>m.id===e.id)})),ground:grounds[0],seed:next.seed??Math.floor(Math.random()*2**31)})
