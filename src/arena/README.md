@@ -19,9 +19,42 @@ Entries without a `team` fight everyone else. Two entries make a duel. `skill` r
 | Rule in `RULES` | Meaning |
 | --- | --- |
 | `toughness` | Multiplies all health, by mode. **This sets how long fights last** |
-| `limit` | Seconds until the ring starts to close |
+| `rounds` | Length of each round in seconds, by mode. A mode without an entry fights one round. `Infinity` is a round without a clock |
+| `limit` | Length of the one round of the other modes. Then the ring starts to close |
+| `bell` | Seconds between the end of a round and the break. Triggers are dead, shots in the air still count |
+| `patience`, `warning` | A round without a clock that lasts this long gets a clock of `warning` seconds, and then the ring |
 | `closing`, `burn` | Seconds until the ring is shut, and the damage outside it |
 | `count` | Seconds until a mech without a working weapon is out |
+
+## Three rounds
+
+A duel has three rounds, and damage carries over. A knockout ends it at any time. `match.phase` goes `ready`, `fight`, `bell`, `break`, `fight`, `bell`, `break`, `fight`, then `overtime` if the last round drags on, and `over`. Each change is an event `{type:'phase',phase,round}`. Pass `rules:{rounds:{duel:null}}` for a duel of one round.
+
+| Field of a match | Content |
+| --- | --- |
+| `round`, `rounds`, `lengths` | The number of this round, how many there are, and their lengths. In a break, `round` is the coming round |
+| `clock` | Seconds left in this phase. `Infinity` in a round without a clock. After the end it counts up |
+| `fought` | Seconds of fighting so far, without countdown, bells and breaks |
+| `corners[id]` | `{at,yaw}` of the corner of each fighter |
+| `crew` | The break, see below. `null` outside a break |
+| `ledger.rounds` | Every hit and shot of each round, see [ledger.js](ledger.js) |
+| `prize` | `{mech,weapon,name}`: the right-arm gun that the winner of a duel takes. `null` if it was destroyed |
+
+In a break both mechs stand in their corners for 20 seconds, and each crew does one job. [crew.js](crew.js) has the rules. The healthier mech's crew starts first, so the one that is hurt more sees that job and answers it.
+
+| Job | Effect |
+| --- | --- |
+| `{id:'patch:armR',kind:'patch',zone}` | A broken part works again, with 60% of its armour. Offered for every part that is lost or below 35%, never for the core |
+| `{id:'rearm',kind:'rearm'}` | Both support systems are full again |
+| `{id:'refit:smoke',kind:'refit',drop,take}` | The system that was left behind takes the place of one that is carried |
+
+- `match.crew.corners[id]` is `{who,turn,phase,jobs,chief,job,ready}`. `phase` is `waits`, `picks`, `works` or `done`, and `chief` is the job that its crew recommends.
+- `match.choose(id,jobId)` picks a job. A pilot that says nothing gets the recommended one.
+- `match.crew.hurry(id)` says that a pilot does not want to wait. Computer pilots never do. The clock jumps to the last three seconds when everyone is ready and the work is done.
+- `match.crew.progress(corner)` and `match.crew.deadline(corner)` are for the display.
+- `{type:'crew',who,stage,job,at,zone,drop,take}` is the event. `stage` is `start` or `done`, and `job` is the kind of job.
+
+A computer pilot chooses with `job(jobs,seen)`. `seen` holds the `rival`, the damage of the round by weapon (`taken`) and by zone (`parts`), the recommended job (`chief`) and the other crew's job if that is known (`answer`).
 
 ## Computer pilots
 
@@ -33,9 +66,10 @@ Entries without a `team` fight everyone else. Two entries make a duel. `skill` r
 npm run arena -- duel 2                       # every pairing, twice
 npm run arena -- brawl 12                     # everyone at once, twelve times
 npm run arena -- duel 4 --mechs=kestrel,other # only these
+npm run arena -- duel 4 --toughness=3         # with other health
 ```
 
-The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for duels of 45 to 75 seconds, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
+The table shows for each mech the win rate, the mean distance to its enemy, and the damage and shots per weapon. Aim for even duels that mostly reach the second or the third round, a brawl of everyone in 2 to 3 minutes, and win rates between 35% and 65%. Change the numbers of the mech that stands out, not the pilots.
 
 ## Files
 
@@ -43,6 +77,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 | --- | --- |
 | [arena.js](arena.js), [governor.js](governor.js) | The page mode: loading, the loop, switching it on and off, and the picture size on slow graphics cards |
 | [match.js](match.js), [autopilot.js](autopilot.js), [paths.js](paths.js) | Rules, computer pilots, and ways round the scenery |
+| [crew.js](crew.js), [ledger.js](ledger.js), [prize.js](prize.js) | The breaks between the rounds, what happened in each round, and the gun that the winner takes |
 | [grounds.js](grounds.js) | The size of the arena, its cover and the starting places |
 | [scenery.js](scenery.js), [cover.js](cover.js) | What the arena looks like |
 | [effects.js](effects.js), [particles.js](particles.js) | Shots, explosions and smoke |

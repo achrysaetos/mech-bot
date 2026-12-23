@@ -100,8 +100,8 @@ export class MechView{
   }
   // Undo release, hide and mark, and return to the pose the geometry was modelled in.
   restore(){
-    for(const part of this.loose)this.root.add(this.node(part))
-    this.loose.clear();this.hidden.clear()
+    for(const part of this.loose)this.retrieve(part)
+    this.hidden.clear()
     for(const n of this.nodes){n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true}
     this.root.position.set(0,0,0);this.root.quaternion.identity()
     this.mark({char:0,flash:0})

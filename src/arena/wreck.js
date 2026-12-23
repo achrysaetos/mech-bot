@@ -200,8 +200,21 @@ export class Body{
     this.scale=sqrt(fighter.mech.height/13.5)
     this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
     this.hull=new Hull({mech:fighter.mech,view,zones:this.zones,drop:(...a)=>this.scatter(...a),reclaim:()=>this.clear(this.pieces.find(p=>p.plate&&p.asleep))})
+    this.hands()
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
     wake.lamp?.removeFromParent()
+  }
+  // The hand shows the gun that it holds. A gun that comes from a rack or from the crew is a whole one.
+  hands(){
+    const {fighter:{hand,mech,stowed},view,zones}=this
+    if(!hand)return
+    for(const id of Object.keys(mech.hand.guns)){
+      const zone=zones[id],away=stowed.has(id)
+      if(zone.stowed===away)continue
+      if(!away&&zone.used)this.mend(id,0)
+      zone.used=!away;zone.stowed=away
+      for(const {name} of zone.parts)if(!view.loose.has(name)){view.hide(name,away);view.cut(name)}
+    }
   }
   get core(){return Object.values(this.zones).find(z=>this.fighter.mech.zones[z.name].vital)}
   // The pose of this very tick, for what happens in it.
@@ -212,6 +225,8 @@ export class Body{
   }
   event(e,match=this.fx.match){
     const {fighter,view,hull}=this
+    // Between two rounds the corners are swept.
+    if(e.type==='phase'&&e.phase==='break')for(const f of match.battle.fighters)this.sweep(f.drive.pos,f.mech.chassis.radius)
     if(e.who!==fighter.id)return
     if(e.type==='hit'){
       const zone=this.zones[e.zone],{hp,max:full}=fighter.zones[e.zone],spec=match?.battle.fighters[e.by]?.weapons[e.weapon]?.spec
@@ -227,7 +242,8 @@ export class Body{
       if(fighter.mech.zones[e.zone].vital||zone.gone)return
       if(e.sheds)this.shed(zone,e)
       else this.wreck(zone)
-    }else if(e.type==='crash'){this.pose();hull.crash(e)}
+    }else if(e.type==='crew'){if(e.stage==='done'&&e.zone)this.mend(e.zone)}
+    else if(e.type==='crash'){this.pose();hull.crash(e)}
     else if(e.type==='down'&&!this.held)this.fall({by:e.by})
   }
   // A hit lights up the plates around it.
@@ -313,12 +329,12 @@ export class Body{
     return node.parent===root?out.applyQuaternion(root.quaternion).add(root.position):out
   }
   // ---- Repairs ----
-  mend(name){
+  mend(name,primer){
     const {view,hull}=this,zone=this.zones[name],names=zone.parts.map(p=>p.name),mine=new Set(names)
     for(const p of [...this.pieces])if(p.plate?mine.has(hull.plates[p.id].part):p.parts.some(q=>mine.has(q.name)))this.clear(p)
     for(const n of names)if(view.loose.has(n))view.retrieve(n);else if(zone.away)view.hide(n,false)
-    hull.mend(names)
-    Object.assign(zone,{gone:false,lost:false,away:false,char:0})
+    hull.mend(names,{primer})
+    Object.assign(zone,{gone:false,lost:false,away:false,used:false,char:0})
   }
   save(){return {hull:this.hull.save(),zones:Object.values(this.zones).map(({name,gone,lost,char})=>({name,gone:!!gone,lost:!!lost,char}))}}
   load({hull,zones}){
@@ -354,17 +370,17 @@ export class Body{
     this.death={t:0,power,dir:dir?V().copy(dir).normalize():this.away(by,V()),at,wait:at?0:between(.3,.55),next:.08,blown:false,cooking:[between(.8,1.4),between(2,3),between(4,6),between(8,12)]}
   }
   blast(){
-    const {death,fx,hull,fighter,view,zones,scale,core}=this,{dir,power}=death,{mech}=fighter
+    const {death,fx,hull,fighter,view,scale,core}=this,{dir,power}=death,{mech}=fighter,zones=Object.values(this.zones).filter(z=>!z.gone&&!z.stowed)
     death.blown=true;this.pose()
     const chest=core.parts.find(p=>p.name==='chest')??core.parts.reduce((a,b)=>b.mass>a.mass?b:a),at=this.at
     death.at?at.copy(death.at):this.where(chest.name,at)
     fx.burst('boom',at,{size:1.4+mech.height*.32*power})
     hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
     // One arm goes with it, if there is one left, but not the one that holds a gun the winner may take.
-    const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=Object.values(zones).filter(z=>!z.gone&&z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
+    const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
     if(arms.length>1||arms.length&&random()<.5)this.shed(arms[Math.floor(random()*arms.length)],{dir,power:1.25*power})
-    for(const z of Object.values(zones))if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})
-    for(const z of Object.values(zones))if(!z.gone){z.char=max(z.char,z===core?.5:.34);view.mark({char:z.char},z.parts.map(p=>p.name))}
+    for(const z of zones)if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})
+    for(const z of zones)if(!z.gone){z.char=max(z.char,z===core?.5:.34);view.mark({char:z.char},z.parts.map(p=>p.name))}
     hull.burn(chest.name,3,scale)
   }
   die(dt){
@@ -387,7 +403,7 @@ export class Body{
   }
   update(dt){
     const {fighter,view,wake,hull}=this,clock=this.fx.match?.battle.time??0
-    view.apply(fighter.drive);wake.update(fighter.drive);this.posed=-1
+    this.hands();view.apply(fighter.drive);wake.update(fighter.drive);this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
     hull.update(dt,clock,fighter.drive)

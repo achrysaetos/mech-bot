@@ -346,11 +346,17 @@ export class Battle{
     this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir)})
     if(z.hp>0||z.lost)return
     z.lost=true;e.touch()
-    const {lost,weapons,sheds}=e.mech.zones[z.name],limp=e.wounds
+    const {weapons,sheds}=e.mech.zones[z.name]
     for(const id of weapons)e.weapons[id].disabled=true
-    limp.speed*=lost.speed??1;limp.turn*=lost.turn??1;limp.jump&&=lost.jump??true
+    e.assess()
     this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at)})
     if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,...source,at:round(e.middle)})}
+  }
+  // Take everything out of the air and off the floor.
+  clear(){
+    for(const s of this.shots)this.emit('fade',{shot:s.id,at:round(s.at)})
+    for(const p of this.fields)this.emit('fade',{field:p.id,at:round(p.at)})
+    this.shots=[];this.fields=[]
   }
   // Plain data for a scoreboard or a log.
   snapshot(){

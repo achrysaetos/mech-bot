@@ -9,7 +9,7 @@
     "test:battle": "node tools/battle-test.mjs && node tools/swap-test.mjs",
     "test:sound": "node tools/sound-test.mjs",
     "test:damage": "node tools/damage-test.mjs 5 && node tools/damage-test.mjs 8 stiletto,longreach && node tools/damage-test.mjs 9 broadside,kestrel",
-    "test:arena": "node tools/arena-test.mjs && node tools/arena-ui.mjs",
+    "test:arena": "node tools/match-test.mjs && node tools/arena-test.mjs && node tools/arena-ui.mjs && node tools/match-ui.mjs",
     "arena": "node tools/arena-sim.mjs",
     "sound": "node tools/sound.mjs",
     "check": "node tools/check.mjs",
