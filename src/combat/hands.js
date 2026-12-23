@@ -103,6 +103,14 @@ export const hands=battle=>{
     delete f.drive.point[f.mech.hand.mounts[f.mech.hand.home]]
     f.swap=null
   }
+  // The round is over. A gun that has left its rack goes into the hand, and the swap ends.
+  battle.settle=f=>{
+    if(!f.swap)return
+    const rack=rackOf(f),{phase}=f.swap
+    if(rack?.gun&&(phase==='reach'||phase==='lock')){hold(f,rack.gun);rack.gun=null;say(f,'ready')}
+    else if(phase==='drop')say(f,'cut')
+    end(f)
+  }
   const cut=f=>{say(f,'cut');end(f)}
   const advance=(f,dt)=>{
     const s=f.swap,rack=rackOf(f),{pos,yaw}=f.drive
