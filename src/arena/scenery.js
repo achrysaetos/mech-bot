@@ -79,9 +79,9 @@ export function scenery(ground,{software=false}={}){
 
   let seen=null,forced=0,drawn=0,stage=0,mood=.3,thrill=0
   const noises=[
-    ...cars.list.map((c,i)=>({id:'crane'+i,kind:'crane',at:[...cranes.CRANES[i].at,cranes.CRANES[i].deck].toSpliced(1,0,cranes.CRANES[i].deck).slice(0,3),level:0})),
+    ...cranes.CRANES.map(({at:[x,z],deck},i)=>({id:'crane'+i,kind:'crane',at:[x,deck,z],level:0})),
     {id:'core',kind:'core',at:[0,4,0],level:.4},{id:'rain',kind:'rain',at:[0,20,0],level:0},{id:'flag',kind:'flag',at:[0,70,150],level:.2},
-    ...GATES.map((i,k)=>({id:'screen'+k,kind:'screen',at:[sin(i*SLOT)*130,34,cos(i*SLOT)*130],level:.3})),{id:'horn',kind:'horn',at:[-300,20,-900],level:0},{id:'pump',kind:'pump',at:[60,5,-150],level:.3}
+    ...GATES.map((i,k)=>({id:'screen'+k,kind:'screen',at:[sin(i*SLOT)*130,34,cos(i*SLOT)*130],level:.3})),{id:'pump',kind:'pump',at:[60,5,-150],level:.3}
   ]
   const by=Object.fromEntries(noises.map(n=>[n.id,n]))
   const place={
@@ -98,7 +98,7 @@ export function scenery(ground,{software=false}={}){
       else if(e.type==='hit'&&e.damage>0)thrill=min(1.2,thrill+min(.12,e.damage*.0016))
       else if(e.type==='rack'&&e.stage==='siren'){shout(.55,{x:e.at[0],z:e.at[1]});words.shout('GUN DROP','#1b1204','#e2901e',5)}
       else if(e.type==='phase'){
-        if(e.phase==='fight'){shout(.9,{x:0,z:0});words.shout(match.round?'ROUND '+match.round:'FIGHT','#10181c','#cfe3ea',3)}
+        if(e.phase==='fight'){shout(.9,{x:0,z:0});words.shout(match.rounds>1?'ROUND '+match.round:'FIGHT','#10181c','#cfe3ea',3)}
         if(e.phase==='overtime')words.shout('THE RING IS CLOSING','#fff1dc','#8a1c06',8)
         if(e.phase==='break')words.shout('CREWS TO THE CORNERS','#d8f2ff','#06222e',8)
         if(e.phase==='over')shout(1.4,{x:0,z:0})
@@ -111,14 +111,14 @@ export function scenery(ground,{software=false}={}){
   function pick(n){if(n===stage||!cover[n])return;stage=n;cover.forEach((g,i)=>g.visible=i===n)}
   // `dt` is time on the clock on the wall, `world` the time that has passed in the fight.
   function update(dt,match,world=dt){
-    const {phase,clock,battle}=match,closing=phase==='overtime',last=phase==='fight'&&clock<10,limit=match.rules.limit?.[match.mode]??100
-    if(match!==seen){seen=match;u.heat.value=u.alarm.value=0;thrill=0;if(!forced){above.go(match.round||1);pick((match.round||1)-1)}}
+    const {phase,clock,battle,round}=match,many=match.rounds>1,closing=phase==='overtime',last=phase==='fight'&&clock<10
+    if(match!==seen){seen=match;u.heat.value=u.alarm.value=0;thrill=0;if(!forced){above.go(round);pick(round-1)}}
     // A match with rounds brings its weather with the round. Any other goes through all three on its way to the end.
     if(!forced){
-      const n=match.round||(closing||phase==='over'&&stage===9?3:phase==='fight'&&clock<limit*.45?2:0)
-      if(n)above.go(n,match.round?17:n===3?6:22)
+      const n=many?round:closing?3:phase==='fight'&&clock<match.rules.limit[match.mode]*.45?2:0
+      if(n)above.go(n,many?17:n===3?6:22)
+      pick(round-1)
     }
-    if(match.round&&!forced)pick(match.round-1)
     u.time.value=(u.time.value+world)%3600;u.ring.value=match.ring
     // The wall of heat rises in two seconds and dies down when the fight is decided.
     u.heat.value=min(1,max(0,u.heat.value+(closing?world/2:-world/2.4)))

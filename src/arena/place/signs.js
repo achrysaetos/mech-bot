@@ -1,9 +1,11 @@
 // Everything that shows words: painted boards, the ribbon of lights along the upper tier, the three big screens.
 import * as T from 'three'
-import {lcg, sketch} from '../materials.js'
+import {lcg} from '../materials.js'
 import {GATES, HALF, SLOT} from './stadium.js'
 import {SCREEN} from './gates.js'
 
+// A canvas that is drawn again during a fight. It stays on the graphics card: a copy from memory costs 25 ms.
+const sketch=(width,height)=>Object.assign(document.createElement('canvas'),{width,height}).getContext('2d')
 const FACE='"Barlow Condensed","Arial Narrow",Bahnschrift,"Segoe UI",system-ui,sans-serif'
 // The firms that pay for all this. None of them exists.
 const NAMES=[['HALVORSEN','HEAVY LIFT','#c9cdc8','#1c2a33'],['TIDEWATER STEEL','ROLLED SINCE 1931','#e0d9c6','#5b1f16'],['ORRIN & VALE','FOUNDRY','#20262a','#b8892e'],['NORTHLIGHT','POWER','#dfe6e4','#123a44'],
@@ -96,17 +98,17 @@ function screens(instanced){
   return (dt,match)=>{
     if(!match||(wait-=dt)>0)return
     wait=.25
-    const {phase,battle:{fighters}}=match,left=Math.max(0,Math.ceil(match.clock)),state=[phase,match.round,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
+    const {phase,battle:{fighters}}=match,endless=match.clock===Infinity,left=endless?0:Math.max(0,Math.ceil(match.clock)),state=[phase,match.round,endless,phase==='over'?0:left,...match.standings.map(id=>id+':'+Math.ceil(fighters[id].health*50))].join()
     if(state===shown)return
     shown=state
-    const hot=phase==='overtime'||(phase==='fight'&&left<=10),red='#ff5a3c',ink='#f5f3eb',win=phase==='over'
+    const hot=phase==='overtime'||(phase==='fight'&&left<=10&&!endless),red='#ff5a3c',ink='#f5f3eb',win=phase==='over'
     ctx.fillStyle='#060b11';ctx.fillRect(0,0,W,H)
     ctx.fillStyle=hot?'#3a0f0b':'#101b26';ctx.fillRect(0,0,W,120)
     ctx.fillStyle=hot?red:'#eda14a';ctx.fillRect(0,120,W,6)
-    text(match.round?'ROUND '+match.round:'THE CRUCIBLE',36,86,'800 78px '+FACE,ink)
-    const label={ready:'STAND BY',fight:'FIGHT',overtime:'RING CLOSING',over:'RESULT',break:'CREWS OUT'}[phase]??''
-    text(label,win?W-36:W-280,84,'700 56px '+FACE,hot?'#ffb09a':'#adb9bf','right')
-    if(!win)text(phase==='ready'?left:Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),W-36,94,'700 104px '+FACE,hot?red:ink,'right')
+    text(match.rounds>1?'ROUND '+match.round:'THE CRUCIBLE',36,86,'800 78px '+FACE,ink)
+    const label={ready:'STAND BY',fight:'FIGHT',overtime:'RING CLOSING',over:'RESULT',bell:'BELL',break:'CREWS OUT'}[phase]??''
+    text(label,win||endless?W-36:W-280,84,'700 56px '+FACE,hot?'#ffb09a':'#adb9bf','right')
+    if(!win&&!endless)text(phase==='ready'?left:Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),W-36,94,'700 104px '+FACE,hot?red:ink,'right')
     const sides=[...new Set(fighters.map(f=>f.team))],order=match.mode==='duel'?fighters.map(f=>f.id):match.standings,cols=order.length>4?2:1,rows=Math.ceil(order.length/cols),step=Math.min(236,500/rows),wide=(W-36*(cols+1))/cols
     const top=138+(492-step*rows)/2
     order.forEach((id,i)=>{
