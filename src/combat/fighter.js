@@ -21,6 +21,27 @@ export class Fighter{
   }
   // The strongest slow that has not run out.
   get slow(){return this.slows.reduce((a,b)=>a&&a.factor<=b.factor?a:b,null)}
+  // Its stance, for pilots and the display, or null for a mech without one.
+  get braceState(){
+    const {stand}=this.drive,{spec}=stand
+    return spec&&{name:spec.name,kind:spec.kind,phase:stand.phase,clock:stand.clock,level:stand.eased,bite:stand.bite}
+  }
+  // What the stance does to 'cooldown', 'spread', 'windup', 'heat' or 'swap' right now. 1 is no change.
+  given(name){return this.drive.stand.given(name)}
+  // The kick in kN·s that the mech can take on its feet and right now. A gun's is spec.impulse.
+  get kick(){const {standing,limit}=this.drive.stand;return {standing,now:limit}}
+  // Ask for the stance for some seconds, as the pilot's button does.
+  askBrace(seconds){if(this.recoil)this.recoil.asked=Math.max(this.recoil.asked,seconds)}
+  // Why it cannot act or defend itself, and for how long, or null.
+  get open(){
+    const {drive}=this,{stand}=drive,left=this.recoil?.left||0
+    if(drive.fallen)return {why:'fallen',left:drive.fallen}
+    if(left)return {why:'thrown',left}
+    if(drive.staggered)return {why:'staggered',left:drive.staggered}
+    if(stand.phase==='out'&&stand.spec.speed===0)return {why:'rising',left:stand.clock}
+    if(this.venting)return {why:'vent',left:this.ventLeft||0}
+    return this.overheated?{why:'heat',left:Math.max(0,this.heat-40)/this.mech.cooling}:null
+  }
   // The hit volumes changed, or the joints moved within a tick.
   touch(){this.stamp=-1}
   // Hit volumes in world space at this tick. Zones that broke off or were thrown are left out.
@@ -45,7 +66,7 @@ export class Fighter{
   }
   // What the pilot asks for, within what the mech can do.
   obey(input){
-    if(!this.alive||this.stun>0){this.input=IDLE;return}
+    if(!this.alive||this.stun>0){this.input={...IDLE,brace:!!this.alive&&this.input.brace};return}
     const i={...IDLE,...input},axis=n=>Number.isFinite(n)?clamp(n,-1,1):0
     if(i.aim&&!i.aim.every(Number.isFinite))i.aim=null
     if(Object.values(this.weapons).some(w=>w.spec.kind==='slam'&&w.phase==='windup'))i.jump=false

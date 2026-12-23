@@ -63,7 +63,7 @@ export default biped({
     }))
   },
   chassis:{
-    walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:12.5,windup:.12},
+    walk:6,boost:24,turn:1.9,mass:.7,hover:.8,jump:{speed:9.8,windup:.16},
     trail:{L:{y:{dash:.35},z:{dash:-1.1},tilt:{dash:.35}},R:{y:{dash:1.15},z:{dash:-1.7},tilt:{dash:.8}}}
   },
   jets:['L','R'].map(side=>({part:'wing.'+side,at:offset(NOZZLE.at,exhaust.map(n=>n*.4)),dir:exhaust,radius:.3,length:4.6})),
