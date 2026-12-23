@@ -21,9 +21,16 @@ try{
   assert.ok(lost>0,'the arm lies on the floor')
   await run(2);await snap('lost')
   assert.equal(await until('bell',1),'bell');await run(.5);await snap('bell')
+  const mine=()=>page.evaluate(()=>{const {phase,job,ready}=arena.match.crew.corners[0];return [phase,job?.id??null,ready]})
+  const press=async code=>{await page.evaluate(()=>arena.suspend(false));await page.keyboard.press(code);await page.evaluate(()=>arena.suspend(true))}
   assert.equal(await until('break',2),'break');await run(1);await snap('break')
-  assert.ok(await page.evaluate(()=>arena.match.choose(0,'patch:armR'))||await run(3)===undefined&&await page.evaluate(()=>arena.match.choose(0,'patch:armR')),'the player gets a choice')
-  await run(6);await snap('patched')
+  // The player is hurt more, so the rival's crew chooses first.
+  assert.deepEqual(await mine(),['waits',null,false]);await press('Enter');assert.deepEqual((await mine())[1],null)
+  await run(2.5);await press('Digit3');await snap('refit');await press('Digit2');await snap('rearm')
+  await press('Digit1');await press('ArrowRight');await press('ArrowLeft');await snap('choose')
+  await press('Enter');assert.deepEqual(await mine(),['works','patch:armR',false])
+  await run(1);await press('Tab');await run(1);await snap('across');await press('Tab')
+  await run(5);await snap('patched');await press('Enter');assert.deepEqual(await mine(),['done','patch:armR',true])
   assert.deepEqual(await page.evaluate(()=>{const {body}=arena.cast[0],zone=body.zones.armR;return [body.pieces.length,zone.gone,zone.parts.every(p=>!body.view.loose.has(p.name)&&body.view.node(p.name).scale.x===1)]}),[0,false,true])
   assert.equal(await until('fight',2),'fight');await run(1);await snap('round2')
   assert.equal(await until('fight',3)==='fight'||await page.evaluate(()=>arena.match.phase==='over'),true)

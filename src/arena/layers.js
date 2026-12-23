@@ -2,8 +2,10 @@
 // the order in which they update. The interface is in src/PARTS.md. Add yours as one import and one name.
 import {support} from './support.js'
 import {sound} from '../sound/index.js'
+import {breakroom} from './breakroom.js'
 
 export const layers=[
   support,
-  sound
+  sound,
+  breakroom
 ]
