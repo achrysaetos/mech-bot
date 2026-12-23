@@ -10,6 +10,7 @@ import {spawnSync} from 'node:child_process'
 import {order, recipes, cook} from '../src/sound/bake.js'
 import {RATE, peak} from '../src/sound/dsp.js'
 import {loadMech} from './mechs.mjs'
+import {load} from './clips.mjs'
 
 const args=process.argv.slice(2),words=args.filter(a=>!a.startsWith('--')),opts=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v='1']=a.slice(2).split('=');return [k,v]}))
 const names=(opts.mechs||'kestrel,thunderhead').split(','),out='checks/sound'
@@ -23,6 +24,7 @@ export function wav(channels,rate=RATE){
 }
 if(words[0]==='fight')await fight()
 else{
+  await load()
   const all=recipes(order(await Promise.all(names.map(loadMech)))),save=words[0]==='wav',like=words.slice(save?1:0)
   for(const name of Object.keys(all).filter(n=>!like.length||like.some(l=>n.includes(l)))){
     const from=performance.now(),s=cook(name,all[name]),took=performance.now()-from

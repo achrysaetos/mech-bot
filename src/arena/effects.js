@@ -7,7 +7,6 @@ import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {Shimmer} from './shimmer.js'
 import {scans, scansGLSL} from '../render/scans.js'
-import {tracers} from './tracers.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
 const {clamp}=T.MathUtils,TAU=PI*2
@@ -17,18 +16,6 @@ const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
 // What a cloud is made of, as the share of light it sends back.
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.37,.385,.4],PAINT=[.16,.15,.14]
 
-// The colour of a mech's own lights at full saturation, so that it reads as coloured light and blooms.
-const tints=new WeakMap()
-export function tint(mech){
-  if(!tints.has(mech)){
-    const {signal,hot}=mech.finishes,c=new T.Color(signal[3]??hot[3]??0xff9a30).lerp(new T.Color(hot[3]??signal[3]??0xff9a30),.3)
-    const low=min(c.r,c.g,c.b),high=max(c.r,c.g,c.b)
-    if(high-low<.12*high)c.setRGB(.3,.62,1)
-    else for(const k of ['r','g','b'])c[k]=max(.02,((c[k]-low*.9)/(high-low*.9))**1.15)
-    tints.set(mech,c)
-  }
-  return tints.get(mech)
-}
 // How big a weapon looks: 1 for a 38 point rifle, 2.3 for the biggest gun in the arena.
 const heft=damage=>clamp(sqrt(damage/38),.3,2.3)
 
@@ -113,7 +100,6 @@ export function effects({software,pipeline}){
   const gas=new Gas(1200),streaks=new Streaks(1600),flares=new Flares(200),marks=new Marks(160,120),shimmer=new Shimmer(96)
   const solid=models(root,640),chips=new Rows(640,17)
   root.add(mist(gas.mesh),shimmer.mesh,...[marks.sheet,streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
-  const flight=tracers({root,gas,streaks,flares})
   let match=null,crew=[],blast=null
   const p=new T.Vector3(),q=new T.Vector3(),n=new T.Vector3(),u=new T.Vector3(),turn=new T.Quaternion(),size=new T.Vector3(),place=new T.Matrix4()
 
@@ -369,7 +355,7 @@ export function effects({software,pipeline}){
     spray(x,y,z,a,b,c,e.material==='steel'?18:4,10,.026)
   }
   function adopt(next){
-    match=next;blast=null;flight.reset(match)
+    match=next;blast=null
     crew=match.battle.fighters.map(f=>{
       const {jets,chassis,height,root}=f.mech
       // Steam leaves through the jets on the back, not through the ones at the knees.
@@ -380,7 +366,6 @@ export function effects({software,pipeline}){
   }
   function event(e,next){
     if(match!==next)adopt(next)
-    flight.event(e,match)
     const act=show[e.type]
     if(!act)return
     // The attacker acts in a hit, the owner in everything else.
@@ -428,7 +413,6 @@ export function effects({software,pipeline}){
   function update(dt,next){
     if(match!==next)adopt(next)
     if(!(dt>0))return
-    flight.update(dt,match)
     gas.step(dt);shimmer.step(dt);streaks.step(dt);flares.step(dt);marks.step(dt)
     const d=chips.data
     for(let k=chips.count-1;k>=0;k--){
@@ -452,7 +436,6 @@ export function effects({software,pipeline}){
   function face(camera){
     streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
     streaks.begin();flares.begin()
-    if(match)flight.face(match)
     for(const mesh of solid)mesh.count=0
     const d=chips.data
     for(let k=0;k<chips.count;k++){

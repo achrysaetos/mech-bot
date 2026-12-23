@@ -42,7 +42,7 @@ export function head(f){
   for(const s of [-1,1])for(let i=0;i<3;i++)guard.on(f,s>0?edges(guard).upout:edges(guard).upin,.11+i*.085,.5).at([0,0,0],[0,0,-s*.2]).pad('gap',[0,0,.002],.17,.034,.016,.012,.004)
   // The crest ties the two brows together and dips between the eyes.
   const crest=f.at([0,.76,.735],[-.16,0,0])
-  slab(crest,'graphite',mirrorX([[.05,.17],[.115,.09],[.095,-.1],[.03,-.23]]),{t:.2,c:.03});crest.pad('signal',[0,.03,.004],.04,.1,.016,.012,.003)
+  slab(crest,'graphite',mirrorX([[.05,.17],[.115,.09],[.095,-.1],[.03,-.23]]),{t:.2,c:.03});crest.pad('mid',[0,.03,.004],.04,.1,.016,.012,.003)
   // Gunner's sight on the left temple.
   const sight=f.at([.6,.78,.16])
   sight.hull('graphite','z',[[-.26,0,0,.14,.16,.03],[.2,0,0,.18,.2,.04],[.3,0,0,.15,.17,.03]],.012);sight.lens([0,0,.33],.062);sight.pad('mid',[-.07,-.09,-.02],.16,.1,.24,.02,.008);sight.pad('light',[0,.115,.04],.17,.03,.36,.01,.006)

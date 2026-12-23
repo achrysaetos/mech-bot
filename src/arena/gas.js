@@ -148,7 +148,7 @@ void main(){
   light+=vec3(1.,.36,.09)*pow(deep,2.5)*fire.x*${HOT}.*.5;
   vec3 hot=e*mix(mix(vec3(1.,.1,.004),vec3(1.,.36,.02),clamp(e*.3,0.,1.)),vec3(1.,.72,.3),clamp(e/40.,0.,1.));
   float touch=smoothstep(0.,1.,above)*soften(ahead,soft);
-  float clear=clearness(where),alpha=cover*touch*body.a;
+  float seen=throughSmoke(where),clear=clearAir(where)*seen,alpha=cover*touch*body.a*seen;
   gl_FragColor=vec4(hazed(body.rgb*light,where)*alpha+hot*touch*clear*smoothstep(0.,.25,left),alpha);
 }`
 

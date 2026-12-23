@@ -35,6 +35,15 @@ try{
     assert(Math.abs(mean-seen.whole.mean)<.12,name+' changes the light of the whole picture')
   }
   mkdirSync('checks',{recursive:true});await page.screenshot({path:'checks/frame.png'})
+  // A Mac allows 16 pictures in one shader. This browser allows more, so it would not complain.
+  const crowded=await page.evaluate(()=>{
+    const gl=document.querySelector('canvas').getContext('webgl2')
+    return pipeline.frame.r.info.programs.map(({name,program:p})=>{
+      const names=[];for(let i=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i--;){const u=gl.getActiveUniform(p,i);if(/sampler/i.test(Object.keys(WebGL2RenderingContext).find(k=>WebGL2RenderingContext[k]===u.type&&/SAMPLER/.test(k))??''))names.push(u.name)}
+      return names.length>16?name+': '+names.join(' '):''
+    }).filter(Boolean)
+  })
+  assert.deepEqual(crowded,[],'too many pictures in one shader')
   assert.deepEqual(faults,[])
   console.log('Every pass draws, on its own and together')
 }finally{await browser.close()}
