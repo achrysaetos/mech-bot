@@ -34,6 +34,8 @@ export const recoil=battle=>{
     input(input,f){
       const {brace}=f.mech,r=f.recoil
       if(!brace)return input
+      // Once a shot that needs the stance winds up, the mech is committed: it can't hop out from under it.
+      if(brace.start==='hold'&&f.drive.stand.set&&Object.values(f.weapons).some(w=>w.spec.brace&&w.phase==='windup'))input={...input,boost:false,jump:false}
       // A pull on the trigger while it stumbles from its own last shot counts too.
       if(r.own&&!r.pending&&brace.start==='hold')r.pending=Object.values(f.weapons).find(w=>w.spec.brace&&input[w.spec.slot]&&!w.clock&&!w.disabled)?.id??null
       const gun=r.pending&&f.weapons[r.pending]

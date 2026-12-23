@@ -38,6 +38,7 @@ void main(){
   now=modelMatrix*now;place=now.xyz;
   #ifdef USE_SKINNING
     was=wasBone(skinIndex.x)*(bindMatrix*was);
+    was.w=1.;   // a bone may carry other numbers in its last row
   #else
     was=wasWorld*was;
   #endif

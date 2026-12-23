@@ -7,8 +7,10 @@
 //   strip(zone,k)     a zone is lost: tear off a share k of its plates
 //   sever(part)       cut a limb in two, and leave a stump
 //   mend(parts)       the crew has worked on these parts: whole again, in bare primer
+//   thud(e)           a part of a falling mech has struck something hard
 //   save(), load()    everything that lasts, as plain data
-//   leaks             places that smoke, burn or spark: {part,at,normal,kind,level,left}
+//   leaks             places that smoke, burn or spark: {part,at,normal,kind,level,left}, and
+//                     `on`, the piece that burns
 import * as T from 'three'
 import {survey, reach} from './survey.js'
 import {Shell} from './shell.js'
@@ -19,6 +21,7 @@ export {survey, Shell, Scars}
 const {min,max,sqrt,abs,PI,floor}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clamp=T.MathUtils.clamp
 const WHOLE=0,BENT=1,HOLED=2,LOOSE=3,GONE=4
 const BITE=30          // damage that one shot needs to bend a plate by itself
+const BARE=/^(tube|barrel|brake|rail)|:barrel/
 const HOPS=2           // most changes to the geometry for one hit
 
 const spin=new T.Quaternion(),inverse=new T.Quaternion(),away=V(),g=V(),spare=V()
@@ -32,7 +35,8 @@ export class Hull{
     Object.assign(this,{mech,view,zones,drop,reclaim,clock:0,leaks:[],swings:[],ropes:[],stumps:[],log:[],tasks:[],cargo:new Map(),shell:null})
     this.facts=survey(view.mech,view.base)
     this.plates=this.facts.plates.map(p=>({...p,stage:WHOLE,load:0,since:0,cuts:0}))
-    this.scars=new Scars(view.wear,view.materials[0].userData.scars,view.base.geometry.boundingBox??(view.base.geometry.computeBoundingBox(),view.base.geometry.boundingBox))
+    this.scars=new Scars(view.wear,view.materials[0].userData.scars,view.base.geometry.boundingBox??(view.base.geometry.computeBoundingBox(),view.base.geometry.boundingBox),
+      part=>(this.facts.byPart[view.names[part]]||[]).map(p=>p.box))
     this.free=view.spares.map((_,i)=>i)
     this.index=Object.fromEntries(view.names.map((n,i)=>[n,i]))
     this.zoneOf={}
@@ -120,9 +124,9 @@ export class Hull{
     const own=this.facts.pieces[piece],plate=plates[own.plate??-1]
     if(!plate||plate.stage>=GONE){scars.add(mark);return own.layer==='bone'}
     plate.load+=damage/health;plate.since+=damage
-    // Metal that really gives way needs no painted hole.
-    if(this.stress(plate,{at,normal,dir,damage,burst,beam,heat:beam||burst}))mark.mark=false
-    scars.add(mark)
+    // Metal that really gives way needs no painted hole, unless there is no room to cut it.
+    if(this.stress(plate,{at,normal,dir,damage,burst,beam,heat:beam||burst},()=>scars.add({...mark,soot:0,strip:0})))scars.add({...mark,mark:false})
+    else scars.add(mark)
     return false
   }
   // Cutting metal takes a few milliseconds. A blow that ruins many plates at once spreads them over the
@@ -133,7 +137,7 @@ export class Hull{
     while(this.tasks.length&&performance.now()-start<limit)this.tasks.shift()()
   }
   // What the plate does under its load.
-  stress(plate,blow){
+  stress(plate,blow,failed){
     const worn=plate.load/plate.strength
     if(worn>=1&&plate.thin&&plate.stage<GONE){
       // A plate that is held by its last bolts swings for a while, if a bone is left for it.
@@ -144,7 +148,7 @@ export class Hull{
     // A plate takes only so many dents, or it would end as a crumpled ball.
     if(plate.stage>=LOOSE||plate.cuts>1+plate.area/(plate.thin?3:5)||plate.since<BITE*(plate.stage+.7)&&blow.damage<BITE)return false
     plate.since=0
-    this.later(()=>this.bite(plate,blow,worn))
+    this.later(()=>{if(!this.bite(plate,blow,worn)&&plate.stage<GONE)failed()})
     return true
   }
   // Dent it, or go through it.
@@ -177,17 +181,22 @@ export class Hull{
     if(deep&&Math.random()<.5)this.leak(plate.part,at,normal,Math.random()<.35?'spark':'smoke',.5*power)
     return true
   }
-  carve({plate,at,normal,rings,open,reach,seed}){
+  carve(recipe){
+    const {plate,at,normal,rings,open,reach,seed}=recipe
     const p=this.plates[plate],ids=p.pieces.filter(id=>!this.skin.owned[id].gone)
     const inner=rings.at(-1).r,centre=V().fromArray(at)
-    // Bolts and digits in the middle of a hole go with it.
-    const lost=open?ids.filter(id=>id!==p.main&&this.facts.pieces[id].centre.distanceTo(centre)<inner):[]
+    // Bolts and digits in the middle of a hole go with it, and the little that only they held.
+    if(!recipe.lost){
+      const lost=open?ids.filter(id=>id!==p.main&&this.facts.pieces[id].centre.distanceTo(centre)<inner):[],also=lost.length?this.orphans(lost):[]
+      recipe.lost=also.reduce((sum,id)=>sum+this.facts.pieces[id].area,0)<.4?[...lost,...also]:[]
+    }
+    const {lost}=recipe
     const cut=list=>this.skin.carve(list,{at:centre,normal:V().fromArray(normal),rings,open,reach,random:dice(seed),sides:open?18:12,raw:open?null:w=>this.steel(w)})
     const done=cut(ids.filter(id=>id===p.main))
     // What sits on the plate follows in the next pictures, a few pieces at a time.
     const near=ids.filter(id=>id!==p.main&&!lost.includes(id)&&this.facts.pieces[id].box.distanceToPoint(centre)<rings[0].r)
     if(done)for(let i=near.length;i>0;i-=6)this.tasks.unshift(()=>cut(near.slice(max(0,i-6),i).filter(id=>!this.skin.owned[id].gone)))
-    if(done)this.skin.drop(lost)
+    if(done)this.lose(lost)
     return done
   }
   // Numbers of a corner that is raw steel now.
@@ -209,8 +218,8 @@ export class Hull{
     }
   }
   // Pieces that leave with a plate: its own, and the plates that lie on it.
-  crowd(plate){
-    const out=[],add=p=>{if(p.stage>=GONE||out.includes(p))return;out.push(p);p.carries.forEach(id=>add(this.plates[id]))}
+  crowd(plate,least=WHOLE){
+    const out=[],add=p=>{if(p.stage>=GONE||p.stage<least||out.includes(p))return;out.push(p);p.carries.forEach(id=>add(this.plates[id]))}
     add(plate)
     return out
   }
@@ -220,7 +229,7 @@ export class Hull{
     if(i===undefined)return -1
     const {data}=this.view.wear.image,own=this.index[part],bone=this.bones()+i,node=this.view.spares[i],from=this.view.nodes[own]
     // It has the marks, the heat and the paint of the part it comes from.
-    for(let k=0;k<4;k++)data[bone*4+k]=data[own*4+k]
+    for(let k=0;k<4;k++)data[bone*4+k]=k===1?0:data[own*4+k]
     this.view.wear.needsUpdate=true
     this.view.root.add(node);node.position.copy(from.position);node.quaternion.copy(from.quaternion);node.scale.setScalar(1)
     return bone
@@ -233,12 +242,26 @@ export class Hull{
     // What it carried is gone with it, or it would show up again on the next plate.
     this.skin.drop(this.cargo.get(i)??[]);this.cargo.delete(i)
   }
-  hang(ids,bone){this.skin.hang(ids,bone);this.cargo.set(bone-this.bones(),ids)}
+  // Pieces belong to the last bone that they were hung on.
+  // Metal that is gone, or that hangs loose, holds no cable and no fire. The fires of a wreck eat on.
+  lose(ids){this.skin.drop(ids);this.unhook(ids)}
+  unhook(ids){
+    for(const l of this.leaks)if(l.stays&&ids.includes(l.on)){const near=this.behind(l.part,l.at,Infinity);l.on=near?.piece;if(near)l.at.copy(near.at)}
+    this.cut(x=>!x.stays&&ids.includes(x.on))
+  }
+  hang(ids,bone){this.forget(ids);this.skin.hang(ids,bone);this.unhook(ids);this.cargo.set(bone-this.bones(),ids)}
+  forget(ids){const own=new Set(ids);for(const [i,list] of this.cargo)if(list.some(id=>own.has(id)))this.cargo.set(i,list.filter(id=>!own.has(id)))}
   // Pieces that would hang in the air without these: what only they hold.
   orphans(ids){
-    const {view,facts:{pieces,links,roots},skin}=this,own=new Set(ids),away=new Set([...view.hidden,...view.loose]),cut=id=>skin.owned[id].gone||away.has(pieces[id].part)
-    const after=reach(links,roots,id=>own.has(id)||cut(id))
-    return [...reach(links,roots,cut)].filter(id=>!after.has(id)&&!own.has(id))
+    const {view,facts:{pieces,links,roots},skin}=this,away=new Set([...view.hidden,...view.loose]),cut=new Uint8Array(pieces.length)
+    for(const p of pieces)if(skin.owned[p.id].gone||away.has(p.part))cut[p.id]=1
+    // Plates that swing or lie on the floor hold nothing.
+    for(const list of this.cargo.values())for(const id of list)cut[id]=1
+    const before=reach(links,roots,cut)
+    for(const id of ids)cut[id]=1
+    const after=reach(links,roots,cut),out=[]
+    for(let id=0;id<pieces.length;id++)if(before[id]&&!after[id]&&!cut[id])out.push(id)
+    return out
   }
   // All that leaves with a plate, or null for one that stays, whatever it looks like: it holds up half a limb.
   takes(plate,also){
@@ -269,11 +292,12 @@ export class Hull{
   // Off it goes.
   tear(plate,{at,normal,dir,damage=20,heat=false,also=null}={}){
     if(plate.stage>=GONE)return
-    const load=this.view.loose.has(plate.part)?null:this.takes(plate,also)
-    if(!load)return
-    const {crew,ids}=load
-    also=load.also
     const held=this.swings.find(s=>s.plate===plate.id)
+    // One that swings has already taken along what it takes.
+    const own=held&&this.crowd(plate,LOOSE),load=own?{crew:own,ids:this.cargo.get(held.bone-this.bones())}:this.view.loose.has(plate.part)?null:this.takes(plate,also)
+    if(!load)return
+    const {crew,ids}=load,mine=new Set(crew.flatMap(p=>p.pieces))
+    also=ids.filter(id=>!mine.has(id))
     let bone=held?held.bone:this.bone(plate.part)
     if(held)this.swings.splice(this.swings.indexOf(held),1)
     for(const p of crew){p.stage=GONE;this.log.push({tear:p.id,also:p===plate?also:[]})}
@@ -281,10 +305,11 @@ export class Hull{
     // The places of its bolts, and the soot that was blown behind it.
     const {box,centre,normal:face,area}=plate,part=this.index[plate.part],inside=centre.clone().addScaledVector(face,-plate.thick)
     this.scars.add({part,at:inside.toArray(),r:sqrt(area),wide:sqrt(area)*1.1,soot:.5,strip:.25,mark:false})
-    if(bone<0){this.skin.drop(ids);return}
+    if(bone<0){this.lose(ids);return}
     this.hang(ids,bone)
     this.cables(plate,area>1.6?2:area>.9&&Math.random()<.6?1:0)
-    if(Math.random()<.75)this.leak(plate.part,inside,face,heat?'fire':Math.random()<.5?'spark':'smoke',clamp(area*.4,.4,1))
+    const open=this.behind(plate.part,inside)
+    if(open&&Math.random()<.75)this.leak(plate.part,open.at,face,heat?'fire':Math.random()<.5?'spark':'smoke',clamp(area*.4,.4,1),{on:open.piece})
     this.drop?.(this.loose(ids,bone),{normal:this.out(plate.part,face,V(),false),dir:dir?this.out(plate.part,dir,V(),false):null,power:clamp(sqrt(damage/40),.6,1.7),plate:plate.id,part:plate.part})
   }
   // What a loose plate needs to fall: its node and its real shape.
@@ -293,15 +318,24 @@ export class Hull{
     for(const id of ids)for(const [from,count] of this.skin.owned[id].vertices)for(let i=from;i<from+count;i++)if(this.skin.bone[i*4]===bone)all.push(i)
     return {...outlined(this.skin.position,all),node:this.node(bone)}
   }
-  // Torn cables under a plate that has gone. They swing with the mech.
+  // Torn cables under a plate that has gone. They swing with the mech. There are none in a barrel.
   cables(plate,count){
+    if(BARE.test(plate.part))return
     const {centre,normal:face,box}=plate,size=box.getSize(V())
     for(let i=0;i<count;i++){
-      const root=centre.clone().addScaledVector(face,-plate.thick*.7-.05).add(V(between(-.35,.35)*size.x,between(.05,.4)*size.y,between(-.35,.35)*size.z).projectOnPlane(face))
-      this.rope(plate.part,plate.main,root,face,between(.7,1.5))
+      const root=centre.clone().addScaledVector(face,-plate.thick*.7-.05).add(V(between(-.35,.35)*size.x,between(.05,.4)*size.y,between(-.35,.35)*size.z).projectOnPlane(face)),end=this.behind(plate.part,root)
+      if(end)this.rope(plate.part,plate.main,end.at,face,between(.7,1.5),{on:end.piece})
     }
   }
-  rope(part,piece,root,face,length,r=between(.028,.05)){
+  // The metal that is left behind a plate, or null: the end of a barrel takes all with it that could
+  // hold a cable or burn.
+  behind(part,at,far=.7){
+    const near=this.skin.closest(this.ids(part),at)
+    return near&&near.t<far?near:null
+  }
+  // `from` is the part that was torn off here, if it was one. Its repair takes the cable away.
+  // `on` is the piece that holds it.
+  rope(part,piece,root,face,length,{from=null,on,r=between(.028,.05)}={}){
     // No more than hang free: not into the floor, and not a whole curtain.
     length=min(length,root.y*.75)
     if(length<.35||this.ropes.length>=16)return
@@ -311,25 +345,39 @@ export class Hull{
     const side=V().crossVectors(face,V(0,1,0));if(side.lengthSq()<.05)side.set(1,0,0);side.normalize()
     const bend=between(-.18,.18),line=t=>root.clone().addScaledVector(face,.28*Math.sin(min(1,t*1.6)*PI*.6)*length*.6).addScaledVector(side,bend*Math.sin(t*PI)*length).add(V(0,-(t**1.5)*length*.92,0))
     const path=n=>Array.from({length:n+1},(_,i)=>line(i/n)),sleeve=path(7)
-    const id=this.facts.byPart[part].find(p=>p.layer==='bone')?.id??piece
-    if(!this.skin.graft(id,bone,tube(soup(),sleeve,r),this.tint([.012,.012,.014],.05,.62))){this.give(bone);return}
+    const {skin}=this,graft=skin.graft(piece,bone,tube(soup(),sleeve,r),this.tint([.012,.012,.014],.05,.62))
+    if(!graft){this.give(bone);return}
     for(let k=0;k<3;k++){
       const end=sleeve.at(-1),t=k*2.1+bend*9,fray=[end.clone().addScaledVector(side,Math.cos(t)*r*.4),end.clone().add(V(Math.cos(t)*r*2.6,-.07-.04*k,Math.sin(t)*r*2.6))]
-      this.skin.graft(id,bone,tube(soup(),fray,r*.3,{sides:3}),this.tint([.5,.2,.075],1,.35))
+      skin.graft(piece,bone,tube(soup(),fray,r*.3,{sides:3}),this.tint([.5,.2,.075],1,.35),graft)
     }
-    this.ropes.push({bone,part,root,rest:line(1).sub(root).normalize(),length:length*.8,face:face.clone(),bob:null,last:null,tip:line(1)})
+    this.ropes.push({bone,part,graft,from,on,root,rest:line(1).sub(root).normalize(),length:length*.8,face:face.clone(),bob:null,last:null,tip:line(1)})
   }
-  // Which way a leak points, and a place close to it, in the world.
-  way({part,normal,bone},out){return bone?out.copy(normal).applyQuaternion(this.node(bone).quaternion).applyQuaternion(this.view.root.quaternion):this.out(part,normal,out,false)}
-  spot({part,at,bone},out){
-    if(bone)out.copy(at).applyQuaternion(this.node(bone).quaternion).add(this.node(bone).position).applyQuaternion(this.view.root.quaternion).add(this.view.root.position)
+  // Nothing hangs on a part that is out of the picture, and nothing leaks from it.
+  unseen(){
+    const {hidden}=this.view,out=x=>hidden.has(x.part)&&x.stump===undefined&&!x.rides
+    if(hidden.size&&(this.ropes.some(out)||this.swings.some(out)||this.leaks.some(out)))this.cut(out)
+  }
+  // Take cables, hanging plates and leaks away.
+  cut(gone){
+    for(const r of this.ropes)if(gone(r)){this.give(r.bone);this.skin.prune(r.graft)}
+    for(const s of this.swings)if(gone(s)){
+      this.give(s.bone)
+      for(const p of this.crowd(this.plates[s.plate],LOOSE)){p.stage=GONE;this.log.push({tear:p.id,also:[]})}
+    }
+    for(const list of ['ropes','swings','leaks'])this[list]=this[list].filter(x=>!gone(x))
+  }
+  // Which way a leak points, and the place, or one close to it, in the world.
+  way({part,normal,rides},out){return rides?out.copy(normal).applyQuaternion(this.node(rides).quaternion).applyQuaternion(this.view.root.quaternion):this.out(part,normal,out,false)}
+  spot({part,at,rides},out,wide=.12){
+    if(rides)out.copy(at).applyQuaternion(this.node(rides).quaternion).add(this.node(rides).position).applyQuaternion(this.view.root.quaternion).add(this.view.root.position)
     else this.out(part,at,out)
-    out.x+=between(-.12,.12);out.z+=between(-.12,.12)
+    out.x+=between(-wide,wide);out.z+=between(-wide,wide)
     return out
   }
-  leak(part,at,normal,kind,level){
+  leak(part,at,normal,kind,level,{from=null,on}={}){
     if(this.leaks.length>13)this.leaks.splice(max(0,this.leaks.findIndex(l=>!l.stays)),1)
-    this.leaks.push({part,at:at.clone(),normal:normal.clone(),kind,level,left:kind==='fire'?between(6,14):kind==='spark'?between(8,40):between(10,45)})
+    this.leaks.push({part,from,on,at:at.clone(),normal:normal.clone(),kind,level,left:kind==='fire'?between(6,14):kind==='spark'?between(8,40):between(10,45)})
   }
   // A zone is lost. Its limb stays, without a share of its armour.
   strip(zone,share,{at=null,power=1}={}){
@@ -344,12 +392,16 @@ export class Hull{
     for(const p of own.slice(0,2))this.later(()=>this.bite(p,{at:this.face(p),normal:p.normal,damage:150*power,burst:true},2))
     for(const p of this.facts.byPart[part]?[part]:[])this.scars.add({part:this.index[p],at:this.view.centres[p].toArray(),r:1,wide:3.4,soot:.85,strip:.6,mark:false})
   }
-  // It burns for a minute or two, from the worst holes.
+  // It burns for a minute or two, from the worst holes: one great fire, and smaller ones far from it.
   burn(part,count,scale=1){
-    const own=this.plates.filter(p=>p.part===part).sort((a,b)=>b.stage-a.stage||b.normal.y-a.normal.y)
+    const own=this.plates.filter(p=>p.part===part),fires=[],room=p=>fires.length?min(3,...fires.map(f=>f.distanceTo(p.centre))):0
+    // The great fire comes out where one can see it, in front or on top. On the sides the arms are in the way.
+    const open=p=>fires.length?p.stage:p.stage*.5+2*(p.normal.y+p.normal.z)-2*abs(p.normal.x)
     for(let i=0;i<count;i++){
-      const p=own[i%own.length]
-      this.leak(part,p?p.centre:this.view.centres[part],p?p.normal:V(0,1,0),'fire',i?.75:1.25*scale)
+      const p=own.reduce((best,p)=>!best||open(p)+room(p)>open(best)+room(best)?p:best,null)
+      const {at,piece:on}=this.behind(part,p?p.centre:this.view.centres[part],Infinity)??{at:this.view.centres[part]}
+      fires.push(at)
+      this.leak(part,at,p?p.normal:V(0,1,0),'fire',i?.9:1.9*scale,{on})
       Object.assign(this.leaks.at(-1),{left:between(45,100)-i*8,stays:true})
     }
   }
@@ -360,7 +412,8 @@ export class Hull{
     for(const n of names){const near=this.skin.closest(this.ids(n),this.into(n,at,from));if(near&&(!best||near.t<best.t))best={...near,part:n}}
     if(!best||best.t>1.6)return
     const {plate}=this.facts.pieces[best.piece],p=this.plates[plate??-1],hard=clamp((e.speed||3)/6,.3,1.8)
-    this.scars.add({part:this.index[best.part],at:best.at.toArray(),normal:best.normal.toArray(),dir:[0,1,0],r:.5*hard+.2,wide:1.1*hard,kind:GOUGE,stretch:2.4,seed:Math.random(),born:this.clock,heat:0,soot:.1,strip:.4})
+    const slid=V(0,1,0).projectOnPlane(best.normal)
+    this.scars.add({part:this.index[best.part],at:best.at.toArray(),normal:best.normal.toArray(),dir:(slid.lengthSq()<.01?slid.set(0,0,0):slid.normalize()).toArray(),r:.5*hard+.2,wide:1.1*hard,kind:GOUGE,stretch:2.4,seed:Math.random(),born:this.clock,heat:0,soot:.1,strip:.4})
     if(!p||p.stage>=LOOSE)return
     if(p.thin&&Math.random()<.3*hard)this.tear(p,{damage:18*hard})
     else this.bite(p,{at:best.at,normal:best.normal,damage:40*hard},.2)
@@ -378,7 +431,12 @@ export class Hull{
     const bone=this.bone(part)
     if(bone<0)return
     const ids=this.ids(part),rim=this.skin.sever(ids,{at,axis,bone,ragged:.22,raw:w=>this.steel(w)}),r=clamp(sqrt(rim.reduce((s,p)=>s+p.distanceToSquared(at),0)/(rim.length||1)),.2,.7)
-    this.stumps.push({bone,part})
+    const stump={bone,part,graft:null},stays=p=>p.clone().sub(at).dot(axis)>0
+    this.stumps.push(stump)
+    // What hung or burned above the cut stays on the stump. The rest goes with the limb.
+    for(const rope of this.ropes)if(rope.part===part&&!rope.lost&&stays(rope.root))Object.assign(rope,{stump:bone,on:undefined})
+    for(const leak of this.leaks)if(leak.part===part&&!leak.rides&&stays(leak.at))Object.assign(leak,{rides:bone,on:undefined})
+    const old=new Set(this.ropes)
     this.log.push({sever:part,keep})
     const down=axis.clone().negate(),index=this.index[part]
     this.scars.add({part:index,at:at.toArray(),r:r*2,wide:r*2.6,soot:.8,strip:.6,mark:false})
@@ -387,31 +445,32 @@ export class Hull{
     for(const [end,way] of [[bone,down],[index,axis]])for(let i=0;i<4;i++){
       const t=i*PI/2+between(-.4,.4),u=V(Math.cos(t),0,Math.sin(t)),from=at.clone().addScaledVector(u,r*between(.25,.8)).addScaledVector(way,-.25),long=between(.35,.75)
       const points=[0,.4,.75,1].map(k=>from.clone().addScaledVector(way,k*long).addScaledVector(u,k*k*between(-.12,.3)))
-      if(i%2)this.skin.graft(id,end,strip(soup(),points,V().crossVectors(way,u),between(.1,.2)),this.tint([.06,.055,.05],.8,.5))
-      else this.skin.graft(id,end,tube(soup(),points,between(.035,.07),{sides:6,tip:.8}),this.tint([.09,.085,.08],.9,.42))
+      stump.graft=i%2?this.skin.graft(id,end,strip(soup(),points,V().crossVectors(way,u),between(.1,.2)),this.tint([.06,.055,.05],.8,.5),stump.graft)
+        :this.skin.graft(id,end,tube(soup(),points,between(.035,.07),{sides:6,tip:.8}),this.tint([.09,.085,.08],.9,.42),stump.graft)
     }
     for(let i=0;i<3;i++)this.rope(part,id,at.clone().add(V(between(-.5,.5)*r,.05,between(-.5,.5)*r)),down.clone().add(V(between(-.6,.6),0,between(-.6,.6))).normalize(),between(.8,1.7))
-    for(const rope of this.ropes)if(rope.part===part&&!rope.lost)rope.stump=bone
-    this.leak(part,at,down,'fire',.6);this.leaks.at(-1).bone=bone;this.leak(part,at,down,'spark',1);this.leaks.at(-1).bone=bone
+    for(const rope of this.ropes)if(!old.has(rope))rope.stump=bone
+    for(const [kind,level] of [['fire',.6],['spark',1]]){this.leak(part,at,down,kind,level);this.leaks.at(-1).rides=bone}
     return bone
   }
   // Before some parts leave: what swings on them comes off, or it would hang in the air.
   settle(parts){for(const s of [...this.swings])if(parts.includes(s.part))this.tear(this.plates[s.plate],{damage:8})}
-  // Parts are torn from their mount: cables hang out of the place where they sat.
+  // Parts are torn from their mount: cables hang out of the place where they sat. Once for each joint.
   unplug(parts){
-    const {parts:all,joints}=this.mech,gone=new Set(parts),{view}=this,here=n=>!gone.has(n)&&!view.loose.has(n)&&!view.hidden.has(n)
-    for(const n of parts){
-      const {joint}=all[n]
-      if(parts.some(m=>all[m].joint===joints[joint].parent))continue
+    const {parts:all,joints}=this.mech,gone=new Set(parts),{view}=this,here=n=>!gone.has(n)&&!view.loose.has(n)&&!view.hidden.has(n),lost=new Set(parts.map(n=>all[n].joint))
+    for(const joint of lost){
+      if(lost.has(joints[joint].parent))continue
       let home=null
       for(let j=joint;j&&!home;j=joints[j].parent)home=view.names.find(m=>all[m].joint===j&&here(m))
       if(!home)continue
-      const at=V().fromArray(joints[joint].at),way=view.centres[n].clone().sub(at),id=this.facts.byPart[home].find(p=>p.layer==='bone')?.id??this.facts.byPart[home][0].id
+      const own=parts.filter(n=>all[n].joint===joint),middle=own.reduce((sum,n)=>sum.addScaledVector(view.centres[n],1/own.length),V())
+      // A part without a joint of its own sat where the rest of the mech is closest to it.
+      const mount=V().fromArray(joints[joint].at),{at,piece:on}=(all[home].joint===joint?null:this.behind(home,mount,.5))??this.behind(home,middle,Infinity)??{at:mount},way=middle.sub(at),{id}=this.facts.byPart[home][0],[from]=own
       if(way.lengthSq()<.01)way.set(0,1,0)
       way.normalize()
       this.scars.add({part:this.index[home],at:at.toArray(),r:.7,wide:1.5,soot:.7,strip:.6,mark:false})
-      for(let i=0;i<2;i++)this.rope(home,id,at.clone().addScaledVector(way,.15).add(V(between(-.25,.25),0,between(-.25,.25))),way,between(.7,1.4))
-      this.leak(home,at,way,'spark',.9);this.leak(home,at,way,Math.random()<.5?'fire':'smoke',.7)
+      for(let i=0;i<2;i++)this.rope(home,id,at.clone().addScaledVector(way,.15).add(V(between(-.25,.25),0,between(-.25,.25))),way,between(.7,1.4),{from,on})
+      this.leak(home,at,way,'spark',.9,{from,on});this.leak(home,at,way,Math.random()<.5?'fire':'smoke',.7,{from,on})
     }
   }
   // The outline of a part as it is now, for its fall.
@@ -429,6 +488,7 @@ export class Hull{
     const {view,mech}=this,{root}=view
     this.clock=clock
     this.work(3)
+    this.unseen()
     for(const {bone,part} of this.stumps){
       const {joint}=mech.parts[part],{p,q}=drive.joints[joint],node=this.node(bone)
       node.quaternion.copy(q);node.position.fromArray(mech.joints[joint].at).applyQuaternion(q).negate().add(p)
@@ -471,8 +531,8 @@ export class Hull{
       place(node,from,r.root,spin.setFromUnitVectors(r.rest,want))
     }
     // What leaks out of a part that lies on the floor burns down sooner.
-    this.leaks=this.leaks.filter(l=>(l.left-=dt*(view.loose.has(l.part)&&!l.bone?2:1))>0)
-    this.scars.update(clock)
+    this.leaks=this.leaks.filter(l=>(l.left-=dt*(view.loose.has(l.part)&&!l.rides?2:1))>0)
+    this.scars.update(clock);this.shell?.flush()
   }
   // Row 1 of the wear texture: bare primer, and lights that are out.
   tell(parts,{primer,dim}){
@@ -486,23 +546,23 @@ export class Hull{
   }
   mend(parts,{primer=.9}={}){
     this.work()
-    const names=new Set(parts),own=this.plates.filter(p=>names.has(p.part))
-    const back=[...this.swings.filter(s=>names.has(s.part)),...this.ropes.filter(r=>names.has(r.part)),...this.stumps.filter(s=>names.has(s.part))]
-    for(const {bone} of back)this.give(bone)
-    this.swings=this.swings.filter(s=>!names.has(s.part));this.ropes=this.ropes.filter(r=>!names.has(r.part));this.stumps=this.stumps.filter(s=>!names.has(s.part))
-    this.leaks=this.leaks.filter(l=>!names.has(l.part))
-    if(this.shell)for(const n of names)this.shell.restore((this.facts.byPart[n]||[]).map(p=>p.id))
+    const names=new Set(parts),own=this.plates.filter(p=>names.has(p.part)),ids=parts.flatMap(n=>(this.facts.byPart[n]||[]).map(p=>p.id))
+    this.cut(x=>names.has(x.part)||names.has(x.from))
+    for(const s of this.stumps)if(names.has(s.part)){this.give(s.bone);if(s.graft)this.skin.prune(s.graft)}
+    this.stumps=this.stumps.filter(s=>!names.has(s.part))
+    // A plate of another part may have taken some of these along. It has to let go of them.
+    this.forget(ids);this.shell?.restore(ids)
     const mine=new Set(own.map(p=>p.id))
     for(const p of own)Object.assign(p,{stage:WHOLE,load:0,since:0,cuts:0})
     this.log=this.log.filter(l=>!mine.has(l.plate??l.sag??l.tear)&&!names.has(l.sever))
-    this.scars.clear(parts.map(n=>this.index[n]))
+    this.scars.renew(parts.map(n=>this.index[n]))
     this.tell(parts,{primer,dim:0})
     this.view.mark({char:0,flash:0},parts)
   }
   save(){
     this.work()
     const {data}=this.view.wear.image
-    return {marks:this.scars.list.map(({id,...w})=>({...w,born:-99})),log:structuredClone(this.log),plates:this.plates.map(p=>[p.stage,p.load,p.since,p.cuts]),
+    return {marks:this.scars.list.map(({id,...w})=>w.renew?w:{...w,born:-99}),log:structuredClone(this.log),plates:this.plates.map(p=>[p.stage,p.load,p.since,p.cuts]),
       primer:this.view.names.map((_,i)=>data[(WIDE+i)*4])}
   }
   // On a hull that is still whole.
@@ -537,5 +597,8 @@ export function outlined(at,all,name=null){
     for(let k=0;k<compass.length;k++){const d=compass[k],h=x*d.x+y*d.y+z*d.z;if(h>far[k]){far[k]=h;pick[k]=i}}
   }
   const size=box.getSize(V()).addScalar(.05)
-  return {name,box,mid:box.getCenter(V()),reach:size.length()/2,at,all:Uint32Array.from(all),points:[...new Set(pick)].map(i=>V().fromArray(at,i*3)),mass:size.x*size.y*size.z}
+  // The buffers of the skin change while the piece still falls, so it takes its points along.
+  const own=new Float32Array(all.length*3)
+  all.forEach((i,n)=>{own[n*3]=at[i*3];own[n*3+1]=at[i*3+1];own[n*3+2]=at[i*3+2]})
+  return {name,box,mid:box.getCenter(V()),reach:size.length()/2,at:own,all:Uint32Array.from(all,(_,n)=>n),points:[...new Set(pick)].map(i=>V().fromArray(at,i*3)),mass:size.x*size.y*size.z}
 }

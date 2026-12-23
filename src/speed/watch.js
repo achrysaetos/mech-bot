@@ -13,17 +13,18 @@ const {sqrt,min}=Math
 const recall=()=>{try{return JSON.parse(localStorage.getItem(KEY))??{}}catch{return {}}}
 const keep=value=>{try{localStorage.setItem(KEY,JSON.stringify(value))}catch{}}
 
-export function watch({r,pipeline,canvas,software}){
+// Each mode of the page has its own watch, because each has its own cost. `key` is off for all but one of them.
+export function watch({r,pipeline,canvas,software,key=true}){
   const gl=r.getContext(),pixel=new Uint8Array(4),pace=pacer(),book=log(),fights=[]
   const wait=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
   let {choice='auto'}=recall(),level='medium',began=0,busy=0,board=null,told=0,ended=null,settled=false,held=false
   if(!LEVELS[choice])choice='auto'
   function tune(){[pipeline.quality.pixels,pipeline.quality.scale]=pace.step}
-  function apply(name){
-    level=name
-    const {steps,...values}=LEVELS[name]
-    Object.assign(pipeline.quality,values);pace.set(steps);tune()
+  function use(){
+    const {steps,...values}=LEVELS[level]
+    Object.assign(pipeline.quality,values);tune()
   }
+  function apply(name){level=name;pace.set(LEVELS[name].steps);use()}
   // Pixels of the canvas per CSS pixel. It never changes in a fight.
   function ratio(width,height){
     if(software)return min(.68,640/height)
@@ -94,8 +95,10 @@ export function watch({r,pipeline,canvas,software}){
   }
   // Without a card, viewer.js has already switched everything off.
   if(!software)apply(level)
-  addEventListener('keydown',e=>{if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)show()})
+  if(key)addEventListener('keydown',e=>{if(e.code==='Backquote'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)show()})
   return {ratio,settle,show,fights,
+    // Another mode had the screen, and may have left another level behind.
+    resume(){if(!software)use()},
     reset(match){book.reset();ended=null},
     event:e=>book.event(e),
     // `gap` is the time since the picture before this one, or 0 after a pause.
