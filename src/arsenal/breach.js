@@ -15,7 +15,7 @@ const RAM=FACE-.012-SHELL[0],DEEP=.575,BACK=.06,LAMP=.15
 export default smith(numbers,{
   muzzle:[[X-B,0,MUZZLE],[X+B,0,MUZZLE]],tip:'pin',
   chambers:[[X-B,0,FACE],[X+B,0,FACE]],
-  casing:{part:'barrels',draw:f=>shell(f,{fired:true})},
+  casing:{part:'barrels',draw:f=>shell(f,{fired:true}),long:.68,wide:.286},
   joints:{
     action:{at:[X,0,0],move:{z:{recoil:-.36}}},
     pin:{parent:'action',at:HINGE},

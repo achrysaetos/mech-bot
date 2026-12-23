@@ -60,7 +60,7 @@ These fields are optional:
 | `after` | `{open:[[.25,0],[.45,1]]}`: what a signal does after a shot, as seconds since the first shot of the burst and a level |
 | `signals` | `{lid:level=>smoothstep(level('raise'),.2,.7)}`: signals that the gun works out from its other ones. Use them to let parts move one after the other, and to keep a sum between 0 and 1 |
 | `heats` | `{core:'heat'}`: the bare metal of that part glows as far as the signal says. .4 is still dark, .6 dull red, .7 orange, 1 nearly white. A finish with a metalness of .7 or more glows fully and one of .3 not at all, so two or three finishes make a hot throat and a dark lip |
-| `chambers`, `casing` | Where the rounds sit, and how a fired one is drawn. It falls out as `case` starts |
+| `chambers`, `casing` | Where the rounds sit, one for each muzzle, and `{part,draw,long,wide,way}` for a fired one: the part that the chambers are in, its drawing, its length, half of its rim, and the way it is thrown, backwards when left out. It leaves as `case` starts |
 | `vents` | Points that blow off steam after a burn |
 | `tail` | Where the blast out of the back starts |
 | `clasp` | Where the loader takes the gun, if not in the middle of its outer side at z = .3 |
