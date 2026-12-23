@@ -1,8 +1,11 @@
 // The rival pilots without a browser: what they know, how long they keep a plan, and whether they use
 // what lies around. tools/rivals.mjs measures how well a person could read them.
 import assert from 'node:assert/strict'
+import {RACK} from '../src/combat/racks.js'
+import {solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
 import {grounds} from '../src/arena/grounds.js'
+import {pathsIn} from '../src/arena/paths.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
@@ -48,6 +51,29 @@ const tests={
       const {events}=duel(id,'longreach',{seconds:45,ground:open}),took=events.find(e=>e.type==='swap'&&e.who===0&&e.stage==='ready')
       assert.ok(took,id+' never took a gun');assert.ok(events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time),id+' never fired it')
     }
+  },
+  'it follows its own gun when the crane moves it'(){
+    let moved=null
+    const aims=[]
+    duel('kestrel','longreach',{seconds:20,ground:open,before:({battle})=>{
+      const [f]=battle.fighters
+      f.hand.gun=null;f.weapons[f.hand.home].held=false
+      battle.racks.push(battle.rack({at:[-20,40],gun:f.hand.home}))
+    },each:({battle,pilots:[p]})=>{
+      if(moved===null&&p.plan?.id==='fetch'&&battle.time-p.plan.since>.5){moved=battle.time;battle.racks[0]=battle.rack({at:[-20,-40],gun:'pike'})}
+      if(moved!==null&&battle.time>moved+.3&&battle.time<moved+.8)aims.push(p.orders.at?.z)
+    }})
+    assert.ok(moved!==null,'it never goes for its gun');assert.ok(aims.every(z=>z===-40),'the gun moved to -40 and it runs to '+[...new Set(aims)])
+  },
+  'it walks round cover to a rack, and leaves one that landed inside cover'(){
+    const wall={at:[0,0],size:[40,20,4]},{battle}=new Match({entries:[0,1].map(()=>({mech:mechs.kestrel,pilot:'player'})),ground:{...open,solids:[wall]}})
+    const from={x:0,z:-20},rack={x:0,z:20}
+    battle.solids=[...battle.solids,{...solid({at:[0,20],size:RACK.size}),rack:1}]
+    const {length}=pathsIn(battle,3).next(from,rack)
+    assert.ok(length>45&&length<80,'the way round a wall of 40 m to a rack is '+length+' m')
+    const wants=[],tower={at:[0,0],size:[18,30,18]}
+    duel('kestrel','longreach',{seconds:100,ground:{...open,solids:[tower]},before:m=>{m.battle.racks.push(m.battle.rack({at:[0,0],gun:'siege'}))},each:({pilots:[p]})=>wants.push(p.rack()?.at)})
+    assert.ok(wants.some(Boolean)&&wants.every(at=>!at||at.length()>5),'it wants a gun that nobody can reach')
   },
   'a gun that would throw it on its back waits for the stance'(){
     const thunder=mechs.thunderhead

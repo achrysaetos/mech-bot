@@ -32,10 +32,10 @@ export const drills=({near=30,hot=80,cover='Falling back.',fetch='That gun is mi
     orders:(s,p)=>({at:p.at,pace:'run',show:-1,fire:light,heat:45,vent:true})},
   // Go and get a gun, or its own one back. It stands still for more than a second to take it.
   fetch:{hold:[1.5,9],say:(s,p)=>p.rack()?.own?'Getting my gun back.':fetch,
-    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.45)?0:(p.bare?1:.8)*(s.pain>.2&&!p.bare?.5:1)*(s.d<32&&s.threat>.6?.6:1)},
+    want:(s,p)=>{const r=p.rack();return !r||r.score<(p.bare?0:.45)?0:(p.bare?1:.8)*(s.pain>.2&&!p.bare?.5:1)*(s.seen&&s.threat>.6&&!p.bare?.6:1)},
     begin:(s,p)=>{p.at=p.rack().at},
     done:(s,p)=>!p.f.swap&&(!!p.borrowed||!p.rack()),fail:(s,p)=>!p.f.swap&&!p.rack(),
-    orders:(s,p)=>({at:p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,fire:light,heat:60,firm:!!p.f.swap})},
+    orders:(s,p)=>({at:p.at=p.rack()?.at??p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,fire:light,heat:60,firm:!!p.f.swap})},
   // It holds a gun that is not its own, with a few shots in it. Those are for now.
   spend:{hold:[3,14],say:(s,p)=>USE[p.borrowed.id]?.say??'Let us see what this does.',want:(s,p)=>p.borrowed?.78:0,fail:(s,p)=>!p.borrowed,
     begin:(s,p)=>{p.side=p.random()<.7?p.book.side:-p.book.side},

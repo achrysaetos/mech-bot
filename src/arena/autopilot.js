@@ -4,7 +4,7 @@
 import {Vector3} from 'three'
 import {TIMESTEP, wrap} from '../mech/drive.js'
 import {cast} from '../combat/shapes.js'
-import {pathsIn} from './paths.js'
+import {clearance, pathsIn} from './paths.js'
 import {bearing, dodge, flat, steer} from './feet.js'
 import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, volley, yields} from './gunnery.js'
 import {playbook} from './pilots/index.js'
@@ -15,6 +15,9 @@ const THINK=12,LOOK=4                    // ticks between two thoughts, and betw
 const HOT=97
 const FADE=.8                            // seconds that a pilot trusts the course of a target it lost
 const RUMOUR=4                           // seconds until it hears roughly where a lost target went
+
+// A rack can come down inside a piece of cover, where nobody can get at it.
+const buried=({solids},{at:[x,z]})=>solids.some(s=>s.rack===undefined&&clearance(s,x,z)<0)
 
 export class Autopilot{
   // skill: 0 to 1, how steady, how quick and how sharp.
@@ -108,7 +111,7 @@ export class Autopilot{
     let best=null
     for(const r of battle.racks||[]){
       const id=r.gun?.id??r.spare?.id,at=vector(r.at[0],0,r.at[1]),d=flat(at,f.drive.pos)
-      if(!id||!f.weapons[id]||r.phase==='called'||r.phase==='leaving'||r.phase==='gone'||r.taker!=null&&r.taker!==f.id||hypot(...r.at)>this.match.ring-4)continue
+      if(!id||!f.weapons[id]||r.phase==='called'&&id!==hand.home||r.phase==='leaving'||r.phase==='gone'||r.taker!=null&&r.taker!==f.id||hypot(...r.at)>this.match.ring-4||buried(battle,r))continue
       const worth=id===hand.home?this.bare?1:0:this.borrowed?0:book.likes?.[id]??.5
       const ahead=flat(at,mind.pos)-d,score=worth-d/160+min(.2,ahead/150)
       if(worth&&(!best||score>best.score))best={id,at,d,ahead,worth,score,own:id===hand.home}

@@ -4,9 +4,10 @@ import {drills, light} from './drills.js'
 
 const {abs,max,min}=Math
 const over=w=>w.spec.slot==='special',rail=w=>w.spec.damage>=100
-const hide=p=>{
-  const last=p.nestAt
-  p.at=p.seek(({at,d,walk,line,wall})=>(line?1.2:0)+(wall?.15:0)-abs(d-64)/35-walk/55-(last&&last.distanceTo(at)<22?1:0))
+// A rival that stands still and does it no harm gets it closer, to where its wrist guns reach.
+const hide=(s,p)=>{
+  const last=p.nestAt,far=s.still&&s.pain<.02?46:64
+  p.at=p.seek(({at,d,walk,line,wall})=>(line?1.2:0)+(wall?.15:0)-abs(d-far)/35-walk/55-(last&&last.distanceTo(at)<22?1:0))
 }
 export const longreach={
   side:1,
@@ -16,7 +17,7 @@ export const longreach={
     ...drills({near:50,cover:'Out of the glass.'}),
     // From one hide to the next, low and fast, without a shot.
     stalk:{hold:[2,6],say:'Changing windows.',want:()=>.5,
-      begin:(s,p)=>hide(p),done:s=>s.there<4,
+      begin:hide,done:s=>s.there<4,
       orders:(s,p)=>({at:p.at,pace:s.there>14?'run':'walk',fire:light,heat:50})},
     // On one knee. One breath, one shot, and a second one if nobody answers.
     nest:{hold:[2.6,5.6],say:'Holding my breath.',want:(s,p)=>s.seen&&s.d>34&&(s.ready>0||p.plan?.id==='nest')&&s.heat<70&&(s.there<5||s.d>50)?.66:0,

@@ -20,7 +20,7 @@ export const kestrel={
       begin:(s,p)=>{p.at=p.f.drive.pos.clone()},
       orders:(s,p)=>({at:p.at,pace:'still',main:rack,heat:94,firm:true})},
     // You cannot hit back just now.
-    punish:{hold:[1.8,3.5],say:'There. Now.',want:s=>s.open&&s.seen?1.1:0,done:s=>!s.open,
+    punish:{hold:[1.8,3.5],say:'There. Now.',want:s=>s.open&&s.seen&&s.d<65?1.1:0,done:s=>!s.open,
       orders:(s,p)=>({band:[18,34],pace:'run',side:.1*p.book.side,care:.05,heat:97})},
     // Run round a machine that turns slowly or has dug itself in. The guns are quiet on the way.
     flank:{hold:[2.5,5.5],say:(s,p)=>p.side>0?'Coming round on my left.':'Coming round on my right.',

@@ -47,11 +47,13 @@ class Paths{
       if(via<Infinity)for(let j=0;j<n;j++)if(via+to[j]<from[j])from[j]=via+to[j]
     }
   }
-  // Can this mech walk straight from a to b? An end that touches a wall does not count as blocked.
+  // Can this mech walk straight from a to b? An end that touches a wall does not count as blocked, and
+  // a place inside a solid, such as a gun rack, counts as reached at its side.
   open(a,b){
     const from=new Vector3(a.x,1,a.z),step=new Vector3(b.x-a.x,0,b.z-a.z),{solids,radius}=this
     for(const s of solids){
-      const wide=min(radius+.2,max(0,min(room(s,a.x,a.z),room(s,b.x,b.z))-.05))
+      const near=min(room(s,a.x,a.z),room(s,b.x,b.z)),wide=min(radius+.2,max(0,near-.05))
+      if(near<0)continue
       if(cast(from,step,s,wide,1)<1)return false
     }
     return true
