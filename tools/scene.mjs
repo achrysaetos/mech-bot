@@ -5,7 +5,7 @@
 //   node tools/scene.mjs break kestrel thunderhead --job=patch --lose=armL --pick=4    the crews after the first round.
 //     --job=patch|rearm|refit, --lose=<zone> shot away before, --pick=<second> of your choice, --ready does not wait after it, --across looks at the rival
 // --at=3.2,4 full pictures at these seconds  --from=1 --to=6  --fps=30  --size=960x540  --every=.25 for the strip
-// --clean without the text and marks
+// --clean without the text and marks  --full with haze and beams, which a machine without a graphics card leaves out
 //     --camera=x,y,z,ax,ay,az,fov  from there to there, in the frame of your corner  --short the second time you see it  --seed=7  --log where the mechs are, twice a second
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -25,7 +25,7 @@ try{
   page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
   // The same smoke and the same wreck every time, so that a film can be made in parts.
   await page.addInitScript(()=>{let a=20267;Math.random=()=>{a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}})
-  await page.goto(pageURL('?verify#arena'))
+  await page.goto(pageURL(flags.full?'?verify&full#arena':'?verify#arena'))
   await page.waitForFunction(()=>window.arena?.match,null,{timeout:180000})
   await page.waitForSelector('body.ready',{state:'attached',timeout:180000})
   await page.evaluate(async({scene,you,foe,seed,short,lose,across})=>{
@@ -62,7 +62,7 @@ try{
     arena.advance(1/120)
     if(scene==='trophy')for(let i=0;i<2400&&arena.scene?.name!=='trophy';i++)arena.advance(1/120)
   },{scene,you,foe,seed:Number(flags.seed??7),short:!!flags.short,lose:flags.lose,across:!!flags.across})
-  if(flags.clean)await page.addStyleTag({content:'.ui,#arenaHud,#crew,dialog{visibility:hidden!important}dialog::backdrop{display:none}'})
+  if(flags.clean)await page.addStyleTag({content:'.ui:not(#scene),#scene>:not(.sc-black),#arenaHud,#crew,dialog{visibility:hidden!important}dialog::backdrop{display:none}'})
   // A camera of your own, in the frame of the corner: x,y,z, the point to look at, and the angle.
   if(flags.camera)await page.evaluate(([x,y,z,a,b,c,fov=30])=>{
     const {eye,match}=arena,{at,yaw}=match.corners[eye.watch??0],put=(x,y,z)=>[at[0]+x*Math.cos(yaw)+z*Math.sin(yaw),y,at[1]-x*Math.sin(yaw)+z*Math.cos(yaw)]

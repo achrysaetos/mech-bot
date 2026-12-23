@@ -22,7 +22,7 @@ Skipping the finish skips the gun too. With reduced motion there is no entrance,
 - `card.js` draws the bars, the names and the prompt. The layer for the poses is `src/mech/scene.js`.
 
 ## The crew break
-The rules know a corner as `{who,phase,job,ready}` with `phase` waits, picks, works or done. The pictures follow it: the mech lets steam off and lowers its arms (`down`), the trucks come (`in`), and the job is done on the very part: a lost arm hangs from the crane until it meets its socket (`dock`), a loader fills the empty rack, or a new system is bolted on. Then the trucks leave (`clear`) and the mech wakes (`up`). `mount()` picks the place of the lift: the biggest part that is not at the feet, from the side on which its boom does not cut through the mech.
+The rules know a corner as `{who,phase,job,ready}` with `phase` waits, picks, works or done. The pictures follow it: the mech lets steam off and lowers its arms (`down`), the trucks come (`in`), and the job is done on the very part: a lost arm hangs from the crane until it meets its socket (`dock`), a loader fills the empty rack, or a new system is bolted on. The gates behind both corners stand open meanwhile. Then the trucks leave (`clear`) and the mech wakes (`up`). `mount()` picks the place of the lift: the biggest part that is not at the feet, from the side on which its boom does not cut through the mech.
 
 ## A script
 ```js
@@ -32,11 +32,13 @@ The rules know a corner as `{who,phase,job,ready}` with `phase` waits, picks, wo
   s.cut({of:me,from:[[8,2,14],[7,2,13]],look:[0,8,0],fov:[40,36],time:2,sees:[me]})
   s.send('arrive')                               // the event {type:'scene',scene,stage,who,at}
   yield 1.2                                      // seconds of the fight
+  s.lamps({at:[88,9,0],color,power:300})         // lamps of the scene, until the next call: a sun is 3.4, power falls with the distance squared
+  s.gate(.5)                                     // the gate behind its corner, half open
   me.pull('primary')
   yield ()=>me.heard('fire')                     // until it is true, 6 seconds at most
 }
 ```
-Stages of the events. `entrance`: dark, arrive, land, ready (these three for each mech), end. `finish`: fatal, kneel, aim, fire, blow, end. `trophy`: drop (the gun lands in the floor), grip, lock (the claws shut), raise, end. `break`: down, in, dock, clear, up. `victory`: start, always, also after a skip or a draw.
+Stages of the events. `entrance`: dark, then for each mech arrive, gate (its doors begin to open, only Thunderhead and Stiletto the first time), land, ready, and then end. `finish`: fatal, kneel, aim, fire, blow, end. `trophy`: drop (the gun lands in the floor), grip, lock (the claws shut), raise, end. `break`: down, in, dock, clear, up. `victory`: start, always, also after a skip or a draw.
 
 ## To look at one
 ```sh

@@ -1,5 +1,8 @@
 // Thunderhead walks out of its gate. Nothing about it hurries.
+import {Color, Vector3} from 'three'
 import {clip} from '../../mech/clip.js'
+
+const SILL=39,WARM=new Color(1,.72,.42),WHITE=new Color(1,.93,.84)       // metres from its corner to the doors
 
 // The spades are down, the body drops into them and the howitzers come up like two heads.
 export const settle=clip({keys:[{t:0},
@@ -18,15 +21,33 @@ export const thunderhead={
   *entrance(s,me,{short}){
     const {home}=me,back=short?9:15.5,away=[home.at[0]-Math.sin(home.yaw)*back,home.at[1]-Math.cos(home.yaw)*back]
     const corner=()=>({at:me.at.clone().set(home.at[0],0,home.at[1]),yaw:home.yaw,size:me.size})
-    me.place({at:away,yaw:home.yaw})
-    const there=me.walk(home.at,{near:1.2,pace:1})
+    const {gate}=s,behind=d=>[home.at[0]-Math.sin(home.yaw)*d,home.at[1]-Math.cos(home.yaw)*d]
     s.send('arrive')
     if(!short){
-      // The empty floor before the gate. Then a foot.
+      // The gate opens, and it has been standing there in the light of the tunnel.
+      const sill=new Vector3(...behind(SILL)).setZ(behind(SILL)[1]).setY(0),door={at:sill,yaw:home.yaw,size:me.size},[x,z]=behind(SILL+25)
+      me.place({at:behind(SILL+11.5),yaw:home.yaw});gate(0)
+      s.cut({of:()=>door,from:[[3.4,1.2,25],[2.4,1.3,21]],look:[[0,8,0],[0,7.2,0]],fov:[42,37],time:2.3,ease:'line',hand:.25,sees:[]})
+      s.text.black(0);s.send('gate')
+      for(const side of [-1,1])for(let i=0;i<3;i++)me.burst('dust',sill.clone().add(new Vector3(0,.3+i*.4,side*(1+i*2.4))),{size:1.6})
+      for(let i=0;i<5;i++)me.burst('steam',{x:x+(sill.x-x)*.25,y:1+i*2.4,z:z+(i%2?4.5:-4.5)},{size:2})
+      const foot=sill.clone().lerp(me.at,.35).setY(.8).add({x:0,y:0,z:4.5})
+      // Lamps of the tunnel: one high up behind it, in the steam, and one at its feet.
+      s.lamps({at:[x,11,z],color:WARM,power:700},{at:foot,color:WHITE,power:90})
+      yield* s.during(2.2,(k,t)=>{
+        const open=Math.min(1,t/1.5)
+        gate(open*open*(3-2*open))
+        if(t>.75&&!me.goal)me.walk(home.at,{pace:1})
+      })
+      me.stop();s.lamps()
+    }
+    me.place({at:away,yaw:home.yaw});gate(1)
+    const there=me.walk(home.at,{near:1.2,pace:1})
+    if(!short){
+      // A foot.
       const ahead=()=>({at:me.at.clone().add({x:Math.sin(home.yaw)*2.4,y:0,z:Math.cos(home.yaw)*2.4}),yaw:home.yaw,size:me.size})
       s.cut({of:ahead,from:[[4.3,.55,9.2],[4.1,.7,9.4]],look:[[2.2,1.7,1],[2,2.6,3]],fov:[33,33],time:2.2,ease:'line',hand:.2,sees:[me]},{of:ahead,from:[-4.3,.55,9.2],look:[-2.2,1.7,1],fov:33,time:2.2})
-      s.text.black(0)
-      yield 2
+      yield 1.5
     }
     // The long lens stacks it up against its own dust.
     s.cut({of:corner,from:[[3.4,1.3,20],[2.6,1.4,19]],look:[[0,7.4,-9],[0,6.8,-4]],fov:[26,28],time:2.2,ease:'line',hand:.5,sees:[me]})

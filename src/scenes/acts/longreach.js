@@ -33,11 +33,11 @@ export const longreach={
   *entrance(s,me,{short}){
     const {home}=me,floor=me.ground(home.yaw)
     me.place(home);me.play(kneeling,{loop:true,fade:0})
-    steam(me,16,1.6);s.send('arrive')
+    steam(me,9,1.2);s.send('arrive')
     if(!short){
       // The eye opens in the dark.
       yield .35
-      const face=()=>me.joint('neck').add({x:0,y:.7*me.size,z:0})
+      const face=()=>me.joint('neck').add({x:0,y:.25*me.size,z:0})
       s.cut({of:floor,from:[[1.9,6.6,7.2],[1.6,6.5,6.4]],look:face,fov:[17,15],time:1.5,ease:'line',hand:.2})
       s.text.black(0)
       yield .8
@@ -47,7 +47,7 @@ export const longreach={
     s.cut({of:floor,from:[[8.6,1,7.6],[7.4,5.4,8.6]],look:[[0,4.4,0],[0,8.6,0]],fov:[40,36],time:1.7,ease:'soft',hand:.18,sees:[me]},{of:floor,from:[[-8.6,1,7.6],[-7.4,5.4,8.6]],look:[[0,4.4,0],[0,8.6,0]],fov:[40,36],time:1.7})
     s.text.black(0);s.send('land')
     // The vanes open while it stands up, as if it breathed in.
-    yield* s.during(short?.8:1.5,k=>{me.drive.cues['raise.overcharge']=Math.sin(Math.min(1,k*1.3)*Math.PI/2)*.9;if(Math.random()<14*TIMESTEP)steam(me,1,1.5)})
+    yield* s.during(short?.8:1.5,k=>{me.drive.cues['raise.overcharge']=Math.sin(Math.min(1,k*1.3)*Math.PI/2)*.9;if(Math.random()<5*TIMESTEP)steam(me,1,1)})
     s.name()
     // Down the length of the rifle.
     const muzzle=()=>me.drive.muzzle('rail').at

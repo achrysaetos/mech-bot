@@ -16,15 +16,16 @@ export const broadside={
   // Out of the floor on the lift, both guns up, firing before there is anything to fire at.
   *entrance(s,me,{short}){
     const {home}=me,floor=()=>({at:me.at.clone().setY(0),yaw:home.yaw,size:me.size}),lift=depth=>{me.drive.deck=-depth;s.place.lift?.(me.corner(s.ground),depth)}
-    const smoke=(count,size,low=0)=>{
+    // All round the shaft, or only behind the mech.
+    const smoke=(count,size,behind=false)=>{
       for(let i=0;i<count;i++){
-        const a=Math.random()*6.283,r=3+Math.random()*5
-        me.burst('steam',{x:me.at.x+Math.sin(a)*r,y:low+Math.random()*3,z:me.at.z+Math.cos(a)*r},{size:size*(.7+Math.random()*.7)})
+        const a=behind?home.yaw+Math.PI+(Math.random()-.5)*2.6:Math.random()*6.283,r=6.4+Math.random()*3
+        me.burst('steam',{x:me.at.x+Math.sin(a)*r,y:Math.random()*3,z:me.at.z+Math.cos(a)*r},{size:size*(.7+Math.random()*.7)})
       }
     }
     me.place({...home,deck:-DEEP});lift(DEEP);s.send('arrive')
     me.aim(()=>me.ahead(26,70))
-    smoke(short?6:14,2.6)
+    smoke(short?4:6,1.5)
     yield .2
     const ride=(from,to,time)=>s.during(time,k=>lift(from+(to-from)*k*k*(3-2*k)))
     if(!short){
@@ -34,12 +35,12 @@ export const broadside={
       me.pull('primary')
       yield* ride(DEEP,7.6,1.15)
     }
-    s.cut({of:floor,from:[[5.6,1,19],[4.8,1.2,17.6]],look:[[0,5.6,0],[0,7.6,0]],fov:[34,33],time:2,ease:'soft',hand:.4,sees:[]})
+    s.cut({of:floor,from:[[5.6,1,19],[4.8,1.2,17.6]],look:[[0,6,0],[0,8.2,0]],fov:[39,37],time:2,ease:'soft',hand:.4,sees:[]})
     s.text.black(0)
     let fired=false
     yield* s.during(1.35,k=>{
       lift((short?DEEP:7.6)*(1-k)**1.6)
-      if(k>.45&&!fired){fired=true;me.pull('primary');smoke(8,2.2)}
+      if(k>.45&&!fired){fired=true;me.pull('primary');smoke(7,1.7,true)}
     })
     lift(0);me.thud();s.send('land')
     yield .28

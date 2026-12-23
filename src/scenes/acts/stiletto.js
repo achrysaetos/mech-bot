@@ -1,6 +1,9 @@
 // Stiletto is a light at the far end of the floor, and then it is here.
 import {clip} from '../../mech/clip.js'
 import {glide} from './moves.js'
+import {Color} from 'three'
+
+const FLAME=new Color(.72,.5,1)
 
 // Flat out sideways, one hand on the floor.
 export const slide=clip({keys:[
@@ -25,6 +28,10 @@ export const stiletto={
     const chest=()=>me.heart().setY(me.heart().y-1.6*me.size),slip=short?18:30
     s.cut({of:corner,from:[[4.6,.6,15],[4.2,.7,14]],look:chest,fov:[17,42],time:1.6,ease:'in',hand:.3,sees:[]})
     s.text.black(0)
+    // Its own fire is all the light there is.
+    const by=(d,y)=>()=>[me.at.x+Math.sin(home.yaw)*d,y,me.at.z+Math.cos(home.yaw)*d]
+    s.lamps({at:by(-4,4),color:FLAME,power:700},{at:by(4.5,1),color:FLAME,power:160})
+    if(far>50){s.send('gate');yield* s.during(.42,k=>s.gate(k*k))}else s.gate(1)
     me.input.boost=true
     yield* glide(s,me,{speed:48,until:()=>gone(me,home)<slip})
     me.input={};me.play(slide)
@@ -35,7 +42,7 @@ export const stiletto={
       me.burst('sparks',foot,{size:1.6,v:me.drive.vel.clone().multiplyScalar(.05).setY(.5)})
       if(Math.random()<.5)me.burst('dust',foot,{size:1.1})
     }})
-    me.thud();s.send('land')
+    me.thud();s.lamps();s.send('land')
     yield .2
     s.cut({of:corner,named:true,from:[[7.4,1.4,10.4],[6.4,3.6,9.8]],look:[[1.6,4.4,0],[1.5,8,0]],fov:[42,37],time:1.2,ease:'soft',hand:.2,sees:[me]})
     s.name()

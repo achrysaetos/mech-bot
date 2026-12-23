@@ -21,7 +21,7 @@ const LONGEST=6                       // seconds after which a wait gives up, so
 const SCRIPTS={entrance,finish,trophy,victory}
 
 export function stage({root,eye,place,fx,ground,pipeline}){
-  const camera=lens({ground}),text=card({skip}),crews=service({root,fx,eye,ground,pipeline}),guns=spoils({root,pipeline})
+  const camera=lens({ground}),text=card({skip}),crews=service({root,fx,eye,ground,pipeline,place}),guns=spoils({root,pipeline})
   const calm=matchMedia('(prefers-reduced-motion:reduce)')
   let match=null,cast=[],now=null
 
@@ -34,9 +34,11 @@ export function stage({root,eye,place,fx,ground,pipeline}){
   function play(name,options={},then=null){
     stop()
     const actors=cast.map(c=>new Actor(c,match,fx,emit))
-    now={name,stage:null,then,events:[],actors,pace:1,wait:0,until:null,waited:0,clock:0,age:0}
+    now={name,stage:null,then,events:[],actors,pace:1,wait:0,until:null,waited:0,clock:0,age:0,lamps:[]}
     now.script=SCRIPTS[name]({match,battle:match.battle,ground,place,fx,actors,camera,text,options,send,during,spoils:guns,
-      cut:camera.cut,pace(value){now.pace=value}})
+      cut:camera.cut,pace(value){now.pace=value},
+      // Lamps of the scene, until it asks for others: [{at, color, power, reach}]. `at` is a point, or a function that returns one.
+      lamps(...list){now.lamps=list}})
     document.body.classList.add('scene','scene-'+name)
     camera.reset(match,actors)
     eye.guest(()=>now&&{...camera.picture(now.pace),pace:now.pace})
@@ -102,7 +104,10 @@ export function stage({root,eye,place,fx,ground,pipeline}){
     crews,guns,
     reset(next,crew){stop();match=next;cast=crew;crews.reset(next,crew);guns.reset(next,crew)},
     event(e){crews.event(e)},
-    face(){crews.face()},
+    face(){
+      crews.face()
+      for(const {at,color,power,reach=60} of now?.lamps??[])pipeline?.glow?.(typeof at==='function'?at():at,color,power,reach)
+    },
     update(world,m,dt){crews.update(world,m,dt);guns.update(world);if(now){now.age+=dt;for(const a of now.actors)a.update();camera.update(world,dt)}},
     calm:()=>calm.matches
   }
