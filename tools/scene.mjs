@@ -5,6 +5,7 @@
 //   node tools/scene.mjs break kestrel thunderhead --job=patch --lose=armL --pick=4    the crews after the first round.
 //     --job=patch|rearm|refit, --lose=<zone> shot away before, --pick=<second> of your choice, --ready does not wait after it, --across looks at the rival
 // --at=3.2,4 full pictures at these seconds  --from=1 --to=6  --fps=30  --size=960x540  --every=.25 for the strip
+// --after=2 goes on for two seconds after the scene
 // --clean without the text and marks  --full with haze and beams, which a machine without a graphics card leaves out
 //     --camera=x,y,z,ax,ay,az,fov  from there to there, in the frame of your corner  --short the second time you see it  --seed=7  --log where the mechs are, twice a second
 import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
@@ -70,16 +71,16 @@ try{
   },flags.camera.split(',').map(Number))
   const pick=Number(flags.pick??4)
   const log=[],pictures=[]
-  let clock=0,k=0,stage=null
+  let clock=0,k=0,stage=null,rest=Number(flags.after??0)
   for(let t=0;t<=to;t+=1/fps){
     if(scene==='break'&&t>=pick)await page.evaluate(([kind,ready])=>{const m=arena.match,c=m.crew?.corners[0];if(c?.phase==='picks')m.choose(0,(c.jobs.find(j=>j.kind===kind)??c.jobs[0]).id);if(c&&ready)c.ready=true},[flags.job??'patch',!!flags.ready])
     const now=await page.evaluate(dt=>{
       arena.advance(dt);const {crews}=arena.scenes,s=arena.scene??(crews.on?{name:'break',stage:crews.plan}:null)
       return s&&{name:s.name,stage:s.stage,mechs:arena.match.battle.fighters.map(f=>{const {drive:d}=f,act=d.body?.act;return [...d.pos.toArray(),d.altitude].map(v=>+v.toFixed(1)).join(' ')+(act?' '+act.kind:'')})}
     },1/fps)
-    if(!now||now.name==='victory'&&(clock+=1/fps)>4)break
-    if(now.name+now.stage!==stage){stage=now.name+now.stage;log.push(t.toFixed(2)+' '+now.name+' '+now.stage)}
-    if(flags.log&&Math.round(t*fps)%(fps/2)===0&&now.name!=='dark')log.push('  '+t.toFixed(2)+' '+now.mechs.join('   |   '))
+    if(now?.name==='victory'&&(clock+=1/fps)>4||!now&&(rest-=1/fps)<0)break
+    if(now&&now.name+now.stage!==stage){stage=now.name+now.stage;log.push(t.toFixed(2)+' '+now.name+' '+now.stage)}
+    if(flags.log&&now&&Math.round(t*fps)%(fps/2)===0&&now.name!=='dark')log.push('  '+t.toFixed(2)+' '+now.mechs.join('   |   '))
     const due=stills?stills.some(s=>Math.abs(s-t)<.5/fps):t>=from&&(flags.film||t>=from+k*every-1e-6)
     if(!due)continue
     await page.evaluate(k=>arena.paint(k),Number(flags.sharp??1))

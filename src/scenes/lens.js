@@ -57,9 +57,10 @@ export function lens({ground}){
   return {
     // `actors` are those whose wrecks may lie about; a break has none.
     reset(m,actors=[]){match=m;shot=null;players=actors},
-    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, real, round}
+    // {of, from:[a,b], look:[a,b], fov:[a,b], time, ease, ride, hand, roll, lag, sees, real, round, land}
     // The first shot with a clear view is taken. If there is none, the first one goes round the actor,
     // unless `round` is false, and the clearest wins.
+    // After a shot with `land` the camera flies on, for so many seconds, to where the player's own view begins.
     // `fov` is the angle that the picture between the bars shows from top to bottom.
     cut(...shots){
       const round=shots[0].round===false?[]:TURNS.map(a=>({...shots[0],from:pair(shots[0].from).map(p=>typeof p==='function'?p:turned(p,a))}))
@@ -83,7 +84,7 @@ export function lens({ground}){
       // A person holds this camera, a little.
       const reach=at.distanceTo(to)*degToRad(1)*shot.hand
       out.at=at.toArray();out.to=[to.x+wave(clock,1)*reach,to.y+wave(clock,2)*reach,to.z+wave(clock,3)*reach]
-      out.fov=radToDeg(2*atan(tan(degToRad(lerp(f,g,k))/2)/min(1,innerWidth/innerHeight/WIDE)));out.roll=lerp(...range(shot.roll),k);out.cut=fresh;fresh=false
+      out.fov=radToDeg(2*atan(tan(degToRad(lerp(f,g,k))/2)/min(1,innerWidth/innerHeight/WIDE)));out.roll=lerp(...range(shot.roll),k);out.cut=fresh;out.land=shot.land;fresh=false
       return out
     }
   }

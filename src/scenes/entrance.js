@@ -27,13 +27,13 @@ export function* entrance(s){
       yield* act.entrance({...s,cut,gate:open=>gate(door,open),name:()=>text.name(card),send:stage=>s.send(stage,me)},me,{short})
       text.name(null)
     }
-    // Face to face: down from under the roof, to the place behind yours where the fight begins.
+    // Face to face, from under the roof. The camera flies on from there to the view of the player.
     const [far,near]=order.map(i=>actors[i]),was=[...gates]
     for(const a of actors){a.show(true);a.place(a.home)}
     near.aim(far);far.aim(near)
-    s.cut({of:near.facing(far),from:[[13,34,-27],[2.6,13.6,-18]],look:[[0,2,70],[0,8,60]],fov:[50,45],time:1.7,ease:'soft',hand:.1,sees:[]})
+    s.cut({of:near.facing(far),from:[[17,38,-40],[13,34,-36]],look:[[0,2,70],[0,3,67]],fov:[48,47],time:.8,ease:'line',hand:.1,sees:[],land:1.5})
     text.black(0)
-    yield* s.during(1.7,k=>was.forEach((open,i)=>gate(i,open*(1-k))))
+    yield* s.during(.75,k=>was.forEach((open,i)=>gate(i,open*(1-k))))
     s.send('end')
   }finally{gate(0,0);gate(1,0)}
 }
