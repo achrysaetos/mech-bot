@@ -20,8 +20,9 @@ const SAVE={
 const STYLES={
   topple:{legs:.55,soon:.5,tip:2.1,go:0,up:0,arms:.5},
   crumple:{legs:.04,soon:.14,tip:.8,go:0,up:0,arms:.08},
-  kneel:{legs:.3,soon:.3,tip:1.5,go:0,up:0,arms:.25},
+  kneel:{legs:.2,soon:.25,tip:1.9,go:0,up:0,arms:.07},
   slam:{legs:.2,soon:.22,tip:2.5,go:.4,up:0,arms:.6},
+  skid:{legs:.12,soon:.12,tip:2.3,go:5.2,up:1.1,arms:.35},
   thrown:{legs:.35,soon:.2,tip:1.7,go:4.6,up:4.2,arms:.6}
 }
 // When each joint goes limp after the body has come down, for one that will not get up. Not all at
