@@ -224,7 +224,7 @@ export function effects({software}){
           streaks.bolt(x+d/g*w-a*wide*.7,y+.12*s,z-a/g*w-d*wide*.7,x,y,z,.05+.03*s,.2*wide,own,3.6,.5)
         }
         shine(x+a,y+b,z+d,own,75*wide*wide,.09+.05*s)
-        if(own===TUNGSTEN)eject(c,e.mount,x,y,z,a,b,d,s)
+        if(own===TUNGSTEN&&!c.f.mech.hand?.guns[e.weapon]?.casing)eject(c,e.mount,x,y,z,a,b,d,s)
       }
       if(spec.kind==='missile'){
         // The motor lights in the tube and blows out behind the rack.

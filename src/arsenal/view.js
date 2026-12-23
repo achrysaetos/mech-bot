@@ -14,17 +14,24 @@ export const ARENA={signal:[0xd98a1c,.11,.235,0xff9a12,2.6],hot:[0xffd9a0,.07,.2
 
 // A blueprint that is nothing but the gun.
 export function gunMech(gun){
-  if(made.has(gun))return made.get(gun)
-  const {id}=gun,{joints,parts}=mounted(gun,{joint:'plate',at:O},LAMPS)
-  const mech=defineMech({id:'gun-'+id,name:gun.name,height:3,finishes:{...palette,...ARENA,...paints(gun)},
+  if(!made.has(gun))made.set(gun,blueprint(gun,mounted(gun,{joint:'plate',at:O},LAMPS)))
+  return made.get(gun)
+}
+// What a gun throws out after a shot, base at the origin, along +z.
+const cases=new WeakMap()
+export function caseView(gun){
+  if(!cases.has(gun))cases.set(gun,blueprint(gun,mounted({...gun,joints:{},parts:{body:{draw:gun.casing.draw}}},{joint:'plate',at:O},LAMPS)))
+  return new MechView(cases.get(gun))
+}
+function blueprint(gun,{joints,parts}){
+  const {id}=gun
+  return defineMech({id:'gun-'+id,name:gun.name,height:3,finishes:{...palette,...ARENA,...paints(gun)},
     joints:{plate:{at:O},...joints},parts,mounts:{[id]:{part:id,at:O}},
     // Its only use is that the joints know the signals of the gun.
     weapons:{[id]:{kind:'beam',slot:'primary',mount:id,damage:1,range:1,cooldown:1}},
     zones:{core:{hp:1,vital:true}},hit:[{zone:'core',part:id,box:[O,[1,1,1]]}],chassis:{walk:1,radius:1},
     shots:{main:[-62,14,4.6,[-.7,0,1],8],front:[-20,10,4,[-.7,0,1],6],back:[-150,16,4,[-.7,0,1],6],upper:[70,14,4.6,[-.7,0,1],8],head:[-40,14,2.2,[-.7,0,3.4],3],legs:[-90,4,2.6,[-.7,0,0],4]},
     build(f){for(const [name,{draw}] of Object.entries(parts))draw(f.part(name))}})
-  made.set(gun,mech)
-  return mech
 }
 // {root,view,materials,pose(levels),dispose()}. Give `view` to pipeline.adopt(). `levels` are the signals of
 // the gun without its name, such as {used:3,open:1}.

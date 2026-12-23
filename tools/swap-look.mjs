@@ -36,11 +36,11 @@ try{
   },[test,more])
   const steps={fall:["rack.phase==='falling'&&rack.left<1.05"],land:["rack.phase==='ready'",.12],ready:["rack.phase==='ready'",3],
     drop:["f.swap",.2],reach:["f.swap?.phase==='reach'",.3],near:["f.swap?.phase==='reach'&&f.swap.left<.12"],lock:["f.swap?.phase==='lock'",.12],wake:["f.swap?.phase==='wake'",.05],done:["f.hand.gun&&!f.swap",.1],pick:["rack.load>1.9"],spare:["rack.gun&&rack.phase==='ready'&&!rack.spare",.6],
-    fire:["f.weapons[f.hand.gun.id].phase==='firing'",.03],open:["f.weapons[f.hand.gun.id].phase==='firing'",.8]}
+    fire:["f.weapons[f.hand.gun.id].phase==='firing'",.03],eject:["f.weapons[f.hand.gun.id].phase==='firing'",.62],open:["f.weapons[f.hand.gun.id].phase==='firing'",.8],brass:["f.weapons[f.hand.gun.id].phase==='firing'",1.5]}
   mkdirSync('checks/swap',{recursive:true})
   for(const name of names.length?names:Object.keys(steps)){
     const [test,more=0]=steps[name]
-    await page.evaluate(name=>{if(['drop','reach','near','lock','wake','done'].includes(name))swapLook.press={swap:true};if(['fire','open'].includes(name))swapLook.press={primary:true,secondary:true}},name)
+    await page.evaluate(name=>{if(['drop','reach','near','lock','wake','done'].includes(name))swapLook.press={swap:true};if(['fire','eject','open','brass'].includes(name))swapLook.press={primary:true}},name)
     const phase=await until(test,more)
     const out=await page.evaluate(([eye,look,fov])=>{
       const {camera}=arena.eye,{drive}=arena.match.battle.fighters[0],yaw=.6,at=([x,y,z])=>[drive.pos.x+x*Math.cos(yaw)+z*Math.sin(yaw),y,drive.pos.z+z*Math.cos(yaw)-x*Math.sin(yaw)]

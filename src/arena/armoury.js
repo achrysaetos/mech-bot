@@ -7,6 +7,7 @@ import {gunView} from '../arsenal/view.js'
 import {stand, LOADER} from '../arsenal/stand.js'
 import {berth, CRADLE, RACK} from '../combat/racks.js'
 import {Piece, anatomy} from './wreck.js'
+import {cases} from './cases.js'
 
 const {min,max,hypot,atan2,acos,sin,cos,random,PI}=Math,{clamp,smoothstep}=T.MathUtils
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),UP=V(0,1,0),SIDE=V(1,0,0)
@@ -57,6 +58,7 @@ function shapeOf(g){
 export const armoury=({root,fx,place,pipeline})=>{
   const group=new T.Group();group.name='armoury';root.add(group)
   const steel=new T.MeshStandardMaterial({color:0x2a2b2e,metalness:.7,roughness:.45}),rope=new T.CylinderGeometry(.045,.045,1,6).translate(0,.5,0)
+  const brass=cases({group,fx,pipeline})
   const block=new T.BoxGeometry(.9,.7,.9),at=V(),to=V(),turn=Q(),spare=V()
   let match=null,cast=[],stands=new Map(),loose=[],shown=new Map(),pool=[]
 
@@ -272,6 +274,9 @@ export const armoury=({root,fx,place,pipeline})=>{
       const p=V(),q=Q();plateOf(f,p,q)
       toss(e.weapon,{shots:0},f,V(-3.6,2.4,1.2).applyQuaternion(q))
       fx.burst('steam',p,{size:.8});fx.burst('sparks',p,{size:1.4})
+    }else if(e.type==='fire'&&f.mech.hand?.guns[e.weapon]?.casing){
+      const gun=f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f),out=gun.after?.case?.[0][0]??.2
+      brass.spend(gun,c.view,e.weapon+':'+gun.casing.part,out,f)
     }else if(e.type==='backblast'){
       const dir=V(...e.dir)
       for(let i=0;i<16;i++){
@@ -292,6 +297,7 @@ export const armoury=({root,fx,place,pipeline})=>{
       const made=new Set(pool.map(p=>p.gun.id)),ids=new Set(cast.flatMap(c=>Object.keys(c.fighter.mech.hand?.guns||{})))
       for(const g of pool.filter(p=>!p.stand&&!ids.has(p.gun.id))){g.dispose();pool=pool.filter(p=>p!==g)}
       for(const id of ids)if(!made.has(id))give(take(id))
+      brass.reset([...ids].map(id=>cast.map(c=>c.fighter.mech.hand?.guns[id]).find(Boolean)))
       for(const c of cast)if(c.fighter.hand)hands(c)
     },
     event,
@@ -301,6 +307,7 @@ export const armoury=({root,fx,place,pipeline})=>{
       for(const rack of battle.racks)if(!stands.has(rack.id))raise(rack)
       for(const s of [...stands.values()])battle.racks.includes(s.rack)?serve(s,world):strike(s)
       for(const g of loose)fall(g,world)
+      brass.update(world)
       // The beam gun blows off its heat after each burn.
       for(const {fighter:f} of cast)for(const w of Object.values(f.weapons)){
         if(!w.held||!w.spec.cut||!f.alive||w.phase!=='ready'||w.clock<w.spec.cooldown-1.1||random()>world*26)continue
