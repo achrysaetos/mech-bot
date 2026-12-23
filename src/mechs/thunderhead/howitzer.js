@@ -116,7 +116,8 @@ export function tray(f){
     g.at(O,[0,0,a]).pad(i%2?'mid':'light',[0,-r,-.04],.108,.04,1.36,.012,.007)
   }
   for(const z of [-.62,-.04,.56])for(let i=-3;i<=3;i++)g.at(O,[0,0,i*.36]).pad('dark',[0,-.318,z],.12,.036,.07,.008,.005)
-  // Housing of the chain and its motor.
+  // Beam under the tray, with the housing of the chain and its motor at the end.
+  g.hull('graphite','z',[[-1.0,0,-.33,.2,.12,.03],[.5,0,-.345,.14,.07,.02]],.012)
   g.hull('graphite','z',[[-1.12,0,-.14,.36,.34,.07],[-1.04,0,-.12,.46,.46,.08],[-.86,0,-.12,.46,.46,.08]],.016)
   g.disk('mid',[.06,-.36,-.98],'x',.13,.4,.014,20);g.face([0,-.12,-1.12],'z',-1).hub([0,0,.01],.12,'mid',6)
   g.slash(-.1,.0,-1.045,.03,.1,'ivory',1)

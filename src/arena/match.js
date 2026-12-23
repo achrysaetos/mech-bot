@@ -8,6 +8,7 @@ import {Battle} from '../combat/battle.js'
 import {TIMESTEP} from '../mech/drive.js'
 import {grounds, stations} from './grounds.js'
 import {Autopilot} from './autopilot.js'
+import {outfit, supply} from './supply.js'
 
 export const RULES={
   countdown:3,
@@ -21,7 +22,7 @@ export const modeOf=teams=>teams.length===2?'duel':new Set(teams).size===teams.l
 const CREDIT=12          // seconds that the last attacker is remembered, longer than the count
 
 export class Match{
-  // entries: [{mech, team?, name?, pilot?}]. pilot is 'player' or Autopilot options such as {skill:.7}.
+  // entries: [{mech, team?, name?, pilot?, call?}]. `call` is the gun that this pilot asks the crane for. pilot is 'player' or Autopilot options such as {skill:.7}.
   constructor({entries,ground=grounds[0],seed=1,rules={}}){
     const teams=entries.map((e,i)=>e.team??i),mode=modeOf(teams)
     this.rules={...RULES,...rules};this.mode=mode;this.ground=ground;this.seed=seed;this.entries=entries
@@ -33,9 +34,11 @@ export class Match{
     for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
     const places=stations(ground,order.map(i=>teams[i])),place=[]
     order.forEach((who,k)=>place[who]=places[k])
+    const mechs=outfit(entries)
     this.battle=new Battle({seed,arena:{radius:ground.radius,solids:ground.solids},toughness:this.rules.toughness[mode],
-      fighters:entries.map((e,i)=>({mech:e.mech,name:e.name,support:e.support,team:teams[i],...place[i]}))})
+      fighters:entries.map((e,i)=>({mech:mechs[i],name:e.name,support:e.support,team:teams[i],...place[i]}))})
     this.pilots=this.battle.fighters.map((f,i)=>entries[i].pilot==='player'?null:new Autopilot(this,i,{seed:seed*31+i,...entries[i].pilot}))
+    this.supply=supply(this)
     this.phase='ready';this.clock=this.rules.countdown;this.ring=ground.radius;this.winner=undefined
     this.tally=this.battle.fighters.map(()=>({dealt:0,downs:0,fired:0,landed:0,downAt:null,place:null,last:null,unarmed:0}))
     this.fallen=[];this.landed=new Set()
@@ -51,6 +54,7 @@ export class Match{
   step(player={}){
     const dt=TIMESTEP,{battle,rules}=this,live=this.phase==='fight'||this.phase==='overtime'
     const inputs=this.pilots.map((p,i)=>!live?{}:p?battle.fighters[i].alive?p.step():{}:player)
+    if(live)this.supply.step()
     this.events=battle.step(inputs)
     // The battle has looked for a winner already, before the rules strike.
     if(live&&!battle.ended){

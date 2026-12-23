@@ -56,10 +56,10 @@ function barrels(f){
     const b=g.at([0,y,0])
     b.turn('frame',O,'z',[[.08,REAR-.3],[.13,REAR-.28],[.13,REAR+1.18],[.108,REAR+1.26],[.1,TIP-.44],[.12,TIP-.42],[.185,TIP-.07],[.185,TIP],[.135,TIP],[.1,TIP-.2],[.07,TIP-.2]],26)
     // Recoil spring round the root of each barrel.
-    for(let i=0;i<7;i++)b.disk(i%2?'nickel':'dark',[0,0,REAR+.3+i*.105],'z',.165,.055,.01,24)
+    if(!f.crowd)for(let i=0;i<7;i++)b.disk(i%2?'nickel':'dark',[0,0,REAR+.3+i*.105],'z',.165,.055,.01,24)
     b.disk('mid',[0,0,REAR+1.08],'z',.17,.1,.014,24)
     b.disk('bore',[0,0,TIP-.19],'z',.104,.02,.004,20);b.disk('scorched',[0,0,TIP-.04],'z',.19,.05,.01,26)
-    for(let i=0;i<4;i++)b.disk('dark',[0,0,TIP-.62-i*.09],'z',.122,.04,.008,20)
+    if(!f.crowd)for(let i=0;i<4;i++)b.disk('dark',[0,0,TIP-.62-i*.09],'z',.122,.04,.008,20)
   }
   for(const z of [REAR+1.36,TIP-.56])g.pad('graphite',[0,0,z],.28,.72,.12,.07,.014)
   // A heat shield with slots over both barrels.
@@ -67,7 +67,7 @@ function barrels(f){
 }
 
 export default {
-  id:'autocannon',name:'Autocannon',good:'Never stops, and never runs dry.',cost:'Each hit is small.',family:'stream',shots:null,kick:1.5,hp:170,
+  id:'autocannon',name:'Autocannon',good:'Never stops, and never runs dry.',cost:'Each hit is small.',family:'stream',shots:null,kick:1.5,mass:5,hp:170,
   finishes:{
     light:[0x675d47,.22,.6],armor:[0x423a2e,.28,.58],ivory:[0xa89e85,.1,.62],mid:[0x55514a,.5,.46],frame:[0x3f3d3c,.62,.42],graphite:[0x35342f,.5,.46],dark:[0x292724,.53,.44],
     brass:[0xa87f3c,.82,.33],scorched:[0x2b2533,.8,.36],bore:[0x040405,.1,.95]

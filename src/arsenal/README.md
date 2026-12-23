@@ -30,7 +30,7 @@ swap:{pace:.5,zone:'shield'}      // half the time for a swap, as long as that z
 export default {
   id:'breach',name:'Breach cannon',family:'stream',    // 'big', 'explosive' or 'stream'
   shots:6,                                             // null for a gun that never runs out
-  kick:30,hp:170,                                      // kN s a shot. A gun is a zone of its own and breaks off
+  kick:30,mass:7,hp:170,                               // kN s a shot, tonnes. A gun is a zone of its own and breaks off
   finishes:{light:[0x908981,.28,.51]},                 // its own paint, which it keeps on any mech
   weapon:{kind:'shell',damage:10,...},                 // src/combat/README.md, without slot, mount and name
   muzzle:[-.75,.1,4.2],                                // or a list. It fires along +z
@@ -42,7 +42,7 @@ export default {
 
 - Everything is in the frame of the coupling. `fit` is `{feed,grip}` of the mech that carries it. It is `null` when the gun hangs in a rack: leave out the handle and stow the hose.
 - The shoe of the gun fills x from -.2 to 0, y to ±.34 and z to ±.45. Keep the space round it free down to x = -.3, because the claws close over it.
-- The handle is an upright bar round `grip`, .16 m thick, from y -.3 to +.3. The arm that carries it comes in at x < 0.
+- The handle is an upright bar round `grip`, .16 m thick, from y -.5 to +.5. Fists differ in size, so the arm that carries it leaves |y| < .42 free.
 - `glow`, `signal`, `hot` and `glass` take the colour of the mech that carries the gun.
 - A joint moves with `move`, on any axis, and turns about one axis with `turn` or `spin`. It may hang from another joint of the gun with `parent`. The signals are the gun's own: `recoil`, `raise`, `spun`, `burn`, `spent`, `open`, `case` and `load`.
 - Up to 7,000 triangles in the fight version (`f.lite`), about 25,000 in the full one.
