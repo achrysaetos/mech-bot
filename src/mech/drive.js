@@ -26,10 +26,12 @@ export const SKID=9
 //   joints[name]    {p,q} of each joint in the model frame, which sits at pos and faces yaw
 //   cues            recoil., strike., raise. and spun.<weapon> levels, written by the battle
 //   steps, landed   footfalls so far, and {id,at} of the feet that came down in this step
+//   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
+//   point           {mount: world position} where an aimed arm points instead of at the target
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 export class Drive{
   constructor(mech){
-    this.mech=mech;this.limit=LIMIT
+    this.mech=mech;this.limit=LIMIT;this.hold={};this.point={}
     this.joints=Object.fromEntries(Object.keys(mech.joints).map(n=>[n,{p:vector(),q:new Quaternion()}]))
     this.aimed=Object.values(mech.joints).filter(j=>j.aim).map(j=>({joint:j,yaw:0,pitch:0}))
     this.offsets=Object.fromEntries(this.aimed.map(a=>[a.joint.name,a]))
@@ -113,13 +115,13 @@ export class Drive{
   servo(target,dt){
     this.aiming=damp(this.aiming,target?1:0,8,dt)
     for(const a of this.aimed){
-      const {aim,parent}=a.joint
+      const {aim,parent}=a.joint,mount=this.hold[aim.mount]??aim.mount,spot=this.point[aim.mount]??target
       const reach=aim.rate*dt
       let yaw=-a.yaw,pitch=-a.pitch
-      if(target){
-        const {at,dir}=this.muzzle(aim.mount)
+      if(spot){
+        const {at,dir}=this.muzzle(mount)
         quat(0,this.yaw,0,inverse).multiply(parent?this.joints[parent].q:spare.identity()).invert()
-        const {arc}=this.mech.mounts[aim.mount],pivot=this.locate(a.joint.name,a.joint.at),want=vector(...target).sub(pivot)
+        const {arc}=this.mech.mounts[mount],pivot=this.locate(a.joint.name,a.joint.at),want=vector(...spot).sub(pivot)
         // Nearer than the muzzle there is no line to follow. The barrel then only faces that way.
         if(want.length()>at.distanceTo(pivot)+1)want.add(pivot).sub(at)
         if(arc)loft(want,arc)

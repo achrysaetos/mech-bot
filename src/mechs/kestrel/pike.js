@@ -3,7 +3,7 @@ import {pike as rifle} from './equipment.js'
 
 const AXIS=[-.78,-.02,.55]
 export default {
-  id:'pike',name:'Survey pike',family:'big',shots:null,kick:12,hp:150,
+  id:'pike',name:'Survey pike',family:'big',shots:null,kick:12,mass:4,hp:150,
   weapon:{kind:'shell',damage:38,cooldown:.85,speed:150,range:130,heat:9,spread:.004,shove:.13,kick:.35},
   muzzle:[-.78,-.02,6.05],
   parts:{body:{
