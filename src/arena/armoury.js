@@ -8,23 +8,16 @@ import {LOADER, SADDLES, stand, top, TRAVEL} from '../arsenal/stand.js'
 import {berth, CRADLE, RACK} from '../combat/racks.js'
 import {Piece, anatomy} from './wreck.js'
 import {cases} from './cases.js'
+import {height, SLING, WAIT} from './place/moving.js'
 
 const {min,max,hypot,atan2,acos,sin,cos,random,PI}=Math,{clamp,smoothstep}=T.MathUtils
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),UP=V(0,1,0),SIDE=V(1,0,0)
 const between=(a,b)=>a+random()*(b-a)
-const SKY=62,HOOK=9.2          // metres: where a rack comes into sight, and the hook above its skid
+const SKY=62,HOOK=9.2          // metres: how far the slings go up, and the block above the skid
 const PICK=1.3                 // seconds of the loading time in which the arm goes to the gun on the floor
 const LUGS=[[-1.3,.78,-2.12],[1.3,.78,-2.12],[-1.3,.78,2.12],[1.3,.78,2.12]]
 const AMBER=new T.Color(1,.55,.12),SPARK=new T.Color(1,.78,.45),FIRE=new T.Color(1,.5,.2)
 
-// How high a rack hangs over the floor. It comes in fast, slows down and drops the last metre.
-function height(rack){
-  const u=rack.left/(RACK[rack.phase]||1)
-  if(rack.phase==='called')return SKY
-  if(rack.phase==='falling')return u<.06?(u/.06)**.5*.9:.9+(SKY-.9)*((u-.06)/.94)**1.7
-  if(rack.phase==='leaving'){const t=max(0,1-u-.25)/.75;return SKY*1.2*t*t}
-  return 0
-}
 // The coupling frame of a hand in the world, in the pose of this moment.
 const bent=new T.Euler()
 function plateOf(f,at,q){
@@ -85,7 +78,7 @@ export const armoury=({root,fx,place,pipeline})=>{
 
   // ---- the rack ----
   function raise(rack){
-    const s={rack,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,lift:[0,0],joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
+    const s={rack,at:rack.at,view:null,gun:null,grab:V(),turn:Q(),held:false,cables:[],hook:null,away:0,pick:null,lift:[0,0],joints:Object.fromEntries(Object.keys(stand.joints).map(n=>[n,{p:V(...stand.joints[n].at),q:Q()}]))}
     if(!rack.bare){
       s.view=pool.find(p=>p.stand)?.view??new MechView(stand);pool=pool.filter(p=>p.view!==s.view)
       if(!s.view.root.parent){pipeline.adopt(s.view);group.add(s.view.root)}
@@ -103,7 +96,7 @@ export const armoury=({root,fx,place,pipeline})=>{
     s.hook?.removeFromParent();for(const c of s.cables)c.removeFromParent()
     stands.delete(s.rack.id)
   }
-  const local=(rack,p)=>p.sub(spare.set(rack.at[0],0,rack.at[1])).applyAxisAngle(UP,-rack.yaw)
+  const local=(s,p)=>p.sub(spare.set(s.at[0],0,s.at[1])).applyAxisAngle(UP,-s.rack.yaw)
   // Where the empty grab waits, in the frame of the rack.
   const rest=()=>V(-1.7,CRADLE[1]+.4,CRADLE[2]+.4)
   // Bring the grab to a point in the frame of the rack: turntable, boom and an arm that telescopes.
@@ -129,47 +122,45 @@ export const armoury=({root,fx,place,pipeline})=>{
   // The grab on a gun: the place of the wrist, and the turn of the jaws, in the frame of the rack.
   function clasp(s,g,out){
     s.turn.setFromAxisAngle(UP,-s.rack.yaw).multiply(g.root.quaternion)
-    return local(s.rack,out.set(...shapeOf(g).clasp).add(spare.set(-LOADER.grab,0,0)).applyQuaternion(g.root.quaternion).add(g.root.position))
+    return local(s,out.set(...shapeOf(g).clasp).add(spare.set(-LOADER.grab,0,0)).applyQuaternion(g.root.quaternion).add(g.root.position))
   }
   function line(mesh,a,b){
     mesh.position.copy(a);to.copy(b).sub(a);mesh.scale.y=max(.01,to.length())
     mesh.quaternion.setFromUnitVectors(UP,to.normalize())
   }
-  function rig(s,y,dt){
-    const {rack,hook,cables}=s,crane=place.cranes?.[nearestCrane(rack)]?.hook,hangs=rack.phase==='falling'||rack.phase==='leaving'&&rack.left/RACK.leaving<.75
+  // The slings between the rack and the hook of its crane, or a rope from the sky when no crane is free.
+  function rig(s,y,dt,crane){
+    const {rack,hook,cables}=s,hangs=rack.phase==='falling'||rack.phase==='called'||rack.phase==='leaving'&&rack.left/RACK.leaving<.75
     // Let go, the slings go up with the hook. Before a rack is taken away they come down to it.
-    s.away=hangs?0:rack.phase==='leaving'?max(0,(rack.left/RACK.leaving-.75)*4)*26:min(SKY,s.away+dt*(9+s.away*1.6))
-    const show=hangs||rack.phase!=='called'&&s.away<SKY-HOOK
+    s.away=hangs?0:crane?crane.hook.position.y-SLING:rack.phase==='leaving'?max(0,(rack.left/RACK.leaving-.75)*4)*26:min(SKY,s.away+dt*(9+s.away*1.6))
+    const show=crane?hangs?crane.holds:s.away<WAIT-2:rack.phase!=='called'&&(hangs||s.away<SKY-HOOK)
     hook.visible=show;for(const c of cables)c.visible=show
     if(!show)return
-    hook.position.set(rack.at[0],y+HOOK+s.away,rack.at[1]);hook.rotation.y=rack.yaw
+    const [x,z]=crane?[crane.hook.position.x,crane.hook.position.z]:s.at
+    hook.position.set(x,y+HOOK+s.away,z);hook.rotation.y=rack.yaw
     LUGS.forEach((lug,i)=>{
+      const slack=!hangs&&s.away>.2
       at.set(...lug)
       // Slack slings hang straight down from the block.
-      if(!hangs&&s.away>.2)at.set(Math.sign(lug[0])*.3,HOOK-8.2+s.away,Math.sign(lug[2])*.3)
-      at.applyAxisAngle(UP,rack.yaw).add(spare.set(rack.at[0],y,rack.at[1]))
+      if(slack)at.set(Math.sign(lug[0])*.3,HOOK-8.2+s.away,Math.sign(lug[2])*.3)
+      at.applyAxisAngle(UP,rack.yaw).add(spare.set(slack?x:s.at[0],y,slack?z:s.at[1]))
       line(cables[i],at,hook.position)
     })
-    crane?crane.getWorldPosition(at):at.set(rack.at[0],SKY+HOOK+6,rack.at[1])
-    if(at.y<hook.position.y+1)at.y=hook.position.y+1
-    line(cables[4],hook.position,at.clone())
-  }
-  const nearestCrane=rack=>{
-    let best=0,far=Infinity
-    ;(place.cranes||[]).forEach((c,i)=>{const d=hypot((c.hook??c).getWorldPosition(at).x-rack.at[0],at.z-rack.at[1]);if(d<far){far=d;best=i}})
-    return best
+    line(cables[4],hook.position,at.set(x,crane?y+SLING+s.away:SKY+HOOK+20,z).clone())
   }
   function serve(s,dt){
-    const {rack}=s,{battle}=match,y=rack.bare?0:height(rack),taker=battle.fighters[rack.taker],holding=rack.gun&&rack.phase!=='called'
+    const {rack}=s,{battle}=match,crane=place.cranes?.find(c=>c.rack===rack),carried=crane?.holds,p=crane?.hook.position,y=rack.bare?0:carried?p.y-SLING:height(rack)
+    const taker=battle.fighters[rack.taker],there=rack.phase!=='called'||carried,holding=rack.gun&&there
+    s.at=carried?[p.x,p.z]:rack.at
     if(s.view){
-      s.view.root.visible=rack.phase!=='called'
-      rig(s,y,dt)
+      s.view.root.visible=there
+      rig(s,y,dt,crane)
     }
     if(!holding&&s.gun&&!(s.gun.kept>0)){give(s.gun);s.gun=null}
     if(holding){
       if(s.gun?.gun.id!==rack.gun.id){if(s.gun)give(s.gun);s.gun=take(rack.gun.id)}
       used(s.gun,rack.gun)
-      const b=berth(rack,taker);b.at.y+=y;turn.setFromAxisAngle(UP,b.yaw)
+      const b=berth(rack,taker);b.at.x+=s.at[0]-rack.at[0];b.at.y+=y;b.at.z+=s.at[1]-rack.at[1];turn.setFromAxisAngle(UP,b.yaw)
       const swap=taker?.swap,part=swap?.phase==='lock'?1:swap?.phase==='reach'?1-swap.left/swap.time:0,home=smoothstep(part,.5,1)
       if(!rack.bare)b.at.add(spare.copy(shapeOf(s.gun).sit).multiplyScalar(1-smoothstep(part,0,.3)).applyQuaternion(turn))
       if(home){const p=V(),q=Q();plateOf(taker,p,q);b.at.lerp(p,home);turn.slerp(q,home)}
@@ -192,11 +183,11 @@ export const armoury=({root,fx,place,pipeline})=>{
     }else s.grab.lerp(rest(),1-Math.exp(-dt*2.5))
     if(!s.view)return
     reach(s,s.grab);seat(s,holding?s.gun:s.pick?.g,dt)
-    s.view.apply({joints:s.joints,yaw:rack.yaw,pos:at.set(rack.at[0],y,rack.at[1])})
+    s.view.apply({joints:s.joints,yaw:rack.yaw,pos:at.set(s.at[0],y,s.at[1])})
     // Beacons turn on the skid while it moves.
     if(rack.phase==='falling'||rack.phase==='leaving'){
       const beat=max(0,sin(match.battle.time*9))
-      pipeline.glow?.(at.set(rack.at[0],y+1.2,rack.at[1]),AMBER,90*beat,16)
+      pipeline.glow?.(at.set(s.at[0],y+1.2,s.at[1]),AMBER,90*beat,16)
       if(rack.phase==='falling'&&rack.left<1.4&&random()<dt*30)fx.burst('dust',at.set(rack.at[0]+between(-4,4),.2,rack.at[1]+between(-4,4)),{size:1.2})
     }
   }

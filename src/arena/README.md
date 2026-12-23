@@ -104,7 +104,7 @@ The table shows for each mech the win rate, the mean distance to its enemy, and 
 - Each round has its own weather and cover. `place.show(n)` shows those of round `n` at once.
 - `place.light` and `place.weather` are plain numbers for the renderer, new in every picture.
 - A shader that moves its corners by itself, like that of the flags, needs `decal(mesh)`. Otherwise the depth picture shows it where it does not stand.
-- Whatever appears later in a fight is also drawn in the first four pictures, unseen. Nothing has to be made ready in a fight then.
+- Whatever appears later in a fight hangs under `place.root` from the start, hidden. [speed/warm.js](../speed/warm.js) then makes it ready behind the loading screen.
 - A floodlight costs time on every surface. Do not add one without taking one away.
 
 ## Files

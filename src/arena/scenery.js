@@ -87,7 +87,7 @@ export function scenery(ground,{software=false}={}){
   const glow=new T.PointLight(0xffa055,900,42,2);root.add(glow)
   const {light,weather}=above
 
-  let seen=null,forced=0,drawn=0,stage=0,mood=.3,thrill=0,warmth=0
+  let seen=null,forced=0,stage=0,mood=.3,thrill=0,warmth=0
   const noises=[
     ...cranes.CRANES.map(({at:[x,z],deck},i)=>({id:'crane'+i,kind:'crane',at:[x,deck,z],level:0})),
     {id:'core',kind:'core',at:[0,4,0],level:.4},{id:'rain',kind:'rain',at:[0,20,0],level:0},{id:'flag',kind:'flag',at:[0,70,150],level:.2},
@@ -137,15 +137,13 @@ export function scenery(ground,{software=false}={}){
     u.time.value=(u.time.value+world)%3600;u.ring.value=match.ring
     // The wall of heat rises in two seconds and dies down when the fight is decided.
     u.heat.value=min(1,max(0,u.heat.value+(closing?world/2:-world/2.4)))
-    // What only comes later is drawn in the first pictures too, unseen, so that nothing has to be made in a fight.
-    const warm=drawn++<4
-    flames.visible=warm||u.heat.value>0
+    flames.visible=u.heat.value>0
     const beat=closing?.86+.14*sin(u.time.value*4):last?.85+.15*cos(clock*2*PI):0
     u.alarm.value+=(beat-u.alarm.value)*min(1,dt*(last?14:4))
-    above.update(world,world,warm);gale.value.set(weather.wind[0],weather.wind[1])
+    above.update(world,world);gale.value.set(weather.wind[0],weather.wind[1])
     // The reactor glows through the seams of its dome. In the last round it has sunk, and the iris over it lights the middle.
     warmth+=((stage===2?1:0)-warmth)*min(1,world*.6);if(forced)warmth=stage===2?1:0
-    ember.set(warmth,warm);glow.position.y=4-7*warmth;glow.distance=42+26*warmth
+    ember.set(warmth);glow.position.y=4-7*warmth;glow.distance=42+26*warmth
     glow.intensity=(700+1500*warmth)*(1+.12*sin(u.time.value*5.1)+.08*sin(u.time.value*11.7))
     // The noise of the stands swells quickly and dies away slowly.
     thrill=max(0,thrill-dt*.16*(1+thrill));mood=min(1.15,(phase==='ready'?.34:phase==='over'?.95:closing?.62:.3)+thrill*.75);place.crowd.mood=mood

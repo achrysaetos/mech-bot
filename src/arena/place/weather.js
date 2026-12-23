@@ -83,8 +83,7 @@ export function sky({root,far,software}){
       if(seconds&&t<1&&t>.02){from={...to};t=1}
       from=seconds?to:next;to=next;t=seconds?0:1;span=seconds||1;blend()
     },
-    // `warm` draws the rain and the lightning although nothing of them shows yet, so that they are ready.
-    update(dt,world1,warm){
+    update(dt,world1){
       clock+=dt;if(t<1)t=Math.min(1,t+dt/span)
       blend()
       // A stroke is a few flashes in a third of a second, and the clouds keep glowing for a moment.
@@ -95,8 +94,8 @@ export function sky({root,far,software}){
         bolt.age+=dt;for(const b of bolt.beats)if(bolt.age>=b)flash=Math.max(flash,Math.exp(-(bolt.age-b)*15))
         flash=(flash+.25*Math.exp(-bolt.age*3))*bolt.near;if(bolt.age>1.4)bolt=null
       }
-      weather.flash=Math.min(1,flash);spark.visible=warm||flash>.12;spark.material.opacity=Math.min(1,flash*1.3)
-      drops.update(world1,weather,warm)
+      weather.flash=Math.min(1,flash);spark.visible=flash>.12;spark.material.opacity=Math.min(1,flash*1.3)
+      drops.update(world1,weather)
     }
   }
 }
@@ -105,10 +104,10 @@ function falling(software){
   for(let i=0;i<count;i++){seat[i*4]=rand();seat[i*4+1]=rand();seat[i*4+2]=rand();seat[i*4+3]=i%3<2?rand()*.999:1+rand()*.999}
   const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,0,0,1,0,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3])
   g.setAttribute('seat',new T.InstancedBufferAttribute(seat,4));g.instanceCount=0
-  const u={...world,drift:{value:new T.Vector3()},wind:{value:new T.Vector2()},rain:{value:0}}
+  const u={...world,drift:{value:new T.Vector3()},wind:{value:new T.Vector2()}}
   const m=new T.ShaderMaterial({name:'rain',uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,defines:{},
     vertexShader:'#define VERTEX\n'+worldGLSL+`
-    attribute vec4 seat;uniform vec3 drift;uniform vec2 wind;uniform float rain;varying vec4 c;varying float across;varying vec3 where;
+    attribute vec4 seat;uniform vec3 drift;uniform vec2 wind;varying vec4 c;varying float across;varying vec3 where;
     void main(){
       bool sheet=seat.w>=1.;float own=fract(seat.w);
       vec3 box=sheet?vec3(120.,46.,120.):vec3(30.,20.,30.);
@@ -127,12 +126,12 @@ function falling(software){
       for(int i=0;i<floodCount;i++)l+=floodLight(i,mid,d)*(.35+3.*pow(max(dot(look/far,d),0.),5.));
       for(int i=0;i<poolCount;i++)l+=poolLight(i,mid,d)*.5;
       float a1=(sheet?.3:.36)*pow(thin,.75)*smoothstep(2.,5.,far)*(sheet?smoothstep(14.,26.,far)*(1.-smoothstep(48.,60.,far)):1.-smoothstep(11.,15.,far))*step(0.,p.y);
-      c=vec4(l*1.25,a1*clearness(mid)*step(.01,rain));across=position.x;where=e.xyz;
+      c=vec4(l*1.25,a1*clearness(mid));across=position.x;where=e.xyz;
     }`,fragmentShader:'varying vec4 c;varying float across;varying vec3 where;\n'+worldGLSL+`
     void main(){float a=c.a*(1.-across*across*.7)*soften(-where.z,.4);gl_FragColor=vec4(c.rgb*a,a);}`})
   const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=40
-  return {mesh,update(dt,{rain,wind},warm){
+  return {mesh,update(dt,{rain,wind}){
     const {value:d}=u.drift;d.x=(d.x+wind[0]*dt)%72000;d.y=(d.y+dt)%7200;d.z=(d.z+wind[1]*dt)%72000
-    u.wind.value.set(wind[0],wind[1]);u.rain.value=rain;g.instanceCount=Math.max(warm?1:0,Math.round(count*Math.min(1,rain)));mesh.visible=warm||rain>.01
+    u.wind.value.set(wind[0],wind[1]);g.instanceCount=Math.round(count*Math.min(1,rain));mesh.visible=rain>.01
   }}
 }
