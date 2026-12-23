@@ -132,5 +132,5 @@ export default biped({
     micro:{...cells,name:'Micro missiles',slot:'secondary',damage:12,burst:6,gap:.07,cooldown:5,speed:45,spread:.12,heat:14},
     swarm:{...cells,name:'Swarm',slot:'special',damage:6.8,burst:16,gap:.05,cooldown:11,speed:42,spread:.3,heat:32}
   },
-  zones:{core:{hp:340},head:{hp:90},armL:{hp:170},armR:{hp:170},legL:{hp:170},legR:{hp:170},wings:{hp:140,sheds:true,lost:{turn:.8}}}
+  zones:{core:{hp:334},head:{hp:90},armL:{hp:170},armR:{hp:170},legL:{hp:170},legR:{hp:170},wings:{hp:140,sheds:true,lost:{turn:.8}}}
 })
