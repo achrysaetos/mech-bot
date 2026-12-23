@@ -69,7 +69,7 @@ export class Drive{
     const {mech}=this
     Object.assign(this,{time:0,power:1,tick:0,pos:vector(at[0],0,at[1]),vel:vector(),want:vector(),push:vector(),skid:SKID,steering:0,tread:0,yaw,angular:0,move:0,marks:[],lame:{L:0,R:0},staggered:0,fallen:0,
       boost:0,fly:0,altitude:0,vy:0,load:0,impact:0,jet:0,vent:0,heat:0,phase:0,prelaunch:0,latched:false,
-      forward:0,strafe:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
+      forward:0,strafe:0,slide:0,rise:0,surge:0,slew:0,aiming:0,down:0,wall:false,steps:0,landed:[],
       cues:Object.fromEntries(Object.keys(mech.weapons).flatMap(w=>['recoil.','strike.','raise.'].map(c=>[c+w,0]))),limp:{speed:1,turn:1,jump:true,fallen:false}})
     for(const a of this.aimed)a.yaw=a.pitch=0
     this.stand.reset()
@@ -150,6 +150,7 @@ export class Drive{
       if(this.altitude<=0){this.altitude=this.vy=0;this.impact=1}
     }
     this.fly=damp(this.fly,smoothstep(this.altitude,0,.98),this.vy>0?12:26,dt)
+    this.rise=damp(this.rise,clamp(this.vy/7,-1,1),18,dt)
     this.jet=damp(this.jet,Math.max(this.boost,this.vy>.5?1:this.altitude>0?.24:0),12,dt)
     const now=turned(this.vel.clone(),-this.yaw)
     // Limited per step, so that running into a wall does not flip the pose.
@@ -163,6 +164,8 @@ export class Drive{
     // stride has faded and the speed is one the gait can follow.
     const skate=c.hover>0?this.boost>.135||pace>c.gait?.glide*c.walk:pace>1.1*c.boost
     const free=this.walker&&!stand.locked&&(this.altitude>.017||skate||this.push.length()>1||this.walker.gliding&&this.move>.1)
+    // Off the thrusters and still too fast to walk: it digs its feet in.
+    this.slide=damp(this.slide,this.walker&&!input.boost&&skate&&this.boost<.5&&this.altitude<=0?1:0,this.slide<.5?11:7,dt)
     this.move=damp(this.move,free?0:clamp(rate/c.full,0,1),9,dt)
     this.walker?.step(dt,free)
     if(this.landed.length)this.tread=1
@@ -200,7 +203,7 @@ export class Drive{
   signals(){
     const {phase,move,fly,boost,forward:fw,impact,altitude,mech,stand,tread}=this
     const swing=Math.cos(phase)*move,pace=swing*fw
-    const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),lift:altitude+boost*mech.chassis.hover,
+    const s={time:this.time,move,boost,fly,air:fly*smoothstep(altitude,0,.5),rise:fly*this.rise,apex:fly*(1-Math.abs(this.rise)),veer:boost*this.strafe,slide:this.slide,lift:altitude+boost*mech.chassis.hover,
       forward:fw,strafe:this.strafe,steer:this.angular,bank:this.angular*fw,surge:this.surge,slew:this.slew,
       stride:move*fw,thrust:boost*fw,swing,step:Math.sin(phase)**2*move,sway:Math.sin(phase)*move,
       pace,paceAbs:Math.abs(pace),idle:Math.sin(this.time*PI*.5),load:this.load,land:4*impact*(1-impact),

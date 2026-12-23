@@ -248,6 +248,9 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `kickZ`, `kickX` | The body rocking under its own guns: 1 is a shot at its limit. `kickZ` is negative when it is thrown backwards |
 | `brace`, `bite` | 0 to 1: how far it is in its stance, and how deep its spades are in the floor |
 | `carve`, `drift` | -1 to 1: how hard it steers, and its speed across the way it faces |
+| `rise`, `apex` | `rise` is 1 on the way up in a jump and -1 on the way down, `apex` is 1 at the top |
+| `veer` | -1 to 1: thrusters to the side, positive to its left |
+| `slide` | 0 to 1: off the thrusters, still too fast to walk, with its feet dug in |
 | `idle`, `time`, `jet` | A slow breathing sine from -1 to 1, seconds, and thruster level |
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
@@ -275,7 +278,8 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `jump`, `gravity` | `{speed:8.2,windup:.26}`, 11 | `jump:null` for a mech that stays down |
 | `steady` | 0 | How much of the aim that boosting spoils the mech keeps, 0 to 1 |
 | `hover` | .47 | Metres it rises on its thrusters while boosting. 0 for a mech that runs when it boosts, which looks right up to twice its walking speed |
-| `gait` | scaled to the legs and the mass | Step timing. The fields are at the end of [biped.js](../mech/biped.js) |
+| `gait` | scaled to the legs and the mass | Step timing and where the feet go. The fields are in [ANIMATION.md](../mech/ANIMATION.md) |
+| `manner` | | Beside `chassis`, not in it. How the mech carries itself: its posture, sway and idle habits. See [ANIMATION.md](../mech/ANIMATION.md) |
 | `trail` | | Extra foot motion by side: `{R:{y:{'raise.kick':1.5},z:{'strike.kick':2},tilt:{...}}}` makes a kick |
 
 Mass sets the numbers from `turn` to `jump`, and the time a step takes, in `heft` of [brace.js](../mech/brace.js). A mech of twice the mass starts and stops half as fast. Give one of them yourself only when the mech should differ from its weight.

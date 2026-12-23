@@ -5,6 +5,7 @@ import {kestrel} from './armour.js'
 import {pod, boom} from './dorsal.js'
 import {shield} from './equipment.js'
 import pike from './pike.js'
+import {manner, gait} from './manner.js'
 
 const lifted=p=>offset(p,LIFT),guns=lifted([-1.602,9.944,-2.144])
 
@@ -50,6 +51,7 @@ export default biped({
     rackA:{part:'rackA',at:[0,.1,1.25]},
     rackB:{part:'rackB',at:[0,.1,1.25]}
   },
+  manner,chassis:{gait},
   pilot:{range:[25,60]},
   weapons:{
     guns:{name:'Twin guns',kind:'beam',slot:'secondary',mount:['gunHigh','gunLow'],damage:17,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
