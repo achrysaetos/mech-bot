@@ -74,7 +74,7 @@ export const balance=battle=>{
           const air=drive.altitude>.3
           if(air&&!b.tough&&power>=1&&power<AIR&&power>(b.owed?.power??0))b.owed={...way,power:min(power,DOWN+.1),left:1.4}
           if(b.owed&&(b.owed.left-=dt)<=0)b.owed=null
-          if(b.owed&&!air){
+          if(b.owed&&drive.altitude<=.05){
             drive.stagger(b.owed)
             b.owed=null;b.load=b.x=b.z=b.spin=0;b.grit=GRIT[0]
           }else if(power>=(air?AIR:1)&&(power>=DOWN||!drive.staggered)){
