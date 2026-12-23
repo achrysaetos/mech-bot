@@ -2,7 +2,8 @@ import {Vector3, Quaternion, MathUtils} from 'three'
 import {Drive} from '../mech/drive.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,UP=vector(0,1,0)
-export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false})
+export const IDLE=Object.freeze({forward:0,side:0,steer:0,boost:false,jump:false,aim:null,target:null,primary:false,secondary:false,special:false,
+  brace:false,vent:false,swap:false,smoke:false,guard:false})
 
 // One mech in a battle: its movement, zones, weapons and what ails it.
 export class Fighter{

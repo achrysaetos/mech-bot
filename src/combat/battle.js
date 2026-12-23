@@ -4,6 +4,7 @@ import {TIMESTEP, LIMIT, SKID, turned, loft} from '../mech/drive.js'
 import {cast, first, nearest, solid} from './shapes.js'
 import {settle} from './contact.js'
 import {Fighter} from './fighter.js'
+import {systems as standard} from './systems.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,DOWN=vector(0,-1,0)
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
@@ -21,11 +22,20 @@ function steer(dir,want,most){
 }
 
 export class Battle{
-  constructor({fighters,arena={},seed=1,toughness=1}){
+  // `systems` are the extra rules in systems.js. An empty list gives the bare battle.
+  constructor({fighters,arena={},seed=1,toughness=1,systems=standard}){
     this.arena={radius:arena.radius||LIMIT,solids:arena.solids||[]}
     this.solids=this.arena.solids.map(solid)
     Object.assign(this,{seed:seed>>>0,time:0,tick:0,ended:false,shots:[],fields:[],events:[],blows:[],count:0})
     this.fighters=fighters.map((entry,id)=>new Fighter(entry,id,toughness))
+    this.systems=systems.map(make=>make(this))
+  }
+  // Call a hook on every system that has it.
+  tell(hook,...args){for(const s of this.systems)s[hook]?.(...args)}
+  // Let every system that has this hook change a value, one after the other.
+  ask(hook,value,...args){
+    for(const s of this.systems)if(s[hook])value=s[hook](value,...args)
+    return value
   }
   random(){
     this.seed=this.seed+0x6D2B79F5>>>0
@@ -38,17 +48,19 @@ export class Battle{
   step(inputs=[]){
     const dt=TIMESTEP
     this.events=[];this.time+=dt;this.tick++
-    for(const f of this.fighters){f.obey(inputs[f.id]);this.move(f,dt)}
+    for(const f of this.fighters){f.obey(this.ask('input',inputs[f.id]??{},f));this.move(f,dt)}
     settle(this)
     for(const f of this.fighters){f.drive.pose();f.touch()}
+    this.tell('before',dt)
     for(const f of this.fighters){
       if(f.alive)this.cool(f,dt)
       for(const w of Object.values(f.weapons))this.operate(f,w,dt)
     }
-    for(const s of this.shots)s.back?this.comeback(s,dt):this.fly(s,dt)
+    for(const s of this.shots)if(!s.spent)s.back?this.comeback(s,dt):this.fly(s,dt)
     for(const p of this.fields)this.linger(p,dt)
     // Everything that strikes in one tick lands together, so the order of the fighters decides nothing.
     for(const blow of this.blows.splice(0))this.land(...blow)
+    this.tell('after',dt)
     this.shots=this.shots.filter(s=>!s.spent);this.fields=this.fields.filter(p=>!p.spent)
     const standing=new Set(this.fighters.filter(f=>f.alive).map(f=>f.team))
     if(!this.ended&&standing.size<=1&&new Set(this.fighters.map(f=>f.team)).size>1){
@@ -90,7 +102,7 @@ export class Battle{
       return
     }
     const swings=spec.kind==='melee'||spec.kind==='slam'
-    if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)){
+    if(w.phase==='ready'&&f.input[spec.slot]&&!f.overheated&&!w.clock&&(spec.kind!=='slam'||f.drive.footing)&&this.ask('ready',true,f,w)){
       f.heat+=spec.heat
       if(f.heat>=HOT){f.overheated=true;this.emit('overheat',{who:f.id})}
       if(swings){w.phase='windup';w.clock=spec.windup;w.struck=new Set();w.last={};this.emit('swing',{who:f.id,weapon:id})}
@@ -145,9 +157,10 @@ export class Battle{
       if(spec.drop)loft(want,spec)
       dir=steer(dir,want.normalize(),spec.gimbal)
     }
-    if(spec.spread){
+    const spread=this.ask('spread',spec.spread,f,spec)
+    if(spread){
       const side=vector(dir.z,0,-dir.x).normalize(),up=vector().crossVectors(dir,side)
-      const a=this.random()*Math.PI*2,r=Math.sqrt(this.random())*Math.tan(spec.spread)
+      const a=this.random()*Math.PI*2,r=Math.sqrt(this.random())*Math.tan(spread)
       dir.addScaledVector(side,Math.cos(a)*r).addScaledVector(up,Math.sin(a)*r).normalize()
     }
     return dir
@@ -158,6 +171,7 @@ export class Battle{
     f.drive.cues['recoil.'+weapon]=1
     if(spec.shove>0)this.shove(f,dir,-spec.shove*.5)
     this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir)})
+    this.tell('fired',f,w,at,dir)
     if(spec.kind==='mine'){this.lay(f,spec,'mine',at,{radius:spec.trigger,left:spec.life,arm:spec.arm});return}
     // A barrel may already reach through a wall or an enemy. The shot then starts where it entered.
     const root=f.drive.pos.clone().setY(at.y),reach=at.clone().sub(root),block=this.trace(root,reach,spec.radius,f)
@@ -175,15 +189,17 @@ export class Battle{
   }
   // The enemy named in the input, or else the one closest to the line of fire.
   lock(f,at,dir){
-    const foes=this.fighters.filter(e=>e.alive&&e.team!==f.team)
+    const foes=this.fighters.filter(e=>e.alive&&e.team!==f.team&&this.sees(f.drive.pos,e))
     const named=foes.find(e=>e.id===f.input.target)
     if(named)return named.id
     const rank=foes.map(e=>[e.centre.sub(at).angleTo(dir),e.id]).sort((a,b)=>a[0]-b[0])
     return rank.length&&rank[0][0]<.9?rank[0][1]:null
   }
+  // Can `e` be made out from a point? Scenery does not count here, only what hides a mech, such as smoke.
+  sees(from,e){return this.ask('sees',true,from,e)}
   fly(s,dt){
     const {spec}=s,owner=this.fighters[s.who]
-    if(s.target!==null&&this.fighters[s.target].alive){
+    if(s.target!==null&&this.fighters[s.target].alive&&this.sees(s.at,this.fighters[s.target])){
       const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed),want=this.fighters[s.target].centre.sub(s.at).normalize()
       s.vel.copy(steer(dir,want,spec.homing*dt)).multiplyScalar(speed)
     }
@@ -227,7 +243,7 @@ export class Battle{
       p.pulse=PULSE
       for(const e of inside){
         const {zone,at}=nearest(p.at,e.volumes)
-        this.damage(owner,e,zone,spec.leaves.dps*PULSE,spec.id,at,vector(0,1,0),source)
+        this.damage(owner,e,zone,spec.leaves.dps*PULSE,spec.id,at,vector(0,1,0),source,spec)
         if(spec.leaves.slow)this.hinder(owner,e,{slow:{factor:spec.leaves.slow,time:.4}},source)
       }
     }
@@ -251,7 +267,7 @@ export class Battle{
       const struck=first(from,step,volumes,r,hit.t)
       if(struck)hit={...struck,who:f.id}
     }
-    return hit
+    return this.ask('trace',hit,from,step,r,owner)
   }
   slash(f,w,mount){
     const {spec}=w,{at,dir}=f.drive.muzzle(mount),step=dir.multiplyScalar(spec.reach)
@@ -279,14 +295,14 @@ export class Battle{
     if(hit.who!==null){
       const e=this.fighters[hit.who]
       if(spec.shove)this.shove(e,dir,spec.shove)
-      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source);this.hinder(f,e,spec,source)
+      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source,spec);this.hinder(f,e,spec,source)
     }
     if(spec.splash)for(const e of this.fighters){
       if(!e.alive||e.team===f.team||e.id===hit.who)continue
       const spot=nearest(at,e.volumes),share=1-spot.near/spec.splash
       if(share<=0)continue
       if(spec.shove)this.shove(e,e.drive.pos.clone().sub(at),spec.shove*share)
-      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source);this.hinder(f,e,spec,source)
+      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source,spec);this.hinder(f,e,spec,source)
     }
     const left=spec.leaves
     if(!left||this.random()>=(left.chance??1))return
@@ -305,12 +321,13 @@ export class Battle{
     }
     if(fresh)this.emit('hinder',{who:e.id,by:f.id,...source,stun,slow:slow?slow.factor:1})
   }
-  damage(f,e,struck,amount,weapon,at,dir,source={}){
+  damage(f,e,struck,amount,weapon,at,dir,source={},spec=null){
     if(!e.alive)return
     let z=e.zones[struck]
     const {armor}=e.mech.zones[struck],facing=-dir.dot(turned(vector(0,0,1),e.drive.yaw))
     const side=dir.y<-.7?'top':facing>.5?'front':facing<-.5?'rear':'side'
-    amount*=armor[side]
+    amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,spec,weapon,side,at,dir,source})
+    if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
     z.hp=Math.max(0,z.hp-amount)
     this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at)})
