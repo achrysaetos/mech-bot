@@ -12,7 +12,7 @@ const FLYING=6,WHOOSH=16                                // loops for shots in th
 const JOINTS=['knee','hip','ankle']
 const CATCH=1.4                                         // a worn drive groans when it breaks loose, at most once in so many seconds
 // The alarms of the cockpit share one loudspeaker: how urgent each is, and for how many seconds it speaks.
-const ALARMS={overheat:[3,1],threat:[3,.28],core:[2,.88],outside:[2,.46],lock:[2,.13],lost:[1,.64],fault:[1,.5],hot:[1,.32],cooled:[0,.39]}
+export const ALARMS={overheat:[3,1],threat:[3,.28],core:[2,.88],outside:[2,.46],lock:[2,.13],lost:[1,.64],fault:[1,.5],hot:[1,.32],cooled:[0,.39]}
 // How starved something that runs badly is right now, 0 to 1: about `hz` gulps a second, never at an even pace.
 const gulp=(t,hz)=>clamp(.45+1.5*sin(6.28*hz*t+1.9*sin(1.7*hz*t)),0,1)
 
