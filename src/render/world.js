@@ -22,7 +22,7 @@ export const world={
   hazeColor:v(new Color(0,0,0)),hazeSun:v(new Color(0,0,0)),hazeShape:v(new Vector3(0,40,0)),
   nearShade:v(blank.bright),farShade:v(blank.bright),nearBox:v(new Matrix4()),farBox:v(new Matrix4()),
   nearFacts:v(new Vector4(1,1,1,0)),farFacts:v(new Vector4(1,1,1,0)),      // one texel in uv, width and depth in metres, in use
-  poolAt:v(new Float32Array(POOL*4)),poolColor:v(new Float32Array(POOL*3)),poolCount:v(0),
+  poolAt:v(new Float32Array(POOL*4)),poolColor:v(new Float32Array(POOL*3)),poolCount:v(0),poolMiddle:v(new Vector3()),poolSize:v(new Vector3()),
   floodAt:v(new Float32Array(FLOODS*4)),floodDir:v(new Float32Array(FLOODS*4)),floodColor:v(new Float32Array(FLOODS*3)),floodCount:v(0),
   bankAt:v(new Float32Array(BANKS*4)),bankIs:v(new Float32Array(BANKS*2)),bankCount:v(0),   // smoke: middle and radius, how thick and how worn
   aisle:v(new Vector4(0,0,0,0)),                                            // what the camera follows, and how wide the smoke in front of it stays thin
@@ -43,6 +43,7 @@ uniform vec3 poolColor[${POOL}],floodColor[${FLOODS}];
 uniform vec4 bankAt[${BANKS}],aisle;
 uniform vec2 bankIs[${BANKS}];
 uniform int poolCount,floodCount,bankCount;
+uniform vec3 poolMiddle,poolSize;
 
 // Metres along the view axis to the solid behind this pixel. uv is gl_FragCoord.xy*pixel.
 float solidDepth(vec2 uv){return texture2D(solids,uv).r;}
