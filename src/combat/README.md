@@ -148,7 +148,8 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `beam` | `who, weapon, from, to`, and `heat` for one with `cut`: 0 to 1, how deep it has got |
 | `swap` | `who, weapon, stage, left, at, rack`: `drop`, `reach`, `lock`, `wake`, `ready`, or `cut` when it failed |
 | `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
-| `spent`, `discard` | `who, weapon`: the last shot has left. The gun is thrown away |
+| `spent` | `who, weapon`: the last shot has left |
+| `discard` | `who, weapon, at`: the gun is thrown away, or falls with a lost arm |
 | `backblast` | `who, weapon, at, dir, length` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one, such as `steel` |
