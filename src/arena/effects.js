@@ -224,7 +224,7 @@ export function effects({software}){
           streaks.bolt(x+d/g*w-a*wide*.7,y+.12*s,z-a/g*w-d*wide*.7,x,y,z,.05+.03*s,.2*wide,own,3.6,.5)
         }
         shine(x+a,y+b,z+d,own,75*wide*wide,.09+.05*s)
-        if(own===TUNGSTEN)eject(c,e.mount,x,y,z,a,b,d,s)
+        if(own===TUNGSTEN&&!c.f.mech.hand?.guns[e.weapon]?.casing)eject(c,e.mount,x,y,z,a,b,d,s)
       }
       if(spec.kind==='missile'){
         // The motor lights in the tube and blows out behind the rack.
@@ -555,6 +555,7 @@ export function effects({software}){
     },
     sparks:(x,y,z,s,v)=>spray(x,y,z,v.x,v.y,v.z,5*s,7+4*s,.035+.01*s,TUNGSTEN,.8),
     smoke:(x,y,z,s,v)=>cloud(PLUME,x,y,z,v.x,v.y+.8,v.z,1,s,.5,FIRE),
+    steam:(x,y,z,s,v)=>cloud(STEAM,x,y,z,v.x,v.y,v.z,3,s,1.4),
     trail:(x,y,z,s,v)=>cloud(SOOT,x,y,z,v.x*.25,v.y*.25,v.z*.25,1,s,.5,FIRE),
     flame:(x,y,z,s,v)=>cloud(FLAME,x,y,z,v.x,v.y+.8,v.z,1,s,.7,FIRE),
     streamer:(x,y,z,s,v)=>cloud(BRAND,x,y,z,v.x*.5,v.y*.5,v.z*.5,1,s,.8,FIRE),
