@@ -1,0 +1,161 @@
+// Smoke, reactive bricks and the interceptor. A mech carries two of the three as boxes on its body.
+// Their charges last until the crew re-arms them. Interface reference: src/combat/README.md
+import {Vector3, MathUtils} from 'three'
+import {turned, wrap} from '../mech/drive.js'
+
+const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,TAU=Math.PI*2
+export const SYSTEMS={
+  smoke:{name:'Smoke canisters',full:3,text:'Each canister hides you for nine seconds, as long as your machine runs cool.'},
+  bricks:{name:'Reactive bricks',full:4,text:'Each brick blows outward and eats one big shot. Light guns knock them off.'},
+  interceptor:{name:'Interceptor',full:8,text:'Shoots down rockets, missiles and shells. A big salvo empties it.'}
+}
+export const CLOUD={radius:14,life:9,form:.45,fade:2,high:5}
+const THICK=7                      // metres of full smoke that hide a mech
+const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
+const BIG=30,LEAK=.15              // damage that sets off a brick (half is enough for one heavy round), and the share that goes on into the hull
+const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
+const SLEW=14,ALIGNED=.12,BEAT=.12 // rad/s, rad and s between two rounds
+const THIN=.25                     // seconds of its life that a cloud loses for each metre of an explosion inside it
+
+const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
+const spent=(battle,f,s)=>{if(!s.left)battle.emit('empty',{who:f.id,system:s.id})}
+
+export const bricksOf=mech=>Object.keys(mech.zones).filter(n=>/^brick\d+$/.test(n))
+// Zones that a system stands on. A box has one, the bricks have one each.
+export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):[id]
+// What a shot counts as. A blueprint can say so itself with `family`.
+export const family=s=>s.family||(s.kind==='missile'||s.kind==='shell'&&s.splash>0?'explosive':s.damage>=BIG?'big':'stream')
+const catchable=s=>['missile','shell'].includes(s.kind)&&!s.throws&&!s.returns&&family(s)==='explosive'
+
+// One carried system. The zones of the fighter say whether it is still there.
+class System{
+  constructor(f,id,{left,on=true}={}){
+    Object.assign(this,{id,name:SYSTEMS[id].name,zone:id==='bricks'?null:id,full:id==='bricks'?bricksOf(f.mech).length:SYSTEMS[id].full,clock:0})
+    Object.defineProperty(this,'f',{value:f})
+    this.rounds=left??this.full
+    if(id==='interceptor')this.on=on
+  }
+  get lost(){return !!this.zone&&this.f.zones[this.zone].lost}
+  get left(){return this.zone?this.lost?0:this.rounds:bricksOf(this.f.mech).filter(n=>!this.f.zones[n].lost).length}
+}
+// Put systems on a fighter: ids, or the entries of an earlier fighter with what they had left.
+export function fit(f,list){
+  const chosen=(list||[]).map(s=>typeof s==='string'?{id:s}:{id:s.id,left:s.left,lost:s.lost,on:s.on}),{mech}=f
+  for(const {id} of chosen)if(!mech.support?.fits.includes(id))throw Error(mech.id+' has no place for '+id)
+  for(const id of mech.support?.fits||[])for(const name of zonesOf(mech,id))delete f.zones[name]
+  for(const {id,left,lost} of chosen)zonesOf(mech,id).forEach((name,i)=>{
+    f.zones[name]=f.whole(name)
+    if(lost||id==='bricks'&&i>=(left??Infinity))Object.assign(f.zones[name],{hp:0,lost:true})
+  })
+  f.support=chosen.map(s=>new System(f,s.id,s))
+  f.touch()
+}
+// Full charges. A box that was shot off stays off, a brick is a charge itself.
+export function rearm(f){
+  for(const s of f.support){
+    s.rounds=s.full;s.clock=0
+    if(s.id==='bricks')for(const name of bricksOf(f.mech))f.zones[name]=f.whole(name)
+  }
+  f.touch()
+}
+
+// ---- Smoke ----
+// How dense a cloud is, from 0 to 1.
+export const density=c=>Math.min(1,(c.life-c.left)/CLOUD.form,c.left/CLOUD.fade)
+// Metres of full smoke on the line between two points.
+export function haze(clouds,from,to){
+  const way=to.clone().sub(from),length=way.length()
+  let sum=0
+  for(const c of clouds){
+    const rel=from.clone().sub(c.at);rel.y-=CLOUD.high
+    const b=length?rel.dot(way)/length:0,root=b*b-rel.lengthSq()+c.radius**2
+    if(root<=0)continue
+    sum+=Math.max(0,Math.min(length,-b+Math.sqrt(root))-Math.max(0,-b-Math.sqrt(root)))*density(c)
+  }
+  return sum
+}
+const eye=f=>f.middle.setY(f.drive.altitude+f.mech.height*.6)
+function pop(battle,f,s){
+  s.rounds--;s.clock=1
+  const {radius,life}=CLOUD,cloud={id:++battle.count,who:f.id,at:f.drive.pos.clone().setY(0),radius,life,left:life}
+  battle.clouds.push(cloud)
+  battle.emit('smoke',{who:f.id,cloud:cloud.id,at:flat(cloud.at),radius,life,left:s.left})
+  spent(battle,f,s)
+}
+
+// ---- Interceptor ----
+// Seconds until a shot passes, or null when it will miss by far or is already on its way out.
+function threat(s,f,from){
+  const rel=s.at.clone().sub(from),v2=s.vel.lengthSq(),t=-rel.dot(s.vel)/v2
+  return t>0&&rel.addScaledVector(s.vel,t).length()<WIDE+s.spec.splash*.5?t:null
+}
+function guard(battle,f,s,dt){
+  const {cues}=f.drive,mount=f.mech.mounts.interceptor,joint=f.mech.joints[mount.joint],{at:from}=f.drive.muzzle('interceptor')
+  let next=null,soon=Infinity
+  if(s.on&&s.left)for(const o of battle.shots){
+    if(o.spent||o.back||!catchable(o.spec)||battle.fighters[o.who].team===f.team||o.at.distanceTo(from)>TRACK)continue
+    const t=threat(o,f,from)
+    if(t!==null&&t<soon){soon=t;next=o}
+  }
+  // The turret turns in the frame of whatever it stands on, and looks ahead when there is nothing to do.
+  const base=f.mech.joints[joint.parent].parent,want=next?next.at.clone().sub(from).normalize():null
+  if(want)turned(want,-f.drive.yaw).applyQuaternion(f.drive.joints[base].q.clone().invert())
+  const yaw=want?Math.atan2(want.x,want.z):0,pitch=want?-Math.asin(clamp(want.y,-1,1)):0,most=SLEW*dt*(want?1:.15)
+  const off=wrap(yaw-(cues['guard.yaw']||0)),tip=pitch-(cues['guard.pitch']||0)
+  cues['guard.yaw']=((cues['guard.yaw']||0)+clamp(off,-most,most))%TAU
+  cues['guard.pitch']=(cues['guard.pitch']||0)+clamp(tip,-most,most)
+  cues['guard.recoil']=Math.max(0,(cues['guard.recoil']||0)-dt/.1)
+  if(!next||s.clock||Math.max(Math.abs(off),Math.abs(tip))>ALIGNED+most||next.at.distanceTo(from)>REACH)return
+  next.spent=true;s.rounds--;s.clock=BEAT;cues['guard.recoil']=1
+  battle.emit('intercept',{who:f.id,by:next.who,shot:next.id,from:flat(from),at:flat(next.at),left:s.left})
+  battle.emit('fade',{shot:next.id,at:flat(next.at)})
+  spent(battle,f,s)
+}
+
+// The rules, as a system of the battle. It adds battle.clouds, battle.glows(f) and battle.veiled(from,to).
+export const support=battle=>{
+  const flash=battle.fighters.map(()=>-Infinity),held=battle.fighters.map(()=>false)
+  battle.clouds=[]
+  // Whether a machine is hot enough to show through smoke.
+  battle.glows=f=>f.heat>GLOW||f.overheated||!!f.venting||battle.time-flash[f.id]<FLASH
+  // Whether smoke hides `to` from a fighter or from a point.
+  battle.veiled=(from,to)=>battle.clouds.length>0&&!battle.glows(to)&&haze(battle.clouds,from.isVector3?from:eye(from),eye(to))>=THICK
+  return {
+    sees:(yes,from,e)=>yes&&!battle.veiled(from,e),
+    fired(f){flash[f.id]=battle.time},
+    before(dt){
+      for(const f of battle.fighters){
+        const {input}=f,press=input.smoke&&!held[f.id]
+        held[f.id]=input.smoke
+        if(f.alive)for(const s of f.support){
+          s.clock=s.clock-dt>1e-6?s.clock-dt:0
+          if(s.lost)continue
+          if(s.id==='smoke'&&press&&s.left&&!s.clock)pop(battle,f,s)
+          if(s.id==='interceptor'){
+            if(typeof input.guard==='boolean'&&input.guard!==s.on){s.on=input.guard;battle.emit('guard',{who:f.id,on:s.on})}
+            guard(battle,f,s,dt)
+          }
+        }
+      }
+    },
+    // One big blow sets a brick off. It is gone then, and most of the blow with it.
+    blow(amount,{by,who,zone,spec,at,source}){
+      if(!/^brick\d+$/.test(zone.name)||zone.lost||!spec)return amount
+      const kind=family(spec)
+      if(kind==='stream'||amount<(kind==='big'?BIG/2:BIG))return amount
+      Object.assign(zone,{hp:0,lost:true});who.touch()
+      const s=who.system('bricks')
+      battle.emit('brick',{who:who.id,by:by.id,...source,zone:zone.name,at:flat(at),left:s.left})
+      spent(battle,who,s)
+      // The battle passes half of a blow on a lost zone to the core.
+      return amount*LEAK*2
+    },
+    after(dt){
+      for(const c of battle.clouds){
+        c.left=Math.max(0,c.left-dt)
+        for(const e of battle.events)if(e.type==='impact'&&e.splash&&Math.hypot(...e.at.map((n,i)=>n-c.at.getComponent(i)))<c.radius)c.left=Math.max(0,c.left-e.splash*THIN)
+      }
+      battle.clouds=battle.clouds.filter(c=>c.left)
+    }
+  }
+}
