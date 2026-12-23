@@ -101,7 +101,7 @@ export default biped({
   support:{
     carry:['bricks','interceptor'],
     smoke:{joint:'waist',at:[-1.95,5.72,-1.8],turn:[0,-Math.PI/2,0],mirror:true,side:true},
-    interceptor:{joint:'waist',at:[1.95,5.72,-1.8],turn:[0,Math.PI/2,0],side:true},
+    interceptor:{joint:'waist',at:[1.95,5.72,-1.8],side:true},
     bricks:[-1,1].flatMap(k=>[[.98,8.6,1.96,.08],[1.98,8.72,1.57,.4]].map(([x,y,z,out])=>({joint:'chest',at:[k*x,y,z],turn:[-.16,k*out,0]}))),
     vents:[-1,1].map(k=>({joint:'chest',at:[k*1.5,8.45,-2.36],turn:[0,Math.PI,0]}))
   },
