@@ -4,7 +4,7 @@
 import * as T from 'three'
 import {cast, EDGE, HEAD, ROWS, SCREEN, SLOT, TILT} from './cover.js'
 
-import {TAU, HAZE, NEAR, FAR, tone, lcg, sketch, gritMap, slabMap, pastMap, shadeMap, stencilMap, shared, marking, floorMaterial, steelMaterial} from './materials.js'
+import {TAU, HAZE, NEAR, FAR, tone, lcg, sketch, gritMap, pastMap, stencilMap, shared, marking, floorMaterial, steelMaterial} from './materials.js'
 
 const GATES=[0,12,24],nearGate=i=>GATES.some(g=>Math.min((i-g+36)%36,(g-i+36)%36)<2)
 // One row of seats, 32 people wide and a little over a metre high.
@@ -45,7 +45,7 @@ export function scenery(real,{software=false}={}){
   const top=new T.Group(),root=new T.Group(),{radius,solids}=ground
   root.scale.setScalar(S);top.add(root)
   const u={ring:{value:radius},heat:{value:0},alarm:{value:0},time:{value:0},edge:{value:radius},height:{value:720},
-    grit:{value:gritMap()},stencil:{value:stencilMap()},past:{value:pastMap(solids)},shade:{value:shadeMap(solids)},slabs:{value:slabMap()},crowd:{value:crowdMap()}}
+    grit:{value:gritMap()},stencil:{value:stencilMap()},past:{value:pastMap(solids)},span:{value:176*S},unit:{value:S},crowd:{value:crowdMap()}}
   const frame=new T.Object3D(),steel=steelMaterial({...u,ring:{get value(){return u.ring.value*S}}})
   function put(geometry,material,places,{shadow=false,into=root}={}){
     const mesh=new T.InstancedMesh(geometry,material,places.length)
@@ -56,7 +56,7 @@ export function scenery(real,{software=false}={}){
     return mesh
   }
   const disc=new T.CircleGeometry(95,128);disc.rotateX(-Math.PI/2)
-  const floor=new T.Mesh(disc,floorMaterial(u));floor.receiveShadow=true;floor.renderOrder=1;root.add(floor)     // after everything that stands on it, so little of it is drawn twice
+  const floor=new T.Mesh(disc,floorMaterial({...u,ring:{get value(){return u.ring.value*S}}}));floor.receiveShadow=true;floor.renderOrder=1;root.add(floor)     // after everything that stands on it, so little of it is drawn twice
 
   // Kinds without a drawing of their own yet borrow another one, stretched.
   const LIKE={silo:['pylon',[1.35,25/15,2.1]],rampart:['bulwark',[20/11,9.4/6.4,5/4]],dome:['dome',[9/7,8.4/7,9/7]]}

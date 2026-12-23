@@ -43,12 +43,14 @@ vec3 manyBounces(float open,vec3 tone){
 }
 `
 const wet=`
+  #ifndef LIT_WET
   if(wetness>0.){
     // Rain darkens what it soaks into and leaves a film of water on what faces the sky.
     float up=(vec4(normal,0.)*viewMatrix).y,soak=wetness*smoothstep(-.4,.5,up);
     diffuseColor.rgb*=1.-.42*soak*(1.-metalnessFactor);
     roughnessFactor=mix(roughnessFactor,max(.07,roughnessFactor*.42),soak*smoothstep(-.1,.7,up)*.85+soak*.1);
   }
+  #endif
 `
 const light=`
   vec3 geometryPosition=-vViewPosition,geometryNormal=normal,geometryViewDir=normalize(vViewPosition),geometryClearcoatNormal=vec3(0.);
@@ -96,10 +98,10 @@ const light=`
 const around=`
   #if defined(USE_ENVMAP)&&defined(ENVMAP_TYPE_PMREM)&&defined(STANDARD)
     iblIrradiance+=PI*textureLod(envMap,faceN,ENVMAP_MAX_LOD).rgb*envMapIntensity;
-    vec3 mirrored=reflect(-geometryViewDir,geometryNormal);
-    mirrored=normalize(mix(mirrored,geometryNormal,pow4(material.roughness)));
-    mirrored=(vec4(mirrored,0.)*viewMatrix).xyz;
-    radiance+=textureLod(envMap,roomward(spotAt,mirrored),roughnessToMip(material.roughness)).rgb*envMapIntensity;
+    vec3 bounce=reflect(-geometryViewDir,geometryNormal);
+    bounce=normalize(mix(bounce,geometryNormal,pow4(material.roughness)));
+    bounce=(vec4(bounce,0.)*viewMatrix).xyz;
+    radiance+=textureLod(envMap,roomward(spotAt,bounce),roughnessToMip(material.roughness)).rgb*envMapIntensity;
     #ifdef LIT_MIRROR
       LIT_MIRROR
     #endif

@@ -50,13 +50,13 @@ function floorMatte(model){
 const softbox=(from,color,power)=>({at:from.map(n=>n*60),to:[0,6.5,0],color,power:power*3600*from.reduce((s,n)=>s+n*n,0),angle:1.2,shaft:false})
 const STAGE={
   key:{dir:[-6.3,11.7,10],color:0xfff2e5,power:.78,size:.05},
-  sky:{zenith:[.1,.1,.105],horizon:[.09,.095,.1],ground:[.05,.045,.04],power:1,clouds:0},
+  sky:{dome:false,zenith:[.1,.1,.105],horizon:[.09,.095,.1],ground:[.05,.045,.04],power:1,clouds:0},
   haze:{color:[0,0,0],density:0,sun:0},exposure:1.05,
   floods:[softbox([6.2,6,-8],0xc5e0ff,.84),softbox([-6,2,-9],0xf9e0d2,.3)]
 }
 const HALL={
   key:{dir:[-5.4,14.5,7.5],color:0xfff2e5,power:.78,size:.03},
-  sky:{zenith:[.08,.09,.105],horizon:[.09,.1,.12],ground:[.05,.05,.05],power:1,clouds:0},
+  sky:{dome:false,zenith:[.08,.09,.105],horizon:[.09,.1,.12],ground:[.05,.05,.05],power:1,clouds:0},
   haze:{color:[.032,.05,.075],density:.0055,floor:60,sun:.12},exposure:1.1,floods:[]
 }
 export function studio(r,scene,seed){

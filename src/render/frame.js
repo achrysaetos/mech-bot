@@ -65,7 +65,7 @@ export class Frame{
       world.clock.value=this.time;world.turnBy.value=live&&q.taa?(resolve.turn%64)*5.588238:0
       world.shutter.value=SHUTTER*pace
       this.survey.run(scene);this.survey.pose();lights.place=place;lights.weather=this.weather;lights.update(camera,dt)
-      const outdoors=!!place.sky.dome;this.dome(place,outdoors)
+      const outdoors=place.sky.dome!==false;this.dome(place,outdoors)
       rig.channel.value=channel;rig.shadeTaps.value=live?q.shadeTaps:24
       this.shadows.update(shadow&&!channel?q.shadowSize:0,this.survey.still)
       this.photograph(outdoors)

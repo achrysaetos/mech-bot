@@ -8,14 +8,15 @@ const spare=new Color(),d=new Vector3(),at=new Vector3()
 export const tint=(c,to=new Color())=>c?.isColor?to.copy(c):typeof c==='number'?to.set(c):to.setRGB(c[0],c[1],c[2])
 const point=(p,to)=>Array.isArray(p)?to.fromArray(p):to.copy(p)
 
-// What a place without its own light gets: an overcast day.
-export const DAY={
-  key:{dir:[-.35,.8,.48],color:[1,.95,.88],power:1.1},
-  sky:{zenith:[.2,.25,.33],horizon:[.42,.45,.5],ground:[.07,.07,.075],power:1,clouds:.6},
-  haze:{color:[.35,.38,.42],density:.0012,floor:30,sun:.3},floods:[],lamps:[],exposure:1
+// The last hour of a clear day after a hot week: a low sun through dust, and a cold sky opposite.
+export const DUSK={
+  key:{dir:[-.07,.29,-.955],color:[1,.56,.27],power:3.1},
+  sky:{zenith:[.055,.085,.15],horizon:[.42,.27,.18],ground:[.05,.04,.035],power:1,clouds:.62},
+  haze:{color:[.115,.082,.066],density:.0042,floor:26,sun:.34,high:.0006},
+  floods:[],lamps:[],exposure:.92,room:150
 }
 export class Lights{
-  constructor(){this.place=DAY;this.weather=null;this.flashes=[];this.glows=[]}
+  constructor(){this.place=DUSK;this.weather=null;this.flashes=[];this.glows=[]}
   flash(p,color,power,life){
     if(this.flashes.length>=48)this.flashes.shift()
     this.flashes.push({at:point(p,new Vector3()),color:tint(color,new Color()),power,life,age:0,reach:sqrt(power)*3})
