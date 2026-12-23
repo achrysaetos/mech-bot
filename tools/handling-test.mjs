@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {Vector3} from 'three'
 import {Battle} from '../src/combat/battle.js'
 import {crane} from '../src/arsenal/index.js'
 import {loadMech, mechIds} from './mechs.mjs'
@@ -58,6 +59,13 @@ const tests={
         const {at,dir}=f.drive.bore([mount].flat()[0]);most=Math.max(most,dir.angleTo(e.centre.sub(at))*180/Math.PI)
       }})
       assert.ok(most>0&&most<3,id+' is '+most+' degrees off')
+    }
+  },
+  "Kestrel carries its shield upright while it aims, whatever its legs do"(){
+    for(const go of [{},{forward:1},{forward:-1},{side:1},{side:-1},{forward:1,boost:true}]){
+      let low=1
+      film(kestrel,{seconds:4,at:[0,90],input:()=>go,see:({t,drive})=>{if(t>1.2)low=Math.min(low,new Vector3(0,1,0).applyQuaternion(drive.joints.slab.q).y)}})
+      assert.ok(low>.45,JSON.stringify(go)+' tips it to '+low)
     }
   },
   'no hand and no hip jumps while it changes guns'(){
