@@ -8,6 +8,7 @@ const FIRING=1.1                // seconds that a mech counts as firing after a 
 const SLIDE=[.8,3.5]            // metres thrown back at the limit, and for each limit more
 const DAZE=[.35,.6,1.1]         // seconds of stumbling at the limit, for each limit more, and at most
 const HEAVY=.4,FADE=3.5         // a shot of this share of what it can take now leaves the body rocking for up to FADE seconds, and the next one adds to it
+const KNEEL=1.7                 // its own gun never hits it harder than this, which is short of bringing it to its knees
 const LOOSE=2.2                 // a mech off the ground or on its thrusters is pushed this much further
 
 export const recoil=battle=>{
@@ -64,9 +65,9 @@ export const recoil=battle=>{
       r.firing=FIRING
       if(brace){r.asked=max(r.asked,brace);if(r.pending===w.id)r.pending=null}
       if(!impulse)return
-      const back=dir.clone().setY(0).normalize().negate(),share=(impulse+r.load)/stand.limit
+      const back=dir.clone().setY(0).normalize().negate(),heavy=impulse>HEAVY*stand.limit,share=(impulse+(heavy?r.load:0))/stand.limit
       stand.recoil(impulse,turned(back.clone(),-drive.yaw))
-      if(impulse>HEAVY*stand.limit)r.load+=impulse
+      if(heavy)r.load+=impulse
       // Off the ground a shot over the limit moves the mech as far, but there is nothing to stumble over.
       const grounded=drive.altitude<=0&&drive.boost<.3,slide=share>1?SLIDE[0]+SLIDE[1]*(share-1):0,thrown=grounded?slide:0
       if(slide)r.load=0
@@ -74,7 +75,7 @@ export const recoil=battle=>{
         r.asked=0;f.input.brace=false
         r.left=min(DAZE[2],DAZE[0]+DAZE[1]*(share-1))
         stand.fall()
-        if(drive.stagger)drive.stagger({x:back.x,z:back.z,power:share})
+        if(drive.stagger)drive.stagger({x:back.x,z:back.z,power:min(share,KNEEL)})
         else f.stun=max(f.stun,r.left)
         drive.push.addScaledVector(back,thrown*SKID)
       }else drive.push.addScaledVector(back,slide*SKID+impulse/stand.tonnes*(grounded?1:LOOSE))

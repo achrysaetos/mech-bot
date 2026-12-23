@@ -233,6 +233,9 @@ const tests={
     assert.deepEqual(twin(.3),[false,true]);assert.deepEqual(twin(3),[false,false])
     const {of}=fight(block({weapons:{w:{...shell,impulse:3,cooldown:.1,damage:1}}}),target,{ticks:900})
     assert.ok(of('recoil').length>60&&of('recoil').every(e=>e.share<.1))
+    // Nor does a light shot pay for the heavy one before it.
+    const pair=block({weapons:{big:{...shell,impulse:34,cooldown:9,damage:1},small:{...shell,slot:'secondary',impulse:4,cooldown:.1,damage:1}}})
+    assert.ok(fight(pair,target,{ticks:300,input:{primary:true,secondary:true}}).of('recoil').every(e=>!e.thrown&&(e.weapon==='big'||e.share<.12)))
   },
   'a gun can put its mech into the stance before it fires'(){
     const mech=block({weapons:{w:{...shell,impulse:60,brace:.5,windup:.2,cooldown:9}},brace:{name:'Kneel',kind:'kneel',in:.5,out:.4,limit:2}})
