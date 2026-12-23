@@ -65,6 +65,7 @@ try{
     for(let k=0;k<3;k++){rack.left=.01;for(let i=0;i<4;i++)arena.advance(1/60)}
     battle.lift(rack);for(let i=0;i<4;i++)arena.advance(1/60)
   })
+  assert.deepEqual(await page.evaluate(()=>sound.score.place.noises.map(n=>'place.'+n.kind).filter(n=>!sound.bank.stock.has(n))),[],'machines of the arena without a sound')
   // The garage takes over from the fight.
   await page.click('.ar-leave');await until('the hall does not hum',()=>document.body.classList.contains('inGarage')&&sound.context.state==='running'&&sound.hall.beds.length===2)
   assert.deepEqual(await page.evaluate(()=>[sound.score.beds.size,sound.score.actors.flatMap(a=>Object.values(a.loops)).length,sound.mixer.pace]),[0,0,1],'the fight goes on in the garage')

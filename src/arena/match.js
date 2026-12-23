@@ -175,6 +175,7 @@ export class Match{
       return
     }
     if(e.type==='hit'){
+      tally[e.who].blow=e.weapon
       if(own)return
       by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
       // A pool that burns was not aimed.
@@ -184,7 +185,7 @@ export class Match{
       const mine=tally[e.who],{last}=mine
       // The ring only finishes what an enemy started, so a recent attacker still gets the credit.
       const credit=own?last&&e.time-last.time<CREDIT?last.by:null:e.by
-      if(own){e.by=credit;e.ring=mine.unarmed<this.rules.count;e.unarmed=!e.ring}
+      if(own)Object.assign(e,{by:credit,ring:mine.blow==='ring',unarmed:mine.blow==='count',buried:['tower','slab','rack'].includes(mine.blow)})
       mine.downAt=e.time;this.fallen.push(e.who)
       if(credit!==null)tally[credit].downs++
     }

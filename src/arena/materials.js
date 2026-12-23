@@ -167,26 +167,39 @@ const floorGround=`
   ground*=1.-gap*.9;roughs=mix(roughs,1.,gap);
   vec2 slope=(.5-near.ba)*2.*(plate>.5?(dice.y<.42?1.:.2):.55)*spin*(1.-.7*oil);
   slope+=(dice.yz-.5)*.012;
-  // What this fight has done to it: craters down to the fresh concrete, dents in steel, scrapes, dust and soot.
+  // What this fight has done to it: holes with broken concrete in them, dents in steel, scrapes, dust and soot.
+  float pit=0.;
   vec4 hit=scar(p);
   if(max(max(hit.r,hit.g),max(hit.b,hit.a))>.004){
-    vec4 raw=textureGrad(scanMap,vec3(p/2.1,RUBBLE),dx/2.1,dy/2.1);
-    float pit=smoothstep(.1,.32,hit.r+(raw.r-.5)*.3*step(.03,hit.r))*(1.-plate);
-    ground=mix(ground,vec3(.2,.197,.19)*raw.r*2.*(1.-.5*smoothstep(.45,1.,hit.r)),pit);
+    // What lies deeper is seen further along the line of sight, so a hole has a near wall that hides its floor.
+    vec2 past3=p-eyeAt.xz,e1=p;past3*=min(1./max(eyeAt.y,.5),2.6/max(length(past3),.01))*.5*(1.-plate);
+    for(int i=0;i<4;i++){e1=p+past3*smoothstep(.1,.75,hit.r);hit=scar(e1);}
+    vec4 raw=textureGrad(scanMap,vec3(e1/1.9,RUBBLE),dx/1.9,dy/1.9),lump=textureGrad(scanTint,vec3(e1/1.9,RUBBLE),dx/1.9,dy/1.9);
+    float deep=hit.r+((lump.a-.5)*.42+(fine.r-.5)*.16)*smoothstep(.02,.14,hit.r);
+    pit=smoothstep(.17,.17+max(.045,broad*.5),deep)*(1.-plate);
+    float lip1=smoothstep(.07,.16,deep)*(1.-pit)*(1.-plate);
+    // The low sun leaves the wall on its own side in the dark.
+    vec2 sun=keyDir.xz/max(length(keyDir.xz),.01);float climb=2.*keyDir.y/max(length(keyDir.xz),.01),dark=0.;
+    if(pit>0.)for(int i=1;i<4;i++){float t=.16*float(i*i);dark=max(dark,hit.r-scar(e1+sun*t).r-t*climb*.8);}
+    dark=smoothstep(.02,.22,dark);
+    ground=mix(ground,ground*1.5+.035,lip1*(.4+.6*near.r));
+    ground=mix(ground,lump.rgb*vec3(.62,.59,.55)*mix(.22,1.2,smoothstep(.15,.7,lump.a))*(1.-.7*smoothstep(.3,.85,hit.r)),pit);
+    ground*=1.-.8*dark*pit;
     ground=mix(ground,vec3(.17,.165,.16)*near.r*2.,plate*smoothstep(.2,.5,hit.r)*.7);
     ground+=vec3(.09,.088,.085)*hit.a*(.4+near.r);
     float lies=clamp(hit.b*(.35+1.1*fine.b)*(1.-.75*wetness),0.,.85);
     ground=mix(ground,vec3(.215,.205,.19)*(.7+.6*raw.r),lies);
-    float burnt1=clamp(hit.g*(.75+.6*fine.b),0.,.95);
-    ground=mix(ground,ground*.1+.003,burnt1);
+    float burnt1=clamp(hit.g*(.55+.5*fine.b+.35*near.r),0.,.93);
+    ground=mix(ground,ground*.12+.003,burnt1);
     roughs=mix(roughs,.94,max(max(pit,lies),burnt1));metals*=1.-max(max(pit,lies),burnt1);
-    slope=mix(slope,(.5-raw.ba)*2.6,pit)+scarBump(p).xz*1.5;
+    vec2 fall=scarBump(e1).xz;
+    slope=mix(slope,(.5-raw.ba)*5.+fall*1.5,pit)+fall*(plate>.5?1.4:lip1*1.2)*(1.-pit);
   }
   // Water gathers in the low places first: worn hollows, and along the joints.
   // The shape of a puddle comes from a blurred picture. The sharp one has steps that show along the edge.
   float pool1=0.,damp=0.;
   if(wetness>0.){
-    float hollow=.8*texture(scanMap,vec3(p/23.,WEAR),2.5).b+.05*(1.-hue.a)+.15*texture(scanMap,vec3(p.yx/5.7+.31,WEAR),2.).b-.06*lip+.3*hit.r+WATER;
+    float hollow=.8*texture(scanMap,vec3(p/23.,WEAR),2.5).b+.05*(1.-hue.a)+.15*texture(scanMap,vec3(p.yx/5.7+.31,WEAR),2.).b-.06*lip+.3*pit+WATER;
     float rise=hollow-mix(.98,.5,wetness*wetness);
     pool1=smoothstep(0.,.045,rise+(near.r-.5)*.02);damp=smoothstep(-.24,.01,rise);
     ground*=mix(1.,plate>.5?.75:mix(.5,.3,damp),wetness*.95);
@@ -255,8 +268,7 @@ const steelGround=`
   diffuseColor.rgb=max(base,vec3(.002));
 `
 export function steelMaterial(u){
-  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1})
-  m.userData.peeps=true                    // the depth pass has to leave the same holes
+  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1});m.userData.peeps=true
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u,scans,peep)
     s.vertexShader='attribute vec4 finish;attribute vec3 glow;varying mat3 turned;varying vec4 coat;varying vec3 shine,spot,local,face,world1;\n'+s.vertexShader.replace('#include <begin_vertex>',`

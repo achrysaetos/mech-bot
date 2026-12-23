@@ -73,7 +73,7 @@ export function pad({tap}){
       const {chassis:c}=f.mech,kind=slot=>Object.values(f.weapons).find(w=>w.spec.slot===slot&&w.held!==false)?.spec
       const gun=(slot,code)=>{const s=kind(slot);if(!s)return [];const node=button(slot,s.name||slot,code,s.kind);node.append(el('b',{hidden:true}));return [node]}
       right.replaceChildren(...gun('special','KeyL'),...c.jump?[button('jump','Jump','Space')]:[],...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...gun('secondary','KeyK'),...gun('primary','KeyJ'))
-      small.replaceChildren(button('swap','Take the gun','KeyE'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
+      small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
     },
     draw(f,{offer,many}){
       for(const slot of ['primary','secondary','special']){

@@ -1,11 +1,12 @@
 // Does careful play beat holding every button? Two model players use the real sight, with a hand
 // that sees late and trembles, against the computer pilots and against each other.
-//   node tools/hands-sim.mjs [fights] [--mechs=kestrel,thunderhead] [--skill=.8]
+//   node tools/hands-sim.mjs [fights] [--mechs=kestrel,thunderhead] [--skill=.8] [--view=shoulder]
 import {Worker, isMainThread, parentPort} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
 import {Match} from '../src/arena/match.js'
 import {Autopilot} from '../src/arena/autopilot.js'
 import {Sight, heading} from '../src/arena/sight.js'
+import {Overview} from '../src/arena/overview.js'
 import {rig} from '../src/arena/shoulder.js'
 import {TIMESTEP} from '../src/mech/drive.js'
 import {loadMech} from './mechs.mjs'
@@ -13,23 +14,31 @@ import {loadMech} from './mechs.mjs'
 const flags=Object.fromEntries(process.argv.slice(2).filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
 const fights=+(process.argv.slice(2).find(a=>!a.startsWith('--'))??30),skill=+(flags.skill??.8)
 const {sin,cos,min,max,abs,hypot,atan2,PI}=Math,wrap=a=>atan2(sin(a),cos(a))
+const HIGH=flags.view!=='shoulder'
 const REACT=Math.round(+(flags.react??.17)/TIMESTEP)
 
 // A hand on the mouse: it corrects the error that it saw a moment ago.
 class Player extends Autopilot{
   constructor(match,id,options){
     super(match,id,options)
-    this.sight=new Sight(this.battle,this.f,rig(this.f.mech));this.saw=[];this.tremor=[0,0]
+    this.sight=new (HIGH?Overview:Sight)(this.battle,this.f,rig(this.f.mech,16/9,undefined,HIGH?'high':'shoulder'));this.saw=[];this.spin=0;this.tremor=[0,0]
     this.log={shots:0,hits:0,chosen:0,spread:0}
   }
   hand(foe,part){
-    const {sight}=this,at=sight.where(foe,part)??foe.centre,want=sight.face(at)
-    this.saw.push([wrap(want.yaw-sight.yaw),want.pitch-sight.pitch])
+    const {sight}=this,at=sight.where(foe,part)??foe.centre
+    if(HIGH){
+      // Two fingers turn the view when the enemy gets to the side of it, and the mouse does the rest.
+      const on=sight.onto(at),[u,v]=sight.cross,out=on?on[0]:sin(sight.toward(at)-sight.yaw)>0?-9:9,turning=abs(out)>(this.turning?.12:.4)
+      this.turning=turning;this.spin+=((turning?-Math.sign(out)*2:0)-this.spin)*(1-Math.exp(-TIMESTEP*25))
+      if(abs(this.spin)>.02)sight.turn(this.spin*TIMESTEP)
+      this.saw.push(on?[on[0]-u,on[1]-v]:[0,0])
+    }else{const want=sight.face(at);this.saw.push([wrap(want.yaw-sight.yaw),want.pitch-sight.pitch])}
     if(this.saw.length<REACT)return
     const [x,y]=this.saw.shift(),dt=TIMESTEP
     for(const i of [0,1])this.tremor[i]+=-this.tremor[i]*dt*5+(+(flags.tremor??.045))*this.normal()*Math.sqrt(dt*10)
     const pace=e=>max(-5,min(5,e*4.2))
-    sight.turn((pace(x)+this.tremor[0])*dt,(pace(y)+this.tremor[1]*.7)*dt)
+    if(HIGH)sight.move((pace(x)+this.tremor[0])*dt,(pace(y)+this.tremor[1]*.7)*dt)
+    else sight.turn((pace(x)+this.tremor[0])*dt,(pace(y)+this.tremor[1]*.7)*dt)
   }
   gunFor(slot){return this.kit.find(w=>w.spec.slot===slot)??null}
   finish(input,part,gun){
