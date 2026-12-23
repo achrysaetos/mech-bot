@@ -8,12 +8,12 @@ import {MechView} from '../src/mech/view.js'
 import {reach} from '../src/damage/survey.js'
 import {loadMech} from './mechs.mjs'
 
-const {Body}=await import('../src/arena/wreck.js')
+const {Body}=await import('../src/arena/wreck.js'),{Gas,FLAME,PUFF}=await import('../src/arena/gas.js')
 
 const [seed='5',pair='kestrel,thunderhead']=process.argv.slice(2),mechs=await Promise.all(pair.split(',').map(loadMech))
 const same=(a,b,what)=>{for(let i=0;i<b.length;i++)if(a[i]!==b[i])assert.fail(what+' differs at '+i+': '+a[i]+' instead of '+b[i])}
 function stage(match){
-  const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')}}
+  const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},shimmer:{heat(...at){bursts.haze=(bursts.haze||0)+1;assert(at.every(Number.isFinite),'heat haze at no place')}},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')}}
   return {bursts,root,fires,lamps,bodies:match.battle.fighters.map(fighter=>{
     const view=new MechView(fighter.mech);root.add(view.root)
     return new Body(fighter,view,{lamp:null,root:new Group(),update(){}},fx)
@@ -30,7 +30,9 @@ const sound=body=>{
   const free=facts.pieces.filter(p=>!cut[p.id]&&!held[p.id])
   assert(free.reduce((sum,p)=>sum+p.area,0)<.6,mech.id+' has metal without support: '+[...new Set(free.map(p=>p.part))])
   for(const x of [...hull.ropes,...hull.swings])assert(!view.hidden.has(x.part)||x.stump!==undefined,'something hangs on '+x.part+', which is not there')
-  for(const x of [...hull.ropes,...hull.leaks])if(x.on!==undefined)assert(!shell.owned[x.on].gone&&shell.boneOf(x.on)<view.names.length,'a cable or a fire on metal that is gone: '+x.part)
+  // A piece that was cut through with its limb belongs to both ends.
+  const here=x=>shell.boneOf(x.on)<view.names.length||hull.stumps.some(s=>s.part===x.part&&s.bone===shell.boneOf(x.on))
+  for(const x of [...hull.ropes,...hull.leaks])if(x.on!==undefined)assert(!shell.owned[x.on].gone&&here(x),'a cable or a fire on metal that is gone: '+x.part)
   const off=new Set(Object.values(zones).filter(z=>z.gone&&z.parts.some(p=>p.name.startsWith('upperarm'))).flatMap(z=>z.parts.map(p=>mech.parts[p.name].joint)))
   for(const z of Object.values(zones))if(!z.gone)for(const p of body.shown(z))for(let j=mech.parts[p.name].joint;j;j=mech.joints[j].parent)assert(!off.has(j),z.name+' is there without its arm')
 }
@@ -101,9 +103,24 @@ for(const b of bodies){
   fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
   assert(b.gun()&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
 }
+// What burned on an arm before it came off burns on at its own end of the cut, and what the arm carries goes with it.
+for(const b of bodies)for(const side of ['L','R']){
+  const {hull,zones,fighter:{hand}}=b,part='upperarm.'+side,up=new Vector3(0,1,0),arm=zones['arm'+side]
+  for(const z of Object.keys(zones))b.mend(z)
+  hull.leaks=[]
+  for(const id of hull.ids(part).slice(0,12))hull.leak(part,hull.facts.pieces[id].box.getCenter(new Vector3()),up,'smoke',.5,{on:id})
+  b.event({type:'zone',who:b.fighter.id,by:null,zone:arm.name,sheds:true,at:[0,5,0]},match);b.update(1/60)
+  assert(arm.gone&&hull.leaks.some(l=>l.rides));sound(b)
+}
 for(const b of bodies){for(const z of Object.keys(b.zones))b.mend(z);whole(b);sound(b)}
 // Nothing stays in the arena when the match is over.
 const root=bodies[0].view.root.parent
 for(const b of bodies){b.dispose();b.view.dispose()}
 assert.equal(root.children.length,0,'left in the arena');assert([...fires,...lamps].every(f=>f.over),'something still burns')
+// However thick the smoke, a fire that is held keeps burning until it is told to stop.
+{
+  const gas=new Gas(20),smoke=n=>{for(let i=0;i<n;i++)gas.add(PUFF,0,1,0,0,0,0)},burning=()=>{let n=0;for(let k=0;k<gas.rows.count;k++)if(gas.rows.data[k*(gas.rows.data.length/20)+24])n++;return n}
+  smoke(9);const a=gas.hold(FLAME),b=gas.hold(FLAME);smoke(95);gas.step(.1);assert.equal(burning(),2,'smoke puts out a fire')
+  a.over=true;gas.step(.1);smoke(45);assert.equal(burning(),1);b.over=true;gas.step(.1);assert.equal(burning()+gas.held.size,0)
+}
 console.log('damage ok')
