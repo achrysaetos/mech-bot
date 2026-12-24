@@ -101,7 +101,7 @@ Each rival in [rivals.js](rivals.js) has a loadout that is one idea, with a hole
 | Brandt, Thunderhead | Howitzers, shotgun, harpoon, drones, anti-missile gun | Shells the wall that you hide behind. The harpoon brings you from the range of the howitzers into that of the shotgun | A wall cuts the cable. At 50 metres only the howitzers work, and they need the stance |
 | Sable, Longreach | Railgun, machine gun, leap jets, remote charges | One shot from each window, one leap to the next, and a charge on the way that you follow | It must land. Shoot the red lamp before you follow |
 | Kessel, Broadside | Rotary cannon, flamethrower, rockets, overdrive, heavy armor | Rockets hold you behind your wall while it walks. In front of the wall come fire and overdrive | Keep a gun loaded and keep moving. It is the slowest, and it cooks after the overdrive |
-| Wren, Stiletto | Two submachine guns, missile swarm, side thrusters, smoke | Draws your big shot, jolts aside, and is behind you before the next one is loaded | Save the shot until it has jolted |
+| Wren, Stiletto | Submachine gun, flamethrower, twin guns, side thrusters | Stings you from afar, jolts aside when you aim a big gun, and sets fire to your back. The fire is for thick plates, which stop its other guns | Hold the heavy cannon on it until it has jolted, then fire. A hot Wren does not jolt. Keep a wall at your back |
 
 When a pilot uses its gear is one table, `PRESS` in [pilots/gear.js](pilots/gear.js). An item that is not in there can bring its own `pilot`. A plan that needs an item names it in `fits`, and only a mech that carries it has that plan in its book. The harpoon fires only in its own plan (`OWN`). Napalm and mortars fire in every plan, but only at someone who will still be there when they land: on one knee, venting, standing still, hidden, or on a straight way (`ripe`).
 
@@ -110,6 +110,7 @@ What else it knows about its own gear:
 - **Laser.** It burns the part that lost its plate. While no big gun of its own is ready, it burns plate too.
 - **Smoke.** For missiles that are locked on it, a laser on its hull, and a sniper on one knee. A mech that is hot, vents or has just fired glows through its own cloud, so it presses the button only while it is cool.
 - **Overdrive.** It starts below 30 heat, against someone who cannot answer or to finish a fight. In the first three seconds its guns leave heat for it, and at 84 it opens the vents, because that costs less than an overheat.
+- **Side thrusters.** Below 22 heat it jolts aside when a loaded heavy cannon or shotgun has pointed at it for about .7 s, from so close that it could not see the shell in time. From a gun that winds up it jolts just before the shot. After that it has no second jolt for about three seconds.
 - **Leap jets.** Over a wall that stands on its way, out of sight when it is hurt, behind you (Stiletto), and in the plan `drop`. Below 45 heat only.
 
 ### What they do about yours
