@@ -123,9 +123,9 @@ for(const {hull,view} of bodies){
 for(const b of bodies){
   const {fighter}=b,id=fighter.hand?.home
   if(!id||!fighter.alive)continue
-  b.mend(fighter.mech.hand.zone);b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(b.gun(),null)
+  const right=fighter.mech.hand===fighter.mech.hands.R;b.mend(fighter.mech.hand.zone);b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(right?b.gun():null,null);assert(b.zones[id].gone)
   fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
-  assert(b.gun()&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
+  assert((!right||b.gun())&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
 }
 // What burned on an arm before it came off burns on at its own end of the cut, and what the arm carries goes with it.
 for(const b of bodies)for(const side of ['L','R']){

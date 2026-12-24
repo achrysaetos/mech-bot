@@ -39,7 +39,7 @@ export const racks=battle=>{
   // that lies at `pose`: no stand, nothing to walk into.
   battle.rack=({id=++count,at,yaw=0,gun,phase='ready',pose=null,bare=!!pose})=>{
     const spec=gunNamed(gun,mechs)
-    if(!spec)throw Error('A rack cannot hold '+gun+'. Known: '+[...Object.keys(crane),...mechs.map(m=>m.hand?.home)].join(', '))
+    if(!spec)throw Error('A rack cannot hold '+gun+'. Known: '+[...Object.keys(crane),...mechs.flatMap(m=>Object.values(m.hands).flatMap(h=>Object.keys(h?.takes??{})))].join(', '))
     return {id,at:[...at],yaw,phase,left:RACK[phase]??0,gun:battle.forge(spec),spare:null,load:0,taker:null,pose,bare,solid:null}
   }
   // The crane brings a gun to a place {at,yaw?}. A rack that still stands there goes first. `siren` is the

@@ -2,7 +2,7 @@
 // plate on the outer side of the right forearm, +z the line of fire, +y up and -x outwards. The left hand is the
 // mirror image of the right one. What goes on the shoulders, the back or the hip is drawn in the frame of its
 // seat. Guides: src/arsenal/README.md and src/armory/README.md
-import {Vector3, Matrix4, Euler} from 'three'
+import {Vector3, Matrix4, Euler, Quaternion} from 'three'
 import {frameOf, place, direct} from '../mech/blueprint.js'
 import {palette} from '../mech/palette.js'
 import {coupler, claw, CLAWS, OPEN} from './coupling.js'
@@ -16,6 +16,17 @@ const YAW={R:[-.25,.4],L:[-.4,.25]}
 // The gun in the left hand has the name of the same gun in the right one with an L behind it, so that a mech can
 // hold two alike. No other id may end in a capital L or R.
 export const inLeft=id=>id+'L'
+export const inRight=id=>id.replace(/L$/,'')
+// The gun as its file has it, from the table of a hand.
+export const plain=gun=>gun?.of??gun
+// The gun file behind a weapon of a mech that sits in a hand. Undefined for any other weapon.
+export const gunOf=(mech,id)=>plain(mech.hands[mech.weapons[id]?.hand]?.guns[id])
+// How a hand turns what it holds. The left one holds the mirror image, and its turn is that seen in a mirror too.
+const bent=new Euler()
+export function seatOf({turn,mirror},q=new Quaternion()){
+  q.setFromEuler(bent.set(...turn))
+  return mirror?q.set(q.x,-q.y,-q.z,q.w):q
+}
 // Yaw limits are written for the right arm, or for the left side of the body.
 const across=([a,b])=>[-b,-a]
 
@@ -62,46 +73,49 @@ const known=(g,fail)=>{for(const key of Object.keys(g))if(!GUN.includes(key))fai
 const TABLES=['finishes','joints','parts','mounts','weapons','zones','arms','signals','heats']
 const copy=spec=>({...spec,...Object.fromEntries(TABLES.map(t=>[t,{...spec[t]}]))})
 
-// A blueprint with a `coupling` becomes one that biped() can build. `gun` is what the right hand holds and `guns` what
-// else it may pick up in a fight. `left` is what the left hand holds: null for an empty hand, and undefined for an arm
-// that can't hold a gun. `triggers` says which button fires each hand.
+// A blueprint with a `coupling` becomes one that biped() can build. `gun` is what the right hand holds. `left` is what the
+// left hand holds: null for an empty hand, and undefined for an arm that can't hold a gun. `guns` is what else the mech
+// may pick up in a fight, and `trades` the hand that does it, 'R' or 'L'. `triggers` says which button fires each hand.
 export function equip(spec){
-  const {coupling,gun:home,guns=[],left,triggers={},...rest}=spec,fail=message=>{throw Error('Mech '+spec.id+': '+message)}
+  const {coupling,gun:home,guns=[],left,trades='R',triggers={},...rest}=spec,fail=message=>{throw Error('Mech '+spec.id+': '+message)}
   if(!home?.id)fail('a coupling needs a gun')
   for(const key of ['joint','at','feed','grip'])if(!coupling[key])fail('coupling needs '+key)
-  const all=[home,...guns],lamps=lampsOf(rest),out=copy(rest),{at:[x,...yz],turn=O}=coupling
-  for(const g of [...all,...left?[left]:[]])known(g,fail)
+  const all=[home,left,...guns],lamps=lampsOf(rest),out=copy(rest),{at:[x,...yz],turn=O}=coupling
+  for(const g of all)if(g)known(g,fail)
   const right={...coupling,turn},other={...right,joint:coupling.joint.replace(/R$/,'L'),at:[-x,...yz],mirror:true}
-  const hold=(side,seat,guns,home,slot)=>{
-    const frame=frameOf(seat),{joint,at,turn,mirror,feed}=seat,s=side==='L'?'L':''
+  const hold=(side,seat,home,slot)=>{
+    const frame=frameOf(seat),{joint,at,turn,mirror,feed}=seat,s=side==='L'?'L':'',open=side===trades,takes={}
     out.parts['coupler'+s]={joint,at,turn,...mirror&&{mirror},draw:f=>coupler(f,{feed})}
     CLAWS.forEach(([p,k],i)=>{
       const name='claw'+s+'.'+i
-      out.joints[name]={parent:joint,at:place(frame,p),...side==='R'&&{spin:{axis:direct(frame,[0,0,k]),by:{'swap.open':OPEN}}}}
+      out.joints[name]={parent:joint,at:place(frame,p),...open&&{spin:{axis:direct(frame,[0,0,k]).map(n=>mirror?-n:n),by:{'swap.open':OPEN}}}}
       out.parts[name]={joint:name,at:place(frame,p),turn,...mirror&&{mirror},draw:f=>claw(f,k)}
     })
     const table={},mounts={}
-    for(const g of guns){
+    for(const g of [home,...open?guns:[]].filter(Boolean)){
       const id=side==='L'?inLeft(g.id):g.id,own=mountsOf(g,id),{joints,parts}=mounted(g,seat,lamps,{id,mounts:own})
       Object.assign(out.joints,joints);Object.assign(out.parts,parts)
       Object.assign(out.finishes,paints(g));Object.assign(out.signals,senses(g,id));Object.assign(out.heats,glows(g,id))
       muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:tipOf(g,i,id),at:p,...g.dir&&{dir:g.dir}})
       out.weapons[id]=weaponOf(g,g.slot&&g.slot!=='hand'?g.slot:slot,own,{hand:side,place:side==='L'?'left':'right'})
-      out.zones[id]=zoneOf(g);table[id]=side==='L'?{...g,id}:g;mounts[id]=own[0]
+      out.zones[id]=zoneOf(g);table[id]=side==='L'?{...g,id,of:g}:g;mounts[id]=own[0];takes[g.id]=id
     }
-    // The arm points with the mount of the gun that it holds. Battle and drive swap it by name.
-    if(home){
-      const aim={pitch:[-1.7,.5],rate:3.4,...home.aim,...mirror&&coupling.left},yaw=home.aim?.yaw
-      out.arms[side]=[].concat(rest.arms?.[side]||[],()=>({shoulder:{aim:{...aim,mount:mounts[side==='L'?inLeft(home.id):home.id],yaw:yaw?mirror?across(yaw):yaw:YAW[side]}}}))
+    // The arm points with the mount of the gun that it holds. Battle and drive swap it by name. A hand that starts empty
+    // points with the place where the muzzle of a gun would be.
+    const main=home?mounts[takes[home.id]]:open?'palm.'+side:null
+    if(!home&&open)out.mounts[main]={part:'coupler'+s,at:[-.75,0,4]}
+    if(main){
+      const aim={pitch:[-1.7,.5],rate:3.4,...home?.aim,...mirror&&coupling.left},yaw=home?.aim?.yaw
+      out.arms[side]=[].concat(rest.arms?.[side]||[],()=>({shoulder:{aim:{...aim,mount:main,yaw:yaw?mirror?across(yaw):yaw:YAW[side]}}}))
     }
-    return {side,home:home?side==='L'?inLeft(home.id):home.id:null,guns:table,mounts,zone:'arm'+side,joint,at:[...at],turn:[...turn],...mirror&&{mirror}}
+    return {side,home:home?takes[home.id]:null,guns:table,takes,mounts,main,zone:'arm'+side,joint,at:[...at],turn:[...turn],...mirror&&{mirror}}
   }
-  const hand=hold('R',right,all,home,triggers.right||'primary')
+  const R=hold('R',right,home,triggers.right||'primary'),L=left===undefined?null:hold('L',other,left,triggers.left||'secondary')
   // A weapon of the mech itself that fires through the gun it was built with names the mount `gun`.
-  for(const [id,w] of Object.entries(out.weapons))if(w.mount==='gun')out.weapons[id]={...w,mount:hand.mounts[home.id]}
+  for(const [id,w] of Object.entries(out.weapons))if(w.mount==='gun')out.weapons[id]={...w,mount:R.main}
   // Heat of parts of a gun that it does not hold.
   out.heats=Object.fromEntries(Object.entries(out.heats).filter(([part])=>out.parts[part]||!part.includes(':')))
-  return {...out,hand,left:left===undefined?null:hold('L',other,left?[left]:[],left,triggers.left||'secondary')}
+  return {...out,hands:{R,L},hand:trades==='L'?L:R,other:trades==='L'?R:L}
 }
 
 // Hang one item from its seat, {joint,at,turn,scale}, written for the left side of the body. `side` 'R' puts it on the

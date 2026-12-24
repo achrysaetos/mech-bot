@@ -4,12 +4,13 @@
 // it leaves backwards, out of a gun that breaks open.
 import * as T from 'three'
 import {caseView} from '../arsenal/view.js'
+import {seatOf} from '../arsenal/carry.js'
 
 const {random,min,max,hypot,abs,exp}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),between=(a,b)=>a+random()*(b-a)
 const MOST=12,LIE=14,GRAVITY=18  // how many lie about at once, and for how many seconds
 const OUT=.07                   // seconds in which it slides out of the chamber
 const NEXT=.03                  // seconds between the cases of two barrels
-const flat=V(),mid=V(),spin=new T.Quaternion(),axis=V(),AHEAD=V(0,0,1),ONE=V(1,1,1),bent=new T.Euler(),rest=new T.Matrix4()
+const flat=V(),mid=V(),spin=new T.Quaternion(),axis=V(),AHEAD=V(0,0,1),ONE=V(1,1,1),rest=new T.Matrix4()
 
 export function cases({group,fx,pipeline}){
   const free=[];let out=[]
@@ -24,7 +25,7 @@ export function cases({group,fx,pipeline}){
   const seat=c=>{
     const {view,part,at,hand}=c.from,node=view.node(part)
     // The gun is drawn on the arm in its rest pose.
-    rest.compose(mid.fromArray(hand.at),spin.setFromEuler(bent.set(...hand.turn)),ONE)
+    rest.compose(mid.fromArray(hand.at),seatOf(hand,spin),ONE)
     view.root.updateMatrixWorld();node.updateMatrix()
     c.root.matrixWorld.copy(view.root.matrixWorld).multiply(node.matrix).multiply(rest).decompose(c.root.position,c.root.quaternion,mid)
     c.root.position.add(mid.set(hand.mirror?-at[0]:at[0],at[1],at[2]).applyQuaternion(c.root.quaternion))

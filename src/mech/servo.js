@@ -29,7 +29,7 @@ export function servo(drive,target,dt){
   drive.aiming=damp(drive.aiming,target?1:0,8,dt)
   drive.sight=target?(drive.sight||new Vector3()).fromArray(target):null
   for(const a of drive.aimed){
-    const {aim,parent,name}=a.joint,mount=drive.hold[aim.mount]??aim.mount,spot=drive.point[aim.mount]??target,[rise,k,late]=feel(name),read=aim.lobs?lobbed:bearing
+    const {aim,parent,name}=a.joint,mount=drive.hold[aim.mount]??aim.mount,spot=drive.point[aim.mount]??(drive.hold[aim.mount]===null?null:target),[rise,k,late]=feel(name),read=aim.lobs?lobbed:bearing
     let yaw=-a.yaw,pitch=-a.pitch,swing=[0,0]
     if(spot){
       const {at,dir}=drive.muzzle(mount,true)

@@ -300,7 +300,9 @@ Every shot ends with one `impact` or `fade`, except a charge, which ends with a 
 
 ## Guns that change hands
 
-A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun on its right arm. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun in one of its hands. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+
+That hand is `mech.hand`. It is never the hand with the gun that makes the class: Longreach, Broadside and Stiletto take a gun with the left hand and keep their railgun, rotary cannon and submachine gun in the right one. Thunderhead takes it with the right hand, and so does Kestrel, whose left arm is a shield. `mech.other` is the hand that keeps its gun, or null. The gun fires with the button of the hand that it is in.
 
 | Step | Seconds | What happens |
 | --- | --- | --- |
@@ -313,7 +315,8 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 
 - `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
 - `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
-- `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
+- `fighter.hand`: `{home,gun,own}` of that hand, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out. `gun` is null for an empty hand. `home` and `own` are null for a hand that was empty from the start.
+- A gun has two names. In a rack it has its own, `breach`. In a hand it has the name of its weapon and of its zone there, which is `breachL` in a left hand. `mech.hand.takes` leads from the first to the second, and `mech.weapons.breachL.item` back.
 - `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
 - `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
 - `f.hand.own` is the gun that belongs to this mech, wherever it is. Two mechs of one kind each have theirs. `broken` is true once it is in pieces.
@@ -321,7 +324,7 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `battle.reload(f)` fills the gun in its hand, if that one has counted shots.
 - `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
-A mech can pick up only the guns that it was built to hold: `mech.refit([gun,...])`. A match does that for everyone in it. The left gun never changes hands: it goes with its arm. Its events have `along`, the arm that took it along.
+A mech can pick up only the guns that it was built to hold: `mech.refit([gun,...])`. A match does that for everyone in it. The gun of the other hand never changes hands: it goes with its arm. Its events have `along`, the arm that took it along.
 
 ## Footing
 

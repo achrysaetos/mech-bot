@@ -7,6 +7,7 @@ import {heft, cube} from './brace.js'
 import {body} from '../mechs/kestrel/armour.js'
 import {outfit} from '../armory/outfit.js'
 import {tidy} from '../armory/loadout.js'
+import {trades} from '../armory/slots.js'
 import {equip as fitOut} from './support.js'
 import {string} from './chain.js'
 
@@ -154,11 +155,11 @@ const KEPT=24
 export function biped(given){
   if(!given.armory)return build(given,given)
   // The same mech with other things on it. wear({left:'breach'}) keeps the rest as the class has it, see src/armory/README.md.
-  // `guns` are more guns that its right hand may pick up in a fight. With `instead` that hand holds this very gun, to look
+  // `guns` are more guns that it may pick up in a fight. With `instead` the hand that does so holds this very gun, to look
   // at or to test. The same outfit is the same object each time.
   const made=new Map(),names=new WeakMap(),name=gun=>names.get(gun)??(names.set(gun,name.next=(name.next??0)+1),name.next)
   const wear=(loadout={},guns=[],instead=null)=>{
-    const own=tidy(given,loadout),mine=instead?.id??own.right
+    const own=tidy(given,loadout),mine=instead?.id??own[trades(given.armory.slots)==='L'?'left':'right']
     const more=[...new Map(guns.filter(g=>g.id!==mine).map(g=>[g.id,g])).values()].sort((a,b)=>a.id<b.id?-1:1),key=JSON.stringify([own,[instead,...more].map(g=>g&&name(g))])
     if(!made.has(key)){
       if(made.size>KEPT)made.delete([...made.keys()][1])
@@ -169,7 +170,7 @@ export function biped(given){
   return wear()
 }
 function build(put,given,more){
-  const spec=string(fitOut(put)),held=id=>!!spec.hand?.guns[id]||!!spec.left?.guns[id]
+  const spec=string(fitOut(put)),held=id=>Object.values(spec.hands??{}).some(h=>h?.guns[id])
   const fail=message=>{throw Error('Mech '+(spec.id||'?')+': '+message)}
   const only=(table,known,what)=>{for(const key of Object.keys(table||{}))if(!known.includes(key))fail(what+' has no '+key+'. It takes '+known.join(', '))}
   only(given,SPEC,'the blueprint')

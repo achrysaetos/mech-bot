@@ -58,7 +58,7 @@ export class Actor{
   }
   // Pull triggers, each until one of its guns has started.
   pull(...slots){this.pulled=slots;this.events.length=0}
-  // Let go of the gun on the right arm. With `push`, a speed in the frame of the mech, it flies off and falls, else it is just gone.
+  // Let go of the gun in the hand that changes guns. With `push`, a speed in the frame of the mech, it flies off and falls, else it is just gone.
   disarm(push){
     const {fighter,match:{battle}}=this,at=fighter.hand?.gun&&this.drive.locate(this.mech.hand.joint,this.mech.hand.at).toArray(),gun=battle.disarm(fighter)
     if(gun&&push)this.emit('discard',{who:this.id,weapon:gun.id,at,push:new Vector3(...push).applyAxisAngle(UP,this.drive.yaw).toArray()})
@@ -66,12 +66,12 @@ export class Actor{
   // The wreck loses the gun that belongs on its right arm.
   strip(){
     this.body.gun()?.hide()
-    this.fighter.stowed.add(this.mech.hand.home)
+    this.fighter.stowed.add(this.mech.hands.R.home)
   }
   // One part of a change of guns, 'reach', 'lock' or 'wake', as in a fight but on the clock of the scene.
   // `dock` is where the gun is held out: {at,dir,up} in the world. Returns what to wait for.
   grasp(phase,time,dock){
-    const {fighter,drive}=this,hold=fighter.staged={phase,time,left:time,dock},e={who:this.id,weapon:null,stage:phase,left:time,at:dock.at,rack:null}
+    const {fighter,drive}=this,hand=this.mech.hand?.side,hold=fighter.staged={phase,hand,time,left:time,dock},e={who:this.id,weapon:null,hand,stage:phase,left:time,at:dock.at,rack:null}
     this.emit('swap',e);drive.hear({type:'swap',...e})
     return ()=>!hold.left
   }
@@ -80,7 +80,7 @@ export class Actor{
     const {fighter,drive,mech:{hand}}=this,s=fighter.staged
     if(!hand)return
     if(s){
-      const mount=hand.mounts[hand.home],{dock}=s
+      const mount=hand.main,{dock}=s
       s.left=max(0,s.left-TIMESTEP)
       levels(drive.cues,s)
       if(s.phase!=='wake')drive.point[mount]=dock.at.map((n,i)=>n+dock.dir[i]*80)
@@ -146,5 +146,5 @@ export class Actor{
   steady(){this.loose?.();const {drive}=this,was=drive.stagger;drive.stagger=()=>{};this.loose=()=>{drive.stagger=was;this.loose=null}}
   play(clip,options){this.drive.scene.play(clip,options)}
   update(){if(!this.shown)this.wake.root.visible=false}
-  leave(){this.loose?.();if(this.fighter.staged){this.fighter.staged=null;delete this.drive.point[this.mech.hand.mounts[this.mech.hand.home]]}this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene.clear()}
+  leave(){this.loose?.();if(this.fighter.staged){this.fighter.staged=null;delete this.drive.point[this.mech.hand.main]}this.show(true);this.stop();this.sight=this.pulled=null;this.drive.scene.clear()}
 }

@@ -18,9 +18,9 @@ export const BREAK={
 }
 // What the crew cannot weld: gear that is loaded, and any gun but the mech's own. The frame of the core stays as it
 // is too, but the armour on it and the machinery inside can be changed.
-// A gun in the left hand needs the arm that holds it.
+// The gun of the other hand needs the arm that holds it.
 // Bricks and plates over the hull come back with the gear, all together, and so do the drones.
-const sealed=(f,{name})=>!!f.mech.zones[name].over||f.support.some(s=>zonesOf(f.mech,s.id).includes(name))||name===f.mech.left?.home&&f.zones[f.mech.left.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
+const sealed=(f,{name})=>!!f.mech.zones[name].over||f.support.some(s=>zonesOf(f.mech,s.id).includes(name))||name===f.mech.other?.home&&f.zones[f.mech.other.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
 const low=z=>!z.vital&&z.hp<z.max*BREAK.broken
 const FAILING=2            // the stage of machinery from which on a crew looks after it, see combat/wear.js
 // What is wrong with a part, the worst first: {work}, the machinery that is failing, {side}, the side that lies open,
@@ -37,9 +37,11 @@ const hangs=(f,zone)=>{
   const arm=f.zones[f.mech.hand.zone],{gun}=f.hand
   return zone===f.hand.home&&!arm.lost&&(gun?gun.id===zone:!low(arm))
 }
-const empty=(f,zone)=>!!f.hand&&zone===f.mech.hand.zone&&!f.hand.gun
-// The gun that went with the left arm.
-const along=(f,zone)=>{const {left}=f.mech;return left?.home&&zone===left.zone&&f.zones[left.home].lost?left.home:null}
+// The hand has lost its own gun.
+const bare=f=>!!f.hand?.home&&!f.hand.gun
+const empty=(f,zone)=>bare(f)&&zone===f.mech.hand.zone
+// The gun that went with the other arm.
+const along=(f,zone)=>{const {other}=f.mech;return other?.home&&zone===other.zone&&f.zones[other.home].lost?other.home:null}
 // The guns that work again when this zone does. An empty arm gets its own gun back.
 export const gunsOf=(f,zone)=>empty(f,zone)?[f.hand.home]:along(f,zone)?[along(f,zone)]:f.mech.zones[zone].weapons
 // Off the mech altogether: shot away, or a gun of its own that it does not hold any more.
@@ -138,7 +140,7 @@ export class Crew{
     const {battle}=this.match,f=battle.fighters[c.who],{kind,zone,load}=c.job
     let gun=null
     if(kind==='patch'){
-      const home=f.hand?.home,empty=f.hand&&!f.hand.gun,other=along(f,zone)
+      const home=f.hand?.home,empty=bare(f),other=along(f,zone)
       if(f.zones[zone].vital)f.restore(zone)
       else if(!(empty&&zone===home))f.mend(zone,1)
       if(other){gun=other;f.mend(other,1)}
