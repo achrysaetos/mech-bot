@@ -74,8 +74,9 @@ for(const m of mechs){
 // The marks beside a choice are about the rival that you chose.
 const seen=(mech,rival,slot,item)=>{const c=garageBook(shelf(),known);c.change({mech,rival});const {pro,con}=rowOf(sheetOf(c.state,known),slot).choices.find(o=>o.id===item);return [pro,con]}
 const said=(text,mech)=>phrases(text,mechs.find(m=>m.id===mech).wear({})).filter(p=>p.hit).map(p=>p.text)
-assert.deepEqual(said('hot guns, the shield','kestrel'),['The shield']);assert.deepEqual(said('hot guns, the shield','stiletto'),[])
+assert.deepEqual(said('hot guns, the shield','kestrel'),['The shield']);assert.deepEqual(said('hot guns, the shield','stiletto'),[]);assert.deepEqual(said('Kestrel’s shield','kestrel'),['Kestrel’s shield'])
 assert.deepEqual(said('slow mechs, worn parts','thunderhead'),['Slow mechs']);assert.deepEqual(said('fast mechs, runners','stiletto'),['Fast mechs','Runners']);assert.deepEqual(said('a phrase that nobody knows','kestrel'),[])
+assert.deepEqual(said("distance, and your footing",'longreach'),['Distance, and your footing'],'one thing is cut in two')
 assert.deepEqual(seen('stiletto','sable','right','smg')[1],true,'a submachine gun is short against a sniper')
 assert.deepEqual(rowOf(sheetOf(parse('{"mech":"kestrel","rival":"wren"}',known),known),'rival').choices.map(o=>o.id),RIVALS.map(r=>r.id))
 for(const m of mechs)for(const r of RIVALS){

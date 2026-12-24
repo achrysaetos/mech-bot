@@ -47,7 +47,7 @@ export function bounces(battle){
           s.spent=true;s.at.y=Math.max(.3,s.at.y)
           battle.strike(battle.fighters[s.who],s.spec,{t:0,who:null,zone:null},s.at.clone(),s.vel.clone().setY(-1).normalize(),{shot:s.id})
         },
-        knock:(s,speed)=>speed>1.2&&battle.emit('act',{who:s.who,weapon:s.weapon,act:'bounce',shot:s.id,at:s.at.toArray().map(n=>Math.round(n*1e3)/1e3),force:min(1,speed/LOUD)})
+        knock:(s,speed)=>speed>1.2&&battle.emit('gear',{who:s.who,weapon:s.weapon,what:'bounce',shot:s.id,at:s.at.toArray().map(n=>Math.round(n*1e3)/1e3),force:min(1,speed/LOUD)})
       })
     }
   }

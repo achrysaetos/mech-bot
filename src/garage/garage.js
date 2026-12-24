@@ -58,17 +58,19 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     // The back shows on the side without a shield, the hip on the side where the thing hangs.
     const facing=what==='hip'&&Math.abs(slot&&fitted.where(what)?.[0]||0)>.3?Math.sign(fitted.where(what)[0]):mech.armory.slots.left?.fixed?-1:1
     const [x,y,z]=slot&&fitted.where(what)||slot?.at||[0,mech.height*.62,0],hand=mech.joints['wrist.'+(s>0?'L':'R')].at,near=(at,more)=>({side:at[0],up:at[1],ahead:at[2],tall:9.6,wide:8.6,rise:.05,...more})
+    // Some gear for the hip stands up on the shoulders. For the rest of it the whole mech turns round.
+    const seat=what==='hip'&&y>mech.joints.chest.at[1]+1?'shoulders':what,round=SHOW.hip.base[1]*facing
     goal={
       right:()=>near([-2.2,hand[1]+1.3,.8],{turn:-.5}),left:()=>near([2.2,hand[1]+1.3,.8],{turn:.5}),
       shoulders:()=>near([x*.6,Math.max(y-1.9,mech.height*.68),-.6],{turn:x>0?.42:-.42,rise:.16}),
       back:()=>near([0,Math.max(y,7.4),-1.2],{turn:.84*facing,rise:.12}),
-      hip:()=>near([facing*.6,Math.min(Math.max(y,5.2),mech.height*.56)+.5,-.6],{tall:8.4,wide:7.6,turn:facing*.88,rise:.06}),
+      hip:()=>near([(x*Math.cos(round)+z*Math.sin(round))*.85,y+.5,0],{tall:7.8,wide:7,turn:facing*.7,rise:.08}),
       armor:()=>near([0,mech.height*.62,.4],{turn:-.16}),
       crane:()=>({...WHOLE,side:-3.4,up:7.2,ahead:1.5,wide:11.5,turn:-.22}),
       rival:()=>({...WHOLE,side:0,wide:10})
-    }[what]?.()??WHOLE
+    }[seat]?.()??WHOLE
     stand=what==='rival'?foe():index()
-    for(const [i,c] of crew.entries())c.life.show(i===index()?what:null,facing)
+    for(const [i,c] of crew.entries())c.life.show(i===index()?seat:null,facing)
     hang()
   }
   const PICTURES={

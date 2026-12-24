@@ -10,6 +10,8 @@ import {partName} from '../names.js'
 
 const {abs,max,sin,cos,atan2,PI}=Math
 export const light=w=>!big(w.spec)
+// What a mech must carry for a plan to be in its book: this item, or a gun like this.
+export const wears=id=>mech=>mech.items.some(row=>row.id===id),armed=test=>mech=>Object.values(mech.weapons).some(spec=>test({spec}))
 // A big attack is called first. The gun it is about stays quiet for `secs` seconds of the plan, so that
 // whoever hears the call and sees the stance has time to answer.
 export const warned=(p,gun,secs)=>w=>!gun(w)||p.battle.time-p.plan.since>secs
@@ -79,7 +81,7 @@ export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='Th
     }},
   // Smoke goes up in front of a loaded target, and it comes out on the other side. It shoots for as long as
   // it sees anything.
-  veil:{hold:[1.5,4],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen&&s.threat>.6&&s.pain>.1?.76:0,done:s=>s.open||s.there<3||s.seen&&s.ready>.7,
+  veil:{hold:[1.5,4],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen&&(s.threat>.6&&s.pain>.1||s.locks>2)?.76:0,done:s=>s.open||s.there<3||s.seen&&s.ready>.7,
     begin:(s,p)=>{p.side=-p.book.side;p.at=beside(p,s,p.side,near+8,1.2)},
     orders:(s,p)=>({at:p.at,pace:s.heat>40?'walk':'run',smoke:true,heat:75})}
 })
