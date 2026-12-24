@@ -36,7 +36,11 @@ export function drones({root,fx}){
   }
   return {
     reset(_,all){cast=all;for(const {view} of cast)view.fly([])},
-    event(e){if(e.type==='drone')show[e.stage]?.(cast[e.who].fighter.system('drones').drones[e.n])},
+    event(e){
+      if(e.type==='drone')show[e.stage]?.(cast[e.who].fighter.system('drones').drones[e.n])
+      // Small cases drop out of the drum on the outer side.
+      if(e.type==='fire'&&e.weapon==='drones'){const d=cast[e.who].fighter.system('drones').drones.find(d=>d.mount===e.mount),out=d.n?-1:1;fx.spit(p.set(out*.42,-.75,-.1).multiplyScalar(d.size).applyQuaternion(d.turn).add(d.at),q.set(out*(2+random()*2),1+random(),-1).applyQuaternion(d.turn).add(d.vel),-.38)}
+    },
     update(world){
       for(const c of cast){
         const list=c.fighter.system('drones')?.drones
