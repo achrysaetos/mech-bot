@@ -4,6 +4,7 @@
 //
 // body     a model from models.js. `size` scales it for the hitting power of the gun
 // spin     turns a second about its own axis. With 0 it flies level, and its marks stay upright
+// tumble   turns a second end over end, for what has no fins
 // sway     how far it swings off its line, and how often a second. A rocket never flies quite straight
 // tracer   the burning pellet in its base: hue, power, width, and how wide and bright its tail is as a
 //          share of the head. Only one round in `every` carries one,
@@ -44,7 +45,7 @@ export const ROUNDS={
     smoke:{from:.42,spread:.8,dense:3.6,life:2,tone:PALE,ragged:1,gap:2,curl:1.4},ember:.07,glow:{power:900,radius:30}},
   // Burning fuel is drawn by src/arena/fx/fire.js, the stream and what flies out of a canister.
   fuel:{},
-  napalm:{body:'bomb',spin:1.2,every:1,tracer:{hue:HOT,power:5,width:.05},
+  napalm:{body:'drum',spin:.3,tumble:1.1,every:1,tracer:{hue:HOT,power:5,width:.05},
     smoke:{from:.06,spread:.06,dense:.2,life:.6,tone:DARK,ragged:.85,gap:2,curl:.3},glow:{power:10,radius:7}},
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
