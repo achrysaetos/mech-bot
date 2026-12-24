@@ -7,11 +7,6 @@ import {skate} from './skate.js'
 const both=(name,x,y=0,z=0)=>({[name+'.L']:[x,y,z],[name+'.R']:[x,-y,-z]})
 // A dueller's stance: one hip ahead, both guns out in front of it, elbows bent.
 const guard={base:{move:[0,-.34,.05],turn:[.03,.26,0]},chest:[.06,0,0],neck:[.02,0,0],'shoulder.L':[0,0,.12],'shoulder.R':[0,0,-.2],...both('elbow',-.42)}
-// It bows, and what is on its back fires over its head.
-const bow=k=>{
-  const low={base:{move:[0,-.5*k,-.1]},chest:[.24*k,0,0],neck:[-.22*k,0,0]}
-  return {salvo:clip({keys:[{t:0},{t:.5,ease:'soft',...low},{t:1,...low}]}),reload:clip({keys:[{t:0,...low},{t:.1,ease:'soft'},{t:1}]})}
-}
 // It smacks the magazine against its own thigh, and a flick of the arm throws the empty case out.
 const smack=(side,s)=>({jam:clip({keys:[
   {t:0},{t:.06,ease:'out',['elbow.'+side]:{kick:[-.12,0,0]},neck:[.1,s*.3,0]},
@@ -25,7 +20,7 @@ export const handling={
   body:skate,
   kick:{arm:[4.4,.36,.75,.16],chest:[2.3,.36,2.4],hips:[1.6,.42,2.2,.35],head:.45,hold:.7},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
-  guns:{smgL:smack('L',1),smgR:smack('R',-1),micro:bow(1),swarm:bow(1.5)},
+  guns:{smg:smack('R',-1)},
   // Guns crossed in front of the chest, muzzles up, while the heat goes out of its back.
   vent:clip({keys:[{t:0},{t:1,base:{move:[0,-.42,0]},chest:[.12,0,0],neck:[.05,0,0],
     'shoulder.L':{kick:[.25,-.5,0]},'shoulder.R':{kick:[.25,.5,0]},'elbow.L':{kick:[-1.15,-.3,0]},'elbow.R':{kick:[-1.15,.3,0]}}]})

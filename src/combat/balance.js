@@ -50,7 +50,7 @@ export const balance=battle=>{
     blow(amount,{who:e,zone,spec,weapon,side,at,dir,spill}){
       if(spill)return amount
       const b=e.balance,{drive}=e,kind=spec?.kind,push=(spec?.push??PUSH[kind]??0)*amount/(e.mech.zones[zone.name].armor[side]||1)
-      if(!push)return amount
+      if(!push||e.aloft.has(zone.name))return amount
       const cap=e.kick?.now??36*e.mech.chassis.mass,power=push/cap
       drive.hear({type:'push',joint:joint(e,zone.name,at),at:at.toArray(),dir:dir.toArray(),power})
       const flat=hypot(dir.x,dir.z)||1
@@ -72,7 +72,7 @@ export const balance=battle=>{
           // A leg that is shot through gives way at once.
           const leg=battle.events.find(e=>e.type==='zone'&&e.who===f.id&&/^leg/.test(e.zone))
           if(leg)power=max(power,DOWN+.1)
-          const air=drive.altitude>.3
+          const air=drive.altitude>.05
           if(air&&!b.tough&&power>=1&&power<AIR&&power>(b.owed?.power??0))b.owed={...way,power:min(power,DOWN+.1),left:1.4}
           if(b.owed&&(b.owed.left-=dt)<=0)b.owed=null
           if(b.owed&&!air){
@@ -83,7 +83,7 @@ export const balance=battle=>{
             const flat=!b.tough&&(power>=FLAT||air||speed>STRIDE&&power>=RUSH)
             if(b.tough)power=min(power,leg?DOWN+.1:1.7)
             drive.stagger({...way,power,twist:max(-.5,min(.5,b.spin*.45)),flat,down:leg?leg.zone.slice(-1):undefined})
-            b.load=b.x=b.z=b.spin=0;b.grit=GRIT[0]
+            b.owed=null;b.load=b.x=b.z=b.spin=0;b.grit=GRIT[0]
           }
         }
         for(const {type,...rest} of reactions.told.splice(0))battle.emit(type,{who:f.id,...rest})

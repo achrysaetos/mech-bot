@@ -48,18 +48,6 @@ export const handling={
       {t:0},{t:.14,ease:'in',hullgun:{kick:[.55,0,0]}},{t:.3,hullgun:{kick:[.5,.1,0]},neck:[.2,-.1,0]},
       {t:.42,ease:'hit',hullgun:{kick:[.2,-.3,0]},chest:[-.05,.03,0],neck:[.2,-.1,0]},{t:.56,ease:'hit',hullgun:{kick:[.45,.3,0]},chest:[.06,-.03,0],neck:[.2,-.1,0]},
       {t:.7,hullgun:{kick:[.4,.2,0]}},{t:.92,ease:'soft',hullgun:{kick:[-.06,0,0]}},{t:1}
-    ]})},
-    // The left arm swings up and holds the box over its head like a mortar crew.
-    mortars:{reload:clip({keys:[
-      {t:0},{t:.03,ease:'out',base:{move:[0,-.22,-.05]},chest:[-.05,0,.03]},{t:.1},{t:1}
-    ]}),
-    // It holds the box out, tips the mouths to the floor and shakes the bomb out.
-    jam:clip({keys:[
-      {t:0},{t:.3,ease:'soft','shoulder.L':{kick:[-.62,0,.2]},'elbow.L':{kick:[.1,0,0]},mortars:{kick:[1.25,0,0]},chest:[.05,.06,-.03],neck:[.18,.4,0]},
-      {t:.44,ease:'hit','shoulder.L':{kick:[-.44,0,.16]},'elbow.L':{kick:[.18,0,0]},mortars:{kick:[1.34,0,0]},base:{move:[.06,-.2,.06]},chest:[.1,.06,.03],neck:[.18,.4,0]},
-      {t:.55,ease:'soft','shoulder.L':{kick:[-.6,0,.2]},'elbow.L':{kick:[.08,0,0]},mortars:{kick:[1.28,0,0]},chest:[.03,.06,-.03],neck:[.18,.4,0]},
-      {t:.68,ease:'hit','shoulder.L':{kick:[-.44,0,.16]},'elbow.L':{kick:[.18,0,0]},mortars:{kick:[1.34,0,0]},base:{move:[.06,-.2,.06]},chest:[.1,.06,.03],neck:[.18,.4,0]},
-      {t:1}
     ]})}
   },
   thump:.3,

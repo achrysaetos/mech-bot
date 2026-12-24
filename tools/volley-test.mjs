@@ -1,5 +1,6 @@
 // What flies must end where the battle says it ends, and leave nothing behind. No browser.
 import assert from 'node:assert/strict'
+import {existsSync, readFileSync} from 'node:fs'
 import {Group, PerspectiveCamera} from 'three'
 import {Match} from '../src/arena/match.js'
 import {flight} from '../src/flight/flight.js'
@@ -12,12 +13,14 @@ import {loadMech, mechIds} from './mechs.mjs'
 const mechs=await Promise.all(mechIds().map(loadMech)),camera=new PerspectiveCamera(50,1.6,.1,900)
 camera.position.set(0,30,110);camera.lookAt(0,5,0);camera.updateMatrixWorld()
 const glows=[],pipeline={glow:(at,color,power,radius)=>glows.push([...at.toArray(),power,radius])}
-const pass=[]
+const pass=[],listed=readFileSync('src/arena/layers.js','utf8')
 const check=(name,fn)=>{fn();pass.push(name)}
 
 for(const [name,round] of Object.entries(ROUNDS))check('round '+name,()=>{
   for(const part of [round.body,round.sheds?.body])assert.ok(!part||MODELS[part],name+' needs the model '+part)
-  assert.ok(round.tracer||round.motor||round.beam,name+' would be invisible')
+  // A layer of its own has to be there, and to be in the list of layers. That list only loads in a page.
+  if(round.own||round.layer)assert.ok(existsSync('src/arena/fx/'+round.layer+'.js')&&listed.includes(`'./fx/${round.layer}.js'`)&&new RegExp(`^  ${round.layer},?$`,'m').test(listed),name+' needs the layer '+round.layer)
+  assert.ok(round.tracer||round.motor||round.beam||round.layer,name+' would be invisible')
 })
 check('every weapon that names its round names one that exists',()=>{for(const s of [...mechs.flatMap(m=>Object.values(m.weapons)),...Object.values(crane).map(g=>g.weapon)])assert.ok(!s.round||ROUNDS[s.round],'no round is called '+s.round)})
 

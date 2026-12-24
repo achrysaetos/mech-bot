@@ -8,10 +8,14 @@ import {controls, WIDE, ROWS} from '../damage/scars.js'
 const UP=new Vector3(0,1,0)
 // Bones without a part, for plates that come loose in a fight. src/damage/ uses them.
 const SPARES=64
-const built=new Map()
+// The bodies of the mechs that were on show last. Those that are in use now stay with their views.
+const built=new Map(),KEPT=10
 const light=(mech,level)=>{
+  // A blueprint of a few parts of a mech keeps its body to itself, or a look through the garage would push the mechs out.
+  if(mech.piece)return mech.piece[level]??=compact(mech,level)
   const of=built.get(mech)||{}
-  built.set(mech,of)
+  built.delete(mech);built.set(mech,of)
+  if(built.size>KEPT)built.delete(built.keys().next().value)
   return of[level]??=compact(mech,level)
 }
 
@@ -23,7 +27,7 @@ export class MechView{
     this.mech=mech
     this.names=Object.keys(mech.parts)
     this.root=new Group();this.root.name=mech.id
-    this.loose=new Set();this.hidden=new Set()
+    this.loose=new Set();this.hidden=new Set();this.flying=[]
     if(detail==='full'){
       const {root,stats}=compile(mech,{audit:false,worn:true})
       this.model=root;this.root.add(root);this.stats=stats
@@ -66,7 +70,7 @@ export class MechView{
     this.trim()
   }
   // Show the support systems that it carries, with what is left of them. Takes ids or fighter.support.
-  equip(systems=this.mech.support?.carry){dress(this,systems)}
+  equip(systems=this.mech.support?.fits??[]){dress(this,systems)}
   apply(drive,{world=true}={}){
     this.names.forEach((name,i)=>{
       if(this.loose.has(name))return
@@ -107,6 +111,9 @@ export class MechView{
     this.root.parent.attach(node);this.loose.add(part)
     return {node,centre:this.centres?.[part].clone()}
   }
+  // The parts of the mech that are in the air on their own, such as its drones. They still take their place from the
+  // drive, but the camera must not drop them or thin them out with the body that they have left.
+  fly(parts){this.flying=parts;if(parts.length)this.model.frustumCulled=false}
   // Put a part that broke off back on the mech.
   retrieve(part){
     if(!this.loose.delete(part))return

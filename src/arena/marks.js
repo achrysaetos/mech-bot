@@ -3,6 +3,7 @@
 // of machinery at its real place (mech/works.js) or the middle of the core.
 import {MathUtils} from 'three'
 import {wrap} from '../mech/drive.js'
+import {family} from '../combat/family.js'
 import {first, gap} from '../combat/shapes.js'
 import {DEEP, STAGE, health} from '../combat/wear.js'
 import {big, guns, lands} from './gunnery.js'
@@ -17,6 +18,8 @@ const HOLE=1.7                           // how much more a mark counts whose ar
 const HIDDEN=.5                          // and one behind a shield, which may go down again or can be walked round
 const HELD=1.5                           // how much more a part counts that its plan is about
 const PATIENCE=[.2,1.4]                  // seconds that a beginner and a master wait for a part to show itself again
+const MELT=.6                            // the share of its `cut` that a beam reaches on average, on a part that lies bare
+const SKIPS=.35                          // the share of a light round that bites into heavy armor
 const BRICK=200                          // what a brick takes out of a big shot
 const ROUND=[['front',0],['rear',PI],['side',PI/2],['side',-PI/2]] // where each side looks, from the front to the left
 // What each kind of machinery does for the rival at this moment, from 0 to about 1.
@@ -41,6 +44,12 @@ const bulk=v=>v.shape==='box'?sqrt(4*v.half[1]*max(v.half[0],v.half[2])/PI):sqrt
 export const spot=(foe,{work})=>work?foe.drive.locate(work.spec.joint,work.spec.at):foe.centre
 // A mark that is gone, or that has nothing left to break.
 export const done=(foe,{work,zone})=>foe.zones[zone].lost||!!work&&(work.stage===3||foe.stowed.has(zone))
+
+// Whether a mark lies bare on the side that looks to `from`, so that a beam bites into it.
+export function bare(p,from){
+  const {foe,part}=p,z=foe.zones[part?.zone]
+  return !!z&&!z.vital&&!z.lost&&!(z.plate?.[foe.facing(part.zone,spot(foe,part).sub(from).normalize())]>0)
+}
 
 // What it would be worth to this pilot to take a piece of machinery away from the rival just now.
 function stakes(p){
@@ -77,26 +86,29 @@ export function pick(p,from){
   const works=inside(foe,zone=>volumes.some(v=>v.zone===zone))
   for(const w of works)values[w.zone]=(values[w.zone]??0)+worth(w)
   // Damage per second that it lands on a volume of this size. Missiles go for the middle of the target by themselves.
-  const rate=(size,core)=>rates[size+core]??=kit.reduce((sum,w)=>sum+(core||w.spec.kind!=='missile'?lands(f,w,d,mech,p.sway+f.spread,size):0),0)
+  const rate=(size,core,on='')=>rates[size+core+on]??=kit.reduce((sum,w)=>sum+(core||w.spec.kind!=='missile'?lands(f,w,d,mech,p.sway+f.spread,size)*(on==='bare'&&w.spec.cut?MELT*w.spec.cut:on==='thick'&&family(w.spec)==='stream'?SKIPS:1):0),0)
   const held=p.part&&!done(foe,p.part)?p.part:null
   const weigh=mark=>{
     const {work,zone}=mark,z=foe.zones[zone],at=spot(foe,mark),own=volumes.filter(v=>v.zone===zone),core=!!z.vital
     const step=at.clone().sub(from),hit=first(from,step,volumes,room),skin=first(from,step,own,.1)?.t??1
     // Too deep inside to be reached from this side.
     if(work&&step.length()*(1-skin)>DEEP*mech.height/13.5)return 0
-    let before=0,luck=1
+    let before=0,luck=1,thick=false
     if(hit&&hit.zone!==zone){
       // Whatever hangs in front has to go first. An arm or a leg in the way does not go.
       if(!mech.zones[hit.zone].sheds)return 0
-      if(mech.zones[hit.zone].bolted)luck=HIDDEN
       before=/^brick/.test(hit.zone)&&p.gun&&big(p.gun.spec)?BRICK:foe.zones[hit.zone].hp
+      // Heavy armor stays where it is, a shield does not.
+      const {bolted,on}=mech.zones[hit.zone]
+      thick=bolted&&!!on;if(bolted&&!on)luck=HIDDEN
     }
     if(!p.sees(from,at))return 0
-    const near=own.reduce((a,v)=>{const g=gap(at,v);return !a||g<a.g?{g,v}:a},null).v,dps=max(.01,rate(+bulk(near).toFixed(1),core))
-    const plate=z.plate?.[foe.facing(zone,step.normalize())]??0,seconds=n=>(before+n)/dps+WAIT
+    const near=own.reduce((a,v)=>{const g=gap(at,v);return !a||g<a.g?{g,v}:a},null).v,side=foe.facing(zone,step.normalize()),plate=(z.plate?.[side]??0)*p.battle.ask('hard',1,foe,z,side),size=+bulk(near).toFixed(1),dps=max(.01,rate(size,core)),deeper=core?dps:max(.01,rate(size,core,'bare'))
     if(z.plate&&!plate)luck*=HOLE
-    let score=(core?KILL:.7*(values[zone]??0))/seconds(z.hp)
-    if(work)score+=worth(work)/seconds(plate+max(0,STAGE[2]-work.wear)*health(foe,work)/NEAR)
+    // Damage through the plate, and then what is left without it, where a beam bites deeper.
+    const seconds=(through,then)=>before/(thick?max(.01,rate(size,core,'thick')):dps)+through/dps+then/deeper+WAIT
+    let score=(core?KILL:.7*(values[zone]??0))/seconds(min(z.hp,plate),max(0,z.hp-plate))
+    if(work)score+=worth(work)/seconds(plate,max(0,STAGE[2]-work.wear)*health(foe,work)/NEAR)
     // It stays with a part that it has begun, but not once something is held in front of it.
     return score*luck*taste(work?.id??zone)*(mark===held&&!before?1+.9*skill:1)
   }

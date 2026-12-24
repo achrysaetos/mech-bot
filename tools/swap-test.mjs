@@ -4,6 +4,7 @@ import {crane} from '../src/arsenal/index.js'
 import {plate, SWAP} from '../src/combat/hands.js'
 import {berth, RACK} from '../src/combat/racks.js'
 import {gunMech} from '../src/arsenal/view.js'
+import {plain} from '../src/arsenal/carry.js'
 import {MechView} from '../src/mech/view.js'
 import {loadMech, mechIds} from './mechs.mjs'
 import {registerHooks} from 'node:module'
@@ -13,7 +14,11 @@ import {Group, Vector3} from 'three'
 registerHooks({load:(url,context,next)=>url.endsWith('.avif')?{format:'module',shortCircuit:true,source:'export default ""'}:next(url,context)})
 const [{armoury},{cases},{fleet, SLING}]=await Promise.all(['armoury','cases','place/moving'].map(f=>import(`../src/arena/${f}.js`)))
 
-const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>m.hand.guns[m.hand.home]
+const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>plain(m.hand.guns[m.hand.home])
+// What the hand that changes guns calls one of them.
+const held=(m,gun)=>m.hand.takes[gun]
+// Beside that hand, for a place written for the right one.
+const beside=(m,x,z)=>[m.hand.mirror?-x:x,z]
 const mechs=Object.fromEntries(all.map(m=>[m.id,m.refit([...Object.values(crane),...all.map(home)])]))
 const {kestrel,thunderhead}=mechs,WHOLE=SWAP.drop+SWAP.reach+SWAP.lock+SWAP.wake
 // Two mechs far apart, one gun rack to the right of the first.
@@ -38,16 +43,16 @@ const tests={
     for(const m of all){
       const {f}=fight(mechs[m.id],kestrel,{seconds:.1,input:{}})
       assert.deepEqual(armed(f),[m.hand.home]);assert.equal(f.hand.gun.shots,null)
-      assert.ok(f.volumes.some(v=>v.zone===m.hand.home));assert.ok(!f.volumes.some(v=>v.zone==='breach'))
+      assert.ok(f.volumes.some(v=>v.zone===m.hand.home));assert.ok(!f.volumes.some(v=>v.zone===held(mechs[m.id],'breach')))
     }
   },
   'a swap takes its time, step by step, and leaves the old gun behind'(){
     for(const m of Object.values(mechs)){
-      const {battle,f,of}=fight(m,kestrel,{seconds:7}),pace=m.swap?.pace??1
+      const {battle,f,of}=fight(m,kestrel,{at:beside(m,-6,2),seconds:7}),pace=m.swap?.pace??1
       const [drop]=of('swap','drop'),[ready]=of('swap','ready'),took=(ready.tick-drop.tick)/120
       assert.ok(Math.abs(took-WHOLE*pace)<.06,m.id+' took '+took)
-      assert.deepEqual(armed(f),['breach']);assert.equal(f.hand.gun.shots,6);assert.equal(f.swap,null)
-      assert.equal(battle.racks[0].gun.id,m.hand.home);assert.equal(battle.racks[0].taker,null)
+      assert.deepEqual(armed(f),[held(m,'breach')]);assert.equal(f.hand.gun.shots,6);assert.equal(f.swap,null)
+      assert.equal(battle.racks[0].gun.id,home(m).id);assert.equal(battle.racks[0].taker,null)
     }
   },
   'the arm meets the gun: plate and dock agree when the claws close'(){
@@ -123,12 +128,37 @@ const tests={
     run(400);b.drive.pos.set(-3,0,-5.8);run(500,{},{swap:true})
     assert.equal(b.hand.gun.id,'cutter');assert.equal(b.hand.gun.shots,2);assert.equal(b.zones.cutter.hp,33)
   },
-  'a big shot that leaves the barrel of a gun goes with that gun, and comes back with it'(){
-    const {longreach}=mechs
-    if(!longreach)return
-    const {battle,f}=fight(longreach,kestrel,{seconds:4,input:once}),big=f.weapons.overcharge
-    assert.equal(f.hand.gun.id,'breach');assert.ok(big.disabled)
-    battle.rearm(f);assert.equal(f.hand.gun.id,'rail');assert.ok(!big.disabled)
+  'the hand that is made for the class keeps its gun when the other one changes'(){
+    const keeps={longreach:['rail','overcharge'],broadside:['rotary'],stiletto:['smg'],thunderhead:['howitzerL','howitzerR','grenadesL'],kestrel:[]}
+    for(const m of Object.values(mechs)){
+      const {f}=fight(m,kestrel,{at:beside(m,-6,2),input:once,seconds:6})
+      assert.deepEqual(armed(f),[held(m,'breach')],m.id)
+      for(const id of keeps[m.id])assert.ok(f.weapons[id]&&!f.weapons[id].disabled&&!f.stowed.has(id),m.id+' has lost its '+id)
+      assert.equal(m.other?.home,{longreach:'rail',broadside:'rotary',stiletto:'smg',thunderhead:'grenadesL'}[m.id])
+    }
+  },
+  'what a hand holds has a name of its own, and its own button'(){
+    for(const m of Object.values(mechs)){
+      const L=m.hand.side==='L',mouse=L?'secondary':m.weapons[m.hand.home].slot
+      for(const [gun,id] of Object.entries(m.hand.takes)){
+        assert.equal(id,L?gun+'L':gun);assert.equal(m.weapons[id].slot,mouse,m.id+' fires '+id+' with '+m.weapons[id].slot);assert.equal(m.weapons[id].item,gun)
+      }
+      const {of,f}=fight(m,kestrel,{at:beside(m,-6,2),input:(b,i)=>({swap:i===0,[mouse]:i>600}),seconds:7})
+      assert.ok(of('fire').some(e=>e.weapon===held(m,'breach')),m.id+' does not fire it');assert.equal(f.hand.gun.id,held(m,'breach'))
+    }
+  },
+  'a hand that starts empty takes a gun, and loses nothing for it'(){
+    const free=all.filter(m=>m.hand.side==='L')
+    assert.deepEqual(free.map(m=>m.id),['broadside','longreach','stiletto'])
+    for(const m of free){
+      const bare=m.wear({left:null}).refit([crane.breach])
+      assert.deepEqual([bare.hand.side,bare.hand.home],['L',null])
+      const {f,of,battle}=fight(bare,kestrel,{at:[6,2],input:once,seconds:6})
+      assert.deepEqual(armed(f),['breachL'],m.id);assert.equal(battle.racks[0].gun,null);assert.equal(battle.racks[0].spare,null);assert.equal(of('discard').length,0)
+      // Shot empty, it is thrown away, and the crew has no gun to hang in its place.
+      f.hand.gun.shots=0;for(let i=0;i<120;i++)battle.step([{},{}])
+      assert.equal(f.hand.gun,null);battle.rearm(f);assert.equal(f.hand.gun,null);assert.deepEqual(armed(f),[])
+    }
   },
   'a lost arm takes its gun along, and nothing can be taken then'(){
     const {f,of,battle}=fight(thunderhead,kestrel,{input:{swap:true},seconds:3,each(b,i){if(i===290){const [f,e]=b.fighters;b.damage(e,f,'armR',1e4,'test',f.centre,f.drive.pos.clone().set(0,0,-1))}}})
@@ -153,26 +183,78 @@ const tests={
     assert.ok(Math.abs(lower.time-siren.time-RACK.called)<.05);assert.ok(Math.abs(down.time-lower.time-RACK.falling)<.05)
     assert.equal(battle.solids.length,1);assert.ok(f.drive.pos.length()>4)
   },
-  'the cutting beam bites deeper the longer it stays on one arm'(){
-    const cutter=kestrel.refit([],{instead:crane.cutter}),still=b=>({primary:true,aim:b.fighters[1].drive.locate('elbow.R',thunderhead.joints['elbow.R'].at).toArray()})
-    const {of}=fight(cutter,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9}),heat=of('beam').map(e=>e.heat)
-    assert.ok(heat.at(-1)>.9,'heat '+heat);assert.ok(of('hit').at(-1).damage>3*of('hit')[0].damage)
+  'the laser bites deeper the longer it stays on one arm, once the plate is gone'(){
+    const laser=kestrel.refit([],{instead:crane.cutter}),burn=bare=>{
+      const still=(b,i)=>{const [,e]=b.fighters;if(bare&&!i)Object.assign(e.zones.armR.plate,{front:0,side:0});return {primary:true,aim:e.drive.locate('elbow.R',thunderhead.joints['elbow.R'].at).toArray()}}
+      const {of}=fight(laser,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9});return {heat:of('beam').map(e=>e.heat),hits:of('hit').map(e=>e.damage),gone:of('breach').length}
+    }
+    const bare=burn(true),plated=burn(false)
+    assert.ok(bare.heat.at(-1)>.9,'heat '+bare.heat);assert.ok(bare.hits.at(-1)>3*bare.hits[0])
+    assert.ok(!plated.gone&&plated.heat.every(h=>h===0),'plated '+plated.heat)
   },
-  'the siege tube burns who stands right behind it, and nobody beside it'(){
-    for(const m of all)for(const [far,x] of [[8,0],[18,0],[4,14]]){
-      const siege=m.refit([],{instead:crane.siege}),place=b=>b.fighters[1].drive.pos.set(x,0,far)
-      const {of}=fight(siege,thunderhead,{racks:[],input:b=>(place(b),{[siege.weapons.siege.slot]:true,aim:[0,6,-60]}),yaw:Math.PI,seconds:1.5})
-      assert.equal(of('backblast').length,1);assert.equal(of('hit').some(e=>e.who===1&&e.weapon==='siege'),!x,m.id+' at '+far)
+  'a laser cuts no deeper on the stump of a leg than on the core behind it'(){
+    const laser=kestrel.wear({right:'cutter'}),{of}=fight(laser,thunderhead,{racks:[],far:30,seconds:2.4,toughness:9,
+      each:(b,i)=>{if(!i){const z=b.fighters[1].zones.legL;z.hp=0;z.lost=true;b.fighters[1].touch()}},
+      input:b=>{const [,e]=b.fighters;e.drive.pos.set(0,0,30);return {primary:true,aim:e.drive.locate('knee.L',thunderhead.joints['knee.L'].at).toArray()}}})
+    const hits=of('hit').filter(e=>e.struck==='legL')
+    assert.ok(hits.length>10&&hits.every(e=>e.zone==='core'),'the beam is on the stump: '+hits.length);assert.ok(of('beam').every(e=>e.heat===0))
+  },
+  'the hood of a laser shuts again after a jam, in either hand'(){
+    for(const [mech,id] of [[kestrel.wear({right:'cutter'}),'cutter'],[mechs.longreach.wear({left:'cutter'}),'cutterL']]){
+      let most=0,jams=false
+      const way=new Vector3(0,0,-1),{f}=fight(mech,thunderhead,{racks:[],input:{},seconds:8,each:(b,i)=>{
+        const [f,e]=b.fighters,feed=f.works['feed.'+id]
+        f.zones[id].hp=1e4;most=Math.max(most,f.drive.levels['petals.'+id]??0);if(f.weapons[id].jam)jams=true
+        if(i<200&&!jams)b.damage(e,f,feed.zone,6,'test',f.drive.locate(feed.spec.joint,feed.spec.at).addScaledVector(way,-.5),way,{},{id:'test',kind:'shell',push:0,damage:0})
+      }})
+      assert.ok(jams&&most>.9,id+' jams and snaps open, '+most);assert.ok(f.drive.levels['petals.'+id]<.01,id+' stays open')
     }
   },
-  'an attack out of the own gun goes away and comes back with that gun'(){
-    const {longreach}=mechs,ready=f=>!f.weapons.overcharge.disabled
-    const {f,battle}=fight(longreach,kestrel,{input:once})
-    assert.deepEqual(armed(f),['breach']);assert.equal(ready(f),false,'with the gun of a crane')
-    f.hand.gun.shots=0
-    for(let i=0;i<120;i++)battle.step([{},{}])
-    assert.equal(f.hand.gun,null);assert.equal(ready(f),false,'with an empty hand')
-    battle.rearm(f);assert.equal(ready(f),true)
+  'smoke on its way takes most of what a laser does, also of the one from the crane, and a long burn heats its fins'(){
+    for(const laser of [kestrel.wear({right:'cutter'}),kestrel.refit([],{instead:crane.cutter})]){const burn=smoke=>{
+      const still=b=>{if(smoke)b.clouds=[{id:1,at:new Vector3(0,0,15),radius:7,life:9,left:5}];return {primary:true,aim:b.fighters[1].centre.toArray()}}
+      const {battle,of}=fight(laser,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9});return {dealt:of('hit').reduce((sum,e)=>sum+e.damage,0),warm:battle.fighters[0].drive.cues['warm.cutter']}
+    }
+    const clear=burn(false),fog=burn(true)
+    assert.ok(clear.dealt>30&&fog.dealt<.1*clear.dealt,`${fog.dealt} of ${clear.dealt}`);assert.ok(clear.warm>.4,'warm '+clear.warm)}
+  },
+  'plate that plasma has softened breaks sooner under another gun, until it has cooled'(){
+    const mech=thunderhead.wear({left:'plasma'}),lost=wait=>{
+      // One ball, or none, then one shot of 20 at the plate after `wait` seconds.
+      const battle=new Battle({seed:2,toughness:9,parts:9,fighters:[{mech},{mech:kestrel,at:[0,30],yaw:Math.PI}]}),[f,e]=battle.fighters,soft=[]
+      const go=(seconds,input={})=>{for(let i=0;i<seconds*120;i++){e.drive.pos.set(0,0,30);soft.push(...battle.step([{aim:e.centre.toArray(),...input}]).filter(e=>e.type==='soften'))}}
+      if(wait!==null){for(let i=0;i<300&&!soft.length;i++)go(1/120,{[f.weapons.plasmaL.spec.slot]:i<10});go(wait)}
+      const {plate}=e.zones.core,full=plate.front;battle.damage(f,e,'core',20,'test',e.centre,new Vector3(0,0,1),{},{id:'test',kind:'shell',push:0,damage:0})
+      return {gone:full-plate.front,soft}
+    }
+    const cold=lost(null).gone,hot=lost(.1),cooling=lost(6).gone,hard=lost(8.1).gone
+    assert.ok(hot.soft.some(e=>e.zone==='core'&&e.share>.9)&&hot.soft.length>1,'it reaches more than one part')
+    assert.ok(hot.gone>2.2*cold&&cooling>1.2*cold&&cooling<.9*hot.gone&&Math.abs(hard-cold)<.02*cold,[cold,hot.gone,cooling,hard].join(' '))
+  },
+  'a soft shield lets more through, and is pushed no harder'(){
+    const mech=mechs.longreach.wear({left:'plasma'}),shot=soft=>{
+      const battle=new Battle({seed:2,toughness:9,parts:9,fighters:[{mech},{mech:kestrel,at:[0,30],yaw:Math.PI}]}),[f,e]=battle.fighters,seen=[]
+      const spot=()=>{const {at,a,b}=e.volumes.find(v=>v.zone==='shield');return at??a.clone().lerp(b,.5)}
+      const go=(n,input)=>{for(let i=0;i<n;i++){e.drive.pos.set(0,0,30);seen.push(...battle.step([{aim:spot().toArray(),...input(i)},{brace:true}]))}}
+      go(300,i=>({[f.weapons.plasmaL.spec.slot]:soft&&i<10}))
+      const {hp}=e.zones.shield
+      battle.damage(f,e,'shield',120,'test',spot(),new Vector3(0,0,1),{},{id:'test',kind:'shell',push:0,damage:0});go(60,()=>({}))
+      return {gone:hp-e.zones.shield.hp,shoved:seen.filter(e=>(e.type==='stagger'||e.type==='fall')&&e.who===1).length,soft:seen.some(e=>e.type==='soften'&&e.zone==='shield')}
+    }
+    const cold=shot(false),hot=shot(true)
+    assert.ok(hot.soft&&hot.gone>1.6*cold.gone,[cold.gone,hot.gone].join(' '));assert.equal(hot.shoved,cold.shoved)
+  },
+  'the siege tube burns who stands right behind it, and nobody beside it'(){
+    for(const m of all)for(const [far,x] of [[8,1],[18,1],[4,14]]){
+      const siege=m.refit([],{instead:crane.siege}),place=b=>b.fighters[1].drive.pos.set(m.hand.mirror?-x:x,0,far)
+      const {of}=fight(siege,thunderhead,{racks:[],input:b=>(place(b),{[siege.weapons[siege.hand.home].slot]:true,aim:[0,6,-60]}),yaw:Math.PI,seconds:1.5})
+      assert.equal(of('backblast').length,1);assert.equal(of('hit').some(e=>e.who===1&&e.weapon===siege.hand.home),x<9,m.id+' at '+far)
+    }
+  },
+  'an attack out of a gun goes with that gun'(){
+    const {longreach}=mechs,{battle,f}=fight(longreach,kestrel,{racks:[],input:{},seconds:.1}),[,e]=battle.fighters
+    battle.damage(e,f,'rail',1e5,'test',f.centre,f.drive.pos.clone().set(0,0,-1));battle.step([{},{}])
+    assert.ok(f.weapons.rail.disabled);assert.ok(f.weapons.overcharge.disabled,'the big shot without its barrel')
   },
   'a mech that boosts past a rack never ends up with an empty hand'(){
     for(const m of Object.values(mechs)){
@@ -184,8 +266,8 @@ const tests={
           if(b.offer(b.fighters[0])&&offered++===tap*6){tapped=true;return {swap:true}}
           return {forward:1,boost:true}
         }
-        const {f}=fight(m,kestrel,{at:[-5,60],far:400,input:go,seconds:9})
-        assert.ok(f.hand.gun,m.id+' after tap '+tap);if(f.hand.gun.id==='breach')swaps++
+        const {f}=fight(m,kestrel,{at:beside(m,-5,60),far:400,input:go,seconds:9})
+        assert.ok(f.hand.gun,m.id+' after tap '+tap);if(f.hand.gun.id===held(m,'breach'))swaps++
       }
       assert.ok(swaps>1,m.id+' got the gun '+swaps+' times')
     }
@@ -241,11 +323,11 @@ const tests={
     }
   },
   'no empty case is built in the middle of a fight'(){
-    const group=new Group(),{spend,update,reset}=cases({group,fx:{burst(){}},pipeline:{adopt(){}}}),gun=kestrel.hand.guns.breach,part=gun.id+':'+gun.casing.part,views=[0,1].map(()=>new MechView(kestrel)),shooter={drive:{vel:new Vector3()},mech:kestrel}
+    const group=new Group(),{spend,update,reset}=cases({group,fx:{burst(){}},pipeline:{adopt(){}}}),gun=kestrel.hand.guns.breach,views=[0,1].map(()=>new MechView(kestrel)),drive={vel:new Vector3(),cues:{'case.breach':1}}
     reset([gun])
     const built=group.children.length,shown=()=>group.children.filter(c=>c.visible).length
     // More shots than cases may lie about, from two guns.
-    for(let shot=0;shot<10;shot++){spend(gun,views[shot%2],part,.2,shooter);for(let i=0;i<60;i++)update(1/60)}
+    for(let shot=0;shot<10;shot++){for(const barrel of [0,1])spend(gun,views[shot%2],'breach',barrel,drive,kestrel.hand);for(let i=0;i<60;i++)update(1/60)}
     assert.equal(shown(),built,'cases that lie about');assert.equal(group.children.length,built,'cases that were built')
     reset([gun]);assert.equal(shown(),0);assert.equal(group.children.length,built)
   },

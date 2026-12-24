@@ -8,7 +8,7 @@
 //   sweep(at,r)      clear the floor of wreckage
 //   hold()           somebody else stages this death. fall({at,dir,power}) then lets it happen
 //   dim(level)       lights: 1 is on, 0 is out
-//   gun()            the gun in the right hand: {id,at,turn,hide()}, or null
+//   gun()            the gun in the right hand, which a winner can take: {id,at,turn,hide()}, or null
 //   stand            the drive of a stand-in that poses the mech in place of its own, as in a break, or null
 import * as T from 'three'
 import {facing, OIL} from './effects.js'
@@ -16,6 +16,7 @@ import {FLAME} from './gas.js'
 import {Ailing} from './ailing.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
 import {LAMPS} from '../mech/search.js'
+import {seatOf} from '../arsenal/carry.js'
 
 const {random,min,max,hypot,sqrt,sin,cos,exp}=Math,{smoothstep}=T.MathUtils
 const between=(a,b)=>a+random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -280,11 +281,11 @@ export class Body{
     }else if(e.type==='zone'){
       const zone=this.zones[e.zone]
       if(fighter.mech.zones[e.zone].vital||zone.gone)return
-      if(e.sheds)this.shed(zone,e)
+      if(e.sheds)this.shed(zone,{...e,dir:e.dir?V().fromArray(e.dir):null})
       else this.wreck(zone)
     }else if(e.type==='crew'){
       if(e.stage!=='done')return
-      for(const zone of new Set([e.zone,e.gun]))if(zone)this.mend(zone)
+      for(const zone of e.back??[])this.mend(zone)
       // Full boxes come from the store, clean and whole.
       if(e.job==='rearm')for(const s of fighter.support)if(!s.lost&&this.zones[s.zone])this.mend(s.zone,0)
     }
@@ -332,7 +333,7 @@ export class Body{
   }
   // A lost zone breaks off. An arm takes along what it carries, tears through between shoulder and elbow and
   // leaves a stump, and its shoulder armour goes its own way. All that cutting is spread over a few pictures.
-  shed(zone,{by=null,power=1,dir=null}={}){
+  shed(zone,{by=null,power=1,dir=null,vel=null}={}){
     const {view,hull}=this,off=[zone,...this.carried(zone)],parts=off.flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
     if(!parts.length)return
     this.pose();view.mark({char:.3,flash:0},names)
@@ -340,9 +341,9 @@ export class Body{
     this.glows()
     for(const name of names)this.glow.delete(name)
     for(const name of names)this.leaving.add(name)
-    this.jobs.push(this.part(parts,{away,power}))
+    this.jobs.push(this.part(parts,{away,power,vel}))
   }
-  *part(parts,{away,power}){
+  *part(parts,{away,power,vel}){
     const {fighter:{drive},scale,hull}=this,names=parts.map(p=>p.name)
     hull.settle(names)
     const arm=names.find(n=>n.startsWith('upperarm')),pad=arm?parts.filter(p=>p.name.startsWith('pauldron')):[]
@@ -356,6 +357,8 @@ export class Body{
       const piece=this.release(group.map(({name})=>shapes.get(name))),out=piece.pos.clone().sub(drive.pos).setY(0)
       if(out.lengthSq()>.01)out.normalize()
       piece.v.copy(drive.vel).multiplyScalar(.8).addScaledVector(away,between(3,5.5)*scale*power).addScaledVector(out,between(1.6,3.4)*scale*power);piece.v.y=between(3,5.5)*scale*power
+      // What was in the air goes on the way that it flew.
+      if(vel)piece.v.fromArray(vel).addScaledVector(away,between(2,4)*power)
       piece.w.set(between(-1,1),between(-1,1),between(-1,1)).normalize().multiplyScalar(between(2.5,4.6)/sqrt(max(1,piece.reach)))
       piece.smoke=between(5,9)
     }
@@ -450,10 +453,10 @@ export class Body{
     }
   }
   gun(){
-    const {view,fighter:{hand,drive,mech}}=this,id=hand?.gun?.id
-    if(!id||this.zones[id]?.gone||this.zones[mech.hand.zone].gone)return null
-    const {joint,at,turn}=mech.hand
-    return {id,at:drive.locate(joint,at),turn:new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw).multiply(drive.joints[joint].q).multiply(new T.Quaternion().setFromEuler(new T.Euler(...turn))),
+    const {view,fighter:{hand,drive,mech}}=this,{R}=mech.hands,id=mech.hand===R?hand?.gun?.id:R?.home
+    if(!id||this.zones[id]?.gone||this.zones[R.zone].gone)return null
+    const {joint,at}=R
+    return {id,at:drive.locate(joint,at),turn:new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw).multiply(drive.joints[joint].q).multiply(seatOf(R)),
       hide:()=>{for(const p of mech.zones[id].parts)view.hide(p)}}
   }
   // The core gives out: a last flicker, a blast from the chest, and then a wreck that burns.
@@ -469,7 +472,7 @@ export class Body{
     death.at?at.copy(death.at):this.where(chest.name,at)
     fx.burst('boom',at,{size:1.4+mech.height*.32*power})
     // One arm goes first, because cutting it cannot wait, but not the one that holds a gun the winner may take.
-    const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
+    const prize=this.fx.match?.prize?mech.hands.R?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
     if(arms.length>1||arms.length&&random()<.5)this.shed(arms[Math.floor(random()*arms.length)],{dir,power:1.25*power})
     hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
     for(const z of zones)if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})

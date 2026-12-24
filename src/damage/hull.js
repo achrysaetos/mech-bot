@@ -403,7 +403,8 @@ export class Hull{
   // barrel, the claws around a gun, or something that the rules count by itself. What went along in a saved fight goes along again.
   takes(plate,also){
     const saved=!!also,bare=BARE.test(plate.part),stays=id=>{const {stands,part}=this.facts.pieces[id];return stands||!bare&&BARE.test(part)||this.zoneOf[part]!==this.zoneOf[plate.part]}
-    const crew=this.crowd(plate),swung=this.swings.filter(s=>crew.includes(this.plates[s.plate])).flatMap(s=>this.cargo.get(s.bone-this.bones()))
+    // A saved fight names every plate that has gone, so none takes its neighbours along again: the crew may have put them back.
+    const crew=saved?[plate]:this.crowd(plate),swung=this.swings.filter(s=>crew.includes(this.plates[s.plate])).flatMap(s=>this.cargo.get(s.bone-this.bones()))
     const own=[...new Set([...crew.flatMap(p=>p.pieces),...swung])].filter(id=>!this.skin.owned[id].gone),size=ids=>ids.reduce((sum,id)=>sum+this.facts.pieces[id].area,0)
     if(!own.length)return null
     also??=this.orphans(own)
@@ -528,6 +529,8 @@ export class Hull{
       this.cut(x=>mine.has(x.plate));this.forget(ids);skin.restore(ids)
       for(const p of back)Object.assign(p,{stage:WHOLE,since:0,cuts:0})
       this.log=this.log.filter(l=>!mine.has(l.plate??l.sag??l.tear)).map(l=>l.also?{...l,also:l.also.filter(id=>!ids.includes(id))}:l)
+      // A bolt of a plate that is back may sit on the next plate.
+      come.push(...ids.map(id=>pieces[id]))
       held=null;any=true
     }
     return any

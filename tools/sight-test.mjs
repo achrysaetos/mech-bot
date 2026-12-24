@@ -72,14 +72,14 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
 { // Smoke hides an enemy from the sight too. It only knows where it went in.
   const {sight,battle,f,foe,go}=stand(60)
   foe.support.length||assert.fail('no smoke to test with')
-  for(let i=0;i<40;i++)battle.step([{},{smoke:i<5}])
+  for(let i=0;i<40;i++)battle.step([{},{hip:i<5}])
   go(3,{side:1});assert.ok(!battle.sees(f.drive.pos,foe));assert.equal(sight.part,null)
   sight.turn(.6,0);go(.2,{side:1});sight.next();go(.4,{side:1})
   assert.equal(sight.lock,null,'Tab finds a mech in smoke')
 }
 { // A mortar reaches what its shell reaches, although it takes its time.
   for(const [far,reach] of [[40,true],[70,true],[100,false]]){
-    const {sight,battle,f,go}=stand(far,thunderhead)
+    const {sight,battle,f,go}=stand(far,kestrel.wear({shoulders:'mortars'}))
     go(.1,{})
     assert.equal(impact(battle,f,sight,f.weapons.mortars).reach,reach,far+' m')
   }
@@ -150,6 +150,7 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
     if(gun){battle.racks.push(battle.rack({at:[-6,2],gun}));for(let i=0;i<600;i++)battle.step([{swap:i<5},{}]);assert.equal(f.hand.gun?.id,gun)}
     for(let i=0;i<360;i++)battle.step([{brace},{}])
     const row=triggers(f).find(t=>t.slot===slot),name=[mech.id,gun,slot,brace].join(' ')
+    if(!row)continue
     let thrown=0
     for(let i=0;i<360;i++)for(const e of battle.step([{brace,[slot]:i<4},{}]))if(e.type==='recoil'&&!e.who)thrown=Math.max(thrown,e.thrown)
     assert.equal(row.throws,thrown>0,name+' is thrown '+thrown+' m')

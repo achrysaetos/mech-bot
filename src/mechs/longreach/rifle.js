@@ -32,7 +32,7 @@ const read=(rows,z)=>{
 
 const BORE=[-.72,.42,0]
 export default {
-  id:'rail',name:'Rail rifle',good:'One shot can take an arm off.',cost:'It has to charge first, and everyone sees that.',family:'big',shots:null,kick:40,mass:5,hp:320,tip:'barrel',
+  id:'rail',name:'Railgun',aim:{yaw:[-.15,.65],pitch:[-1.7,1]},family:'big',shots:null,kick:40,mass:5,hp:320,tip:'barrel',
   finishes:PAINT,
   weapon:{kind:'shell',damage:190,cooldown:2.6,windup:.6,speed:320,range:200,heat:26,spread:.001,shove:.6,radius:.3,slow:{factor:.6,time:1.4},kick:.55},
   muzzle:[BORE[0],BORE[1],10.2],
@@ -59,7 +59,7 @@ function coupling(f,fit){
     if(!f.lite)for(let i=0;i<6;i++)f.disk(D,[x,y-.22+i*.09,z],'y',.088,.022,.006,18)
   }else f.disk('rubber',[x-.14,y,z],'z',.08,.6,.012,18)
   // Coolant in, coolant out, and the power line, from the elbow to the rear housing.
-  const [u,v,w]=fit?.feed||[-.22,.2,-1.5],port=[-.38,.3,-1.32]
+  const [u,v,w]=fit?.feed||[.2,.2,-1.5],port=[-.38,.3,-1.32]
   steel(f,D,'x',[[-.44,port[2],port[1],.62,.42,.08],[-.34,port[2],port[1],.56,.36,.07]],.012)
   for(const [k,m,r] of [[-1,'rubber',.075],[0,'bronze',.05],[1,'rubber',.075]]){
     const q=[port[0]+.03,port[1],port[2]+k*.18],e=[u-.02,v+(k?0:.1),w+k*.09]

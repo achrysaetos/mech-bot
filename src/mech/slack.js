@@ -25,11 +25,11 @@ export const slack=drive=>{
   // An arm without a gun to aim gives up what it holds with all that turns on it, but for a gun that turns by itself.
   for(const a of arms)a.falls=a.aims?a.joints:drive.rig.groups['arm'+a.side].filter(n=>a.joints.includes(n)||!mech.joints[n].aim)
   const works=Object.values(mech.works),mounts=works.filter(w=>w.kind==='motor').map(w=>({id:w.id,joint:w.turns,side:Math.sign(mech.joints[w.turns].at[0]),shake:spring(2.8,.16),stuck:false}))
-  // The joint that a barrel hangs from, and the ways to its left and up. A mount on a limb has no barrel of its own.
-  const barrels=works.filter(w=>w.kind==='barrel').flatMap(w=>{
-    const {joint,dir}=mech.mounts[w.mounts[0]],line=new Vector3(...dir),left=new Vector3().crossVectors(UP,line).normalize()
-    return /^(shoulder|elbow|wrist)\./.test(joint)?[]:[{id:w.id,mount:w.mounts[0],joint,left,up:line.cross(left),now:[0,0]}]
-  })
+  // The joints that the barrels hang from, and the ways to their left and up. A mount on a limb has no barrel of its own.
+  const barrels=works.filter(w=>w.kind==='barrel').flatMap(w=>[...new Map(w.mounts.map(m=>[mech.mounts[m].joint,m])).values()].flatMap(mount=>{
+    const {joint,dir}=mech.mounts[mount],line=new Vector3(...dir),left=new Vector3().crossVectors(UP,line).normalize()
+    return /^(shoulder|elbow|wrist)\./.test(joint)?[]:[{id:w.id,mount,joint,left,up:line.cross(left),now:[0,0]}]
+  }))
   const ids=works.filter(w=>['shoulder','elbow','motor'].includes(w.kind)).map(w=>w.id),axis=new Vector3()
   // It breaks loose with a jolt that runs through what hangs from it.
   const loose=(row,joint,gone)=>{const {stuck=false}=drive.offsets[joint]??{};if(row.stuck&&!stuck)row.shake.kick(-JERK*gone);row.stuck=stuck}

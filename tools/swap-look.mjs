@@ -5,12 +5,13 @@ import {launch, pageURL} from './browser.mjs'
 // Pictures of a gun swap in the arena, step by step.
 //   node tools/swap-look.mjs --mech=kestrel --gun=breach fall drop reach lock wake done spare
 //   `after` is half a second after the picture before it.
-//   --rival=thunderhead   --side=-6,2  the rack from the mech   --size=1200x800   --eye=x,y,z --at=x,y,z  from the mech
+//   --rival=thunderhead   --side=-6,2  the rack from the mech, on the side of the hand that takes it when left out   --size=1200x800   --eye=x,y,z --at=x,y,z  from the mech
 //   --film  the whole swap and the first shot as checks/swap/<mech>-<gun>.mp4, at --fps=24. --fps=1 gives single pictures to try it.
 const args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v='1']=a.slice(2).split('=');return [k,v]}))
 const names=args.filter(a=>!a.startsWith('--')),[width,height]=(flags.size||'1200x800').split('x').map(Number),list=s=>s.split(',').map(Number)
-const setup={mech:flags.mech||'kestrel',rival:flags.rival||'thunderhead',gun:flags.gun||'breach',side:list(flags.side||'-6,2'),place:list(flags.place||'-40,30'),yaw:+(flags.yaw||.6)}
-const eye=list(flags.eye||'-15,7,15'),look=list(flags.at||'-2.5,5,1.5'),fov=+(flags.fov||38)
+const left=['longreach','broadside','stiletto'].includes(flags.mech)
+const setup={mech:flags.mech||'kestrel',rival:flags.rival||'thunderhead',gun:flags.gun||'breach',side:list(flags.side||(left?'6,2':'-6,2')),place:list(flags.place||'-40,30'),yaw:+(flags.yaw||.6)}
+const eye=list(flags.eye||(left?'15,7,15':'-15,7,15')),look=list(flags.at||(left?'2.5,5,1.5':'-2.5,5,1.5')),fov=+(flags.fov||38)
 const browser=await launch()
 try{
   const page=await browser.newPage({viewport:{width,height}})

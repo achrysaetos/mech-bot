@@ -31,11 +31,15 @@ const clearing=clip({keys:[
   {t:.76,ease:'soft','elbow.R':{kick:[.1,.22,0]},chest:[.03,-.16,0],neck:[.1,0,0]},
   {t:1}
 ]})
-// The left arm goes up and flings itself down, like a hand that shakes off water.
-const shaken=clip({keys:[
-  {t:0},{t:.32,ease:'soft','shoulder.L':{kick:[-.24,0,.2]},'elbow.L':{kick:[-.72,0,0]},chest:[-.04,.05,-.03],neck:[.15,.4,0]},
-  {t:.64,ease:'hit','shoulder.L':{kick:[.12,0,.12]},'elbow.L':{kick:[.45,0,0]},base:{move:[.05,-.16,.04]},chest:[.07,.05,.05],neck:[.2,.4,0]},
-  {t:.74,ease:'soft','shoulder.L':{kick:[.06,0,.1]},'elbow.L':{kick:[.3,0,0]},base:{move:[.02,-.05,0]},chest:[.02,.05,.02],neck:[.2,.4,0]},{t:1}
+// With a gun in the left hand nobody works the slide. The rifle goes up and its butt comes down on the hip, and the
+// weight of the bolt does the rest.
+const pounding=clip({keys:[
+  {t:0},{t:.07,ease:'out','elbow.R':{kick:[.07,0,0]},chest:[.02,-.05,0],neck:[.15,-.35,0]},
+  {t:.36,ease:'soft','shoulder.R':{kick:[-.12,0,-.04]},'elbow.R':{kick:[-.98,.06,0]},base:{move:[.03,.06,-.08]},chest:[-.06,-.08,-.03],neck:[.12,-.34,0]},
+  {t:.56,'shoulder.R':{kick:[-.26,0,-.08]},'elbow.R':{kick:[-1.1,.06,0]},base:{move:[.05,.12,-.1]},chest:[-.08,-.08,-.04],neck:[.1,-.36,0]},
+  {t:.67,ease:'hit','shoulder.R':{kick:[.12,0,.3]},'elbow.R':{kick:[-1.16,.06,0]},base:{move:[-.14,-.42,.05]},chest:[.09,-.05,.1],neck:[.16,-.3,0]},
+  {t:.76,ease:'out','shoulder.R':{kick:[-.04,0,.12]},'elbow.R':{kick:[-1,.04,0]},base:{move:[-.05,-.14,0]},chest:[.01,-.05,.02],neck:[.12,-.34,0]},
+  {t:.97,ease:'soft','elbow.R':{kick:[.03,0,0]}},{t:1}
 ]})
 // On its knee: the left forearm lies along the raised thigh with the hand over the knee.
 const ON_KNEE={L:{at:[1.75,5.1,1.95],turn:[-.45,-1.4,0],space:'hip.L',elbow:[1,-.25,-.2]}}
@@ -77,7 +81,7 @@ const cool=clip({keys:[
 export const handling={
   kick:{arm:[2.4,.5,.7,.18],chest:[1.55,.38,1.5],hips:[1.1,.4,1.5,.5]},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
-  guns:{rail:{wind:still,reload:bolt,jam:clearing},wrist:{jam:shaken},overcharge:{wind:charge,reload:cool}},
+  guns:{rail:{wind:still,reload:bolt,jam:clearing,full:{jam:pounding}},overcharge:{wind:charge,reload:cool}},
   // The long barrel pulls the forearm down with it.
   limp:{R:{'shoulder.R':[.12,0,0],'elbow.R':[.62,0,0]}},
   // The shoe of the knee lock comes down on the floor, or the bare knee once the lock is shot off.

@@ -10,6 +10,8 @@ import {partName} from '../names.js'
 
 const {abs,max,sin,cos,atan2,PI}=Math
 export const light=w=>!big(w.spec)
+// What a mech must carry for a plan to be in its book: this item, or a gun like this.
+export const wears=id=>mech=>mech.items.some(row=>row.id===id),armed=test=>mech=>Object.values(mech.weapons).some(spec=>test({spec}))
 // A big attack is called first. The gun it is about stays quiet for `secs` seconds of the plan, so that
 // whoever hears the call and sees the stance has time to answer.
 export const warned=(p,gun,secs)=>w=>!gun(w)||p.battle.time-p.plan.since>secs
@@ -30,7 +32,7 @@ export const hide=(p,s,lair,near=30)=>{
   const {pos}=p.f.drive,cover=p.battle.solids.filter(o=>o.id===lair.cover),at=cover.map(o=>den(p,o)).filter(Boolean).sort((a,b)=>flat(a,pos)-flat(b,pos))[0]
   if(at)lair.at=at
   else if(!lair.at||!cover.length||s.seen&&flat(lair.at,pos)<3)Object.assign(lair,refuge(p,near))
-  return {...lair.at?{at:lair.at,step:true}:{band:[s.d+12,s.d+40],side:.6*p.book.side},show:-1,pace:'run'}
+  return {...lair.at?{at:lair.at,step:true,leap:true}:{band:[s.d+12,s.d+40],side:.6*p.book.side},show:-1,pace:'run'}
 }
 // The rival has a hole in its armour on a side that looks away from here. It says so and comes round to it,
 // with cold guns on the way. Whoever hears that turns that side away.
@@ -48,10 +50,12 @@ export const opened=want=>({
 export const behind=(p,d)=>{const {yaw}=p.mind;return new Vector3(p.mind.pos.x-sin(yaw)*d,0,p.mind.pos.z-cos(yaw)*d)}
 
 // How each of the crane's guns wants to be used.
+// The gun that somebody left it, by the name that this has in every hand.
+const loan=p=>p.borrowed&&p.f.weapons[p.borrowed.id].spec.item
 const USE={
-  breach:{band:[14,30],say:'Breach cannon. Coming in.',pace:'run',care:.1},
+  breach:{band:[14,30],say:'Shotgun. Coming in.',pace:'run',care:.1},
   cutter:{band:[25,60],say:'Hold still for this.',pace:'walk',care:.4},
-  siege:{band:[45,110],say:'Siege tube up.',pace:'walk',care:.5}
+  siege:{band:[45,110],say:'Rocket up.',pace:'walk',care:.5}
 }
 export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='That will not save you.',fetch='That gun is mine.',veil='Smoke out.'}={})=>({
   // Too hot or hit too hard: out of sight, open the vents, come back cold. It shoots on the way. With the
@@ -71,15 +75,15 @@ export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='Th
     done:(s,p)=>!p.f.swap&&(!!p.borrowed||!p.rack()),fail:(s,p)=>!p.f.swap&&!p.rack(),
     orders:(s,p)=>({at:p.at=p.rack()?.at??p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,show:-1,heat:55,firm:!!p.f.swap})},
   // It holds a gun that is not its own, with a few shots in it. Those are for now.
-  spend:{hold:[3,14],say:(s,p)=>USE[p.borrowed.id]?.say??'Let us see what this does.',want:(s,p)=>!p.borrowed?0:s.open||s.threat<.5||s.d<(USE[p.borrowed.id]?.band[1]??near*2)?.78:.55,fail:(s,p)=>!p.borrowed,
+  spend:{hold:[3,14],say:(s,p)=>USE[loan(p)]?.say??'Let us see what this does.',want:(s,p)=>!p.borrowed?0:s.open||s.threat<.5||s.d<(USE[loan(p)]?.band[1]??near*2)?.78:.55,fail:(s,p)=>!p.borrowed,
     begin:(s,p)=>{p.side=p.random()<.7?p.book.side:-p.book.side},
     orders:(s,p)=>{
-      const {band,pace,care}=USE[p.borrowed?.id]||{band:[near,near*2],pace:'run',care:.4}
-      return {band,pace,care,side:.2*p.side,heat:90,main:w=>w.id===p.borrowed?.id,reckless:true,blind:p.borrowed?.id==='siege'}
+      const {band,pace,care}=USE[loan(p)]||{band:[near,near*2],pace:'run',care:.4}
+      return {band,pace,care,side:.2*p.side,heat:90,main:w=>w.id===p.borrowed?.id,reckless:true,blind:loan(p)==='siege'}
     }},
-  // Smoke goes up in front of a loaded target, and it comes out on the other side. It shoots for as long as
-  // it sees anything.
-  veil:{hold:[1.5,4],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen&&s.threat>.6&&s.pain>.1?.76:0,done:s=>s.open||s.there<3||s.seen&&s.ready>.7,
+  // Smoke goes up in front of a loaded target, or of one that takes aim on one knee, and it comes out on the other side.
+  // It shoots for as long as it sees anything.
+  veil:{hold:[1.5,4],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen?(s.sniped&&s.d>40?.86:s.threat>.6&&s.pain>.1?.76:0):0,done:s=>s.open||s.there<3||s.seen&&s.ready>.7,
     begin:(s,p)=>{p.side=-p.book.side;p.at=beside(p,s,p.side,near+8,1.2)},
     orders:(s,p)=>({at:p.at,pace:s.heat>40?'walk':'run',smoke:true,heat:75})}
 })

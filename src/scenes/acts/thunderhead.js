@@ -66,7 +66,7 @@ export const thunderhead={
     yield short?.7:1.25
     me.input.brace=false
   },
-  range:36,needs:['primary'],
+  range:36,needs:['howitzerL','howitzerR'],
   *aim(s,me,foe){
     me.input.brace=true;me.play(settle);me.aim(foe)
     s.cut(

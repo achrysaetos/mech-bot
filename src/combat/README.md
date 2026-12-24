@@ -30,8 +30,7 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `primary`, `secondary`, `special` | true while the trigger is held |
 | `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it, but not while a shot that needs the stance winds up. A mech that was thrown out of it goes back in while this stays true |
 | `vent` | true for as long as the pilot wants the heat vents open |
-| `smoke` | true while the key is held. One canister goes for each new press |
-| `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
+| `hip`, `back` | true while the button is held. What a mech wears there answers to each new press: a canister of smoke goes up, a charge flies or all of them go off, the anti-missile gun starts or stops |
 | `swap` | true to change the right-arm gun at a rack. See below |
 
 The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
@@ -47,7 +46,7 @@ weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',dam
 
 A mount called `case.<weapon>` is where a gun throws out its empty case. The case then leaves when the signal `open.<weapon>` says that the breech is open, not with the shot.
 
-`slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
+`slot` is the trigger: `primary`, `secondary`, `special`, `hip` or `back`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
 
 | Kind | Needs | What it does |
 | --- | --- | --- |
@@ -58,6 +57,7 @@ A mount called `case.<weapon>` is where a gun throws out its empty case. The cas
 | `slam` | `windup`, `leap` in m/s, `splash` | Leaps, and strikes everything within `splash` metres of where it lands. No mount. A mech that has lost its jump cannot do it |
 | `mine` | `trigger` radius, `life` | Left on the floor under the mount. It strikes the nearest enemy in reach, and `splash` is `trigger` + 3 unless you set it |
 | `ram` | `min` closing speed | No trigger and no mount. `damage` is per m/s above `min`, when it runs into an enemy nose first |
+| `gear` | | It hangs on no trigger. The rules of the item fire its rounds, with `battle.stray(line,spread)` for their scatter |
 
 All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after the last shot of a burst, or after a swing has recovered. Optional fields:
 
@@ -67,9 +67,11 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `windup` | 0 | Seconds between the trigger and the shot of a gun, so that an enemy can see it coming. A stun cancels it |
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
+| `fuse` | none | Metres. A flak shell bursts when it passes this close to a mech, a missile or a drone. The rule is in [flak/rules.js](../armory/items/flak/rules.js) |
 | `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
-| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
+| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder, once the plate on that side is gone. Not a vital part |
 | `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
+| `back` | 2.4 and more | Metres from the mouth of a launcher to where its fire leaves behind it. With 0 a charge throws the missile out and its motor lights in the air |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |
@@ -83,6 +85,25 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `arm`, `recover`, `kick` | 1, .3, .3 | Seconds until a mine is live, for a mech to lower its arm after an attack, and for the `recoil` signal to fade |
 
 Kestrel deals about 55 damage a second to another Kestrel at 40 m with every trigger held, heat included, and its core has 420 health. Stay near that ratio. `npm run check -- <id>` prints what each weapon does.
+
+## Fire
+
+`rules:fire` on an item, from [fire.js](fire.js), adds burning fuel to a battle. The stream itself does no damage. Whatever burns does.
+
+- A gob that hits a mech leaves its `fuel`, in seconds, on that part. Up to 4 seconds fit on one part, so a sweep over several parts burns more than one spot. Each burning part takes `BURN` damage a second and heats the mech. Fire alone gets it to 80 of 100. Its own guns do the rest.
+- The wind of a dash or a jump blows the fuel off up to four times as fast.
+- A shield stops the gob, but part of the fuel splashes on to what is behind it.
+- A gob that meets a wall at an angle runs along it, and once more along the next one. On the floor it feeds a patch, a field of the kind `fire`. A patch burns the legs of whoever walks through it, also of the mech that laid it. Smoke does not stop it and a mech in the air does not feel it.
+- `fighter.fire` has the seconds of fuel on each burning zone, and `fighter.burning` is their sum.
+
+| Weapon field | Meaning |
+| --- | --- |
+| `round:'fuel'`, `fuel` | A shot of this shell is a gob with so many seconds of fuel. Its `damage` is `BURN` times `fuel`, for whoever counts |
+| `floor` | `[add,most]`: the seconds that a gob adds to the patch it lands on, and the most that a patch lasts |
+| `tank` | `{lasts,fills,least}`: seconds of spray until the pressure is gone, seconds until it is back, and the speed of the stream without it, as a share |
+| `spills` | `{count,speed,fuel,floor}`: a shell that bursts and throws so many gobs around |
+
+Signals for the model of a gun with a `tank`: `open.<weapon>` is the valve, `tray.<weapon>` the pressure that is used up and `lift.<weapon>` the heat of the nozzle.
 
 ## Recoil
 
@@ -120,7 +141,7 @@ hit:[
 
 A zone also has armour plate and machinery, which decide how well it works long before it is lost. See [Armour and machinery](#armour-and-machinery).
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A zone with `bolted:true`, such as Kestrel's shield, is a loose piece of armour. What is more than it has left goes on along the same line into whatever is behind it. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A zone with `bolted:true`, such as Kestrel's shield, is a loose piece of armour. What is more than it has left goes on along the same line into whatever is behind it. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. `on` is then the zone of the body that it lies on, and it is lost with that when it breaks off. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
@@ -155,21 +176,49 @@ Legs and thrusters are apart on purpose. A mech with ruined knees still flies we
 
 ## Support systems
 
-A mech carries two of three systems as boxes on its body. The rules are in [support.js](support.js). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
+What a mech wears on its hip, its back and as armor has a state in `fighter.support`, one entry for each piece, and `fighter.system(id)` finds it. Smoke and the anti-missile gun have their rules in [support.js](support.js). The others bring their own, see [the armory guide](../armory/README.md). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
 
 | Id | Charges | What it does |
 | --- | --- | --- |
 | `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
-| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It stops 200 damage at most, after the armour of the core. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on the core within 2.4 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
-| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Whatever flies within 6 m of the one that it hits goes down with it. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
+| `heavy` | 1 for each plate | Thick plates over the hull. A round of a `stream` does half its damage when it hits square on, and less the flatter it comes in, down to 15%. A `big` round goes in whole up to 65 degrees, and at worst half of it does. `explosive` ones do all they can. What a plate cannot stop goes on into the hull. A mech without its plates has the speed that they cost it |
+| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the part of the body that it lies on: the core, an arm or a leg. It stops 200 damage at most, after the armour of that part. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on that part within 1.7 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
+| `interceptor` | 8 bursts | The anti-missile gun. It is off until its button is pressed. It follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Whatever flies within 6 m of the one that it hits goes down with it. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
+| `charges` | 3 charges | Each press throws one, in an arc of about 50 m. It bites into the floor, a wall or a mech, rides along on that mech, and can be set off .7 s later. The next press then sets off all of its own, the nearest first. Anybody but the mech that wears it can also shoot it, and a blast close by sets it off. It drops when the arm or the plate that it holds on to comes off, or its wall falls |
 
 A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
 
-`fighters:[{mech,support:['smoke','bricks']}]` picks the two. Without it the mech carries its own standard pair, `mech.support.carry`. `mech.support.fits` lists everything it has a place for, and `SYSTEMS` in support.js has a name and a line of text for each. To carry over what is left into another battle, pass the old `fighter.support` as it is.
+`mech.wear({hip:'smoke',armor:'bricks'})` picks them. `mech.items` lists what a mech carries. To carry over what is left into another battle, pass `support:[{id,left,lost,on}]` or the old `fighter.support` with the fighter.
 
-Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off. `fighter.refit('smoke','bricks')` takes one system off and puts another on, complete and full. The other one stays as it is, worn or not. `fighter.spare` is the id of the one left behind, or null.
+Between rounds, `fighter.rearm()` fills all charges and hangs new bricks and plates. It cannot fill a box that was shot off, or hang anything on an arm that is gone.
 
-Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
+Each box is a zone with the name of its system, and each brick and each plate is one: `brick0` and up, `chestplate`, `thighplateL`. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
+
+## Cables
+
+`cable.js` ties two mechs together. An item gets one with `rules:cable('harpoon',{lead,seat})`: where the cable leaves the gun, and where the tip of the harpoon sits, both in the frame of the gun. Cables that are out stand in `battle.cables`.
+
+- The trigger fires, and hauls for as long as it is held. There is one shot at a time.
+- The harpoon also comes home when it missed, when the two hulls are about 3 m apart or the harpoon has reached the gun, and when the part it holds in comes off or is laid down. It lets go of a mech that falls flat or dies, and when the one who hauls falls, is stunned, overheats or opens the vents.
+- A mech that was hauled 10 m or more stumbles when it arrives. One that already stood there does not.
+- The pull is one force on both mechs. Whoever has more weight, better feet, thrusters or a stance stays where they are. A light mech pulls itself to a heavy one. One that staggers or kneels is dragged over the floor.
+- A cable that goes taut while the two move apart takes that speed off both at once, and makes them stumble or fall. The first jerk of a hook is the worst. A hook in a leg is worse too, and a hook in an arm shakes its guns.
+- Hauling makes heat: 30 a second against somebody who holds out, 22 while they come. Thrusters that pull cable out of the drum cost their owner 30 a second.
+- Shots, beams and blasts cut a cable that holds somebody. One heavy shell that strikes it squarely is enough, and a graze only frays it. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
+- A part that has a third of its health left or less, and can come off, comes off after half a second of pull.
+- Reactive bricks throw the harpoon off.
+
+| Field of a cable | What |
+| --- | --- |
+| `who`, `weapon`, `target` | Whose it is, and the fighter that it holds, or `null` |
+| `phase` | `out`, `haul` or `home` |
+| `from`, `at`, `way` | Both ends in the world, and the way from the gun to the harpoon |
+| `zone`, `joint`, `leg` | Where the harpoon sits |
+| `taut` | 0 slack, 1 all that the winch can pull, up to 1.5 on the brake |
+| `length` | Metres |
+| `hp`, `full`, `sawn`, `edge` | What is left of it, how far an edge is through, 0 to 1, and where that edge is |
+
+The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the second harpoon is seated.
 
 ## Events
 
@@ -184,30 +233,56 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
 | `spent`, `discard` | `who, weapon, at`: the last shot has left. The gun is thrown away, at the place `at` |
 | `backblast` | `who, weapon, at, dir, length` |
+| `gear` | `who, weapon, what`, and `at` and `force` from 0 to 1 when it happens away from the gun: a part of a gun moved (`turn`, `ram`, `load`), its eye found or lost the target (`sees`, `blind`), or its grenade bounced (`bounce`, with the `shot`). `GUNS` in `src/sound/guns.js` has a voice for each `what` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one: `concrete`, `steel` or `glass` |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
 | `catch` | `who, weapon, at`: a thrown weapon is back |
-| `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
+| `field` | `field, kind, who, weapon, at, radius, life`: a mine, a pool or a patch of fire appeared |
 | `hit` | `who, by, weapon, struck, zone, side, damage, hp, at, dir`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost. `dir` is the way of the blow. `weapon` is not always a gun: `tower`, `slab` and `rack` fell on the mech, `ring` and `count` are rules of the match. The page adds `surface`, the real spot on the armour, see [damage](../damage/README.md) |
+| `splash` | `who, weapon, shot, at, struck, zone, dir, normal`: a gob of burning fuel hit the fighter `struck`, or a wall or the floor with this `normal`. One gob can do that three times |
+| `alight` | `who, by, weapon`: a mech that did not burn has caught fire |
 | `hinder` | `who, by, stun, slow` |
-| `zone` | `who, by, zone, sheds, at`: a zone was lost |
+| `zone` | `who, by, zone, sheds, at`: a zone was lost. With `along`, it went with that zone, and nobody shot it off. `vel` says how fast it flew, for one that was `aloft` |
+| `glance` | `who, by, weapon, zone, share, power, at, dir, normal`: a round skipped off a plate of heavy armor. `share` of it bites, and `power` is what it would do to bare steel. A `hit` follows |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
+| `soften` | `who, by, weapon, zone, side, share, seconds, at, dir`: plasma made this side of the zone soft. `share` is how much of it, from 0 to 1 |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
 | `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long, or longer when it is hit again. It works again |
 | `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
+| `short` | `who, weapon`: the trigger was let go before the next row of a salvo, so the gun reloads now |
 | `stutter` | `who, at`: a failing reactor cut the thrusters |
 | `buckle` | `who, leg, cause, power, at`: a bad knee gave way. `cause` is `land`, `stop` or `shove`. A `stagger` or a `fall` follows |
 | `down` | `who, by, at` |
+| `hook` | `who, weapon, target, at, zone, dir`: a harpoon holds in a mech. All events of a cable have the first four |
+| `taut` | `speed`: all slack is gone while the two move apart at `speed` m/s |
+| `fray` | `left`, and `by` for a shot: something cuts into the cable |
+| `snap` | `by, taut`: the cable is cut, at the place `at` |
+| `rip` | `zone`: the harpoon tears this part off. A `zone` event with `torn` follows |
+| `free` | `why`: the harpoon lets go. `missed`, `slipped`, `let go`, `close`, `dead` or `torn` |
+| `home` | The harpoon is back in the gun |
 | `overheat`, `cooled` | `who` |
 | `vent` | `who, open`: the heat vents open or shut |
 | `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
 | `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
-| `intercept` | `who, by, shot, also, from, at, left`: the interceptor of `who` hit a shot of `by`. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
+| `intercept` | `who, by, shot, also, gun, from, at, left`: the anti-missile gun of `who` hit a shot of `by`. `gun` is 1 or 2, the barrel that fired, and `from` its muzzle. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
+| `mark` | `who, weapon, at, radius, shells, gap, left`: a mortar points at the spot `at` on the floor and calls it. The mark then lies in `battle.marks`. `left` is the seconds until the first of its `shells` lands there, and the others follow `gap` apart |
+| `flak` | `who, weapon, at, dir, met, shots, hurt`: a flak shell burst. `met` says what set it off: `mech`, `shot` or `drone` when it passed close to one, `hull` for a direct hit, `cover` for scenery or the floor, or `end` of its range. `shots` lists what it took out of the air, as `{shot,who,at}`, and a `fade` follows for each. `hurt` has the ids of the mechs in its splinters |
+| `swat` | `who, by, at`: a flak burst caught a mech in the air. Its thrusters are out for a moment and it drops |
 | `empty` | `who, system`: the last charge is used |
-| `guard` | `who, on`: the interceptor was switched |
+| `guard` | `who, on`: the anti-missile gun was switched |
+| `throw` | `who, weapon, shot, at, dir, left`: a charge left the wheel. It is in `battle.shots` until it bites |
+| `stick` | `who, weapon, shot, field, at, dir, on, material`: it bit into something at `at`, where `dir` is the way out of the surface. `on` is `{who,zone}` on a mech and null elsewhere |
+| `slip` | `who, weapon, field, shot, at`: it lost its hold and falls, as a shot again |
+| `trigger` | `who, weapon, count`: its owner set off this many |
+| `blast` | `who, by, weapon, field, at, dir, on`: one goes off, and an `impact` follows. `by` is who set it off |
+| `drone` | `who, n, stage, at`: one attack drone, 0 or 1. `spin`, `throw`, `launch`, `aim` (it hangs still, the burst comes .4 s later), `home`, `catch`, `load`, `loaded`, or `down` when it was shot down in the air |
+| `drones` | `who, on`: the pilot called them back, or sent them on again |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
+| `unfold`, `leap`, `cut`, `touchdown` | `who, at, dir, power`: a mech with leap jets crouches, lifts off, cuts its engines early or loses them, and lands. `power` is how hard, around 1. `land` comes with it |
+| `kick` | `who, at, dir, way, brake`: the side thrusters fire. `way` is 1 for a kick to its left and -1 to its right. `brake` is true for the short burst that stops it again |
+| `overdrive` | `who, on`: the rods go out of the core, or back in |
 | `motion` | `who, mark, leg, speed, clip`: a moment of a movement, for sound, dust and the camera. `mark` names it, see [ANIMATION.md](../mech/ANIMATION.md). The rest only where it fits |
 | `recoil` | `who, weapon, impulse, share, thrown, at`: a gun kicked its mech. `share` is the kick over what the mech can take right now, and `thrown` the metres it was thrown back, or 0 |
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
@@ -223,11 +298,13 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, from, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
 | `restage` | `solids`: the ids of the cover of the next round |
 
-Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
+Every shot ends with one `impact` or `fade`, except a charge, which ends with a `stick`, and one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
 
 ## Guns that change hands
 
-A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun on its right arm. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun in one of its hands. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+
+That hand is `mech.hand`. It is never the hand with the gun that makes the class: Longreach, Broadside and Stiletto take a gun with the left hand and keep their railgun, rotary cannon and submachine gun in the right one. Thunderhead takes it with the right hand, and so does Kestrel, whose left arm is a shield. `mech.other` is the hand that keeps its gun, or null. The gun fires with the button of the hand that it is in.
 
 | Step | Seconds | What happens |
 | --- | --- | --- |
@@ -240,7 +317,8 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 
 - `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
 - `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
-- `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
+- `fighter.hand`: `{home,gun,own}` of that hand, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out. `gun` is null for an empty hand. `home` and `own` are null for a hand that was empty from the start.
+- A gun has two names. In a rack it has its own, `breach`. In a hand it has the name of its weapon and of its zone there, which is `breachL` in a left hand. `mech.hand.takes` leads from the first to the second, and `mech.weapons.breachL.item` back.
 - `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
 - `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
 - `f.hand.own` is the gun that belongs to this mech, wherever it is. Two mechs of one kind each have theirs. `broken` is true once it is in pieces.
@@ -248,7 +326,7 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `battle.reload(f)` fills the gun in its hand, if that one has counted shots.
 - `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
-A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
+A mech can pick up only the guns that it was built to hold: `mech.refit([gun,...])`. A match does that for everyone in it. The gun of the other hand never changes hands: it goes with its arm. Its events have `along`, the arm that took it along.
 
 ## Footing
 
@@ -280,12 +358,15 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `venting`, `ventLeft` (seconds until the vents have done their work), `spread` (radians), `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes`, `kick` (`{standing,now}`, what it can take in kN·s), `braceState` (`{name,kind,phase,clock,level,bite}` or null), `open` (`{why,left}` while it cannot act or defend itself, or null), `given(name)` (what its stance does to `cooldown`, `spread`, `windup`, `heat` or `swap`), `askBrace(seconds)` |
 | `.works[id]`, `.strain` | Its machinery and what the wear costs, see [Armour and machinery](#armour-and-machinery) |
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`, `plate`, `whole`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
-| `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
+| `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled`. The mortar also has `mark`, the spot where its bombs would land now, and `called` while they are on their way out |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
-| `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |
+| `.support[i]` | `id`, `name`, `zone` (null for bricks and plates), `left`, `full`, `lost` (shot off), and `on` for the anti-missile gun, `armed` for the charges (how many the button sets off now). `fighter.system(id)` finds one |
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
-| `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds) |
+| `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds). A charge that has bitten has `kind:'charge'`, and `on:{who,zone}` when it sits on a mech |
+| `battle.marks[i]` | `who`, `team`, `weapon`, `at`, `radius`, `since`, `lands`, `until` (seconds of the battle), `shells`, `gap`: the spots that a mortar has called and where bombs are still to land. Missing when nobody carries one |
 | `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |
+| `battle.drones[i]` | The attack drones in the air: `who`, `team`, `n`, `zone`, `at`, `vel`, `r` (metres), `phase`. Empty or missing without any. `battle.damage` on that zone of `battle.fighters[who]` hurts one |
+| `fighter.aloft` | Zones that fly on their own, by name: `{at,vel}`. What strikes one does not push, shake or slow the mech, and an explosion meets each on its own (`fighter.bodies`) |
 
 `battle.glows(fighter)` says whether a machine is hot enough to show through smoke. `battle.veiled(from,fighter)` says whether smoke hides it, where `from` is a point or another fighter.
 

@@ -10,7 +10,7 @@ const vector=()=>new Vector3(),line=vector(),pole=vector(),elbow=vector(),rest=v
 export function reach({s,e,w},at,body,goal,bend,upper,lower){
   const l1=s.distanceTo(e),l2=e.distanceTo(w)
   line.copy(goal).sub(at)
-  const far=Math.min(l1+l2-.01,Math.max(Math.abs(l1-l2)+.05,line.length()||.05));line.normalize()
+  const far=stretch(Math.max(Math.abs(l1-l2)+.05,line.length()||.05),l1+l2-.01);line.normalize()
   if(bend)pole.copy(bend)
   else{
     // Where the elbow points when the arm is at rest.
@@ -24,16 +24,23 @@ export function reach({s,e,w},at,body,goal,bend,upper,lower){
   swing(rest.copy(e).sub(s),elbow,body,upper)
   swing(rest.copy(w).sub(e),line.multiplyScalar(far).sub(elbow),body,lower)
 }
+// How far an arm goes for a point that is `far` away. It slows down over the last bit, because an elbow that comes
+// straight at an even speed of the hand whips round at the end.
+const LAST=.03
+function stretch(far,length){
+  const last=LAST*length,over=far-length+last
+  return over>0?length-last*Math.exp(-over/last):far
+}
 // The shortest turn from where the body carries a bone to where it has to point.
 function swing(bone,to,body,out){
   out.setFromUnitVectors(from.copy(bone).normalize().applyQuaternion(body),pole.copy(to).normalize()).multiply(body)
 }
 
 const plate=vector(),line2=vector(),side=vector(),up=vector(),basis=new Matrix4(),home=new Quaternion()
-// How the right arm has to stand to bring its coupling to a dock, {at,dir,up} in the world. Returns the goal
+// How the arm that changes guns has to stand to bring its coupling to a dock, {at,dir,up} in the world. Returns the goal
 // for rig.hand in model coordinates, and `shift`, the way that the shoulder still has to go to get it there.
 export function meet(drive,{at,dir,up:above=[0,1,0]},out={at:vector(),elbow:vector(),fore:new Quaternion(),shift:vector()}){
-  const {mech,pos,yaw}=drive,{hand}=mech,{s,e,w}=drive.limbs['elbow.R'],shoulder=drive.joints['shoulder.R'].p
+  const {mech,pos,yaw}=drive,{hand}=mech,{s,e,w}=drive.limbs['elbow.'+hand.side],shoulder=drive.joints['shoulder.'+hand.side].p
   // The turn that lays the coupling, as it is drawn, along the dock.
   const face=(z,y)=>{side.crossVectors(y,z).normalize();up.crossVectors(z,side);return basis.makeBasis(side,up,z)}
   const frame=frameOf(hand)

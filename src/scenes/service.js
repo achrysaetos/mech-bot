@@ -6,7 +6,7 @@ import {Box3, Color, Group, Matrix4, Quaternion, Vector3} from 'three'
 import {Drive, TIMESTEP} from '../mech/drive.js'
 import {boxOf} from '../mech/support.js'
 import {clip} from '../mech/clip.js'
-import {BREAK, gone} from '../arena/crew.js'
+import {BREAK, comes, gone} from '../arena/crew.js'
 import {lens} from './lens.js'
 import {material} from './crew/drawing.js'
 import {machines, Truck, ease} from './crew/machines.js'
@@ -16,17 +16,17 @@ const {min,max,sin,cos,abs,hypot,exp,random}=Math
 const LEAVE=3.6,WAKE=1.9        // seconds before the round when the crew clears off, and when the mech wakes up
 const UP=new Vector3(0,1,0),V=(...n)=>new Vector3(...n),between=(a,b)=>a+random()*(b-a)
 
-// It lets itself down on its rams, in two steps, and hangs its head. A long gun is held higher by `up`.
-const down=up=>({base:{move:[0,-.62,-.06],turn:[.06,0,0]},chest:[.13,0,0],neck:[.3,.05,0],hand:{L:{at:[3.9,4.7,1.1]},R:{at:[-3.9,4.6+up,1.2]}}}),DOWN=1.7
+// It lets itself down on its rams, in two steps, and hangs its head. A long gun is held higher, by up.L and up.R.
+const down=up=>({base:{move:[0,-.62,-.06],turn:[.06,0,0]},chest:[.13,0,0],neck:[.3,.05,0],hand:{L:{at:[3.9,4.7+up.L,1.1]},R:{at:[-3.9,4.6+up.R,1.2]}}}),DOWN=1.7
 const rest=up=>clip({keys:[{t:0},
-  {t:.55,ease:'in',base:{move:[0,-.4,-.03],turn:[.02,0,0]},chest:[.04,0,0],neck:[.12,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
-  {t:.75,ease:'out',base:{move:[0,-.34,-.03],turn:[.02,0,0]},chest:[.05,0,0],neck:[.14,.05,0],hand:{L:{at:[3.9,5.2,1.2]},R:{at:[-3.9,5.1+up,1.3]}}},
+  {t:.55,ease:'in',base:{move:[0,-.4,-.03],turn:[.02,0,0]},chest:[.04,0,0],neck:[.12,.05,0],hand:{L:{at:[3.9,5.2+up.L,1.2]},R:{at:[-3.9,5.1+up.R,1.3]}}},
+  {t:.75,ease:'out',base:{move:[0,-.34,-.03],turn:[.02,0,0]},chest:[.05,0,0],neck:[.14,.05,0],hand:{L:{at:[3.9,5.2+up.L,1.2]},R:{at:[-3.9,5.1+up.R,1.3]}}},
   {t:DOWN,ease:'soft',...down(up)},{t:60,ease:'hold',...down(up)}]})
 // Power comes back: the head first, then the whole back, a shrug that seats the armour, and it stands.
 const rise=up=>clip({keys:[{t:0,...down(up)},
   {t:.34,ease:'soft',...down(up),neck:[-.16,.12,0],chest:[.1,0,0]},
   {t:.62,ease:'hold',...down(up),neck:[-.16,-.14,0],chest:[.1,0,0]},
-  {t:1.15,ease:'out',base:{move:[0,.12,0],turn:[-.03,0,0]},chest:[-.12,0,0],neck:[-.06,0,0],hand:{L:{at:[4.3,6.1,.9]},R:{at:[-4.3,6+up*.5,1]}}},
+  {t:1.15,ease:'out',base:{move:[0,.12,0],turn:[-.03,0,0]},chest:[-.12,0,0],neck:[-.06,0,0],hand:{L:{at:[4.3,6.1+up.L*.5,.9]},R:{at:[-4.3,6+up.R*.5,1]}}},
   {t:1.7,ease:'soft'}]})
 
 class Corner{
@@ -59,13 +59,15 @@ class Corner{
     this.posed();body.stand=this.stand
   }
   fresh(){const {stand,at,yaw}=this;stand.reset({at:[at.x,at.z],yaw});stand.stand.regain?.(this.fighter.gone)}
-  // How much higher the right hand has to hang for its gun to stay off the floor.
+  // How much higher each hand has to hang for its gun to stay off the floor.
   clear(){
-    const {hand}=this.fighter,gun=this.body.zones[hand?.gun?.id??hand?.home]?.parts.map(p=>p.name)??[]
-    let up=0
-    for(;gun.length&&up<1.5;up+=.1){
-      this.fresh();this.stand.scene.play(rest(up),{fade:0,at:DOWN});this.stand.step({});this.posed()
-      if(this.bounds(gun).min.y>.15)break
+    const {hand,mech}=this.fighter,up={L:0,R:0}
+    for(const [side,h] of Object.entries(mech.hands)){
+      const id=h===mech.hand&&hand.gun?.id||h?.home,gun=this.body.zones[id]?.parts.map(p=>p.name)??[]
+      for(;gun.length&&up[side]<1.5;up[side]+=.1){
+        this.fresh();this.stand.scene.play(rest(up),{fade:0,at:DOWN});this.stand.step({});this.posed()
+        if(this.bounds(gun).min.y>.15)break
+      }
     }
     return up
   }
@@ -125,17 +127,15 @@ class Corner{
   // The names of the parts that a job moves, and how.
   begin(job){
     const {fighter:f,view,body,who}=this,{mech}=f,of=zones=>zones.flatMap(z=>body.zones[z]?.parts.map(p=>p.name)??[]),seen=n=>!view.hidden.has(n)
-    const w=this.work={job,names:[],come:[],go:[],feed:[],t:0,docked:false}
+    const w=this.work={job,names:[],come:[],feed:[],t:0,docked:false}
     if(job.kind==='patch'){
-      const back=[job.zone,...f.hand&&!f.hand.gun&&(job.zone===f.hand.home||job.zone===mech.hand.zone)?[f.hand.home]:[]],off=back.filter(z=>gone(f,z))
+      const back=comes(f,job.zone),off=back.filter(z=>gone(f,z))
       // A part that was shot away comes down on a hook. The wreckage that lay about is cleared.
-      if(off.length){for(const z of off)body.mend(z);w.come=of(off).filter(n=>seen(n)||n in (mech.hand?.guns??{})||off.includes(f.hand?.home))}
+      if(off.length){for(const z of off)body.mend(z);w.come=of(off).filter(n=>seen(n)||n in (mech.hand?.guns??{})||off.some(z=>z===f.hand?.home))}
       w.names=of(back).filter(seen);if(!w.names.length)w.names=of(back)
       w.chars=back.map(z=>({parts:body.zones[z].parts.map(p=>p.name),char:body.zones[z].char}))
-    }else if(job.kind==='refit'){
-      w.go=boxOf(mech,job.drop).filter(n=>n in body.parts&&seen(n)&&!view.loose.has(n));w.come=boxOf(mech,job.take).filter(n=>n in body.parts);w.names=w.come
     }else{
-      for(const s of f.support)if(!s.lost)for(const [i,n] of (mech.support.charges[s.id]??[]).entries())if(i>=s.left&&n in body.parts)w.feed.push(n)
+      for(const s of f.support)if(!s.lost)for(const [i,n] of (mech.support?.charges[s.id]??[]).entries())if(i>=s.left&&n in body.parts)w.feed.push(n)
       for(const z of Object.values(body.zones))if(z.gone&&z.parts.some(p=>w.feed.includes(p.name)))body.mend(z.name)
       const thin=f.support.find(s=>!s.lost&&s.left<s.full)
       w.names=w.feed.length?w.feed:thin?boxOf(mech,thin.id).filter(n=>n in body.parts):of([job.load])
@@ -151,7 +151,7 @@ class Corner{
   end(){
     const {view,work}=this
     if(work){
-      for(const n of [...work.come,...work.go,...work.feed])if(!view.loose.has(n))view.node(n).scale.setScalar(view.hidden.has(n)?0:1)
+      for(const n of [...work.come,...work.feed])if(!view.loose.has(n))view.node(n).scale.setScalar(view.hidden.has(n)?0:1)
       work.tech.do('stand')
     }
     this.work=null
@@ -204,17 +204,10 @@ class Corner{
     const T=match.crew?.progress(match.crew.corners[this.who])*BREAK.work||0
     w.hooks=[]
     const hang=(names,off,turn=0)=>{this.shift(names,off,turn);const b=this.bounds(names,new Box3());w.hooks.push({b,turn})}
-    // What comes off goes up first.
-    if(w.go.length){
-      if(T<1.9)hang(w.go,V(w.side*min(1.3,T*1.6),max(0,T-.55)**2*14,-.2*T),0)
-      else for(const n of w.go)view.node(n).scale.setScalar(0)
-      if(T>.45&&!w.loosed){w.loosed=true;this.clunk(fx,w.home.spot,.8)}
-    }
     // The new part drops in fast, slows down, waits beside its place, and is pushed home.
     if(w.come.length){
-      const t=T-(w.go.length?1.35:0),low=1.55,push=2.35
-      if(t<0)for(const n of w.come)view.node(n).scale.setScalar(0)
-      else if(t<push+.25){
+      const t=T,low=1.55,push=2.35
+      if(t<push+.25){
         const k=min(1,t/low),h=22*(1-k)**2.6,in_=ease((t-low-.1)/(push-low-.1)),sway=.35*exp(-t*1.1)*sin(t*4.2)
         hang(w.come,V(w.side*(1.7*(1-in_)+sway),h+.18*(1-in_)*(1+.4*sin(t*3)),sway*.6),w.side*.5*(1-ease(k))+.08*sway)
         if(t>=push&&!w.docked){w.docked=true;this.clunk(fx,w.home.spot,1.4);stage.send('dock',this,w.home.spot)}
@@ -238,7 +231,7 @@ class Corner{
   weld(fx,dt,T){
     const w=this.work;this.arc=null
     if(!w||w.job.kind==='rearm'||w.truck.speed.length()>1.6)return
-    const from=w.come.length?(w.go.length?1.35:0)+2.7:.7
+    const from=w.come.length?2.7:.7
     if(T<from||T>4.75)return
     // Some seconds on, a moment off to look.
     const beat=(T*1.15+this.who*.4)%1.5;if(beat>1.12)return

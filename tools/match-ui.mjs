@@ -16,7 +16,7 @@ try{
   await page.evaluate(()=>arena.suspend(true))
   assert.equal(await until('fight',1),'fight')
   const hurt=(who,zone,n)=>page.evaluate(([who,zone,n])=>{const {battle}=arena.match,f=battle.fighters[who],by=battle.fighters[1-who];battle.damage(by,f,zone,n,'pike',f.centre,f.centre.sub(by.centre).normalize())},[who,zone,n])
-  await run(1);await hurt(0,'legR',1e4);await hurt(0,'core',300)
+  await run(1);await hurt(0,'legR',1e4);await hurt(0,'core',300);await hurt(1,'armL',1e4)
   // Plates come off first. The arm itself is cut free over the next pictures.
   const lies=await page.evaluate(()=>{
     const {match,cast}=arena,{battle}=match,f=battle.fighters[0],by=battle.fighters[1]
@@ -25,6 +25,8 @@ try{
     return cast[0].body.pieces.some(p=>!p.plate)
   })
   assert.ok(lies,'the arm lies on the floor')
+  // From here on nobody is hurt, so that the round goes on until the bell.
+  await page.evaluate(()=>arena.match.battle.systems.push({blow:()=>0}))
   await run(2);await snap('lost')
   assert.equal(await until('bell',1),'bell');await run(.5);await snap('bell')
   // The rival had a minute with a player who stood still. Only the arm shall count when the crew gives its advice.
@@ -46,7 +48,7 @@ try{
   await page.evaluate(()=>arena.suspend(false));await page.waitForFunction(()=>!document.querySelector('#arenaHud.ar-halted'))
   await page.keyboard.press('KeyP');assert.deepEqual(await shown(),[]);await page.keyboard.press('KeyP');assert.ok((await shown()).length);await page.evaluate(()=>arena.suspend(true))
   assert.deepEqual(await mine(),['waits',null,false]);await press('Enter');assert.deepEqual((await mine())[1],null)
-  await run(2.5);await press('Digit3');await snap('refit');await press('Digit2');await snap('rearm')
+  await run(2.5);await press('Digit2');await snap('rearm')
   await press('Digit1');await press('ArrowRight');await press('ArrowLeft');await snap('choose')
   await press('Enter');assert.deepEqual(await mine(),['works','patch:armR',false])
   await run(1);await press('Tab');await run(1);await snap('across');await press('Tab')

@@ -8,7 +8,7 @@ import {repair, workName} from '../src/arena/names.js'
 import {prizeOf} from '../src/arena/prize.js'
 import {loadMech} from './mechs.mjs'
 
-const [kestrel,thunderhead]=await Promise.all(['kestrel','thunderhead'].map(loadMech))
+const [kestrel,thunderhead,longreach,broadside]=await Promise.all(['kestrel','thunderhead','longreach','broadside'].map(loadMech))
 const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
 // Both mechs are flown by hand on bare ground, so nothing happens but what the test does.
 const hands=()=>new Match({entries:[{mech:kestrel,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}})
@@ -81,7 +81,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   battle.racks.push(rack);a.drive.pos.set(46,0,0)
   for(let i=0;i<480&&(a.hand.gun?.id!=='cutter'||a.swap);i++)m.step({swap:true})
   for(let i=0;i<480;i++)m.step()
-  for(const id of ['guns','rack'])a.weapons[id].disabled=true
+  a.weapons.rack.disabled=true
   a.drive.pos.set(-30,0,20);a.hand.gun.shots=0
   for(let i=0;i<14*120;i++)m.step()
   assert.ok(a.alive);assert.ok(battle.racks.some(r=>r.gun===a.hand.own&&r.phase==='ready'))
@@ -150,8 +150,8 @@ const crewOf=(match,who)=>match.crew.corners[who]
   for(const mech of [kestrel,thunderhead])for(const id of Object.keys(mech.works))assert.match(workName(mech,id),/^[a-z -]+$/,id)
   assert.equal(workName(thunderhead,'feed.howitzerR'),'right howitzer loader')
   m.ledger.open();a.wound({'barrel.pike':1});a.works['barrel.pike'].bent=[1,0];a.works['barrel.pike'].stage=3;m.battle.step([]);b.wound({'knee.L':.6})
-  assert.match(chief(m.ledger,0).text,/^Your survey pike barrel is bent badly\. It shoots to the left\. Aim to the right of them\.$/)
-  assert.match(chief(m.ledger,1).text,/^Their survey pike barrel is bent badly\. It shoots to your right\. Step to the other side\.$/)
+  assert.match(chief(m.ledger,0).text,/^Your heavy cannon barrel is bent badly\. It shoots to the left\. Aim to the right of them\.$/)
+  assert.match(chief(m.ledger,1).text,/^Their heavy cannon barrel is bent badly\. It shoots to your right\. Step to the other side\.$/)
 }
 {
   // The healthier side is hurt too: the other one has to wait for its choice, and sees it.
@@ -188,7 +188,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   // The break saves a mech that was being counted out. A destroyed gun is no prize.
   const m=until(hands(),'fight'),[,b]=m.battle.fighters
   while(m.clock>5)m.step()
-  for(const zone of ['armR','guns','rack'])hurt(m,1,zone,1e4)
+  for(const zone of ['armR','rack'])hurt(m,1,zone,1e4)
   while(m.phase==='fight')m.step()
   assert.ok(m.tally[1].unarmed>4)
   until(m,'fight')
@@ -206,7 +206,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.equal(a.hand.gun.id,'cutter');assert.equal(rack.gun.id,'pike')
   hurt(m,0,'cutter',a.zones.cutter.max*.8)
   const full=a.hand.gun.shots;a.hand.gun.shots=a.weapons.cutter.shots=full-3;for(const s of a.support)s.rounds=s.full
-  until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind!=='refit'),[{id:'rearm',kind:'rearm',load:'cutter'}])
+  until(m,'break');assert.deepEqual(crewOf(m,0).jobs,[{id:'rearm',kind:'rearm',load:'cutter'}])
   while(crewOf(m,0).phase!=='picks')m.step()
   assert.ok(m.choose(0,'rearm'))
   until(m,'fight');assert.equal(a.hand.gun.id,'cutter');assert.deepEqual(battle.racks,[])
@@ -254,16 +254,35 @@ const crewOf=(match,who)=>match.crew.corners[who]
   until(m,'fight');assert.ok([a.zones.armR,a.zones.pike].every(z=>!z.lost&&z.hp===z.max));assert.equal(a.hand.gun.id,'pike')
 }
 {
-  // Nobody can load a box that was shot off, so the chief sends the crew to something that helps.
-  const advice=(...more)=>{
-    const m=until(hands(),'fight'),[a]=m.battle.fighters,[box,other]=a.support
-    hurt(m,0,box.id,1e5);other.rounds=other.full-1
-    for(const zone of more)hurt(m,0,zone,1e5)
-    m.step();assert.ok(box.lost);until(m,'break')
-    return [crewOf(m,0).chief.id,box.id]
-  }
-  const [job,box]=advice();assert.equal(job,'refit:'+box)
-  assert.equal(advice('legL')[0],'patch:legL')
+  // Nobody can load a box that was shot off.
+  const m=until(hands(),'fight'),[a]=m.battle.fighters,[box]=a.support
+  box.rounds=1;hurt(m,0,box.id,1e5);hurt(m,0,'legL',1e5);m.step();assert.ok(box.lost);until(m,'break')
+  assert.deepEqual([crewOf(m,0).jobs.map(j=>j.id),crewOf(m,0).chief.id],[['patch:legL'],'patch:legL'])
+}
+{
+  // The gun of the left hand goes with its arm, and comes back with it.
+  const m=until(new Match({entries:[{mech:thunderhead,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2}),'fight'),[a]=m.battle.fighters,{home}=thunderhead.other
+  hurt(m,0,'armL',1e5);m.step();m.step();assert.ok(a.zones[home].lost&&a.weapons[home].disabled)
+  until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),['patch:armL'])
+  assert.ok(m.choose(0,'patch:armL')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:armL')));until(m,'fight')
+  assert.ok(!a.zones[home].lost&&!a.weapons[home].disabled,'the gun is back in the hand')
+}
+{
+  // Longreach takes a crane's gun with its left hand. The crew looks after what that hand had, the winner gets the railgun.
+  const m=until(new Match({entries:[{mech:longreach,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}}),'fight'),{battle}=m,[a]=battle.fighters
+  const step=(seconds,input={},done=()=>false)=>{for(let i=0;i<seconds*120&&!done();i++)m.step(input)},rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0);step(5,{swap:true},()=>a.hand.gun?.id==='cutterL'&&!a.swap)
+  assert.equal(a.hand.gun.id,'cutterL');step(4,{},()=>rack.gun);assert.equal(rack.gun?.id,'machinegun','in a rack it has its plain name')
+  assert.ok(!a.weapons.rail.disabled);assert.equal(prizeOf(a).weapon,'rail')
+  // Once that is empty, the crane brings the machine gun back.
+  step(4);a.drive.pos.set(-30,0,20);a.hand.gun.shots=0;step(8)
+  const own=battle.racks.find(r=>r.gun?.id==='machinegun'&&r.phase==='ready');assert.ok(own);assert.equal(a.hand.gun,null)
+  a.drive.pos.set(own.at[0]+6,0,own.at[1]);step(5,{swap:true},()=>a.hand.gun&&!a.swap);assert.equal(a.hand.gun.id,'machinegunL')
+  // The crew hangs each gun on the arm that it belongs to. The horn sounds before it is counted out.
+  step(60,{},()=>m.clock<3);hurt(m,0,'armL',1e5);hurt(m,0,'rail',1e5);m.step();m.step();assert.ok(a.zones.armL.lost&&!a.hand.gun&&a.zones.rail.lost)
+  until(m,'break');const jobs=crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id);assert.ok(jobs.includes('patch:armL')&&jobs.includes('patch:rail'),jobs.join())
+  assert.ok(m.choose(0,'patch:armL')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:armL')));until(m,'fight')
+  assert.equal(a.hand.gun?.id,'machinegunL');assert.ok(!a.weapons.machinegunL.disabled);assert.ok(a.weapons.rail.disabled)
 }
 {
   // Eight pellets from one shot of the breach cannon are one hit, for the result and for the chief.
@@ -280,19 +299,14 @@ const crewOf=(match,who)=>match.crew.corners[who]
   assert.ok(m.tally[0].landed<=m.tally[0].fired)
 }
 {
-  // Support systems keep what they had left. Full ones need no crew, and the one left behind can be fitted.
-  const m=until(hands(),'fight'),[a,b]=m.battle.fighters,left=f=>Object.fromEntries(f.support.map(s=>[s.id,s.left]))
-  const {spare}=a,[one,two]=a.support.map(s=>s.id)
+  // Gear keeps what it had left. Full gear needs no crew.
+  const m=until(hands(),'fight'),[a]=m.battle.fighters,left=()=>a.support.map(s=>[s.id,s.left]),full=left()
   hurt(m,0,'core',50);hurt(m,1,'core',90)
-  until(m,'break');m.step()
-  assert.deepEqual(crewOf(m,0).jobs.map(j=>j.id),['refit:'+one,'refit:'+two],'full systems need no re-arming')
-  assert.ok(m.choose(0,'refit:'+two));until(m,'fight')
-  assert.deepEqual([a.support.map(s=>s.id),a.spare],[[one,spare],two])
-  a.support[0].rounds=1;const rest=left(a)
-  until(m,'break');assert.deepEqual(left(a),rest);m.step()
+  until(m,'break');m.step();assert.deepEqual(crewOf(m,0).jobs,[],'full gear needs no re-arming')
+  until(m,'fight');a.support[0].rounds=1;const rest=left()
+  until(m,'break');assert.deepEqual(left(),rest);m.step()
   assert.ok(m.choose(0,'rearm'));until(m,'fight')
-  assert.ok(a.support.every(s=>s.left===s.full))
-  assert.equal(b.support.length,2)
+  assert.deepEqual(left(),full)
 }
 {
   // A swap that the horn interrupts ends with the new gun in the hand. The crane takes its racks away, and nobody
@@ -320,7 +334,7 @@ const crewOf=(match,who)=>match.crew.corners[who]
   const round=(...hits)=>{ledger.open();Object.assign(ledger.now,{time:60,still:[20,20]});for(const [damage,extra] of hits)ledger.now.hits.push({who:0,by:1,weapon:'guns',zone:'core',side:'front',damage,still:false,why:null,...extra})}
   const said=[],hear=()=>{const fact=chief(ledger,0,said);said.push(fact);return fact.text}
   round([100,{why:'vent'}],[100]);assert.equal(hear(),'You took half of your damage while you were venting. Vent behind cover.')
-  round([10,{why:'vent'}],[190,{weapon:'rack'}]);assert.match(hear(),/^You took nearly all of your damage from their cassette rack\./)
+  round([10,{why:'vent'}],[190,{weapon:'rack'}]);assert.match(hear(),/^You took nearly all of your damage from their guided missiles\./)
   round([100,{side:'rear'}],[50,{weapon:'pike'}],[50]);assert.match(hear(),/^You took half of your damage in the back/)
   said.length=0;said.push({kind:'vent',part:.5});round([4,{why:'vent'}],[70,{weapon:'pike'}],[70],[70,{weapon:'rack'}])
   assert.equal(hear(),'Better. You took only 2% of your damage while you were venting this time.')
@@ -334,7 +348,11 @@ const crewOf=(match,who)=>match.crew.corners[who]
   said.length=0;round();const shoot=(shot,far)=>ledger.record({type:'fire',who:0,weapon:'rack',shot,far})
   for(let i=1;i<=10;i++)shoot(i)
   for(let i=1;i<=5;i++)ledger.record({type:'intercept',who:1,by:0,shot:i})
-  assert.match(hear(),/^Their interceptor shot down 5 of the 10 shots from your cassette rack\. It has \d rounds left\.$/)
+  assert.match(hear(),/^Their anti-missile gun shot down 5 of the 10 shots from your guided missiles\./)
+  // Neither are those that burst in the flak of the rival, which has no rounds to count.
+  said.length=0;round();for(let i=1;i<=10;i++)shoot(i)
+  ledger.record({type:'flak',who:1,shots:[1,2,3,4].map(shot=>({shot,who:0}))})
+  assert.match(hear(),/^Their flak gun shot down 4 of the 10 shots from your guided missiles\. Fire right after/)
   said.length=0;round();assert.equal(hear(),'Nobody landed a shot. Get closer.')
   assert.ok(a.alive)
 }
@@ -342,5 +360,21 @@ const crewOf=(match,who)=>match.crew.corners[who]
   const trail=m=>JSON.stringify([m.battle.snapshot(),m.tally,m.standings])
   const both=[0,1].map(()=>run(new Match({entries:[{mech:thunderhead},{mech:kestrel}],seed:6})))
   assert.equal(trail(both[0]),trail(both[1]),'the same seed gives the same breaks');assert.ok(both[0].round>1)
+}
+{
+  // The belt of Broadside's right gun goes with the arm and comes back with it. One that was shot off alone is a job of its own.
+  const m=until(new Match({entries:[{mech:broadside,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}}),'fight'),{battle}=m,[f]=battle.fighters,struck=zone=>f.volumes.some(v=>v.zone===zone)
+  assert.ok(struck('belt'))
+  hurt(m,0,'armR',1e4)
+  const went=m.step().filter(e=>e.type==='zone'&&e.along==='armR').map(e=>e.zone)
+  assert.ok(went.includes('belt')&&went.includes('rotary')&&f.zones.belt.lost&&!struck('belt'),'the belt stays in the air without its arm')
+  until(m,'break')
+  for(let i=0;i<BREAK.length*120&&crewOf(m,0).phase!=='picks';i++)m.step()
+  assert.ok(!crewOf(m,0).jobs.some(j=>j.zone==='belt'),'nobody can hang up a belt without the arm');assert.ok(m.choose(0,'patch:armR'))
+  let done=null
+  for(let i=0;i<BREAK.length*120&&!done;i++)done=m.step().find(e=>e.type==='crew'&&e.who===0&&e.stage==='done')
+  assert.deepEqual([...done.back].sort(),['armR','belt','rotary']);assert.ok(!f.zones.belt.lost&&!f.weapons.rotary.disabled&&struck('belt'))
+  until(m,'fight');hurt(m,0,'belt',1e4);m.step();assert.ok(f.zones.belt.lost&&!f.zones.armR.lost)
+  until(m,'break');assert.ok(crewOf(m,0).jobs.some(j=>j.id==='patch:belt'))
 }
 console.log('Three rounds carry their damage, and each crew does one job in a break')

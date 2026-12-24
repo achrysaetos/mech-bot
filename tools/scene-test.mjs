@@ -65,25 +65,69 @@ try{
       const {fighters}=arena.match.battle,rounds=()=>fighters[1].system('interceptor')?.rounds,before=rounds(),end=T.pass()
       return {end,checks:{'the finish comes first':end.name==='finish','then the rival\'s gun, or the victory':end.next===T.after(),'the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'the loser lets the last volley in':rounds()===before,'it is quick':end.t<12}}
     },pair)
+  await test('a winner who still rises on the leap jets comes down and finishes',async()=>{
+    const ends=[]
+    for(const wait of [12,60]){
+      await arena.start({seed:11,entrance:true,entries:[{id:'kestrel',loadout:{back:'leapjets'},pilot:'player'},{id:'broadside',pilot:{skill:.6}}]});arena.suspend(true);arena.skip()
+      const {match}=arena,[me,foe]=match.battle.fighters
+      while(match.phase!=='fight')match.step({})
+      for(let i=0,up=0;i<900&&up<wait;i++){match.step({back:i<20});up+=me.drive.altitude>0}
+      const rising=me.drive.vy>0;match.finish(foe,'count',Infinity);arena.advance(1/60)
+      const end=T.pass();ends.push(rising&&end.name==='finish'&&end.t<12&&me.alive)
+    }
+    return {ends,checks:{'the finish ends':ends.every(Boolean)}}
+  })
+  await test('a winner who burns lives through its own finish',async()=>{
+    await arena.start({seed:11,entrance:true,entries:[{id:'broadside',loadout:{left:'flamethrower',armor:null},pilot:'player'},{id:'stiletto',pilot:{skill:.6}}]});arena.suspend(true);arena.skip()
+    const {match}=arena,[foe,me]=match.battle.fighters,core=Object.values(me.zones).find(z=>z.vital)
+    while(match.phase!=='fight')match.step({})
+    for(let i=0;i<2400&&!(me.fire.core>1);i++){
+      const {x,z}=foe.drive.pos;me.drive.pos.set(x+Math.sin(foe.drive.yaw)*13,0,z+Math.cos(foe.drive.yaw)*13)
+      match.step({aim:me.centre.toArray(),secondary:true});core.hp=core.max
+    }
+    const burnt=me.fire.core;core.hp=5;match.finish(foe,'count',Infinity);arena.advance(1/60)
+    const end=T.pass()
+    return {end,burnt,checks:{'it burned':burnt>1,'it lives':me.alive&&core.hp>0,'it fires the last shot':end.stages.includes('fire'),'it is quick':end.t<12}}
+  })
   for(const [a,b] of [['kestrel','thunderhead'],['thunderhead','stiletto'],['stiletto','broadside'],['longreach','kestrel'],['broadside','longreach']])
     await test(a+' takes the gun of '+b,async([a,b])=>{
-      const gun=()=>arena.scenes.guns,own=f=>f.mech.hand.home
+      const gun=()=>arena.scenes.guns,own=f=>f.mech.hand.home,prize=f=>f.mech.hands.R.home
       await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass()
       const {match}=arena,[f,g]=match.battle.fighters,end=T.pass(),{gap}=gun()
       T.run(1)
-      const held=gun().holder===f&&!f.hand.gun&&f.stowed.has(own(f)),bare=g.stowed.has(own(g)),shown=gun().shown
+      const held=gun().holder===f&&!f.hand.gun&&f.stowed.has(own(f)),bare=g.stowed.has(prize(g)),shown=gun().shown
       await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass();T.run(.5);arena.skip()
       const skipped=arena.scene?.name==='victory'&&gun().holder===arena.match.battle.fighters[0]
       await T.start(a,b);const [n]=arena.match.battle.fighters
       return {end,gap,checks:{'it plays':end.name==='trophy'&&end.next==='victory','in order':end.stages.join().endsWith('drop,grip,lock,raise'),'it is quick':end.t<5,'the claws are at the gun':gap<.4,
         'the winner holds it':held&&shown===match.prize.weapon,'the rival has lost it':bare,'it can be skipped':skipped,'the next fight starts with the own gun':n.hand.gun.id===own(n)&&!n.stowed.has(own(n))&&!gun().holder&&!gun().shown}}
     },[a,b])
+  for(const [a,b] of [['thunderhead','kestrel'],['kestrel','broadside']])
+    await test(a+' with a dead arm leaves the gun of '+b+' in the floor',async([a,b])=>{
+      const gun=()=>arena.scenes.guns,lose=()=>{const {match}=arena,[f]=match.battle.fighters;T.fight(300);match.battle.damage(match.battle.fighters[1],f,f.mech.hand.zone,9999,'count',f.centre,f.centre.clone().normalize());T.fight(30);return f}
+      await T.start(a,b,{entrance:true});arena.skip();const f=lose();T.beat();T.pass()
+      const {match}=arena,end=T.pass();T.run(1)
+      const left=!gun().holder&&gun().shown===match.prize.weapon
+      await T.start(a,b,{entrance:true});arena.skip();lose();T.beat();T.pass();T.run(.6);arena.skip();T.run(.1)
+      const skipped=arena.scene?.name==='victory'&&!gun().holder&&!!gun().shown
+      return {end,checks:{'its arm is dead':f.zones[f.mech.hand.zone].lost&&f.alive,'it plays':end.name==='trophy'&&end.next==='victory','it only stands over it':end.stages.join().endsWith('drop,stand')||end.stages.join().endsWith('drop,stand,end'),'it is quick':end.t<6,'the gun stays in the floor':left,'also after a skip':skipped}}
+    },[a,b])
   await test('a gun that was shot off is not taken',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip()
     const {match}=arena,[,g]=match.battle.fighters
-    T.fight(300);g.zones[g.mech.hand.zone].lost=true;T.beat()
+    T.fight(300);g.zones[g.mech.hands.R.zone].lost=true;T.beat()
     const end=T.pass()
     return {end,checks:{'the victory comes':end.next==='victory','no prize':!match.prize}}
+  })
+  await test('a gun that the wall does not keep is not lifted',async()=>{
+    const seen=[]
+    for(const loadout of [{right:'breach'},{}]){
+      await arena.start({seed:11,entrance:true,entries:[{id:'kestrel',pilot:'player'},{id:'thunderhead',loadout,pilot:{skill:.6}}]});arena.suspend(true);arena.skip()
+      T.fight(300)
+      T.beat();T.pass();if(arena.scene?.name==='trophy')T.run(3)
+      seen.push(!!arena.scenes.guns.shown)
+    }
+    return {seen,checks:{'only its own gun is lifted':seen.join()==='false,true'}}
   })
   await test('a finish can be skipped, but not at once',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.beat()
@@ -130,7 +174,7 @@ try{
     return {end,checks:{'it ends':end.next===T.after(),'the loser is down':!fighters[1].alive,'it does not wait for a shot':end.t<10}}
   })
   // The crews. Each case: who, what is shot off before the break, and the job.
-  for(const [who,lose,kind] of [['kestrel','armL','patch'],['broadside','armR','patch'],['stiletto','legR','patch'],['longreach',null,'rearm'],['thunderhead',null,'refit']])
+  for(const [who,lose,kind] of [['kestrel','armL','patch'],['broadside','armR','patch'],['stiletto','legR','patch'],['longreach',null,'rearm'],['thunderhead','armL','patch']])
     await test('the crew of '+who+' does a '+kind+', and the fight is the one without it',async([who,lose,kind])=>{
       const begin=async()=>{
         await T.start(who,'kestrel');const {match}=arena,{battle}=match,step=battle.step
@@ -158,7 +202,7 @@ try{
           if(!Number.isFinite(camera.position.x+camera.quaternion.w))bad++
           // The mech goes down on its legs and hangs its head, and nothing of it goes through the floor.
           if(i%12===0){
-            const {view,body,fighter:{mech}}=c,own=view.names.filter(n=>body.parts[n]&&!view.hidden.has(n)&&!view.loose.has(n)&&!c.work?.come.includes(n)&&!c.work?.go.includes(n)),on=j=>view.node(own.find(n=>mech.parts[n]?.joint===j))
+            const {view,body,fighter:{mech}}=c,own=view.names.filter(n=>body.parts[n]&&!view.hidden.has(n)&&!view.loose.has(n)&&!c.work?.come.includes(n)),on=j=>view.node(own.find(n=>mech.parts[n]?.joint===j))
             const hips=on('waist').position.y,{x,y,z,w}=on('neck').quaternion,face=2*(y*z-w*x)
             tall??=hips;low=Math.min(low,hips);bow=Math.min(bow,face);floor=Math.min(floor,c.bounds(own).min.y)
           }

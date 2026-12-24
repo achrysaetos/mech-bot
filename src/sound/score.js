@@ -5,6 +5,8 @@ import {Vector3} from 'three'
 import {MOMENTS, HELD} from './moments.js'
 import {characterOf} from './machines.js'
 import {louder} from './mixer.js'
+import {flames} from './guns/fire.js'
+import {winch} from './guns/harpoon.js'
 
 const {min,max,abs,hypot,sqrt,sin,exp,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const between=(a,b)=>a+(b-a)*random()
@@ -34,7 +36,7 @@ export class Score{
   quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,staged:false,lockAt:0,coreAt:0,outAt:0,tuned:0,said:{until:0},shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
-    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
+    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),spool:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),loading:new Map(),called:null,freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
     this.count=Math.ceil(match.clock)+1
   }
   stop(){
@@ -52,7 +54,7 @@ export class Score{
     const w=e.weapon&&this.actors[e.type==='hit'?e.by:e.who]?.f.weapons[e.weapon]
     // Whether a shot met plate or went into open machinery.
     const zone=e.type==='hit'&&this.actors[e.who].f.zones[e.struck]
-    this.queue.push({e,spec:w?.spec,last:e.type==='fire'&&!!w&&w.left<=0,bare:!!zone?.plate&&!(zone.plate[e.side]>0)})
+    this.queue.push({e,spec:w?.spec,last:e.type==='fire'&&!!w&&w.left<=0,wait:max(0,(w?.at??0)-e.time),bare:!!zone?.plate&&!(zone.plate[e.side]>0)})
   }
   update(world,match,dt){
     const {mixer,eye}=this,{battle}=match,pace=max(.05,eye.pace??1)
@@ -62,10 +64,10 @@ export class Score{
     // The veil of walls between a sound and the ear is looked up a few times a second.
     if((this.tuned-=dt)<=0){this.tuned=.12;this.shade.clear()}
     // A sound that fails is not worth a fight that stops.
-    for(const {e,spec,last,bare} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,bare,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
+    for(const {e,spec,last,wait,bare} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,wait,bare,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
     this.from=battle.time
     for(const a of this.actors)this.body(a,world,dt)
-    this.shots(battle,pace);this.arena(match,dt);this.cockpit(match,dt)
+    this.shots(battle,pace);flames(this);this.arena(match,dt);this.cockpit(match,dt)
     mixer.track()
   }
 
@@ -134,7 +136,16 @@ export class Score{
     run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(max(clamp((drive.push.length()-1)/5,0,1.4),drive.reactions?.dragging?.9*max(lame.L,lame.R):0)):-60,.8+.05*drive.push.length())
     const open=f.alive&&(f.overheated||f.venting)
     run('steam','aid.steam',open?-1:-60,1)
-    this.arms(a,run)
+    // The fans of its drones, wherever those fly. One that comes closer sounds higher.
+    for(const d of f.system('drones')?.drones??[]){
+      const {ear}=mixer,dx=ear.x-d.at.x,dy=ear.y-d.at.y,dz=ear.z-d.at.z,closing=(dx*d.vel.x+dy*d.vel.y+dz*d.vel.z)/(hypot(dx,dy,dz)||1),key='drone'+f.id+d.n,turns=d.rate/75
+      run('drone'+d.n,'gun.drones.fan',turns>.12&&!f.zones[d.zone].lost?louder(min(1,turns*turns))+(own&&!d.aloft?2:0):-60,(.35+.65*turns)*(d.n?1.05:.97)*343/(343-clamp(closing,-60,60)),{at:d.at.toArray(),behind:d.aloft?this.behind(d.at.toArray(),key):veil,time:.04})
+    }
+    // The gear on its back. Its rules set `burn` and `wild`, 0 to 1.
+    const burn=f.alive&&f.system('leapjets')?.burn||0,wild=f.alive&&f.system('overdrive')?.wild||0
+    run('roar','jets.roar',burn>.02?louder(burn)+(own?1:0):-60,.8+.3*burn,{time:.03})
+    run('whine','jets.whine',wild>.02?louder(wild)+(own?3:0):-60,.65+.75*wild,{time:.08})
+    this.arms(a,run);winch(a,run,own,world)
     // Nothing takes the heat away from a dead radiator, so the metal around it stretches and ticks.
     if(!open&&f.alive&&k.cooling>.35&&f.heat>45&&this.clock>a.ticked){a.ticked=this.clock+between(1.8,2.6);this.say(id+'.cool',this.piece(f,'cooling'),{gain:8*k.cooling*f.heat/100+(own?4:0),near:own})}
     if(jet>.25&&a.jet<=.25&&this.clock-a.burning>.35)this.say(id+'.ignite',at,{near:own})
@@ -148,6 +159,7 @@ export class Score{
     }
     // A stun, a lost gun or the bell stops a charge. `fire` takes it off the list, so that it rings out.
     for(const [weapon,voice] of a.charging)if(f.weapons[weapon]?.phase!=='windup'){mixer.cut(voice);a.charging.delete(weapon)}
+    for(const [weapon,voice] of a.loading){const w=f.weapons[weapon];if(!f.alive||w.disabled||!w.clock&&w.phase==='ready'){if(voice)mixer.cut(voice);a.loading.delete(weapon)}}
     if(own)for(const w of a.armed)if(!f.weapons[w]||f.weapons[w].disabled)a.armed.delete(w)
       else if(f.weapons[w].phase==='ready'&&!f.weapons[w].clock){a.armed.delete(w);this.tell('pit.ready')}
   }

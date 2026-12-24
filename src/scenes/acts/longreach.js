@@ -55,7 +55,7 @@ export const longreach={
     me.aim(()=>me.ahead(90,8));s.send('ready')
     yield short?.7:1.05
   },
-  range:64,needs:['special'],
+  range:64,needs:['overcharge'],
   *aim(s,me,foe){
     me.input.brace=true;me.play(shoot);me.aim(foe)
     s.cut(
@@ -66,7 +66,7 @@ export const longreach={
   },
   // One charged shot. Nothing, for a moment. Then it falls.
   *fire(s,me,foe,{watch}){
-    me.pull('special')
+    me.pull('primary')
     yield .7
     s.cut({of:me.facing(foe),from:[[-6.6,8.8,-12],[-5.6,8.2,-10.4]],look:[()=>foe.heart(),()=>foe.heart()],fov:[26,17],time:.9,ease:'in',hand:.06})
     yield ()=>me.heard('fire')

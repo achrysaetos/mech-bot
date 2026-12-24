@@ -38,6 +38,7 @@ export const handling={
 | `guns.<id>.salvo` | clip over a burst, 0 at the first shot and 1 at the last. `reload` has to begin with the pose it ends in |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
 | `guns.<id>.jam` | clip over the time that the gun is jammed, 0 to 1. The same drive that moves it in a fight does it: the breech is pounded on the hip, a slide is torn back |
+| `guns.<id>.full` | `{jam:clip,reload:clip}`: what it does instead when the other hand holds a gun as well. Longreach tears back the slide of its rifle with a free left hand, and pounds the butt on its hip when there is a gun in it |
 | `guns.<id>.cycle` | `{open:keys,recoil:keys}`: which moving parts of the gun work during the jam. The keys are like those of `open` |
 | `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 1, and how many radians the arm trembles |
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
@@ -54,7 +55,15 @@ export const handling={
 
 `kick` is measured at a third of what the body can take standing. Bigger and smaller shots scale from there by the `impulse` of the weapon, and the limit of the stance makes the body stiffer.
 
-The guns from the crane have their own rows in `carried.js`, one for all mechs. A mech that wants another answer to one of them names it in its own `guns`.
+## Any gun, either hand
+Everything is written once, for the right hand. For a gun in the left hand the clips are played in a mirror.
+
+- `rowOf(mech,id)` in `carried.js` puts the row of a weapon together, field by field. What the mech says in its own `guns` goes before what the item brings along as `handling`, and that before what everybody does. A gun that says nothing about jams is thrown against the end of the arm's reach, which works for any of them.
+- A mech names a gun by its item (`breach`) to say it for both hands. The id of the weapon (`breachL`) is for one hand alone, and is not mirrored.
+- `ready`, `vent` and the clips of `brace` are written for a left hand that is free. As soon as it holds a gun, the left arm does what the right one does.
+- A hand that holds something never takes hold of anything else: `hand` goals of a `jam` or a `reload` are left out for it. Write a `full` clip where the move needs that hand.
+- The hand that takes guns from a rack is `mech.hand`, and `mech.other` keeps what the class was built with. The clips of the swap follow that side, and a hand that lay on a knee lets go of it first.
+- The body leans against the difference between what its two hands carry.
 
 ## Worn arms and guns
 The rules wear out the machinery ([Armour and machinery](../combat/README.md#armour-and-machinery)). `drive.strain.k[id]` says how much of a piece is gone, from 0 to 1, and everything below grows with it. Nothing starts at a stage.

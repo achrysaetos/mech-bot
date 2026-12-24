@@ -53,8 +53,9 @@ const LETTERS={
   U:[[[1.8,0],[1,0],[0,1],[0,6],[1.15,6],[1.15,1.45],[1.45,1.15],[1.8,1.15]],[[2.2,0],[3,0],[4,1],[4,6],[2.85,6],[2.85,1.45],[2.55,1.15],[2.2,1.15]]]
 }
 // Stencilled text on the face z = 0, `h` tall and centred on x, y.
-export function stencil(f,text,[x,y,z=0],h,mat='ink'){
-  if(h<(far(f)?.3:f.lite?.14:0))return
+export function stencil(on,text,[a,b,z=0],h,mat='ink'){
+  if(h<(far(on)?.3:on.lite?.14:0))return
+  const f=on.at([a,b,0]).text,x=0,y=0
   const k=h/6,wide=c=>c===' '?2.4:c==='I'||c==='1'?3.6:4.9
   // Forge would drop the short strokes of the fight version and straighten their corners.
   const g=fine(f),stroke=f.lite?p=>{const m=smoothShade(prism(ccw(p),z-.004,z+.006),26);g.add(mat,m,'letter')}:p=>g.plate(mat,'z',p,z-.004,z+.006,.0015,'letter')
@@ -81,7 +82,7 @@ export function shoe(f,to=-.44){
   // Bayonet spigot that turns in the plate, with its four lugs.
   const p=f.face([-.012,0,0],'x')
   p.disk('nickel',[0,0,.004],'z',.14,.06,.01,30);p.disk('dark',[0,0,.036],'z',.09,.02,.005,24)
-  for(let i=0;i<4;i++)p.at(O,[0,0,i*PI/2+PI/4]).pad('nickel',[.15,0,.012],.05,.07,.034,.012,.005)
+  for(let i=0;i<4;i++)p.at(O,[0,0,i*PI/2+PI/4]).pad('nickel',[.15,0,.0135],.05,.07,.034,.012,.005)
 }
 // Upright bar for the fist, on an arm from the gun that passes under it. `wall` is the side of the gun.
 export function handle(f,{grip:[x,y,z],fist=.4},wall){

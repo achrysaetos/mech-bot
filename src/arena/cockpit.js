@@ -2,20 +2,19 @@
 // what is wrong with it in words, the guns with their keys, support, stance, and what the crew and the rival say.
 // How a mech is doing is read off the machine: there is no bar and no number for it. The words are in condition.js.
 // The crosshair with heat and reloads is in glass.js.
-import {look, el, key, ticks} from '../ui/look.js'
+import {look, el, key} from '../ui/look.js'
 import {clockOf} from './card.js'
 import {cutaway} from './cutaway.js'
 import {coreLevel, coreWord, faults, news} from './condition.js'
 import {advice} from './chief.js'
-import {triggers, unarmed, landing} from './readout.js'
+import {unarmed, landing} from './readout.js'
+import {arms} from './arms.js'
 
 const {ceil,max,min,round,exp,abs,hypot}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const SAY=3.4,GAP=.35          // seconds that a line stays, and until the next one
 const HINT=7                   // seconds into the fight that the keys of the camera are shown
-const FAST=5                   // support with more charges than this is written as a number
 const STEPS={drop:'Old gun away',reach:'Reaching for the gun',lock:'Locking on, the arm is open',wake:'Gun powers up'}
 const OPEN={fallen:'Down',thrown:'Thrown back',staggered:'Stumbling',rising:'Getting up',vent:'Vents open',heat:'Overheated'}
-const WORDS={ready:'Ready',wind:'Firing',jam:'Jammed',hot:'Too hot',empty:'Empty',lost:'Destroyed'}
 const METRE=16.5,FINGER=.5      // pixels that a metre of a mech takes up, so that a big one looks big, and how much of that beside the buttons for fingers
 const LINES=3                  // faults that are named beside the own mech, at most
 const FRESH=5                  // seconds that a new one comes before those that are worse, and that wear is told
@@ -58,7 +57,6 @@ const css=`
 .dk-hull{font-size:calc(20px*max(1,var(--u)));line-height:1.1;margin-top:2px}
 .dk-hull[data-level="0"]{color:var(--ink2)}.dk-hull[data-level="2"]{color:var(--you)}.dk-hull[data-level="3"]{color:var(--foe)}
 .dk-facts{position:relative;display:grid;gap:5px;font-size:calc(17px*max(1,var(--u)));white-space:nowrap;padding-bottom:2px}
-.dk-list{display:contents}
 .dk-row{display:flex;align-items:center;gap:8px;transition:color .16s}
 .dk-row .key{margin:0;background:#07090ab0}
 .dk-row.off{color:var(--ink2)}.dk-row.off .ticks{opacity:.6}
@@ -66,26 +64,9 @@ const css=`
 .dk-row.lit{color:var(--you)}
 .dk-facts em{font-style:normal;color:var(--ink2);font-size:.86em}
 .dk-row.lit em{color:inherit}
-.dk-guns{right:max(26px,env(safe-area-inset-right));bottom:var(--y);display:grid;gap:calc(13px*var(--u));justify-items:end;text-align:right;white-space:nowrap}
-/* The sound button stands below whenever style.js shows it: while nobody plays, and in a pause. */
-#arenaHud:not(.ar-playing:not(.ar-halted)) .dk-guns{bottom:calc(var(--y) + 34px)}
-.dk-gun{display:grid;grid-template-columns:1fr auto;gap:1px 12px;align-items:center;width:max-content}
-.dk-gun .key{grid-area:1/2/3/3;margin:0;width:2.7em;height:2.1em}
-.dk-gun .t20{font-size:calc(20px*max(1,var(--u)))}
-.dk-gun small{font-size:calc(15px*max(1,var(--u)));color:var(--ink2);display:flex;gap:9px;justify-content:flex-end;align-items:center}
-.dk-gun .dk-load{grid-column:1/3;height:2px;margin-top:4px;min-width:calc(170px*var(--u));background:var(--ink3)}
-.dk-load i{display:block;height:100%;background:var(--ink);transform-origin:right;transform:scaleX(var(--v,1))}
-.dk-gun[data-state=wind]{color:var(--you)}.dk-gun[data-state=wind] .dk-load i{background:var(--you)}
-.dk-gun[data-state=hot] .dk-load i{background:var(--foe)}.dk-gun[data-state=hot] small b{color:var(--foe)}
-.dk-gun[data-state=jam]{color:var(--foe)}.dk-gun[data-state=jam] small{color:inherit}.dk-gun[data-state=jam] .dk-load i{background:var(--foe)}
-.dk-gun:is([data-state=lost],[data-state=empty]){color:var(--ink3)}
-.dk-gun:is([data-state=lost],[data-state=empty]) small{color:var(--foe)}
-.dk-gun[data-state=lost] .t20{text-decoration:line-through}
-.dk-gun:is([data-state=lost],[data-state=empty]) .dk-load{visibility:hidden}
-.dk-gun small b{font-weight:500}.dk-gun small .warn{color:var(--you)}
 .dk-ask{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);text-align:center;white-space:nowrap;display:grid;justify-items:center;gap:6px;font-size:22px;padding:7px 16px;background:var(--shade)}
 .dk-ask p{margin:0}
-.dk-hint{left:50%;bottom:calc(var(--y) + 74px*var(--u));transform:translateX(-50%);white-space:nowrap;display:flex;gap:calc(200px*var(--u));font-size:18px;color:var(--ink2)}
+.dk-hint{left:50%;bottom:calc(var(--y) + 108px*var(--u));transform:translateX(-50%);white-space:nowrap;display:flex;gap:calc(200px*var(--u));font-size:18px;color:var(--ink2)}
 .dk-hint[hidden]{display:none}
 .dk-ask .key{border-color:var(--you);color:var(--you)}
 .dk-steps{display:flex;gap:4px}
@@ -147,29 +128,6 @@ const level=(node,v)=>{v=round(v*200)/200;if(node.level!==v)node.style.setProper
 const secs=n=>max(.1,n).toFixed(1)+' s'
 const rounds=n=>n+(n===1?' shot':' shots'),lower=name=>name[0].toLowerCase()+name.slice(1)
 
-// Smoke, bricks and the interceptor of a mech, one line each.
-const CODES={smoke:'1',interceptor:'2'},SHORT={smoke:'Smoke',bricks:'Bricks',interceptor:'Interceptor'}
-function carried(f,keys){
-  const box=el('div.dk-list')
-  let rows=[]
-  // The crew may put another kind on between two rounds.
-  function build(){
-    rows=f.support.map(s=>{
-      const left=el('span'),note=el('em'),node=el('div.dk-row',{},...keys&&CODES[s.id]?[key(CODES[s.id])]:[],el('span',{},SHORT[s.id]??s.name),left,note)
-      return {s,node,left,note}
-    })
-    box.replaceChildren(...rows.map(r=>r.node))
-  }
-  return {node:box,update(){
-    if(f.support.length!==rows.length||f.support.some((s,i)=>s!==rows[i].s))build()
-    for(const {s,node,left,note} of rows){
-      if(left.count!==s.left){left.count=s.left;left.replaceChildren(s.full>FAST?String(s.left):ticks(s.full,s.left))}
-      flag(node,'gone',s.lost||!s.left);flag(node,'off',s.on===false)
-      put(note,s.lost?'shot off':s.on===false?'off':'')
-    }
-  }}
-}
-
 // Grey noise, one picture for the whole match.
 function noise(){
   const node=Object.assign(document.createElement('canvas'),{width:96,height:256}),c=node.getContext('2d'),image=c.createImageData(96,256)
@@ -184,9 +142,9 @@ function noise(){
 
 export function cockpit({follow}){
   look();document.head.append(el('style',{},css))
-  let match=null,me=null,you=null,foe=null,own=null,guns=[],support=null,keys=false,talk=[],size=0,now=null,until=0,clock=0
+  let match=null,me=null,you=null,foe=null,own=null,keys=false,talk=[],size=0,now=null,until=0,clock=0
   let scale=0,settled=0,looked=0,out=0,dip=0,told=-REST,tipped=-TIP,tips=[],view=0,throwX=0,throwY=0,speedX=0,speedY=0
-  const fresh=new Map(),calls=new Map(),taught=new Set(),figure=cutaway()
+  const fresh=new Map(),calls=new Map(),taught=new Set(),figure=cutaway(),kit=arms()
   const sides=[0,1].map(i=>{
     const name=el('strong.t20.caps'),grade=el('span.dk-grade'),state=el('div.dk-state'),harm=el('div.dk-harm')
     const s={name,grade,state,harm,f:null,node:el('button.dk-side'+(i?'.dk-foe':'.dk-me'),{type:'button',onclick:()=>s.f&&follow(s.f.id)},el('div.dk-name',{},name,grade),state,harm)}
@@ -194,50 +152,27 @@ export function cockpit({follow}){
   })
   const time=el('div.t54'),round_=el('div.t13.caps'),left=el('div.t13.dim')
   const top=el('div.dk-top',{},sides[0].node,el('div.dk-clock',{},round_,time,left),sides[1].node)
-  const mine=el('div.dk-own.dk-me'),arms=el('div.dk-guns'),wrong=el('div.dk-faults',{role:'status'})
+  const mine=el('div.dk-own.dk-me'),wrong=el('div.dk-faults',{role:'status'})
   const none=el('p.foe'),word=el('span'),steps=el('div.dk-steps',{},...Object.keys(STEPS).map(()=>el('i'))),ask=el('div.dk-ask',{hidden:true},none,word,steps)
   const line=el('div.dk-lines.gone',{role:'status'}),hint=el('div.dk-hint',{hidden:true},el('span',{},key('Q'),key('E'),'Turn the view'),el('span',{},key('V'),'High or low camera'))
   const lamp=el('div.dk-lamp'),screens=[0,1].map(()=>el('div.dk-static',{},el('i'))),cabin=el('div.dk-cabin',{ariaHidden:'true'},...screens,lamp)
-  const node=el('div.ui',{id:'arenaDash'},cabin,top,mine,arms,ask,hint,line)
+  const node=el('div.ui',{id:'arenaDash'},cabin,top,mine,kit.node,ask,hint,line)
   node.style.setProperty('--noise',noise())
 
   // The mech whose instruments these are: the player's, or the one that the camera follows.
   function seat(f){
-    you=f;keys=!!f&&f===me;arms.what=null;fresh.clear();wrong.said='';wrong.replaceChildren()
-    show(mine,f);show(arms,f)
+    you=f;keys=!!f&&f===me;fresh.clear();wrong.said='';wrong.replaceChildren()
+    show(mine,f);show(kit.node,f)
     if(!f)return
-    support=carried(f,keys);draw()
+    kit.seat(f,keys,size);draw()
     const hull=el('div.dk-hull.caps'),heat=el('em'),stance=el('div.dk-row',{},...keys&&f.mech.brace?.start==='hold'?[key('C')]:[],el('span',{},f.mech.brace?.name??''),el('em'))
     own={hull,heat,stance,glow:el('div.dk-row.lit',{},'You glow through the smoke')}
-    mine.replaceChildren(figure.node,wrong,el('div.dk-facts',{},own.glow,support.node,...f.mech.brace?[stance]:[],hull,heat))
-    guns=[]
+    mine.replaceChildren(figure.node,wrong,el('div.dk-facts',{},own.glow,kit.worn,...f.mech.brace?[stance]:[],hull,heat))
   }
   function draw(){
     const ratio=min(2,devicePixelRatio||1)
     figure.seat(you,scale*ratio);settled=0
     const [w,h,spare]=figure.size;for(const [k,n] of [['wide',w],['high',h],['spare',spare]])mine.style.setProperty('--'+k,n/ratio+'px');wrong.said=''
-  }
-  function racks(list){
-    // The rows are built again only when a gun changes hands.
-    const what=list.map(t=>t.slot+t.main.id).join()
-    if(arms.what!==what){
-      arms.what=what
-      guns=list.map(t=>{
-        const state=el('b'),shots=el('span'),cost=el('span'),warn=el('span.warn'),load=el('i')
-        const node=el('div.dk-gun',{},el('span.t20.caps',{},t.name),...keys?[key(t.key)]:[],el('small',{},warn,cost,shots,state),el('div.dk-load',{},load))
-        return {node,state,shots,cost,warn,load}
-      })
-      arms.replaceChildren(...guns.map(g=>g.node))
-    }
-    list.forEach((t,i)=>{
-      const g=guns[i],{main:w}=t,gone=t.state==='lost'||t.state==='empty'
-      if(g.node.dataset.state!==t.state)g.node.dataset.state=t.state
-      put(g.state,t.state==='jam'?WORDS.jam+' '+secs(t.wait):t.state==='load'?secs(t.wait):t.state==='hot'&&you.venting?'Vents open':WORDS[t.state])
-      put(g.cost,gone||!w.spec.heat?'':w.spec.heat+' heat')
-      put(g.shots,gone||t.shots===null||t.shots===undefined?'':rounds(t.shots))
-      put(g.warn,gone||t.state==='jam'?'':t.kit.some(w=>w.jam)?'One jammed':t.throws?'Kicks you over':'')
-      level(g.load,t.ready)
-    })
   }
   const stateOf=f=>{
     const {open}=f
@@ -350,7 +285,7 @@ export function cockpit({follow}){
       }
       if(hypot(throwX,throwY)<.2&&hypot(speedX,speedY)<8)throwX=throwY=speedX=speedY=0
       const move=throwX||throwY?`translate(${throwX.toFixed(1)}px,${throwY.toFixed(1)}px)`:''
-      arms.style.transform=move
+      kit.node.style.transform=move
     }
     const live=!!you?.alive&&match.phase!=='break',level=live?coreLevel(you):0,blur=live&&'optics' in you.works&&!you.zones[you.works.optics.zone].lost?you.strain.k.optics??0:live?1:0
     if(lamp.dataset.level!==String(level))lamp.dataset.level=level
@@ -361,18 +296,19 @@ export function cockpit({follow}){
 
   return {node,
     reset(next){
-      match=next;me=match.battle.fighters[match.player]??null;arms.what=null;talk=[];now=null;until=clock=looked=out=dip=0;told=-REST;tipped=-TIP;tips=[];taught.clear();calls.clear();flag(line,'gone',true)
+      match=next;me=match.battle.fighters[match.player]??null;talk=[];now=null;until=clock=looked=out=dip=0;told=-REST;tipped=-TIP;tips=[];taught.clear();calls.clear();flag(line,'gone',true)
       throwX=throwY=0;speedX=speedY=1e-3
       fit()
       // Every mech that the camera may follow is drawn now, behind the loading screen.
-      for(const f of match.battle.fighters)figure.prepare(f.mech,scale*min(2,devicePixelRatio||1))
+      for(const f of match.battle.fighters){figure.prepare(f.mech,scale*min(2,devicePixelRatio||1));kit.prepare(f.mech,size)}
       const duel=match.mode==='duel'
       for(const [i,s] of sides.entries())face(s,duel?match.battle.fighters[me?i?1-me.id:me.id:i]:null)
       seat(null);foe=null
     },
     event(e){
-      const f=match.battle.fighters[e.who]
-      figure.event(e)
+      // A charge that bites into a mech is news about the one that wears it.
+      const f=match.battle.fighters[e.type==='stick'?e.on?.who:e.who]
+      figure.event(e);kit.event(e)
       if(e.type==='plan'&&e.say&&e.who!==me?.id)say('foe',f.name,e.say)
       if(e.type==='hit'&&f===you){
         const n=min(1.6,e.damage/60)*(1+.25*coreLevel(f))*JOLT[0]*JOLT[1]*1.4,[x,,z]=e.dir,side=z*Math.sin(view)-x*Math.cos(view)
@@ -396,7 +332,7 @@ export function cockpit({follow}){
       if(fit())settled=.2
       if(seen!==you)seat(seen)
       // A window that is still being pulled about would have the figure drawn anew for every picture.
-      else if(settled&&(settled-=dt)<=0&&you)draw()
+      else if(settled&&(settled-=dt)<=0&&you){draw();kit.seat(you,keys,size)}
       const duel=match.mode==='duel',lock=duel?you&&fighters[1-you.id]:playing?fighters[hands.target]??foe:null
       foe=lock??null
       if(!duel){face(sides[0],you);face(sides[1],foe)}
@@ -404,7 +340,6 @@ export function cockpit({follow}){
       hold();speak(dt)
       for(const s of sides)if(s.f){if(clock-looked>.12||!looked)tell(s);flag(s.node,'dead',!s.f.alive)}
       if(you){
-        support.update()
         if(clock-looked>.12||!looked){inspect();const level=coreLevel(you);put(own.hull,'Core '+coreWord(you));if(own.hull.dataset.level!==String(level))own.hull.dataset.level=level}
         figure.update(dt);put(own.heat,'Heat '+round(you.heat))
         const {braceState:b}=you
@@ -413,7 +348,7 @@ export function cockpit({follow}){
           flag(own.stance,'lit',b.phase==='set');flag(own.stance,'gone',!you.drive.stand.most)
         }
         show(own.glow,match.battle.clouds?.length&&match.battle.glows?.(you)&&match.battle.clouds.some(c=>c.at.distanceTo(you.drive.pos)<c.radius))
-        racks(triggers(you))
+        kit.update(match,dt)
       }
       if(clock-looked>.12||!looked)looked=clock||1e-6
       shake(dt);prompt()

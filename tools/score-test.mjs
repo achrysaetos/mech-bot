@@ -8,6 +8,8 @@ import {Battle} from '../src/combat/battle.js'
 import {sky} from '../src/arena/place/weather.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
+// Kestrel wears its twin guns here, so that somebody fires a beam.
+const crew=async names=>(await Promise.all(names.map(loadMech))).map(m=>m.id==='kestrel'?m.wear({shoulders:'guns'}):m)
 const broken=[];console.error=(...x)=>broken.push(x.map(String).join(' '))
 const calm=()=>({noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}})
 function desk(stock,match){
@@ -25,7 +27,7 @@ const eye={camera:new T.PerspectiveCamera(),pace:1,watch:0}
 // `stun` hits everybody who has wound up a gun for a quarter of a second, every other time. `hurt` leaves the first mech
 // a fifth of its core, in a round that is over after ten seconds. So no test hangs on how one fight happens to go.
 async function duel(names,{seed=7,seconds,hurt=false,stun=false}){
-  const mechs=await Promise.all(names.map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed})
+  const mechs=await crew(names),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed})
   if(hurt)Object.defineProperty(match,'player',{get:()=>0})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),events=[],dropped=[],wound=new Map()
   let charges=0
@@ -63,13 +65,22 @@ assert.ok(alarms.includes('fight')&&!alarms.includes('break'),'the core alarm be
 assert.ok(third.played.some(v=>v.phase==='break'),'this duel never gets to a break')
 assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it counts down after the bell')
 
+// The cockpit says when a big gun is loaded again. Drones are none, and they fire all the time.
+{
+  const mechs=(await crew(['kestrel','thunderhead'])).map((m,i)=>i?m:m.wear({back:'drones'})),battle=new Battle({fighters:[{mech:mechs[0],at:[0,-20]},{mech:mechs[1],at:[0,20],yaw:Math.PI}]}),events=[]
+  const match={battle,player:0,phase:'fight',clock:60,round:1,rounds:1,entries:[]},mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm())
+  score.reset(match)
+  for(let i=0;i<120*9;i++){for(const e of battle.step([{aim:battle.fighters[1].centre.toArray(),target:1,back:i===60},{}])){score.event(e);events.push(e)}if(i%2)score.update(1/60,match,1/60)}
+  assert.ok(events.filter(e=>e.type==='fire'&&e.weapon==='drones').length>10,'the drones never fire');assert.equal(named(mixer.played,'pit.ready').length,0,'the drones say that a gun is loaded')
+}
+
 // The stages that the scenes tell, see build/scenes.md. The stands are quiet from the knee to the last blow.
 {
-  const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
+  const mechs=await crew(['kestrel','thunderhead']),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),quiet=[]
   for(const f of match.battle.fighters)f.drive.spared=true
   score.reset(match)
-  const stages={entrance:['dark','arrive','gate','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
+  const stages={entrance:['dark','arrive','gate','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','stand','end'],victory:['start']}
   for(const scene in stages)for(const stage of stages[scene]){
     const before=mixer.played.length
     score.event({type:'scene',scene,stage,who:0,at:[0,0,0],time:0});score.update(1/60,match,1/60)
@@ -85,7 +96,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
 
 // Armour and machinery, see src/combat/wear.js. The person sits in the first mech.
 {
-  const mechs=await Promise.all(['kestrel','thunderhead'].map(loadMech)),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7}),{battle}=match
+  const mechs=await crew(['kestrel','thunderhead']),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7}),{battle}=match
   Object.defineProperty(match,'player',{get:()=>0})
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),[me,foe]=battle.fighters
   // What is played for these events, with the clock of the score in `at`.
@@ -131,7 +142,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
     assert.equal(mixer.cuts.length-from,lost?knocks.length:0,'knocks on a gun that has gone')
   }
   me.weapons.pike.disabled=false
-  assert.ok(names([{type:'misfire',who:0,weapon:'rack'}]).includes('hurt.dud'));assert.ok(names([{type:'stutter',who:0,seconds:.5}]).includes('hurt.choke'))
+  assert.ok(names([{type:'misfire',who:0,weapon:'guns'}]).includes('hurt.dud'));assert.ok(names([{type:'stutter',who:0,seconds:.5}]).includes('hurt.choke'))
   assert.ok(names([{type:'buckle',who:0,leg:'L',power:1.2}]).includes('hurt.buckle'))
 
   // A worn knee is heard when weight comes on its leg, and the mech spares it. After the crew it is quiet.
@@ -156,6 +167,22 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
   const spoken=storm.filter(v=>v.name.slice(4) in ALARMS)
   assert.ok(new Set(spoken.map(v=>v.name)).size>2,'too few alarms to talk over each other')
   spoken.forEach((v,i)=>{const next=spoken[i+1];if(next&&next.at<v.at+ALARMS[v.name.slice(4)][1]-.02)assert.ok(mixer.cuts.indexOf(v)>=cut,`${next.name} talks over ${v.name}`)})
+}
+
+// The machines on the back: each act has its sound, and the engines and the core run for as long as they burn.
+for(const [back,act,sound,loop,level] of [['leapjets',{type:'leap'},'jets.leap','jets.roar','burn'],['sidejets',{type:'kick',way:1},'jets.kick'],['overdrive',{type:'overdrive',on:true},'jets.spool','jets.whine','wild']]){
+  const [mech,foe]=await crew(['stiletto','thunderhead']),mechs=[mech.wear({back}),foe],match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.5}})),seed:7}),{battle}=match,s=battle.fighters[0].system(back)
+  const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),hear=events=>{
+    const from=mixer.played.length
+    for(const e of events)score.event({time:battle.time,who:0,at:[0,6,0],...e})
+    score.update(1/60,match,1/60)
+    return mixer.played.slice(from).map(v=>v.name)
+  }
+  while(match.phase!=='fight')match.step()
+  score.reset(match);hear([]);assert.ok(hear([act]).includes(sound),back+' is silent')
+  if(back==='leapjets')assert.ok(hear([{type:'touchdown',power:1}]).includes('jets.touchdown'),'it lands in silence')
+  if(!loop)continue
+  s[level]=1;hear([]);assert.ok(mixer.loops[loop]>-12,loop);s[level]=0;hear([]);assert.ok(mixer.loops[loop]<-34,loop+' never stops')
 }
 
 // The first visit to the garage has no fight to take sounds from.

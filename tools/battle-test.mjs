@@ -7,6 +7,8 @@ import {Battle} from '../src/combat/battle.js'
 import {Drive} from '../src/mech/drive.js'
 import {cast, first} from '../src/combat/shapes.js'
 import {loadMech, mechIds} from './mechs.mjs'
+import {ITEMS} from '../src/armory/index.js'
+import {fits} from '../src/armory/loadout.js'
 const {effects}=await import('../src/arena/effects.js')
 
 // A 4 x 6 x 4 m block with a gun on its nose. Every rule can be tried on it alone.
@@ -14,7 +16,7 @@ const block=({id='block',weapons={},...o}={})=>defineMech({id,name:'Block',heigh
   joints:{base:{at:[0,0,0],move:{y:{lift:1}}},...o.joints},
   parts:{hull:{joint:'base'},...o.parts},
   mounts:{gun:{part:'hull',at:[0,3,2.1]},...o.mounts},weapons,signals:o.signals,vents:o.vents,jets:o.jets,
-  support:o.support,zones:{core:{hp:1000,vital:true},...o.zones},
+  support:o.support,items:o.items,zones:{core:{hp:1000,vital:true},...o.zones},
   hit:[{zone:'core',part:'hull',box:[[0,3,0],[4,6,4]]},...o.hit||[]],
   chassis:{radius:2,mass:1,walk:6,boost:18,full:4,strafe:1,boostStrafe:1,turn:1.4,grip:11,accel:9,boostAccel:8.4,hover:0,gravity:18,...o.chassis}})
 const shell={kind:'shell',slot:'primary',mount:'gun',damage:50,cooldown:1,speed:100,range:100}
@@ -31,15 +33,20 @@ function fight(a,b=target,{ticks=240,far=20,yaw=Math.PI,input=TRIGGER,reply={},a
   return {battle,events,of:(type,who)=>events.filter(e=>e.type===type&&(who===undefined||e.who===who))}
 }
 const wall=[{at:[0,10],size:[12,12,1]}]
-// The block with a place for each support system: smoke behind, the turret on top, four bricks across the front.
+// The block with gear on it: smoke behind, the turret on top, four bricks across the front. `hip` sets off the smoke and
+// `back` switches the interceptor on.
 const carrier=(carry,o={})=>block({id:'carrier',...o,
   joints:{turret:{at:[0,6.3,0],parent:'base',turn:{y:{'guard.yaw':1}}},cells:{at:[0,6.6,0],parent:'turret',turn:{x:{'guard.pitch':1}}}},
-  parts:{smoke:{joint:'base'},turret:{joint:'turret'},cells:{joint:'cells'},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{joint:'base'}]))},
+  parts:{smoke:{joint:'base'},interceptor:{joint:'base'},turret:{joint:'turret'},cells:{joint:'cells'},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{joint:'base'}]))},
   mounts:{interceptor:{part:'cells',at:[0,0,.4]}},
   zones:{smoke:{hp:60,sheds:true},interceptor:{hp:70,sheds:true},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{hp:22,sheds:true}])),...o.zones},
   hit:[{zone:'smoke',part:'smoke',box:[[0,5,-2.5],[1,1,1]]},{zone:'interceptor',part:'cells',box:[[0,0,0],[1,.6,1]]},
     ...[0,1,2,3].map(i=>({zone:'brick'+i,part:'brick'+i,box:[[i<2?-1:1,i%2?1.5:4.5,2.2],[2,3,.4]]}))],
-  support:{carry,fits:['smoke','bricks','interceptor']}})
+  support:{carry,fits:['smoke','bricks','interceptor']},items:carry.map(id=>({id,trigger:{smoke:'hip',interceptor:'back'}[id]??null,item:ITEMS[id]}))})
+const ON=(b,i)=>({back:i===0})      // switches the interceptor on
+// A Kestrel that presses the button of its charges at these ticks, and what has bitten.
+const charged=battle=>battle.fields.filter(p=>p.kind==='charge')
+const taps=(at,...ticks)=>(b,i)=>{const p=typeof at==='function'?at(b):at;return {hip:ticks.some(t=>i>=t&&i<t+6),aim:p.toArray?.()??p}}
 const guided={kind:'missile',slot:'primary',mount:'gun',damage:20,cooldown:9,burst:4,gap:.1,speed:42,range:200,homing:3,splash:2}
 const tests={
   'the same seed and inputs give the same fight'(){
@@ -399,7 +406,7 @@ const tests={
   },
   'smoke hides a cool mech and shows a hot one'(){
     const hidden=carrier(['smoke','bricks'],{weapons:{w:{...beam,range:300}}}),seen=[]
-    const {battle,of}=fight(target,hidden,{far:60,ticks:1300,input:{},reply:(b,i)=>({smoke:i<200,primary:i>=300&&i<301}),each:(b,i)=>{
+    const {battle,of}=fight(target,hidden,{far:60,ticks:1300,input:{},reply:(b,i)=>({hip:i<200,primary:i>=300&&i<301}),each:(b,i)=>{
       if(i===250)b.fighters[1].heat=90
       if(i===260)b.fighters[1].heat=0
       seen[i]=b.sees(b.fighters[0].middle.setY(5),b.fighters[1])
@@ -409,7 +416,7 @@ const tests={
     assert.equal(battle.clouds.length,0)
   },
   'missiles lose a target in smoke and find a hot one'(){
-    const mech=block({weapons:{w:{...guided,range:80}}}),hits=heat=>fight(mech,carrier(['smoke','bricks']),{far:60,yaw:Math.PI/2,ticks:600,reply:(b,i)=>({smoke:i===0,forward:1}),
+    const mech=block({weapons:{w:{...guided,range:80}}}),hits=heat=>fight(mech,carrier(['smoke','bricks']),{far:60,yaw:Math.PI/2,ticks:600,reply:(b,i)=>({hip:i===0,forward:1}),
       input:(b,i)=>({primary:i===0,target:1}),each:b=>{b.fighters[1].heat=heat}}).of('hit').length
     assert.equal(hits(0),0);assert.ok(hits(80)>0)
   },
@@ -422,15 +429,15 @@ const tests={
     assert.equal(whole,10);assert.equal(cut,5)
   },
   'explosions thin smoke'(){
-    const lob={...shell,splash:6,range:300},run=w=>fight(block({weapons:{w}}),carrier(['smoke','interceptor']),{far:40,ticks:300,reply:(b,i)=>({smoke:i===0,guard:false}),input:(b,i)=>({primary:i===100})}).battle.clouds[0].left
+    const lob={...shell,splash:6,range:300},run=w=>fight(block({weapons:{w}}),carrier(['smoke','interceptor']),{far:40,ticks:300,reply:(b,i)=>({hip:i===0}),input:(b,i)=>({primary:i===100})}).battle.clouds[0].left
     assert.ok(Math.abs(run(lob)-run(shell)+1.5)<1e-6)
   },
   'a brick eats one big shot, and light guns knock it off'(){
     const wearer=carrier(['bricks','smoke']),low={mounts:{gun:{part:'hull',at:[1,1.5,2.1]}}},shoot=w=>fight(block({...low,weapons:{w:{cooldown:.5,...w}}}),wearer,{ticks:61})
     const big=shoot({...beam,damage:160,cooldown:.5}),light=shoot({...beam,damage:12,cooldown:.1}),core=r=>r.battle.fighters[1].zones.core.hp
-    // The first shot finds the brick, the second the bare hull next to another one. One brick cannot stop both.
-    assert.equal(big.of('brick').length,2);assert.equal(big.of('hit')[0].damage,24);assert.equal(core(big),1000-24-24)
-    assert.equal(big.battle.fighters[1].system('bricks').left,2)
+    // The first shot finds the brick, the second the bare spot that it left.
+    assert.equal(big.of('brick').length,1);assert.equal(big.of('hit')[0].damage,24);assert.equal(core(big),1000-24-160)
+    assert.equal(big.battle.fighters[1].system('bricks').left,3)
     assert.equal(light.of('brick').length,0);assert.equal(light.of('zone').length,1);assert.equal(light.battle.fighters[1].system('bricks').left,3)
     // Far more than a brick can stop goes on into the hull.
     assert.equal(core(shoot({...beam,damage:400,cooldown:9})),1000-200)
@@ -440,7 +447,7 @@ const tests={
     const run=(w,at)=>{const {battle,of}=fight(mech(w,at),wearer,{ticks:200}),e=battle.fighters[1];return {off:of('brick').length,left:e.system('bricks').left,taken:1000-e.zones.core.hp}}
     const volley=run({...rockets,burst:6,gap:.06}),slow=run({...rockets,burst:2,gap:1.2})
     assert.deepEqual([volley.off,volley.left],[1,3]);assert.ok(volley.taken<6*14*.2,'most of the volley is gone: '+volley.taken)
-    assert.equal(slow.off,2,'the next volley needs the next brick')
+    assert.equal(slow.off,1);assert.ok(slow.taken>14,'the next volley finds the bare spot: '+slow.taken)
   },
   'a brick guards the hull next to it, but not what is far from it'(){
     const {battle}=fight(target,carrier(['bricks','smoke']),{ticks:2}),[a,e]=battle.fighters,way=new Vector3(0,0,1),{at}=e.volumes.find(v=>v.zone==='brick0')
@@ -464,8 +471,8 @@ const tests={
     assert.equal(run('bricks',[0,14],[1,14],[0,14],[1,14]).left,2)
   },
   'a shot at the front of any brick finds that brick, also where the hull or an arm is rounder than it looks'(){
-    for(const mech of roster.filter(m=>m.support?.fits.includes('bricks'))){
-      const {battle}=fight(target,{...mech,support:{...mech.support,carry:['bricks',mech.support.fits.find(id=>id!=='bricks')]}},{ticks:2}),[a,e]=battle.fighters
+    for(const mech of roster.filter(m=>fits(m,'armor',ITEMS.bricks))){
+      const {battle}=fight(target,mech.wear({armor:'bricks'}),{ticks:2}),[a,e]=battle.fighters
       for(const v of e.volumes.filter(v=>v.over)){
         const face=v.at.clone().addScaledVector(new Vector3(0,0,1).applyQuaternion(v.turn),v.half[2]),step=new Vector3(0,0,24)
         assert.equal(battle.trace(face.sub(new Vector3(0,0,20)),step,.1,a).zone,v.zone,mech.id)
@@ -473,7 +480,7 @@ const tests={
     }
   },
   'a raised shield takes the shot before the bricks behind it'(){
-    const {battle}=fight(target,{...kestrel,support:{...kestrel.support,carry:['bricks','smoke']}},{ticks:120,reply:{brace:true}}),[a,e]=battle.fighters,step=new Vector3(0,0,40)
+    const {battle}=fight(target,kestrel.wear({armor:'bricks'}),{ticks:120,reply:{brace:true}}),[a,e]=battle.fighters,step=new Vector3(0,0,40)
     const plate=e.volumes.filter(v=>v.zone==='shield');let met=0
     for(let x=-3;x<=3;x+=.1)for(let y=4;y<9;y+=.1){
       const from=new Vector3(x,y,e.drive.pos.z-20),hit=battle.trace(from,step,.1,a),shield=first(from,step,plate,.1,1)
@@ -483,46 +490,82 @@ const tests={
     assert.ok(met>300)
   },
   'the interceptor stops what explodes, until it is empty or off'(){
-    const wearer=carrier(['interceptor','smoke']),run=(w,reply={})=>fight(block({weapons:{w}}),wearer,{far:70,ticks:900,reply,input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]})})
-    const few=run({...guided,gap:.4}),many=run({...guided,burst:14,gap:.05}),empty=run({...guided,burst:14,gap:.16}),off=run(guided,{guard:false})
+    const wearer=carrier(['interceptor','smoke']),run=(w,reply=ON)=>fight(block({weapons:{w}}),wearer,{far:70,ticks:900,reply,input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]})})
+    const few=run({...guided,gap:.4}),many=run({...guided,burst:14,gap:.05}),empty=run({...guided,burst:14,gap:.16}),off=run(guided,{})
     assert.equal(few.of('intercept').length,4);assert.equal(few.of('hit').length,0);assert.equal(few.battle.fighters[1].system('interceptor').left,4)
     const down=many.of('intercept').map(e=>1+e.also.length)
     assert.ok(down.reduce((a,b)=>a+b)>down.length*1.5,'a round takes more than one of a tight volley: '+down)
     assert.ok(few.of('intercept').every(e=>!e.also.length));assert.equal(empty.of('intercept').length,8);assert.equal(empty.of('empty').length,1);assert.ok(empty.of('hit').length)
-    assert.equal(off.of('intercept').length,0);assert.equal(off.of('hit').length,4);assert.deepEqual(off.of('guard').map(e=>e.on),[false])
+    assert.equal(off.of('intercept').length,0);assert.equal(off.of('hit').length,4);assert.equal(off.of('guard').length,0);assert.deepEqual(few.of('guard').map(e=>e.on),[true])
     for(const w of [{...shell,cooldown:9},{...beam,cooldown:9},{...shell,damage:90,cooldown:9}])assert.equal(run(w).of('intercept').length,0)
     for(const {of} of [few,many,empty])assert.deepEqual([...of('impact'),...of('fade')].map(e=>e.shot).sort((a,b)=>a-b),of('fire').map(e=>e.shot))
   },
   'the interceptor catches what falls from above, and saves its rounds behind a wall'(){
-    const wearer=carrier(['interceptor','smoke']),heavy=roster.find(m=>m.id==='thunderhead')
-    for(const [yaw,reply] of [[Math.PI,{}],[3.9,{steer:1}],[2.7,{side:1}],[3.4,{forward:1}]]){
-      const {of}=fight(heavy,kestrel,{far:55,yaw,ticks:560,toughness:4,reply,input:(b,i)=>({[heavy.weapons.mortars.slot]:i>120&&i<150,aim:b.fighters[1].centre.toArray(),target:1})})
+    const wearer=carrier(['interceptor','smoke']),mortar=kestrel.wear({shoulders:'mortars'})
+    // Thunderhead carries it on its right shoulder, built as in a mirror.
+    for(const guarded of roster.filter(m=>m.id==='kestrel'||m.id==='thunderhead').map(m=>m.wear({hip:'interceptor'})))for(const [yaw,reply] of [[Math.PI,{}],[3.9,{steer:1}],[2.7,{side:1}],[3.4,{forward:1}]]){
+      const {of}=fight(mortar,guarded,{far:55,yaw,ticks:560,toughness:4,reply:(b,i)=>({...reply,hip:i===0}),input:(b,i)=>({[mortar.weapons.mortars.slot]:i>120&&i<150,aim:b.fighters[1].centre.toArray(),target:1})})
       assert.ok(of('intercept').length>=of('fire').length-1);assert.equal(of('hit',1).length,0)
     }
-    const hidden=fight(block({weapons:{w:guided}}),wearer,{far:70,ticks:900,input:(b,i)=>({primary:i<700,aim:[0,4,70]}),arena:{solids:[{at:[0,62],size:[30,20,1]}]}})
+    const hidden=fight(block({weapons:{w:guided}}),wearer,{far:70,ticks:900,reply:ON,input:(b,i)=>({primary:i<700,aim:[0,4,70]}),arena:{solids:[{at:[0,62],size:[30,20,1]}]}})
     assert.ok(hidden.of('impact').length);assert.equal(hidden.of('intercept').length,0)
   },
   'the launcher rocks and comes to rest, and the turret follows a threat without a jump'(){
     const rock=[],turn=[];let last=0
-    const {of}=fight(block({weapons:{w:{...guided,burst:14,gap:.05}}}),carrier(['interceptor','smoke']),{far:70,ticks:900,reply:(b,i)=>({smoke:i===700}),input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]}),each:b=>{
-      const {cues}=b.fighters[1].drive;rock.push(cues['smoke.recoil']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
+    const {of}=fight(block({weapons:{w:{...guided,burst:14,gap:.05}}}),carrier(['interceptor','smoke']),{far:70,ticks:900,reply:(b,i)=>({hip:i===700,back:i===0}),input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]}),each:b=>{
+      const {cues}=b.fighters[1].drive;rock.push(cues['raise.smoke']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
     }})
     const [{dir}]=of('smoke'),shot=of('intercept')[0]
     assert.ok(rock.slice(0,700).every(v=>!v)&&Math.max(...rock)>.1&&rock.at(-1)===0);assert.ok(Math.abs(Math.hypot(...dir)-1)<.01)
     assert.ok(Math.max(...turn)<.13,'it turns no faster than its motor');assert.ok(shot.at[2]<shot.from[2],'it shoots at what comes from the front')
+  },
+  'a charge bites, rides along with the mech, and goes off when its owner says so'(){
+    const {battle,of}=fight(thrower,kestrel,{far:26,ticks:420,toughness:9,reply:{side:1},input:taps(b=>b.fighters[1].centre,0,60,330),each:(b,i)=>{
+      if(i!==320)return
+      const [p]=charged(b),foe=b.fighters[1]
+      assert.equal(b.fighters[0].system('charges').armed,2);assert.equal(p.on.who,1)
+      assert.ok(p.at.distanceTo(foe.drive.pos)<9&&Math.abs(foe.drive.pos.x)>5,'it went along: '+foe.drive.pos.x)
+    }})
+    assert.deepEqual(of('throw').map(e=>e.left),[2,1]);assert.deepEqual(of('stick').map(e=>e.shot),of('throw').map(e=>e.shot));assert.deepEqual(of('trigger').map(e=>e.count),[2])
+    const blasts=of('blast'),impacts=of('impact');assert.deepEqual(blasts.map(e=>[e.by,e.on.who]),[[0,1],[0,1]]);assert.deepEqual(impacts.map(e=>e.field),blasts.map(e=>e.field))
+    assert.ok(blasts[1].time-blasts[0].time<.1&&of('hit',1).every(e=>e.weapon==='charges'));assert.ok(of('hit',1).reduce((n,e)=>n+e.damage,0)>120);assert.equal(battle.fields.length,0)
+  },
+  'one press is one charge, and an early press sets off the last one as soon as it can'(){
+    const held=fight(thrower,target,{far:26,ticks:400,input:b=>({hip:true,aim:b.fighters[1].centre.toArray()})});assert.equal(held.of('throw').length,1);assert.equal(held.of('blast').length,0)
+    const {of}=fight(thrower,target,{far:26,ticks:700,toughness:9,input:taps(b=>b.fighters[1].centre,0,60,120,180)})
+    assert.equal(of('throw').length,3);assert.equal(of('empty').length,1);assert.equal(of('blast').length,3)
+  },
+  'a charge holds on to walls and floors, and drops when they go'(){
+    const solids=[{at:[0,14],size:[12,12,1]}],{of}=fight(thrower,target,{far:40,ticks:420,arena:{solids},input:taps([0,7,14],0),each:(b,i)=>{
+      if(i===200){const [p]=charged(b);assert.equal(p.on,null);assert.ok(Math.abs(p.at.z-13.5)<.1&&p.out.z<-.9&&p.at.y>4);b.restage([])}
+    }})
+    assert.equal(of('slip').length,1);assert.equal(of('stick').length,2);const {at,dir}=of('stick')[1];assert.ok(at[1]<.1&&dir[1]>.9,'it lies on the floor: '+at)
+  },
+  'a charge falls off with the arm that it sits on'(){
+    const {of}=fight(thrower,kestrel,{far:26,ticks:420,toughness:9,input:taps(b=>{const v=b.fighters[1].volumes.find(v=>v.zone==='armR');return v?.at??v?.a??[0,0,0]},0),each:(b,i)=>{
+      const [p]=charged(b),[a,e]=b.fighters
+      if(i===200){assert.equal(p.on.zone,'armR');b.damage(a,e,'armR',9e4,'w',e.centre,new Vector3(0,0,1))}
+    }})
+    assert.equal(of('slip').length,1);assert.ok(of('stick')[1].at[1]<.1)
+  },
+  'who shoots a charge sets it off, and those beside it, against its owner too'(){
+    const gun=block({mounts:{gun:{part:'hull',at:[0,3,2.1]}},joints:{gun:{at:[0,3,0],parent:'base',aim:{mount:'gun',pitch:[-1.5,1.5]}}},parts:{gun:{joint:'gun'}},weapons:{w:{...beam,damage:1}}})
+    gun.mounts.gun.part='gun'
+    const {of}=fight(thrower,gun,{far:40,ticks:420,toughness:9,input:taps([0,0,8],0,60),reply:(b,i)=>{const [p]=charged(b);return p?{primary:i>300,aim:p.at.toArray()}:{}}})
+    assert.deepEqual(of('blast').map(e=>e.by),[1,1]);assert.equal(of('trigger').length,0);assert.ok(of('hit',0).some(e=>e.weapon==='charges'&&e.by===1))
+  },
+  'the anti-missile gun shoots charges out of the air'(){
+    const {of}=fight(thrower,kestrel.wear({hip:'interceptor'}),{far:34,ticks:500,reply:(b,i)=>({hip:i===0}),input:taps(b=>b.fighters[1].centre,150,240,330)})
+    assert.equal(of('throw').length,3);assert.deepEqual(of('intercept').map(e=>e.shot),of('throw').map(e=>e.shot));assert.equal(of('stick').length,0);assert.deepEqual([...new Set(of('intercept').map(e=>e.gun))],[1,2])
   },
   'a box that is shot off takes its system with it'(){
     const {battle}=fight(target,carrier(['interceptor','smoke']),{ticks:1}),[a,e]=battle.fighters,to=e.centre
     battle.damage(a,e,'interceptor',500,'w',to,to.clone().set(0,0,-1))
     assert.deepEqual(e.support.map(s=>[s.id,s.left,s.lost]),[['interceptor',0,true],['smoke',3,false]])
     e.rearm();assert.equal(e.system('interceptor').left,0,'the crew cannot refill a box that is gone')
-    e.refit('interceptor','bricks');assert.deepEqual(e.support.map(s=>[s.id,s.left]),[['bricks',4],['smoke',3]]);assert.equal(e.spare,'interceptor')
-    assert.ok(e.volumes.some(v=>v.zone==='brick0')&&!e.volumes.some(v=>v.zone==='interceptor'))
-    battle.damage(a,e,'brick1',500,'w',to,to.clone().set(0,0,-1));battle.damage(a,e,'brick2',9,'w',to,to.clone().set(0,0,-1))
-    e.refit('smoke','interceptor');assert.ok(e.zones.brick1.lost&&e.zones.brick2.hp<e.zones.brick2.max,'the bricks stay as they were')
   },
   'the next round starts with the support that was left'(){
-    const mech=carrier(['smoke','bricks']),{battle}=fight(target,mech,{ticks:300,reply:(b,i)=>({smoke:i%130<9})}),[a,e]=battle.fighters
+    const mech=carrier(['smoke','bricks']),{battle}=fight(target,mech,{ticks:300,reply:(b,i)=>({hip:i%130<9})}),[a,e]=battle.fighters
     battle.damage(a,e,'brick2',500,'w',e.centre,e.centre.set(0,0,-1))
     const next=new Battle({fighters:[{mech:target},{mech,support:e.support}]}).fighters[1]
     assert.deepEqual(next.support.map(s=>[s.id,s.left]),[['smoke',0],['bricks',3]])
@@ -538,14 +581,15 @@ const tests={
     assert.ok(seen.size>9)
   }
 }
-const kestrel=await loadMech('kestrel'),roster=await Promise.all(mechIds().map(loadMech))
+const kestrel=await loadMech('kestrel'),roster=await Promise.all(mechIds().map(loadMech)),thrower=kestrel.wear({hip:'charges'})
 function pilot(b,i,n){
   const me=b.fighters[n],foe=b.fighters[1-n],to=foe.drive.pos.clone().sub(me.drive.pos)
   const turn=Math.atan2(to.x,to.z)-me.drive.yaw
   return {steer:Math.atan2(Math.sin(turn),Math.cos(turn))*3,forward:to.length()>25?1:0,side:Math.sin(i/90+n),boost:i%400<60,jump:i%500===300,aim:foe.centre.toArray(),target:foe.id,primary:true,secondary:i%240>120,special:true}
 }
+// node tools/battle-test.mjs charge   Only the tests with this in their name.
 let failed=0
-for(const [name,run] of Object.entries(tests)){
+for(const [name,run] of Object.entries(tests).filter(([name])=>name.includes(process.argv[2]??''))){
   try{run();console.log('ok   '+name)}
   catch(e){failed++;console.log('FAIL '+name+'\n'+(e.stack||e).split('\n').slice(0,14).join('\n'))}
 }
