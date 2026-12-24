@@ -121,7 +121,7 @@ export function arms(){
   function passive(){
     const all=f.support.filter(s=>!s.trigger)
     if(all.length!==plain.length||all.some((s,i)=>s!==plain[i].s)){
-      plain=all.map(s=>({s,left:null,count:el('span')}));worn.replaceChildren(...plain.map(p=>p.own=el('div.dk-row',{},el('span',{},p.s.name),p.count)))
+      plain=all.map(s=>({s,left:null,count:el('span')}));bitten='';bombs=[];worn.replaceChildren(...plain.map(p=>p.own=el('div.dk-row',{},el('span',{},p.s.name),p.count)))
     }
     for(const p of plain)if(p.left!==p.s.left){p.left=p.s.left;p.count.replaceChildren(ticks(p.s.full,p.left));flag(p.own,'gone',!p.left)}
   }
