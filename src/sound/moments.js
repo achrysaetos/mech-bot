@@ -83,10 +83,11 @@ export const MOMENTS={
     if(own)this.tell('pit.jolt',{when,gain:clamp(speed-16,-12,2)})
   },
   fray({who,target,at,left},{when}){const own=this.own(who)||this.own(target);this.say('gun.harpoon.fray',at,{when,near:own,gain:own?3:0,rate:1.25-.35*left})},
-  snap({who,target,at},{when}){
+  snap({who,weapon,target,at},{when}){
     const own=this.own(who)||this.own(target),{f}=this.actors[who]
     this.say('gun.harpoon.snap',at,{when,near:own,gain:own?3:0});this.excite(.25)
-    if(f.alive)this.say('gun.harpoon.rig',this.chest(f),{when,follow:()=>this.chest(f),near:this.own(who),gain:this.own(who)?3:0})
+    // No arm brings a second harpoon to a gun that is gone.
+    if(f.alive&&f.weapons[weapon].rig)this.say('gun.harpoon.rig',this.chest(f),{when,follow:()=>this.chest(f),near:this.own(who),gain:this.own(who)?3:0})
   },
   // The part itself is heard in `zone`.
   rip({at},{when}){this.say('gun.harpoon.taut',at,{when,rate:.75,gain:3})},

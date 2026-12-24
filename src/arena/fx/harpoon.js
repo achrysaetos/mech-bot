@@ -61,15 +61,18 @@ class Rope{
 // One end of a cut cable. It hangs from `pin`, falls, and lies on the floor.
 class End{
   constructor(rope,from,to,speed){
-    this.rope=rope;this.age=0;this.length=from.distanceTo(to)/(rope.count-1);this.reel=0
+    this.rope=rope;this.age=0;this.last=1/60;this.length=from.distanceTo(to)/(rope.count-1);this.reel=0
     this.old=rope.at.map((v,i)=>{v.copy(from).lerp(to,i/(rope.count-1));return v.clone().addScaledVector(speed,-((i/(rope.count-1))**1.5)/60).add(n.randomDirection().multiplyScalar(.05*i/rope.count))})
   }
   step(pin,dt){
     const {at,count}=this.rope,h=min(dt,1/30)
+    if(!h)return this.rope.draw()
+    // Whoever it hangs from was put somewhere else, for a scene.
+    if(pin.distanceTo(at[0])>4){n.copy(pin).sub(at[0]);for(const v of [...at,...this.old])v.add(n)}
     this.age+=dt;this.length=max(.02,this.length-this.reel*dt/(count-1))
     for(let i=1;i<count;i++){
-      const v=at[i],o=this.old[i],floor=v.y<=THICK+.01?.86:.992
-      p.copy(v).sub(o).multiplyScalar(floor);o.copy(v);v.add(p);v.y-=GRAVITY*h*h
+      const v=at[i],o=this.old[i],kept=v.y<=THICK+.01?.86:.992
+      p.copy(v).sub(o).multiplyScalar(kept**(h*60)*h/this.last);o.copy(v);v.add(p);v.y-=GRAVITY*h*h
     }
     for(let k=0;k<8;k++){
       at[0].copy(pin)
@@ -79,7 +82,7 @@ class End{
       }
       for(let i=1;i<count;i++)at[i].y=max(at[i].y,THICK)
     }
-    this.rope.draw()
+    this.last=h;this.rope.draw()
   }
 }
 const shown=(gun,open)=>({...gun,id:gun.id+(open?'-open':'-shut'),signals:{},heats:{},casing:{draw:f=>dart(f,{open})}})
@@ -87,7 +90,7 @@ const shown=(gun,open)=>({...gun,id:gun.id+(open?'-open':'-shut'),signals:{},hea
 export function harpoon({root,fx,pipeline}){
   const group=new T.Group();group.name='harpoon';root.add(group)
   const steel=lit(new T.MeshStandardMaterial({color:0x9da1a4,map:strands(),metalness:.9,roughness:.36})),looks={}
-  let guns=[],stuck=[],battle=null
+  let guns=[],stuck=[],battle=null,bodies=[]
   // Each of the two shapes of the harpoon, as often as it is needed.
   const free={shut:[],open:[]}
   function take(gun,shape){
@@ -157,16 +160,19 @@ export function harpoon({root,fx,pipeline}){
     // The far end stays in whoever it holds and drags its cable along, or falls to the floor.
     if(stuck.length>=4)drop(stuck[0])
     const held=e.target!==null&&l.joint!==null
-    stuck.push({dart:take(g.gun,held?'open':'shut'),who:held?l.target:null,zone:l.zone,l:{joint:l.joint,spot:l.spot,heading:l.heading},
+    stuck.push({dart:take(g.gun,held?'open':'shut'),shot:l.phase==='out'?l.shot:null,who:held?l.target:null,zone:l.zone,l:{joint:l.joint,spot:l.spot,heading:l.heading},
       at:far,way:l.way.clone(),speed:l.way.clone().multiplyScalar(l.phase==='out'?g.w.spec.speed:-10),end:new End(rope(LOOSE),far,at,n.copy(far).sub(at).normalize().multiplyScalar(3+9*pull).addScaledVector(Y,3).clone())})
   }
   return {
     reset(match,cast){
-      clear();battle=match?.battle??null
+      clear();battle=match?.battle??null;bodies=[]
       if(!battle)return
-      for(const {fighter:f,view} of cast)for(const w of Object.values(f.weapons))if(w.spec.item==='harpoon'){
-        const {frame,joint}=f.mech.parts[w.id],gun=f.mech.hand.guns[w.id]??f.mech.left?.guns[w.id]
-        guns.push({f,w,view,gun:{...gun,id:'harpoon'},joint,lead:place(frame,lead),bore:direct(frame,[0,0,1]),seen:{},rope:null,dart:null,line:null,end:null,sag:0,shake:0,grind:0})
+      for(const {fighter:f,view,body} of cast){
+        bodies[f.id]=body
+        for(const w of Object.values(f.weapons))if(w.spec.item==='harpoon'){
+          const {frame,joint}=f.mech.parts[w.id],gun=f.mech.hand.guns[w.id]??f.mech.left?.guns[w.id]
+          guns.push({f,w,view,gun:{...gun,id:'harpoon'},joint,lead:place(frame,lead),bore:direct(frame,[0,0,1]),seen:{},rope:null,dart:null,line:null,end:null,sag:0,shake:0,grind:0})
+        }
       }
       // Built behind the loading screen, not at the first shot.
       if(guns.length){for(const shape of ['shut','open'])guns.map(g=>take(g.gun,shape)).forEach(give);const all=guns.flatMap(()=>[rope(NODES),rope(LOOSE),rope(LOOSE)]);all.forEach(back)}
@@ -174,6 +180,8 @@ export function harpoon({root,fx,pipeline}){
     event(e){
       if(e.type==='restage'){for(const s of [...stuck])drop(s);return}
       if(e.type==='crew'&&e.stage==='done'){for(const s of [...stuck])if(s.who===e.who||s.who===null)drop(s);return}
+      // It flew on after its gun was lost, and struck something.
+      if(e.type==='impact'||e.type==='fade')for(const s of stuck)if(s.shot===e.shot&&s.who===null){s.at.fromArray(e.at);s.speed.set(0,0,0);s.shot=null}
       const g=guns.find(g=>g.f.id===e.who&&g.w.id===e.weapon)
       if(!g)return
       if(e.type==='hook'){g.shake=1;if(g.dart)give(g.dart);g.dart=take(g.gun,'open');fx.shards(STEEL,...e.at,-e.dir[0],.4,-e.dir[2],5,8,.14,.6)}
@@ -191,7 +199,9 @@ export function harpoon({root,fx,pipeline}){
       for(const g of guns){
         const {f,w}=g,l=w.line,{drive}=f,a=drive.locate(g.joint,g.lead,p).clone(),rig=drive.cues['rig.'+w.id]||0
         g.line=l
-        show(g,'barb',!l&&(!rig||rig>=RIG.seated));show(g,'spare',!(rig>=RIG.seated&&rig<.85));show(g,'coil',!(l&&l.length>26))
+        // The parts of a gun that is gone or lies in a rack are not ours to show. They are sorted out again when it comes back.
+        if(w.disabled||f.stowed.has(w.id))g.seen={}
+        else{show(g,'barb',!l&&(!rig||rig>=RIG.seated));show(g,'spare',!(rig>=RIG.seated&&rig<.85));show(g,'coil',!(l&&l.length>26))}
         if(g.end){g.end.step(a,dt);if(g.end.age>1.1){back(g.end.rope);g.end=null}}
         if(!l){if(g.dart){give(g.dart);g.dart=null}if(g.rope){back(g.rope);g.rope=null}continue}
         g.dart??=take(g.gun,l.phase==='haul'?'open':'shut');g.rope??=rope(NODES)
@@ -211,7 +221,7 @@ export function harpoon({root,fx,pipeline}){
         if(s.who===null)fall(s,dt)
         else{
           const e=battle.fighters[s.who]
-          if(e.zones[s.zone].lost&&e.mech.zones[s.zone].sheds){drop(s);continue}
+          if(e.stowed.has(s.zone)||e.zones[s.zone].lost&&e.mech.zones[s.zone].sheds||bodies[s.who]?.zones[s.zone]?.gone){drop(s);continue}
           e.drive.locate(s.l.joint,s.l.spot,q);set(s.dart,q,heading(e,s.l,way))
         }
         if(s.end.age<LIE)s.end.step(ring(s.dart,V()),dt);else s.end.rope.mesh.visible=false
