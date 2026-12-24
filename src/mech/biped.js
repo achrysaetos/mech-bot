@@ -286,7 +286,7 @@ function build(put,given,more){
   const mounts={heading:{part:'chest',at:[0,8,0]},...spec.mounts}
   for(const [name,z] of Object.entries(zones)){
     z.parts??=own[name]
-    z.weapons??=Object.entries(spec.weapons||{}).filter(([,w])=>w.mount&&[].concat(w.mount).every(m=>z.parts.includes(mounts[m]?.part))).map(([id])=>id)
+    z.weapons??=Object.entries(spec.weapons||{}).filter(([,w])=>w.mount?.length&&[].concat(w.mount).every(m=>z.parts.includes(mounts[m]?.part))).map(([id])=>id)
     if(!z.parts.length&&!standard.includes(name))fail('zone '+name+' has no parts. Name it in the zone of a part')
     if(!z.parts.length)delete zones[name]
   }
