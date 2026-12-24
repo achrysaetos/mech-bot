@@ -4,14 +4,16 @@
 import {Matrix4, Quaternion, Vector3, MathUtils} from 'three'
 import {SIDES} from '../mech/works.js'
 import {survey} from '../damage/survey.js'
+import {keep, modelOf, look, lines, soften, canvas, paint, FINE} from './engrave.js'
 
 const {min,max,abs,ceil,floor,round,hypot,sin,cos,atan2,exp,PI}=Math,{clamp,lerp}=MathUtils
 const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 export const TONES=[INK,INK,YOU,FOE]              // by stage
 // The joints that the figure bends at. Everything else moves with the one above it.
-const MAIN=/^(waist|chest|neck|(hip|knee|ankle|shoulder|elbow)\.[LR])$/
+const MAIN=/^(waist|chest|neck|(hip|knee|ankle|heel|shoulder|elbow)\.[LR])$/
+const UPPER=/^(chest|neck|shoulder|elbow)/,NEXT={hip:'knee',knee:'ankle',shoulder:'elbow'}
 const SKIN=.24                                    // metres that a side plate is thick in the drawing, more than it is
-const FINE=2                                      // samples for each pixel, both ways
+const RIM=6                                       // and pixels that it has at least, so that a gap can be seen
 const SPECK=.16                                   // metres: what is smaller leaves no line
 const CALM=5.5                                    // how fast the figure follows, slow enough that a step is only a sway
 const SWING=2.4                                   // metres beside the figure for an arm that is thrown out
@@ -20,53 +22,8 @@ const TICK=1/24                                   // seconds between two drawing
 const FALL=.85                                    // seconds that a plate takes to fall away
 
 // ---- The model, seen from the front ----
-const models=new WeakMap()
-// Called while the mech is built, with the body that the arena shows. The drawing is made from its triangles.
-export const keep=(mech,base)=>models.set(mech,base)
+export {keep}
 
-// The plate or the frame of one limb as a small picture: how far each spot is, which piece it is on and which way it faces.
-function look(geometry,index,pieces,scale,[x0,y1],w,h){
-  const deep=new Float32Array(w*h).fill(-1e9),id=new Uint16Array(w*h),face=new Int8Array(w*h*2)
-  const {array:at}=geometry.attributes.position,{array:way,itemSize:step}=geometry.attributes.normal
-  pieces.forEach(({indices:[from,count]},n)=>{
-    for(let i=from;i<from+count;i+=3){
-      const a=index[i],b=index[i+1],c=index[i+2],nx=(way[a*step]+way[b*step]+way[c*step])/3,ny=(way[a*step+1]+way[b*step+1]+way[c*step+1])/3
-      const ax=(at[a*3]-x0)*scale,ay=(y1-at[a*3+1])*scale,bx=(at[b*3]-x0)*scale,by=(y1-at[b*3+1])*scale,cx=(at[c*3]-x0)*scale,cy=(y1-at[c*3+1])*scale
-      const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
-      if(area>-1e-6)continue
-      const za=at[a*3+2],zb=at[b*3+2],zc=at[c*3+2]
-      const left=max(0,ceil(min(ax,bx,cx)-.5)),right=min(w-1,floor(max(ax,bx,cx)-.5)),top=max(0,ceil(min(ay,by,cy)-.5)),foot=min(h-1,floor(max(ay,by,cy)-.5))
-      for(let y=top;y<=foot;y++)for(let x=left;x<=right;x++){
-        const px=x+.5,py=y+.5,u=((bx-px)*(cy-py)-(by-py)*(cx-px))/area,v=((cx-px)*(ay-py)-(cy-py)*(ax-px))/area
-        if(u<0||v<0||u+v>1)continue
-        const z=u*za+v*zb+(1-u-v)*zc,k=y*w+x
-        if(z<=deep[k])continue
-        deep[k]=z;id[k]=n+1;face[k*2]=nx;face[k*2+1]=ny
-      }
-    }
-  })
-  return {deep,id,face,w,h}
-}
-// Where a line goes: 1 round the outside, less where one piece ends on another or an edge is sharp.
-function lines({deep,id,face,w,h}){
-  const out=new Float32Array(w*h)
-  const test=(k,j)=>{
-    const a=id[k],b=id[j]
-    if(!a&&!b)return
-    const far=abs(deep[k]-deep[j]),turn=abs(face[k*2]-face[j*2])+abs(face[k*2+1]-face[j*2+1])
-    const e=!a||!b?1:far>.3?.9:far>.09?.62:a!==b&&turn>26?.5:turn>58?.42:0
-    if(e>out[k])out[k]=e
-    if(e>out[j])out[j]=e
-  }
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x;if(x+1<w)test(k,k+1);if(y+1<h)test(k,k+w)}
-  return out
-}
-// From FINE samples to one pixel.
-function soften(w,h,read){
-  const W=w/FINE,H=h/FINE,out=new Float32Array(W*H)
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)out[(y/FINE|0)*W+(x/FINE|0)]+=read(y*w+x)
-  return out.map(n=>n/FINE/FINE)
-}
 // Cracks run out from the middle of a plate. Each spot of one has the wear at which the crack has got there.
 function cracks(w,h,solid,seed,size){
   const out=new Float32Array(w*h).fill(2),cells=[]
@@ -91,7 +48,7 @@ function cracks(w,h,solid,seed,size){
 
 // Every limb of a mech as two pictures, what covers it and what is in it, for `scale` pixels a metre.
 function draft(mech,scale){
-  const base=models.get(mech),{geometry}=base,{pieces,plates}=survey(mech,base),index=geometry.index.array,{array:at}=geometry.attributes.position,rows={}
+  const base=modelOf(mech),{geometry}=base,{pieces,plates}=survey(mech,base),index=geometry.index.array,{array:at}=geometry.attributes.position,rows={}
   const owner={};for(const z of Object.values(mech.zones))for(const p of z.parts)owner[p]=z.name
   for(const p of pieces){
     const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]
@@ -117,7 +74,7 @@ function draft(mech,scale){
       return {solid:soften(W,H,k=>s.id[k]?1:0),line:soften(W,H,k=>e[k]),light:soften(W,H,k=>s.id[k]?clamp(.8+(s.face[k*2]*-.0016+s.face[k*2+1]*.0022),.55,1):0)}
     }
     const plate=sheet(g.plate),frame=sheet(g.frame)
-    return {...g,w,h,x0,y1,plate,frame,...plate&&{skin:edges(w,h,plate.solid,min(SKIN*scale,w*.2)),crack:cracks(w,h,plate.solid,seed+3,scale/14)}}
+    return {...g,w,h,x0,y1,plate,frame,...plate&&{skin:edges(w,h,plate.solid,min(max(RIM,SKIN*scale),w*.22)),crack:cracks(w,h,plate.solid,seed+3,scale/14)}}
     // Limb by limb from the back to the front, and in each the frame before what is bolted on it.
   }).sort((a,b)=>front[a.joint]-front[b.joint]||!!a.plate-!!b.plate||a.near-b.near)
 }
@@ -140,14 +97,7 @@ function edges(w,h,solid,thick){
 }
 
 // ---- One limb in its present state ----
-const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
 const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),[ink,edge,foe]=[INK,EDGE,FOE].map(rgb)
-function paint(w,h,colour){
-  const node=canvas(w,h),c=node.getContext('2d'),image=c.createImageData(w,h)
-  for(let k=0;k<w*h;k++)colour(k,image.data,k*4)
-  c.putImageData(image,0,0)
-  return node
-}
 const spot=(d,i,from,to,u,alpha)=>{for(let c=0;c<3;c++)d[i+c]=from[c]+(to[c]-from[c])*u;d[i+3]=alpha*255}
 // A dark edge of one pixel, so that a limb stands out from the one behind it and from the sky.
 const halo=(solid,w,h,k)=>{const x=k%w;return max(solid[k],x?solid[k-1]:0,x<w-1?solid[k+1]:0,solid[k-w]??0,solid[k+w]??0)}
@@ -207,9 +157,10 @@ const SIZE={reactor:.5,cooling:.42,gyro:.42,optics:.42,feed:.36,barrel:.38,thrus
 const marks=new WeakMap()
 function signs(mech){
   if(!marks.has(mech)){
-    const list=Object.values(mech.works).map(w=>({w,x:w.at[0],y:w.at[1]}))
+    const list=Object.values(mech.works).map(w=>({w,x:w.at[0],y:w.at[1]})),guns=mech.hand?.guns??{}
     for(let n=0;n<40;n++)for(const a of list)for(const b of list){
-      if(a===b)continue
+      // Of the guns for one hand only one is ever there.
+      if(a===b||a.w.zone!==b.w.zone&&a.w.zone in guns&&b.w.zone in guns)continue
       const x=b.x-a.x,y=b.y-a.y+(a.w.id<b.w.id?.01:-.01),d=hypot(x,y),gap=1.62*(sizeOf(a.w)+sizeOf(b.w))-d
       if(gap>0){const k=gap*.26/d;a.x-=x*k*.4;b.x+=x*k*.4;a.y-=y*k;b.y+=y*k}
     }
@@ -222,32 +173,39 @@ function signs(mech){
 export function cutaway({mirror=true}={}){
   const node=canvas(0,0),c=node.getContext('2d'),drafts=new WeakMap()
   let f=null,scale=0,sheets=[],box=null,since=0,clock=0,seen='',falling=[],told=[]
-  const jolt={},pose={},turned=new Matrix4(),q=new Quaternion(),p=new Vector3(),UP=new Vector3(0,1,0)
+  const jolt={},pose={},turned=new Matrix4(),q=new Quaternion(),p=new Vector3(),n=new Vector3(),seat=new Vector3(),UP=new Vector3(0,1,0)
   node.setAttribute('aria-hidden','true')
 
   // Where each limb is, as seen from the front without the way the body turns: six numbers, as for a canvas.
   const yawOf=({q:{x,y,z,w}})=>atan2(2*(x*z+w*y),1-2*(x*x+y*y))
   function stand(dt){
     const {joints}=f.drive,{mech}=f,soft=dt===null?1:1-exp(-dt*CALM);let most=0
-    const root=joints.waist??joints[mech.root],low=yawOf(root),high=joints.chest?yawOf(joints.chest):low
+    const root=joints.waist??joints[mech.root],low=yawOf(root),high=joints.chest?yawOf(joints.chest):low,upper=name=>UPPER.test(name)&&joints.chest
+    const back=(out,yaw)=>out.applyQuaternion(q.setFromAxisAngle(UP,-yaw))
+    // The body under the chest turns with the hips, what hangs on the chest with the chest.
+    const spot=(name,out)=>{const hub=upper(name);back(out.copy(joints[name].p).sub((hub||root).p),hub?high:low);return hub?out.add(back(seat.copy(hub.p).sub(root.p),low)):out}
     for(const s of sheets){
-      const upper=/^(chest|neck|shoulder|elbow)/.test(s.joint),j=joints[s.joint],at=mech.joints[s.joint].at,hub=upper?joints.chest:null
-      // The body under the chest turns with the hips, what hangs on the chest with the chest.
-      p.copy(j.p).sub(hub?hub.p:root.p).applyQuaternion(q.setFromAxisAngle(UP,-(hub?high:low)))
-      if(hub){const seat=pose.seat??=new Vector3();p.add(seat.copy(hub.p).sub(root.p).applyQuaternion(q.setFromAxisAngle(UP,-low)))}
-      turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(hub?high:low)).multiply(j.q))
-      const e=turned.elements
-      let a=e[0],b=e[1],u=e[4],v=e[5]
+      const j=joints[s.joint],{at}=mech.joints[s.joint]
+      spot(s.joint,p);turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(upper(s.joint)?high:low)).multiply(j.q))
+      let [a,b,,,u,v]=turned.elements
       const wide=hypot(a,b)||1,long=hypot(u,v)||1
       if(wide<SQUAT){a*=SQUAT/wide;b*=SQUAT/wide}
       if(long<SQUAT){u*=SQUAT/long;v*=SQUAT/long}
+      // A limb reaches the next joint, also where that one lies in front of it or behind.
+      const next=s.joint.replace(/^\w+/,k=>NEXT[k]??'')
+      if(joints[next]){
+        const x=mech.joints[next].at[0]-at[0],y=mech.joints[next].at[1]-at[1],rest=hypot(x,y)
+        spot(next,n).sub(p);const k=max(1,SQUAT*rest/(hypot(n.x,n.y)||1)),dx=(n.x*k-a*x-u*y)/rest**2,dy=(n.y*k-b*x-v*y)/rest**2
+        a+=dx*x;u+=dx*y;b+=dy*x;v+=dy*y
+      }
       const x=p.x+root.p.x,y=p.y+root.p.y,to=[a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]],now=pose[s.joint]??=[...to]
       for(let i=0;i<6;i++){const step=(to[i]-now[i])*soft;now[i]+=step;most=max(most,abs(to[i]-now[i])*(i<4?4:1))}
     }
     return most
   }
   const place=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]
-  const share=z=>z.plate?Object.fromEntries(SIDES.map(s=>[s,z.whole[s]?z.plate[s]/z.whole[s]:1])):{front:1,side:1,rear:1,top:1}
+  // A shield, a box or a wing is all armour, and wears as such.
+  const share=z=>{const k=z.hp/z.max;return z.plate?Object.fromEntries(SIDES.map(s=>[s,z.whole[s]?z.plate[s]/z.whole[s]:1])):{front:k,side:k,rear:1,top:k}}
   // Draw a limb again when its armour has changed by a step that can be seen.
   function dress(s){
     const z=f.zones[s.zone],left=share(z),weak=clamp((.4-z.hp/z.max)/.25,0,1),key=[...SIDES.map(n=>ceil(left[n]*12)),round(weak*3)].join()

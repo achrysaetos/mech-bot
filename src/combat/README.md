@@ -47,7 +47,7 @@ weapons:{rifle:{name:'Long rifle',kind:'shell',slot:'primary',mount:'muzzle',dam
 
 A mount called `case.<weapon>` is where a gun throws out its empty case. The case then leaves when the signal `open.<weapon>` says that the breech is open, not with the shot.
 
-`slot` is the trigger: `primary`, `secondary` or `special`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
+`slot` is the trigger: `primary`, `secondary`, `special`, `hip` or `back`. Several weapons can share one. `mount` can be a list. The mounts take turns, or with `pick:'aimed'` the one that points closest to the aim point fires. A melee weapon strikes with all its mounts at once.
 
 | Kind | Needs | What it does |
 | --- | --- | --- |
@@ -129,7 +129,7 @@ Guns, thrusters and jumps draw on one budget of 100, so nobody can fire everythi
 zones:{
   core:{hp:420,vital:true,armor:{front:.8,rear:1.3},parts:['hull']},
   armR:{hp:190,sheds:true,weapons:['rifle'],parts:['upperarm.R','rifle']},
-  legL:{hp:210,parts:['thigh.L','shin.L'],lost:{speed:.55,turn:.7,jump:false}}
+  legL:{hp:210,parts:['thigh.L','shin.L'],lost:{speed:.45,turn:.7,jump:false}}
 },
 hit:[
   {zone:'core',part:'hull',box:[[0,7,0],[3.4,2,3]]},             // centre and full size, optional turn
@@ -147,34 +147,34 @@ Hit volumes move with the joint of their part. Use one volume per moving part, s
 
 The health of a zone is its structure. What the pilot notices is what sits inside it. Every zone with machinery has armour plate on each side, and the machinery sits at a real place behind it: the knee in the knee, the reactor in the chest, the loader at the back of the gun. [wear.js](wear.js) has the rules and all numbers, [mech/works.js](../mech/works.js) the usual set that a mech gets from its joints, jets and guns.
 
-1. A hit meets the plate of the side it came from. The plate wears by the damage of the shot. While it holds, it takes up to a third off the structure, and only an eighth of the shot gets through to the machinery, two fifths when the plate is about to go.
+1. A hit meets the plate of the side it came from. The legs look where the hips look. The chest, the arms, the head and all that hangs on them look where the chest looks, so a pilot can turn a hole away and still aim. The plate wears by the damage of the shot. While it holds, it takes up to a third off the structure, and only an eighth of the shot gets through to the machinery, two fifths when the plate is about to go.
 2. When a plate has nothing left, a `breach` event names the side. From then on every shot at that side goes all the way in and hurts a sixth more.
-3. What gets through wears the machinery close to the line of the shot, most of all the closest piece. `wear` goes from 0 to 1. The first twentieth costs nothing. From there the function falls evenly until the piece is dead at .95. A `fail` event tells each time a piece becomes `worn` (.16), `failing` (.5) or `dead` (.95).
-4. The machinery of a lost zone is dead.
+3. What gets through wears the machinery close to the line of the shot, most of all the closest piece. A shot that passes none does next to nothing to it. A shot goes 2.2 m deep, so from the front it never gets to the radiator and the thrusters: those take somebody behind you. `wear` goes from 0 to 1. The first twentieth costs nothing. From there the function falls evenly until the piece is dead at .95. A `fail` event tells each time a piece becomes `worn` (.16), `failing` (.5) or `dead` (.95).
+4. The machinery of a lost zone is dead. A lost leg is never better than one with three dead joints.
 
 | Kind | What gets worse with its wear |
 | --- | --- |
 | `hip` | Walking speed, turning |
-| `knee` | Walking speed, height of a jump, the kick that the mech can take. From two fifths on it gives way when the mech lands: a stumble, and near its end one knee on the floor (`buckle`) |
-| `ankle` | How fast the mech stops and starts on its feet, height of a jump |
-| `shoulder` | The arm turns slower, sticks and jerks |
+| `knee` | Walking speed, height of a jump, the kick that the mech can take. From two fifths on it gives way (`buckle`) when the mech lands: a stumble, and near its end one knee on the floor. It also gives way, never more than a stumble and at most once in 8 seconds, when the thrusters go out at speed and the legs have to stop the mech, and when a heavy shove catches it on its feet. The worse the knee, the less it takes |
+| `ankle` | Grip: the mech starts late and slides on when it stops or turns. One dead ankle doubles the way that it needs to stop from full thrust. Height of a jump |
+| `shoulder` | The arm turns slower, sticks and jerks. Its guns also lose their `gimbal`, the last degrees to the target, down to a sixth |
 | `elbow` | The guns of that arm shake |
 | `motor` | The same as a shoulder, for a gun on a mount of its own |
 | `barrel` | It is bent, so shots go to one side: always the same one, up to 2.6 degrees, away from the shot that bent it. They also scatter. A beam loses up to two fifths of its damage |
-| `feed` | Reloads take up to twice as long. The hit that takes a loader to failing, and the one that kills it, jam the gun there and then (`jam`), until its mech has worked it free (`cleared`). A launcher leaves up to three of four rockets in their tubes (`misfire`) |
-| `reactor` | Guns and thrusters make more heat, the chest turns slower. From half its wear a long burn of the thrusters cuts out for half a second (`stutter`) |
+| `feed` | Reloads take up to 1.8 times as long. A lost belt and the stance multiply with that. A gun with tubes on both sides of the body has two loaders and waits for both. The hit that takes a loader to failing, and the one that kills it, jam the gun there and then (`jam`), until its mech has worked it free (`cleared`). Weapons with one loader are one gun: all of them are stuck, and the events name the one that the loader is called after. A second hit makes a jam longer and does not start it again. A launcher leaves up to three of four rockets in their tubes (`misfire`) |
+| `reactor` | Guns and thrusters make more heat, the chest turns slower. From half its wear a long burn of the thrusters cuts out for half a second (`stutter`). They light again without the heat for it |
 | `cooling` | The mech cools slower, also with open vents |
 | `thruster` | Speed on thrusters. With more thrust left on one side the mech turns and drifts to the other |
 | `gyro` | The kick and the pushes that the mech can take, and the circle of its aim |
-| `optics` | Missiles turn slower and lock on in a narrower cone, guns scatter |
+| `optics` | Missiles turn slower and lock on in a narrower cone, guns scatter, and the lead on a moving target takes up to three times as long to work out |
 
 Legs and thrusters are apart on purpose. A mech with ruined knees still flies well, but every landing hurts. One without thrusters has to walk.
 
-`f.works[id]` is one piece: `wear`, `stage` (0 to 3), `zone` and `spec`, its row in the blueprint. `f.zones[z].plate` has the health left on each side, or null for a zone without plate, and `f.zones[z].whole` what it had at first. `f.strain` has the finished factors, and `f.strain.k[id]` how much of each piece is gone, 0 to 1. `f.strain.bend[mount]` is how many radians the barrel on that mount points to the left and up of its line. `f.drive.strain` is the same object, for the animation. `flaw(f,spec,mount)` says what is wrong with a gun. `f.wound({'knee.L':.7})` wears machinery by hand, for a test or a film. `f.condition(zone)` and `f.restore(zone,state)` save plate and machinery and put them back, as a gun does that changes hands.
+`f.works[id]` is one piece: `wear`, `stage` (0 to 3), `zone` and `spec`, its row in the blueprint. `f.zones[z].plate` has the health left on each side, or null for a zone without plate, and `f.zones[z].whole` what it had at first. `f.strain` has the finished factors, and `f.strain.k[id]` how much of each piece is gone, 0 to 1. `f.strain.bend[mount]` is how many radians the barrel on that mount points to the left and up of its line. `f.drive.strain` is the same object, for the animation. `flaw(f,spec,mount)` says what is wrong with a gun. Its `slow` is the whole factor on the reload, with the lost belt but without the stance: a gun that is `ready` needs `clock*slow` seconds. `f.facing(zone,dir)` is the side of a zone that a shot along `dir` meets, and `health(f,work)` the damage that kills a piece, both also for the pilots. `f.wound({'knee.L':.7})` wears machinery by hand, for a test or a film. `f.condition(zone)` and `f.restore(zone,state)` save plate and machinery and put them back, as a gun does that changes hands.
 
 ## Support systems
 
-A mech carries two of three systems as boxes on its body. The rules are in [support.js](support.js). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
+What a mech wears on its hip, its back and as armor has a state in `fighter.support`, one entry for each piece, and `fighter.system(id)` finds it. Three of them have their rules in [support.js](support.js). The others bring their own, see [the armory guide](../armory/README.md). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
 
 | Id | Charges | What it does |
 | --- | --- | --- |
@@ -184,9 +184,9 @@ A mech carries two of three systems as boxes on its body. The rules are in [supp
 
 A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
 
-`fighters:[{mech,support:['smoke','bricks']}]` picks the two. Without it the mech carries its own standard pair, `mech.support.carry`. `mech.support.fits` lists everything it has a place for, and `SYSTEMS` in support.js has a name and a line of text for each. To carry over what is left into another battle, pass the old `fighter.support` as it is.
+`mech.wear({hip:'smoke',armor:'bricks'})` picks them. `mech.items` lists what a mech carries. To carry over what is left into another battle, pass `support:[{id,left,lost,on}]` or the old `fighter.support` with the fighter.
 
-Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off. `fighter.refit('smoke','bricks')` takes one system off and puts another on, complete and full. The other one stays as it is, worn or not. `fighter.spare` is the id of the one left behind, or null.
+Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off.
 
 Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
 
@@ -215,10 +215,10 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
-| `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long. It works again |
+| `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long, or longer when it is hit again. It works again |
 | `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
 | `stutter` | `who, at`: a failing reactor cut the thrusters |
-| `buckle` | `who, leg, power, at`: a bad knee gave way under a landing. A `stagger` or a `fall` follows |
+| `buckle` | `who, leg, cause, power, at`: a bad knee gave way. `cause` is `land`, `stop` or `shove`. A `stagger` or a `fall` follows |
 | `down` | `who, by, at` |
 | `overheat`, `cooled` | `who` |
 | `vent` | `who, open`: the heat vents open or shut |
@@ -269,7 +269,7 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `battle.reload(f)` fills the gun in its hand, if that one has counted shots.
 - `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
-A mech carries only the guns it was built with: `mech.refit([gun,...])`. A match does that for everyone in it.
+A mech can pick up only the guns that it was built to hold: `mech.refit([gun,...])`. A match does that for everyone in it. The left gun never changes hands: it goes with its arm. Its events have `along`, the arm that took it along.
 
 ## Footing
 

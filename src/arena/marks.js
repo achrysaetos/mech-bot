@@ -9,9 +9,10 @@ import {big, guns, lands} from './gunnery.js'
 import {bearing, flat, pace} from './feet.js'
 
 const {PI,abs,min,max,sqrt}=Math,{lerp:mix,clamp}=MathUtils
-const KILL=2.2                           // what the end of the fight is worth, against one function of the rival
+const KILL=2.4                           // what the end of the fight is worth, against one function of the rival
 const WAIT=3                             // seconds that it adds to every reckoning, so that a scratch is not worth a change
 const NEAR=.6                            // share of what gets through that reaches the piece which was aimed at
+const ROOM=[.1,.5]                        // metres that have to be free round the line of fire, for a sure shot and for a wide one
 const HELD=1.5                           // how much more a part counts that its plan is about
 const PATIENCE=[.2,1.4]                  // seconds that a beginner and a master wait for a part to show itself again
 const BRICK=200                          // what a brick takes out of a big shot
@@ -24,7 +25,8 @@ const DOES={
   shoulder:(w,c)=>.6*c.fire(id=>c.arm(id)===w.spec.side),
   elbow:(w,c)=>.6*c.fire(id=>c.arm(id)===w.spec.side),
   optics:(w,c)=>.25+.5*c.fire(id=>c.foe.weapons[id].spec.kind==='missile'),
-  hip:()=>.5,knee:()=>.8,ankle:()=>.35,
+  // One that limps already loses less by the next joint.
+  hip:(w,c)=>.5*c.walks(w),knee:(w,c)=>.8*c.walks(w),ankle:(w,c)=>.35*c.walks(w),
   // The quicker it is, the more it lives by its thrusters.
   thruster:(w,c)=>1.3*w.spec.load*c.swift,
   cooling:(w,c)=>.3+.7*c.foe.heat/100,
@@ -43,7 +45,7 @@ function stakes(p){
   const {f,foe,mind,skill,book,plan}=p,{mech}=foe,d=flat(mind.pos,f.drive.pos),{aim}=book.plans[plan?.id]??{}
   const power=guns(foe).map(w=>[w.id,lands(foe,w,d,f.mech,.022)+.3*lands(foe,w,min(d,w.spec.range*.6),f.mech,.022)]),all=power.reduce((sum,[,n])=>sum+n,0)||1
   const under=(joint,top)=>!!joint&&(joint===top||under(mech.joints[joint].parent,top))
-  const c={foe,d,swift:clamp(pace(foe).run/pace(f).run,.4,1.5),fire:fits=>power.reduce((sum,[id,n])=>sum+(fits(id)?n:0),0)/all,
+  const c={foe,d,walks:({spec})=>1-.8*foe.strain.lame[spec.side==='L'?'R':'L'],swift:clamp(pace(foe).run/pace(f).run,.4,1.5),fire:fits=>power.reduce((sum,[id,n])=>sum+(fits(id)?n:0),0)/all,
     arm:id=>foe.armOf[mech.weapons[id].mounts[0]],hangs:(id,joint)=>under(mech.mounts[mech.weapons[id].mounts[0]].joint,joint)}
   const likes=kind=>(book.hunts?.[kind]??1)*(aim?.includes(kind)?HELD:1)
   // A beginner thinks of the whole machine.
@@ -58,7 +60,7 @@ export function opening(p){
   let best=.3,hole=null
   for(const [zone,value] of Object.entries(values))for(const [side,turn] of ROUND){
     if(foe.zones[zone].plate[side]>0||/^(arm|leg)L$/.test(zone)&&turn<0||/^(arm|leg)R$/.test(zone)&&turn>0&&side==='side')continue
-    const way=mind.yaw+turn,off=abs(wrap(way-here)),score=value*(1.3-.3*off)
+    const way=(foe.upper.has(zone)?mind.chest:mind.yaw)+turn,off=abs(wrap(way-here)),score=value*(1.3-.3*off)
     if(score>best){best=score;hole={zone,way,off}}
   }
   return hole
@@ -69,15 +71,17 @@ export function pick(p,from){
   const {f,foe,mind,skill,battle:{time}}=p,{volumes,mech}=foe,d=flat(mind.pos,f.drive.pos),kit=p.kit.filter(w=>p.may(w)),worth=stakes(p)
   // Everybody misjudges a little, and sticks to that.
   const taste=id=>p.taste[id]??=1+p.normal()*mix(.45,.07,skill)
-  const rates={},values={}
+  const rates={},values={},room=clamp(.15*d*(p.sway+f.spread),...ROOM)
   const works=inside(foe,zone=>volumes.some(v=>v.zone===zone))
   for(const w of works)values[w.zone]=(values[w.zone]??0)+worth(w)
   // Damage per second that it lands on a volume of this size. Missiles go for the middle of the target by themselves.
   const rate=(size,core)=>rates[size+core]??=kit.reduce((sum,w)=>sum+(core||w.spec.kind!=='missile'?lands(f,w,d,mech,p.sway+f.spread,size):0),0)
   const held=p.part&&!done(foe,p.part)?p.part:null
   const weigh=mark=>{
-    const {work,zone}=mark,z=foe.zones[zone],at=spot(foe,mark),own=volumes.filter(v=>v.zone===zone)
-    const step=at.clone().sub(from),hit=first(from,step,volumes,.1),skin=first(from,step,own,.1)?.t??1,deep=step.length()*(1-skin)>DEEP*mech.height/13.5,core=!!z.vital
+    const {work,zone}=mark,z=foe.zones[zone],at=spot(foe,mark),own=volumes.filter(v=>v.zone===zone),core=!!z.vital
+    const step=at.clone().sub(from),hit=first(from,step,volumes,room),skin=first(from,step,own,.1)?.t??1
+    // Too deep inside to be reached from this side.
+    if(work&&step.length()*(1-skin)>DEEP*mech.height/13.5)return 0
     let before=0
     if(hit&&hit.zone!==zone){
       // Whatever hangs in front has to go first. An arm or a leg in the way does not go.
@@ -88,7 +92,7 @@ export function pick(p,from){
     const near=own.reduce((a,v)=>{const g=gap(at,v);return !a||g<a.g?{g,v}:a},null).v,dps=max(.01,rate(+bulk(near).toFixed(1),core))
     const plate=z.plate?.[foe.facing(zone,step.normalize())]??0,seconds=n=>(before+n)/dps+WAIT
     let score=(core?KILL:.7*(values[zone]??0))/seconds(z.hp)
-    if(work&&!deep)score+=worth(work)/seconds(plate+max(0,STAGE[2]-work.wear)*health(foe,work)/NEAR)
+    if(work)score+=worth(work)/seconds(plate+max(0,STAGE[2]-work.wear)*health(foe,work)/NEAR)
     // It stays with a part that it has begun, but not once something is held in front of it.
     return score*taste(work?.id??zone)*(mark===held&&!before?1+.9*skill:1)
   }

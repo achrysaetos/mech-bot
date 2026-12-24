@@ -7,7 +7,9 @@
 // turn, a loader spits when its gun fires, a radiator steams when the mech is hot.
 import {Vector3, Quaternion, Color, MathUtils} from 'three'
 import {OIL, COOLANT, STEEL} from './effects.js'
-import {OPEN, TEAR} from '../damage/scars.js'
+import {OPEN, TEAR, RUN} from '../damage/scars.js'
+import {DEEP} from '../combat/wear.js'
+import {knocks} from '../sound/moments.js'
 
 const {random,min,max,exp,sin,cos,hypot}=Math,{clamp,smoothstep}=MathUtils
 const V=()=>new Vector3(),between=(a,b)=>a+random()*(b-a)
@@ -16,10 +18,11 @@ const SIDES=['front','rear','side','top'],HIDDEN=2.2 // metres that whole armour
 // The radius of the hole in front of each kind in metres, what is to be seen in it (scars.js), and how much oil runs through it.
 const KIND={
   reactor:{hole:1.15,look:0},cooling:{hole:.95,look:.1},feed:{hole:.42,look:.2},
-  hip:{hole:.55,look:.2,oil:1},knee:{hole:.55,look:.2,oil:1},ankle:{hole:.42,look:.2,oil:.7},shoulder:{hole:.55,look:.2,oil:.9},elbow:{hole:.42,look:.2,oil:.7},motor:{hole:.45,look:.2,oil:.5},
+  hip:{hole:.65,look:.2,oil:1},knee:{hole:.65,look:.2,oil:1},ankle:{hole:.42,look:.2,oil:.7},shoulder:{hole:.55,look:.2,oil:.9},elbow:{hole:.42,look:.2,oil:.7},motor:{hole:.45,look:.2,oil:.5},
   barrel:{},optics:{},gyro:{},thruster:{}
 }
 const LEG=/^(hip|knee|ankle)$/
+const COURSE=[0,1,3,6.5] // metres that oil runs down a leg from a joint at each stage
 const GLARE=new Color(1,.8,.56)
 const at=V(),way=V(),go=V(),turned=V(),turn=new Quaternion(),home=new Quaternion()
 
@@ -33,12 +36,14 @@ export class Ailing{
     this.depth={}
   }
   // ---- Where ----
-  // The nearest way out for what is wrong in there: a short one, and one without armour in front of it.
+  // The nearest way out for what is wrong in there. A side without armour comes first, as long as a shot gets that deep.
   side(w){
-    const {hull,fighter}=this.body,{plate,whole}=fighter.zones[w.zone],{spec}=w
+    const {hull,fighter}=this.body,{plate,whole}=fighter.zones[w.zone],{spec}=w,was=this.sores.get(w.id),through=DEEP*fighter.mech.height/13.5
+    // A hole stays where it is while its side is open.
+    if(was?.open&&plate?.[was.side]<=0)return was.side
     const deep=this.depth[w.id]??=SIDES.map(s=>{const m=hull.mouth(spec,s);return m?m.at.distanceTo(at.fromArray(spec.at)):9})
     let best=0,least=Infinity
-    SIDES.forEach((s,i)=>{const far=deep[i]+HIDDEN*(whole?.[s]?plate[s]/whole[s]:0);if(far<least){least=far;best=i}})
+    SIDES.forEach((s,i)=>{const far=deep[i]+(whole?.[s]?HIDDEN*plate[s]/whole[s]:0)-(plate?.[s]<=0&&deep[i]<=through?9:0);if(far<least){least=far;best=i}})
     return SIDES[best]
   }
   // Bring the sores in step with the rules. The hull has to be done with its cutting, or they would sit on a plate that is
@@ -52,7 +57,7 @@ export class Ailing{
       const zone=zones[w.zone],k=strain.k[w.id]??0
       let s=this.sores.get(w.id)
       if(!k||!zone||zone.gone||zone.stowed){if(s)this.heal(s);continue}
-      if(!s)this.sores.set(w.id,s={w,kind:w.spec.kind,push:0,drip:0,hot:0,next:0,leak:null,mark:null,open:false})
+      if(!s)this.sores.set(w.id,s={w,kind:w.spec.kind,push:0,drip:0,hot:0,next:0,leak:null,mark:null,runs:[],oil:0,worked:0,open:false})
       const {plate}=fighter.zones[w.zone],side=this.side(w),open=w.spec.kind==='barrel'?w.stage>0:!plate||plate[side]<=0
       s.k=k;s.stage=fighter.zones[w.zone].lost?DEAD:w.stage;s.gap=open?1:.35
       const moved=s.side!==side||s.open!==open||s.leak&&(s.leak.on!==s.on||!hull.leaks.includes(s.leak))
@@ -75,19 +80,21 @@ export class Ailing{
     const {hull}=this.body
     hull.leaks=hull.leaks.filter(l=>l!==s.leak&&l!==s.fire)
     if(s.hose)hull.cut(x=>x===s.hose)
-    if(s.mark)hull.scars.drop(s.mark)
+    for(const m of [s.mark,...s.runs])if(m)hull.scars.drop(m)
     this.sores.delete(s.w.id)
   }
   // Put it on the metal that is in front of the machinery now.
   seat(s,side,open){
     const {body:{hull,scale}}=this,{spec}=s.w,m=hull.mouth(spec,side),{hole,look=0}=KIND[s.kind],r=hole??(s.kind==='barrel'?.3:0)
     hull.leaks=hull.leaks.filter(l=>l!==s.leak)
-    if(s.mark)hull.scars.drop(s.mark)
-    Object.assign(s,{side,open,leak:null,mark:null,on:m?.piece,hose:s.hose??undefined})
+    for(const old of [s.mark,...s.runs])if(old)hull.scars.drop(old)
+    Object.assign(s,{side,open,leak:null,mark:null,runs:[],on:m?.piece,hose:s.hose??undefined})
     if(!m)return
     const normal=m.normal.clone().multiplyScalar(.6).add(m.out).normalize()
     hull.leaks.push(s.leak={part:m.part,on:m.piece,at:m.at,normal,kind:'work',level:1,left:Infinity,stays:true})
     if(r&&open)s.mark=hull.scars.add({part:hull.index[m.part],at:m.at.toArray(),normal:m.normal.toArray(),dir:[look,0,0],r:r*scale,kind:hole?OPEN:TEAR,stretch:1,seed:random(),born:1e9,heat:0,wide:r*scale*2.1,soot:hole?.75:.5,strip:.3,sore:true})
+    if(LEG.test(s.kind))s.runs=hull.course(m,s.w.zone,COURSE[DEAD]*scale).map(({part,from,long,way,at,normal})=>
+      hull.scars.add({part:hull.index[part],at:at.toArray(),normal:normal.toArray(),dir:way.toArray(),r:.6*scale,kind:RUN,stretch:long/(.6*scale),seed:s.seed??=random(),born:from,heat:s.oil,sore:true}))
   }
   // ---- Moments ----
   hear(e){
@@ -195,7 +202,7 @@ export class Ailing{
   // It weeps while it is worn. Under pressure it spurts whenever the joint has to work. Dead, it has no pressure left and only
   // runs, and the steel grinds.
   joint(s,dt){
-    const {fx,scale,fighter:{drive}}=this.body,{k,stage,gap,kind}=s,{oil}=KIND[kind]
+    const {fx,hull,scale,fighter:{drive}}=this.body,{k,stage,gap,kind}=s,{oil}=KIND[kind]
     if(!LEG.test(kind))this.swing(s,dt)
     const {push,hose}=s,dead=stage===DEAD
     this.place(s)
@@ -203,6 +210,9 @@ export class Ailing{
     this.heat(s,s.hot*.3);s.hot*=exp(-dt*2)
     // What is left in there comes out of the end of the hose.
     if(hose?.bob){hose.whip=dead?0:push;at.copy(hose.bob);way.copy(hose.bob).sub(hose.top).normalize();way.y+=.2}
+    // It finds its way down the leg, and stays there.
+    const far=COURSE[stage]*scale*(s.open?1:.4)
+    if(s.oil<far){s.oil=min(far,s.oil+dt*[0,.1,.6,1.2][stage]*(.5+push));for(const m of s.runs)hull.scars.heat(m,Math.round(s.oil*20)/20)}
     this.bleed(s,OIL,dt*oil*[0,1.2,3,7][stage]*(.4+push))
     if(push<.12)return
     const strong=[0,.25,1,.3][stage]*min(1.2,push)*oil
@@ -222,12 +232,18 @@ export class Ailing{
   }
   barrel(s,dt){s.hot*=exp(-dt/(.3+3.4*s.k));this.heat(s,s.hot*(.45+.55*s.k))}
   feed(s,dt){
-    const {fx,scale,fighter:f}=this.body,stuck=s.w.spec.weapons.some(id=>f.weapons[id].jam)
+    const {fx,scale,fighter:f}=this.body,stuck=s.w.spec.weapons.filter(id=>f.weapons[id].jam)
     s.hot*=exp(-dt*(s.stage===DEAD?.16:.5));this.heat(s,s.hot*.75)
-    if(s.stage<FAILING||s.hot<.1&&!stuck)return
+    if(!stuck.length)s.worked=0
+    if(s.stage<FAILING||s.hot<.1&&!stuck.length)return
     this.place(s)
-    // The mech works its breech until the case comes out.
-    if(stuck&&(s.next-=dt)<0){s.next=between(.35,.55);this.sparks(12,8,1)}
+    // It sparks when the mech strikes it, see the motion and the sound of the same moment. Of two guns on one loader only
+    // the one with such a motion moves.
+    if(stuck.length){
+      const id=stuck.find(id=>f.mech.handling?.guns?.[id]?.jam)??stuck[0],{left,time}=f.weapons[id].jam,t=1-left/time
+      if(knocks(f.mech,id).some(k=>s.worked<k&&t>=k)){this.sparks(22,10,1);s.hot=1}
+      s.worked=t
+    }
     if(this.chance(12*s.hot,dt))fx.burst('ember',at,{size:.3*scale})
     if(this.chance(2.4*s.hot,dt))fx.burst('trail',at,{size:.55*scale,v:f.drive.vel})
   }

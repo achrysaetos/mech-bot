@@ -17,7 +17,7 @@ Every hit leaves something behind, and it stays for the whole match. The rules c
 1. `hull.hit(e,spec,worn)` follows the line of the shot from `e.at` along `e.dir` to the real armour, so a mark never floats and never misses. The body puts the spot on the event as `e.surface = {at,normal,part,bare}`. `bare` is true where the machinery is open. Effects, sound and camera get the event after that.
 2. The mark follows the weapon: small holes for bullets, craters for shells and rockets with soot around them, slag for beams, long scratches for shots that graze.
 3. `worn(side)` says how much of the armour of a side is gone, from 0 to 1. The plates on that side follow it: they bend from .25, tear open from .55, and one of them hangs by its last bolts from .85. They never look worse than the rules say. A side that still counts as armoured keeps its plates.
-4. A `breach` event means that a side has no plate left. `hull.breach(e)` takes the plates of that side off. What is within 1.3 m of the hit flies off at once, the rest follows, and some of it hangs on for a moment. A thick hull stays and is blown open. The rules count both flanks as one side: here only the flank that was hit loses its plates, and the other one when it is hit.
+4. A `breach` event means that a side has no plate left. `hull.breach(e)` takes the plates of that side off. What is within 1.3 m of the hit flies off at once, the rest follows, and some of it hangs on for a moment. A thick hull stays and is blown open. The rules count both flanks as one side: here only the flank that was hit loses its plates, and the other one when it is hit. Most heads and some guns have no plate on a side: there the shell is torn open in front of its machinery. `e.fell` is the number of plates that go, and without one the sound lets nothing land.
 5. Armour that is `bolted` on in one piece, wherever it sits, takes marks, dents and holes by the health that it has left. It loses no plates. From .55 on it hangs askew by its last bolt and swings with the steps (`body.hang()`), and it leaves as a whole.
 6. A lost arm tears through above the elbow and leaves a stump that bleeds. A lost leg stays on, without most of its armour. Guns, racks and heads tear out of their mounts.
 7. When the core goes, it bursts from the chest and burns for a minute or two. The body stays one machine and is posed by `drive` as before.
@@ -25,7 +25,9 @@ Every hit leaves something behind, and it stays for the whole match. The rules c
 
 ## What broken machinery shows
 
-`Ailing` in `src/arena/ailing.js` keeps a `sore` for every piece of machinery that has begun to wear. The sore lies on the metal in front of the piece (`hull.mouth(work,side)`), on the side with the least armour. While that armour holds, a third of everything gets out through the gaps. Once it is gone, there is a hole with a torn edge. The material looks into it (`hollow()` in `scars.js`): the glowing vessel of the reactor, the fins of the radiator, or the shaft of a joint, behind broken pipes. It costs only the pixels of the hole. All of it follows the load.
+`Ailing` in `src/arena/ailing.js` keeps a `sore` for every piece of machinery that has begun to wear. The sore lies on the metal in front of the piece (`hull.mouth(work,side)`), on a side without armour if a shot from there gets that deep, or else on the one with the least. It stays there while that side is open. While its armour holds, a third of everything gets out through the gaps. Once it is gone, there is a hole with a torn edge. The material looks into it (`hollow()` in `scars.js`): the glowing vessel of the reactor, the fins of the radiator, or the shaft of a joint, behind broken pipes. It costs only the pixels of the hole. All of it follows the load.
+
+Oil from a joint of a leg runs down over the metal below and over the foot, further with each stage, and stays there until the crew comes. `hull.course(m,zone,far)` finds its way, and `ailing` puts one `RUN` mark on each part and moves its front with `scars.heat()`.
 
 | Machinery | Worn | Failing | Dead |
 | --- | --- | --- | --- |
@@ -33,7 +35,7 @@ Every hit leaves something behind, and it stays for the whole match. The rules c
 | Reactor | A dull glow. Lamps and eyes sag with it | They sag deeper, and go out when it stalls (`stutter`) | It burns in the open chest. This is the only steady smoke that a living mech makes |
 | Radiator | Steams when the mech is hot, drips coolant | More | More, and the fins glow |
 | Thruster | Shorter, redder flame | Sooty, with gaps | Coughs more than it burns |
-| Loader | Sparks when the gun fires | Smoulders after each shot. A jam sparks until the case falls out | Glows for seconds |
+| Loader | Sparks when the gun fires | Smoulders after each shot. A jammed one sparks at each blow with which the mech works it free | Glows for seconds |
 | Barrel | Stays hot longer | Longer | Longest |
 | Optics | A little dimmer | One eye is shot out, the other blinks out now and then | Dark, with a rare blink |
 | Gyro | Plates that hang loose shake while it walks | More | More |
