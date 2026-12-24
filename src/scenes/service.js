@@ -55,6 +55,8 @@ class Corner{
     this.hands[0].send([3.3*s,1.5],'kneel',-1.9).running();this.hands[1].send([-3.4*s,.9],'kneel',1.7).running()
     for(const t of this.techs)t.do('stand')
     this.fresh();this.stand.scene.play(rest(this.up),{fade:.1})
+    // The body follows the stand-in, with all that hangs on it.
+    this.posed();body.stand=this.stand
   }
   fresh(){const {stand,at,yaw}=this;stand.reset({at:[at.x,at.z],yaw});stand.stand.regain?.(this.fighter.gone)}
   // How much higher the right hand has to hang for its gun to stay off the floor.
@@ -68,7 +70,7 @@ class Corner{
     return up
   }
   // Solve the joints of the stand-in, and put every part in its place.
-  posed(){this.stand.pose();this.view.apply(this.stand)}
+  posed(){this.stand.pose();this.view.apply(this.stand);this.body.hang()}
   // How high its hips are.
   get level(){const {root,joints}=this.fighter.mech;return this.stand.locate(root,joints[root].at).y}
   local(x,y,z,out=V()){return out.set(x,y,z).applyMatrix4(this.matrix)}
@@ -287,7 +289,7 @@ export function service({root,fx,eye,ground,pipeline,place}){
   function stop(){
     if(!on)return
     on=false;group.visible=false;eye.guest(null)
-    for(const c of corners){c.end();c.body.dim(1);c.view.cut?.()}
+    for(const c of corners){c.end();c.body.stand=null;c.body.dim(1);c.view.cut?.()}
   }
   // The corner that the player looks at, or the one where most happens.
   function watched(){
