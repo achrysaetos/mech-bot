@@ -85,7 +85,8 @@ const tests={
       for(const w of Object.values(worn.weapons)){
         if(!w.hand&&w.id!=='flak'||w.arc||w.drop||brace&&mech.brace?.rests===w.place)continue
         const {at,dir}=f.drive.muzzle(w.mounts[0]),off=dir.angleTo(e.centre.clone().sub(at))*180/Math.PI
-        assert.ok(off<3,`${w.id} of ${mech.id} points ${off.toFixed(0)} degrees past a target ${far} m away${brace?' in its stance':''}`)
+        // The flak gun only tips up and down. Its shells turn the rest of the way.
+        assert.ok(off<(w.id==='flak'?w.gimbal*57:3),`${w.id} of ${mech.id} points ${off.toFixed(0)} degrees past a target ${far} m away${brace?' in its stance':''}`)
       }
     }
   },

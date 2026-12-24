@@ -64,6 +64,8 @@ export class Fighter{
     return {name,hp:max,max,vital,lost:false,plate:sides(),whole:sides()}
   }
   system(id){return this.support.find(s=>s.id===id)}
+  // Whether it still has a gun that works. What it wears on its back or hip does not count as one.
+  get armed(){return Object.values(this.weapons).some(w=>w.spec.kind!=='gear'&&!w.disabled)}
   rearm(){rearm(this)}
   // Remaining health of the weakest vital zone, from 1 to 0.
   get health(){
