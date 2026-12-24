@@ -261,7 +261,7 @@ The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the
 | `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
 | `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
 | `intercept` | `who, by, shot, also, gun, from, at, left`: the anti-missile gun of `who` hit a shot of `by`. `gun` is 1 or 2, the barrel that fired, and `from` its muzzle. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
-| `mark` | `who, weapon, at, radius, shells, gap, left`: a mortar marked the spot `at` on the floor. `left` is the seconds until the first of its `shells` lands there, and the others follow `gap` apart |
+| `mark` | `who, weapon, at, radius, shells, gap, left`: a mortar points at the spot `at` on the floor and calls it. The mark then lies in `battle.marks`. `left` is the seconds until the first of its `shells` lands there, and the others follow `gap` apart |
 | `flak` | `who, weapon, at, dir, met, shots, hurt`: a flak shell burst. `met` says what set it off: `mech`, `shot` or `drone` when it passed close to one, `hull` for a direct hit, `cover` for scenery or the floor, or `end` of its range. `shots` lists what it took out of the air, as `{shot,who,at}`, and a `fade` follows for each. `hurt` has the ids of the mechs in its splinters |
 | `swat` | `who, by, at`: a flak burst caught a mech in the air. Its thrusters are out for a moment and it drops |
 | `empty` | `who, system`: the last charge is used |
@@ -353,6 +353,7 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the anti-missile gun, `armed` for the charges (how many the button sets off now). `fighter.system(id)` finds one |
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
 | `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds). A charge that has bitten has `kind:'charge'`, and `on:{who,zone}` when it sits on a mech |
+| `battle.marks[i]` | `who`, `team`, `weapon`, `at`, `radius`, `since`, `lands`, `until` (seconds of the battle), `shells`, `gap`: the spots that a mortar has called and where bombs are still to land. Missing when nobody carries one |
 | `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |
 
 `battle.glows(fighter)` says whether a machine is hot enough to show through smoke. `battle.veiled(from,fighter)` says whether smoke hides it, where `from` is a point or another fighter.
