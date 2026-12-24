@@ -114,7 +114,7 @@ export function reticle(pen){
     return under
   }
   function draw({battle,f,gun,row,sight,hit,x,y,dt}){
-    const {S}=pen,{spec}=gun,{w}=hit,shape=kind(spec),foe=sight.foe;pen.dt=dt
+    const {S}=pen,{spec}=gun,{w}=hit,shape=kind(spec),lost=shape==='guided'&&(!sight.foe||gun.blind),foe=sight.foe;pen.dt=dt
     if(seen!==spec){seen=spec;wide=0;came=0;near=0}
     const goal=max(5*S,hit.radius/w*pen.eye)
     wide=wide?wide+(goal-wide)*(1-exp(-dt*30)):goal
@@ -122,14 +122,12 @@ export function reticle(pen){
     const thrown=shape==='lob',shot=gun.mark?thrownAt(f,gun):thrown||shape==='blast'?path(battle,f,gun,sight.aim):null
     // A shell that falls over the wall is not stopped by what hides the enemy from the gun.
     const blocked=thrown?shot.stopped:sight.blocked&&!(shot?.struck&&shot.end.y<.6),dead=blocked||!hit.reach,ready=row&&row.state!=='ready'&&row.state!=='wind'?.55:1,alpha=(dead?.4:1)*(1-.5*blind)*ready
-    // A launcher with an eye of its own says what it sees.
-    const lost=shape==='guided'&&!!foe&&f.drive.cues['sees.'+gun.id]<.5
     let r=wide
     if(shape==='guided'){
-      // It finds its own way. The diamond stands open until there is somebody to follow, and as long as the launcher
-      // can't see him.
-      const q=(24+22*(1-sight.solved))*S,on=foe&&!lost;r=q
-      corners([[x,y-q],[x+q,y],[x,y+q],[x-q,y]],on?q*(.35+.4*sight.solved):q*.3,on?alpha:alpha*.45)
+      // It finds its own way. The diamond stands open until there is somebody to follow. Rules
+      // may say that a launcher does not see him: `blind` on the gun.
+      const q=(24+22*(1-sight.solved))*S;r=q
+      corners([[x,y-q],[x+q,y],[x,y+q],[x-q,y]],lost?q*.3:q*(.35+.4*sight.solved),lost?alpha*.45:alpha)
     }else if(shape==='salvo'){
       const q=max(wide,13*S);r=q
       corners([[x-q,y-q],[x+q,y-q],[x+q,y+q],[x-q,y+q]],min(q*.55,14*S),alpha)
@@ -166,7 +164,7 @@ export function reticle(pen){
       if(ring(pos.x,pos.z,farthest(spec),a,min(.5,9/farthest(spec))))line(YOU,2.5,.85)
     }
     const over=hit.over
-    return {r:shape==='salvo'?r+9*S:r,word:lost?'Out of its sight':blocked?'Blocked':!hit.reach?over>0&&over<500?max(1,round(over))+' m too far':'Out of range':blind>.6?'Gun can’t bear':shape==='guided'&&!foe?'No lock':''}
+    return {r:shape==='salvo'?r+9*S:r,word:blocked?'Blocked':!hit.reach?over>0&&over<500?max(1,round(over))+' m too far':'Out of range':blind>.6?'Gun can’t bear':lost?'No lock':''}
   }
   return {draw,reset(){wide=blind=near=came=0;seen=null}}
 }
