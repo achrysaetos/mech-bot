@@ -44,7 +44,7 @@ export class Actor{
   ready(){
     const {fighter}=this
     Object.assign(fighter,{heat:0,overheated:false,stun:0,slows:[]})
-    for(const w of Object.values(fighter.weapons))Object.assign(w,{phase:'ready',clock:0,left:0})
+    for(const w of Object.values(fighter.weapons))Object.assign(w,{phase:'ready',clock:0,left:0,...w.rig&&{rig:0}})
   }
   // Whether a weapon still works, or any of those on one trigger.
   armed(what){return Object.values(this.fighter.weapons).some(w=>(w.id===what||w.spec.slot===what)&&!w.disabled)}

@@ -180,7 +180,7 @@ export class Match{
       by.dealt+=e.damage;tally[e.who].last={by:e.by,time:e.time}
       // A pool that burns was not aimed.
       const key=this.salvos.get(e.shot)??e.shot??e.by+e.weapon+e.time
-      if(e.field===undefined&&!this.landed.has(key)){this.landed.add(key);by.landed++}
+      if(e.field===undefined&&!e.torn&&!this.landed.has(key)){this.landed.add(key);by.landed++}
     }else if(e.type==='down'){
       const mine=tally[e.who],{last}=mine
       // The ring only finishes what an enemy started, so a recent attacker still gets the credit.
