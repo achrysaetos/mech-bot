@@ -27,8 +27,8 @@ import {DUSK} from '../render/lights.js'
 const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
-  const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.toggle()},resume:()=>{if(paused)panel.toggle()}}),stills=new Map()
-  const panel=hud({mechs,stills,actions:{start,leave:()=>select('garage'),over,pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
+  const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.menu(true)},resume:()=>panel.menu(false)}),stills=new Map()
+  const panel=hud({mechs,stills,actions:{start:next=>{over?.(null);start(next)},leave:()=>select('garage'),over,pause:on=>{suspend(on);hands.rest(on)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software}),thin=thinner()
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
   let raised=null,place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
@@ -215,6 +215,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
       else await start(next)
     }else{
       cancelAnimationFrame(request);request=0
+      scenes?.stop()
       eye.enable(false);hands.enable(false);panel.show(false);front.show(false);classList.add('ready')
       for(const l of extras)l.enable?.(false)
       if(before)Object.assign(scene,before)
