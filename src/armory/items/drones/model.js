@@ -53,7 +53,7 @@ function hull(f,n){
   both(s=>{
     const w=HULL.on(f,s>0?e.out:e.in,-.7,.5)
     w.pad('gap',[0,.02,0],.4,.17,.02,.03,.004)
-    if(!f.lite)for(let i=0;i<3;i++)w.at([-.12+i*.12,.02,.012],[0,.55*s,0]).pad('steel/mid',O,.075,.15,.012,0,.002)
+    if(!f.lite)for(let i=0;i<3;i++)w.at([-.12+i*.12,.02,.012],[0,.55*s,0]).pad('steel/mid',O,.075,.15,.012,.008,.002)
     fin(f.at([s*.15,-.53,-.86],O,[s,1,1]).at(O,[0,0,-.62]))
     if(far(f))return
     // Handles for the crew that lifts it onto the rack, and the pins that a ground crew pulls.
@@ -62,7 +62,7 @@ function hull(f,n){
   })
   // The eye: one deep lens under a brow, right above the barrel.
   f.hull('cast/frame','z',[[.84,0,-.3,.3,.17,.05],[1.2,0,-.36,.27,.15,.045]],cut(f,.014))
-  const lens=f.at([0,-.375,1.16]);if(!far(f))pipe(lens,'steel/mid',[[.075,-.06],[.098,-.06],[.104,.06],[.092,.075],[.075,.05]],22);lens.disk('gap',[0,0,-.03],'z',.08,.05,0,16);lens.turn('optic/glass',[0,0,0],'z',[[.076,0],[.066,.016],[.045,.027],[.0,.032]],22)
+  const lens=f.at([0,-.375,1.16]);if(!far(f))pipe(lens,'steel/mid',[[.075,-.06],[.098,-.06],[.104,.06],[.092,.075],[.075,.05]],22);lens.disk('gap',[0,0,-.03],'z',.08,.05,.004,16);lens.turn('optic/glass',[0,0,0],'z',[[.076,0],[.066,.016],[.045,.027],[.0,.032]],22)
   // The barrel's bearing, and the box that takes its kick.
   pipe(f.at([0,BORE,0]),'cast/frame',[[.115,1.02],[.17,1.02],[.18,1.06],[.18,1.24],[.165,1.28],[.115,1.28]],22)
   f.hull('cast/frame','z',[[.3,0,-.79,.2,.12,.03],[.98,0,-.77,.17,.1,.03]],cut(f,.012))
@@ -83,7 +83,7 @@ function drum(f){
     g.disk('nickel',[0,0,.1],'z',.072,.12,.012,18)
     for(let i=0;i<6;i++)stud(g.at(O,[0,0,i*PI/3]),.225,0,.036,.024)
   })
-  if(!far(f))for(let i=0;i<12;i++)f.at(O,[i*PI/6,0,0]).pad('steel/mid',[0,.362,0],.5,.016,.036,0,.003)
+  if(!far(f))for(let i=0;i<12;i++)f.at(O,[i*PI/6,0,0]).pad('steel/mid',[0,.362,0],.5,.016,.036,.005,.003)
 }
 // A thick barrel with a brake: two big ports on each side.
 function barrel(f){
@@ -91,10 +91,10 @@ function barrel(f){
   pipe(g,'steel/mid',[[.058,.7],[.105,.7],[.105,1.3],[.092,1.34],[.086,1.74],[.058,1.74]],20)
   if(!far(f))for(let i=0;i<3;i++)pipe(g,'cast/frame',[[.08,1.34+i*.09],[.112,1.345+i*.09],[.112,1.385+i*.09],[.08,1.39+i*.09]],20)
   pipe(g,'soot/dark',[[.06,1.7],[.115,1.7],[.142,1.735],[.142,1.985],[.125,MUZZLE],[.074,MUZZLE],[.06,2.03]],24)
-  g.disk('bore',[0,0,far(f)?1.85:1.5],'z',.0615,.3,.004,20)
+  g.disk('bore',[0,0,far(f)?1.85:1.45],'z',.0605,.3,.004,20)
   if(far(f))return
   pipe(g,'bore',[[.05,1.6],[.0615,1.6],[.0615,2.025],[.05,2.0]],20)
-  both(s=>{for(const z of [1.8,1.92])g.face([s*.138,0,z],'x',s).pad('bore',O,.062,.13,.02,0,.003)})
+  both(s=>{for(const z of [1.8,1.92])g.face([s*.138,0,z],'x',s).pad('bore',O,.062,.13,.02,.01,.003)})
 }
 // The beam on its turntable, with a trunnion for a fan at each end.
 function beam(f){
@@ -141,7 +141,7 @@ function stand(f){
     const r=g.at([s*SIDE,0,0])
     both(k=>{
       r.hull('cast/frame','y',[[-.3,k*.2,-.1,.1,.2,.02],[RAIL-.12,k*.2,-.1,.1,.2,.02],[RAIL+.12,k*.25,-.12,.08,.15,.02]],cut(f,.014))
-      r.hull('steel/mid','y',[[-.1,k*.2,-.205,.075,.022,.004],[RAIL-.14,k*.2,-.205,.075,.022,.004]],cut(f,.005))
+      r.hull('steel/mid','y',[[-.1,k*.2,-.205,.075,.022,.007],[RAIL-.14,k*.2,-.205,.075,.022,.007]],cut(f,.004))
       if(!far(f))for(let i=0;i<4;i++)stud(r.face([k*.252,.15+i*.68,-.1],'x',k),0,0,0,.028)
     })
     r.pad('dark',[0,1.14,-.02],.34,2.8,.06,.04,.01)
@@ -155,7 +155,7 @@ function stand(f){
   g.hull('cast/frame','z',[[-.02,0,.98,1.7,1.15,.16],[.22,0,.94,1.5,.95,.16],[.42,0,.9,1.2,.75,.14]],cut(f,.02))
   both(s=>{ram(g,[s*.42,-.14,-.02],[s*.42,.38,.26],.08);g.link('chrome',[s*.42,.3,.22],[s*.42,.6,.38],.05,.006,20)})
   // The sill that ties the rails and the cheeks together.
-  g.hull('cast/frame','x',[[-1.3,-.12,-.3,.26,.2,.05],[1.3,-.12,-.3,.26,.2,.05]],cut(f,.016))
+  g.hull('cast/frame','x',[[-1.32,-.12,-.3,.26,.2,.05],[1.32,-.12,-.3,.26,.2,.05]],cut(f,.016))
   g.hull('light','x',[[-1.26,-1.02,-.33,.13,.3,.045],[1.26,-1.02,-.33,.13,.3,.045]],cut(f,.016))
   if(!far(f))chevrons(g.at([0,-.33,-1.09],[0,PI,0]),O,.62,.17,6,'ink')
   if(!far(f)){for(const x of [-1.1,1.1])stud(g.face([x,-.33,-1.085],'z',-1),0,0,0,.034);if(!f.lite)rail(g.at([0,-.17,-1.02],[-PI/2,0,PI]),[0,0,0],.5,.09)}
@@ -165,6 +165,8 @@ function tail(r){
   const y=.02,z=OUT+.54
   r.hull('cast/frame','y',[[-.34,0,z,.42,.46,.09],[-.2,0,z,.46,.5,.1]],cut(r,.014))
   if(far(r))return
+  // Two arms from the sill carry it.
+  both(s=>r.hull('cast/frame','z',[[-1.0,s*.215,-.28,.07,.11,.02],[-.2,s*.215,-.28,.07,.11,.02]],cut(r,.01)))
   pipe(r.at([0,0,z],[-PI/2,0,0]),'soot/dark',[[.17,-.42],[.215,-.44],[.225,-.2],[.225,-.05],[.2,y-.04],[.17,-.08]],22)
   r.hoop('steel/mid',[0,-.1,z],'y',.262,.222,.07,.008,22)
 }
