@@ -117,7 +117,7 @@ export default biped({
   manner,
   chassis:{gait,walk:3.8,boost:12.5,mass:1.5},
   // Five guns share one radiator, so it has to choose which of them to fire.
-  cooling:17,
+  cooling:16,
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),
   pilot:{range:[50,100]},
   signals:both(side=>{
