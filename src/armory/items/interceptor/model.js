@@ -12,6 +12,11 @@ const LAYER=.092,CLIP=[0,1,2,3]
 function base(f,{post=.3}={}){
   f.turn('cast/frame',O,'y',[[.27,-post],[.27,-.2],[.36,-.06],[.46,.02],[.46,.1],[.44,.12]],far(f)?10:f.lite?18:44)
   if(post>.4)for(let i=0;i<4;i++)f.at(O,[0,i*PI/2+PI/4,0]).plate('steel/mid','x',[[.2,-post],[.44,-post],[.3,-.2],[.4,-.0],[.2,-.0]].map(([z,y])=>[z,y]),-.03,.03,.01)
+  // A tall one is a mast: two collars, and rungs up its back.
+  if(post>1&&!far(f)){
+    for(const y of [-.62,-1.15])f.hoop('steel/mid',[0,y,0],'y',.285,.09,.03,.008,28)
+    for(let y=-.3;y>.2-post;y-=.2){f.link('steel/mid',[-.13,y,-.4],[.13,y,-.4],.018,.004,8);for(const s of [-1,1])f.link('steel/mid',[s*.13,y,-.4],[s*.11,y,-.24],.016,.003,8)}
+  }
   f.hoop('copper/bronze',[0,.135,0],'y',.42,.3,.04,.008,44)
   const up=f.face([0,.12,0],'y');ringOf(up,O,.435,f.lite?8:14,.024)
   f.hose('rubber',[[.2,.05,-.4],[.12,.0,-.5],[-.06,-.1,-.42],[-.1,-post,-.24]],.034)
@@ -77,11 +82,12 @@ const barrel=s=>f=>{
 // One clip: four rounds side by side in a steel strip.
 const clip=(s,i)=>f=>{
   const q=f.at([s*GUN,PIVOT[1]+.185+i*LAYER,PIVOT[2]-.07])
-  if(!far(f))q.pad('steel/mid',[0,-.03,-.16],.27,.03,.03,.006,.003)
+  if(far(f)){q.pad('brass/bronze',[0,0,-.06],.26,.064,.3,.012,.001);return}
+  q.pad('steel/mid',[0,-.03,-.16],.27,.03,.03,.006,.003)
   for(let k=0;k<4;k++){
     const r=q.at([(k-1.5)*.066,0,0])
     r.turn('brass/bronze',O,'z',[[.02,-.21],[.032,-.205],[.032,.06],[.022,.09]],f.lite?6:14)
-    if(!far(f))r.turn('shell/dark',O,'z',[[.021,.08],[.021,.12],[.013,.19],[.004,.215]],f.lite?6:12)
+    r.turn('shell/dark',O,'z',[[.021,.08],[.021,.12],[.013,.19],[.004,.215]],f.lite?6:12)
   }
 }
 
