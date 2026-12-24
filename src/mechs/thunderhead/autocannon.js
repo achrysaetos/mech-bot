@@ -1,13 +1,13 @@
 // The autocannon: a drum of eight shells that turns one notch for each shot, with a barrel over its highest and one
 // over its lowest chamber. The two take turns. Each slides back against its own spring and drives a piston out behind.
 // The format is in src/arsenal/README.md, and what moves it in src/armory/items/autocannon.js
-import {O, PI, PAINT, shape, pipe, stud, ringOf, bolts, rail, stencil, shoe, handle, far, Shell, slab, edges} from '../../arsenal/gunsmith.js'
+import {O, PI, PAINT, shape, pipe, stud, ringOf, bolts, stencil, shoe, handle, far, Shell, edges} from '../../arsenal/gunsmith.js'
 import {box, chute, eye, grab} from './kit.js'
 
 const {sin,cos}=Math
 // The line of the gun is the axis of the drum. SPREAD is how far the barrels lie above and below it.
 const X=-.9,SPREAD=.3,TIP=3.95
-export const CHAMBERS=8,BACK=.42            // metres that a barrel slides back
+const CHAMBERS=8,BACK=.42                   // metres that a barrel slides back
 const REAR=-1.5,DRUM=[-.5,.6],HOUSE=[.7,1.2],MOUTH=1.46,COLLAR=2.4
 const L='light',A='armor',S='steel/mid',C='cast/frame',D='dark'
 const SIDES={upper:1,lower:-1},COILS=3,TURNS=2
@@ -52,7 +52,7 @@ function body(f,fit){
   out.panel(A,shape(.62,.74,.12),-.05,.034,.024,.028,.01);out.grille([0,.1,.034],.42,.36,4,'mid',.05)
   stencil(out,'HE',[0,-.21,.036],.17,'stencil');if(!f.lite)bolts(out,[[-.25,.3],[.25,.3],[-.25,-.3],[.25,-.3]],.034,.026)
   h.on(g,e.up,-1.05,.5).pad(L,[0,0,.03],.5,.62,.08,.09,.02)
-  grab(h.on(g,e.in,-.76,.5),[0,-.26,.1],[0,.26,.1])
+  grab(h.on(g,e.in,-.76,.5),[0,-.29,.1],[0,.29,.1])
   // The front plate, with the ring nuts of the housing, and the paint of the house.
   bolts(g.at([0,0,HOUSE[1]]),[[-.33,0],[.33,0],[-.33,.44],[.33,.44],[-.33,-.44],[.33,-.44]],.0,.036)
   const cheek=g.at([-.45,0,(HOUSE[0]+HOUSE[1])/2-.05],[0,-PI/2,0]);cheek.slash(-.05,0,.004,.05,.34,'ivory',3)
@@ -92,7 +92,7 @@ const barrel=k=>f=>{
   tube(g,S,[[.108,3.2],[.165,3.2],[.165,TIP-.05],[.15,TIP-.03],[.108,TIP-.03]],32,12)
   // Muzzle brake: three baffles between two bars. The blast goes out sideways, so that the barrel comes back.
   g.disk('bore',[0,0,TIP-.1],'z',.12,.02,.003,20)
-  for(const y of [-.18,.18])g.hull('scorched','z',[[3.2,0,y*.85,.32,.09,.03],[TIP-.06,0,y,.42,.08,.03]],bevel(.012))
+  for(const y of [-.18,.18])g.hull('scorched','z',[[3.215,0,y*.85,.32,.09,.03],[TIP-.06,0,y,.42,.08,.03]],bevel(.012))
   g.plate(C,'z',shape(.48,.42,.11),3.16,3.3,bevel(.02))
   if(!far(f))g.plate('scorched','z',shape(.56,.44,.12),3.5,3.61,bevel(.02))
   g.border('scorched',shape(.62,.46,.13),TIP-.15,TIP,.1,bevel(.022))
@@ -129,7 +129,7 @@ export default {
   signals:Object.fromEntries(['upper','lower','notch'].map(name=>[name,level=>level(name)])),
   parts:{
     body:{draw:body,hit:[{box:[[X,.02,-.15],[1,1.42,2.7]]}]},yoke:{joint:'yoke',draw:yoke},drum:{joint:'drum',draw:drum},
-    ...Object.fromEntries(sides.flatMap(([name,k])=>[[name,{joint:name,draw:barrel(k),hit:[{capsule:[[X,k*SPREAD,HOUSE[1]],[X,k*SPREAD,TIP-.15]],r:.22}]}],[name+'rod',{joint:name+'rod',draw:rod(k)}],
+    ...Object.fromEntries(sides.flatMap(([name,k])=>[['yoke:'+name,{joint:name,draw:barrel(k),hit:[{capsule:[[X,k*SPREAD,HOUSE[1]],[X,k*SPREAD,TIP-.15]],r:.22}]}],[name+'rod',{joint:name+'rod',draw:rod(k)}],
       ...coils.map(i=>[name+i,{joint:name+i,draw:spring(k,i)}])]))
   }
 }

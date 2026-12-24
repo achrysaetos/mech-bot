@@ -92,7 +92,7 @@ function tray(f,g){
 // The cover over the feed. It is hinged at the front and opens when the crew has to clear a round.
 export const HINGE=[X,.42,1]
 export function lid(f){
-  const g=f.at([X,0,0]),s=(w,h)=>[[-w,.36],[-w,h-.09],[-w+.1,h],[w-.1,h],[w,h-.09],[w,.36]],y=WHEEL[1]+RUN
+  const g=f.at([X,0,0]),s=(w,h)=>{const c=Math.min(.09,(h-.36)*.4);return [[-w,.36],[-w,h-c],[-w+c*1.1,h],[w-c*1.1,h],[w,h-c],[w,.36]]},y=WHEEL[1]+RUN
   const H=new Shell('z',[[-.62,s(.27,.47)],[-.5,s(.31,.62)],[.62,s(.31,.62)],[.98,s(.25,.47)]]),e=edges(H)
   H.piece(g,L,-.62,.62,{bevel:.022}).piece(g,A,.655,.98,{bevel:.018})
   // A lip over the mouth keeps rain and splinters out.
@@ -162,7 +162,7 @@ export function body(f,fit){
   const g=f.at([X,0,0])
   shoe(f,-.52)
   receiver(f,g);tray(f,g);box(f,g);cheek(f,g);cage(f,g)
-  if(!far(f))umbilical(f,fit,[X+.12,-.41,-.98])
+  if(!far(f))umbilical(f,fit,[X+.124,-.41,-.98])
   if(fit)handle(f,fit,-.5)
 }
 // The barrel in pieces, one for each bay, so that the heat can move along it.
