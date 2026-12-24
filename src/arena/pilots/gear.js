@@ -33,7 +33,7 @@ export const PRESS={
   // One press sends them out. They look round the corner for it, so they fly while either of the two is hidden.
   drones:{rest:3,when:(p,g)=>!g.on&&g.ready!==false&&p.s.met&&p.s.d<85&&p.s.lost<8&&(p.s.hid||p.orders.show<0||p.s.threat>.5)},
   // For a plan that ends the fight, and never on a hot reactor.
-  overdrive:{rest:2,when:(p,g)=>!g.on&&!!p.orders.all&&p.s.seen&&p.s.d<48&&p.s.heat<50},
+  overdrive:{rest:2,when:(p,g)=>!g.on&&!!p.orders.all&&p.s.seen&&p.s.d<52&&p.s.heat<55},
   // It turns the step aside into a jolt.
   sidejets:{rest:1,when:p=>!!p.dash&&!p.dash.leap&&p.battle.time-p.dash.since<.15&&p.f.heat<WARM},
   // The second press cuts the engines, so that it comes down where it wanted to go.
@@ -69,9 +69,10 @@ export const gear=({near,rush={from:46,say:'Close enough.'}})=>({
     done:(s,p)=>!cable(p)&&!ready(p,hook),fail:(s,p)=>s.lost>1.5&&!cable(p),
     begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.hooked=p.battle.time},
     orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,own:OWN,main:hook,fire:w=>hook(w)?warned(p,hook,1.5)(w):s.d<24,heat:92})},
-  // All the way in, with a gun that does its work there. It comes when you cannot answer.
+  // All the way in, with a gun that does its work there. It comes when you cannot answer, and with a cold overdrive already
+  // when half of your guns are empty.
   rush:{fits:mech=>!!rush&&armed(close)(mech),hold:[2,5],say:rush.say,
-    want:(s,p)=>s.met&&s.lost<1.5&&s.d<rush.from&&s.heat<62&&p.kit.some(close)&&(s.open||s.threat<.35||s.lame>.4&&s.threat<.7)?1.02:0,
+    want:(s,p)=>s.met&&s.lost<1.5&&s.d<rush.from&&s.heat<62&&p.kit.some(close)&&(s.open||s.threat<(s.heat<COLD&&has(p,'overdrive')?.6:.35)||s.lame>.4&&s.threat<.7)?1.02:0,
     done:s=>s.heat>90||s.threat>.8&&!s.open,
     orders:(s,p)=>({band:[8,max(14,.6*max(...p.kit.filter(close).map(w=>bite(w.spec)),0))],pace:'run',care:0,close:true,all:true,main:close,heat:97})},
   // A charge on the way that you have to come. Its lamp is red, and a shot sets it off.

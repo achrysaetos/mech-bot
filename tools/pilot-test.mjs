@@ -493,11 +493,12 @@ const tests={
     assert.ok(!blown(at.z+20),'it wastes the charge');assert.ok(blown(at.z+2),'it lets them walk over it')
   },
   'the rivals use the gear that they carry'(){
-    for(const pair of [['longreach','stiletto'],['thunderhead','broadside']]){
-      const wear=pair.map(id=>RIVALS.find(r=>r.mech===id).loadout),idle=pair.map((id,i)=>new Set(mechs[id].wear(wear[i]).items.filter(({item,trigger})=>item.gear&&trigger).map(row=>row.id))),done=()=>idle.every(set=>!set.size)
-      for(let seed=1;seed<=4&&!done();seed++)duel(...pair,{seed,seconds:100,wear,pilot:{skill:.65},until:done,each:({battle})=>battle.fighters.forEach((f,i)=>f.support.forEach(s=>{if(s.pressed)idle[i].delete(s.id)}))})
-      for(const [i,id] of pair.entries())assert.deepEqual([...idle[i]],[],id+' never uses these')
+    const wear=id=>RIVALS.find(r=>r.mech===id).loadout,idle=Object.fromEntries(Object.keys(mechs).map(id=>[id,new Set(mechs[id].wear(wear(id)).items.filter(({item,trigger})=>item.gear&&trigger).map(row=>row.id))]))
+    for(let seed=1;seed<=4;seed++)for(const pair of [['longreach','stiletto'],['thunderhead','broadside'],['kestrel','broadside']]){
+      const done=()=>pair.every(id=>!idle[id].size)
+      if(!done())duel(...pair,{seed,seconds:100,wear:pair.map(wear),pilot:{skill:.65},until:done,each:({battle})=>battle.fighters.forEach((f,i)=>f.support.forEach(s=>{if(s.pressed)idle[pair[i]].delete(s.id)}))})
     }
+    for(const [id,left] of Object.entries(idle))assert.deepEqual([...left],[],id+' never uses these')
   },
   'it does not shoot at what a shield covers'(){
     const zones={}
