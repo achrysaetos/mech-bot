@@ -85,7 +85,7 @@ export default biped({
     {mark:'danger-ammo',part:'drum',at:[0,7.8,-3.62],facing:[0,0,-1],size:.38}
   ]},
   handling,
-  zones:{core:{hp:512},head:{hp:130},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:250}})),belt:{hp:110,sheds:true,lost:{feed:{rotary:1.8}}}},
+  zones:{core:{hp:440},head:{hp:130},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:250}})),belt:{hp:110,sheds:true,lost:{feed:{rotary:1.8}}}},
   // Closer than the usual volumes, so that a shot at a pod is not caught by the back or the shoulder below it.
   hit:{
     back:[{box:[[0,7.74,-1.74],[3.68,2.35,1.55]]},{box:[[0,9.1,-1.1],[1.6,.5,.75]]}],waist:[{box:[[0,5.47,-.12],[2.4,2.5,2.4]]}],

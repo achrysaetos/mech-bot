@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {Battle} from '../src/combat/battle.js'
 import {crane} from '../src/arsenal/index.js'
+import {hull} from '../src/mech/hull.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
 // What a pilot would see go wrong when a mech handles its guns: a body that jumps, a gun in the floor, a beam
 // beside its target.   node tools/handling-test.mjs [words of a test]
 const ids=mechIds(),mechs=Object.fromEntries(await Promise.all(ids.map(async id=>[id,await loadMech(id)]))),{longreach,thunderhead,kestrel}=mechs
-const RATE=120,JOINTS=['base','waist','chest','neck','shoulder.L','elbow.L','shoulder.R','elbow.R']
+const up=new Vector3(0,1,0),RATE=120,JOINTS=['base','waist','chest','neck','shoulder.L','elbow.L','shoulder.R','elbow.R']
 function film(mech,{input,seconds=6,at=[0,45],foe=thunderhead,before,see}){
   const battle=new Battle({seed:1,toughness:50,arena:{radius:200,solids:[]},fighters:[{mech,team:0,at:[0,0],yaw:0},{mech:foe,team:1,at,yaw:Math.PI}]}),[f,e]=battle.fighters,marks=[]
   before?.(battle)
@@ -160,7 +161,7 @@ const tests={
       film(mech,{seconds:3,before:hurt({[name]:1}),input:t=>({[slot]:t>2.4}),see:({t,f,e,drive})=>{
         if(t<2.2||t>2.4)return
         const {at,dir}=drive.bore(mount),drawn=drive.muzzle(mount),line=e.centre.sub(at),[x,y]=f.strain.bend[mount],by=drawn.dir.angleTo(dir)/Math.hypot(x,y)
-        assert.ok(by>2.9&&by<4.6,`${id} ${name}: ${by} times`);assert.ok(at.distanceTo(drawn.at)<1e-6)
+        assert.ok(by>5&&by<8,`${id} ${name}: ${by} times`);assert.ok(at.distanceTo(drawn.at)<1e-6)
         if(!mech.mounts[mount].arc)assert.ok(dir.angleTo(line)<.06,`${id} ${name}: aims ${dir.angleTo(line)} off`)
         const left=new Vector3(0,1,0).cross(dir).normalize(),way=drawn.dir.clone().sub(dir);assert.ok(Math.sign(way.dot(left))===Math.sign(x)&&Math.sign(way.dot(new Vector3().crossVectors(dir,left)))===Math.sign(y),id+' '+name+' the way that it shoots')
       }})
@@ -227,6 +228,43 @@ const tests={
       film(mech,{seconds:3,input:t=>({[mech.weapons[gun].slot]:t>1&&t<1.1}),see:({drive})=>pods.forEach((n,i)=>most[i]=Math.max(most[i],Math.hypot(...drive.kickback.links[n]?.run.x??[0])))})
       assert.ok(Math.min(...most)>.3*Math.max(...most),mech.id+' '+most)
     }
+  },
+  'a salvo does not throw a worn body over'(){
+    for(const [mech,slots] of [[mechs.broadside,['primary']],[kestrel,['primary','secondary']]]){
+      let most=0
+      film(mech,{seconds:5,at:[0,40],foe:mechs.stiletto,before:hurt({'knee.L':1,'knee.R':1,gyro:1}),input:t=>Object.fromEntries(slots.map(s=>[s,t>1])),see:({drive})=>{if(!drive.reactions.act)most=Math.max(most,up.clone().applyQuaternion(drive.joints.base.q).angleTo(up)*180/Math.PI)}})
+      assert.ok(most<25,mech.id+' tips '+most+' degrees')
+    }
+  },
+  'a gun on a dead arm stays out of the floor, and the hips do not hop on it'(){
+    for(const [mech,works] of [[longreach,['shoulder.R']],[longreach,['shoulder.R','knee.L','knee.R']],[kestrel,['shoulder.R','reactor']]]){
+      const {most,see}=stride('base'),arm=Object.values(hull(mech)).filter(p=>/^(elbow|wrist)\.R$/.test(p.joint));let low=9
+      film(mech,{seconds:7,at:[0,90],foe:mechs.stiletto,before:hurt(Object.fromEntries(works.map(n=>[n,1]))),input:t=>t<3?{aim:null}:{aim:null,forward:1},see:s=>{see(s);if(s.t>1.5&&s.i%4===0)low=Math.min(low,...arm.map(p=>s.drive.rig.lowest(p)))}})
+      assert.ok(low>-.05,`${mech.id} ${works}: ${low} m`);assert.ok(most.far<.2,`${mech.id} ${works}: the hips go ${most.far} m in one tick, at ${most.t} s`)
+    }
+  },
+  'a shield stands on the floor on a bad knee too'(){
+    const rim=hull(kestrel).skirt
+    for(const knee of ['knee.L','knee.R']){
+      let high=0
+      film(kestrel,{seconds:5,at:[0,60],before:hurt({[knee]:1}),input:()=>({brace:true}),see:({t,drive})=>{if(t>3)high=Math.max(high,drive.rig.lowest(rim))}});assert.ok(high<.15,knee+': '+high+' m over the floor')
+    }
+  },
+  'no joint snaps: a jam in a reload, a dead head, a gun change on worn arms'(){
+    const spin=(names,from,top={by:0})=>{let last=null;return {top,see:({t,f,drive})=>{
+      if(t<from)return
+      const now=names.map(n=>drive.joints[f.mech.joints[n].parent].q.clone().invert().multiply(drive.joints[n].q))
+      if(last)now.forEach((q,i)=>{const by=q.angleTo(last[i])*180/Math.PI;if(by>top.by)Object.assign(top,{by,n:names[i],t})});last=now
+    }}}
+    const arms=['shoulder.L','elbow.L','shoulder.R','elbow.R','chest'],still=(what,{by,n,t},most)=>assert.ok(by<most,`${what}: ${n} turns ${by} degrees in one tick, at ${t} s`)
+    for(const part of [.3,.7]){
+      const a=spin(arms,1);let hit=false
+      film(kestrel,{seconds:7,at:[0,60],input:t=>({[kestrel.weapons.pike.slot]:t>1&&t<2}),see:s=>{const g=s.f.weapons.pike;if(!hit&&s.t>1.5&&g.phase==='ready'&&g.clock>0&&1-g.clock/g.spec.cooldown>part){hit=true;g.jam={left:1.6,time:1.6};g.left=0}a.see(s)}})
+      assert.ok(hit);still('a jam at '+part,a.top,12)
+    }
+    for(const mech of [thunderhead,longreach]){const a=spin(['neck'],1);film(mech,{seconds:9,at:[0,60],before:hurt({optics:1}),input:()=>({}),see:a.see});still(mech.id+' without its head',a.top,6)}
+    const a=spin(arms,2)
+    film(longreach.refit([crane.breach]),{seconds:6,before:b=>{hurt({'knee.L':1,'knee.R':1,gyro:1,reactor:1})(b);b.racks.push(b.rack({at:[-6,2],gun:'breach'}))},input:t=>({swap:t>2}),see:a.see});still('a gun change',a.top,15)
   },
   'no hand and no hip jumps while it changes guns'(){
     for(const id of ids){

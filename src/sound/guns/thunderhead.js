@@ -25,10 +25,6 @@ export const thunderhead={
         [slide(rnd,.5,{from:420,to:800}),1.95,.6],[part(.54,1),2.02,.45],[clack(rnd,{size:2.6,life:.14}),2.42,.6],[clack(rnd,{size:4,life:.26}),2.02+.262/rate+.14,1.1]],3.3)
     }}
   },
-  autocannon:{
-    shot:{db:-3,takes:5,make:rnd=>stack([[cannon(rnd,{size:1.35,crack:1,punch:1.15,boom:.5,metal:.35,low:260,seconds:.5,push:2.8}),0,.75],[report(rnd,'blast-cannon',{rate:.88,time:.13}),0,.9],[hit(rnd,'gun-bolt',.8),between(rnd,.05,.065),.3]])},
-    after:{db:-18,takes:2,make:rnd=>stack([[casing(rnd,1.6),.1,.6],[casing(rnd,1.9),between(rnd,.2,.26),.45],[clack(rnd,{size:2,life:.1}),.16,.9]])}
-  },
   hullgun:{shot:{db:-12,takes:5,make:rnd=>stack([[cannon(rnd,{size:.5,punch:1,boom:.2,metal:.2,low:620,seconds:.16}),0,.45],[report(rnd,'blast-machinegun',{rate:.95,time:.05,hold:.03}),0,1],[hit(rnd,'gun-bolt',1.2),.035,.2]],.3)}},
   mortars:{
     shot:{db:-1,takes:4,make:rnd=>tube(rnd,{pitch:84})},

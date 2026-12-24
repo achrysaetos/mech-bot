@@ -18,7 +18,7 @@ Everything that a mech can carry. One file in `items/` for each thing, and a pla
 kestrel.wear({left:'plasma',back:'drones',armor:null})   // the rest stays as the class has it
 ```
 
-A loadout is `{right,left,shoulders,back,hip,armor}`, each the id of an item or `null`. `spare` is the gun on a gun rack. The same loadout gives the same mech object, so compare mechs with `===` and keep caches by mech. `mech.id` stays the class.
+A loadout is `{right,left,shoulders,back,hip,armor}`, each the id of an item or `null`. The same loadout gives the same mech object, so compare mechs with `===` and keep caches by mech. `mech.id` stays the class.
 
 | Slot | Button | Thunderhead |
 | --- | --- | --- |
@@ -114,6 +114,8 @@ Cal asked for models that are "designed intentionally but also look cool/epic". 
 7. It shows its size. The mechs are 9 to 14 m tall, so a rung, a handle, a warning plate or a lifting eye for a person says more than another greeble.
 8. It belongs to this world: painted steel with worn edges, bare metal where parts slide, soot where fire comes out. One colour of its own, used once or twice. Light only where something is hot or charged. No red outlines, no neon.
 9. It makes the mech look better. Look at the whole mech, on the lightest and the heaviest class that can carry it. It keeps clear of the head, the hips and the other hand.
+
+Armor is the exception to "epic". Cal, after the first pictures of heavy armor: "armor plates should be more understated". Plates follow the body of the mech, and the guns stay what you look at first.
 
 **Prove it with pictures.** Look at each of these yourself, and send Cal the first three:
 

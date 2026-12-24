@@ -1,5 +1,5 @@
 // The page behind tools/display-lab.mjs: the instruments over a still picture, with real mechs and real rules but without
-// the 3D scene, so that a change can be seen in seconds.
+// the 3D scene, so that a change can be seen in seconds. A mech may name what it wears: 'kestrel shoulders:mortars,back:drones'.
 import {mechs} from 'mechs'
 import {compact} from '../src/mech/build.js'
 import {keep, cutaway} from '../src/arena/cutaway.js'
@@ -7,8 +7,15 @@ import {Battle} from '../src/combat/battle.js'
 import {Match} from '../src/arena/match.js'
 import {cockpit} from '../src/arena/cockpit.js'
 import {breakroom} from '../src/arena/breakroom.js'
+import {glass} from '../src/arena/glass.js'
+import {pad} from '../src/arena/pad.js'
+import {Sight, heading} from '../src/arena/sight.js'
+import {Overview} from '../src/arena/overview.js'
+import {rig} from '../src/arena/shoulder.js'
+import {read} from '../src/armory/loadout.js'
+import {PerspectiveCamera} from 'three'
 
-const kept=new WeakSet(),load=id=>mechs.find(m=>m.id===id)
+const kept=new WeakSet(),load=text=>{const [id,wears]=text.split(' '),mech=mechs.find(m=>m.id===id);return wears?mech.wear(read(wears)):mech}
 const model=({mech})=>{if(!kept.has(mech)){kept.add(mech);keep(mech,compact(mech,'fight'))}}
 // One figure for each state in `rows`, all of the same mech: {works, plates:{zone:{side:share}}, hp:{zone:share}, run(battle)}.
 window.figures=(id,rows,{scale=15,ratio=1,sky='#5a6672',mirror=true}={})=>{
@@ -22,7 +29,7 @@ window.figures=(id,rows,{scale=15,ratio=1,sky='#5a6672',mirror=true}={})=>{
     for(const z of lost)battle.damage(battle.fighters[1],f,z,1e5,'test',f.centre,f.centre.set(0,0,-1))
     const t0=performance.now(),figure=cutaway({mirror});figure.seat(f,scale*ratio);times.push(Math.round(performance.now()-t0))
     for(let i=0;i<seconds*120;i++){for(const e of battle.step([input??{}]))figure.event(e);if(i%2)figure.update(1/60)}
-    figure.node.style.width=figure.node.width/ratio+'px';document.body.append(figure.node)
+    figure.node.style.cssText=`position:static;width:${figure.node.width/ratio}px;height:${figure.node.height/ratio}px`;document.body.append(figure.node)
   }
   return times
 }
@@ -35,8 +42,34 @@ window.fight=(ids,{seed=4,play=true,sky='',mode}={})=>{
   hud.className='ar-on ar-playing';hud.style.cssText='position:fixed;inset:0';hud.append(dash.node)
   const match=new Match({seed,entries:ids.map((id,i)=>({mech:load(id),pilot:play&&!i?'player':{skill:.5}}))})
   match.battle.fighters.forEach(model);dash.reset(match);room.reset(match);room.enable(true)
-  let input={}
+  const thumbs=mode==='touch'?pad({tap(){}}):null,[own]=match.battle.fighters
+  if(thumbs){thumbs.build(own,match.battle);thumbs.show(true)}
+  let input={},front=null
   const lab={match,dash,hands,input:next=>input=next,
+    // The crosshair, seen through the real camera of the player: both stand still, the rival `side` metres to the left and
+    // `ahead` metres away. `gun` is the trigger that is in use, `to` moves the crosshair, in shares of half the picture height.
+    get battle(){return match.battle},
+    aim({view='high',side=0,ahead=36,slot='primary',to=[0,0],seconds=.8,hold=false}={}){
+      const {battle}=match,[me,rival]=battle.fighters,ratio=innerWidth/innerHeight,camera=new PerspectiveCamera(40,ratio,.5,400)
+      while(match.phase==='ready')match.step({})
+      me.station({at:[-20,-34],yaw:0});rival.station({at:[side-20,ahead-34],yaw:Math.PI})
+      const sight=new (view==='high'?Overview:Sight)(battle,me,rig(me.mech,ratio,undefined,view));sight.aspect=ratio;sight.begin()
+      const gun=()=>Object.values(me.weapons).filter(w=>w.spec.slot===slot&&w.held!==false&&!w.disabled).sort((a,b)=>b.spec.damage*b.spec.burst-a.spec.damage*a.spec.burst)[0]??null
+      const tall=Math.tan(sight.rig.fov*Math.PI/360);sight.track(0,gun())
+      if(view==='high')sight.move(to[0]*tall,to[1]*tall);else sight.turn(-to[0]*tall,to[1]*tall)
+      front??=glass();front.reset(match);front.show(true)
+      Object.assign(hands,{sight,target:1,view,get gun(){return gun()}})
+      camera.fov=sight.rig.fov;camera.updateProjectionMatrix()
+      let glassy=0,n=0
+      for(let i=0;i<seconds*120;i++){
+        sight.track(1/120,gun())
+        for(const e of battle.step([{...sight.steer({}),aim:sight.aim.toArray(),target:sight.lock,...hold&&i>48&&{[slot]:true},...input},{}])){dash.event(e);front.event(e)}
+        if(i%2)continue
+        camera.position.copy(sight.eye);camera.lookAt(sight.eye.clone().add(heading(sight.yaw,sight.pitch)));camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+        dash.update(1/60,{hands,watch:0});const t=performance.now();front.update(1/60,{hands,camera,hidden:false,floor:150});glassy+=performance.now()-t;n++;thumbs?.draw(own,match.battle,{offer:false,many:false})
+      }
+      return {gun:gun()?.id,blocked:sight.blocked,range:sight.range,depth:sight.depth,ms:+(glassy/n).toFixed(3)}
+    },
     run(seconds,rate=60){
       let spent=0,most=0,n=0
       for(let i=0;i<seconds*rate;i++){

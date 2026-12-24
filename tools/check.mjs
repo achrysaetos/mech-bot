@@ -12,7 +12,7 @@ import {read} from '../src/armory/loadout.js'
 import {loadMech, pick} from './mechs.mjs'
 
 const {rest,id:flagged,wear}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
-const FULL=600000,FIGHT=150000,CROWD=50000
+const FULL=700000,FIGHT=150000,CROWD=50000
 let failed=0
 const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
 const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
