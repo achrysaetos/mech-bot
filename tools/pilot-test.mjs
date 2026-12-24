@@ -8,6 +8,8 @@ import {crane} from '../src/arsenal/index.js'
 import {RACK} from '../src/combat/racks.js'
 import {first, solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
+import {choices} from '../src/armory/loadout.js'
+import {SLOTS} from '../src/armory/slots.js'
 import {grounds} from '../src/arena/grounds.js'
 import {RIVALS} from '../src/arena/rivals.js'
 import {dodge, guard} from '../src/arena/feet.js'
@@ -72,6 +74,9 @@ const tests={
       }
       assert.deepEqual(Object.keys(plans).filter(id=>!(most[id]>0)),[],mech.id+' never wants these')
     }
+  },
+  'there is a book for every mech with every item on it'(){
+    for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const {id} of choices(mech,slot))assert.doesNotThrow(()=>playbook(mech.wear({[slot]:id})),`${mech.id} with ${id}`)
   },
   'a pilot says what it is up to, and keeps to it'(){
     const ids=Object.keys(mechs)

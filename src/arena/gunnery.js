@@ -51,7 +51,7 @@ export const CHANCE={
 // Damage of one shot, and of the fire that it may leave behind.
 export const punch=s=>s.damage*(s.pellets||1)+(s.leaves?.dps?(s.leaves.chance??1)*s.leaves.dps*min(2,s.leaves.time)*.5:0)
 // Metres at which a gun still lands half of its shots on this mech, for a good pilot. The range alone says little: a
-// shotgun carries far and is worth nothing out there.
+// shotgun carries far and is worth nothing out there. What is no gun, such as a drone, bites nowhere.
 const bites=new WeakMap()
 export function bite(s,foe=null){
   const mech=foe??ANY
@@ -59,7 +59,7 @@ export function bite(s,foe=null){
   const known=bites.get(s)
   if(!known.has(mech)){
     let d=0
-    for(let at=8;at<=s.range;at+=2)if(CHANCE[s.kind](s,at,mech,.022)>=.5)d=at
+    for(let at=8;CHANCE[s.kind]&&at<=s.range;at+=2)if(CHANCE[s.kind](s,at,mech,.022)>=.5)d=at
     known.set(mech,d)
   }
   return known.get(mech)
