@@ -142,6 +142,6 @@ export function skips(f,{spec}){
 // it stands as firmly as it can.
 export function topples(f,group){
   const {stand}=f.drive,firm=f.mech.brace?.start==='hold'?stand.firm:stand.bears(0)
-  if(stand.limit>=firm-.01&&pull(f,group,true)>1)return false
+  if(stand.limit>=firm-.01&&pull(f,group,{best:true})>1)return false
   return pull(f,[...new Set([...group,...guns(f).filter(w=>w.phase!=='ready')])])>1
 }

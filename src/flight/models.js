@@ -12,7 +12,8 @@ const times=(n,f)=>Array.from({length:n},(_,i)=>f(i)).flat()
 export const MODELS={
   dart:{length:2.1,radius:.112},petal:{length:1.15,radius:.118},ap:{length:.86,radius:.088},he:{length:1.42,radius:.158},
   cannon:{length:.5,radius:.066},bomb:{length:1,radius:.12},missile:{length:2.1,radius:.25},rocket:{length:2.3,radius:.282},
-  micro:{length:.78,radius:.112},siege:{length:2.28,radius:.4},grenade:{length:.76,radius:.22},cap:{length:.045,radius:.18}
+  micro:{length:.78,radius:.112},siege:{length:2.28,radius:.4},grenade:{length:.76,radius:.22},cap:{length:.045,radius:.18},
+  drum:{length:.8,radius:.42}
 }
 
 // Colour as on a screen, metalness, roughness, grooves cut by the rifling. The colours in the geometry are
@@ -201,6 +202,13 @@ const FORMS={
     const m=new Model('cannon',{soot:[.09,-.03,.3],girth:.066}),R=.0615
     return m.add(turn([[.0125,0,'gap'],[.0125,.016,'gap'],[.0025,.016,'steel'],[0,.05,'steel'],[.003,.053,'steel'],[.053,R,'steel'],...belt(.062,.088,R,.066,'olive'),[.2,R,'yellow'],[.222,R,'olive'],[.26,R,'olive'],
       [.325,.0575,'olive'],[.385,.0465,'olive'],[.43,.034,'dark'],[.47,.0195,'dark'],[.5,.0075,'steel'],[.5,0,'steel']],{n:24}))
+  },
+  // A fuel drum with its fuse in front. It is as wide as the barrel that throws it, src/armory/items/napalm.js.
+  drum(){
+    const m=new Model('drum',{girth:.42}),R=.4,W=.42,n=36,hoop=z=>[[z-.022,R,'rust'],[z-.012,W,'rust*'],[z+.012,W,'rust*'],[z+.022,R,'rust']]
+    m.add(turn([[.03,0,'dark',.7],[.03,.33,'steel'],[0,.35,'steel'],[0,.38,'steel'],[.03,R,'rust'],...hoop(.2),...hoop(.43),[.52,R,'ivory'],[.57,R,'rust'],[.62,R,'rust'],[.67,.37,'rust'],[.69,.33,'steel'],[.73,.33,'steel'],[.73,.3,'steel'],[.7,.3,'rust'],[.72,.12,'dark'],[.72,.1,'brass'],[.79,.1,'brass'],[.8,.08,'gap'],[.8,0,'gap']],{n}))
+    for(const a of [0,PI/2])m.add(turned(stencil('HE',{r:R,z:.315,size:.11,skin:'ivory',n}),a))
+    return m
   },
   bomb(){
     const m=new Model('bomb',{soot:[.42,-.05,.7]}),B=.036

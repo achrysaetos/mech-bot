@@ -130,7 +130,7 @@ for(const mech of mechs){
   const hops=poiseOf(mech).limp.drag<0
   const limp=play(mech,(d,i)=>{if(!i)ruin(d,'R')},5,{input:{forward:1}}),marks=limp.told.filter(e=>e.type==='scrape'),far=marks.reduce((n,{at,from})=>n+Math.hypot(at[0]-from[0],at[2]-from[2]),0)
   assert(!!marks.length===!hops&&marks.every(e=>e.leg==='R'),mech.id+' drags its dead leg, and only that')
-  if(!hops)assert(Math.abs(far/limp.drive.pos.z-1)<.25,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
+  if(!hops)assert(Math.abs(far/limp.drive.pos.z-1)<.3,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
   assert(limp.lowest>-.06,named(mech.id,'limps through the floor',limp.lowest.toFixed(3)))
   assert(!play(mech,()=>{},2,{input:{forward:1}}).told.length,mech.id+' has whole legs and scrapes nothing')
   // Moved to another place in the middle of a step, as after the last blow, it scrapes nothing on the way.

@@ -57,12 +57,13 @@ More fields, all of them optional:
 | Field | What |
 | --- | --- |
 | `gear:{full,runs}` | It has a button but is no gun. `full` is how often it works, `null` for without end. `runs:true` for something that is switched on. The state is `f.system(id)`: `pressed`, `held`, `left`, `rounds`, `on`, `clock`, `lost` |
+| `loads:['bomb0','bomb1']` | Parts of the model that go one by one as the gear is used up: part i shows while more than i are left |
 | `rules:battle=>hooks` | Its own rules, once for each battle, with the hooks of [src/PARTS.md](../PARTS.md). They read `f.system(id)` or `f.weapons[id]`, and count `rounds` down |
 | `pilot:(pilot,system)=>true` | When a computer pilot presses the button of this gear |
 | `answers:spec=>true` | Which shots it is an answer to. The crew and the pilots ask |
 | `outfit:(spec,{seat,loadout})=>spec` | Changes the blueprint: plates, thrust, health of a zone |
 | `handling` | How the body handles it: `cycle`, `jam`, `reload`, see `items/guns.js` and `items/rockets.js` |
-| `seats:{stiletto:{at,turn,scale}}` | Where it sits on a class, when the shared seat of that slot does not suit it. Keep these here and not in the `mech.js`, so that builders do not meet there |
+| `seats:{stiletto:{at,turn,scale,fit}}` | Where it sits on a class, when the shared seat of that slot does not suit it. `fit` goes to the drawing as its second argument. Keep these here and not in the `mech.js`, so that builders do not meet there |
 | `only:['kestrel']` | Classes that can carry it, when it is not for everybody |
 | `built:true` | The class draws it itself. For what belongs to one class |
 | `draft:true` | It wears a stand-in. Take this out with the stand-in |

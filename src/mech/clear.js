@@ -31,7 +31,7 @@ export const clear=drive=>{
         if(down||a.aims&&(!mount||drive.swap&&a.hand)||stand.gone.has(a.zone))a.by=damp(a.by,0,8,dt)
         else if(a.aims){
           const {at,dir}=drive.muzzle(mount),high=at.y-drive.deck,most=STEEP+(PI/2-STEEP)*smoothstep(high,...NEAR),steep=atan2(-dir.y,dir.x*sin(drive.yaw)+dir.z*cos(drive.yaw))
-          lift(max(max(CLEAR-high,high<NEAR[1]?low(a):-9)/max(2,at.distanceTo(drive.locate(a.elbow,mech.joints[a.elbow].at,spot))),.3*(steep-most)))
+          lift(max(max(CLEAR-high,high<NEAR[1]?low(a):-9)/max(2,at.distanceTo(drive.locate(a.elbow,mech.joints[a.elbow].at,spot))),min(.3*(steep-most),high<NEAR[1]?9:LOWER*dt)))
         }
         // What a stance puts on the floor stays there.
         else lift((low(a)-brim(a)*stand.eased)/(FOLD[2]*drive.size))

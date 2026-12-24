@@ -9,10 +9,12 @@ import {big, guns, lands} from './gunnery.js'
 import {bearing, flat, pace} from './feet.js'
 
 const {PI,abs,min,max,sqrt}=Math,{lerp:mix,clamp}=MathUtils
-const KILL=2.4                           // what the end of the fight is worth, against one function of the rival
+const KILL=4.2                           // what the end of the fight is worth, against one function of the rival
 const WAIT=3                             // seconds that it adds to every reckoning, so that a scratch is not worth a change
 const NEAR=.6                            // share of what gets through that reaches the piece which was aimed at
 const ROOM=[.1,.5]                        // metres that have to be free round the line of fire, for a sure shot and for a wide one
+const HOLE=1.7                           // how much more a mark counts whose armour is gone on this side
+const HIDDEN=.5                          // and one behind a shield, which may go down again or can be walked round
 const HELD=1.5                           // how much more a part counts that its plan is about
 const PATIENCE=[.2,1.4]                  // seconds that a beginner and a master wait for a part to show itself again
 const BRICK=200                          // what a brick takes out of a big shot
@@ -26,7 +28,7 @@ const DOES={
   elbow:(w,c)=>.6*c.fire(id=>c.arm(id)===w.spec.side),
   optics:(w,c)=>.25+.5*c.fire(id=>c.foe.weapons[id].spec.kind==='missile'),
   // One that limps already loses less by the next joint.
-  hip:(w,c)=>.5*c.walks(w),knee:(w,c)=>.8*c.walks(w),ankle:(w,c)=>.35*c.walks(w),
+  hip:(w,c)=>.5*c.walks,knee:(w,c)=>.8*c.walks,ankle:(w,c)=>.35*c.walks,
   // The quicker it is, the more it lives by its thrusters.
   thruster:(w,c)=>1.3*w.spec.load*c.swift,
   cooling:(w,c)=>.3+.7*c.foe.heat/100,
@@ -45,7 +47,7 @@ function stakes(p){
   const {f,foe,mind,skill,book,plan}=p,{mech}=foe,d=flat(mind.pos,f.drive.pos),{aim}=book.plans[plan?.id]??{}
   const power=guns(foe).map(w=>[w.id,lands(foe,w,d,f.mech,.022)+.3*lands(foe,w,min(d,w.spec.range*.6),f.mech,.022)]),all=power.reduce((sum,[,n])=>sum+n,0)||1
   const under=(joint,top)=>!!joint&&(joint===top||under(mech.joints[joint].parent,top))
-  const c={foe,d,walks:({spec})=>1-.8*foe.strain.lame[spec.side==='L'?'R':'L'],swift:clamp(pace(foe).run/pace(f).run,.4,1.5),fire:fits=>power.reduce((sum,[id,n])=>sum+(fits(id)?n:0),0)/all,
+  const c={foe,d,walks:min(1,foe.strain.speed)**3,swift:clamp(pace(foe).run/pace(f).run,.4,1.5),fire:fits=>power.reduce((sum,[id,n])=>sum+(fits(id)?n:0),0)/all,
     arm:id=>foe.armOf[mech.weapons[id].mounts[0]],hangs:(id,joint)=>under(mech.mounts[mech.weapons[id].mounts[0]].joint,joint)}
   const likes=kind=>(book.hunts?.[kind]??1)*(aim?.includes(kind)?HELD:1)
   // A beginner thinks of the whole machine.
@@ -82,19 +84,21 @@ export function pick(p,from){
     const step=at.clone().sub(from),hit=first(from,step,volumes,room),skin=first(from,step,own,.1)?.t??1
     // Too deep inside to be reached from this side.
     if(work&&step.length()*(1-skin)>DEEP*mech.height/13.5)return 0
-    let before=0
+    let before=0,luck=1
     if(hit&&hit.zone!==zone){
       // Whatever hangs in front has to go first. An arm or a leg in the way does not go.
       if(!mech.zones[hit.zone].sheds)return 0
+      if(mech.zones[hit.zone].bolted)luck=HIDDEN
       before=/^brick/.test(hit.zone)&&p.gun&&big(p.gun.spec)?BRICK:foe.zones[hit.zone].hp
     }
     if(!p.sees(from,at))return 0
     const near=own.reduce((a,v)=>{const g=gap(at,v);return !a||g<a.g?{g,v}:a},null).v,dps=max(.01,rate(+bulk(near).toFixed(1),core))
     const plate=z.plate?.[foe.facing(zone,step.normalize())]??0,seconds=n=>(before+n)/dps+WAIT
+    if(z.plate&&!plate)luck*=HOLE
     let score=(core?KILL:.7*(values[zone]??0))/seconds(z.hp)
     if(work)score+=worth(work)/seconds(plate+max(0,STAGE[2]-work.wear)*health(foe,work)/NEAR)
     // It stays with a part that it has begun, but not once something is held in front of it.
-    return score*taste(work?.id??zone)*(mark===held&&!before?1+.9*skill:1)
+    return score*luck*taste(work?.id??zone)*(mark===held&&!before?1+.9*skill:1)
   }
   let mark=held,best=held?weigh(held):0
   if(best)p.shown=time

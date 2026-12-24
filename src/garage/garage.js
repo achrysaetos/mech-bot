@@ -1,12 +1,14 @@
 // Everything around the fight: the title, the garage you walk through, the fitting of a mech, the way
 // out to the arena and the result. It is a mode of the page, like the arena, and owns its own loop.
 import * as T from 'three'
-import {MechView} from '../mech/view.js'
 import {RIVALS} from '../arena/rivals.js'
 import {BERTHS, BLOCKS, EYE, START, beside, clear, lineUp} from './plan.js'
 import {garageBook, seat, setupOf, sheetOf, stock} from './save.js'
 import {hangar} from './hangar.js'
+import {Fitted} from './fitted.js'
+import {tackle} from './tackle.js'
 import {life} from './life.js'
+import {SHOW} from './poses.js'
 import {menu} from './menu.js'
 import {broken} from '../arena/condition.js'
 import {watch} from '../speed/watch.js'
@@ -20,6 +22,8 @@ const WALK=2.6,JOG=5.6,REACH=13,LAUNCH=4.6
 // Half the height of the picture in metres, at a mech. Below the first number it gets its fine body, above the second the coarse one.
 const FINE=10.5,COARSE=11.5
 const tell=(type,detail={})=>dispatchEvent(new CustomEvent('garage',{detail:{type,...detail}}))
+// What the sound of a choice goes by.
+const SOUND={rival:'rivals',crane:'guns'}
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms))
 
 export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,arena}){
@@ -31,7 +35,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   // The person in the garage: feet, view and speed.
   const me={at:[...START.at],yaw:0,pitch:0,pace:0,stride:0,goal:null,near:null}
   const keys=new Set()
-  let place=null,crew=[],building=null,built=false,running=false,paused=false,request=0,last=0,clock=0,shake=0
+  let place=null,hooks=null,crew=[],building=null,built=false,running=false,paused=false,request=0,last=0,clock=0,shake=0
 
   // ---- where the camera is ----
   // Every phase gives its own picture. A change of phase moves the camera from the last picture to the new one.
@@ -41,6 +45,32 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   // Keeps the width of the picture on a tall screen.
   const wide=(fov,least=1.5)=>Math.min(78,2*Math.atan(Math.tan(fov*D/2)*Math.max(1,least/lens.aspect))/D)
   const index=()=>mechs.findIndex(m=>m.id===book.state.mech)
+  // What the camera shows while you fit a mech out: metres from its berth, how much has to fit in, and from which side.
+  const WHOLE={side:-.7,up:6.75,ahead:0,tall:15.4,wide:13.5,turn:-.2,rise:-.02},MOST=1
+  const seen={...WHOLE},orbit={yaw:0,pitch:0,to:[0,0]}
+  let room=null            // the part of the screen without text, which grows and shrinks as lists come and go
+  // `stand` is the berth in front of the camera, and `open` the place that you are choosing for.
+  let stand=0,open=null,goal=WHOLE
+  function view(what){
+    if(what!==open)orbit.to=[0,0]
+    open=what
+    const {fitted,fitted:{mech}}=crew[index()],slot=mech.armory.slots[what],s=what==='left'?1:-1
+    // The back shows on the side without a shield, the hip on the side where the thing hangs.
+    const facing=what==='hip'&&Math.abs(slot&&fitted.where(what)?.[0]||0)>.3?Math.sign(fitted.where(what)[0]):mech.armory.slots.left?.fixed?-1:1
+    const [x,y,z]=slot&&fitted.where(what)||slot?.at||[0,mech.height*.62,0],hand=mech.joints['wrist.'+(s>0?'L':'R')].at,near=(at,more)=>({side:at[0],up:at[1],ahead:at[2],tall:9.6,wide:8.6,rise:.05,...more})
+    goal={
+      right:()=>near([-2.2,hand[1]+1.3,.8],{turn:-.5}),left:()=>near([2.2,hand[1]+1.3,.8],{turn:.5}),
+      shoulders:()=>near([x*.6,Math.max(y-1.9,mech.height*.68),-.6],{turn:x>0?.42:-.42,rise:.16}),
+      back:()=>near([0,Math.max(y,7.4),-1.2],{turn:.84*facing,rise:.12}),
+      hip:()=>near([facing*.6,Math.min(Math.max(y,5.2),mech.height*.56)+.5,-.6],{tall:8.4,wide:7.6,turn:facing*.88,rise:.06}),
+      armor:()=>near([0,mech.height*.62,.4],{turn:-.16}),
+      crane:()=>({...WHOLE,side:-3.4,up:7.2,ahead:1.5,wide:11.5,turn:-.22}),
+      rival:()=>({...WHOLE,side:0,wide:10})
+    }[what]?.()??WHOLE
+    stand=what==='rival'?foe():index()
+    for(const [i,c] of crew.entries())c.life.show(i===index()?what:null,facing)
+    hang()
+  }
   const PICTURES={
     title(){
       const t=calm?0:clock
@@ -54,11 +84,13 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
       const step=Math.abs(Math.sin(me.stride*Math.PI)),v=calm?0:me.pace/WALK
       return {at:V(me.at[0],EYE+.035*v*(step-.5),me.at[1]),yaw:me.yaw,pitch:me.pitch,fov:wide(58,1.1)}
     },
+    // Around the mech, at the height of what you are choosing for. `seen` moves from place to place, and your hand turns it.
     fit(){
-      const b=BERTHS[index()],free=screens.free(),w=free[2]-free[0],h=free[3]-free[1],sway=calm?0:clock,fov=36
-      const tall=15.4/2/Math.tan(fov*D/2)/h,broad=13.5/2/Math.tan(fov*D/2)/w/lens.aspect,far=Math.max(tall,broad)
-      const [x,y,z]=beside(b,-far*.2+Math.sin(sway*.21)*.5,6.2+Math.sin(sway*.16)*.35,far),at=V(x,y,z)
-      return {at,...aim(at,V(b.at[0],6.75,b.at[1])),fov,free}
+      const free=[...room??screens.free()],w=free[2]-free[0],h=free[3]-free[1],sway=calm?0:clock,fov=36,half=Math.tan(fov*D/2)
+      const {side,up,ahead,tall,wide:broad,turn,rise}=seen,far=Math.max(tall/2/half/h,broad/2/half/w/lens.aspect)
+      const a=clamp(turn+orbit.yaw+Math.sin(sway*.21)*.02,-MOST,MOST),e=clamp(rise+orbit.pitch,-.12,.62),b=BERTHS[stand],[tx,ty,tz]=beside(b,side,up,ahead)
+      const [x,y,z]=beside(b,side+Math.sin(a)*Math.cos(e)*far,Math.max(1.2,up+Math.sin(e)*far+Math.sin(sway*.16)*.3),Math.max(4.2,ahead+Math.cos(a)*Math.cos(e)*far)),at=V(x,y,clamp(z,-57,22))
+      return {at,...aim(at,V(tx,ty,tz)),fov,free}
     },
     launch(){
       const b=BERTHS[index()],[x,,z]=beside(b,-7.5,0,17),at=V(x,1.5,z),{pos}=crew[index()].life.drive
@@ -73,6 +105,15 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     Object.assign(from,{...shot,at:shot.at.clone(),free:[...shot.free]})
     phase=name;since=0;span=seconds;blend=seconds?0:1
   }
+  // From one place on the mech to the next, and round it as far as your hand has turned.
+  function drift(dt){
+    const free=screens.free()
+    for(const k of Object.keys(seen))seen[k]=calm?goal[k]:damp(seen[k],goal[k],4.2,dt)
+    room=room&&!calm?room.map((n,i)=>damp(n,free[i],4.2,dt)):[...free]
+    const turn=(keys.has('KeyE')?1:0)-(keys.has('KeyQ')?1:0);orbit.to[0]=clamp(orbit.to[0]+turn*1.5*dt,-MOST-seen.turn,MOST-seen.turn)
+    orbit.yaw=damp(orbit.yaw,orbit.to[0],9,dt);orbit.pitch=damp(orbit.pitch,orbit.to[1],9,dt)
+    const past=seen.turn+orbit.to[0]<-.5;if(past!==aside){aside=past;hang()}
+  }
   function film(dt){
     const p=PICTURES[phase](),k=ease(blend=Math.min(1,blend+(span?dt/span:1)))
     p.free??=[0,0,1,1]
@@ -85,7 +126,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
 
   // ---- what the screens can ask for ----
   const now=()=>sheetOf(book.state,known)
-  const screens=menu({title:TITLE,act:{
+  const act={
     begin(){if(phase!=='title'||!ready())return;tell('ui',{kind:'pick'});stroll();},
     // Two rivals against each other, with nobody at the controls.
     watch(){
@@ -95,40 +136,49 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     inspect(){leave(()=>select(false))},
     back(){tell('ui',{kind:'back'});stroll()},
     fit(step){tell('ui',{kind:'move'});fit(step?(index()+step+mechs.length)%mechs.length:me.near??index())},
+    // A place on the mech, or one of the other two things that you choose: the gun of the crane and the rival.
+    open(what){if(phase==='fit'&&what!==open){const from=stand;view(what);if(stand!==from)enter('fit',1.5)}},
     pick(what,id){
       const old=foe()
-      if(what==='guns')book.ask(id);else if(what==='rivals')book.change({rival:wish=id});else book.wear(what,id)
-      if(what==='rivals'){mood(old);mood(foe());mood(index())}
-      if(what==='guns')hang()
-      else if(what!=='rivals')wear(index())
-      tell('fit',{what,id});screens.show('fit',now())
+      if(what==='crane'){book.ask(id);hang()}
+      else if(what==='rival'){book.change({rival:wish=id});for(const i of new Set([old,foe(),index()]))mood(i);if(foe()!==old){enter('fit',1.5);stand=foe()}}
+      else{book.wear(what,id);wear(index());view(open)}
+      tell('fit',{what:SOUND[what]??what,id});screens.show('fit',now())
     },
     launch,rematch(){screens.show(null);tell('ui',{kind:'pick'});select('arena',again)},
     garage(){select('garage')}
-  }})
+  },screens=menu({title:TITLE,act})
   const ready=()=>crew.length===mechs.length&&crew.every(c=>c.fine)
+  // Mechs that nobody looks at yet and that still have to change what they carry.
+  const late=new Set()
   const foe=()=>mechs.findIndex(m=>m.id===RIVALS.find(q=>q.id===book.state.rival).mech)
   function mood(i){
     if(i<0)return
+    if(crew[i].fine)late.add(i)
     const chosen=phase==='fit'||phase==='launch'
     place.berth(i,chosen&&i===index()?'you':chosen&&i===foe()?'foe':'idle')
     crew[i].life.wake(chosen&&i===index())
   }
-  const hang=()=>place.guns.hang(index(),book.state.fits[book.state.mech].call)
-  // The mech with what it carries on it. A changed one takes the place of the one in the berth, and stands as that one stood.
-  const worn=i=>mechs[i].wear(book.state.fits[mechs[i].id].loadout)
-  function put(i,detail){
-    const mech=worn(i),old=crew[i],b=BERTHS[i]
-    if(old?.view.mech===mech)return
-    const view=new MechView(mech,{detail:old?.view.detail??detail})
-    thin.prepare(view);pipeline.adopt(view);root.add(view.root);old?.view.dispose()
-    crew[i]={view,life:life(view,b),fine:old?.fine,box:new T.Box3(V(b.at[0]-5.5,0,b.at[1]-5.5),V(b.at[0]+5.5,mech.height,b.at[1]+5.5))}
-    thin.reset(crew)
-    if(casting!==null)cast(casting)
+  // The gun that the crane will bring. It is out of the way while you look at another part of the mech, or from its side.
+  let aside=false
+  const hang=()=>place.guns.hang(index(),open===null&&!aside||open==='crane'?book.state.fits[book.state.mech].call:null)
+  // What the mech in berth i carries. The one you will meet carries what its pilot chose.
+  function worn(i){
+    const m=mechs[i],rival=RIVALS.find(q=>q.id===book.state.rival)
+    return m.wear((phase==='fit'||phase==='launch')&&i===foe()&&i!==index()?rival.loadout:book.state.fits[m.id].loadout)
   }
-  function wear(i){
-    if(crew[i].view.mech===worn(i))return
-    put(i);if(phase==='fit'&&i===index())crew[i].life.rouse()
+  function put(i,detail){
+    const mech=worn(i),b=BERTHS[i]
+    const changed=()=>{if(crew[i])crew[i].life.dress(crew[i].fitted.views);thin.reset(skins());if(casting!==null)cast(casting)}
+    const fitted=new Fitted(mech,{detail,changed,ready:view=>pipeline.adopt(view),carve:view=>thin.prepare(view)})
+    root.add(fitted.root)
+    crew[i]={fitted,life:life(fitted.view,b),fine:false,box:new T.Box3(V(b.at[0]-5.5,0,b.at[1]-5.5),V(b.at[0]+5.5,mech.height,b.at[1]+5.5))}
+    changed()
+  }
+  const skins=()=>crew.flatMap(c=>c.fitted.views.map(view=>({view})))
+  function wear(i,still=calm){
+    const mech=worn(i),{fitted}=crew[i]
+    if(fitted.mech!==mech)fitted.wear(mech,{still})
   }
   // Go where the last mech stands, or to the entrance on the first visit.
   function stroll(){
@@ -150,13 +200,13 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
       wish??=book.state.rival
       book.change({rival:RIVALS.find(q=>q.id===wish&&q.mech!==mechs[i].id)?.id??RIVALS.find(q=>q.mech!==mechs[i].id).id})
     }
-    enter('fit',phase==='fit'?1.3:2);wear(i);hang()
+    const again=phase==='fit';enter('fit',again?1.3:2);wear(i,true);if(again)view(open);else{view(null);Object.assign(seen,goal);orbit.yaw=orbit.pitch=0;room=null}
     for(const k of new Set([old,rival,foe(),i]))mood(k)
     screens.show('fit',now())
   }
   function launch(){
     if(phase!=='fit')return
-    if(now().over){tell('ui',{kind:'back'});return}
+    if(now().weight.over){tell('ui',{kind:'back'});return}
     enter('launch',0);screens.show('dark');place.door(1);place.guns.hang(null);crew[index()].life.launch();tell('launch')
   }
   function away(){
@@ -176,7 +226,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     const share=t=>t.fired?Math.round(t.landed/t.fired*100)+'%':'0%'
     screens.show('result',{won,title:won===null?'Draw':won?'You won':'You lost',rival:rival?.name??other.mech.name,mech:other.mech.name,seconds:Math.round(match.fought),
       line:won===null?'Nobody is left standing.':won?(rival?.name??'Your rival')+' is down.':(rival?.name??'Your rival')+' is still standing.',
-      broken:[me,other].map(f=>broken(f)),stats:[['Hits',share(mine),share(theirs)]],record:book.state.record,gun:gun&&known.guns[gun]})
+      broken:[me,other].map(f=>match.harm?.[f.id]??broken(f)),stats:[['Hits',share(mine),share(theirs)]],record:book.state.record,gun:gun&&known.guns[gun]})
     return true
   }
 
@@ -188,7 +238,24 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     crew.forEach((c,i)=>{const p=ray.ray.intersectBox(c.box,hit),d=p?p.distanceTo(lens.position):Infinity;if(d<near){near=d;best=i}})
     return {mech:best,floor:ray.ray.intersectPlane(floor,hit)?[hit.x,hit.z]:null}
   }
+  // The place that you point at on the mech in front of you: the one whose gear, or whose empty seat, is nearest.
+  function placeAt(e){
+    const {mech}=pointAt(e);if(mech!==stand)return null
+    if(mech!==index())return 'rival'
+    const {fitted,life:{drive}}=crew[mech],{armory:{slots},joints,height}=fitted.mech,at=[e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2]
+    let best=null,near=Infinity
+    for(const slot of Object.keys(slots)){
+      const joint={right:'wrist.R',left:'wrist.L'}[slot]??slots[slot].joint??'chest',spots=fitted.spots(slot,drive)
+      if(!spots.length)spots.push(drive.locate(joint,slots[slot].at??(slot==='armor'?[0,height*.62,0]:joints[joint].at)))
+      for(const p of spots){
+        const {x,y}=p.project(lens),d=Math.hypot((x-at[0])*lens.aspect,y-at[1])
+        if(d<near){near=d;best=slot}
+      }
+    }
+    return best
+  }
   function tap(e){
+    if(phase==='fit'){screens.open(placeAt(e));return}
     if(phase!=='walk')return
     const {mech,floor}=pointAt(e)
     if(mech!==null){
@@ -234,12 +301,15 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     }
   }
   // What the plate of a gun says. One that is not yours names the rival who has it.
-  const label=g=>place.guns.has(g.id)?g:{...g,cost:`${RIVALS.find(r=>r.mech===g.home)?.name??'A rival'} has it. Win a fight against that mech to keep it.`}
+  const label=g=>place.guns.has(g.id)?g:{...g,lines:[g.text,`${RIVALS.find(r=>r.mech===g.home)?.name??'A rival'} has it. Win a fight against that mech to keep it.`]}
   let blocks=BLOCKS,drag=null
   canvas.addEventListener('pointerdown',e=>{if(running)drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:0}})
   addEventListener('pointermove',e=>{
     if(!running||!drag||e.pointerId!==drag.id)return
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y,k=(e.pointerType==='touch'?.0052:.0034);drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy)
+    if(phase==='fit'){
+      orbit.to[0]=clamp(orbit.to[0]-dx*k*1.5,-MOST-goal.turn,MOST-goal.turn);orbit.to[1]=clamp(orbit.to[1]+dy*k,-.12-goal.rise,.62-goal.rise);return
+    }
     if(phase!=='walk'||drag.moved<6)return
     if(me.goal)me.goal.look=null
     me.yaw+=dx*k;me.pitch=clamp(me.pitch+dy*k,-.9,1.25)
@@ -253,6 +323,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     if(!running){if(screens.screen==='result'&&!e.repeat&&screens.key(e)){e.preventDefault();e.stopImmediatePropagation()}return}
     if(!e.repeat&&screens.key(e)){e.preventDefault();e.stopImmediatePropagation();return}
     if(phase==='launch'&&!e.repeat&&since>.6&&e.code!=='KeyM'){away();return}
+    if(phase==='fit'&&/^Key[QE]$/.test(e.code)){keys.add(e.code);return}
     if(phase!=='walk')return
     if(+e.key>=1&&+e.key<=mechs.length){const b=BERTHS[+e.key-1],[x,,z]=beside(b,-2,0,12.5);me.goal={at:[x,z],look:V(b.at[0],7,b.at[1])};return}
     keys.add(e.code);if(e.code.startsWith('Arrow'))e.preventDefault()
@@ -264,13 +335,24 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   function advance(dt){
     lapse+=dt;clock+=dt;since+=dt
     if(phase==='walk')walk(dt)
+    if(phase==='fit'){
+      drift(dt)
+      for(const i of late)if(since>2.2||i===stand){late.delete(i);wear(i,i!==stand);break}
+    }
+    const loads=[]
     crew.forEach((c,i)=>{
       c.life.watch(phase==='walk'?V(me.at[0],EYE,me.at[1]):null)
       for(const e of c.life.update(dt)){
         if(e.type==='step'){shake=Math.min(1.6,shake+.7*e.mass);tell('stomp',{mech:mechs[i].id,at:e.at,mass:e.mass})}
         else tell(e.type,{mech:mechs[i].id,...e})
       }
+      for(const {type,joint,side,mass,at} of c.fitted.update(dt,c.life.drive)){
+        c.life.bear(joint,type==='seat'?mass:-mass,side)
+        if(type==='seat'){shake=Math.min(.5,shake+.05*mass);tell('clank',{mech:mechs[i].id,at,level:Math.min(1,.4+mass*.07)})}
+      }
+      loads.push(...c.fitted.loads)
     })
+    hooks?.update(dt,loads)
     if(phase==='prize'&&since>.7&&prize!==shown)place.guns.win(shown=prize)
     for(const e of place.update(dt,lens,phase==='prize'?place.guns.middle(prize):null))tell(e.type,e)
     film(dt);refine()
@@ -280,9 +362,9 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   // Only what is close needs all its corners, and the mech that you fit out.
   function refine(){
     const half=Math.tan(lens.fov*D/2),mine=phase==='fit'||phase==='launch'?index():-1
-    crew.forEach(({view,life,fine},i)=>{
+    crew.forEach(({fitted,life,fine},i)=>{
       const far=Math.hypot(life.drive.pos.x-lens.position.x,life.drive.pos.z-lens.position.z)*half
-      if(fine)view.refine(i===mine||far<(view.detail==='fight'?COARSE:FINE)?'fight':'crowd')
+      if(fine)fitted.refine(i===mine||far<(fitted.view.detail==='fight'?COARSE:FINE)?'fight':'crowd')
     })
   }
   // The key light comes in through the launch door. As long as that is shut, only its leaves can throw a shadow.
@@ -290,8 +372,8 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   let casting=null
   function cast(on){
     casting=on
-    const {model}=crew[index()].view
-    root.traverse(o=>{if(o.castShadow||o.userData.mute){o.castShadow=!!o.userData.door||on&&(o===model||o.name.startsWith('berth'));o.userData.mute=!o.castShadow}})
+    const mine=crew[index()].fitted.views.map(v=>v.model)
+    root.traverse(o=>{if(o.castShadow||o.userData.mute){o.castShadow=!!o.userData.door||on&&(mine.includes(o)||o.name.startsWith('berth'));o.userData.mute=!o.castShadow}})
   }
   // `sharp` sets the pixels per CSS pixel, for pictures.
   function paint(sharp){
@@ -329,7 +411,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   async function build(){
     await step('Opening the hangar',30)
     place=hangar({software,known,adopt:view=>pipeline.adopt(view)});blocks=[...BLOCKS,...place.blocks]
-    root.add(place.root,place.air);await thin.ready
+    hooks=tackle(root);root.add(place.root,place.air);await thin.ready
     for(const [i,mech] of mechs.entries()){
       await step('Building '+mech.name)
       put(i,i?'crowd':'fight');const b=BERTHS[i]
@@ -345,7 +427,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     for(const [i,c] of crew.entries()){
       await step('Finishing '+mechs[i].name)
       // Drawn once, so that it is on the card before somebody comes near.
-      c.view.refine(i?'fight':'crowd');thin.prepare(c.view);if(running&&!software)paint()
+      c.fitted.refine(i?'fight':'crowd');if(running&&!software)paint()
       c.fine=true
     }
     for(const id of [...Object.values(known.guns).filter(g=>!g.home).map(g=>g.id),...book.state.won]){
@@ -389,7 +471,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     film(0);classList.add('ready');suspend(false)
   }
   const mode={scene:root,switchOn,suspend,over,resize(){if(running&&paused&&ready())paint()},
-    get running(){return running},get paused(){return paused},book,screens,me,thin,advance,paint,
+    get running(){return running},get paused(){return paused},book,lens,screens,act,me,thin,advance,paint,get crew(){return crew},SHOW,
     state:()=>({running,phase,since,screen:screens.screen,built,at:[...me.at],yaw:me.yaw,near:me.near,...book.state}),
     // For the tools: put the camera of a phase up at once.
     pose(name,set){Object.assign(me,set);if(name==='fit')fit(set?.mech??index());else{place.guns.home();enter(name,0);mechs.forEach((_,i)=>mood(i))}blend=1;advance(0);paint()}}

@@ -1,5 +1,5 @@
 // What the support systems show in a fight: the boxes and what is left in them, canisters in flight
-// and their smoke, bricks that go off, and the interceptor's shots.
+// and their smoke, bricks that go off, and the bursts of the anti-missile gun.
 import * as T from 'three'
 import {Streaks, Flares, between} from './particles.js'
 import {BLAST, JET, PUFF} from './gas.js'
@@ -11,6 +11,8 @@ import {zonesOf} from '../combat/support.js'
 const {random,min,PI}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const colour=(r,g,b)=>new T.Color(r,g,b),EMBER=colour(1,.34,.07),WHITE=colour(1,.82,.58),GLOW=colour(1,.26,.05),GREY=colour(.8,.82,.86)
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19]
+const ROUNDS=6,BEAT=.026                                // rounds in one burst of the anti-missile gun, seconds between two
+const PACE=330,TAIL=2.8                                 // m/s and length of its tracers, in metres
 const FUSE=.2,THROW=44                                  // seconds until a canister bursts, m/s
 const MOST=96                                            // pieces in the air at once
 const p=V(),q=V(),n=V(),turn=new T.Quaternion(),place=new T.Matrix4(),size=V(),UP=V(0,1,0),FORE=V(0,0,1)
@@ -25,7 +27,7 @@ function pieces(root){
   const material=new T.MeshStandardMaterial({vertexColors:true,metalness:.55,roughness:.5}),bend=new T.BoxGeometry(.36,.22,.07,3,2,1),at=bend.attributes.position
   for(let i=0;i<at.count;i++)at.setXYZ(i,at.getX(i)*(1+.35*Math.sin(at.getY(i)*31)),at.getY(i)*(1+.3*Math.cos(at.getX(i)*17)),at.getZ(i)+.5*at.getX(i)**2)
   bend.computeVertexNormals()
-  const kinds={canister:painted(new T.CylinderGeometry(.075,.08,.5,18).rotateX(PI/2),0xcfc6ae),plate:painted(bend,0x4a4740),case:painted(new T.CylinderGeometry(.045,.045,.34,10).rotateX(PI/2),0x8a7a5a)}
+  const kinds={canister:painted(new T.CylinderGeometry(.1,.11,.46,18).rotateX(PI/2),0x64735a),plate:painted(bend,0x4a4740),case:painted(new T.CylinderGeometry(.045,.045,.34,10).rotateX(PI/2),0x8a7a5a)}
   const live=[],mesh=Object.fromEntries(Object.entries(kinds).map(([name,geometry])=>{
     const m=new T.InstancedMesh(geometry,material,MOST);m.castShadow=true;m.frustumCulled=false;m.count=0;m.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(m)
     return [name,m]
@@ -61,7 +63,7 @@ export function support({root,fx,eye,software,pipeline}){
   const group=new T.Group();root.add(group)
   const screen=smokescreen({root:group}),bits=pieces(group),streaks=new Streaks(60),flares=new Flares(60),{gas}=fx
   group.add(air(streaks.sheet.mesh),air(flares.sheet.mesh))
-  let cast=[],battle=null
+  let cast=[],battle=null,bursts=[],tracers=[]
   // The canister bursts above the mech. Burning flakes arc down and drag the first white threads with them.
   function burst(at,cloud){
     const {x,y,z}=at
@@ -72,6 +74,17 @@ export function support({root,fx,eye,software,pipeline}){
       const a=(i+random()*.7)/9*2*PI,v=between(9,17)
       bits.add('case',at,p.set(Math.sin(a)*v,between(1,8),Math.cos(a)*v),{life:between(.8,1.5),spin:12,scale:.8,burns:true})
     }
+  }
+  // One round of a burst: a tongue of flame, a tracer and an empty case.
+  function crack(b){
+    const {fighter}=cast[b.who],at=fighter.drive.muzzle(b.mount).at,dir=n.copy(b.to).sub(at),far=dir.length();dir.divideScalar(far)
+    const {x:i,y:j,z:k}=dir,{x,y,z}=at,vel=fighter.drive.vel
+    // The first one has already struck when the rules report it, so it starts well on its way.
+    tracers.push({at:at.clone().addScaledVector(dir,b.first?far*.45:0),way:dir.clone().addScaledVector(q.randomDirection(),b.first?0:.02).normalize(),left:b.first?far*.55:far+14})
+    flares.add(x+i*.2,y+j*.2,z+k*.2,.42,.03,WHITE,6)
+    gas.add(JET,x,y,z,vel.x+i*3,vel.y+j*3,vel.z+k*3,{size:between(.75,1.15),life:.08,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.5})
+    if(b.left%2)fx.spit(q.copy(at).addScaledVector(dir,-1.3),p.set(k,0,-i).multiplyScalar((b.mount.endsWith('2')?1:-1)*between(5,9)).add(vel).setY(between(2,5)),-.32)
+    b.first=false
   }
   const show={
     smoke(e){
@@ -104,11 +117,11 @@ export function support({root,fx,eye,software,pipeline}){
       screen.tear(at,6)
     },
     intercept(e){
-      const [x,y,z]=e.from,[a,b,c]=e.at,from=V(x,y,z),to=V(a,b,c),dir=to.clone().sub(from).normalize(),{x:i,y:j,z:k}=dir
-      gas.add(JET,x,y,z,i*3,j*3,k*3,{size:1.3,life:.1,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.7})
-      fx.burst('puff',p.copy(from).addScaledVector(dir,-.9),{size:.45,v:q.copy(dir).multiplyScalar(-7)});fx.burst('puff',p.copy(from).addScaledVector(dir,.8),{size:.45,v:q.copy(dir).multiplyScalar(10)})
-      fx.spray(x,y,z,i,j,k,6,22,.02,{wide:.3,life:.4});fx.light(x+i,y+j,z+k,WHITE,70,.05)
-      streaks.bolt(a,b,c,x,y,z,.05,.045,WHITE,8,1.2);streaks.bolt(a,b,c,x,y,z,.3,.05,GREY,.3,0,3)
+      const [x,y,z]=e.from,[a,b,c]=e.at,from=V(x,y,z),to=V(a,b,c),dir=to.clone().sub(from).normalize(),{x:i,y:j,z:k}=dir,{fighter}=cast[e.who]
+      // A short burst from one of the two guns. Its first round hits, so the rest pass through the wreckage.
+      const names=Object.keys(fighter.mech.mounts).filter(n=>/^interceptor\b/.test(n)),mount=names[(e.gun??1)-1]
+      bursts.push({who:e.who,mount,to,left:ROUNDS,wait:0,first:true})
+      fx.light(x+i,y+j,z+k,WHITE,70,.05)
       // A small dense burst in the air, and the torn body of the shot flies on.
       gas.add(BLAST,a,b,c,-i*4,-j*4,-k*4,{size:1.7,life:.8,color:[.08,.074,.07],burn:1.4,glare:9,drag:2.5,rise:.4})
       gas.add(BLAST,a-i*.6,b-j*.6,c-k*.6,-i*11,-j*11,-k*11,{size:.9,life:.9,color:SOOT,burn:1.5,glare:6,drag:3,turn:random()*2*PI})
@@ -126,7 +139,7 @@ export function support({root,fx,eye,software,pipeline}){
   }
   return {
     reset(match,all){
-      cast=all;battle=match.battle;screen.reset();bits.live.length=0;streaks.rows.count=flares.rows.count=0
+      cast=all;battle=match.battle;bursts=[];tracers=[];screen.reset();bits.live.length=0;streaks.rows.count=flares.rows.count=0
     },
     event(e){show[e.type]?.(e)},
     update(dt){
@@ -141,6 +154,10 @@ export function support({root,fx,eye,software,pipeline}){
         view.equip(fighter.support)
       }
       if(!(dt>0))return
+      for(const b of bursts)for(b.wait-=dt;b.left>0&&b.wait<=0;b.wait+=BEAT){crack(b);b.left--}
+      for(const t of tracers){t.at.addScaledVector(t.way,PACE*dt);t.left-=PACE*dt}
+      tracers=tracers.filter(t=>t.left>0)
+      bursts=bursts.filter(b=>b.left>0&&cast[b.who].fighter.alive)
       streaks.step(dt);flares.step(dt)
       bits.step(dt,it=>{
         if(it.trail)fx.burst('puff',it.at,{size:.4})
@@ -162,6 +179,7 @@ export function support({root,fx,eye,software,pipeline}){
       streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
       streaks.begin();flares.begin()
       for(const it of bits.live)if(it.burns&&it.at.y>.1)flares.now(it.at.x,it.at.y,it.at.z,.3+.16*it.scale*Math.sin(it.age*61+it.life*9)**2,WHITE,4*(1-it.age/it.life))
+      for(const {at,way} of tracers)streaks.now(at.x,at.y,at.z,at.x-way.x*TAIL,at.y-way.y*TAIL,at.z-way.z*TAIL,.055,WHITE,9,1.2)
       streaks.end();flares.end();bits.draw();screen.face(camera,pipeline?.quality.smoke)
       const own=cast[eye.watch]?.fighter
       screen.watch(own?.alive?p.copy(own.drive.pos).setY(own.drive.altitude+own.mech.height*.55):null,own?own.mech.height*.5:0)

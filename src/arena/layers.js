@@ -3,19 +3,37 @@
 import {breakable} from './cover/index.js'
 import {audience} from './scenery.js'
 import {flight} from '../flight/flight.js'
+import {laser} from './fx/laser.js'
+import {plasma} from './fx/plasma.js'
 import {support} from './support.js'
+import {fire} from './fx/fire.js'
+import {armor} from './fx/armor.js'
 import {armoury} from './armoury.js'
+import {shoulders} from './fx/shoulders.js'
+import {harpoon} from './fx/harpoon.js'
+import {jets} from './fx/jets.js'
+import {charges} from './fx/charges.js'
 import {sound} from '../sound/index.js'
 import {breakroom} from './breakroom.js'
 import {grenades} from './fx/grenades.js'
+import {blasts} from './fx/blasts.js'
 
 export const layers=[
   breakable,
   audience,
   flight,
+  laser,
+  plasma,
   support,
+  fire,
+  armor,
+  charges,
   armoury,
+  shoulders,
+  harpoon,
+  jets,
   sound,
   breakroom,
-  grenades
+  grenades,
+  blasts
 ]
