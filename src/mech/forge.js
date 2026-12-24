@@ -146,8 +146,9 @@ export class Forge{
     if(this.hidden)return this
     if(this.lite){
       poly=square(poly,this.level.corner/this.grow)
-      if(b*this.grow<this.level.bevel)return this.add(mat,orient(faceted(prism(poly,lo,hi),26),a),tag)
+      if(b*this.grow<this.level.bevel)b=0
     }
+    if(!b)return this.add(mat,orient(faceted(prism(this.lite?poly:ccw(poly),lo,hi),26),a),tag)
     const m=beveledPrismMesh(ccw(poly),lo,hi,Math.min(b,(hi-lo)*.4),1)
     return this.add(mat,orient(faceted(m,26),a),tag)
   }

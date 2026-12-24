@@ -28,7 +28,7 @@ export function drawer(f,row){
   }
   for(const x of COLS){
     const t=d.at([x,0,0]);bore(t,.156,.06,.46,front,undefined,f.lite?12:28)
-    if(!f.lite)t.hoop('dark',[0,0,front-.2],'z',.231,.21,.05,0,28)
+    if(!f.lite)t.hoop('dark',[0,0,front-.2],'z',.231,.21,x?.05:.066,0,28)
   }
   if(!far(f))for(const x of [-.225,.225])d.pad('dark',[x,0,.78],.12,.12,.16,.02,.01)
   // The breech end: three throats for the fire, and the bar that the crew pulls it out by.
@@ -43,7 +43,7 @@ export function drawer(f,row){
 export function warhead(f,{row,x}){
   const t=inPod(f).at([x,high(row),far1(row)-.4])
   t.turn('warhead',O,'z',far(f)?[[.135,0],[.09,.2],[.02,.28]]:f.lite?[[.135,0],[.13,.1],[.07,.24],[.02,.28]]:[[.135,0],[.135,.07],[.125,.13],[.098,.195],[.058,.25],[.04,.262],[.034,.285],[.012,.29]],far(f)?6:f.lite?8:18)
-  if(!f.lite){t.disk('ink',[0,0,.05],'z',.1365,.02,0,18);t.disk('steel/mid',[0,0,.27],'z',.036,.04,.006,10)}
+  if(!f.lite){t.disk('ink',[0,0,.05],'z',.1365,.02,0,18);t.disk('steel/mid',[0,0,.274],'z',.036,.044,.006,10)}
 }
 // z,y outlines of the cage. Its front edge follows the lean of the drawers.
 const lean=(y,z)=>z+y*LEAN/PITCH
