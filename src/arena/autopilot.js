@@ -16,6 +16,7 @@ import {playbook} from './pilots/index.js'
 
 const {PI,min,max,abs,hypot,exp,sqrt,sin,cos,atan2}=Math
 const clamp=(n,lo,hi)=>max(lo,min(hi,n)),mix=(a,b,u)=>a+(b-a)*u,vector=(...v)=>new Vector3(...v)
+const HAND=6,WANDER=Math.sqrt(1+2.2/HAND) // how fast the hand comes after the eye, 1/s, and how much further the eye wanders so that the hand strays as far as it should
 const THINK=12,LOOK=4                    // ticks between two thoughts, and between two looks at the target and the triggers
 const HOT=97
 const FADE=.8                            // seconds that a pilot trusts the course of a target it lost
@@ -44,7 +45,7 @@ export class Autopilot{
     this.sway=mix(.12,.008,skill);this.react=mix(.6,.2,skill);this.book=playbook(f.mech)
     this.tick=id*5%THINK;this.core=max(...Object.values(f.zones).filter(z=>z.vital).map(z=>z.max))
     this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),den:vector(),camps:0,hid:false,yaw:0,chest:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
-    this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={};this.pain=0
+    this.spot=vector();this.drift=vector();this.wobble=[0,0];this.point=[0,0];this.grudge={};this.pain=0
     this.way=0;this.gear=0;this.since=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
     this.pull={};this.gun=null;this.lead=0
     // The part that it shoots at, when it looks for a better one, and when it last saw this one (marks.js).
@@ -299,11 +300,12 @@ export class Autopilot{
     // The hand is steady on a target that keeps still. One that runs across the view is hard to follow.
     const track=vector(base.z-pos.z,0,pos.x-base.x).normalize().dot(mind.vel.clone().sub(drive.vel))/max(8,far)
     const shake=this.sway*(.5+min(.7,abs(track)*2.5)+.7*drive.boost+min(1,abs(drive.angular)*.4)+(f.stun>0?2:0))*sqrt(f.given?.('spread')??1)
-    for(const i of [0,1])this.wobble[i]+=-this.wobble[i]*dt*2.2+shake*this.normal()*sqrt(dt*4.4)
+    // Where it means to point wanders at random. The hand comes after it, or the gun would shiver with every tick.
+    for(const i of [0,1]){this.wobble[i]+=-this.wobble[i]*dt*2.2+shake*this.normal()*sqrt(dt*4.4);this.point[i]+=(WANDER*this.wobble[i]-this.point[i])*dt*HAND}
     const across=vector(base.z-pos.z,0,pos.x-base.x).normalize()
     // With a bent barrel it aims beside the mark, on the other side.
     const [off,up]=this.off(gun)
-    this.spot.copy(base).addScaledVector(across,(this.wobble[0]-off)*far);this.spot.y=max(.4,this.spot.y+(this.wobble[1]*.6-up)*far)
+    this.spot.copy(base).addScaledVector(across,(this.point[0]-off)*far);this.spot.y=max(.4,this.spot.y+(this.point[1]*.6-up)*far)
 
     const {dash}=this,way=dash?dash.way:this.way,gear=dash?2:this.gear
     const lit=f.lit||drive.boost>=.5,affords=heat=>this.warmth+heat<100

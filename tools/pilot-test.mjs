@@ -457,6 +457,16 @@ const tests={
     assert.ok(lame.flies>sound.flies+.1,`it flies for ${lame.flies} of its time on bad legs, and ${sound.flies} on good ones`);assert.ok(weak.flies<=sound.flies+.02)
     assert.ok(sound.hop&&!lame.hop,'it jumps on a knee that will not hold')
   },
+  'its aim wanders, but its hand does not tremble'(){
+    let was=null,step=null,far=0;const jerks=[]
+    duel('kestrel','longreach',{seconds:20,ground:open,each({pilots:[p],battle}){
+      const {foe,point}=p;if(battle.time<4||!foe)return
+      far=Math.max(far,Math.hypot(...point));if(was){const now=point.map((n,i)=>n-was[i]);if(step)jerks.push(Math.hypot(...now.map((n,i)=>n-step[i])));step=now}
+      was=[...point]
+    }})
+    // In radians, and how much the turning of the hand changes from one tick to the next.
+    const most=jerks.sort((a,b)=>a-b)[jerks.length*.95|0];assert.ok(far>.08,'it wanders only '+far);assert.ok(most<far*.02,`it jerks ${most} in a tick and strays ${far}`)
+  },
   'it turns an open side away, or holds its shield there, and goes on shooting'(){
     for(const [id,gun] of [['stiletto','smgR'],['kestrel','pike']]){
       const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:14,skill:.9,each:({battle})=>{

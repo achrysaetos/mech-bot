@@ -105,6 +105,19 @@ const tests={
       const all=JSON.stringify({go,into,out});assert.ok(into>8&&into<25&&out.base<-5&&out.base>-15,all);assert.ok(axis==='z'||out.chest<0&&Math.abs(out.head)<5,all)
     }
   },
+  'plates, pods and barrels sit firmly in a walk: a jolt moves them once, and they do not jiggle on'(){
+    for(const id of ids){
+      const {joints}=mechs[id],parts=Object.keys(joints).filter(n=>/^(pauldron|pod|pods|tube|turret|fin|vane|tubes|mortars)\b/.test(n)&&!(id==='longreach'&&/^vane/.test(n))),turns={}
+      film(mechs[id],{seconds:7,at:[0,180],input:()=>({forward:1}),see:({t,drive})=>{if(t<2)return;for(const n of parts){
+        const q=drive.joints[joints[n].parent].q.clone().invert().multiply(drive.joints[n].q);(turns[n]??=[]).push([q.x,q.y,q.z].map(v=>Math.sign(q.w)*v*360/Math.PI))
+      }}})
+      for(const n of parts){
+        // How often it swings back by more than a degree, about any axis.
+        const back=axis=>{let top=turns[n][0][axis],way=1,times=0;for(const row of turns[n]){const v=row[axis];if((v-top)*way>0)top=v;else if(Math.abs(v-top)>1){way*=-1;top=v;times++}}return times/5}
+        const often=Math.max(...[0,1,2].map(back));assert.ok(often<2.6,`${n} of ${id} turns back ${often} times a second`)
+      }
+    }
+  },
   'the guns of Stiletto stay on the target while it slides off and stops'(){
     for(const go of [{side:1},{side:-1},{forward:1},{forward:-1},{forward:.7,side:.7},{forward:-.7,side:.7}]){
       const {stiletto}=mechs,off=[]
