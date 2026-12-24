@@ -6,6 +6,7 @@ import {rowOf} from '../mech/carried.js'
 import {voiceOf} from './bake.js'
 import {FALL} from './guns/shoulders.js'
 import {FUZE} from '../armory/items/charges/rules.js'
+import {louder} from './mixer.js'
 
 const {min,max,abs,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),between=(a,b)=>a+(b-a)*random()
 const SMALL=/^(smoke|charges|interceptor|brick\d?)$/         // boxes on the armour, not limbs
@@ -71,6 +72,11 @@ export const MOMENTS={
     this.say('gun.'+voiceOf(weapon)+'.after',this.chest(a.f),{when:when+wait+.02,follow:()=>this.chest(a.f),gain:this.own(who)?3:0})
   },
   backblast({at,who},{when}){this.say('aid.backblast',at,{when,near:this.own(who)})},
+  // What a gun does besides its shots: a recipe of the gun by the name of the act.
+  act({who,weapon,act,at,force=1},{when}){
+    const a=this.actors[who],own=this.own(who)
+    this.say('gun.'+voiceOf(weapon)+'.'+act,at??this.chest(a.f),{when,...!at&&{follow:()=>this.chest(a.f)},rate:between(.96,1.04),gain:louder(force)+(own?3:0),near:own&&!at})
+  },
   spent({who},{when}){if(this.own(who))this.tell('pit.empty',{when})},
   empty(e,o){MOMENTS.spent.call(this,e,o)},
 

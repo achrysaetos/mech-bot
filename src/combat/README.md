@@ -230,6 +230,7 @@ The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the
 | `spent`, `discard` | `who, weapon, at`: the last shot has left. The gun is thrown away, at the place `at` |
 | `backblast` | `who, weapon, at, dir, length` |
 | `gear` | `who, weapon, what`: a part of a launcher moved or its eye found or lost the target (`sees`, `blind`). `GUNS` in `src/sound/guns.js` has a voice for each `what` |
+| `act` | `who, weapon, act`, and `at` and `force` from 0 to 1 when it happens away from the gun: something that the rules of an item let its gun or its shot do, such as a drum that turns or a grenade that bounces. The sound is the recipe of that name in the voice of the gun |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one: `concrete`, `steel` or `glass` |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |
