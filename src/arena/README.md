@@ -76,9 +76,9 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 
 ### What they shoot at
 
-[marks.js](marks.js) picks one piece of machinery of the rival, or its core. For each piece a pilot reckons what its function does for the rival just now, and divides that by the seconds that it needs to break it from here: the armour on the side that looks this way, the health of the machinery, and what its own guns land on something of that size at this distance. So a hole in the armour makes a part worth more, a leg is a target for guns that hit it, and at long range everybody shoots at the middle.
+[marks.js](marks.js) picks one piece of machinery of the rival, or its core. For each piece a pilot reckons what its function does for the rival just now, and divides that by the seconds that it needs to break it from here: the armour on the side that looks this way, the health of the machinery, and what its own guns land on something of that size at this distance. A side without armour counts 1.7 times. So a hole in the armour makes a part worth more, a leg is a target for guns that hit it, and at long range everybody shoots at the middle.
 
-- It aims at the real place of the piece, and only where the line is free. What is held in front of it, such as a shield, has to go first, so it mostly picks something else.
+- It aims at the real place of the piece, and only where the line is free. What is held in front of it, such as a shield, has to go first, and what is behind a shield counts half, so it mostly picks something else.
 - The radiator and the thrusters are out of reach from the front.
 - A good pilot stays with a part that it has begun. It lets go when the part is dead, when another side turns this way, or when a shield comes in between. A beginner mostly shoots at the whole machine.
 - Each book has favourites in `hunts`, and a plan can have some in `aim`.

@@ -8,6 +8,7 @@ const {min,max,abs,hypot,cos,sin}=Math
 // Lean towards a direction on the floor, as a turn.
 const lean=(x,z,by,twist=0)=>[z*by,twist,-x*by]
 const opposite={L:'R',R:'L'}
+const RISE=.9 // seconds from a deep crouch to its full height in a stumble
 function begin(figure,pose,{at,yaw,x,z}){
   const motion=new Motion(figure,{at,yaw}).from(pose,0,'go'),k=cos(yaw),n=sin(yaw)
   // The push as the mech feels it: x to its left, z ahead.
@@ -20,12 +21,14 @@ const planted=(stand,s,x,z,lift=0)=>({['foot.'+s]:stand.foot[s].at.clone().add(v
 export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,twist=0,tempo=1,lame=null,pace:quick=1,lift=1,dip=1,sway=1,wide:apart=0}){
   const m=measure(figure,stand),{motion,x,z}=begin(figure,pose,{at,yaw,x:px,z:pz}),{size}=m
   const p=min(1.6,power)*sway,low=min(1.6,power)*dip,count=far<1.2*size?1:far<2.6*size?2:3,parts=[[1],[.62,1],[.48,.82,1]][count-1]
+  // Struck out of a crouch, it comes up on the way.
+  const deep=max(0,stand.hips.at.y-pose.hips.at.y)
   // The foot on the side it falls to goes first, or else the one that is furthest behind.
   const behind=s=>pose.foot[s].at.clone().sub(at).dot(vector(px,0,pz)),first=lame?opposite[lame]:abs(x)>.55?(x>0?'L':'R'):behind('L')<behind('R')?'L':'R'
   const goal=(s,share)=>stand.foot[s].at.clone().add(vector(x*far*share+(s==='L'?1:-1)*apart*size*(share<1||s===first?1:.6),0,z*far*share))
   const pace=(.3+.05*min(3,far/count/size))*tempo*quick
   let t=0,foot=first
-  const from={L:motion.inside(pose.foot.L.at),R:motion.inside(pose.foot.R.at)},hips=(share,y,t,ease)=>motion.key('hips',t,stand.hips.at.clone().add(vector(x*far*share,y*size,z*far*share)),ease)
+  const from={L:motion.inside(pose.foot.L.at),R:motion.inside(pose.foot.R.at)},hips=(share,y,t,ease)=>motion.key('hips',t,stand.hips.at.clone().add(vector(x*far*share,min(y*size,deep*min(0,t/RISE-1)),z*far*share)),ease)
   // A bad knee folds first, and the whole body comes down on that side before the good foot can catch it.
   // Radians that a bad knee lets the body down on its side.
   const gives=lame?(lame==='L'?-.17:.17)*low:0,struck={lean:lean(x,z,.13*p,twist*.4),chest:lean(x,z,.2*p,twist),head:lean(x,z,-.16*p,-twist*.5)}

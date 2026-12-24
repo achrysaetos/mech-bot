@@ -76,7 +76,8 @@ const HOLE=.12             // what an open side is worth, and twice that on the 
 function gain(f,zone){
   if(returns(f,zone))return worth(f,zone)
   const z=f.zones[zone],holes=z.plate?Object.keys(z.plate).filter(s=>z.whole[s]&&!z.plate[s]).length:0
-  return Math.min(1,(low(z)?.45*worth(f,zone):0)+f.inside(zone).reduce((sum,w)=>sum+need(f,w)*(f.strain.k[w.id]??0),0)+holes*HOLE*(z.vital?2:1))
+  // A part that is only worn is never missed more than one that is gone, except for the core.
+  return Math.min(z.vital?1:worth(f,zone),(low(z)?.45*worth(f,zone):0)+f.inside(zone).reduce((sum,w)=>sum+need(f,w)*(f.strain.k[w.id]??0),0)+holes*HOLE*(z.vital?2:1))
 }
 // The job that the chief of the crew would take, or null if none of them is worth it. `seen` is what Ledger.seen() returns. A pilot gets it
 // with two more fields: `chief`, this advice, and `answer`, the job that the other crew is doing already.
