@@ -76,8 +76,8 @@ export default biped({
       ['jet.'+side]:{joint:'chest',at:[s*1.44,7.42,-1.92],turn:[Math.PI-.75,0,0],mirror:s<0,draw:thruster}
     }))
   },
-  // Its own name on the breast like a ship's, its emblem on the big gun, and what the crew has to fear.
-  marks:{emblem:null,seed:5,place:[
+  // Its own name on the breast like a ship's, and what the crew has to fear.
+  marks:{seed:5,place:[
     {mark:'broadside',part:'chest',at:[.95,9.14,1.76],facing:[0,.5,1],size:.72},
     {mark:'danger-ammo',part:'drum',at:[0,7.8,-3.62],facing:[0,0,-1],size:.38}
   ]},
