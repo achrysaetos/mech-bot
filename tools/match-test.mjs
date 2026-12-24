@@ -7,6 +7,7 @@ import {grounds} from '../src/arena/grounds.js'
 import {repair, workName} from '../src/arena/names.js'
 import {prizeOf} from '../src/arena/prize.js'
 import {loadMech} from './mechs.mjs'
+import {ticker} from '../src/mech/drive.js'
 
 const [kestrel,thunderhead]=await Promise.all(['kestrel','thunderhead'].map(loadMech))
 const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
@@ -342,5 +343,17 @@ const crewOf=(match,who)=>match.crew.corners[who]
   const trail=m=>JSON.stringify([m.battle.snapshot(),m.tally,m.standings])
   const both=[0,1].map(()=>run(new Match({entries:[{mech:thunderhead},{mech:kestrel}],seed:6})))
   assert.equal(trail(both[0]),trail(both[1]),'the same seed gives the same breaks');assert.ok(both[0].round>1)
+}
+{
+  // The browser says when a picture comes to a tenth of a millisecond, or to a whole one. Every picture is still worth the same.
+  const count=(rate,round,seconds=60)=>{
+    const ticks=ticker(),got=[];let last=0
+    for(let i=1;i<=rate*seconds;i++){const now=Math.round(i*1000/rate/round)*round;got.push(ticks((now-last)/1000));last=now}
+    assert.ok(Math.abs(got.reduce((a,b)=>a+b)-seconds*120)<=1,`the fight keeps time at ${rate} pictures a second`)
+    return got
+  }
+  for(const round of [.1,1])for(const [rate,each] of [[30,4],[60,2],[120,1]])assert.ok(count(rate,round).every(n=>n===each),`${rate} pictures a second get ${each} steps each`)
+  for(const rate of [48,50,75,90,144,240]){const got=count(rate,.1),whole=120/rate;assert.ok(got.every(n=>Math.abs(n-whole)<1.01),`${rate} pictures a second share the steps out`)}
+  const ticks=ticker();assert.equal(ticks(3),12,'a pause is not made up')
 }
 console.log('Three rounds carry their damage, and each crew does one job in a break')

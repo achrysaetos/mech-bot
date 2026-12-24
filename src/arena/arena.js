@@ -2,7 +2,7 @@
 import * as T from 'three'
 import {MechView} from '../mech/view.js'
 import {Wake} from '../mech/wake.js'
-import {TIMESTEP} from '../mech/drive.js'
+import {ticker} from '../mech/drive.js'
 import {hull} from '../mech/hull.js'
 import {keep} from './cutaway.js'
 import {Match} from './match.js'
@@ -31,7 +31,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
   const panel=hud({mechs,stills,actions:{start,leave:()=>select('garage'),over,pause:()=>{suspend(!paused);hands.rest(paused)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software}),thin=thinner()
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
-  let raised=null,place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,spare=0,drawn=0,lapse=0,before=null
+  let raised=null,place=null,fx=null,extras=[],scenes=null,match=null,cast=[],setup=null,running=false,paused=false,loading=false,request=0,last=0,awake=0,ticks=ticker(),drawn=0,lapse=0,before=null
 
   // Everyone, or six copies while there is no real line-up.
   const open=()=>({entries:Array.from({length:mechs.length<3?6:mechs.length},(_,i)=>({id:mechs[i%mechs.length].id}))})
@@ -105,7 +105,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
   // Put a match on the page, with the mechs that stand there already.
   function mount(next){
     scenes.stop()
-    match=next;spare=0
+    match=next;ticks=ticker()
     // The bodies are made once, behind the loading screen. Nothing is damaged in an entrance.
     cast=cast.map(({view,wake,body},i)=>{
       const fighter=next.battle.fighters[i]
@@ -138,9 +138,7 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
   function advance(dt){
     const world=dt*eye.pace
     drawn+=dt;lapse+=world
-    spare=Math.min(.1,spare+world)
-    while(spare>=TIMESTEP){
-      spare-=TIMESTEP
+    for(let n=ticks(world);n>0;n--){
       const input=match.player<0?undefined:hands.input(match)
       for(const e of scenes.on?scenes.step(hands.trigger()):[...match.step(input),...scenes.crews.said()]){
         for(const c of cast)c.body.event(e,match)

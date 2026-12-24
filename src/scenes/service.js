@@ -3,7 +3,7 @@
 // picture. The match stands still in the meantime and never hears of it: the pose is on a stand-in, and the screen
 // of the break (src/arena/breakroom.js) lies on top.
 import {Box3, Color, Group, Matrix4, Quaternion, Vector3} from 'three'
-import {Drive, TIMESTEP} from '../mech/drive.js'
+import {Drive, TIMESTEP, ticker} from '../mech/drive.js'
 import {boxOf} from '../mech/support.js'
 import {clip} from '../mech/clip.js'
 import {BREAK, gone} from '../arena/crew.js'
@@ -275,13 +275,13 @@ const WELD=new Color(.62,.78,1),WORK=new Color(1,.86,.68),ride=new Matrix4(),tur
 export function service({root,fx,eye,ground,pipeline,place}){
   const group=new Group();group.name='crews';root.add(group)
   const look=material(),set=machines({root:group,look,trucks:4}),crowd=people({root:group,look}),camera=lens({ground}),calm=matchMedia('(prefers-reduced-motion:reduce)')
-  let match=null,cast=[],on=false,said=[],corners=[],seen=null,plan='',spare=0,drawn=0,open=0
+  let match=null,cast=[],on=false,said=[],corners=[],seen=null,plan='',ticks=ticker(),drawn=0,open=0
   // The trucks have come in through the gates, which close when the next round begins.
   const gates=to=>{if(to!==open){open=to;for(const i of [0,1])place.gate?.(i,open*open*(3-2*open))}}
   const stage={send(name,corner,at){said.push({type:'scene',scene:'break',stage:name,who:corner.who,at:(at??corner.at).toArray(),time:match.battle.time})}}
   function start(){
     if(match.mode!=='duel')return
-    on=true;seen=null;plan='';spare=0;group.visible=true;camera.reset(match);gates(1)
+    on=true;seen=null;plan='';ticks=ticker();group.visible=true;camera.reset(match);gates(1)
     corners=cast.map((c,i)=>{const k=corners[i]??new Corner(i,stage);if(k.fighter?.mech!==c.fighter.mech)k.stand=null;k.settled=false;k.reset(c,match.corners[c.fighter.id]);stage.send('down',k);return k})
     for(const c of corners){c.view.cut?.();for(let i=0;i<7;i++)fx.burst('steam',c.local(between(-2.4,2.4),between(1,8)*c.s,between(-2.2,.6)),{size:between(1,1.8),v:V(between(-1,1),between(.4,2),between(-1,1))})}
     eye.guest(picture)
@@ -353,7 +353,6 @@ export function service({root,fx,eye,ground,pipeline,place}){
     update(world,m,dt){
       // The shaders are made behind the loading screen.
       if(!on){if(open)gates(max(0,open-world/2));group.visible=drawn++<3;if(group.visible){set.start();crowd.start()}return}
-      spare=min(.1,spare+world)
       const left=match.clock
       // What the crews do is read from the match. A choice made on the screen falls between two ticks, where no event reaches.
       for(const k of corners){
@@ -361,7 +360,7 @@ export function service({root,fx,eye,ground,pipeline,place}){
         if(!k.job&&c?.job)k.job=c.job
         if(c?.phase==='works'){if(!k.work)k.begin(c.job)}else if(k.work)k.end()
       }
-      while(spare>=TIMESTEP){spare-=TIMESTEP;for(const c of corners)c.step(TIMESTEP,left)}
+      for(let n=ticks(world);n>0;n--)for(const c of corners)c.step(TIMESTEP,left)
       const c=watched()
       if(c!==seen){seen?.view.cut?.();seen=c;plan=''}
       set.start();crowd.start()

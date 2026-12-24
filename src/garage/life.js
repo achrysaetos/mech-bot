@@ -1,7 +1,7 @@
 // How a mech behaves in its berth: powered down, waking up, standing by, and walking out. The motion is
 // a layer of the animation system (src/mech/ANIMATION.md) on top of the walk. The poses are in poses.js.
 import {DataTexture, FloatType, MathUtils, RGBAFormat} from 'three'
-import {Drive, TIMESTEP, wrap} from '../mech/drive.js'
+import {Drive, TIMESTEP, ticker, wrap} from '../mech/drive.js'
 import {hull} from '../mech/hull.js'
 import {Spring} from '../mech/spring.js'
 import {DOOR, beside} from './plan.js'
@@ -39,7 +39,8 @@ export function life(view,berth){
   const lit=view.names.map(part=>({part,joint:mech.parts[part].joint,after:between(0,.5),beat:rand()*99|0}))
   // Where the person who chose this mech looks from, and the door it walks to.
   const you=beside(berth,-5.5,6,25),door=[DOOR.at[0],8,DOOR.at[1]],face=sign(wrap(PI-berth.yaw))
-  let power=false,clock=99,haste=1,spare=0,out=null,person=null,near=0,stare=0,still=0
+  const ticks=ticker()
+  let power=false,clock=99,haste=1,out=null,person=null,near=0,stare=0,still=0
   let limp={},goal={},turns={},low,sway,gaze,look,run=null,rested=0,next={},side=1,glance=null,arm={L:[0,0,0,0],R:[0,0,0,0]},spin=0,steps=0,numb=1,pushes=[],prop={}
 
   const say=(type,detail)=>events.push({type,...detail})
@@ -287,7 +288,7 @@ export function life(view,berth){
     update(dt){
       // A dead mech that has come to rest costs nothing until it ticks again or somebody comes near.
       if(!power&&clock>6&&still>2.5&&next.tick>dt&&!(person&&hypot(person[0]-berth.at[0],person[2]-berth.at[1])<NOTICE+2)){next.tick-=dt;return events.splice(0)}
-      for(spare=min(.1,spare+dt);spare>=TIMESTEP;spare-=TIMESTEP){
+      for(let n=ticks(dt);n>0;n--){
         drive.step(legs())
         for(const s of drive.landed)say('step',{at:s.at,mass})
       }
