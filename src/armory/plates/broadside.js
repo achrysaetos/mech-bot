@@ -40,10 +40,10 @@ function drawShin(f){
 
 export const broadside={
   slabs:{
-    chestplate:{joint:'chest',hp:180,draw:drawChest,hit:breast.hit},
-    shoulderplate:{pair:true,joint:'pauldron',hp:100,draw:drawShoulder,hit:s=>s==='L'?[...brow.hit,...side.hit]:brow.hit},
-    thighplate:{pair:true,joint:'hip',hp:70,draw:drawThigh,hit:thigh.hit},
-    shinplate:{pair:true,joint:'knee',hp:80,draw:drawShin,hit:[...front.hit,...ankle.hit]}
+    chestplate:{joint:'chest',hp:110,draw:drawChest,hit:breast.hit},
+    shoulderplate:{pair:true,joint:'pauldron',hp:60,draw:drawShoulder,hit:s=>s==='L'?[...brow.hit,...side.hit]:brow.hit},
+    thighplate:{pair:true,joint:'hip',hp:45,draw:drawThigh,hit:thigh.hit},
+    shinplate:{pair:true,joint:'knee',hp:45,draw:drawShin,hit:[...front.hit,...ankle.hit]}
   },
   bricks:seats([
     {joint:'chest',on:[[.49,8.88,1.91],[.61,8.53,1.96],[1.32,8.53,1.91],[1.3,8.94,1.83]],scale:.95},

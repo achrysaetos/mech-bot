@@ -1,6 +1,6 @@
 // What armor is worth: every mech with nothing, heavy armor or reactive armor over its hull, against every rival with its stock
 // loadout and no armor. Without a browser.
-//   node tools/armor-sim.mjs [seeds=3] [--mechs=kestrel,stiletto] [--foes=broadside] [--skill=.65] [--from=1, the first seed] [--whole]
+//   node tools/armor-sim.mjs [seeds=3] [--mechs=kestrel,stiletto] [--foes=broadside] [--armor=none,heavy] [--skill=.65] [--from=1, the first seed] [--whole]
 // It plays the first round, 60 seconds, and prints how much of its core each side lost. That says more after few fights than who
 // won. --whole plays the duel to its end and prints the wins too, at four times the time.
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads'
@@ -10,7 +10,7 @@ import {weigh, tidy} from '../src/armory/loadout.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const flags=Object.fromEntries(process.argv.slice(2).filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('='))),[seeds=3]=process.argv.slice(2).filter(a=>!a.startsWith('--'))
-const ARMOR=[null,'heavy','bricks'],CAP=120*420
+const CAP=120*420
 // Whoever is too heavy leaves the gear on its hip at home, then what is on its back.
 export function packed(mech,armor){
   const loadout={...tidy(mech,{}),armor}
@@ -28,7 +28,7 @@ if(!isMainThread){
   const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)])))
   parentPort.on('message',({mech,foe,armor,seed,skill,whole})=>parentPort.postMessage({mech,foe,armor,...play(mechs[mech],mechs[foe],armor,seed,skill,whole)}))
 }else{
-  const mine=flags.mechs?.split(',')??mechIds(),foes=flags.foes?.split(',')??mechIds(),from=+(flags.from??1),jobs=[],rows=[]
+  const mine=flags.mechs?.split(',')??mechIds(),foes=flags.foes?.split(',')??mechIds(),from=+(flags.from??1),jobs=[],rows=[],ARMOR=(flags.armor?.split(',')??['none','heavy','bricks']).map(a=>a==='none'?null:a)
   for(let seed=from;seed<from+ +seeds;seed++)for(const mech of mine)for(const foe of foes)for(const armor of ARMOR)jobs.push({mech,foe,armor,seed,skill:+(flags.skill??.65),whole:'whole' in flags})
   await Promise.all(Array.from({length:Math.min(availableParallelism(),jobs.length)},()=>new Promise((done,fail)=>{
     const w=new Worker(new URL(import.meta.url)),next=()=>{const job=jobs.shift();job?w.postMessage(job):w.terminate().then(done)}
