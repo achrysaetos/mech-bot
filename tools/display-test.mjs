@@ -50,7 +50,7 @@ ok('the ring on the floor lies where the shell comes down, and the seconds besid
     const gun=f.weapons[id],aim=[9,.3,far/2-6],step=input=>battle.step([{aim,...input},{}]);for(let i=0;i<120;i++)step({})
     const say=path(battle,f,gun,{x:aim[0],y:aim[1],z:aim[2]});assert.ok(say.struck&&say.who===null&&!say.stopped,id+' does not reach the floor')
     let shot=null,at=null,t=0
-    for(let i=0;i<120*6&&!at;i++)for(const e of step({[slot]:!shot})){if(e.type==='fire'&&e.weapon===id&&!shot){shot=e;t=battle.tick}if(shot&&(e.type==='impact'&&e.shot===shot.shot||e.type==='act'&&e.act==='bounce')){at=e.at;t=(battle.tick-t)/120}}
+    for(let i=0;i<120*6&&!at;i++)for(const e of step({[slot]:!shot})){if(e.type==='fire'&&e.weapon===id&&!shot){shot=e;t=battle.tick}if(e.type==='impact'&&shot&&e.shot===shot.shot){at=e.at;t=(battle.tick-t)/120}}
     assert.ok(at,id+' never lands');const off=Math.hypot(at[0]-say.end.x,at[2]-say.end.z)
     assert.ok(off<(gun.spec.drop>20?2.6:4),id+' lands '+off.toFixed(1)+' m beside its ring');assert.ok(Math.abs(t-say.time)<.12,id+' flies '+t.toFixed(2)+' s, not '+say.time.toFixed(2))
   }
