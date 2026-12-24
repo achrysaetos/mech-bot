@@ -2,6 +2,7 @@
 import {cycle, punch} from './gunnery.js'
 
 const ICONS={
+  menu:'M4 7h16M4 12h16M4 17h16',
   fight:'M4 4 17 17M13 19l6-6M18.5 18.5 21 21M20 4 7 17M5 13l6 6M5.5 18.5 3 21',
   leave:'M14 4H5v16h9M10 12h11m-4.5-4.5L21 12l-4.5 4.5',
   heat:'M12 3c.4 4 5 5.7 5 10.6a5 5 0 0 1-10 0c0-2.1 1-3.5 2.3-4.8.2 1.4.8 2.3 1.7 2.7C10.5 8.5 10.7 5.5 12 3Z',
@@ -154,7 +155,7 @@ export function verdict(match,names){
 }
 
 const COLUMNS=[['Damage','Damage'],['KO','Knockouts'],['Hits','Accuracy'],['Time','Time survived']]
-export function results({stills,again,anew,closed}){
+export function results({stills,again,anew,leave,closed}){
   const {node,body}=sheet('Result','.ar-result',closed),marks=el('div.ar-winner'),rows=el('tbody')
   body.append(
     el('div.ar-head',{},marks,button('.ar-close','close','Close',()=>node.close())),
@@ -162,7 +163,8 @@ export function results({stills,again,anew,closed}){
       ...COLUMNS.map(([text,title])=>el('th',{scope:'col'},el('abbr',{title},text))))),rows)),
     el('div.ar-foot',{},el('button.ar-go',{type:'button',onclick:again},icon('reset'),el('span',{},'Rematch')),
       el('button.ar-plain',{type:'button',onclick:anew},icon('fight'),el('span',{},'New fight')),
-      el('button.ar-plain',{type:'button',onclick:()=>node.close()},icon('camera'),el('span',{},'Keep watching')))
+      el('button.ar-plain',{type:'button',onclick:()=>node.close()},icon('camera'),el('span',{},'Keep watching')),
+      el('button.ar-plain',{type:'button',onclick:leave},icon('leave'),el('span',{},'Back to hangar')))
   )
   return {node,open(match,names,tone){
     const {tally,rules,winner,mode,player}=match,{fighters}=match.battle,[title,text]=verdict(match,names)

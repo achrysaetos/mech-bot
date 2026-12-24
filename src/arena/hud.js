@@ -31,20 +31,23 @@ const doing=f=>f.alive&&coreLevel(f)?coreWord(f):''
 export function hud({mechs,stills,actions}){
   let match=null,shown=false,clean=false,paused=false,held=false,watch=null,last=null,resume=false
   let full=[],brief=[],sides=[],seats=[],order=[],ranks=[],filed=false
-  let sorted=0,labelled=0,falls=-1,ended=0,staged=false,digit=0,call=null,width=0,height=0,ceiling=0,words=0,stale=true,layout=''
+  let sorted=0,labelled=0,falls=-1,ended=0,opened=0,staged=false,digit=0,call=null,width=0,height=0,ceiling=0,words=0,stale=true,layout=''
   const queue=[],view=new Matrix4(),spot={x:0,y:0,w:0},taken=[],panels=[]
 
-  // The bar at the top right.
-  const pause=el('button',{type:'button',onclick:()=>toggle()},el('span.ar-toggle',{},icon('pause'),icon('play')))
-  const rack=el('div.ar-rack',{},button('.ar-new','fight','New fight (N)',()=>compose(),el('span',{},'New fight')),pause,
-    button('','help','Show controls (?)',()=>document.querySelector('#help').click()),button('','hide','Hide the interface (H)',()=>veil(true)),el('i.ar-sep'),
-    el('button.ar-leave',{type:'button',title:'Leave the arena',ariaLabel:'Leave the arena',onclick:actions.leave},icon('leave'),el('span',{},'Leave')))
+  // The bar at the top right. The menu button is there at every moment, and the others are for those who watch.
+  const help=()=>document.querySelector('#help').click()
+  const handle=el('button.ar-menu',{type:'button',onclick:()=>menu()},el('span.ar-toggle',{},icon('menu'),icon('play')),el('kbd',{},'Esc'))
+  const rack=el('div.ar-rack',{},button('','fight','New fight (N)',()=>compose()),button('','help','Show controls (?)',help),
+    button('.ar-leave','leave','Back to hangar',()=>leave()),button('.ar-hide','hide','Hide the interface (H)',()=>veil(true)),handle)
   const dash=cockpit({follow:id=>track(id)}),reopen=el('button.ar-reopen',{type:'button',onclick:()=>file()},'Results')
   const table=el('div.ar-table',{role:'group',ariaLabel:'Fighters. Select one to follow it.'}),feed=el('div.ar-feed',{role:'log',ariaLabel:'Fight log'})
   const tags=el('div.ar-tags',{'aria-hidden':'true'}),stage=el('div.ar-stage',{role:'status'})
-  const rest=el('div.ar-paused',{},el('b.ar-heading',{},'Paused'),el('button.ar-go',{type:'button',onclick:()=>toggle()},icon('play'),el('span',{},'Continue')),el('button.ar-view',{type:'button',onclick:()=>actions.camera()},el('span'),el('kbd',{},'V')))
+  // The menu. It is a dialog, so the keys of whatever goes on behind it sleep, but it is not modal: a hand can still turn the picture.
+  const lens=el('span'),way=(cls,text,letter,onclick)=>el('button.ar-way'+cls,{type:'button',onclick},text,...letter?[el('kbd',{},letter)]:[])
+  const rest=el('dialog.ar-paused',{ariaLabel:'Menu',tabIndex:-1},el('b.ar-heading',{},'Paused'),el('button.ar-go',{type:'button',onclick:()=>menu(false)},icon('play'),el('span',{},'Continue')),
+    el('div',{},way('.ar-view',lens,'V',()=>actions.camera()),way('','Controls','?',help),way('','New fight','N',()=>compose()),way('','Back to hangar','',()=>leave())))
   const setup=chooser({mechs,stills,start:begin,closed})
-  const record=results({stills,again:()=>begin({entries:match.entries.map(({mech,...e})=>e)}),anew:()=>{record.node.close();compose()},closed})
+  const record=results({stills,leave:()=>leave(),again:()=>begin({entries:match.entries.map(({mech,...e})=>e)}),anew:()=>{record.node.close();compose()},closed})
   const root=el('div',{id:'arenaHud'},tags,dash.node,reopen,rack,table,feed,stage,rest,
     button('.ar-restore','restore','Show the interface (H)',()=>veil(false)),setup.node,record.node)
   document.head.append(el('style',{},css));document.body.append(root)
@@ -52,37 +55,53 @@ export function hud({mechs,stills,actions}){
   root.addEventListener('click',e=>{if(e.detail&&!e.target.closest('dialog'))document.activeElement?.blur()})
 
   const track=id=>actions.follow(id)
-  function toggle(){
-    const on=held=!paused
-    actions.pause();mood(on)
+  function menu(on=!held){
+    held=on;if(on)opened=performance.now()
+    actions.pause(on);mood(on)
   }
   function mood(on){
     paused=on;if(!on)held=false
-    // Only a pause the person asked for gets the big sign.
+    // Only a pause the person asked for opens the menu.
     flag(root,'halted',on);flag(root,'resting',held)
-    const text=on?'Continue (P)':'Pause (P)'
-    if(pause.title!==text)pause.title=pause.ariaLabel=text
+    const text=held?'Continue (Esc)':'Menu (Esc)'
+    if(handle.title!==text)handle.title=handle.ariaLabel=text
+    if(rest.open===held)return
+    // The focus goes to the menu itself: whoever still holds the jump key must not press a button with it.
+    if(held){rest.show();rest.focus()}else{rest.close();document.activeElement?.blur()}
+  }
+  // Escape also takes the mouse back from the page. Some browsers send the key as well, which must not close what that has just opened.
+  function escape(){
+    if(!held||clean){veil(false);if(!held)menu(true)}
+    else if(performance.now()-opened>300)menu(false)
+  }
+  // To the next button of the menu, or to the one before.
+  function step(n){
+    const all=[...rest.querySelectorAll('button')].filter(b=>b.offsetParent),i=all.indexOf(document.activeElement)
+    all.at(i<0?min(n,0):(i+n)%all.length).focus()
   }
   function veil(on){
     clean=on;flag(root,'clean',on)
     if(!on&&last)update(...last)
   }
-  // The help of the page counts too.
-  const busy=()=>!!document.querySelector('dialog[open]')
+  // The help of the page counts too, the menu does not.
+  const busy=()=>!!document.querySelector('dialog[open]:not(.ar-paused)')
   // The fight waits while someone chooses the next one.
   function compose(){
     if(busy())return
     resume=!paused&&match?.phase!=='over'
-    if(resume)actions.pause()
+    if(resume)actions.pause(true)
     veil(false);setup.open()
   }
   function closed(){
     if(busy())return
-    if(resume&&shown){resume=false;actions.pause();mood(false)}
+    if(resume&&shown){resume=false;actions.pause(false);mood(false)}
     document.activeElement?.blur()
   }
+  // A duel that is decided counts, even for someone who does not wait for the result.
+  function settle(){if(match?.phase==='over'&&!filed){filed=true;actions.over?.(match)}}
+  function leave(){settle();actions.leave()}
   function begin(next){
-    resume=false;mood(false)
+    settle();resume=false;mood(false)
     setup.node.close();record.node.close();actions.start(next)
   }
   function file(){if(!busy()){hush();filed=true;if(!actions.over?.(match))record.open(match,brief,toneOf)}}
@@ -92,7 +111,8 @@ export function hud({mechs,stills,actions}){
     // Nothing that is typed in a dialog may reach the controls of a mech.
     if(busy()){e.stopPropagation();return}
     if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
-    const act={KeyP:toggle,KeyN:compose,KeyH:()=>veil(!clean),Escape:clean&&(()=>veil(false)),KeyV:held&&match.player>=0&&actions.camera}[e.code]
+    const act={Escape:escape,KeyP:escape,KeyN:compose,KeyH:()=>veil(!clean),KeyV:held&&match.player>=0&&actions.camera,
+      ArrowUp:held&&(()=>step(-1)),ArrowDown:held&&(()=>step(1)),Enter:held&&document.activeElement.tagName!=='BUTTON'&&(()=>menu(false))}[e.code]
     if(act){e.preventDefault();e.stopImmediatePropagation();act()}
   },true)
 
@@ -290,7 +310,7 @@ export function hud({mechs,stills,actions}){
       const {sight}=hands
       flag(table,'under',hands.mode!=='touch'&&!!sight&&!!panels[0]&&meets(panels[0],sight.x-30,sight.y-30,sight.x+30,sight.y+30))
     }
-    flag(root,'playing',!!hands.sight);put(rest.lastChild.firstChild,VIEW[hands.view]);flag(root,'touch',hands.mode==='touch')
+    flag(root,'playing',!!hands.sight);put(lens,VIEW[hands.view]);flag(root,'touch',hands.mode==='touch')
     view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     label(camera,now)
     if(!still)speak(now)
@@ -299,7 +319,7 @@ export function hud({mechs,stills,actions}){
     shown=on;clean=false;flag(root,'clean',false);flag(root,'on',on);mood(false);stale=true
     if(!on){resume=false;setup.node.close();record.node.close()}
   }
-  return {show,reset,event,update,toggle,get clean(){return clean},
+  return {show,reset,event,update,menu,get clean(){return clean},
     // Where the words of the rival and the crew end, so that nothing on the glass crosses them.
     get words(){return words}}
 }

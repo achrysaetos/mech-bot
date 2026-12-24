@@ -47,7 +47,7 @@ try{
   assert.ok(await shown('.dk-guns')&&await shown('.dk-own canvas'))
   // No bar and no number says how a mech is doing. The core has a word.
   assert.match(await words('.dk-hull'),/^Core (holds|cracked)$/);assert.ok(!/%|\d(?!.* s$)/.test(await words('.dk-foe .dk-state'))&&!/%|\d/.test(await words('.dk-foe .dk-harm'))&&!await page.$('.dk-top .bar,.dk-core'))
-  assert.ok(!await shown('#arenaPad')&&!await shown('.ar-toggle')||(await state()).paused,'buttons for a finger show to a mouse')
+  assert.ok(!await shown('#arenaPad')&&await shown('.ar-menu')&&!await shown('.ar-leave'),'someone who plays sees the menu button alone')
   const gun=await page.evaluate(()=>{
     const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
     window.broken=arm.name;battle.damage(me,foe,arm.name,1e4,'test',foe.centre,foe.centre.set(0,0,1))
