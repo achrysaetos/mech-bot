@@ -158,7 +158,7 @@ It measures how long plans last, how often a watcher names the plan from what ca
 
 There are two views, and V switches between them. The game starts with the raised one, `high`. Its sight is [overview.js](overview.js): the mouse moves the crosshair over the picture, and only Q and E turn the view round the mech. Near an enemy the crosshair is carried along, so that a part can be picked while both mechs move. The gun shoots from its muzzle to what is under the crosshair, and "Blocked" means that something stands in between. The low view, `shoulder`, turns with the mouse. On a touch screen the raised view follows the enemy by itself.
 
-Nothing is drawn on the enemy to show which part is aimed at. The part is named beside the crosshair and marked on the small figure of the enemy at the edge, and the point in the middle of the crosshair turns red.
+Nothing is drawn on the enemy to show which part is aimed at. The part is named beside the crosshair, with its guns and with what shows of its damage from there: in amber where a shot gets in, and nothing for a part that is whole. The point in the middle of the crosshair turns red.
 
 None of these files needs a browser, so `hands-sim.mjs` can play with the same sight:
 
@@ -171,16 +171,32 @@ Holding every button must lose to a veteran pilot, and careful play must beat bo
 
 Scenery that comes between the eye and the player's mech dissolves, and in the raised view everything in front of the mech above 5.5 m. A material that draws scenery takes part with `peep` and `peepGLSL` from [render/peep.js](../render/peep.js).
 
+## How guns and gear are shown
+
+What a mech carries is chosen in the garage, so nothing here is written for one gun. A new item gets its place on the display by itself.
+
+- **The five buttons.** `controls(f,battle)` in [readout.js](readout.js) gives one row for each button in use: a gun from `triggers(f)`, or gear from `gear(s)` in [gauges.js](gauges.js). A row says whether the thing is `ready`, loads (`load`), fires (`wind`), runs (`on`), or is `hot`, jammed (`jam`), `empty` or `lost`, how far along it is, and what is left. An item that wants to say more gets a line in `OWN` in gauges.js.
+- **The drawings.** [portrait.js](portrait.js) draws every gun and every piece of gear from its real model, in the same hand as the figure of the mech ([engrave.js](engrave.js)). [arms.js](arms.js) is the list of them in the corner. A drawing fills from the breech to the muzzle while the gun loads, kicks with each shot, glows while it fires, and hangs in two pieces once it is shot off. The buttons on a touch screen show the same drawings.
+- **The crosshair.** `kind(spec)` in [reticle.js](reticle.js) picks it from how the shot flies: a circle for bullets, two brackets for pellets, a diamond for missiles that steer, a square with a pip for each row of rockets, and a ring that closes for a beam that cuts deeper. A shell that falls has a ring on the floor where it will land, as wide as its blast, with the seconds that it needs. `path()` follows that shell through the arena as the battle would, so a mortar is only blocked by what really stops it. A shell that flies flat but bursts shows the ring when it would strike the floor or a wall. Out of range, the crosshair tells the metres that are missing, and an arc on the floor shows how far the gun carries.
+- **Names.** [names.js](names.js) gives every part and every piece of machinery a name in words, and a side only where two are alike.
+
+```sh
+node tools/display-test.mjs                                        # crosshairs, landing places, rows and names of every item
+node tools/glass-look.mjs kestrel right:grenades,back:drones       # pictures from a real fight, also --phone, --view and --hold
+```
+
 ## How damage is shown
 
 No screen has a bar or a number for the health of a mech. It is read off the machine, as on the arena floor.
 
 - **Own mech.** The figure in the corner is a cutaway of this very mech. `keep()` in [cutaway.js](cutaway.js) gets its triangles while it is built, and the drawing has its real plates and its real frame. The light skin is the armour. Front plates crack and get darker, side and top plates get thinner, and a plate that breaks falls off and leaves the frame open. The signs are the machinery, where it sits in the mech: a bearing for a joint, a muzzle for a barrel, rounds for a loader, a ring for the reactor, fins for the radiator, a nozzle, a wheel for the balance and a lens. A sign appears when its piece is worn, and it breaks as the piece does, so that it can be read without its colour. The figure moves as the mech does.
 - **Words.** At most three lines name what is wrong, each with a line to its part. A new one comes first for five seconds, then the worst. What is only worn is told for these five seconds, if there is room, and then only its sign stays.
-- **Core.** It holds, is cracked, breached or going. From breached on, a lamp lights the lower edge of the picture. The instruments swing with a hit, go out when the reactor stutters, and worn sensors send noise from the sides.
-- **Rival.** Under its name stands what its gunner would call out: what just broke, or else the worst that can be seen from outside. What is only worn does not show from outside, so it is not told.
+- **Core.** It holds, is cracked, breached or going. From cracked on, the word stands beside the name of each mech, and nothing takes its place. From breached on, a lamp lights the lower edge of the picture. The instruments swing with a hit, and worn sensors send noise from the sides. When the reactor cuts out the instruments go dark, at most every ten seconds, and only dim in between.
+- **Advice.** The first time in a match that machinery of a kind fails, the line in the middle says what to do about it, once nothing else has to be said. The words are those of the crew chief, `advice` in [chief.js](chief.js). A part that is lost is always told, at once.
+- **Rival.** Two lines stand under its name. The first says what leaves it open or what stance it is in. The second is what your gunner calls out: what just broke, or else the worst that can be seen from outside. What is only worn does not show from outside, so it is not told.
+- **Guns.** The circle of the gun stands where the next shot goes, with the bend of a barrel and all scatter in it, see `impact` in [readout.js](readout.js). A gun that is stuck is red in the list, at the crosshair and on the button for a finger.
 
-Every word comes from the tables in [condition.js](condition.js). `condition(f,zone)` gives a short text for one part, or "" while it is whole. `faults(f)` gives all that is wrong, the worst first, `broken(f)` a list for a result, and `news(e,f)` the line for an event. A new kind of machinery in [mech/works.js](../mech/works.js) needs a row in `WORKS` there and a sign in `SIGNS`.
+Every word comes from the tables in [condition.js](condition.js). `condition(f,zone)` gives a short text for one part, or "" while it is whole, and `outlook(f,zone,side)` what of it shows from one side. `faults(f)` gives all that is wrong, the worst first, `broken(f)` a list for a result, and `news(e,f)` the line for an event. A new kind of machinery in [mech/works.js](../mech/works.js) needs a row in `WORKS` there and a sign in `SIGNS`.
 
 A limb is drawn again only when a step of its damage can be seen, and the figure at most 24 times a second.
 
@@ -244,7 +260,8 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | [director.js](director.js) | The camera |
 | [player.js](player.js), [pad.js](pad.js) | Keyboard, mouse and touch, and the buttons on a touch screen |
 | [sight.js](sight.js), [overview.js](overview.js), [shoulder.js](shoulder.js) | What the player looks and aims at, from the shoulder and from above, and where the eye is |
-| [glass.js](glass.js), [readout.js](readout.js) | The crosshair with everything round it, and the numbers that it shows |
+| [glass.js](glass.js), [reticle.js](reticle.js), [readout.js](readout.js) | What is round the crosshair, the crosshair for each kind of gun, and the numbers that they show |
+| [arms.js](arms.js), [gauges.js](gauges.js), [portrait.js](portrait.js), [engrave.js](engrave.js) | Guns and gear with their buttons, what gear says about itself, and how both are drawn |
 | [cockpit.js](cockpit.js) | The instruments at the edges: clock, the own mech with what is wrong with it, the rival as its gunner sees it, guns, support, stance, swaps, and what the rival says |
 | [cutaway.js](cutaway.js) | The drawing of the own mech: its armour, its frame and its machinery |
 | [condition.js](condition.js) | Damage in words, for every screen |

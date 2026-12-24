@@ -5,8 +5,9 @@
 //   hit(e,spec,worn)  a hit from the battle. worn(side) is how much of the armour on a side of the zone is
 //                     gone, from 0 to 1. Returns {at,normal,bare} on the real surface, in the world.
 //                     The view must be in the pose of the hit
-//   breach(e)         the rules count no armour on this side any more: its plates come off
+//   breach(e)         the rules count no armour on this side any more: its plates come off. Returns how many it has
 //   mouth(work,side)  the metal in front of a piece of machinery, seen from this side: {part,piece,at,normal}
+//   course(m,zone,far)  the way that oil runs down from there
 //   strip(zone,k)     a zone is lost: tear off a share k of its plates
 //   sever(part)       cut a limb in two, and leave a stump. A generator: go on until it is done
 //   mend(parts)       the crew has worked on these parts: whole again, in bare primer
@@ -195,12 +196,49 @@ export class Hull{
       if(p.thin&&i&&far>CLOSE&&p.stage<LOOSE&&p.area>.8&&Math.random()<.4&&this.sag(p,blow,between(.8,3)))return
       if(!this.tear(p,blow)&&p.stage<LOOSE)yield* this.bite(p,{...blow,damage:140},true)
     }))
+    if(!all.length)this.pierce(zone,side)
+    return own.length
+  }
+  // A head or a barrel is a shell without plates to lose. It is torn open in front of what sits in it.
+  pierce(zone,side){
+    const work=Object.values(this.mech.works).find(w=>w.zone===zone&&w.kind!=='barrel'),m=work&&this.mouth(work,side)
+    if(!m)return
+    const {at,normal}=m,plate=this.plates[this.facts.pieces[m.piece].plate??-1]
+    this.later(function*(){
+      if(plate&&(yield* this.bite(plate,{at,normal,damage:140,burst:true},true)))return
+      this.scars.add({part:this.index[m.part],at:at.toArray(),normal:normal.toArray(),dir:[0,0,0],seed:Math.random(),born:this.clock,kind:TEAR,r:.42,stretch:1,heat:1,wide:1,soot:.6,strip:.45})
+    })
   }
   // The outermost metal in front of a piece of machinery, seen from one side of its zone.
   mouth({at,zone,joint},side){
     const own=V().fromArray(at),out=outward(side,this.zones[zone].flank??(Math.sign(at[0])||1)),from=own.clone().addScaledVector(out,4)
     const ids=this.zones[zone].parts.filter(p=>!this.view.loose.has(p.name)&&!this.view.hidden.has(p.name)).flatMap(p=>this.ids(p.name)),near=this.skin.cast(ids,from,out.clone().negate(),4.6)??this.skin.closest(ids,own)
     return near&&{...near,out,part:this.facts.pieces[near.piece].part}
+  }
+  // The way of what runs out there: straight down over the metal below, and then over the foot. One strip for each part, with
+  // the metres that it has come `from` its hole.
+  course({at,out},zone,far){
+    const face=out.y?V(0,0,1):out,top=V(0,1,0),strips=[],from=V(),way=V(),spot=V()
+    const ids=this.zones[zone].parts.filter(p=>!this.view.loose.has(p.name)&&!this.view.hidden.has(p.name)).flatMap(p=>this.ids(p.name))
+    // One step further, seen against `up` from 1.2 m above it.
+    const meet=(x,up,d)=>{
+      const hit=this.skin.cast(ids,from.copy(x).addScaledVector(up,1.2),way.copy(up).negate(),2.4)
+      if(!hit)return false
+      const {part}=this.facts.pieces[hit.piece],last=strips.at(-1)
+      if(last?.part===part&&last.up===up)last.end=hit.at
+      else strips.push({part,up,from:d-.2,top:hit.at,end:hit.at})
+      return true
+    }
+    let d=.2
+    while(d<far&&d<at.y-.2&&meet(spot.copy(at).setY(at.y-d),face,d))d+=.4
+    const low=strips.at(-1)?.end.clone()
+    // It keeps to the middle of the foot.
+    if(low&&!face.x)low.x=this.view.centres[strips.at(-1).part].x
+    if(low?.y<1.2)for(let k=.3;k<2&&d<far&&meet(spot.copy(low).addScaledVector(face,k),top,d);k+=.4)d+=.4
+    return strips.map(({part,up,from,top:start,end})=>{
+      const way=end.clone().sub(start),long=way.length()/2+.2;if(long<.3)way.copy(up===face?top:face).multiplyScalar(up===face?-1:1);way.normalize()
+      return {part,from,long,way,at:start.clone().add(end).multiplyScalar(.5),normal:up.clone().addScaledVector(way,-up.dot(way)).normalize()}
+    })
   }
   // One eye of this zone is shot out. The middle one, where there is no pair.
   blind(zone){
@@ -459,8 +497,9 @@ export class Hull{
   cut(gone){
     for(const r of this.ropes)if(gone(r)){this.give(r.bone);this.skin.prune(r.graft)}
     for(const s of this.swings)if(gone(s)){
+      const crew=this.crowd(this.plates[s.plate],LOOSE),mine=new Set(crew.flatMap(p=>p.pieces)),also=(this.cargo.get(s.bone-this.bones())??[]).filter(id=>!mine.has(id))
       this.give(s.bone)
-      for(const p of this.crowd(this.plates[s.plate],LOOSE)){p.stage=GONE;this.log.push({tear:p.id,also:[]})}
+      for(const p of crew){p.stage=GONE;this.log.push({tear:p.id,also:p.id===s.plate?also:[]})}
     }
     for(const list of ['ropes','swings','leaks'])this[list]=this[list].filter(x=>!gone(x))
   }

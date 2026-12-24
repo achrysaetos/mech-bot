@@ -15,7 +15,7 @@ export const thunderhead={
   side:-1,
   likes:{breach:.25,cutter:.2,siege:.8},
   needs:['gunR','gunL','armR'],
-  hunts:{knee:1.5,hip:1.4,ankle:1.4,gyro:1.2},
+  hunts:{knee:1.2,ankle:1.1,gyro:1.2},
   plans:{
     ...drills({near:40,hot:98,cover:'Letting her breathe.'}),
     move:{hold:[2,6],say:'Moving to new ground.',want:s=>(s.d<38?.7:.5)*(.6+.4*max(s.legs,s.jets)),

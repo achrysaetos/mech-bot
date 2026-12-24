@@ -1,5 +1,5 @@
 // What a mech carries, as plain data: {right,left,shoulders,back,hip,armor}, each the id of an item, or null for
-// nothing. `spare` is the gun on a gun rack. No browser and no models are needed here.
+// nothing. No browser and no models are needed here.
 import {ITEMS} from './index.js'
 import {SLOTS, TAKES} from './slots.js'
 
@@ -24,10 +24,6 @@ export function tidy(mech,loadout){
   for(const slot of SLOTS){
     const id=wanted[slot],bare=id===null&&slot!=='right'&&!mech.armory.slots[slot]?.fixed
     out[slot]=id&&fits(mech,slot,ITEMS[id])?id:bare?null:stock[slot]??null
-  }
-  if(out.back==='gunrack'){
-    const gun=ITEMS[wanted.spare]
-    out.spare=gun?.slot==='hand'&&!gun.built&&(!gun.only||gun.only.includes(mech.id))&&gun.id!==out.right?gun.id:null
   }
   return out
 }
