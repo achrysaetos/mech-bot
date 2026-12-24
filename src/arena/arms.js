@@ -13,6 +13,7 @@ const FEW=8                    // more charges than this are written as a number
 const KICK=11,SOFT=13          // pixels that the hardest shot throws the drawing back, and how fast it returns
 const TINT={wind:'#f0a63c',on:'#f0a63c',hot:'#ff5b3a',jam:'#ff5b3a'}
 const WORDS={ready:'',wind:'Firing',hot:'Too hot',jam:'Jammed',empty:'Empty',lost:'Shot off',on:'Running'}
+const cable=({phase,taut})=>phase==='out'?'Flying':phase==='home'?'Reeling in':taut>.2?'Hauling':'Hooked'
 
 const css=`
 .dk-guns{right:max(26px,env(safe-area-inset-right));bottom:var(--y);display:grid;gap:calc(9px*var(--u));justify-items:end;text-align:right;white-space:nowrap}
@@ -92,10 +93,10 @@ export function arms(){
     flag(own,'down',keys&&f.input[t.slot]);put(r.name,t.name);draw(r,t)
     if(t.kit){
       const {main:w}=t
-      put(r.state,t.state==='jam'?'Jammed '+secs(t.wait):t.state==='load'?secs(t.wait):t.state==='wind'&&w.phase==='windup'?'Charging':t.state==='hot'&&f.venting?'Vents open':WORDS[t.state])
+      put(r.state,t.state==='jam'?'Jammed '+secs(t.wait):t.state==='load'?secs(t.wait):t.state==='wind'&&w.phase==='windup'?'Charging':t.line?cable(t.line):t.state==='hot'&&f.venting?'Vents open':WORDS[t.state])
       put(r.cost,gone||!w.spec.heat||t.state!=='ready'?'':round(w.spec.heat*(w.spec.row?w.spec.row/w.spec.burst:1))+' heat')
       put(r.count,gone||t.shots===null?'':rounds(t.shots))
-      put(r.warn,gone||t.state==='jam'?'':t.kit.some(w=>w.jam)?'One jammed':t.throws?'Kicks you over':t.glow>.6?'Barrel glows':t.supply<.3?'Low pressure':'')
+      put(r.warn,gone||t.state==='jam'?'':t.kit.some(w=>w.jam)?'One jammed':t.torn?'Cable cut':t.line&&t.ready<.5?'Cable is tearing':t.throws?'Kicks you over':t.glow>.6?'Barrel glows':t.supply<.3?'Low pressure':'')
       put(r.more,gone||!t.big?'':f.braceState.name+' for '+plainly(t.big.spec.name));flag(own,'solo',!own.lastChild.textContent)
       return
     }

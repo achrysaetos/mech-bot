@@ -67,8 +67,7 @@ export default biped({
       back:{joint:'chest',at:[0,8,-1.5],scale:.8},
       // On top of the hips, ahead of the jets.
       hip:{joint:'waist',at:[1.42,6.78,0],scale:.8,fits:{interceptor:{at:[-1.42,6.78,0],mirror:true}}},
-      // Its plates leave no room for bricks yet.
-      armor:{without:['bricks']}
+      armor:{}
     }
   },
   girth:{legs:.82,arms:.86,waist:.86,hand:1.05},
@@ -122,5 +121,5 @@ export default biped({
   ]).sort((a,b)=>b.radius-a.radius),
 
   pilot:{range:[12,26]},
-  zones:{core:{hp:334},head:{hp:90},armL:{hp:170},armR:{hp:170},legL:{hp:170},legR:{hp:170},wings:{hp:140,sheds:true,lost:{turn:.8}}}
+  zones:{core:{hp:355},head:{hp:90},armL:{hp:185},armR:{hp:185},legL:{hp:185},legR:{hp:185},wings:{hp:140,sheds:true,lost:{turn:.8}}}
 })

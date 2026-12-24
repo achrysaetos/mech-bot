@@ -12,7 +12,7 @@ export const kestrel={
   hand:-1,
   likes:{breach:.7,cutter:.75,siege:.6},
   needs:['armR','shield'],
-  hunts:{barrel:1.3,feed:1.25,shoulder:1.3,elbow:1.3},
+  hunts:{barrel:1.15,feed:1.1,shoulder:1.1,elbow:1.1},
   plans:{
     ...drills({near:30}),
     // Out from behind a corner with the rifle up, a few shots, and back.

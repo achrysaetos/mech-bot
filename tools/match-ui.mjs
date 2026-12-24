@@ -17,8 +17,14 @@ try{
   assert.equal(await until('fight',1),'fight')
   const hurt=(who,zone,n)=>page.evaluate(([who,zone,n])=>{const {battle}=arena.match,f=battle.fighters[who],by=battle.fighters[1-who];battle.damage(by,f,zone,n,'pike',f.centre,f.centre.sub(by.centre).normalize())},[who,zone,n])
   await run(1);await hurt(0,'legR',1e4);await hurt(0,'core',300);await hurt(1,'armL',1e4)
-  const lost=await page.evaluate(()=>{const {match,cast}=arena,{battle}=match;const f=battle.fighters[0],by=battle.fighters[1];battle.events=[];battle.damage(by,f,'armR',1e4,'autocannon',f.centre,f.centre.sub(by.centre).normalize());for(const e of battle.events)cast[0].body.event(e);cast[0].body.work();return cast[0].body.pieces.length})
-  assert.ok(lost>0,'the arm lies on the floor')
+  // Plates come off first. The arm itself is cut free over the next pictures.
+  const lies=await page.evaluate(()=>{
+    const {match,cast}=arena,{battle}=match,f=battle.fighters[0],by=battle.fighters[1]
+    battle.events=[];battle.damage(by,f,'armR',1e4,'autocannon',f.centre,f.centre.sub(by.centre).normalize());for(const e of battle.events)cast[0].body.event(e)
+    for(let i=0;i<300&&!cast[0].body.pieces.some(p=>!p.plate);i++)arena.advance(1/30)
+    return cast[0].body.pieces.some(p=>!p.plate)
+  })
+  assert.ok(lies,'the arm lies on the floor')
   // From here on nobody is hurt, so that the round goes on until the bell.
   await page.evaluate(()=>arena.match.battle.systems.push({blow:()=>0}))
   await run(2);await snap('lost')

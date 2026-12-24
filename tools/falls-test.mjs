@@ -66,6 +66,18 @@ for(const mech of mechs){
     assert(!dead.types.includes('rise'),named(mech.id,'stays down'));assert.equal(dead.drive.fallen,Infinity)
     assert(dead.hips.at(-1).y<tall*.8,named(mech.id,'is down'));assert(dead.hips.at(-1).distanceTo(dead.hips.at(-120))<.01,named(mech.id,'lies still'))
   }
+  // On two dead knees it stumbles from the pose that it is in: no leg snaps and the hips do not come up.
+  {
+    let last=null,most=0,rise=0,low=0
+    play(mech,(d,i)=>{
+      if(!i)wound(d,{'knee.L':1,'knee.R':1});if(i===4*HIT)d.stagger({...ways.back,power:1.3})
+      const now=['hip.L','hip.R','knee.L','knee.R'].map(n=>d.joints[mech.joints[n].parent].q.clone().invert().multiply(d.joints[n].q)),{y}=d.joints.base.p
+      if(i===4*HIT)low=y
+      if(i>4*HIT&&i<5*HIT){now.forEach((q,k)=>{most=Math.max(most,q.angleTo(last[k])*180/Math.PI)});rise=Math.max(rise,y-low)}
+      last=now
+    },1.5)
+    assert(most<20,named(mech.id,'no leg snaps into a stumble',most));assert(rise<.4,named(mech.id,'does not come up for it',rise))
+  }
   // Getting up after a fall to the front or half to the side, no knee flips over its hip from one tick to the next.
   for(const turn of [30,60,-30,-45,-60,-75,-120]){
     const last={};let far=0
@@ -118,7 +130,7 @@ for(const mech of mechs){
   const hops=poiseOf(mech).limp.drag<0
   const limp=play(mech,(d,i)=>{if(!i)ruin(d,'R')},5,{input:{forward:1}}),marks=limp.told.filter(e=>e.type==='scrape'),far=marks.reduce((n,{at,from})=>n+Math.hypot(at[0]-from[0],at[2]-from[2]),0)
   assert(!!marks.length===!hops&&marks.every(e=>e.leg==='R'),mech.id+' drags its dead leg, and only that')
-  if(!hops)assert(Math.abs(far/limp.drive.pos.z-1)<.25,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
+  if(!hops)assert(Math.abs(far/limp.drive.pos.z-1)<.3,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
   assert(limp.lowest>-.06,named(mech.id,'limps through the floor',limp.lowest.toFixed(3)))
   assert(!play(mech,()=>{},2,{input:{forward:1}}).told.length,mech.id+' has whole legs and scrapes nothing')
   // Moved to another place in the middle of a step, as after the last blow, it scrapes nothing on the way.

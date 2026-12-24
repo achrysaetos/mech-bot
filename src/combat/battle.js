@@ -78,7 +78,8 @@ export class Battle{
     const {drive}=f,who=f.id
     f.stun=tock(f.stun,dt)
     drive.limit=this.arena.radius-f.mech.chassis.radius
-    Object.assign(drive.limp,f.wounds,{speed:f.wounds.speed*(f.slow?.factor??1),fallen:!f.alive})
+    const pace=this.ask('pace',1,f)
+    Object.assign(drive.limp,f.wounds,{speed:f.wounds.speed*(f.slow?.factor??1)*pace,turn:f.wounds.turn*pace,fallen:!f.alive})
     f.slows=f.slows.filter(s=>(s.left=tock(s.left,dt))>0)
     const high=drive.altitude,vy=drive.vy
     drive.step(f.input,dt)
@@ -125,11 +126,12 @@ export class Battle{
       if(!w.clock){w.phase='firing';w.left=spec.burst}
     }else if(!swings&&cues[raise])cues[raise]=Math.max(0,cues[raise]-dt/spec.recover)
     if(w.phase==='firing'&&!w.clock){
+      const sent=spec.burst-w.left,next=spec.row&&sent&&sent%spec.row===0
+      // A salvo in rows goes on if the trigger is still held when the next row is due. A short one is cheaper and is loaded sooner.
+      if(next&&!f.input[spec.slot]){w.phase='ready';w.left=0;w.clock=spec.cooldown*sent/spec.burst-spec.gap;this.emit('short',{who:f.id,weapon:id});return}
+      if(next)this.warm(f,spec.heat*this.part(spec)*f.given('heat'))
       this.fire(f,w);w.left--
-      const sent=spec.burst-w.left
-      // A salvo in rows goes on for as long as the trigger is held. A short one is cheaper and is loaded sooner.
-      if(spec.row&&w.left&&sent%spec.row===0){if(f.input[spec.slot])this.warm(f,spec.heat*this.part(spec)*f.given('heat'));else w.left=0}
-      w.clock=w.left?spec.gap:spec.cooldown*(spec.row?sent/spec.burst:1)
+      w.clock=w.left?spec.gap:spec.cooldown
       if(!w.left)w.phase=spec.returns?'away':'ready'
     }
     if(!swings)return
@@ -166,13 +168,13 @@ export class Battle{
     const off=m=>{const {at,dir}=f.drive.bore(m);return dir.angleTo(vector(...aim).sub(at))}
     return mounts.map(m=>[off(m),m]).sort((a,b)=>a[0]-b[0])[0][1]
   }
-  // The way a shot from `at` would leave now, before any scatter.
-  line(f,spec,at,dir){
+  // The way a shot from `at` would leave this mount now, before any scatter.
+  line(f,spec,at,dir,mount=spec.mounts[0]){
     const {aim}=f.input
     if(!aim)return dir
     const want=vector(...aim).sub(at)
     if(spec.drop)loft(want,spec)
-    return steer(dir,want.normalize(),spec.gimbal)
+    return steer(dir,want.normalize(),spec.gimbal*f.grasp(mount))
   }
   scatter(f,spec,line,mount){
     const dir=line.clone(),spread=this.ask('spread',spec.spread,f,spec,mount)
@@ -187,7 +189,7 @@ export class Battle{
     const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.bore(mount)
     if(!this.ask('fires',true,f,w,mount)){this.emit('misfire',{who,weapon,mount,at:round(at),dir:round(barrel)});return}
     // A canister sends several balls down one barrel, each on its own line.
-    const {pellets}=spec,line=this.ask('line',this.line(f,spec,at,barrel),f,spec,mount),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line,mount)),dir=pellets?line:dirs[0]
+    const {pellets}=spec,line=this.ask('line',this.line(f,spec,at,barrel,mount),f,spec,mount),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line,mount)),dir=pellets?line:dirs[0]
     const ids=['shell','missile'].includes(spec.kind)?dirs.map(()=>++this.count):[null],[shot]=ids
     f.drive.cues['recoil.'+weapon]=1
     this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir),...pellets&&{pellets,shots:ids}})
@@ -199,7 +201,7 @@ export class Battle{
     if(spec.kind==='beam'){
       const step=dir.clone().multiplyScalar(spec.range),hit=this.trace(at,step,spec.radius,f)
       const end=at.clone().addScaledVector(step,Math.min(1,hit.t))
-      const heat=spec.cut?this.dwell(w,hit):0
+      const heat=spec.cut?this.dwell(w,hit,dir):0
       this.emit('beam',{who,weapon,from:round(at),to:round(end),...spec.cut&&{heat:Math.round(heat*100)/100}})
       this.strike(f,heat?{...spec,damage:spec.damage*(1+(spec.cut-1)*heat)}:spec,hit,end,dir)
       return
@@ -208,9 +210,10 @@ export class Battle{
     const target=spec.kind==='missile'?this.lock(f,at,dir):null
     dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,seek:Math.min(1.3,f.strain.sight),target,back:false,spent:false}))
   }
-  // How deep a cutting beam has got, from 0 to 1. It starts again on another part, and never gets through a core.
-  dwell(w,{who,zone}){
-    const spot=who===null||this.fighters[who].zones[zone].vital?null:who+zone
+  // How deep a cutting beam has got, from 0 to 1. The plate on that side has to go first. It starts again on
+  // another part, and never gets through a core.
+  dwell(w,{who,zone},dir){
+    const e=this.fighters[who],z=e?.zones[zone],spot=!z||z.vital||z.plate?.[e.facing(zone,dir)]>0?null:who+zone
     w.depth=spot&&w.spot===spot&&w.left<w.spec.burst?Math.min(1,w.depth+1/(w.spec.burst-1)):0
     w.spot=spot
     return w.depth
@@ -353,15 +356,17 @@ export class Battle{
     }
     if(fresh)this.emit('hinder',{who:e.id,by:f.id,...source,stun,slow:slow?slow.factor:1})
   }
-  damage(f,e,struck,amount,weapon,at,dir,source={},spec=null){
+  // `spill` is what is left of a blow that has hit a plate before, and pushed the mech with all it had.
+  damage(f,e,struck,amount,weapon,at,dir,source={},spec=null,spill=false){
     if(!e.alive)return
     const zone=this.ask('zone',struck,{who:e,spec,amount})
     let z=e.zones[zone]
     const {armor,bolted}=e.mech.zones[zone],side=e.facing(zone,dir)
-    amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source})
+    const bare=amount*armor[side]
+    amount=this.ask('blow',bare,{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source,spill})
     if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
-    const over=bolted&&!z.lost?Math.max(0,amount-z.hp):0
+    const over=bolted&&!z.lost?Math.max(0,amount-z.hp):0,rest=over/amount*bare/armor[side]
     amount-=over;z.hp=Math.max(0,z.hp-amount)
     this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir)})
     if(z.hp>0||z.lost)return
@@ -370,19 +375,19 @@ export class Battle{
     for(const id of weapons)e.weapons[id].disabled=true
     e.assess()
     this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at)})
-    if(over)this.beyond(f,e,over/armor[side],weapon,at,dir,source,spec)
+    if(over)this.beyond(f,e,rest,weapon,at,dir,source,spec)
     if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,...source,at:round(e.middle)})}
   }
   // What a plate that is bolted on could not stop goes on to whatever is behind it.
   beyond(f,e,amount,weapon,at,dir,source,spec){
     const way=dir.clone().normalize(),step=way.clone().multiplyScalar(DEEP),from=at.clone().addScaledVector(way,-.2),hit=first(from,step,e.volumes,spec?.radius??0,1)
-    if(hit)this.damage(f,e,hit.zone,amount,weapon,from.addScaledVector(step,hit.t),dir,source,spec)
+    if(hit)this.damage(f,e,hit.zone,amount,weapon,from.addScaledVector(step,hit.t),dir,source,spec,true)
   }
   // Take everything out of the air and off the floor.
   clear(){
     for(const s of this.shots)this.emit('fade',{shot:s.id,at:round(s.at)})
     for(const p of this.fields)this.emit('fade',{field:p.id,at:round(p.at)})
-    this.shots=[];this.fields=[]
+    this.shots=[];this.fields=[];this.tell('clear')
   }
   // Plain data for a scoreboard or a log.
   snapshot(){

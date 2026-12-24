@@ -74,13 +74,16 @@ export const CARRIED={
 // The same clips for the other side of the body.
 const turned=clip=>({keys:clip.keys,pose:(rig,t,how)=>clip.pose(rig,t,{...how,mirror:true})})
 const across=row=>Object.fromEntries(Object.entries(row).map(([name,v])=>[name,v?.pose?turned(v):v]))
-const flipped=new WeakMap()
-// The row for one weapon: what this mech does with it, what the item brings along, or what everybody does with it.
-export function rowOf({handling,weapons},id){
-  const w=weapons[id],own=handling?.guns??{}
-  if(own[id]||!w?.item)return own[id]??null
-  const row=own[w.item]??w.handling??CARRIED[w.item]
-  if(!row||w.hand!=='L')return row??null
-  if(!flipped.has(row))flipped.set(row,across(row))
-  return flipped.get(row)
+const rows=new WeakMap()
+// The row for one weapon. What this mech does with the gun goes before what the item brings along, field by field, and
+// both go before what everybody does with it. A gun in a hand that says nothing about jams is worked free the way that
+// any gun is.
+export function rowOf(mech,id){
+  const w=mech.weapons[id],own=mech.handling?.guns??{}
+  if(!w?.item)return own[id]??null
+  if(!rows.has(mech))rows.set(mech,{})
+  const made=rows.get(mech)
+  if(id in made)return made[id]
+  const side=row=>row&&w.hand==='L'?across(row):row,common=w.handling??CARRIED[w.item],mine=own[id]??side(own[w.item])
+  return made[id]=common||mine||w.hand?{...w.hand&&side({jam:thrown}),...side(common),...mine}:null
 }

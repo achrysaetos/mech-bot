@@ -12,7 +12,7 @@ import {read} from '../src/armory/loadout.js'
 import {loadMech, pick} from './mechs.mjs'
 
 const {rest,id:flagged,wear}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
-const FULL=600000,FIGHT=150000,CROWD=50000
+const FULL=700000,FIGHT=150000,CROWD=50000
 let failed=0
 const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
 const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
@@ -124,21 +124,23 @@ if(mech.refit){
   say(!failed.length,'the right arm takes every crane gun',failed.join('. '))
 }
 
-// Every weapon, one at a time, against a Kestrel that stands still.
+// Every weapon, one at a time, against a Kestrel that stands still. The button of gear is pressed again and again.
 const dummy=await loadMech('kestrel'),TIME=20
 for(const w of Object.values(mech.weapons)){
   const touch=mech.chassis.radius+dummy.chassis.radius
-  const far=['melee','slam'].includes(w.kind)?touch+.3:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
+  // Gear is worked by the button of the place that it sits in. What sits on the back may move the mech, and gets a fresh start every five seconds.
+  const gear=w.kind==='gear',moves=gear&&w.slot==='back',every=moves?600:120
+  const far=['melee','slam'].includes(w.kind)?touch+.3:moves?Math.max(touch,(w.splash||0)*.6):gear?25:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
   const battle=new Battle({seed:3,toughness:1e4,fighters:[{mech,at:[0,0]},{mech:dummy,at:[0,far],yaw:Math.PI}]}),[me,foe]=battle.fighters
   let damage=0,first=null,faded=0
   for(let i=0;i<120*TIME;i++){
     const charge=w.kind==='ram'
     if(w.kind==='mine')foe.drive.pos.set(0,0,i%600<240?30:0)
     else if(!charge)foe.drive.pos.set(0,0,far)
-    if(!charge)me.drive.pos.set(0,0,0)
+    if(!charge&&!moves)me.drive.pos.set(0,0,0)
     else if(i%600===0){me.drive.reset();foe.drive.reset({at:[0,far]})}
     me.heat=0
-    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,brace:!!w.stance,forward:+charge,boost:charge}])){
+    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:!gear||i%every<12,brace:!!w.stance,forward:+charge,boost:charge}])){
       if(e.type==='fade')faded++
       if(e.weapon!==w.id)continue
       if(e.type==='hit'){damage+=e.damage;first??=e.time}

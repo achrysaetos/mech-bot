@@ -19,6 +19,7 @@ import {watch} from '../speed/watch.js'
 import {bench} from '../speed/bench.js'
 import {launch, launched, warm} from '../speed/warm.js'
 import {thinner} from '../speed/thin.js'
+import {broken} from './condition.js'
 import {layers} from './layers.js'
 import {stage} from '../scenes/stage.js'
 import {DUSK} from '../render/lights.js'
@@ -158,6 +159,8 @@ export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}
   // The end of a duel: the finishing blow, the rival's gun, and the winner behind the result.
   function close(){
     match.shown=true
+    // The finish does damage of its own, and that is not for the result.
+    match.harm=match.battle.fighters.map(f=>broken(f))
     const win=()=>scenes.play('victory')
     scenes.calm()?win():scenes.play('finish',{},skipped=>skipped||!match.prize?win():scenes.play('trophy',{},win))
   }

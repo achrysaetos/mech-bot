@@ -37,6 +37,8 @@ export class Rig{
       this.groups[own(up)||'hips'].push(n);this.groups.all.push(n)
       if(!own(n))this.groups.gear.push(n)
     }
+    // A joint that only the signals of guns move, such as `recoil.pike`, runs on by itself while the body stumbles.
+    for(const n of names){const by=[...mech.joints[n].turn,...mech.joints[n].move].map(([,signal])=>signal);this.slots[n].runs=by.length>0&&by.every(s=>s.includes('.'))}
     this.goals={foot:{L:goal(),R:goal()},hand:{L:goal(),R:goal()}}
     this.loose={L:0,R:0}
     this.knee={part:null,w:0}
@@ -99,7 +101,8 @@ export class Rig{
       const s=this.find(n)
       // Whoever has the whole body looks after the floor.
       if(n===this.drive.mech.root){this.cushion*=left;if(!left)this.grounded=false}
-      s.keep*=left;s.x*=left;s.y*=left;s.z*=left
+      if(!s.runs)s.keep*=left
+      s.x*=left;s.y*=left;s.z*=left
       if(s.turned)s.over.slerp(NONE,1-left)
       if(s.kicked)s.kick.slerp(NONE,1-left)
     }
@@ -204,14 +207,23 @@ export class Rig{
     q.slerp(body.q,body.w)
     p.copy(spot).sub(spot.copy(middle).applyQuaternion(q))
   }
+  // The parts that are on the mech now: not what was shot off, nor the guns that its hand does not hold. Each with the
+  // foot that it stands on, if any.
+  get steel(){
+    const {drive}=this,{mech,arms,stand}=drive,off=[...stand.gone].filter(z=>mech.zones[z]?.sheds)
+    for(const id in mech.hand?.guns)if(arms?!arms[id]?.held:id!==mech.hand.home)off.push(id)
+    const key=off.join()
+    if(this.off!==key){
+      const none=new Set(off.flatMap(z=>mech.zones[z]?.parts??[])),foot=n=>/^ankle\.[LR]$/.test(n)?n.at(-1):null
+      this.off=key;this.rest=Object.entries(hull(mech)).filter(([n])=>!none.has(n)).map(([,part])=>({part,side:foot(part.joint)??foot(mech.joints[part.joint].parent??'')}))
+    }
+    return this.rest
+  }
   // How far the lowest point of the body is below the floor, in metres. Standing feet do not count.
   get sunk(){
-    const {drive,loose,goals}=this
+    const {loose,goals}=this
     let low=Infinity
-    for(const part of Object.values(hull(drive.mech))){
-      const side=part.joint==='ankle.L'?'L':part.joint==='ankle.R'?'R':null
-      if(!side||loose[side]||goals.foot[side].w)low=Math.min(low,this.lowest(part))
-    }
+    for(const {part,side} of this.steel)if(!side||loose[side]||goals.foot[side].w)low=Math.min(low,this.lowest(part))
     return -low
   }
   // The height of the lowest point of one part.

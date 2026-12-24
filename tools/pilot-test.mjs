@@ -10,7 +10,8 @@ import {first, solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
 import {grounds} from '../src/arena/grounds.js'
 import {dodge} from '../src/arena/feet.js'
-import {guns} from '../src/arena/gunnery.js'
+import {guns, topples} from '../src/arena/gunnery.js'
+import {opening} from '../src/arena/marks.js'
 import {jobsFor} from '../src/arena/crew.js'
 import {pathsIn} from '../src/arena/paths.js'
 import {refuge} from '../src/arena/corners.js'
@@ -21,10 +22,10 @@ import {BEND} from '../src/combat/wear.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),racked=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
-const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each}={})=>{
+const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each,until}={})=>{
   const match=new Match({entries:[{mech:mechs[a],pilot:{skill}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
   before?.(match)
-  while(match.phase!=='over'&&match.battle.time<seconds){events.push(...match.step());each?.(match)}
+  while(match.phase!=='over'&&match.battle.time<seconds&&!until?.(match)){events.push(...match.step());each?.(match)}
   return {match,events,me:match.pilots[0]}
 }
 // Any moment that a fight could bring.
@@ -33,7 +34,8 @@ const surprise=random=>{
   return {d:5+random()*95,soon:5+random()*95,seen,met:true,lost:seen?0:random()*10,still:yes(),open:yes(),behind:random()*Math.PI,beside:random()*Math.PI,there:random()*40,
     heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),calm:random()*20,ready:random(),legs:random(),jets:random(),bare:random(),lame:random(),hid:!seen&&yes(),camps:Math.floor(random()*4)}
 }
-const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
+// Drive.reset would also drop the guns, and a mech that is put down in every tick would never raise them.
+const place=(f,x,z,yaw=0)=>f.drive.place({at:[x,z],yaw})
 
 const tests={
   'every plan can be told, wanted and carried out'(){
@@ -90,11 +92,13 @@ const tests={
   'it fetches the gun from a rack and uses it'(){
     for(const id of ['kestrel','broadside']){
       if(!mechs[id].hand)continue
+      // The racks stand on the floor after 18 seconds. How soon it gets there hangs on what it is busy with.
       const used=[1,2,3,4].filter(seed=>{
-        const {events}=duel(id,'longreach',{seconds:32,ground:open,seed}),took=events.find(e=>e.type==='swap'&&e.who===0&&e.stage==='ready')
-        return took&&events.some(e=>e.type==='fire'&&e.who===0&&e.weapon===took.weapon&&e.time>took.time)
+        let took=null,shot=false
+        duel(id,'longreach',{seconds:50,ground:open,seed,until:()=>shot,each:({battle})=>{for(const e of battle.events){if(e.type==='swap'&&e.who===0&&e.stage==='ready')took=e.weapon;shot||=e.type==='fire'&&e.who===0&&e.weapon===took}}})
+        return shot
       })
-      assert.ok(used.length>=2,`${id} used a gun from a rack in ${used.length} of 4 fights`)
+      assert.ok(used.length>=3,`${id} used a gun from a rack in ${used.length} of 4 fights`)
     }
   },
   'what it cannot see stays hidden from it'(){
@@ -362,6 +366,30 @@ const tests={
     const {events}=duel('thunderhead','kestrel',{seconds:50,ground:open,pilot:{skill:.65}})
     assert.deepEqual(events.filter(e=>e.type==='recoil'&&e.who===0&&e.thrown&&/howitzer/.test(e.weapon)),[])
   },
+  'a gun that no stance holds any more is fired from the knee, and never locked for good'(){
+    for(const wear of [{gyro:.7},{'knee.L':.5}]){
+      const p=new Match({entries:[{mech:mechs.longreach,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}).pilots[0],{f,battle}=p,{overcharge}=f.weapons
+      f.wound(wear);battle.step([]);assert.ok(topples(f,[overcharge]),'it fires standing up');for(let i=0;i<400;i++)battle.step([{brace:true}]);assert.ok(f.drive.stand.set&&!topples(f,[overcharge]),'locked with '+JSON.stringify(wear))
+    }
+  },
+  'a lost leg is a lame leg'(){
+    const p=new Match({entries:[{mech:mechs.kestrel,pilot:{skill:.65}},{mech:mechs.thunderhead,pilot:{skill:.65}}],ground:open,seed:3}),{battle,pilots:[a,b]}=p
+    while(!a.foe||!b.foe)p.step()
+    battle.damage(a.f,b.f,'legL',1e4,'test',b.f.centre,new Vector3(0,0,1));battle.step([]);assert.ok(a.survey().lame>.4&&b.survey().legs<.6)
+  },
+  'it looks for holes where the chest looks, not the hips'(){
+    const p=new Match({entries:[{mech:mechs.stiletto,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open,seed:3}),{battle,pilots:[a]}=p,[f,foe]=battle.fighters
+    while(!a.foe)p.step()
+    foe.zones.core.plate.front=0;place(f,0,0);place(foe,0,40,Math.PI)
+    for(let i=0;i<240;i++){foe.drive.yaw=Math.PI+1;f.drive.pos.set(0,0,0);foe.drive.pos.set(0,0,40);battle.step([{},{aim:[0,7,0]}])}
+    a.watch(0);assert.equal(foe.facing('core',new Vector3(0,0,1)),'front');const {zone,off}=opening(a);assert.equal(zone,'core');assert.ok(off<.45,'it wants to walk round by '+off)
+  },
+  'Longreach does not kneel where the rifle would look into a low wall'(){
+    const wants=height=>{const p=new Match({entries:[{mech:mechs.longreach,pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{battle,pilots:[a]}=p
+      battle.solids.push(solid({at:[0,10],size:[40,height,3],material:'steel'}));place(a.f,0,0);place(battle.fighters[1],0,70,Math.PI);a.foe=battle.fighters[1];a.watch(0);assert.ok(a.mind.seen)
+      const s={...surprise(()=>.5),seen:true,d:70,soon:70,heat:0,ready:1,open:true,lost:0};return ['nest','long'].map(id=>[a.book.plans[id].want(s,a)>0,!!a.book.plans[id].fail(s,a)])}
+    assert.deepEqual(wants(2),[[true,false],[true,false]]);assert.deepEqual(wants(7),[[false,true],[false,true]])
+  },
   'its crew hangs the gun back that it needs most'(){
     for(const id of ['kestrel','thunderhead','longreach']){
       const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{f}=p,{zone,home}=f.mech.hand
@@ -373,7 +401,7 @@ const tests={
   'it steps out only for a gun that it has'(){
     for(const [id,plans] of Object.entries({kestrel:['corner'],longreach:['corner'],thunderhead:['corner','shell'],broadside:['corner']})){
       const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open})
-      const s={calm:0,hid:true,lost:1.5,met:true,camps:2,heat:0,d:60,pain:0,seen:false},wants=()=>plans.map(plan=>p.book.plans[plan].want(s,p))
+      const s={calm:0,hid:true,lost:1.5,met:true,camps:2,heat:0,d:60,pain:0,bare:0,seen:false},wants=()=>plans.map(plan=>p.book.plans[plan].want(s,p))
       p.post=()=>({hide:p.f.drive.pos.clone(),out:p.f.drive.pos.clone(),cover:'x',side:1});p.wall=()=>null
       assert.ok(wants().every(n=>n>0),id+' with its guns wants '+wants())
       Object.defineProperty(p,'kit',{value:[]});assert.deepEqual(wants(),plans.map(()=>0),id+' without a gun')
@@ -406,7 +434,7 @@ const tests={
     // Every pilot misjudges the parts a little, in each fight another way, so one fight does not tell.
     for(const seed of [1,2,3])duel('stiletto','kestrel',{seed,ground:open,seconds:12,skill:.9,before:match=>{const {step}=match;match.step=()=>step.call(match,{brace:true,aim:[0,7,0]})},each:({battle,phase,pilots:[p]})=>{
       const [a,b]=battle.fighters
-      place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;Object.values(b.zones).forEach(z=>{z.hp=z.max});b.restore('core')
+      place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;Object.keys(b.zones).forEach(zone=>b.mend(zone,1))
       if(phase==='fight'&&battle.time>7&&p.part)zones[p.part.zone]=(zones[p.part.zone]??0)+1
     }})
     const all=Object.values(zones).reduce((x,y)=>x+y);assert.ok(all>200&&!(zones.core>all*.3),'behind the shield it aims at '+JSON.stringify(zones))
@@ -502,11 +530,14 @@ const tests={
     assert.ok(dashes.length>1,'it never dodges');assert.ok(Math.min(...gaps)>2.4,'it dodges everything')
   }
 }
-// Each processor takes the next test. An argument picks the tests by a part of their name, or `|` parts.
+// Each processor takes the next test, also after one has failed. An argument picks the tests by a part of
+// their name, or `|` parts.
 if(isMainThread){
-  const wanted=process.argv[2]?.split('|')??[''],names=Object.keys(tests).filter(name=>wanted.some(part=>name.includes(part)))
-  await Promise.all(Array.from({length:Math.min(availableParallelism(),names.length)},()=>new Promise((done,fail)=>{
+  const wanted=process.argv[2]?.split('|')??[''],names=Object.keys(tests).filter(name=>wanted.some(part=>name.includes(part))),all=names.length
+  let failed=0
+  await Promise.all(Array.from({length:Math.min(availableParallelism(),all)},()=>new Promise((done,fail)=>{
     const worker=new Worker(new URL(import.meta.url)),next=()=>names.length?worker.postMessage(names.shift()):worker.terminate().then(done)
-    worker.on('message',name=>{console.log('ok  ',name);next()});worker.on('error',fail);next()
+    worker.on('message',([name,error])=>{console.log(error?'FAIL ':'ok   ',name);if(error){failed++;console.log(error)}next()});worker.on('error',fail);next()
   })))
-}else parentPort.on('message',name=>{tests[name]();parentPort.postMessage(name)})
+  console.log(failed?failed+' of '+all+' failed':'Pilots: all '+all+' passed');process.exitCode=failed?1:0
+}else parentPort.on('message',name=>{let error;try{tests[name]()}catch(e){error=e.stack}parentPort.postMessage([name,error])})

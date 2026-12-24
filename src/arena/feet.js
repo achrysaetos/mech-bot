@@ -32,7 +32,7 @@ export function coast({pos,vel,strain},{thrust=Infinity,boostThrust=thrust,brake
 export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,show=1,step=false},s){
   const {f,foe,battle,match,mind}=p,{drive,mech}=f,{chassis:c}=mech,{pos}=drive,go=pace(f),{strain}=f
   // With bad legs it flies where it would have walked.
-  const wish=f.heat>86?min(1,GEARS[gait]):gait==='walk'&&strain.speed<LIMP&&f.heat<55?2:GEARS[gait],fast=go.run>go.walk*1.05?wish:min(1,wish),left=at?flat(at,pos):0
+  const wish=f.heat>86?min(1,GEARS[gait]):gait==='walk'&&strain.speed*f.wounds.speed<LIMP&&f.heat<55?2:GEARS[gait],fast=go.run>go.walk*1.05?wish:min(1,wish),left=at?flat(at,pos):0
   const mine=yields(f,foe,p.sway*1.4,true),theirs=yields(foe,f,.022,false),peak=max(1,...mine,...theirs)
   const value=Array.from(mine,(m,i)=>(m-care*theirs[i])/peak-.7*min(1.5,max(band[0]-i*STEP,i*STEP-band[1],0)/12))
   const contact=c.radius+foe.mech.chassis.radius
@@ -148,7 +148,7 @@ export function dodge(p){
 // ---- How it stands ----
 const CANTS=[0,.5,-.5,.8,-.8,1.15,-1.15,1.5,-1.5,1.9,-1.9] // radians that its hips may look past the target
 const TWIST=.05                          // what each of those radians costs: it walks slower sideways
-const MINDS=[[/^leg/,.6],[/^arm/,.45],[/^head/,.3],[/./,.35]] // how much it minds a hole in a part. A hole in the core counts 1
+const MINDS=[[/^leg/,.7],[/^arm/,.45],[/^head/,.3],[/./,.35]] // how much it minds a hole in a part. A hole in the core counts 1
 const FIRE=1.2                           // and what all its guns together are worth, for those that would not reach the target
 const ROUND=16                            // directions from which it checks what its shield covers
 // How far a gun swings to both sides of the hips. Missiles find the way by themselves.
@@ -198,7 +198,7 @@ export function guard(p,s){
     let idle=0
     // A gun that is still loading when the mech has turned there and back misses nothing.
     if(!quiet)for(const [w,n,lo,hi] of kit){const over=max(-c-hi,c+lo);if(over>.1&&!(w.phase==='ready'&&w.clock>2*over/mech.chassis.turn+.5))idle+=n/all}
-    const cost=open(c)*mix(.2,1,skill)+idle*FIRE+abs(c)*TWIST-(c===p.cant?.12:0)
+    const cost=open(c)*mix(.2,1,skill)+idle*FIRE+abs(c)*TWIST-(c===p.cant?.09:0)
     if(cost<best){best=cost;pick=c}
   }
   return pick
