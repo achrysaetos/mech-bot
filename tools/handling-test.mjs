@@ -218,6 +218,19 @@ const tests={
       assert.ok(top.by<12,`${id}: ${top.name} turns ${top.by} degrees in one tick, at ${top.t} s`)
     }
   },
+  'Longreach stands up from its knee while its free hand still works the slide'(){
+    const mech=longreach.wear({left:null})
+    for(const wait of [0,.2,.5,.6,1.2,1.8]){
+      let last=null;const top={by:0}
+      film(mech,{seconds:7,input:t=>({brace:t>1&&t<4+wait}),see:({t,i,f,drive})=>{
+        if(i===4*RATE)f.weapons.rail.jam={left:1.6,time:1.6}
+        const now=['chest','shoulder.L','elbow.L'].map(n=>drive.joints[n].q.clone()),bend=now.slice(1).map((q,j)=>now[j].clone().invert().multiply(q))
+        if(last&&t>1)bend.forEach((q,j)=>{const by=q.angleTo(last[j])*180/Math.PI;if(by>top.by)Object.assign(top,{by,t})})
+        last=bend
+      }})
+      assert.ok(top.by<12,`its left arm turns ${top.by} degrees in one tick, at ${top.t} s`)
+    }
+  },
   'a worn loader stretches the whole reload'(){
     const shut=k=>{
       const mech=kestrel.refit([],{instead:crane.breach});let shot=null,closed=null,next=null

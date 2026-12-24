@@ -39,7 +39,8 @@ export class Rig{
     }
     // A joint that only the signals of guns move, such as `recoil.pike`, runs on by itself while the body stumbles.
     for(const n of names){const by=[...mech.joints[n].turn,...mech.joints[n].move].map(([,signal])=>signal);this.slots[n].runs=by.length>0&&by.every(s=>s.includes('.'))}
-    this.goals={foot:{L:goal(),R:goal()},hand:{L:goal(),R:goal()}}
+    const goals=()=>({foot:{L:goal(),R:goal()},hand:{L:goal(),R:goal()}})
+    this.goals=goals();this.halves=goals()
     this.loose={L:0,R:0}
     this.knee={part:null,w:0}
     this.body={w:0,at:vector(),q:new Quaternion()}
@@ -80,12 +81,16 @@ export class Rig{
     s.over.premultiply(turn(x*k,y*k,z*k,one));s.turned=true
   }
   // Shares of two poses of the same joints, written one after the other, make a pose between them. Without
-  // this, half of a big turn and half of the same turn are not that turn.
+  // this, half of a big turn and half of the same turn are not that turn. What both halves hold on to is laid over
+  // the layers below in one piece, or a little of what lies below would come through in between.
   blend(write){
-    this.blending=true;this.mixed.length=0
+    const {goals,halves}=this
+    for(const limb of Object.values(halves))limb.L.w=limb.R.w=0
+    this.goals=halves;this.blending=true;this.mixed.length=0
     write()
-    this.blending=false
+    this.goals=goals;this.blending=false
     for(const s of this.mixed){s.over.premultiply(turn(s.mix.x,s.mix.y,s.mix.z,one));s.turned=true}
+    for(const limb in halves)for(const side in halves[limb])this.lay(goals[limb][side],halves[limb][side])
   }
   move(joint,x,y=0,z=0){const s=this.find(joint),k=this.share;s.x+=x*k;s.y+=y*k;s.z+=z*k}
   // A turn that the aim does not see.
@@ -157,6 +162,15 @@ export class Rig{
       if(g.w&&g.bends)g.bend.lerp(pivot,mix);else g.bend.copy(pivot)
       g.bends=1
     }else if(!g.w)g.bends=0
+    g.w=all
+  }
+  // Lay one goal over another, by its own share.
+  lay(g,{w,at,q,aims,bend,bends,fore,fores}){
+    if(!w)return
+    const had=g.w,all=1-(1-had)*(1-w),mix=w/all,turned=(own,share,to,by)=>{if(by){if(own&&share)to[0].slerp(to[1],mix);else to[0].copy(to[1])}return (own?share:0)*(1-mix)+by*mix}
+    if(had)g.at.lerp(at,mix);else g.at.copy(at)
+    g.aims=turned(had,g.aims,[g.q,q],aims);g.fores=turned(had,g.fores,[g.fore,fore],fores)
+    if(bends){if(had&&g.bends)g.bend.lerp(bend,mix);else g.bend.copy(bend);g.bends=1}else if(!had)g.bends=0
     g.w=all
   }
   foot(side,where,w=1){this.aimAt(this.goals.foot[side],{...where,bend:where.knee},w)}
