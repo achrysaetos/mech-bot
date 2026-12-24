@@ -37,7 +37,8 @@ try{
     await page.evaluate(async({mech,foe,call,loadout,against})=>{await arena.start({entries:[{id:mech,call,loadout},{id:foe,loadout:against}],seed:5});arena.suspend(true)},{mech,foe,call:weapon,loadout,against:read(flags.against)})
     await page.evaluate(q=>{
       for(const id of ['arenaHud','arenaPad'])document.getElementById(id)?.style.setProperty('visibility','hidden')
-      const {match}=arena,[me,foe]=match.battle.fighters,spec=me.mech.weapons[q.weapon],stage=window.stage={fired:null}
+      const {match}=arena,[me,foe]=match.battle.fighters;q.weapon=me.mech.hand?.takes[q.weapon]??q.weapon
+      const spec=me.mech.weapons[q.weapon],stage=window.stage={fired:null}
       if(!spec)throw Error('no weapon '+q.weapon+': '+Object.keys(me.mech.weapons))
       me.drive.pos.set(-q.range/2,0,q.Z);me.drive.yaw=Math.PI/2
       foe.drive.pos.set(q.range/2,0,q.Z);foe.drive.yaw=-Math.PI/2

@@ -32,6 +32,8 @@ A loadout is `{right,left,shoulders,back,hip,armor}`, each the id of an item or 
 
 Each class has one thing that no other class gets. It stays in its slot (`fixed`): Kestrel the shield, Broadside the rotary cannon, Thunderhead the howitzers, Longreach the railgun, Stiletto the submachine gun in the right hand. The right hand always holds a gun.
 
+Guns from the crane go into the hand that has no fixed thing in it, so a class never loses its own gun to a swap. Where both hands are free, it is the right one (`trades` in [slots.js](slots.js)). An empty left hand can take one too.
+
 Everything counts against one limit in tonnes, `armory.limit` in the `mech.js` of the class. More weight than the class has by itself makes it slower, less makes it quicker. A mech over its limit can't leave the garage.
 
 ## An item

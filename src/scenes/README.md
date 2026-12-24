@@ -8,7 +8,7 @@ Entrances, crew breaks, finishing blows and victory. A scene is **the same fight
 | --- | --- | --- |
 | `entrance` | before the countdown, in a second match that is thrown away. The real match starts untouched | any key or tap, to the countdown |
 | `finish` | after the last hit, in the real match, whose result stands already | any key or tap after .8 s, to the result |
-| `trophy` | after the finish, when `match.prize` names a gun and both right arms have a coupling: the winner takes the rival's gun and keeps it for the victory | any key or tap, to the result with the gun in the hand |
+| `trophy` | after the finish, when `match.prize` names a gun and both mechs have a coupling: the winner takes the gun of the rival's right arm, with the hand that it changes guns with, and keeps it for the victory | any key or tap, to the result with the gun in the hand |
 | `victory` | behind the result, until the next fight | |
 
 Skipping the finish skips the gun too. With reduced motion there is no entrance, no finish and no taking of the gun, the winner just has it. The rules never see a scene: the same seed gives the same fight with it, without it, and skipped (`tools/scene-test.mjs`).

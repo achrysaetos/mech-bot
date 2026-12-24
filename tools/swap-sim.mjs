@@ -14,6 +14,8 @@ import {mechIds, loadMech} from './mechs.mjs'
 const flags=Object.fromEntries(process.argv.slice(2).filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
 const rounds=+(process.argv.slice(2).find(a=>!a.startsWith('--'))??20),CAP=120*420,KEEN=.8
 const NONE=Object.fromEntries(Object.keys(crane).map(id=>[id,0]))
+// Whether an event is about a gun that the crane brought.
+const lent=(battle,e)=>!!crane[battle.fighters[e.type==='hit'?e.by:e.who]?.weapons[e.weapon]?.spec.item]
 function play(mech,{gun,seed,fetcher},skill){
   const match=new Match({entries:[0,1].map(()=>({mech,pilot:{skill},...gun&&{call:gun}})),seed}),{battle}=match
   const rows=[0,1].map(()=>({dealt:0,crane:0,shots:0,near:0,held:0,taken:0,cut:0,stunned:0}))
@@ -22,12 +24,12 @@ function play(mech,{gun,seed,fetcher},skill){
   while(match.phase!=='over'&&ticks++<CAP){
     for(const e of match.step()){
       const row=rows[e.type==='hit'?e.by:e.who]
-      if(e.type==='hit'&&row&&e.by!==e.who){row.dealt+=e.damage;if(crane[e.weapon])row.crane+=e.damage}
-      if(e.type==='fire'&&crane[e.weapon]){row.shots++;row.near+=battle.fighters[0].drive.pos.distanceTo(battle.fighters[1].drive.pos)}
-      if(e.type==='swap'&&crane[e.weapon]&&e.stage==='ready')row.taken++
+      if(e.type==='hit'&&row&&e.by!==e.who){row.dealt+=e.damage;if(lent(battle,e))row.crane+=e.damage}
+      if(e.type==='fire'&&lent(battle,e)){row.shots++;row.near+=battle.fighters[0].drive.pos.distanceTo(battle.fighters[1].drive.pos)}
+      if(e.type==='swap'&&e.stage==='ready'&&lent(battle,e))row.taken++
       if(e.type==='swap'&&e.stage==='cut')row.cut++
     }
-    if(match.phase==='fight'||match.phase==='overtime')battle.fighters.forEach((f,i)=>{rows[i].held+=!!crane[f.hand?.gun?.id];rows[i].stunned+=f.stun>0})
+    if(match.phase==='fight'||match.phase==='overtime')battle.fighters.forEach((f,i)=>{rows[i].held+=!!crane[f.weapons[f.hand?.gun?.id]?.spec.item];rows[i].stunned+=f.stun>0})
   }
   return {mech:mech.id,gun:gun??'liked',seed,seconds:match.fought,won:match.winner===null||match.phase!=='over'?.5:+(match.winner===battle.fighters[fetcher].team),with:rows[fetcher],without:rows[1-fetcher]}
 }

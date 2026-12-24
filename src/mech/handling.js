@@ -36,7 +36,7 @@ export const handling=drive=>{
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
     kick.reset();own?.reset();for(const s of all)s.reset()
-    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,lean:[0,0,0],rammed:{},set:{},wound:{},wait:{},salvo:{},full:{},stuck:{},clip:null,part:0,shown:0})
+    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,takes:0,lean:[0,0,0],rammed:{},set:{},wound:{},wait:{},salvo:{},full:{},stuck:{},clip:null,part:0,shown:0})
   }
   reset()
   // How far the wait for the next shot is, 0 to 1, or null when there is none.
@@ -48,13 +48,14 @@ export const handling=drive=>{
     now.full[id]=max(now.full[id]||0,w.clock)
     return 1-w.clock/(w.spec.row?now.full[id]:w.spec.cooldown)
   }
+  const {side='R'}=mech.hand??{},m=side==='R'?1:-1
   const held=()=>{for(const id in mech.hand?.guns||{})if(drive.arms?.[id]?.held)return drive.arms[id].spec.mass??LIGHT;return mech.hand&&drive.arms?0:LIGHT}
   // An arm that is made for something else, such as a shield, needs no counterweight.
-  const other=()=>{const gun=drive.arms?.[mech.left?.home];return !mech.left?LIGHT:gun&&!gun.disabled?gun.spec.mass??LIGHT:0}
+  const other=()=>{const gun=drive.arms?.[mech.other?.home];return !mech.other?LIGHT:gun&&!gun.disabled?gun.spec.mass??LIGHT:0}
   // What it kneels on: the first of these parts that is still there.
   const knees=[plan.knee||[]].flat().map(part=>({part,zone:Object.values(mech.zones).find(z=>z.sheds&&z.parts.includes(part))?.name}))
   const knee=()=>(knees.find(k=>!stand.gone.has(k.zone))||knees.at(-1))?.part
-  const play=(clip,rig,t,w=1)=>{if(clip&&w>.002)clip.pose(rig,t,{w,size,add:true})}
+  const play=(clip,rig,t,w=1,mirror=false)=>{if(clip&&w>.002)clip.pose(rig,t,{w,size,add:true,mirror})}
 
   return {
     reset,
@@ -99,7 +100,7 @@ export const handling=drive=>{
         yaw=clamp(wrap(atan2(spot.x,spot.z)),-1.5,1.5);pitch=clamp(atan2(-spot.y,hypot(spot.x,spot.z)),-.5,.4)
       }
       look.yaw.step(yaw,dt);look.pitch.step(pitch,dt);coil.step(drive.offsets.chest?.yaw||0,dt)
-      thump.step(0,dt);weight.step(swap?.phase==='drop'?0:(held()-other())/5,dt)
+      thump.step(0,dt);weight.step(swap?.phase==='drop'?0:m*(held()-other())/5,dt)
       // The knee takes the weight when it hits the floor, and gives it up as the body starts to rise.
       // One that has not found the floor by the end, because the body is turned far to the side, drops there.
       now.down=stand.phase==='set'||stand.phase==='in'&&now.hit
@@ -108,6 +109,7 @@ export const handling=drive=>{
       now.out=damp(now.out,stand.phase==='out'?1:0,14,dt)
       now.vent=damp(now.vent,drive.vent??0,5,dt)
       now.square=clamp(now.square+dt/(swap&&swap.phase!=='wake'?-.22:swap?.8:.3),0,1)
+      now.takes=damp(now.takes,swap?1:0,swap?12:4,dt)
       // The coupling has to meet the gun: the arm takes hold of the dock, and the whole body leans the last
       // metre towards it.
       const stage=swap?.dock&&mech.hand?swap.phase:null,part=swap?.time?1-swap.left/swap.time:1
@@ -182,10 +184,12 @@ export const handling=drive=>{
         play(brace.in,rig,stand.level+stand.bite,1-now.out)
         play(brace.out||brace.in,rig,brace.out?1-stand.level+(stand.spec.bite?1-stand.bite:0):stand.level+stand.bite,now.out)
       })
+      // A hand that changes guns has no time to lean on a knee.
+      if(now.takes>.002)rig.drop(side,now.takes)
       // Dug in, or on its way out of the floor, the body has less left to give.
-      play(now.clip,rig,now.part,now.shown*(1-.6*stand.eased))
+      play(now.clip,rig,now.part,now.shown*(1-.6*stand.eased),m<0)
       rig.move('base',...now.lean)
-      if(now.grip>0)rig.hand('R',now.goal,now.grip)
+      if(now.grip>0)rig.hand(side,now.goal,now.grip)
       // A heavy gun drags its shoulder down, and the body leans against it.
       const load=weight.at*(1-stand.eased*.5)
       rig.turn('chest',0,0,load*.05);rig.move('base',load*.09,-abs(load)*.05,0)

@@ -81,7 +81,7 @@ export const landing=r=>r.phase==='called'?r.left+RACK.falling:r.phase==='fallin
 export function unarmed(match,f){
   const {battle,phase}=match,spent=match.tally[f.id].unarmed
   if(!f.alive||f.swap||phase!=='fight'&&phase!=='overtime'||!spent&&f.armed)return null
-  const arm=f.hand&&f.zones[f.mech.hand.zone],fits=!arm||arm.lost?[]:battle.racks.filter(r=>r.gun&&f.weapons[r.gun.id]&&r.taker===null&&r.phase!=='leaving')
+  const arm=f.hand&&f.zones[f.mech.hand.zone],fits=!arm||arm.lost?[]:battle.racks.filter(r=>r.gun&&f.mech.hand.takes[r.gun.id]&&r.taker===null&&r.phase!=='leaving')
   const far=r=>hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z),own=fits.find(r=>r.gun===f.hand.own&&landing(r))
   return {left:max(0,match.rules.count-spent),own,rack:own??fits.filter(r=>!landing(r)).sort((a,b)=>far(a)-far(b))[0]??null}
 }

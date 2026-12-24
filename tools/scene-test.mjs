@@ -67,11 +67,11 @@ try{
     },pair)
   for(const [a,b] of [['kestrel','thunderhead'],['thunderhead','stiletto'],['stiletto','broadside'],['longreach','kestrel'],['broadside','longreach']])
     await test(a+' takes the gun of '+b,async([a,b])=>{
-      const gun=()=>arena.scenes.guns,own=f=>f.mech.hand.home
+      const gun=()=>arena.scenes.guns,own=f=>f.mech.hand.home,prize=f=>f.mech.hands.R.home
       await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass()
       const {match}=arena,[f,g]=match.battle.fighters,end=T.pass(),{gap}=gun()
       T.run(1)
-      const held=gun().holder===f&&!f.hand.gun&&f.stowed.has(own(f)),bare=g.stowed.has(own(g)),shown=gun().shown
+      const held=gun().holder===f&&!f.hand.gun&&f.stowed.has(own(f)),bare=g.stowed.has(prize(g)),shown=gun().shown
       await T.start(a,b,{entrance:true});arena.skip();T.beat();T.pass();T.run(.5);arena.skip()
       const skipped=arena.scene?.name==='victory'&&gun().holder===arena.match.battle.fighters[0]
       await T.start(a,b);const [n]=arena.match.battle.fighters
@@ -81,7 +81,7 @@ try{
   await test('a gun that was shot off is not taken',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip()
     const {match}=arena,[,g]=match.battle.fighters
-    T.fight(300);g.zones[g.mech.hand.zone].lost=true;T.beat()
+    T.fight(300);g.zones[g.mech.hands.R.zone].lost=true;T.beat()
     const end=T.pass()
     return {end,checks:{'the victory comes':end.next==='victory','no prize':!match.prize}}
   })

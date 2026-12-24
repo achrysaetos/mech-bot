@@ -118,10 +118,10 @@ for(const [mount,shut] of new Map(Object.values(mech.weapons).flatMap(w=>w.mount
   say(near<.4&&!block,'mount '+mount.name+' is on '+mount.part+' with a clear line',block||m(near)+' away')
 }
 
-// The right arm can hold any gun of the crane in place of its own.
+// The hand that changes guns can hold any gun of the crane in place of its own.
 if(mech.refit){
   const failed=Object.keys(crane).flatMap(gun=>{try{new Drive(carrying(mech,gun)).step({});return []}catch(e){return gun+': '+e.message}})
-  say(!failed.length,'the right arm takes every crane gun',failed.join('. '))
+  say(!failed.length,'the hand that changes guns takes every crane gun',failed.join('. '))
 }
 
 // Every weapon, one at a time, against a Kestrel that stands still. The rounds of gear hang on no trigger, so its button is

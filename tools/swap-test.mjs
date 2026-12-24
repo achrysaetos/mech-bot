@@ -4,6 +4,7 @@ import {crane} from '../src/arsenal/index.js'
 import {plate, SWAP} from '../src/combat/hands.js'
 import {berth, RACK} from '../src/combat/racks.js'
 import {gunMech} from '../src/arsenal/view.js'
+import {plain} from '../src/arsenal/carry.js'
 import {MechView} from '../src/mech/view.js'
 import {loadMech, mechIds} from './mechs.mjs'
 import {registerHooks} from 'node:module'
@@ -13,7 +14,11 @@ import {Group, Vector3} from 'three'
 registerHooks({load:(url,context,next)=>url.endsWith('.avif')?{format:'module',shortCircuit:true,source:'export default ""'}:next(url,context)})
 const [{armoury},{cases},{fleet, SLING}]=await Promise.all(['armoury','cases','place/moving'].map(f=>import(`../src/arena/${f}.js`)))
 
-const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>m.hand.guns[m.hand.home]
+const all=(await Promise.all(mechIds().map(loadMech))).filter(m=>m.hand),home=m=>plain(m.hand.guns[m.hand.home])
+// What the hand that changes guns calls one of them.
+const held=(m,gun)=>m.hand.takes[gun]
+// Beside that hand, for a place written for the right one.
+const beside=(m,x,z)=>[m.hand.mirror?-x:x,z]
 const mechs=Object.fromEntries(all.map(m=>[m.id,m.refit([...Object.values(crane),...all.map(home)])]))
 const {kestrel,thunderhead}=mechs,WHOLE=SWAP.drop+SWAP.reach+SWAP.lock+SWAP.wake
 // Two mechs far apart, one gun rack to the right of the first.
@@ -38,16 +43,16 @@ const tests={
     for(const m of all){
       const {f}=fight(mechs[m.id],kestrel,{seconds:.1,input:{}})
       assert.deepEqual(armed(f),[m.hand.home]);assert.equal(f.hand.gun.shots,null)
-      assert.ok(f.volumes.some(v=>v.zone===m.hand.home));assert.ok(!f.volumes.some(v=>v.zone==='breach'))
+      assert.ok(f.volumes.some(v=>v.zone===m.hand.home));assert.ok(!f.volumes.some(v=>v.zone===held(mechs[m.id],'breach')))
     }
   },
   'a swap takes its time, step by step, and leaves the old gun behind'(){
     for(const m of Object.values(mechs)){
-      const {battle,f,of}=fight(m,kestrel,{seconds:7}),pace=m.swap?.pace??1
+      const {battle,f,of}=fight(m,kestrel,{at:beside(m,-6,2),seconds:7}),pace=m.swap?.pace??1
       const [drop]=of('swap','drop'),[ready]=of('swap','ready'),took=(ready.tick-drop.tick)/120
       assert.ok(Math.abs(took-WHOLE*pace)<.06,m.id+' took '+took)
-      assert.deepEqual(armed(f),['breach']);assert.equal(f.hand.gun.shots,6);assert.equal(f.swap,null)
-      assert.equal(battle.racks[0].gun.id,m.hand.home);assert.equal(battle.racks[0].taker,null)
+      assert.deepEqual(armed(f),[held(m,'breach')]);assert.equal(f.hand.gun.shots,6);assert.equal(f.swap,null)
+      assert.equal(battle.racks[0].gun.id,home(m).id);assert.equal(battle.racks[0].taker,null)
     }
   },
   'the arm meets the gun: plate and dock agree when the claws close'(){
@@ -123,12 +128,37 @@ const tests={
     run(400);b.drive.pos.set(-3,0,-5.8);run(500,{},{swap:true})
     assert.equal(b.hand.gun.id,'cutter');assert.equal(b.hand.gun.shots,2);assert.equal(b.zones.cutter.hp,33)
   },
-  'a big shot that leaves the barrel of a gun goes with that gun, and comes back with it'(){
-    const {longreach}=mechs
-    if(!longreach)return
-    const {battle,f}=fight(longreach,kestrel,{seconds:4,input:once}),big=f.weapons.overcharge
-    assert.equal(f.hand.gun.id,'breach');assert.ok(big.disabled)
-    battle.rearm(f);assert.equal(f.hand.gun.id,'rail');assert.ok(!big.disabled)
+  'the hand that is made for the class keeps its gun when the other one changes'(){
+    const keeps={longreach:['rail','overcharge'],broadside:['rotary'],stiletto:['smg'],thunderhead:['howitzerL','howitzerR','grenadesL'],kestrel:[]}
+    for(const m of Object.values(mechs)){
+      const {f}=fight(m,kestrel,{at:beside(m,-6,2),input:once,seconds:6})
+      assert.deepEqual(armed(f),[held(m,'breach')],m.id)
+      for(const id of keeps[m.id])assert.ok(f.weapons[id]&&!f.weapons[id].disabled&&!f.stowed.has(id),m.id+' has lost its '+id)
+      assert.equal(m.other?.home,{longreach:'rail',broadside:'rotary',stiletto:'smg',thunderhead:'grenadesL'}[m.id])
+    }
+  },
+  'what a hand holds has a name of its own, and its own button'(){
+    for(const m of Object.values(mechs)){
+      const L=m.hand.side==='L',mouse=L?'secondary':m.weapons[m.hand.home].slot
+      for(const [gun,id] of Object.entries(m.hand.takes)){
+        assert.equal(id,L?gun+'L':gun);assert.equal(m.weapons[id].slot,mouse,m.id+' fires '+id+' with '+m.weapons[id].slot);assert.equal(m.weapons[id].item,gun)
+      }
+      const {of,f}=fight(m,kestrel,{at:beside(m,-6,2),input:(b,i)=>({swap:i===0,[mouse]:i>600}),seconds:7})
+      assert.ok(of('fire').some(e=>e.weapon===held(m,'breach')),m.id+' does not fire it');assert.equal(f.hand.gun.id,held(m,'breach'))
+    }
+  },
+  'a hand that starts empty takes a gun, and loses nothing for it'(){
+    const free=all.filter(m=>m.hand.side==='L')
+    assert.deepEqual(free.map(m=>m.id),['broadside','longreach','stiletto'])
+    for(const m of free){
+      const bare=m.wear({left:null}).refit([crane.breach])
+      assert.deepEqual([bare.hand.side,bare.hand.home],['L',null])
+      const {f,of,battle}=fight(bare,kestrel,{at:[6,2],input:once,seconds:6})
+      assert.deepEqual(armed(f),['breachL'],m.id);assert.equal(battle.racks[0].gun,null);assert.equal(battle.racks[0].spare,null);assert.equal(of('discard').length,0)
+      // Shot empty, it is thrown away, and the crew has no gun to hang in its place.
+      f.hand.gun.shots=0;for(let i=0;i<120;i++)battle.step([{},{}])
+      assert.equal(f.hand.gun,null);battle.rearm(f);assert.equal(f.hand.gun,null);assert.deepEqual(armed(f),[])
+    }
   },
   'a lost arm takes its gun along, and nothing can be taken then'(){
     const {f,of,battle}=fight(thunderhead,kestrel,{input:{swap:true},seconds:3,each(b,i){if(i===290){const [f,e]=b.fighters;b.damage(e,f,'armR',1e4,'test',f.centre,f.drive.pos.clone().set(0,0,-1))}}})
@@ -184,20 +214,16 @@ const tests={
     assert.ok(hot.gone>2.2*cold&&cooling>1.2*cold&&cooling<.9*hot.gone&&Math.abs(hard-cold)<.02*cold,[cold,hot.gone,cooling,hard].join(' '))
   },
   'the siege tube burns who stands right behind it, and nobody beside it'(){
-    for(const m of all)for(const [far,x] of [[8,0],[18,0],[4,14]]){
-      const siege=m.refit([],{instead:crane.siege}),place=b=>b.fighters[1].drive.pos.set(x,0,far)
-      const {of}=fight(siege,thunderhead,{racks:[],input:b=>(place(b),{[siege.weapons.siege.slot]:true,aim:[0,6,-60]}),yaw:Math.PI,seconds:1.5})
-      assert.equal(of('backblast').length,1);assert.equal(of('hit').some(e=>e.who===1&&e.weapon==='siege'),!x,m.id+' at '+far)
+    for(const m of all)for(const [far,x] of [[8,1],[18,1],[4,14]]){
+      const siege=m.refit([],{instead:crane.siege}),place=b=>b.fighters[1].drive.pos.set(m.hand.mirror?-x:x,0,far)
+      const {of}=fight(siege,thunderhead,{racks:[],input:b=>(place(b),{[siege.weapons[siege.hand.home].slot]:true,aim:[0,6,-60]}),yaw:Math.PI,seconds:1.5})
+      assert.equal(of('backblast').length,1);assert.equal(of('hit').some(e=>e.who===1&&e.weapon===siege.hand.home),x<9,m.id+' at '+far)
     }
   },
-  'an attack out of the own gun goes away and comes back with that gun'(){
-    const {longreach}=mechs,ready=f=>!f.weapons.overcharge.disabled
-    const {f,battle}=fight(longreach,kestrel,{input:once})
-    assert.deepEqual(armed(f),['breach']);assert.equal(ready(f),false,'with the gun of a crane')
-    f.hand.gun.shots=0
-    for(let i=0;i<120;i++)battle.step([{},{}])
-    assert.equal(f.hand.gun,null);assert.equal(ready(f),false,'with an empty hand')
-    battle.rearm(f);assert.equal(ready(f),true)
+  'an attack out of a gun goes with that gun'(){
+    const {longreach}=mechs,{battle,f}=fight(longreach,kestrel,{racks:[],input:{},seconds:.1}),[,e]=battle.fighters
+    battle.damage(e,f,'rail',1e5,'test',f.centre,f.drive.pos.clone().set(0,0,-1));battle.step([{},{}])
+    assert.ok(f.weapons.rail.disabled);assert.ok(f.weapons.overcharge.disabled,'the big shot without its barrel')
   },
   'a mech that boosts past a rack never ends up with an empty hand'(){
     for(const m of Object.values(mechs)){
@@ -209,8 +235,8 @@ const tests={
           if(b.offer(b.fighters[0])&&offered++===tap*6){tapped=true;return {swap:true}}
           return {forward:1,boost:true}
         }
-        const {f}=fight(m,kestrel,{at:[-5,60],far:400,input:go,seconds:9})
-        assert.ok(f.hand.gun,m.id+' after tap '+tap);if(f.hand.gun.id==='breach')swaps++
+        const {f}=fight(m,kestrel,{at:beside(m,-5,60),far:400,input:go,seconds:9})
+        assert.ok(f.hand.gun,m.id+' after tap '+tap);if(f.hand.gun.id===held(m,'breach'))swaps++
       }
       assert.ok(swaps>1,m.id+' got the gun '+swaps+' times')
     }

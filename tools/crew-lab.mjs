@@ -17,7 +17,7 @@ function play(mechs,seed,job){
   if(slot&&!mechs[0].wear(loadout).items.some(row=>row.id===job))return null
   const match=new Match({entries:mechs.map((mech,i)=>({mech,loadout:i?undefined:loadout})),seed,rules:{rounds:{duel:[.5,Infinity]}}}),{battle}=match,[f,foe]=battle.fighters
   while(match.phase!=='break')match.step()
-  const arm=f.mech.hand?.zone??'armR',lose=zone=>battle.damage(foe,f,zone,1e5,'lab',f.centre,f.centre.clone().set(0,0,-1))
+  const arm=f.mech.hands.R?.zone??'armR',lose=zone=>battle.damage(foe,f,zone,1e5,'lab',f.centre,f.centre.clone().set(0,0,-1))
   for(const {zones:{core}} of [f,foe])core.hp=core.max*.6
   lose(arm)
   if(job!=='rearm')for(const s of f.support)if(s.id!==job){

@@ -8,13 +8,14 @@
 //   sweep(at,r)      clear the floor of wreckage
 //   hold()           somebody else stages this death. fall({at,dir,power}) then lets it happen
 //   dim(level)       lights: 1 is on, 0 is out
-//   gun()            the gun in the right hand: {id,at,turn,hide()}, or null
+//   gun()            the gun in the right hand, which a winner can take: {id,at,turn,hide()}, or null
 import * as T from 'three'
 import {facing, OIL} from './effects.js'
 import {FLAME} from './gas.js'
 import {Ailing} from './ailing.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
 import {LAMPS} from '../mech/search.js'
+import {seatOf} from '../arsenal/carry.js'
 
 const {random,min,max,hypot,sqrt,sin,cos,exp}=Math,{smoothstep}=T.MathUtils
 const between=(a,b)=>a+random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -450,10 +451,10 @@ export class Body{
     }
   }
   gun(){
-    const {view,fighter:{hand,drive,mech}}=this,id=hand?.gun?.id
-    if(!id||this.zones[id]?.gone||this.zones[mech.hand.zone].gone)return null
-    const {joint,at,turn}=mech.hand
-    return {id,at:drive.locate(joint,at),turn:new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw).multiply(drive.joints[joint].q).multiply(new T.Quaternion().setFromEuler(new T.Euler(...turn))),
+    const {view,fighter:{hand,drive,mech}}=this,{R}=mech.hands,id=mech.hand===R?hand?.gun?.id:R?.home
+    if(!id||this.zones[id]?.gone||this.zones[R.zone].gone)return null
+    const {joint,at}=R
+    return {id,at:drive.locate(joint,at),turn:new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw).multiply(drive.joints[joint].q).multiply(seatOf(R)),
       hide:()=>{for(const p of mech.zones[id].parts)view.hide(p)}}
   }
   // The core gives out: a last flicker, a blast from the chest, and then a wreck that burns.
@@ -469,7 +470,7 @@ export class Body{
     death.at?at.copy(death.at):this.where(chest.name,at)
     fx.burst('boom',at,{size:1.4+mech.height*.32*power})
     // One arm goes first, because cutting it cannot wait, but not the one that holds a gun the winner may take.
-    const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
+    const prize=this.fx.match?.prize?mech.hands.R?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
     if(arms.length>1||arms.length&&random()<.5)this.shed(arms[Math.floor(random()*arms.length)],{dir,power:1.25*power})
     hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
     for(const z of zones)if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})

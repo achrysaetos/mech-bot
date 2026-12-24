@@ -2,6 +2,7 @@
 // cable that was cut. The rules are in src/combat/cable.js. A layer of the arena (src/PARTS.md): it only reads.
 import * as T from 'three'
 import {caseView} from '../../arsenal/view.js'
+import {gunOf} from '../../arsenal/carry.js'
 import {place, direct} from '../../mech/blueprint.js'
 import {STEEL} from '../effects.js'
 import {lit} from '../../render/lit.js'
@@ -165,7 +166,7 @@ export function harpoon({root,fx,pipeline}){
       clear();battle=match?.battle??null
       if(!battle)return
       for(const {fighter:f,view} of cast)for(const w of Object.values(f.weapons))if(w.spec.item==='harpoon'){
-        const {frame,joint}=f.mech.parts[w.id],gun=f.mech.hand.guns[w.id]??f.mech.left?.guns[w.id]
+        const {frame,joint}=f.mech.parts[w.id],gun=gunOf(f.mech,w.id)
         guns.push({f,w,view,gun:{...gun,id:'harpoon'},joint,lead:place(frame,lead),bore:direct(frame,[0,0,1]),seen:{},rope:null,dart:null,line:null,end:null,sag:0,shake:0,grind:0})
       }
       // Built behind the loading screen, not at the first shot.
