@@ -27,7 +27,7 @@ export const steadiness=battle=>{
     after(){
       for(const e of battle.events){
         const f=battle.fighters[e.who]
-        if(e.type==='hit'&&e.by!==e.who)f.jolt+=AIM.hit*e.damage
+        if(e.type==='hit'&&e.by!==e.who&&!e.aloft)f.jolt+=AIM.hit*e.damage
         if(e.type==='recoil')f.jolt+=AIM.kick*Math.min(1.5,e.share)
       }
     }

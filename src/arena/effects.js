@@ -281,8 +281,8 @@ export function effects({software,pipeline,weather}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,2+2*s,1.4*s,5*s,.6+.4*s,{opacity:.34,life:1,delay:.05})
-      // The bomb of a mortar takes its charge along and leaves no case.
-      if(s<1.5&&!spec.lob&&!spec.nose&&!(c.f.mech.hand?.guns[e.weapon]??c.f.mech.left?.guns[e.weapon])?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
+      // The bomb of a mortar takes its charge along and leaves no case, and gear throws out its own, see fx/.
+      if(s<1.5&&!spec.lob&&!spec.nose&&spec.kind!=='gear'&&!(c.f.mech.hand?.guns[e.weapon]??c.f.mech.left?.guns[e.weapon])?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       if(ROUNDS[spec.round]?.own)return

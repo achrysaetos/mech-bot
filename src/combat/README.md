@@ -57,6 +57,7 @@ A mount called `case.<weapon>` is where a gun throws out its empty case. The cas
 | `slam` | `windup`, `leap` in m/s, `splash` | Leaps, and strikes everything within `splash` metres of where it lands. No mount. A mech that has lost its jump cannot do it |
 | `mine` | `trigger` radius, `life` | Left on the floor under the mount. It strikes the nearest enemy in reach, and `splash` is `trigger` + 3 unless you set it |
 | `ram` | `min` closing speed | No trigger and no mount. `damage` is per m/s above `min`, when it runs into an enemy nose first |
+| `gear` | | It hangs on no trigger. The rules of the item fire its rounds, with `battle.stray(line,spread)` for their scatter |
 
 All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after the last shot of a burst, or after a swing has recovered. Optional fields:
 
@@ -240,7 +241,7 @@ The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the
 | `splash` | `who, weapon, shot, at, struck, zone, dir, normal`: a gob of burning fuel hit the fighter `struck`, or a wall or the floor with this `normal`. One gob can do that three times |
 | `alight` | `who, by, weapon`: a mech that did not burn has caught fire |
 | `hinder` | `who, by, stun, slow` |
-| `zone` | `who, by, zone, sheds, at`: a zone was lost |
+| `zone` | `who, by, zone, sheds, at`: a zone was lost. `vel` says how fast it flew, for one that was `aloft` |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
 | `soften` | `who, by, weapon, zone, side, share, seconds, at, dir`: plasma made this side of the zone soft. `share` is how much of it, from 0 to 1 |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
@@ -272,6 +273,8 @@ The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the
 | `slip` | `who, weapon, field, shot, at`: it lost its hold and falls, as a shot again |
 | `trigger` | `who, weapon, count`: its owner set off this many |
 | `blast` | `who, by, weapon, field, at, dir, on`: one goes off, and an `impact` follows. `by` is who set it off |
+| `drone` | `who, n, stage, at`: one attack drone, 0 or 1. `spin`, `throw`, `launch`, `aim` (it hangs still, the burst comes .4 s later), `home`, `catch`, `load`, `loaded`, or `down` when it was shot down in the air |
+| `drones` | `who, on`: the pilot called them back, or sent them on again |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
 | `unfold`, `leap`, `cut`, `touchdown` | `who, at, dir, power`: a mech with leap jets crouches, lifts off, cuts its engines early or loses them, and lands. `power` is how hard, around 1. `land` comes with it |
@@ -356,6 +359,8 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds). A charge that has bitten has `kind:'charge'`, and `on:{who,zone}` when it sits on a mech |
 | `battle.marks[i]` | `who`, `team`, `weapon`, `at`, `radius`, `since`, `lands`, `until` (seconds of the battle), `shells`, `gap`: the spots that a mortar has called and where bombs are still to land. Missing when nobody carries one |
 | `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |
+| `battle.drones[i]` | The attack drones in the air: `who`, `team`, `n`, `zone`, `at`, `vel`, `r` (metres), `phase`. Empty or missing without any. `battle.damage` on that zone of `battle.fighters[who]` hurts one |
+| `fighter.aloft` | Zones that fly on their own, by name: `{at,vel}`. What strikes one does not push, shake or slow the mech, and an explosion meets each on its own (`fighter.bodies`) |
 
 `battle.glows(fighter)` says whether a machine is hot enough to show through smoke. `battle.veiled(from,fighter)` says whether smoke hides it, where `from` is a point or another fighter.
 

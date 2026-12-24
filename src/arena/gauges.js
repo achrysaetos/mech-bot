@@ -15,7 +15,9 @@ function share(s){
 // What an item says in its own way. The rest follows from the state that all gear has, see combat/support.js.
 const OWN={
   // It stays switched on until the last round has left.
-  interceptor:(f,s)=>s.left===0?{state:'empty',note:''}:s.on?{note:'Watching the sky'}:{}
+  interceptor:(f,s)=>s.left===0?{state:'empty',note:''}:s.on?{note:'Watching the sky'}:{},
+  // Its picture shows the rounds in the drums, in the air and while they are filled again.
+  drones:(f,s)=>!s.left?{state:'empty',note:'Shot down'}:s.on?{ready:s.load,note:s.back?'Coming home':'In the air'}:s.ready?{}:{state:'load',ready:s.load,wait:s.wait}
 }
 export function gear(f,s,battle){
   const {id,name,left,full,on,lost}=s,ready=share(s)

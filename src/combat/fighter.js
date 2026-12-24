@@ -15,7 +15,7 @@ export class Fighter{
   // support: what the gear of an earlier fighter had left, see combat/support.js.
   constructor({mech,team,name,at=[0,0],yaw=0,support},id,toughness,parts=toughness){
     Object.assign(this,{id,team:team??id,mech,name:name||mech.name,alive:true,heat:0,overheated:false,input:IDLE,
-      toughness,parts,stun:0,slows:[],away:new Set(),stowed:new Set(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
+      toughness,parts,stun:0,slows:[],away:new Set(),stowed:new Set(),aloft:new Map(),over:new Set(),wounds:{speed:1,turn:1,jump:true}})
     this.drive=new Drive(mech);this.drive.reset({at,yaw})
     this.zones=Object.fromEntries(Object.keys(mech.zones).map(name=>[name,this.whole(name)]))
     this.weapons=Object.fromEntries(Object.values(mech.weapons).map(w=>[w.id,{id:w.id,spec:w,phase:'ready',clock:0,left:0,turn:0,disabled:false,struck:null,last:null}]))
@@ -112,6 +112,7 @@ export class Fighter{
   cease(){
     for(const w of Object.values(this.weapons))if(w.phase!=='away')Object.assign(w,{phase:'ready',left:0})
     if(this.recoil)this.recoil.pending=null
+    for(const s of this.support)s.cease?.()
   }
   // Put it down somewhere else, at rest. Damage and heat stay.
   station({at,yaw}){
@@ -155,6 +156,12 @@ export class Fighter{
     const {middle}=this
     this.reach=Math.max(1,...this.cache.map(v=>v.shape==='box'?middle.distanceTo(v.at)+Math.hypot(...v.half):Math.max(middle.distanceTo(v.a),middle.distanceTo(v.b))+v.r))
     return this.cache
+  }
+  // What an explosion meets one by one: the mech, and each part that flies on its own. `aloft` holds those by zone,
+  // {at,vel} for each. What happens to them does not push the mech.
+  get bodies(){
+    const {volumes,aloft}=this
+    return aloft.size?[volumes.filter(v=>!aloft.has(v.zone)),...[...aloft.keys()].map(zone=>volumes.filter(v=>v.zone===zone))].filter(b=>b.length):[volumes]
   }
   // Where it stands or flies.
   get middle(){return this.drive.pos.clone().setY(this.drive.altitude)}

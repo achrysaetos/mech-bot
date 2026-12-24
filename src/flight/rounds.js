@@ -34,6 +34,8 @@ export const ROUNDS={
     smoke:{from:.05,spread:.13,dense:.4,life:.45,tone:GREY,ragged:.6,gap:2.6,curl:.3},glow:{power:50,radius:11}},
   canister:{every:3,tracer:{hue:HOT,power:16,width:.036,dull:.3},
     smoke:{from:.025,spread:.1,dense:.2,life:.2,tone:GREY,ragged:.5,gap:3,curl:.25},glow:{power:12,radius:6}},
+  drone:{body:'cannon',spin:40,every:2,tracer:{hue:HOT,power:26,width:.05,dull:.16},
+    smoke:{from:.02,spread:.1,dense:.18,life:.18,tone:GREY,ragged:.5,gap:3,curl:.3},glow:{power:16,radius:7}},
   ap:{body:'ap',spin:30,every:1,tracer:{hue:HOT,power:42,width:.075},
     smoke:{from:.05,spread:.035,dense:.5,life:.7,tone:GREY,ragged:.75,gap:2.4,curl:.3},ember:.03,glow:{power:60,radius:11}},
   he:{body:'he',spin:9,every:1,tracer:{hue:RED,power:3,width:.03},

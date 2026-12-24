@@ -32,9 +32,10 @@ export function seat(f,part){
   }
 }
 
-// Zones that a system stands on. A box has one, and armor over the hull has one for each brick or plate.
+// Zones that a system stands on. A box has one, armor over the hull has one for each brick or plate, and gear can name
+// more: gear:{zones:['drone0']}.
 const LAID={bricks:/^brick\d+$/,heavy:/plate[LR]?$/}
-export const zonesOf=(mech,id)=>LAID[id]?Object.keys(mech.zones).filter(n=>LAID[id].test(n)):mech.zones[id]?[id]:[]
+export const zonesOf=(mech,id)=>LAID[id]?Object.keys(mech.zones).filter(n=>LAID[id].test(n)):[...mech.zones[id]?[id]:[],...mech.items.find(i=>i.id===id)?.item.gear?.zones??[]]
 // Whether there is still something to hang it on: what lies on a lost arm can't come back without the arm.
 const holds=(f,zone)=>{const {on}=f.mech.zones[zone];return !on||!f.zones[on].lost||!f.mech.zones[on].sheds}
 // One worn piece of gear, from the entry in mech.items. The zones of the fighter say whether it is still there.
