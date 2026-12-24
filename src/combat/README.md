@@ -120,7 +120,7 @@ hit:[
 
 A zone also has armour plate and machinery, which decide how well it works long before it is lost. See [Armour and machinery](#armour-and-machinery).
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A zone with `bolted:true`, such as Kestrel's shield, is a loose piece of armour. What is more than it has left goes on along the same line into whatever is behind it. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A zone with `bolted:true`, such as Kestrel's shield, is a loose piece of armour. What is more than it has left goes on along the same line into whatever is behind it. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. `on` is then the zone of the body that it lies on, and it is lost with that when it breaks off. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
 
@@ -155,21 +155,22 @@ Legs and thrusters are apart on purpose. A mech with ruined knees still flies we
 
 ## Support systems
 
-What a mech wears on its hip, its back and as armor has a state in `fighter.support`, one entry for each piece, and `fighter.system(id)` finds it. Three of them have their rules in [support.js](support.js). The others bring their own, see [the armory guide](../armory/README.md). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
+What a mech wears on its hip, its back and as armor has a state in `fighter.support`, one entry for each piece, and `fighter.system(id)` finds it. Smoke and the interceptor have their rules in [support.js](support.js). The others bring their own, see [the armory guide](../armory/README.md). Those of armor are in [plates/rules.js](../armory/plates/rules.js). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
 
 | Id | Charges | What it does |
 | --- | --- | --- |
 | `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
-| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It stops 200 damage at most, after the armour of the core. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on the core within 2.4 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
+| `heavy` | 1 for each plate | Thick plates over the hull. A round of a `stream` does half its damage when it hits square on, and less the flatter it comes in, down to 15%. A `big` round goes in whole up to 65 degrees, and at worst half of it does. `explosive` ones do all they can. What a plate cannot stop goes on into the hull. A mech without its plates has the speed that they cost it |
+| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the part of the body that it lies on: the core, an arm or a leg. It stops 200 damage at most, after the armour of that part. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on that part within 2.4 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
 | `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Whatever flies within 6 m of the one that it hits goes down with it. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
 
 A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
 
 `mech.wear({hip:'smoke',armor:'bricks'})` picks them. `mech.items` lists what a mech carries. To carry over what is left into another battle, pass `support:[{id,left,lost,on}]` or the old `fighter.support` with the fighter.
 
-Between rounds, `fighter.rearm()` fills all charges and hangs new bricks. It cannot fill a box that was shot off.
+Between rounds, `fighter.rearm()` fills all charges and hangs new bricks and plates. It cannot fill a box that was shot off, or hang anything on an arm that is gone.
 
-Each box is a zone with the name of its system, and each brick is one, `brick0` and up. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
+Each box is a zone with the name of its system, and each brick and each plate is one: `brick0` and up, `chestplate`, `thighplateL`. A mech has only the zones of what it carries. Where the boxes sit is in [the guide for mechs](../mechs/README.md#support-systems).
 
 ## Events
 
@@ -191,7 +192,8 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `field` | `field, kind, who, weapon, at, radius, life`: a mine or a pool appeared |
 | `hit` | `who, by, weapon, struck, zone, side, damage, hp, at, dir`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost. `dir` is the way of the blow. `weapon` is not always a gun: `tower`, `slab` and `rack` fell on the mech, `ring` and `count` are rules of the match. The page adds `surface`, the real spot on the armour, see [damage](../damage/README.md) |
 | `hinder` | `who, by, stun, slow` |
-| `zone` | `who, by, zone, sheds, at`: a zone was lost |
+| `zone` | `who, by, zone, sheds, at`: a zone was lost. With `along`, it went with that zone, and nobody shot it off |
+| `glance` | `who, by, weapon, zone, share, power, at, dir, normal`: a round skipped off a plate of heavy armor. `share` of it bites, and `power` is what it would do to bare steel. A `hit` follows |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
 | `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long. It works again |
@@ -282,7 +284,7 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`, `plate`, `whole`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
-| `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |
+| `.support[i]` | `id`, `name`, `zone` (null for bricks and plates), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
 | `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds) |
 | `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |

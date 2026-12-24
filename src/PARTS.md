@@ -19,7 +19,8 @@ A fight has three stages, and a new part belongs in one or two of them.
 | Heat and steady aim | `src/combat/heat.js`, `aim.js` | |
 | Changing guns, crane drops | `src/combat/hands.js`, `racks.js`, `src/arsenal/numbers.js` | `src/arena/armoury.js` |
 | What a mech can carry: guns, gear, armor, weight | `src/armory/`, `src/arsenal/carry.js` | the models in `src/armory/items/` and `src/arsenal/` |
-| Gear and its buttons. Smoke, bricks, anti-missile gun | `src/combat/support.js` | a layer |
+| Gear and its buttons. Smoke, anti-missile gun | `src/combat/support.js` | a layer |
+| Heavy armor and reactive bricks: where they lie, how they look, what they stop | `src/armory/plates/` | [combat](combat/README.md#support-systems), `src/arena/fx/armor.js` |
 | Rounds, carried damage, crews | `src/arena/match.js` and new files | a layer |
 | The place | `src/arena/grounds.js` | `scenery.js` |
 | Cover that breaks | `cover.js`, a system. `battle.solids` is what stops shots and mechs | [cover/](arena/cover/README.md), a layer |

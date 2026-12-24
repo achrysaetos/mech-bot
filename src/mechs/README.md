@@ -209,7 +209,7 @@ Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only t
 | --- | --- | --- |
 | `smoke` | .76, .94, .84 | Middle of the underside. The canisters fly up and to +z |
 | `interceptor` | .96, 1.1, .8 | Middle of the underside. The turret turns all the way round, so leave it room and a view |
-| `bricks` | .72, .46, .26 each | On the armour, +z out. All on one joint, and usually four. Two short posts reach .3 m into the hull, so the armour under them may be curved |
+| `bricks` | .76, .5, .25 each | On the armour, +z out. [plates/](../armory/plates/index.js) has the places for each mech: four on the chest, one on each shoulder and thigh. Two short posts reach .3 m into the hull, so the armour under them may be curved |
 | `vents` | .84, .96, .1 each | On the back, +z out. The flaps open with the signal `vent` |
 
 To see them, use `npm run render -- --mech=<id> --wear=hip:smoke,armor:bricks`.
