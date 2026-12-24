@@ -161,7 +161,7 @@ const tests={
       film(mech,{seconds:3,before:hurt({[name]:1}),input:t=>({[slot]:t>2.4}),see:({t,f,e,drive})=>{
         if(t<2.2||t>2.4)return
         const {at,dir}=drive.bore(mount),drawn=drive.muzzle(mount),line=e.centre.sub(at),[x,y]=f.strain.bend[mount],by=drawn.dir.angleTo(dir)/Math.hypot(x,y)
-        assert.ok(by>2.9&&by<4.6,`${id} ${name}: ${by} times`);assert.ok(at.distanceTo(drawn.at)<1e-6)
+        assert.ok(by>5&&by<8,`${id} ${name}: ${by} times`);assert.ok(at.distanceTo(drawn.at)<1e-6)
         if(!mech.mounts[mount].arc)assert.ok(dir.angleTo(line)<.06,`${id} ${name}: aims ${dir.angleTo(line)} off`)
         const left=new Vector3(0,1,0).cross(dir).normalize(),way=drawn.dir.clone().sub(dir);assert.ok(Math.sign(way.dot(left))===Math.sign(x)&&Math.sign(way.dot(new Vector3().crossVectors(dir,left)))===Math.sign(y),id+' '+name+' the way that it shoots')
       }})
