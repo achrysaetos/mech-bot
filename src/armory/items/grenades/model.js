@@ -43,8 +43,8 @@ export function action(battle){
       for(const g of guns){
         const {f,w}=g,{id,spec}=w,{cues}=f.drive,wait=!g.since||w.phase==='ready'&&w.clock<=0?0:w.phase==='ready'?w.clock/spec.cooldown:1
         while(g.heard<HEARD.length&&(!wait||1-wait>=HEARD[g.heard][1])){
-          const [act]=HEARD[g.heard++]
-          if(act!=='ram'||g.since>1)battle.emit('act',{who:f.id,weapon:id,act})
+          const [what]=HEARD[g.heard++]
+          if(what!=='ram'||g.since>1)battle.emit('gear',{who:f.id,weapon:id,what})
         }
         cues['wait.'+id]=wait;cues['since.'+id]=g.since
       }
