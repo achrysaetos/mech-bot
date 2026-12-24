@@ -254,7 +254,7 @@ export function cutaway({mirror=true}={}){
       return [a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]]
     })
     // Limbs that are drawn longer than they look from the front lift the body, and not one foot into the floor.
-    const deep=min(0,...sheets.map((s,i)=>s.joint.startsWith('ankle')?goals[i][1]*mech.joints[s.joint].at[0]+goals[i][5]:0))
+    const deep=min(0,...sheets.flatMap(({joint,lo,hi},i)=>/^(knee|ankle)/.test(joint)?[lo[0],hi[0]].flatMap(x=>[lo[1],hi[1]].map(y=>place(goals[i],x,y)[1]+.1)):[]))
     for(const [i,s] of sheets.entries()){
       const to=goals[i]
       if(!f.drive.altitude)to[5]-=deep
