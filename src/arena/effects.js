@@ -8,6 +8,7 @@ import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './part
 import {Shimmer} from './shimmer.js'
 import {scans, scansGLSL} from '../render/scans.js'
 import {dice, noise} from './cover/shape.js'
+import {ROUNDS} from '../flight/rounds.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
 const {clamp}=T.MathUtils,TAU=PI*2
