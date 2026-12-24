@@ -83,7 +83,7 @@ export function support({root,fx,eye,software,pipeline}){
     tracers.push({at:at.clone().addScaledVector(dir,b.first?far*.45:0),way:dir.clone().addScaledVector(q.randomDirection(),b.first?0:.02).normalize(),left:b.first?far*.55:far+14})
     flares.add(x+i*.2,y+j*.2,z+k*.2,.42,.03,WHITE,6)
     gas.add(JET,x,y,z,vel.x+i*3,vel.y+j*3,vel.z+k*3,{size:between(.75,1.15),life:.08,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.5})
-    fx.spit(q.copy(at).addScaledVector(dir,-1.1),p.set(k,0,-i).multiplyScalar((b.mount.endsWith('2')?1:-1)*between(2.5,4)).add(vel).setY(between(2,3.5)),.12)
+    if(b.left%2)fx.spit(q.copy(at).addScaledVector(dir,-1.3),p.set(k,0,-i).multiplyScalar((b.mount.endsWith('2')?1:-1)*between(5,9)).add(vel).setY(between(2,5)),-.32)
     b.first=false
   }
   const show={
