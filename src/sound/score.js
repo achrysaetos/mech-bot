@@ -6,6 +6,7 @@ import {MOMENTS, HELD} from './moments.js'
 import {characterOf} from './machines.js'
 import {louder} from './mixer.js'
 import {flames} from './guns/fire.js'
+import {winch} from './guns/harpoon.js'
 
 const {min,max,abs,hypot,sqrt,sin,exp,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const between=(a,b)=>a+(b-a)*random()
@@ -35,7 +36,7 @@ export class Score{
   quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,staged:false,lockAt:0,coreAt:0,outAt:0,tuned:0,said:{until:0},shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
-    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
+    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),spool:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
     this.count=Math.ceil(match.clock)+1
   }
   stop(){
@@ -135,7 +136,7 @@ export class Score{
     run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(max(clamp((drive.push.length()-1)/5,0,1.4),drive.reactions?.dragging?.9*max(lame.L,lame.R):0)):-60,.8+.05*drive.push.length())
     const open=f.alive&&(f.overheated||f.venting)
     run('steam','aid.steam',open?-1:-60,1)
-    this.arms(a,run)
+    this.arms(a,run);winch(a,run,own,world)
     // Nothing takes the heat away from a dead radiator, so the metal around it stretches and ticks.
     if(!open&&f.alive&&k.cooling>.35&&f.heat>45&&this.clock>a.ticked){a.ticked=this.clock+between(1.8,2.6);this.say(id+'.cool',this.piece(f,'cooling'),{gain:8*k.cooling*f.heat/100+(own?4:0),near:own})}
     if(jet>.25&&a.jet<=.25&&this.clock-a.burning>.35)this.say(id+'.ignite',at,{near:own})

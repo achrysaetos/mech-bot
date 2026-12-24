@@ -62,6 +62,24 @@ export const MOMENTS={
   spent({who},{when}){if(this.own(who))this.tell('pit.empty',{when})},
   empty(e,o){MOMENTS.spent.call(this,e,o)},
 
+  // ---- The cable of a harpoon, see src/combat/cable.js ----
+  hook({who,target,at},{when}){const own=this.own(who)||this.own(target);this.say('gun.harpoon.hook',at,{when,near:own,gain:own?3:0});this.excite(.15);if(this.own(target))this.tell('pit.jolt',{when,gain:-4})},
+  taut({who,target,at,speed},{when}){
+    const own=this.own(who)||this.own(target)
+    this.say('gun.harpoon.taut',at,{when,near:own,gain:clamp(3*log2(speed/8),-7,3)+(own?3:0),rate:between(.95,1.05)})
+    if(own)this.tell('pit.jolt',{when,gain:clamp(speed-16,-12,2)})
+  },
+  fray({who,target,at,left},{when}){const own=this.own(who)||this.own(target);this.say('gun.harpoon.fray',at,{when,near:own,gain:own?3:0,rate:1.25-.35*left})},
+  snap({who,target,at},{when}){
+    const own=this.own(who)||this.own(target),{f}=this.actors[who]
+    this.say('gun.harpoon.snap',at,{when,near:own,gain:own?3:0});this.excite(.25)
+    if(f.alive)this.say('gun.harpoon.rig',this.chest(f),{when,follow:()=>this.chest(f),near:this.own(who),gain:this.own(who)?3:0})
+  },
+  // The part itself is heard in `zone`.
+  rip({at},{when}){this.say('gun.harpoon.taut',at,{when,rate:.75,gain:3})},
+  free({who,at,why},{when}){if(why!=='missed')this.say('gun.harpoon.free',at,{when,near:this.own(who),gain:this.own(who)?3:0})},
+  home({who,at},{when}){this.say('gun.harpoon.home',at,{when,near:this.own(who),gain:this.own(who)?3:0})},
+
   // ---- Heat ----
   overheat({who},{when}){
     const a=this.actors[who]

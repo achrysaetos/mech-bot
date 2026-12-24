@@ -62,6 +62,8 @@ export const ROUNDS={
   fuel:{own:true},
   napalm:{body:'drum',spin:.3,tumble:1.1,every:1,tracer:{hue:HOT,power:5,width:.05},
     smoke:{from:.06,spread:.06,dense:.2,life:.6,tone:DARK,ragged:.85,gap:2,curl:.3},glow:{power:10,radius:7}},
+  // `layer` draws this one, in src/arena/fx/: the harpoon with its cable.
+  harpoon:{layer:'harpoon'},
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:2.5,life:.13,hot:.5}},

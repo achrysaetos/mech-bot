@@ -9,6 +9,7 @@ import {support} from './support.js'
 import {fire} from './fx/fire.js'
 import {armoury} from './armoury.js'
 import {shoulders} from './fx/shoulders.js'
+import {harpoon} from './fx/harpoon.js'
 import {sound} from '../sound/index.js'
 import {breakroom} from './breakroom.js'
 
@@ -22,6 +23,7 @@ export const layers=[
   fire,
   armoury,
   shoulders,
+  harpoon,
   sound,
   breakroom
 ]

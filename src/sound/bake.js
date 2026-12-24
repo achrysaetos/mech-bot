@@ -28,6 +28,8 @@ export function order(mechs,{radius=80}={}){
   return {radius,guns:[...guns.values()],mechs:[...new Map(mechs.map(m=>[m.id,{id:m.id,chassis:{mass:m.chassis.mass},brace:m.brace&&{kind:m.brace.kind}}])).values()]}
 }
 
+// The guns with a recipe that none of these mechs carries, to look at every recipe there is.
+export const others=({guns})=>Object.keys(GUNS).filter(id=>!guns.some(g=>g.id===id)).map(id=>({id,windups:[]}))
 // name -> {db, takes, loops, wide, seconds, make}. Names read as group.sound, or gun.id.moment.
 export function recipes({mechs,guns,radius}){
   const all={},add=(group,set)=>{for(const n in set)if(set[n])all[group+'.'+n]=set[n]}
@@ -37,8 +39,8 @@ export function recipes({mechs,guns,radius}){
   // The garage has no fight, but the mechs in it wake, move a little, and one of them walks out.
   if(!mechs.length)for(const id in CHARACTERS){const {step,creak,wake,dead}=machine({id});add(id,{step,creak,wake,dead})}
   for(const g of guns){
-    const {charge,...voices}=GUNS[g.id]||guess(g)
-    add('gun.'+g.id,voices)
+    const {charge,more,...voices}=GUNS[g.id]||guess(g)
+    add('gun.'+g.id,{...voices,...more})
     // One pair of guns may wait for different times before the shot.
     if(charge)for(const s of (g.windups||[charge.seconds]).filter(Boolean))all[`gun.${g.id}.charge.${s}`]={...charge,seconds:s}
   }

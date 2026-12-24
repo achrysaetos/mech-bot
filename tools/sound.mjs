@@ -11,7 +11,7 @@
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
-import {order, recipes, cook} from '../src/sound/bake.js'
+import {order, others, recipes, cook} from '../src/sound/bake.js'
 import {RATE, peak} from '../src/sound/dsp.js'
 import {loadMech} from './mechs.mjs'
 import {load} from './clips.mjs'
@@ -30,7 +30,9 @@ export function wav(channels,rate=RATE){
 if(words[0]==='fight')await fight()
 else{
   await load()
-  const all=recipes(order((await Promise.all(names.map(loadMech))).map(m=>m.wear(read(opts.wear))))),save=words[0]==='wav',like=words.slice(save?1:0)
+  const wanted=order((await Promise.all(names.map(loadMech))).map(m=>m.wear(read(opts.wear)))
+  wanted.guns.push(...others(wanted))
+  const all=recipes(wanted),save=words[0]==='wav',like=words.slice(save?1:0)
   for(const name of Object.keys(all).filter(n=>!like.length||like.some(l=>n.includes(l)))){
     const from=performance.now(),s=cook(name,all[name]),took=performance.now()-from
     console.log(name.padEnd(30),(s.db>0?'+':'')+s.db.toFixed(1).padStart(5)+' dB',String(s.takes.length).padStart(3)+(s.loops?' loop':' take'),(s.takes[0].length/RATE).toFixed(2).padStart(6)+' s','peak',Math.max(...s.takes.map(peak)).toFixed(2),took.toFixed(0).padStart(5)+' ms')
