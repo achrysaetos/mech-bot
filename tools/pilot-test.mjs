@@ -19,7 +19,7 @@ import {opening} from '../src/arena/marks.js'
 import {jobsFor} from '../src/arena/crew.js'
 import {pathsIn} from '../src/arena/paths.js'
 import {refuge} from '../src/arena/corners.js'
-import {heed} from '../src/arena/pilots/answers.js'
+import {greet, heed} from '../src/arena/pilots/answers.js'
 import {hide} from '../src/arena/pilots/drills.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {KINDS} from '../src/mech/works.js'
@@ -452,6 +452,14 @@ const tests={
     assert.ok(s.fear>20&&s.fear<45,'it sees a gun that reaches '+s.fear);assert.ok(near()>s.fear);assert.ok(near({open:true})>s.fear)
     assert.ok(plans.off.want({...s,seen:true,open:false,threat:1,d:s.fear-3,soon:s.fear-3},me)>.8,'it lets the fire come');const gun=Object.values(me.foe.weapons).find(w=>w.spec.item==='flamethrower');gun.phase='ready';gun.clock=3;assert.equal(me.survey().fear,0,'an empty one still scares it')
     assert.ok(!duel('kestrel','longreach',{seconds:8,ground:open}).me.survey().fear)
+  },
+  'what a rival says about your flamethrower or shotgun is what it does'(){
+    for(const rival of RIVALS)for(const gun of ['flamethrower','breach']){
+      const {me}=duel(rival.mech,'thunderhead',{ground:open,wear:[rival.loadout,tidy(mechs.thunderhead,{right:gun})],until:m=>m.phase==='fight'&&m.pilots[0].plan}),s={...me.survey(),seen:true,open:false,burns:false}
+      me.told.clear()
+      const line=greet(me),[near]=heed({band:[5,20]},s,me).band
+      if(/flamethrower|shotgun/.test(line))assert.equal(near>s.fear&&s.fear>0,!/all the same/.test(line),`${rival.name} says "${line}" and goes in to ${near} m of a ${gun} that reaches ${s.fear}`)
+    }
   },
   'whoever burns runs, also through fire of its own side'(){
     const {me,match:{battle}}=duel('kestrel','longreach',{seconds:8,ground:open}),{f}=me

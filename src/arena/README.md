@@ -120,7 +120,7 @@ A pilot sees what you wear. In the first moments of a round it names one thing a
 | You carry | What it does | So |
 | --- | --- | --- |
 | Laser | Turns the side whose armor is gone away from you, more than from anything else | Strip two sides before you use it |
-| Flamethrower, shotgun | Stays out of their reach while they are loaded and its own guns reach further. Kestrel backs away when you come close | Go round a wall, or let it spend its shots first |
+| Flamethrower, shotgun | Stays out of their reach while they are loaded and its own guns reach further. Kestrel backs away when you come close. Wren has only guns for close quarters itself, says so and comes in | Go round a wall, or let it spend its shots first. Let Wren come |
 | Guided missiles, swarm | Runs behind a wall that is close enough, or goes into smoke | Fire when it stands in the open, or when it is in the middle of a plan |
 | Mortar, napalm, grenades | Leaves its corner after one turn, and walks out from under the shells | Aim beside the corner, where it goes |
 | Heavy armor | Kestrel runs round you, and Stiletto does that anyway. The others shoot at what no plate covers, if their guns are light | Turn with it, and keep a wall at your back |

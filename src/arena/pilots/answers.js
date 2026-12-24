@@ -50,6 +50,11 @@ export function prey(p,what){
   const c=(battle.cables??[]).find(c=>c.target===f.id&&c.phase!=='home')
   return c?{at:c.at.clone().lerp(c.from,LINE),vel:f.drive.vel}:null
 }
+// Metres that keep it out of a close gun which reaches `reach`, 0 when its own guns reach no further than that.
+function outside(p,reach){
+  const near=reach+CLEAR
+  return max(0,...p.kit.map(w=>bite(w.spec,p.foe.mech)))<near+2?0:near
+}
 export function heed(orders,s,p){
   // Fire goes out sooner on the run, and its own guns only add to the heat.
   if(s.burns&&!p.f.swap)return {...orders,...orders.pace==='still'?{at:null,band:[s.d-6,s.d+14],side:.6*p.book.side}:{},pace:'run',brace:false,firm:false,heat:min(orders.heat??75,55)}
@@ -57,8 +62,8 @@ export function heed(orders,s,p){
   // about coming close has weighed that already.
   const {band,close}=orders
   if(!band||!s.fear||close)return orders
-  const own=max(0,...p.kit.map(w=>bite(w.spec,p.foe.mech))),near=s.fear+CLEAR
-  return own<near+2||band[0]>=near?orders:{...orders,band:[near,max(band[1],near+10)]}
+  const near=outside(p,s.fear)
+  return !near||band[0]>=near?orders:{...orders,band:[near,max(band[1],near+10)]}
 }
 
 // `off` is for a mech whose own book has no plan for someone who comes too close.
@@ -90,10 +95,15 @@ export const answers=({near})=>({
     orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,prey:'cable',heat:97})}
 })
 
-// What it says when it has seen this on you. Each line is a promise, and the code above keeps it.
+// What it says when it has seen this on you. Each line is a promise, and the code above keeps it. Whoever has only guns
+// for close quarters itself cannot stay out of yours.
+const shy=(id,line,bold)=>p=>{
+  const reach=bite(guns(p.foe).find(w=>w.spec.item===id)?.spec??{},p.f.mech)
+  return !reach||reach>NEAR?null:outside(p,reach)?line:bold
+}
 const LINES={
-  flamethrower:'A flamethrower. I stay out of its reach.',
-  breach:'A shotgun. Not up close, then.',
+  flamethrower:shy('flamethrower','A flamethrower. I stay out of its reach.','A flamethrower. I come close all the same.'),
+  breach:shy('breach','A shotgun. Not up close, then.','A shotgun. I come close all the same.'),
   harpoon:'A harpoon. I will shoot the cable.',
   drones:'Drones. Those go first.',
   overdrive:'Overdrive. I can wait that out.',
