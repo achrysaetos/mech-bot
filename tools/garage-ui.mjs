@@ -127,7 +127,7 @@ try{
   assert.equal((await go.text()).trim(),'')
   await go.finish(true,'rotary')
   assert.match(await go.text(),/You won[^]*Kessel is down[^]*1 won, 0 lost[^]*You keep the[^]*Rotary cannon/i)
-  assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isHidden('.ar-rack'));await go.within('result');await go.snap('result')
+  assert.ok(await page.isHidden('#arenaPad'));assert.deepEqual(await page.$$eval('.ar-rack button',all=>all.filter(b=>b.checkVisibility({visibilityProperty:true})).map(b=>b.title)),['Menu (Esc)']);await go.within('result');await go.snap('result')
   await page.keyboard.press('n');assert.ok(!await page.$('dialog[open]'),'N opens a dialog behind the result')
   await page.keyboard.press('Enter');await go.home();await go.phase('prize')
   assert.match(await go.text(),/Rotary cannon[^]*Yours/i);await go.within('prize')

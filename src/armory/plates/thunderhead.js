@@ -12,7 +12,7 @@ function drawChest(f){
 // ---- Shoulders: the slope over the lamp, and a cap over the outer edge. The left forearm comes up beside it in the stance ----
 const shoulder=skin({
   a:[2.96,8.83,1.46],b:[3.8,8.68,1.46],c:[3.95,8.9,.83],d:[2.84,9.1,.83],e:[4.36,8.43,.83],
-  p:[3.97,8.88,.78],q:[4.4,8.4,.78],r:[4.4,8.4,-1.22],s:[3.97,8.88,-1.22],t:[4.55,7.96,.78],u:[4.55,7.96,-1.22]
+  p:[3.97,8.88,.78],q:[4.4,8.4,.78],r:[4.4,8.4,-1.22],s:[3.97,8.88,-1.22],t:[4.55,7.96,.7],u:[4.55,7.96,-1.14]
 },{brow:'a b c d',corner:'b e c',slope:'p q r s',side:'q t u r'},{core:[3.4,8,0],out:.17,t:.15})
 function drawShoulder(f){
   const {brow,slope,side}=shoulder.draw(f,'light')

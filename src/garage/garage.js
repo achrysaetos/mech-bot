@@ -218,7 +218,9 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   // The gun that the wall gets on your next visit, and the fight that a rematch repeats.
   let prize=null,shown=null,again=null
   // The fight is over and the arena still shows it. The words come up over that picture.
+  // Without a match they go again, because the next fight begins.
   function over(match){
+    if(!match){screens.show(null);return}
     const {winner,player,tally}=match,{fighters}=match.battle
     if(player<0||fighters.length!==2)return false
     const me=fighters[player],other=fighters[1-player],won=winner===null?null:winner===me.team,mine=tally[player],theirs=tally[1-player]
