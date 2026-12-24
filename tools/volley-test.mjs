@@ -18,7 +18,7 @@ const check=(name,fn)=>{fn();pass.push(name)}
 
 for(const [name,round] of Object.entries(ROUNDS))check('round '+name,()=>{
   for(const part of [round.body,round.sheds?.body])assert.ok(!part||MODELS[part],name+' needs the model '+part)
-  assert.ok(round.tracer||round.motor||round.beam||round.layer&&existsSync('src/arena/fx/'+round.layer+'.js'),name+' would be invisible')
+  assert.ok(round.tracer||round.motor||round.beam||round.own||round.layer&&existsSync('src/arena/fx/'+round.layer+'.js'),name+' would be invisible')
 })
 check('every weapon that names its round names one that exists',()=>{for(const s of [...mechs.flatMap(m=>Object.values(m.weapons)),...Object.values(crane).map(g=>g.weapon)])assert.ok(!s.round||ROUNDS[s.round],'no round is called '+s.round)})
 

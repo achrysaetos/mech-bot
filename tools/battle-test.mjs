@@ -37,13 +37,16 @@ const wall=[{at:[0,10],size:[12,12,1]}]
 // `back` switches the interceptor on.
 const carrier=(carry,o={})=>block({id:'carrier',...o,
   joints:{turret:{at:[0,6.3,0],parent:'base',turn:{y:{'guard.yaw':1}}},cells:{at:[0,6.6,0],parent:'turret',turn:{x:{'guard.pitch':1}}}},
-  parts:{smoke:{joint:'base'},turret:{joint:'turret'},cells:{joint:'cells'},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{joint:'base'}]))},
+  parts:{smoke:{joint:'base'},interceptor:{joint:'base'},turret:{joint:'turret'},cells:{joint:'cells'},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{joint:'base'}]))},
   mounts:{interceptor:{part:'cells',at:[0,0,.4]}},
   zones:{smoke:{hp:60,sheds:true},interceptor:{hp:70,sheds:true},...Object.fromEntries([0,1,2,3].map(i=>['brick'+i,{hp:22,sheds:true}])),...o.zones},
   hit:[{zone:'smoke',part:'smoke',box:[[0,5,-2.5],[1,1,1]]},{zone:'interceptor',part:'cells',box:[[0,0,0],[1,.6,1]]},
     ...[0,1,2,3].map(i=>({zone:'brick'+i,part:'brick'+i,box:[[i<2?-1:1,i%2?1.5:4.5,2.2],[2,3,.4]]}))],
   support:{carry,fits:['smoke','bricks','interceptor']},items:carry.map(id=>({id,trigger:{smoke:'hip',interceptor:'back'}[id]??null,item:ITEMS[id]}))})
 const ON=(b,i)=>({back:i===0})      // switches the interceptor on
+// A Kestrel that presses the button of its charges at these ticks, and what has bitten.
+const charged=battle=>battle.fields.filter(p=>p.kind==='charge')
+const taps=(at,...ticks)=>(b,i)=>{const p=typeof at==='function'?at(b):at;return {hip:ticks.some(t=>i>=t&&i<t+6),aim:p.toArray?.()??p}}
 const guided={kind:'missile',slot:'primary',mount:'gun',damage:20,cooldown:9,burst:4,gap:.1,speed:42,range:200,homing:3,splash:2}
 const tests={
   'the same seed and inputs give the same fight'(){
@@ -509,11 +512,50 @@ const tests={
   'the launcher rocks and comes to rest, and the turret follows a threat without a jump'(){
     const rock=[],turn=[];let last=0
     const {of}=fight(block({weapons:{w:{...guided,burst:14,gap:.05}}}),carrier(['interceptor','smoke']),{far:70,ticks:900,reply:(b,i)=>({hip:i===700,back:i===0}),input:(b,i)=>({primary:i<700,target:1,aim:[0,4,70]}),each:b=>{
-      const {cues}=b.fighters[1].drive;rock.push(cues['smoke.recoil']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
+      const {cues}=b.fighters[1].drive;rock.push(cues['raise.smoke']||0);turn.push(Math.abs(cues['guard.yaw']-last));last=cues['guard.yaw']
     }})
     const [{dir}]=of('smoke'),shot=of('intercept')[0]
     assert.ok(rock.slice(0,700).every(v=>!v)&&Math.max(...rock)>.1&&rock.at(-1)===0);assert.ok(Math.abs(Math.hypot(...dir)-1)<.01)
     assert.ok(Math.max(...turn)<.13,'it turns no faster than its motor');assert.ok(shot.at[2]<shot.from[2],'it shoots at what comes from the front')
+  },
+  'a charge bites, rides along with the mech, and goes off when its owner says so'(){
+    const {battle,of}=fight(thrower,kestrel,{far:26,ticks:420,toughness:9,reply:{side:1},input:taps(b=>b.fighters[1].centre,0,60,330),each:(b,i)=>{
+      if(i!==320)return
+      const [p]=charged(b),foe=b.fighters[1]
+      assert.equal(b.fighters[0].system('charges').armed,2);assert.equal(p.on.who,1)
+      assert.ok(p.at.distanceTo(foe.drive.pos)<9&&Math.abs(foe.drive.pos.x)>5,'it went along: '+foe.drive.pos.x)
+    }})
+    assert.deepEqual(of('throw').map(e=>e.left),[2,1]);assert.deepEqual(of('stick').map(e=>e.shot),of('throw').map(e=>e.shot));assert.deepEqual(of('trigger').map(e=>e.count),[2])
+    const blasts=of('blast'),impacts=of('impact');assert.deepEqual(blasts.map(e=>[e.by,e.on.who]),[[0,1],[0,1]]);assert.deepEqual(impacts.map(e=>e.field),blasts.map(e=>e.field))
+    assert.ok(blasts[1].time-blasts[0].time<.1&&of('hit',1).every(e=>e.weapon==='charges'));assert.ok(of('hit',1).reduce((n,e)=>n+e.damage,0)>120);assert.equal(battle.fields.length,0)
+  },
+  'one press is one charge, and an early press sets off the last one as soon as it can'(){
+    const held=fight(thrower,target,{far:26,ticks:400,input:b=>({hip:true,aim:b.fighters[1].centre.toArray()})});assert.equal(held.of('throw').length,1);assert.equal(held.of('blast').length,0)
+    const {of}=fight(thrower,target,{far:26,ticks:700,toughness:9,input:taps(b=>b.fighters[1].centre,0,60,120,180)})
+    assert.equal(of('throw').length,3);assert.equal(of('empty').length,1);assert.equal(of('blast').length,3)
+  },
+  'a charge holds on to walls and floors, and drops when they go'(){
+    const solids=[{at:[0,14],size:[12,12,1]}],{of}=fight(thrower,target,{far:40,ticks:420,arena:{solids},input:taps([0,7,14],0),each:(b,i)=>{
+      if(i===200){const [p]=charged(b);assert.equal(p.on,null);assert.ok(Math.abs(p.at.z-13.5)<.1&&p.out.z<-.9&&p.at.y>4);b.restage([])}
+    }})
+    assert.equal(of('slip').length,1);assert.equal(of('stick').length,2);const {at,dir}=of('stick')[1];assert.ok(at[1]<.1&&dir[1]>.9,'it lies on the floor: '+at)
+  },
+  'a charge falls off with the arm that it sits on'(){
+    const {of}=fight(thrower,kestrel,{far:26,ticks:420,toughness:9,input:taps(b=>{const v=b.fighters[1].volumes.find(v=>v.zone==='armR');return v?.at??v?.a??[0,0,0]},0),each:(b,i)=>{
+      const [p]=charged(b),[a,e]=b.fighters
+      if(i===200){assert.equal(p.on.zone,'armR');b.damage(a,e,'armR',9e4,'w',e.centre,new Vector3(0,0,1))}
+    }})
+    assert.equal(of('slip').length,1);assert.ok(of('stick')[1].at[1]<.1)
+  },
+  'who shoots a charge sets it off, and those beside it, against its owner too'(){
+    const gun=block({mounts:{gun:{part:'hull',at:[0,3,2.1]}},joints:{gun:{at:[0,3,0],parent:'base',aim:{mount:'gun',pitch:[-1.5,1.5]}}},parts:{gun:{joint:'gun'}},weapons:{w:{...beam,damage:1}}})
+    gun.mounts.gun.part='gun'
+    const {of}=fight(thrower,gun,{far:40,ticks:420,toughness:9,input:taps([0,0,8],0,60),reply:(b,i)=>{const [p]=charged(b);return p?{primary:i>300,aim:p.at.toArray()}:{}}})
+    assert.deepEqual(of('blast').map(e=>e.by),[1,1]);assert.equal(of('trigger').length,0);assert.ok(of('hit',0).some(e=>e.weapon==='charges'&&e.by===1))
+  },
+  'the anti-missile gun shoots charges out of the air'(){
+    const {of}=fight(thrower,kestrel.wear({hip:'interceptor'}),{far:34,ticks:500,reply:(b,i)=>({hip:i===0}),input:taps(b=>b.fighters[1].centre,150,240,330)})
+    assert.equal(of('throw').length,3);assert.deepEqual(of('intercept').map(e=>e.shot),of('throw').map(e=>e.shot));assert.equal(of('stick').length,0);assert.deepEqual([...new Set(of('intercept').map(e=>e.gun))],[1,2])
   },
   'a box that is shot off takes its system with it'(){
     const {battle}=fight(target,carrier(['interceptor','smoke']),{ticks:1}),[a,e]=battle.fighters,to=e.centre
@@ -538,14 +580,15 @@ const tests={
     assert.ok(seen.size>9)
   }
 }
-const kestrel=await loadMech('kestrel'),roster=await Promise.all(mechIds().map(loadMech))
+const kestrel=await loadMech('kestrel'),roster=await Promise.all(mechIds().map(loadMech)),thrower=kestrel.wear({hip:'charges'})
 function pilot(b,i,n){
   const me=b.fighters[n],foe=b.fighters[1-n],to=foe.drive.pos.clone().sub(me.drive.pos)
   const turn=Math.atan2(to.x,to.z)-me.drive.yaw
   return {steer:Math.atan2(Math.sin(turn),Math.cos(turn))*3,forward:to.length()>25?1:0,side:Math.sin(i/90+n),boost:i%400<60,jump:i%500===300,aim:foe.centre.toArray(),target:foe.id,primary:true,secondary:i%240>120,special:true}
 }
+// node tools/battle-test.mjs charge   Only the tests with this in their name.
 let failed=0
-for(const [name,run] of Object.entries(tests)){
+for(const [name,run] of Object.entries(tests).filter(([name])=>name.includes(process.argv[2]??''))){
   try{run();console.log('ok   '+name)}
   catch(e){failed++;console.log('FAIL '+name+'\n'+(e.stack||e).split('\n').slice(0,14).join('\n'))}
 }

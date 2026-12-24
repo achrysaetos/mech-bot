@@ -54,6 +54,7 @@ export const vents=battle=>{
 | Hook | When, and what it returns |
 | --- | --- |
 | `input(input,f)` | Before a mech obeys its pilot. Returns the input to use |
+| `pace(factor,f)` | How fast its legs carry and turn it. 1 is as fast as it can with what it has left. From about 1.6 its feet no longer follow |
 | `before(dt)` | Everyone has moved and is posed. No weapon has fired yet |
 | `ready(yes,f,w)` | A trigger is pulled and the weapon could fire. Return false to hold it back |
 | `warmth(amount,f)` | Heat that something makes. Return the heat to add |
@@ -63,10 +64,12 @@ export const vents=battle=>{
 | `spread(radians,f,spec)` | Scatter of the shot that is leaving. Returns the radians to use |
 | `fired(f,w,at,dir)` | A shot has just left the barrel |
 | `sees(yes,from,e)` | Can `e` be made out from this point? Ask with `battle.sees(from,e)`. Missiles, computer pilots and the display do |
+| `seek(goal,s)` | Where the missile `s` steers to, the middle of its target. Return another point, or null and it flies straight on |
 | `trace(hit,from,step,r,owner)` | What a moving ball meets first: `{t,who,zone}`, with `t` as a share of `step`. Return a nearer hit, or the same one |
 | `landed(f,spec,hit,at,dir,source)` | A shot, a beam or a blow has met something. `hit.who` is null for scenery |
 | `zone(name,{who,spec,amount})` | Which zone a hit counts for, before armour. Return another name to pass the hit on, as a brick does to the hull behind it |
 | `blow(amount,{by,who,zone,struck,spec,weapon,side,at,dir,source})` | Damage after armour, before it lands. Return what is left, or 0 to stop it. `struck` is the name of the zone that was hit first. `spec` is null for the ring and the count |
+| `hard(share,e,zone,side)` | How hard the plate on one side of a zone is, 1 for cold steel. Hot plate of .5 stops as much as cold plate that is worn to half, and is used up twice as fast |
 | `restage(solids)` | The cover has changed for the next round. `battle.solids` already holds the new pieces |
 | `flight(hit,s,step,dt)` | A shot is about to move by `step`. `hit` is what it meets on the way. Return it, or null when you have moved the shot `s` yourself |
 | `clear()` | Every shot and field was taken away, between two rounds |

@@ -23,7 +23,7 @@ export const broadside={
     // All eighteen tubes in one go. It plants its feet first.
     ripple:{hold:[2.8,4],say:'All tubes.',want:(s,p)=>s.seen&&s.d>14&&s.d<65&&s.heat<48&&p.kit.some(w=>pods(w)&&!w.clock)?(s.open?1.1:.8):0,done:(s,p)=>!p.kit.some(w=>pods(w)&&(w.phase==='firing'||!w.clock)),
       begin:(s,p)=>{p.at=p.f.drive.pos.clone()},
-      orders:(s,p)=>({at:p.at,pace:'still',firm:true,main:pods,call:true,fire:warned(p,pods,1),heat:98})},
+      orders:(s,p)=>({at:p.at,pace:'still',firm:true,main:pods,call:true,fire:warned(p,pods,1.5),heat:98})},
     // Someone it cannot catch. It takes the middle and lets them come.
     hold:{hold:[3,6],say:'I can wait.',want:(s,p)=>s.d>55&&p.plan?.id==='advance'?.6:0,done:s=>s.d<40,
       begin:(s,p)=>{p.at=p.seek(({at,walk,wall})=>(wall?.4:0)-at.length()/60-walk/30)},

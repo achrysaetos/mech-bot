@@ -14,14 +14,15 @@ support, cockpit match, in a worker                                             
 | `dsp.js` | The tools: noise, tones, struck metal, blasts, filters, loops |
 | `clips/` | The recordings, and `credits.json` with where each one is from |
 | `parts.js` | What guns, mechs and machines share: clacks, rams, casings, shots, launches, charges |
-| `guns/<mech>.js`, `guns.js` | `GUNS[id]={charge,shot,after}`, and `burn`, a loop for a gun that is held, or `land` for where its round lands. `guns/fire.js` also makes everything that burns crackle. `guess(spec)` makes a voice for a gun without an entry |
+| `guns/<mech>.js`, `guns.js` | `GUNS[id]={charge,shot,after,more}`. `more` holds what else a gun does, by name. A `burn` plays for as long as a gun is held, a `land` where its round ends. `guess(spec)` makes a voice for a gun without an entry |
 | `machines.js` | `CHARACTERS[id]`: feet, joints, engine and thrusters of each mech. Without an entry the weight decides |
 | `impacts.js` | Hits, explosions, breaking cover, parts that tear off, shots in flight |
 | `wounds.js` | Broken machinery: shots that go in, plates that tear off, pieces that fail, jammed guns, joints that grind |
 | `place.js` | The arena's machines, weather, crane, crews and echo |
 | `stands.js` | The crowd and the horns |
 | `ui.js`, `garage.js` | Menus and the garage |
-| `support.js` | Smoke, armour bricks, interceptor, vents, and the change of guns |
+| `support.js` | Armour bricks, vents, and the change of guns |
+| `guns/gear.js` | What hangs at the hip: smoke, charges and the anti-missile gun |
 | `cockpit.js` | Warnings, and the hull around the pilot. Only heard by the person who plays |
 | `moments.js` | One entry for each event of a fight. An event without an entry is silent |
 | `score.js` | Everything that goes on for a while: engines, joints, missiles, crowd, warnings |

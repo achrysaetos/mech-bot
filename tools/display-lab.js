@@ -48,6 +48,7 @@ window.fight=(ids,{seed=4,play=true,sky='',mode}={})=>{
   const lab={match,dash,hands,input:next=>input=next,
     // The crosshair, seen through the real camera of the player: both stand still, the rival `side` metres to the left and
     // `ahead` metres away. `gun` is the trigger that is in use, `to` moves the crosshair, in shares of half the picture height.
+    get battle(){return match.battle},
     aim({view='high',side=0,ahead=36,slot='primary',to=[0,0],seconds=.8,hold=false}={}){
       const {battle}=match,[me,rival]=battle.fighters,ratio=innerWidth/innerHeight,camera=new PerspectiveCamera(40,ratio,.5,400)
       while(match.phase==='ready')match.step({})
@@ -62,7 +63,7 @@ window.fight=(ids,{seed=4,play=true,sky='',mode}={})=>{
       let glassy=0,n=0
       for(let i=0;i<seconds*120;i++){
         sight.track(1/120,gun())
-        for(const e of battle.step([{...sight.steer({}),aim:sight.aim.toArray(),target:sight.lock,...hold&&{[slot]:true},...input},{}])){dash.event(e);front.event(e)}
+        for(const e of battle.step([{...sight.steer({}),aim:sight.aim.toArray(),target:sight.lock,...hold&&i>48&&{[slot]:true},...input},{}])){dash.event(e);front.event(e)}
         if(i%2)continue
         camera.position.copy(sight.eye);camera.lookAt(sight.eye.clone().add(heading(sight.yaw,sight.pitch)));camera.updateMatrixWorld();camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
         dash.update(1/60,{hands,watch:0});const t=performance.now();front.update(1/60,{hands,camera,hidden:false,floor:150});glassy+=performance.now()-t;n++;thumbs?.draw(own,match.battle,{offer:false,many:false})

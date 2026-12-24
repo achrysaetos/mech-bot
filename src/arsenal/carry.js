@@ -10,7 +10,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name text good cost family shots kick mass hp finishes weapon after muzzle dir tail tip chambers casing vents clasp joints parts signals heats slot aim only built pair gear rules pilot answers outfit handling side seats zone draft'.split(' ')
+const GUN='id name text good cost family shots kick mass hp finishes weapon after muzzle dir tail tip chambers casing vents clasp joints parts signals heats slot aim only built pair gear loads rules pilot answers outfit handling side seats zone draft'.split(' ')
 const YAW={R:[-.25,.4],L:[-.4,.25]}
 
 // The gun in the left hand has the name of the same gun in the right one with an L behind it, so that a mech can
@@ -21,7 +21,8 @@ const across=([a,b])=>[-b,-a]
 
 // The joints and parts of one gun, named after it, in the format of a biped blueprint. `name` is what its parts are
 // called and `id` what its weapon, its zone and its signals are called. Without `feed` and `grip` it hangs in a rack.
-export function mounted(gun,{joint,at,turn=O,scale=1,mirror=false,feed,grip,fist=.4},lamps,{id=gun.id,name=id,mounts=[]}={}){
+// `fit` of a seat goes to the drawings of the item, for what differs from one seat to another.
+export function mounted(gun,{joint,at,turn=O,scale=1,mirror=false,feed,grip,fist=.4,fit=null},lamps,{id=gun.id,name=id,mounts=[]}={}){
   const row={at,turn,...mirror&&{mirror},...scale!==1&&{scale:[scale,scale,scale]}},frame=frameOf(row),own=part=>part?name+':'+part:joint
   const named=table=>Object.fromEntries(Object.entries(table).map(([signal,gain])=>[signal.includes('.')?signal:signal+'.'+id,gain]))
   // `by` says which of its muzzles a joint points at the target, the first one when left out.
@@ -41,7 +42,7 @@ export function mounted(gun,{joint,at,turn=O,scale=1,mirror=false,feed,grip,fist
   const paint=name=>LAMPS.includes(name)?lamps[name]:gun.id+'/'+name
   // Inside a drawing, f.joint('lift') is the gun's own joint of that name.
   const parts=Object.fromEntries(Object.entries(gun.parts||{}).map(([part,{joint:on,draw,hit}])=>
-    [part==='body'?name:own(part),{joint:own(on),...row,zone:id,hit,draw:f=>draw(f.with({paint,prefix:name+':'}),feed?{feed,grip,fist,side:mirror?'L':'R'}:null)}]))
+    [part==='body'?name:own(part),{joint:own(on),...row,zone:id,hit,draw:f=>draw(f.with({paint,prefix:name+':'}),feed?{feed,grip,fist,side:mirror?'L':'R'}:fit)}]))
   return {joints,parts}
 }
 // Signals that a gun works out itself from its own levels: {name:level=>number}, where level('raise') reads one.
@@ -50,6 +51,8 @@ export const senses=(g,id=g.id)=>Object.fromEntries(Object.entries(g.signals||{}
 export const glows=(g,id=g.id,name=id)=>Object.fromEntries(Object.entries(g.heats||{}).map(([part,signal])=>[part==='body'?name:name+':'+part,signal+'.'+id]))
 export const paints=g=>Object.fromEntries(Object.entries({...palette,...g.finishes}).map(([name,row])=>[g.id+'/'+name,row]))
 const muzzles=gun=>gun.muzzle?Array.isArray(gun.muzzle[0])?gun.muzzle:[gun.muzzle]:[]
+// `tip` names the part that the muzzles are on, one for all of them or a list with one for each.
+const tipOf=(g,i,name)=>{const tip=Array.isArray(g.tip)?g.tip[i]:g.tip;return tip?name+':'+tip:name}
 const mountsOf=(gun,id=gun.id)=>muzzles(gun).map((_,i,all)=>all.length>1?id+'.'+(i+1):id)
 // What the rules know about a gun on a trigger.
 const weaponOf=(g,slot,mount,more)=>({...g.weapon,name:g.name,slot,...g.family&&{family:g.family},...g.kick!==undefined&&{impulse:g.kick},mass:g.mass??4,mount,item:g.id,...g.handling&&{handling:g.handling},...more})
@@ -82,7 +85,7 @@ export function equip(spec){
       const id=side==='L'?inLeft(g.id):g.id,own=mountsOf(g,id),{joints,parts}=mounted(g,seat,lamps,{id,mounts:own})
       Object.assign(out.joints,joints);Object.assign(out.parts,parts)
       Object.assign(out.finishes,paints(g));Object.assign(out.signals,senses(g,id));Object.assign(out.heats,glows(g,id))
-      muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:g.tip?id+':'+g.tip:id,at:p,...g.dir&&{dir:g.dir}})
+      muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:tipOf(g,i,id),at:p,...g.dir&&{dir:g.dir}})
       out.weapons[id]=weaponOf(g,g.slot&&g.slot!=='hand'?g.slot:slot,own,{hand:side,place:side==='L'?'left':'right'})
       out.zones[id]=zoneOf(g);table[id]=side==='L'?{...g,id}:g;mounts[id]=own[0]
     }
@@ -113,7 +116,7 @@ export function hang(spec,g,seat,slot){
     const on={...pose,joint:joint.replace(/\.[LR]$/,'.'+s),at:[mirror?-x:x,...yz],mirror}
     const {joints,parts}=mounted(g,on,lamps,{id,name,mounts:own})
     Object.assign(out.joints,joints);Object.assign(out.parts,parts);Object.assign(out.heats,glows(g,id,name))
-    muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:g.tip?name+':'+g.tip:name,at:p,...g.dir&&{dir:g.dir}})
+    muzzles(g).forEach((p,i)=>out.mounts[own[i]]={part:tipOf(g,i,name),at:p,...g.dir&&{dir:g.dir}})
     fires.push(own)
   }
   Object.assign(out.finishes,paints(g));Object.assign(out.signals,senses(g))
@@ -121,6 +124,8 @@ export function hang(spec,g,seat,slot){
   const [l,r=[]]=fires,mount=r.length?l.flatMap((m,i)=>[m,r[r.length-1-i]]):l
   if(g.weapon)out.weapons[id]=weaponOf(g,slot,seat.mounts??mount,{place:g.slot})
   if(Object.keys(g.parts||{}).length)out.zones[id]=zoneOf(g)
+  // The parts that go one by one as it is used up, last one first. src/mech/support.js hides them.
+  if(g.gear&&g.parts)out.support={...out.support,loads:{...out.support?.loads,[id]:(g.loads||[]).map(n=>id+':'+n)}}
   return out
 }
 // The turn of a coupling whose guns point from a to b in the rest pose, right side in model coordinates.

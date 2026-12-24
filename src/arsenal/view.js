@@ -14,7 +14,8 @@ export const ARENA={signal:[0xd98a1c,.11,.235,0xff9a12,2.6],hot:[0xffd9a0,.07,.2
 
 // A blueprint that is nothing but the gun.
 export function gunMech(gun){
-  if(!made.has(gun))made.set(gun,blueprint(gun,mounted(gun,{joint:'plate',at:O},LAMPS,{mounts:[gun.id]})))
+  const m=gun.muzzle,ends=Array.isArray(m?.[0])?m.length:1
+  if(!made.has(gun))made.set(gun,blueprint(gun,mounted(gun,{joint:'plate',at:O},LAMPS,{mounts:Array(ends).fill(gun.id)})))
   return made.get(gun)
 }
 // What a gun throws out after a shot, base at the origin, along +z.
@@ -26,7 +27,7 @@ export function caseView(gun){
 function blueprint(gun,{joints,parts}){
   const {id}=gun
   return defineMech({id:'gun-'+id.toLowerCase(),name:gun.name,height:3,finishes:{...palette,...ARENA,...paints(gun)},
-    joints:{plate:{at:O},...joints},parts,signals:senses(gun),heats:Object.fromEntries(Object.entries(glows(gun)).filter(([part])=>parts[part])),mounts:{[id]:{part:id,at:[gun.muzzle].flat(2).slice(0,3)}},
+    joints:{plate:{at:O},...joints},parts,signals:senses(gun),heats:Object.fromEntries(Object.entries(glows(gun)).filter(([part])=>parts[part])),mounts:{[id]:{part:id,at:[gun.muzzle??O].flat(2).slice(0,3)}},
     // Its frame is that of its plate, so dust that climbs from the floor would cover all of it.
     weather:{dust:.25},
     // Its only use is that the joints know the signals of the gun.

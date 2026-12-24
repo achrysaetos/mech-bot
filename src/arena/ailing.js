@@ -19,7 +19,7 @@ const SIDES=['front','rear','side','top'],HIDDEN=2.2 // metres that whole armour
 const KIND={
   reactor:{hole:1.15,look:0},cooling:{hole:.95,look:.1},feed:{hole:.42,look:.2},
   hip:{hole:.65,look:.2,oil:1},knee:{hole:.65,look:.2,oil:1},ankle:{hole:.42,look:.2,oil:.7},shoulder:{hole:.55,look:.2,oil:.9},elbow:{hole:.42,look:.2,oil:.7},motor:{hole:.45,look:.2,oil:.5},
-  barrel:{},optics:{},gyro:{},thruster:{}
+  optics:{hole:.38,look:.1},barrel:{},gyro:{},thruster:{}
 }
 const LEG=/^(hip|knee|ankle)$/
 const COURSE=[0,1,3,6.5] // metres that oil runs down a leg from a joint at each stage

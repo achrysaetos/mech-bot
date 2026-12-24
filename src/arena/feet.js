@@ -148,7 +148,7 @@ export function dodge(p){
 // ---- How it stands ----
 const CANTS=[0,.5,-.5,.8,-.8,1.15,-1.15,1.5,-1.5,1.9,-1.9] // radians that its hips may look past the target
 const TWIST=.05                          // what each of those radians costs: it walks slower sideways
-const MINDS=[[/^leg/,.6],[/^arm/,.45],[/^head/,.3],[/./,.35]] // how much it minds a hole in a part. A hole in the core counts 1
+const MINDS=[[/^leg/,.7],[/^arm/,.45],[/^head/,.3],[/./,.35]] // how much it minds a hole in a part. A hole in the core counts 1
 const FIRE=1.2                           // and what all its guns together are worth, for those that would not reach the target
 const ROUND=16                            // directions from which it checks what its shield covers
 // How far a gun swings to both sides of the hips. Missiles find the way by themselves.

@@ -1,5 +1,6 @@
 // node tools/motion.mjs --mech=id --play=walk [--view=side,front] [--frames=12] [--fps=30] [--size=480x480] [--zoom=1]
 // node tools/motion.mjs --mech=id --script=mine.mjs
+// --wear=back:leapjets puts something on the mech first.
 // Films a motion: one strip of frames and one mp4 for each view, in checks/motion/. Also measures what
 // the eye misses: planted feet that slide, joints that jump, and parts that go through the floor.
 import {mkdirSync, writeFileSync, rmSync} from 'node:fs'
@@ -10,6 +11,7 @@ import {build} from 'esbuild'
 import {launch} from './browser.mjs'
 import {loadMech, mechIds} from './mechs.mjs'
 import {plays} from './motion/plays.mjs'
+import {read} from '../src/armory/loadout.js'
 import {measure, report} from './motion/measure.mjs'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
@@ -20,7 +22,8 @@ async function film(jobs){
   try{
     await Promise.all(jobs.map(async ({id,script,name,play,views,frames,fps,size,zoom,video})=>{
       const {outputFiles:[{text}]}=await build({stdin:{contents:"import './page.js'",resolveDir:root+'tools/motion'},write:false,bundle:true,format:'iife',target:'es2022',define:{SIZE:JSON.stringify(size)},plugins:[{name:'motion',setup(b){
-        b.onResolve({filter:/^mech$/},()=>({path:root+'src/mechs/'+id+'/mech.js'}))
+        b.onResolve({filter:/^mech$/},()=>({path:'mech',namespace:'mech'}))
+        b.onLoad({filter:/.*/,namespace:'mech'},()=>({resolveDir:root,contents:`import mech from './src/mechs/${id}/mech.js'\nimport {read} from './src/armory/loadout.js'\nexport default mech.wear(read(${JSON.stringify(wear)}))`}))
         b.onResolve({filter:/^play$/},()=>({path:'play',namespace:'play'}))
         b.onLoad({filter:/.*/,namespace:'play'},()=>({resolveDir:root,contents:script?'export {default} from '+JSON.stringify(resolve(script)):`import {plays} from './tools/motion/plays.mjs'\nexport default plays[${JSON.stringify(name)}]`}))
       }}]})
@@ -44,10 +47,10 @@ async function film(jobs){
     }))
   }finally{await browser.close()}
 }
-const f=flags(),ids=f.mech==='all'?mechIds():(f.mech||'kestrel').split(','),script=f.script,names=script?[basename(script).replace(/\.\w+$/,'')]:(f.play||'walk').split(',')
+const f=flags(),{wear=''}=f,ids=f.mech==='all'?mechIds():(f.mech||'kestrel').split(','),script=f.script,names=script?[basename(script).replace(/\.\w+$/,'')]:(f.play||'walk').split(',')
 const jobs=[]
 for(const id of ids){
-  const mech=await loadMech(id)
+  const mech=(await loadMech(id)).wear(read(wear))
   for(const name of names){
     const play=script?(await import(pathToFileURL(resolve(script)))).default:plays[name]
     if(!play)throw Error('No play '+name+'. Known: '+Object.keys(plays).join(', '))
