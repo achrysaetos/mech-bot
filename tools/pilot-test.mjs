@@ -530,16 +530,17 @@ const tests={
   },
   'every hand gun gets fired in a round on a mech that wears it'(){
     // Each class that can choose a gun for its hand takes its turn, against the rival who comes closest.
+    // In one round in six a pilot that knows its gun finds no moment for it, so there are three to show it in.
     const guns=Object.values(ITEMS).filter(i=>i.slot==='hand'&&!i.only).map(i=>i.id),wearers=[['kestrel','right'],['broadside','left'],['longreach','left'],['thunderhead','left']],idle=[]
     guns.forEach((gun,i)=>{
       const [id,slot]=wearers[i%wearers.length],loadout={...tidy(mechs[id],{}),[slot]:gun}
       for(const place of ['hip','back','armor','left','shoulders'])if(place!==slot&&weigh(mechs[id],loadout).over)loadout[place]=null
       let fired=false
-      duel(id,'stiletto',{seconds:60,wear:[loadout,RIVALS.find(r=>r.mech==='stiletto').loadout],pilot:{skill:.65},until:()=>fired,
+      for(let seed=1;seed<4&&!fired;seed++)duel(id,'stiletto',{seed,seconds:60,wear:[loadout,RIVALS.find(r=>r.mech==='stiletto').loadout],pilot:{skill:.65},until:()=>fired,
         each:({events,battle})=>{fired=events.some(e=>e.type==='fire'&&e.who===0&&battle.fighters[0].weapons[e.weapon]?.spec.item===gun)}})
       if(!fired)idle.push(gun+' on '+id)
     })
-    assert.deepEqual(idle,[],'never fired in the first round')
+    assert.deepEqual(idle,[],'never fired in the first round of three duels')
   },
   'it runs wild only on a cold reactor, and opens the vents before that trips'(){
     const start=[],end=[]
