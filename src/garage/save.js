@@ -85,8 +85,8 @@ export function sheetOf({mech:id,rival,fits,won,beaten},known){
   const {speed,...weight}=sum(loadout),triggers={...TRIGGERS,...mech.armory.triggers}
   const judged=({good,cost})=>{const lists=[['Good against','you',phrases(good,other,worn)],['Beaten by','foe',phrases(cost,other,worn)]],[pro,con]=lists.map(([,,all])=>all.some(p=>p.hit));return {lists,pro,con}}
   const offer=(slot,item)=>{
-    const next=sum(tidy(mech,{...loadout,[slot]:item?.id??null})),on=(loadout[slot]??null)===(item?.id??null)
-    return {id:item?.id??null,name:item?.name??'Nothing',beside:item?item.mass+' t':'',on,weight:next,speed:next.speed,text:'',...item&&{text:item.text,...judged(item)}}
+    const {speed,...weight}=sum(tidy(mech,{...loadout,[slot]:item?.id??null})),on=(loadout[slot]??null)===(item?.id??null)
+    return {id:item?.id??null,name:item?.name??'Nothing',beside:item?item.mass+' t':'',on,weight,speed,text:'',...item&&{text:item.text,...judged(item)}}
   }
   const row=(slot,name,all,bare)=>({id:slot,name,value:ITEMS[loadout[slot]]?.name??null,mass:ITEMS[loadout[slot]]?.mass??0,fixed:null,input:INPUTS.find(i=>i.id===triggers[slot])?.id??null,
     choices:[...bare?[offer(slot,null)]:[],...all.map(i=>offer(slot,i))]})

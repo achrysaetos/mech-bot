@@ -46,7 +46,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
   const wide=(fov,least=1.5)=>Math.min(78,2*Math.atan(Math.tan(fov*D/2)*Math.max(1,least/lens.aspect))/D)
   const index=()=>mechs.findIndex(m=>m.id===book.state.mech)
   // What the camera shows while you fit a mech out: metres from its berth, how much has to fit in, and from which side.
-  const WHOLE={side:-.7,up:6.75,ahead:0,tall:15.4,wide:13.5,turn:-.2,rise:-.02},MOST=1.16
+  const WHOLE={side:-.7,up:6.75,ahead:0,tall:15.4,wide:13.5,turn:-.2,rise:-.02},MOST=1
   const seen={...WHOLE},orbit={yaw:0,pitch:0,to:[0,0]}
   let room=null            // the part of the screen without text, which grows and shrinks as lists come and go
   // `stand` is the berth in front of the camera, and `open` the place that you are choosing for.
@@ -236,7 +236,24 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     crew.forEach((c,i)=>{const p=ray.ray.intersectBox(c.box,hit),d=p?p.distanceTo(lens.position):Infinity;if(d<near){near=d;best=i}})
     return {mech:best,floor:ray.ray.intersectPlane(floor,hit)?[hit.x,hit.z]:null}
   }
+  // The place that you point at on the mech in front of you: the one whose gear, or whose empty seat, is nearest.
+  function placeAt(e){
+    const {mech}=pointAt(e);if(mech!==stand)return null
+    if(mech!==index())return 'rival'
+    const {fitted,life:{drive}}=crew[mech],{armory:{slots},joints,height}=fitted.mech,at=[e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2]
+    let best=null,near=Infinity
+    for(const slot of Object.keys(slots)){
+      const joint={right:'wrist.R',left:'wrist.L'}[slot]??slots[slot].joint??'chest',spots=fitted.spots(slot,drive)
+      if(!spots.length)spots.push(drive.locate(joint,slots[slot].at??(slot==='armor'?[0,height*.62,0]:joints[joint].at)))
+      for(const p of spots){
+        const {x,y}=p.project(lens),d=Math.hypot((x-at[0])*lens.aspect,y-at[1])
+        if(d<near){near=d;best=slot}
+      }
+    }
+    return best
+  }
   function tap(e){
+    if(phase==='fit'){screens.open(placeAt(e));return}
     if(phase!=='walk')return
     const {mech,floor}=pointAt(e)
     if(mech!==null){

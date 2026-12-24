@@ -20,6 +20,8 @@ body:has(>.gm[data-screen=result])>#arenaPad,body:has(>.gm[data-screen=result])>
 .gm .small{font-size:max(13px,.87em)}
 .gm .rule{display:block;height:1px;background:var(--ink3);transform-origin:0 0}
 .gm .wash{position:absolute;background:var(--dark);opacity:max(var(--need,0),var(--least,0));transition:opacity .5s linear}
+body.inGarage:has(>.gm[data-screen=fit]) canvas{cursor:grab}
+body.inGarage:has(>.gm[data-screen=fit]) canvas:active{cursor:grabbing}
 .gm-said{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .gm .key{height:1.6em;min-width:1.6em;margin:0;font-size:max(12px,.8em);line-height:1}
 .gm[data-hand=touch] .key{display:none}

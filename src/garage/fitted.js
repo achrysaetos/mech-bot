@@ -41,6 +41,7 @@ function boxOf(view,name){
   return boxes.get(geometry)[view.names.indexOf(name)]
 }
 const round=all=>all.reduce((a,b)=>({lo:a.lo.map((n,k)=>min(n,b.lo[k])),hi:a.hi.map((n,k)=>max(n,b.hi[k]))}))
+const centre=({lo,hi})=>lo.map((n,k)=>(n+hi[k])/2)
 // The middle of the upper side, where a hook holds it.
 const topOf=all=>{const {lo,hi}=round(all);return new Vector3((lo[0]+hi[0])/2,hi[1],(lo[2]+hi[2])/2)}
 const same=(a,b)=>a.length===b.length&&a.every((p,i)=>p.view===b[i].view&&p.name===b[i].name)
@@ -58,12 +59,14 @@ export class Fitted{
   get busy(){return this.moves.length>0}
   // What hangs on a hook now: {load,at}, the point that the hook holds, in the world.
   get loads(){return this.moves.filter(m=>m.slot!=='armor'&&m.at).map(load=>({load,at:load.at.clone().applyQuaternion(this.root.quaternion).add(this.root.position)}))}
-  // Where the thing in a slot sits on the mech at rest, or null for a bare one.
-  where(slot){
-    const now=rows(this.mech),bare=rows(this.mech.wear({...this.mech.loadout,[slot]:null})),mine=[...now.keys()].filter(n=>now.get(n)!==bare.get(n))
-    if(!mine.length)return null
-    const {lo,hi}=round(mine.map(n=>boxOf(this.worn.get(n),n)));return lo.map((n,k)=>(n+hi[k])/2)
+  #parts(slot){
+    const now=rows(this.mech),bare=rows(this.mech.wear({...this.mech.loadout,[slot]:null}))
+    return [...now.keys()].filter(n=>now.get(n)!==bare.get(n)).map(name=>({view:this.worn.get(name),name}))
   }
+  // Where the thing in a slot sits on the mech at rest, or null for a bare one.
+  where(slot){const mine=this.#parts(slot);return mine.length?centre(round(mine.map(p=>boxOf(p.view,p.name)))):null}
+  // The middle of each of its parts in the world now.
+  spots(slot,drive){return this.#parts(slot).map(({view,name})=>drive.locate(this.#anchor(view.mech,name),centre(boxOf(view,name))))}
   refine(detail){for(const v of this.drawn.keys())if(v.detail!==detail){v.refine(detail);this.carve(v)}}
   // Put on what this mech carries, one slot after the other. `still` does it at once.
   wear(mech,{still=false}={}){
