@@ -3,18 +3,19 @@
 // rise. Only what burns gives light and nearly nothing gives smoke, so that you still see who stands in it.
 import * as T from 'three'
 import {Tubes, LIGHT, FLAME as TORCH} from '../../flight/tubes.js'
-import {BLAST, FLAME, JET} from '../gas.js'
+import {BLAST, FLAME, JET, PUFF} from '../gas.js'
 import {between} from '../particles.js'
 import {air} from '../../render/layers.js'
 
 const {min,max,sin,cos,hypot,random,PI}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),{smoothstep}=T.MathUtils
-const FIRE=new T.Color(1,.5,.18),SOOT=[.03,.026,.022]
+const FIRE=new T.Color(1,.5,.18),SOOT=[.03,.026,.022],GAS=[.6,.62,.64]
 const HUE=[1,.26,.03],HOT=[1,.42,.1]
 const FAR=26                      // metres after which the stream looks spent
 const TORN=5                      // metres between two gobs that no longer hang together
 const TONGUE=5                    // gobs under one tongue of flame
 const LAMPS=3                     // lights at once, for the largest fires. Each costs time in every pixel
 const ON=[6,3],FLOOR=[26,12]      // flames on one mech and on the floor at once, with a graphics card and without
+const LOW=4                       // short flames round each patch
 const p=V(),q=V(),n=V(),turn=new T.Quaternion(),UP=V(0,1,0)
 
 export function fire({root,fx,software}){
@@ -25,7 +26,7 @@ export function fire({root,fx,software}){
   const gobs=new Map(),seats=new Map(),patches=new Map()
   const lamp=[]
 
-  const torch=size=>Object.assign(gas.hold(FLAME,{color:SOOT,opacity:.5,turn:0}),{big:size,age:random()*9})
+  const torch=(size,burn=1.2)=>Object.assign(gas.hold(FLAME,{color:SOOT,opacity:.45,burn,turn:0}),{big:size,age:random()*9})
   const put=(cloud,at,size,left)=>Object.assign(cloud,{x:at.x,y:max(0,at.y),z:at.z,size,left})
   function flame(x,y,z,v,size,life,{burn=1.3,rise=5,...more}={}){
     gas.add(BLAST,x,y,z,v.x,v.y,v.z,{size,life,color:SOOT,opacity:.35,burn,drag:2.2,rise,start:.05,turn:random()*2*PI,wind:.3,...more})
@@ -35,8 +36,9 @@ export function fire({root,fx,software}){
   function stream(dt){
     const rows=new Map(),live=new Set()
     for(const s of battle.shots){
-      if(!s.fuel||s.spent)continue
+      if(s.spent||!s.fuel&&!s.spec.spills)continue
       live.add(s.id)
+      if(!s.fuel){canister(s,dt);continue}
       let g=gobs.get(s.id)
       if(!g)gobs.set(s.id,g={last:s.at.clone(),gap:between(.5,2),far:0,lively:random()})
       g.shot=s;g.far=s.spec.range-s.left
@@ -48,7 +50,7 @@ export function fire({root,fx,software}){
         n.randomDirection().multiplyScalar(.44+2.2*k)
         p.copy(s.vel).multiplyScalar(jet?.5:.3).add(n)
         const roll=random(),{x,y,z}=s.at,wide=between(.75,1.25)
-        if(!jet)flame(x,y,z,p,between(.7,1.1),.42)
+        if(!jet)gas.add(FLAME,x,max(0,y-.4),z,p.x,p.y,p.z,{size:between(1.5,2.3),life:.5,color:SOOT,opacity:.3,burn:1.8,drag:1.5,rise:2,turn:0})
         else if(roll<.35)gas.add(JET,x-p.x*.03,y-p.y*.03,z-p.z*.03,p.x*1.2,p.y*1.2,p.z*1.2,{size:(1.8+3.2*k)*wide,life:.4,color:SOOT,opacity:.4,burn:1.5,glare:4,start:.1,way:n.copy(s.vel).normalize().toArray(),drag:2})
         else if(roll<.43)flame(x,y,z,p,(.55+1.6*k)*wide,.34+.3*k,{rise:1.5+5*k,burn:1.7,glare:2.5,opacity:.25})
         else{const size=(.75+1.85*k)*wide;gas.add(FLAME,x,max(0,y-.1*size),z,s.vel.x*.72+n.x,s.vel.y*.72+n.y,s.vel.z*.72+n.z,{size,life:.5,color:SOOT,opacity:.3,burn:1.7,drag:1.6,rise:4,turn:0})}
@@ -61,6 +63,13 @@ export function fire({root,fx,software}){
     for(const row of rows.values())rope(row)
   }
   const glow=(a,ra,b,rb,pa,pb,heat,flow)=>tubes.put(a.x,a.y,a.z,ra,b.x,b.y,b.z,rb,...HUE,LIGHT,pa,pb,heat,0,0,0,0,flow)
+  // The fuse of a canister burns, so that you see it come.
+  function canister(s,dt){
+    if(!dt)return
+    const {x,y,z}=s.at
+    flame(x,y,z,p.copy(s.vel).multiplyScalar(.25),between(.9,1.3),.38,{rise:3,burn:1.5})
+    lamp.push({x,y,z,power:30*flicker(time),reach:14,rank:2})
+  }
   // A gob on its own: a short burning streak.
   function drop(s){p.copy(s.vel).multiplyScalar(-.028).add(s.at);glow(p,.05,s.at,.11,1.5,9,.7,0)}
   const thick=g=>(.028+.0035*g.far)*(.55+.9*g.lively),bright=g=>1.1*(1-.88*smoothstep(g.far,1,FAR))*(.5+g.lively)
@@ -158,12 +167,14 @@ export function fire({root,fx,software}){
       if(f.kind!=='fire'||f.spent)continue
       here.add(f.id)
       let g=patches.get(f.id)
-      if(!g)patches.set(f.id,g={flames:[],lit:0,x:f.at.x,z:f.at.z})
-      g.lit=min(1,g.lit+dt*2.5);g.left=min(1,f.left/1.1);g.r=f.radius
-      const want=f.radius<1.35?1:f.radius<1.9?2:3
+      // What a canister leaves is deep and burns high. It sinks while it burns off.
+      if(!g)patches.set(f.id,g={flames:[],lit:0,x:f.at.x,z:f.at.z,deep:f.spec.floor[0]>2})
+      g.lit=min(1,g.lit+dt*2.5);g.left=min(1,f.left/1.1);g.r=f.radius;g.high=g.deep?1.2+.9*min(1,f.left/f.spec.floor[1]):1
+      const want=(f.radius<1.35?1:f.radius<1.9?2:3)+(few?0:LOW)
       while(g.flames.length<want){
-        const i=g.flames.length,a=i*2.4+f.id
-        g.flames.push(Object.assign(torch(1),{i,dx:i&&sin(a)*.62,dz:i&&cos(a)*.62,tall:between(.85,1.2)}))
+        // Short flames close the gaps at the foot of the tall ones.
+        const i=g.flames.length,a=i*2.4+f.id,low=!few&&i>0&&i<=LOW,off=i&&(low?.85:.62)
+        g.flames.push(Object.assign(torch(1,g.deep?1.7:1.2),{low,dx:off*sin(a),dz:off*cos(a),tall:between(.85,1.2)*(low?.5:1)}))
         if(!i)fx.burst('scorch',f.at,{size:f.radius*1.15})
       }
     }
@@ -171,19 +182,39 @@ export function fire({root,fx,software}){
       if(!here.has(id))g.left=max(0,(g.left??1)-dt*2)
       if(!g.left&&!here.has(id)){for(const c of g.flames)c.over=true;patches.delete(id);continue}
       for(const c of g.flames){
-        count++
-        const size=(1.05+.62*g.r)*c.tall*(.4+.6*g.lit)*(.45+.55*g.left)
-        put(c,p.set(g.x+c.dx*g.r,0,g.z+c.dz*g.r),size,count>FLOOR[few]?0:g.lit*min(1,g.left*1.6))
+        if(!c.low)count++
+        const size=(1.05+.62*g.r)*c.tall*g.high*(.4+.6*g.lit)*(.45+.55*g.left)
+        put(c,p.set(g.x+c.dx*g.r,0,g.z+c.dz*g.r),size,!c.low&&count>FLOOR[few]?0:g.lit*min(1,g.left*1.6))
       }
-      const k=g.r*g.lit*g.left;sum+=k;q.x+=g.x*k;q.z+=g.z*k
+      const k=g.r*g.lit*g.left*g.high;sum+=k;q.x+=g.x*k;q.z+=g.z*k
       if(dt&&random()<dt*.5*g.r)fx.burst('ember',p.set(g.x,.5,g.z),{size:g.r})
       if(dt&&random()<dt*.25)fx.shimmer.heat(g.x,2,g.z,g.r*1.3,1.3,.6,1.4)
     }
     // One light for all of them, where most of it burns.
-    if(sum>.3)lamp.push({x:q.x/sum,y:1.5,z:q.z/sum,power:min(60,9*sum)*flicker(time*.9),reach:min(26,9+2*sum),rank:.6*sum})
+    if(sum>.3)lamp.push({x:q.x/sum,y:1.5,z:q.z/sum,power:min(150,9*sum)*flicker(time*.9),reach:min(30,9+2*sum),rank:.6*sum})
   }
 
   const show={
+    // Cold gas throws the drum out: a white puff that is gone at once, and no flash.
+    fire(e){
+      if(!battle.fighters[e.who].weapons[e.weapon]?.spec.spills)return
+      const [x,y,z]=e.at,[a,b,c]=e.dir,{vel}=battle.fighters[e.who].drive
+      gas.add(JET,x,y,z,vel.x+a*6,vel.y+b*6,vel.z+c*6,{size:3.4,life:.55,color:GAS,opacity:.55,burn:0,way:e.dir,drag:3})
+      for(let i=0;i<6;i++){const s=i*PI/3;gas.add(PUFF,x,y,z,vel.x+5*sin(s),vel.y+1.5,vel.z+5*cos(s),{size:.8,life:.5,color:GAS,opacity:.3,burn:0,drag:5})}
+    },
+    // The canister splits: a crown of burning fuel goes out from it, and a ball of flame goes up.
+    impact(e){
+      if(!battle.fighters[e.who].weapons[e.weapon]?.spec.spills)return
+      const [x,,z]=e.at,y=max(.5,e.at[1])
+      for(let i=0;i<16;i++){
+        const s=i*2*PI/16+between(-.15,.15),far=i%2?between(11,14):between(5,8),size=between(2.6,4)
+        gas.add(FLAME,x+sin(s)*.8,max(0,y-1),z+cos(s)*.8,sin(s)*far,i%2?0:between(2,5),cos(s)*far,{size,life:between(.9,1.4),color:SOOT,opacity:.35,burn:2.2,drag:1.8,rise:1,turn:0})
+      }
+      for(let i=0;i<5;i++)flame(x+between(-1,1),y+.9*i,z+between(-1,1),q.set(between(-2,2),4+2.5*i,between(-2,2)),between(3.6,5),between(1.1,1.5),{rise:3,burn:3,glare:4,opacity:.2})
+      for(let i=0;i<10;i++)fx.burst('ember',p.set(x,y+between(0,2),z),{size:2.5})
+      fx.spray(x,y,z,0,.7,0,36,15,.045,{wide:1,life:1.1})
+      fx.light(x,y+1.5,z,FIRE,900,.35)
+    },
     splash(e){
       const [x,y,z]=e.at,{fuel}=gobs.get(e.shot)?.shot??{fuel:.2}
       if(e.struck!==null){

@@ -238,8 +238,8 @@ export function effects({software,pipeline,weather}){
   // --- what a battle event looks like ---
   const show={
     fire(e,c,spec){
-      // A stream of fuel is drawn by fx/fire.js.
-      if(spec.kind==='mine'||spec.round==='fuel')return
+      // A stream of fuel and a canister are drawn by fx/fire.js.
+      if(spec.kind==='mine'||spec.round==='fuel'||spec.spills)return
       // The siege tube blows nearly all of its fire out behind, see armoury.js.
       const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
@@ -281,6 +281,7 @@ export function effects({software,pipeline,weather}){
       light(a,max(.4,b),d,METAL,60*s*s,.2)
     },
     impact(e,c,spec){
+      if(spec.spills)return
       const s=heft(spec.damage)
       let [x,y,z]=e.at
       if(e.struck===null){surface(e,x,y,z);x=spot.x;y=spot.y;z=spot.z}

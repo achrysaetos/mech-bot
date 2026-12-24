@@ -154,7 +154,11 @@ export const fire=battle=>{
     landed(f,spec,hit,at,dir,source){if(spec.spills)spill(f,spec,at,dir,hit.who,source)},
     clear(){battle.fighters.forEach(douse)},
     after(dt){
-      for(const f of battle.fighters)for(const w of Object.values(f.weapons))if(w.spec.tank)pump(f,w,dt)
+      for(const f of battle.fighters)for(const w of Object.values(f.weapons)){
+        if(w.spec.tank)pump(f,w,dt)
+        // What is left of the reload, for the crane.
+        if(w.spec.spills)f.drive.cues['load.'+w.id]=w.phase==='ready'?w.clock/w.spec.cooldown:0
+      }
       if(battle.tick%STAND===0)stand()
       if(battle.tick%PULSE===0)burn(PULSE*dt)
     }
