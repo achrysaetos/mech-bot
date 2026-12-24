@@ -7,7 +7,7 @@ export const plain=name=>name.replace(/ ?\b(left|right)\b ?/i,'').toLowerCase()
 // Gear whose own name says what comes out of it.
 const BOX={smoke:'Smoke launcher'}
 // The rack stays on the mech when its drones are out.
-const DRONES={drones:'Drone rack',drone0:'Attack drone',drone1:'Attack drone'}
+const DRONES={drones:'Drone rack',drone0:'Left drone',drone1:'Right drone'}
 const alike=(mech,gun)=>Object.values(mech.weapons).some(g=>g!==gun&&plain(g.name)===plain(gun.name))
 // 'armR' is 'Right arm', what it wears goes by the name of the item, and a mount with one gun by the name of that gun.
 // Only one of two guns alike has a side.
