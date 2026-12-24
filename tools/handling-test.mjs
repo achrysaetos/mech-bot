@@ -71,6 +71,41 @@ const tests={
       assert.ok(low>.45,JSON.stringify(go)+' tips it to '+low)
     }
   },
+  'with its guns up it walks with less than half of its sway, and a limp still shows'(){
+    const sway=(mech,aims,works={})=>{
+      let low=9,high=-9
+      film(mech,{seconds:5,at:[0,150],before:hurt(works),input:()=>({forward:1,...!aims&&{aim:null}}),see:({t,drive})=>{if(t>2){const {x}=drive.joints.neck.p;low=Math.min(low,x);high=Math.max(high,x)}}})
+      return high-low
+    }
+    for(const id of ids){
+      const free=sway(mechs[id],false),aims=sway(mechs[id],true);assert.ok(aims<.5*free,`${id}: ${aims} m with its guns up, ${free} m with them down`)
+      for(const works of [{'knee.L':.8,'hip.L':.8},{'knee.L':.8,'hip.L':.8,'knee.R':.8,'hip.R':.8}]){
+        const up=sway(mechs[id],true,works),down=sway(mechs[id],false,works);assert.ok(up>.8*down,`${id} on ${Object.keys(works)}: ${up} m with its guns up, ${down} m with them down`)
+      }
+    }
+  },
+  'a short burst of the thrusters hardly tips the body, a long one does'(){
+    const tilt=(q,axis)=>{const up=new Vector3(0,1,0).applyQuaternion(q);return Math.atan2(up[axis],up.y)*180/Math.PI}
+    // How far a joint goes over from the way it stood, after `ran` seconds on the thrusters and one second off them.
+    const tip=(id,long,{joint='chest',axis='z',go={},ran=0}={})=>{
+      let most=0,rest=null;const from=ran?ran+2:1
+      film(mechs[id],{seconds:from+long+1,at:[0,190],input:t=>t>1&&t<1+ran||t>from&&t<from+long?{forward:1,boost:true,...go}:{forward:ran?1:0},see:({t,drive})=>{if(t<from)return;const now=tilt(drive.joints[joint].q,axis);rest??=now;most=Math.max(most,axis==='x'?Math.abs(now-rest):now-rest)}})
+      return most
+    }
+    for(const id of ids.filter(id=>id!=='stiletto')){
+      const short=tip(id,.5),long=tip(id,2.5);assert.ok(short<.7*long&&short<8,`${id} tips ${short} degrees in .5 s and ${long} in 2.5 s`)
+      for(const steer of [1,-1]){const over=tip(id,.5,{joint:'base',axis:'x',go:{steer}});assert.ok(over<8,`${id} rolls ${over} degrees in a short burst round a corner`)}
+      const cold=tip(id,.4,{joint:'base',ran:1.5}),warm=tip(id,.4,{joint:'base',ran:6});assert.ok(warm<cold+2,`${id} tips ${warm} degrees soon after a long run and ${cold} after a short one`)
+    }
+  },
+  'Stiletto leans into its slide and out of it as one body, with its head level'(){
+    for(const [axis,way,go] of [['x',1,{side:1}],['x',-1,{side:-1}],['z',1,{forward:1}]]){
+      const lean=(drive,joint)=>{const up=new Vector3(0,1,0).applyQuaternion(drive.joints[joint].q);return way*Math.atan2(up[axis],up.y)*180/Math.PI}
+      let into=0,out={base:0}
+      film(mechs.stiletto,{seconds:3,at:[0,150],input:t=>t>1&&t<1.5?{...go,boost:true}:{},see:({t,drive})=>{if(t<1)return;const base=lean(drive,'base');into=Math.max(into,base);if(base<out.base)out={base,chest:lean(drive,'chest'),head:lean(drive,'neck')}}})
+      const all=JSON.stringify({go,into,out});assert.ok(into>8&&into<25&&out.base<-5&&out.base>-15,all);assert.ok(axis==='z'||out.chest<0&&Math.abs(out.head)<5,all)
+    }
+  },
   'the guns of Stiletto stay on the target while it slides off and stops'(){
     for(const go of [{side:1},{side:-1},{forward:1},{forward:-1},{forward:.7,side:.7},{forward:-.7,side:.7}]){
       const {stiletto}=mechs,off=[]

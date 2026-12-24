@@ -5,7 +5,7 @@ import {Vector3, MathUtils} from 'three'
 import {Spring} from './spring.js'
 import {turned} from './drive.js'
 
-const {clamp,damp}=MathUtils,{sqrt,abs,sin,PI}=Math
+const {clamp,damp,smoothstep}=MathUtils,{sqrt,abs,sin,PI}=Math
 // The character of a mech. A blueprint gives its own in `manner`; anything left out is Kestrel's.
 export const MANNER={
   sink:0,        // metres it stands lower than its rest pose
@@ -49,6 +49,10 @@ export const MANNER={
   ]
 }
 const STATES=Object.keys(MANNER.poses),TICS=.7
+// While its guns point at something, so all through a fight, the body stays level over legs that do the work.
+// The big rolling walk is for entrances and for a limp.
+const CALM=.7,EASY=.4     // shares of the sway of its walk, and of the lean on its thrusters, that it takes back then
+const LONG=[.25,1.5],SHORT=.25 // seconds on the thrusters between which it goes from this share of the lean to all of it
 const spot=new Vector3(),sum=[0,0,0,0,0,0]
 // Down and up again before a jump, in shares of the wind-up. The body leaves the crouch at the speed of the jump.
 const PUSH=.62
@@ -84,7 +88,7 @@ export function carriage(drive){
   // The steel itself rings after a blow, much faster than the body sways.
   const ring=[new Spring({hz:4.6/tempo,damp:.13/man.shudder}),new Spring({hz:5.7/tempo,damp:.12/man.shudder})]
   const all=Object.values(body)
-  let falling=0,sunk=false,own=1,low=[0,0],was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS,seen=0,from=[0,0]
+  let burn=0,sway=1,falling=0,sunk=false,own=1,low=[0,0],was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS,seen=0,from=[0,0]
   const reach=walker?walker.legs.map(l=>({l,tall:l.h.y-l.a.y,out:l.a.clone().sub(l.h).setY(0),at:new Vector3()})):[]
   const level=(tall,d)=>sqrt(Math.max(.1,tall*tall-d*d))
   // Goes to the next habit when the time of this one is up. Any motion ends it.
@@ -102,12 +106,14 @@ export function carriage(drive){
     Object.assign(goals,{follow:yaw,peer:pitch,look:yaw+free*(man.glance*side+drive.move*far*clamp(1.7*sin(2*PI*drive.time/round),-1,1))})
     acts.forEach((s,i)=>s.step(habit>=0&&i===habit%acts.length?calm:0,dt))
   }
+  // How much of its lean a mech shows on the thrusters.
+  const lean=()=>(1-EASY*drive.aiming)*(SHORT+(1-SHORT)*smoothstep(burn,...LONG))
   // Standing, walking, on thrusters or in the air, as shares.
-  const doing=()=>{const {move,boost,fly}=drive,down=1-fly;return [(1-move)*(1-boost)*down,move*(1-boost)*down,boost*down,fly]}
+  const doing=()=>{const {move,fly}=drive,down=1-fly,jet=drive.boost*lean();return [(1-move)*(1-jet)*down,move*(1-jet)*down,jet*down,fly]}
   function aim(input={}){
     const {fly,boost,move,forward,surge,slew,stand,angular,rise,ails}=drive
     // Rooted in a stance, or holding still for a new gun, the body stays over the middle.
-    const rooted=Math.max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0),ground=(1-fly)*(1-rooted)*(1-Math.min(1,boost*1.4))
+    const rooted=Math.max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0),ground=(1-fly)*(1-rooted)*(1-Math.min(1,boost*1.4)),jet=boost*lean()
     let x=0,z=0,h=0,lead=0,bear=0
     for(const f of reach){
       const {l}=f
@@ -122,28 +128,29 @@ export function carriage(drive){
     const list=man.list+(abs(man.list)-man.list)*abs(ails.away)*(1-move)
     Object.assign(goals,{
       // Less in a side step, or the leg behind couldn't reach the floor.
-      x:man.over*x*(1-.8*Math.min(1,4*move)*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
-      list:list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
-      pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace*Math.min(1,drive.vel.length()/mech.chassis.walk):man.push*(1-fly))*surge+fly*(.08-.17*rise),
-      roll:-(.16*boost*drive.strafe+.05*slew+.055*angular*forward*(1+2*boost)),
-      nod:man.lean*(forward*move)+.1*boost*forward+fly*(.05-.12*rise),steer:(angular+man.lead*((input.steer||0)*mech.chassis.turn-angular))*(1-rooted)
+      x:sway*man.over*x*(1-.8*Math.min(1,4*move)*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
+      list:sway*list*bear*ground,tilt:-sway*man.tilt*bear*ground,yaw:-sway*man.twist*lead*ground,counter:sway*man.counter*lead*ground,swing:man.swing*lead*ground,
+      pitch:.35*man.lean*forward*move+man.dash*jet*clamp(forward,-.7,1)+(surge<0?man.brace*Math.min(1,drive.vel.length()/mech.chassis.walk):man.push*(1-fly))*surge*sway+fly*(.08-.17*rise),
+      roll:-(.16*jet*drive.strafe+.05*slew+.055*angular*forward*(1+2*jet)),
+      nod:man.lean*(forward*move)+.1*jet*forward+fly*(.05-.12*rise),steer:(angular+man.lead*((input.steer||0)*mech.chassis.turn-angular))*(1-rooted)
     })
   }
   return {
-    reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=0;low=[0,0];sunk=false;own=1;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
+    reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=0;low=[0,0];sunk=false;own=1;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};burn=0;sway=1;aim()},
     settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2;low=low.map((n,i)=>drive.ails.low['LR'[i]]-goals.heave/size)},
     step(dt,input){
       const {tempo:slow}=drive,pace=drive.vel.length(),walk=mech.chassis.walk
+      burn=input.boost?Math.min(LONG[1],burn+dt/slow):Math.max(0,burn-3*dt);sway=1-CALM*drive.aiming*(1-Math.max(abs(drive.ails.away),drive.ails.both))
       aim(input)
       if(walker)idle(dt,input)
       // A foot comes down. The body sinks onto it, the chest nods and the far side drops.
       if(drive.landed.length&&walker){
         const force=man.stomp*Math.min(1.5,.35+pace/walk)*(drive.move>.05?1:.4),l=walker.legs.find(l=>l.id===drive.landed[0].id)
-        body.heave.kick(-1.5*size*force);body.nod.kick(.34*force*Math.sign(drive.forward||1));body.tilt.kick(-.2*force*l.s);body.pitch.kick(.09*force)
+        body.heave.kick(-1.5*size*force);body.nod.kick(sway*.34*force*Math.sign(drive.forward||1));body.tilt.kick(-sway*.2*force*l.s);body.pitch.kick(sway*.09*force)
         ring[0].kick(-.9*size*force);ring[1].kick(.3*force*l.s)
       }
       // From the thrusters: a dip before they catch, a shove when they do.
-      if(input.boost&&was.boost===0){body.heave.kick(-2.2*size);body.nod.kick(.5);body.pitch.kick(1.5*man.dash/.27*clamp(input.forward??(input.side?0:1),-.7,1))}
+      if(input.boost&&was.boost===0){body.heave.kick(-2.2*size);body.nod.kick(.5*SHORT);body.pitch.kick(1.5*SHORT*man.dash/.27*clamp(input.forward??(input.side?0:1),-.7,1))}
       // Off the ground. What is left of the crouch comes up in the air.
       if(was.prelaunch>0&&!drive.prelaunch){const left=crouch({prelaunch:0,mech},.5*size);body.heave.at+=left;low=low.map(n=>n-left/size)}
       // Down from a jump: the legs take the whole speed of the fall.
