@@ -25,7 +25,7 @@ export function net(mech,foe,wear,{until=37,see}={}){
   for(let i=0;i<until*120;i++){
     const t=i/120,row=PLAY.findLast(r=>r[1]<=t),was=mark;mark=row?.[0]??'stand'
     if(mark==='jam'&&was!=='jam')for(const w of Object.values(f.weapons))if(w.spec.kind!=='missile'){w.jam={left:1.6,time:1.6};w.phase='ready';w.left=0}
-    if(mark==='swap'&&was!=='swap')battle.drop?.('cutter',{at:[f.drive.pos.x+Math.sin(drive.yaw)*FAR[0]+3,f.drive.pos.z+Math.cos(drive.yaw)*FAR[0]],yaw:2.4})
+    if(mark==='swap'&&was!=='swap')battle.drop?.('craneCutter',{at:[f.drive.pos.x+Math.sin(drive.yaw)*FAR[0]+3,f.drive.pos.z+Math.cos(drive.yaw)*FAR[0]],yaw:2.4})
     battle.step([{aim:e.centre.toArray(),...typeof row?.[2]==='function'?row[2](t):row?.[2]},{}])
     if(!f.alive)break
     f.heat=Math.min(f.heat,60)
@@ -43,7 +43,7 @@ export function net(mech,foe,wear,{until=37,see}={}){
 if(process.argv[1]===new URL(import.meta.url).pathname){
   const [ids,sets]=process.argv.slice(2).map(a=>a.split(',')),foe=await loadMech('stiletto'),n=(o,k,unit)=>`${o.by.toFixed(k)} ${unit} (${o.what?o.what+', ':''}${o.mark} ${o.t?.toFixed(1)})`
   for(const id of ids?.[0]?ids:mechIds()){
-    const own=await loadMech(id),mech=own.hand?own.refit([crane.cutter]):own
+    const own=await loadMech(id),mech=own.hand?own.refit([crane.craneCutter]):own
     for(const set of sets??Object.keys(SETS)){
       const o=net(mech,foe,SETS[set](mech))
       console.log(id.padEnd(11),set.padEnd(10),'turn',n(o.turn,1,'deg').padEnd(38),'hips',n(o.step,2,'m').padEnd(22),'low',n(o.low.L,2,'m').padEnd(22),n(o.low.R,2,'m'))

@@ -4,18 +4,21 @@ import * as T from 'three'
 import {BLAST, JET} from '../gas.js'
 import {STEEL} from '../effects.js'
 import {veil} from '../../render/layers.js'
+import {world, worldGLSL} from '../../render/world.js'
 
 const {random,min,max,PI}=Math,V=(...v)=>new T.Vector3(...v),colour=(r,g,b)=>new T.Color(r,g,b)
 const FLASH=colour(1,.5,.16),SOOT=[.052,.047,.043],FANS=['a','b'],UP=V(0,1,0),MOST=48
 const BLUR=[34,62],WORN=.55             // rad/s between which the blades melt into a disc, and the share of its health below which it smokes
 const p=V(),q=V(),turn=new T.Quaternion(),size=V(),place=new T.Matrix4()
 
-// The disc is darkest where the blades are widest and lets the most through at the hub.
+// The disc is darkest where the blades are widest and lets the most through at the hub. Smoke in front of it hides it.
 function disc(){
   const g=new T.RingGeometry(.1,.455,40,3).rotateX(-PI/2),at=g.attributes.position,c=[]
-  for(let i=0;i<at.count;i++){const r=Math.hypot(at.getX(i),at.getZ(i));c.push(1,1,1,r<.12?.25:r>.44?.5:1)}
-  g.setAttribute('color',new T.Float32BufferAttribute(c,4))
-  const m=new T.InstancedMesh(g,new T.MeshBasicMaterial({color:0x15171a,vertexColors:true,transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide}),MOST)
+  for(let i=0;i<at.count;i++){const r=Math.hypot(at.getX(i),at.getZ(i));c.push(r<.12?.25:r>.44?.5:1)}
+  g.setAttribute('dark',new T.Float32BufferAttribute(c,1))
+  const m=new T.InstancedMesh(g,new T.ShaderMaterial({name:'fans',uniforms:{...world},transparent:true,depthWrite:false,side:T.DoubleSide,
+    vertexShader:'attribute float dark;varying float cover;varying vec3 where;void main(){cover=dark;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);where=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader:worldGLSL+'varying float cover;varying vec3 where;void main(){gl_FragColor=vec4(hazed(vec3(.0075,.0086,.0103),where),cover*.42*throughSmoke(where));}'}),MOST)
   m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false;m.count=0
   return veil(m)
 }

@@ -20,8 +20,8 @@ const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 const params=new URLSearchParams(location.search)
 const lab=params.has('test')
 const deg=Math.PI/180,FOV=12
-// ?gun=breach puts that gun in the hand of the mech, and ?wear=left:plasma,back:none changes its loadout.
-// ?prop=rack shows the gun rack, ?prop=tackle the hook above it, and ?prop=breach that gun or gear on its own.
+// ?gun=craneBreach puts that gun in the hand of the mech, and ?wear=left:plasma,back:none changes its loadout.
+// ?prop=rack shows the gun rack, ?prop=tackle the hook above it, and ?prop=craneBreach that gun or gear on its own.
 const prop=params.get('prop')
 const mechs=prop?[{rack:stand,tackle}[prop]??gunMech(ITEMS[prop]??gunNamed(prop,roster))]:roster.map(m=>params.has('gun')?carrying(m,params.get('gun'),roster):m.wear(read(params.get('wear'))))
 const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]

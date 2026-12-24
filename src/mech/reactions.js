@@ -18,6 +18,7 @@ const DRAG=.045 // metres a tick
 const LET_GO=.25 // seconds in which the arms and the waist leave the pose that a stumble broke off, and guns on their mounts their line
 const FADE=.28   // seconds in which the walk takes over again
 const RAISE=.8   // seconds in which the chest and the arms go back to the target, while the legs still stand up
+const COME=.4    // seconds in which the place of the mech comes under the hips of a motion
 const SCRAPE=.5  // metres that a dragged foot goes from one mark on the floor to the next
 const LOWER=['hips','head','legL','legR'],UPPER=['torso','armL','armR']
 // Where each mech's joints are when it stands still, looking along z.
@@ -31,6 +32,7 @@ function standing(mech,figure){
 const LEGS=SIDES.flatMap(s=>['hip.'+s,'knee.'+s])
 const ARMS=SIDES.flatMap(s=>['shoulder.'+s,'elbow.'+s,'wrist.'+s])
 const BODY=['waist','chest','neck',...SIDES.flatMap(s=>['shoulder.','elbow.','wrist.','hip.','knee.','ankle.'].map(n=>n+s))]
+const BONES=new Set(['base',...BODY])
 export const reactions=drive=>BODY.every(n=>drive.rig.has(n))?new Reactions(drive):{}
 
 // `act` is what has the body now, or null: {kind,t,motion} for key poses and {kind:'fall'} for the
@@ -43,7 +45,7 @@ export class Reactions{
     this.reset()
   }
   reset(){
-    Object.assign(this,{act:null,asked:null,dead:false,had:0})
+    Object.assign(this,{act:null,asked:null,dead:false,had:0,held:0})
     for(const t of this.toes)t.on=false
     this.reel.reset();this.gone.clear();this.shape?.outline(this.gone);this.told.length=0
     Object.assign(this.drive,{staggered:0,fallen:0,loose:false,reactions:this})
@@ -132,6 +134,8 @@ export class Reactions{
     if(kind==='stagger')this.tell('stagger',{dir:push.map(round),power:round(power)})
     else if(kind==='rise')this.tell('rise',{seconds:round(motion.length)})
     else this.tell('fall',{way:motion.way,kind:'knee',final:this.dead})
+    // The motion starts from the pose of now, and that has the turn of the last hits in it already.
+    for(const s of [this.reel.trunk,this.reel.neck,this.reel.shock,...Object.values(this.reel.arm)])s.at.set(0,0,0)
     motion.sample(0)
     // A figure bends its legs on their hinges. The walk also rolls the bones about themselves, and lets go of that slowly.
     const face=new Quaternion().setFromAxisAngle(UP,drive.yaw)
@@ -149,18 +153,22 @@ export class Reactions{
     drive.stand.fall()
     drive.vel.x+=drive.push.x*.5;drive.vel.z+=drive.push.z*.5
     this.fall.start(drive,{x,z,power:ask.power,style:ask.style??'slam',gone:this.gone,final:this.dead,weak:weak(drive)??ask.weak,stiff:this.poise.fall.stiff})
-    drive.vel.set(0,0,0);drive.push.set(0,0,0);drive.altitude=drive.vy=0
-    this.act={kind:'fall',t:0};this.spot.copy(drive.pos);drive.loose=true
+    drive.vel.set(0,0,0);drive.push.set(0,0,0)
+    this.act={kind:'fall',t:0,high:drive.altitude};this.spot.copy(drive.pos);drive.loose=true
     this.tell('fall',{way:this.fall.way,kind:'flat',final:this.dead})
   }
   step(dt){
     const {drive,reel}=this
     reel.step(dt)
     this.drag()
+    const was=this.act
     if(this.asked){const a=this.asked;this.asked=null;this.begin(a)}
     const {act}=this
     // Seconds that a fall has had the body.
     this.had=act&&act.kind!=='stagger'?this.had+dt:0
+    // And seconds that gear has given way. A blow that comes while it goes back to its own pose finds it half way.
+    if(act!==was)this.held=was?min(this.held,LET_GO*(was.back??1)):0
+    if(act)this.held+=dt
     if(!act)return
     if(act.quiet){drive.vel.set(0,0,0);return}
     act.t+=dt
@@ -207,7 +215,7 @@ export class Reactions{
     }
     // The mech is where its hips are, less what the lean of the body adds.
     const left=motion.length-act.t,u=smooth(act.t/motion.length),{at}=motion.pose.hips,end=motion.end
-    drive.pos.x=at.x+(end.at.x-at.x)*u;drive.pos.z=at.z+(end.at.z-at.z)*u
+    this.stay(act,{x:at.x+(end.at.x-at.x)*u,z:at.z+(end.at.z-at.z)*u},motion.origin)
     drive.yaw+=wrap(end.yaw-drive.yaw)*u
     // Spared for a finishing blow, it stays on its knees until that comes.
     if(act.next&&left<=0&&drive.spared){act.w=1;return}
@@ -217,7 +225,7 @@ export class Reactions{
       const {next}=act;this.act=null;next();return
     }
     act.w=act.next?1:smooth(left/FADE)
-    act.upper=act.next?1:smooth(left/min(RAISE,motion.length/4))
+    act.back=act.next?1:left/(act.kind==='stagger'?FADE:min(RAISE,motion.length/4));act.upper=smooth(act.back)
     const open=max(0,left-FADE)
     if(act.kind==='stagger')drive.staggered=open;else drive.fallen=this.dead?Infinity:open
     if(left<=FADE&&!act.next&&!act.set){
@@ -227,6 +235,12 @@ export class Reactions{
     }
     if(left<=0){this.act=null;drive.staggered=0;if(!this.dead)drive.fallen=0}
   }
+  // The camera rides on the place of the mech, so that place glides under the hips instead of jumping there. In a motion it
+  // starts out from the floor that the motion stands on, because the hips dart to and fro at first and the picture would too.
+  stay(act,at,from=at){
+    const {pos}=this.drive,gap=act.gap??={x:pos.x-from.x,z:pos.z-from.z},left=1-smooth(act.t/COME)
+    for(const n of ['x','z'])pos[n]=at[n]+(from[n]+gap[n]-at[n])*left
+  }
   falling(act,dt){
     const {drive,fall}=this,{rag}=fall
     fall.step(dt,{solids:drive.world?.solids??[],limit:drive.world?.arena?.radius})
@@ -235,7 +249,9 @@ export class Reactions{
       if(load>.03)this.thud({part:body,at,speed,load,normal})
     }
     const {pelvis}=rag.by
-    drive.pos.x=pelvis.x;drive.pos.z=pelvis.z
+    this.stay(act,pelvis)
+    // So it comes down with a mech that is shot out of the air.
+    drive.altitude=act.high*(1-smooth(act.t/COME));drive.vy=0
     act.w=1
     if(this.dead){
       drive.fallen=Infinity
@@ -264,7 +280,10 @@ export class Reactions{
     if(act&&w>0){
       // The figure has its hips and waist in one piece, so a waist that was turned comes back first.
       coil.identity();if(act.waist&&act.t<LET_GO)coil.copy(act.waist).slerp(NONE,smooth(act.t/LET_GO))
-      rig.take(LOWER,w);rig.take(UPPER,upper);rig.free(w)
+      // Gear that has a pose of its own leaves it slowly.
+      const soft=smooth(this.held/LET_GO)
+      for(const [parts,k] of [[LOWER,w],[UPPER,upper]])for(const n of parts.flatMap(p=>rig.groups[p]))rig.take(n,BONES.has(n)?k:k*soft)
+      rig.free(w);if(w<1)rig.floor()
       if(act.kind==='fall'){
         const {rag}=this.fall;this.read(rag)
         rig.root(this.lies.hips,1)

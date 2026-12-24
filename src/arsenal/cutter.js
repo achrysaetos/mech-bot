@@ -5,7 +5,7 @@
 // the front to the back, so they show how much of a burn is left before the gun has to cool.
 import {smoothstep} from 'three/src/math/MathUtils.js'
 import {haze} from '../combat/support.js'
-import {cutter as numbers} from './numbers.js'
+import {cutter as numbers, craned} from './numbers.js'
 import {PI, O, shape, slab, smith, shoe, handle, umbilical, eye, ringOf, bolts, stud, stencil, chevrons, counter, shutter, rails, rail, plaque, pipe, far, LAMP} from './gunsmith.js'
 
 const W='white/light',B='blue/light',S='steel/mid',C='cast/frame',K='soot/dark',CU='copper/bronze'
@@ -25,9 +25,9 @@ const FOG=3               // metres of thick smoke that leave a third of the lig
 const HEAT=2.4,COOL=5     // seconds of burning until the last fin glows, and until all of them are dark again
 // Smoke eats the light, and the fins of the gun remember how long it has been burning: `warm`, from 0 to 1.
 const rules=battle=>{
-  const lasers=battle.fighters.flatMap(f=>Object.values(f.weapons).filter(w=>w.spec.item==='cutter').map(w=>({f,w})))
+  const lasers=battle.fighters.flatMap(f=>Object.values(f.weapons).filter(w=>w.spec.like==='cutter').map(w=>({f,w})))
   return {
-    blow:(amount,{by,spec,at})=>spec?.item==='cutter'&&battle.clouds?.length?amount*Math.exp(-haze(battle.clouds,by.drive.muzzle(spec.mounts[0]).at,at)/FOG):amount,
+    blow:(amount,{by,spec,at})=>spec?.like==='cutter'&&battle.clouds?.length?amount*Math.exp(-haze(battle.clouds,by.drive.muzzle(spec.mounts[0]).at,at)/FOG):amount,
     after(dt){
       for(const {f,w} of lasers){
         w.warm=Math.min(1,Math.max(0,(w.warm??0)+dt*(w.phase==='firing'?1/HEAT:-1/COOL)))
@@ -73,7 +73,7 @@ export const laser=row=>{const {shots}=row;return smith({...row,rules,after:{ope
     ...shots&&{counter:{joint:'counter',draw:f=>shutter(strip(f).flip(-1),shots)}}
   }
 })}
-export default laser({...numbers,name:'Laser',good:'Cuts off a part that has lost its plate.'})
+export default laser(craned(numbers))
 
 function body(f,fit,shots){
   shoe(f,-.46)

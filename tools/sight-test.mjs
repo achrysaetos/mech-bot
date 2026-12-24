@@ -145,7 +145,7 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
 }
 { // The warning before a gun that kicks its mech over counts every shot of one pull.
   const mechs=[kestrel,thunderhead].map(m=>m.refit(Object.values(crane))),warned=new Set()
-  for(const mech of mechs)for(const gun of [null,'breach','cutter'])for(const slot of ['primary','secondary','special'])for(const brace of [false,true]){
+  for(const mech of mechs)for(const gun of [null,'craneBreach','craneCutter'])for(const slot of ['primary','secondary','special'])for(const brace of [false,true]){
     const battle=new Battle({fighters:[{mech},{mech,at:[0,60],yaw:Math.PI}],toughness:50}),[f]=battle.fighters
     if(gun){battle.racks.push(battle.rack({at:[-6,2],gun}));for(let i=0;i<600;i++)battle.step([{swap:i<5},{}]);assert.equal(f.hand.gun?.id,gun)}
     for(let i=0;i<360;i++)battle.step([{brace},{}])
@@ -156,7 +156,7 @@ const aimAt=(sight,at)=>{const to=sight.face(at);sight.turn(Math.atan2(Math.sin(
     assert.equal(row.throws,thrown>0,name+' is thrown '+thrown+' m')
     if(thrown)warned.add(gun)
   }
-  assert.ok(warned.has('breach'),'the breach cannon throws nobody')
+  assert.ok(warned.has('craneBreach'),'the breach cannon throws nobody')
 }
 { // Without a weapon a mech is counted out, and the display knows the gun that would save it.
   const match=new Match({entries:[{mech:kestrel,pilot:'player'},{mech:thunderhead,pilot:'player'}],seed:1}),{battle}=match,[f,foe]=battle.fighters

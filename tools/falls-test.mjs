@@ -92,6 +92,27 @@ for(const mech of mechs){
   assert(!spared.types.includes('settled')&&spared.hips.at(-1).y>tall*.3,named(mech.id,'waits on its knee for the finishing blow'))
 }
 
+// The raised camera rides on the place of a mech, and gear has poses of its own. Neither jumps when a blow comes in the middle of
+// a step, nor when the next one comes while the walk takes over again.
+for(const mech of mechs)for(const tick of [120,140])for(const [name,ask,seconds,most] of [['a stumble',{power:1.3},2,.02],['a fall',{power:3,down:true,flat:true},.7,.08]]){
+  const gear=Object.values(mech.joints).filter(j=>j.parent&&!j.chain&&!j.follow&&!/^(waist|chest|neck|(shoulder|elbow|wrist|hip|knee|ankle)\.[LR])$/.test(j.name))
+  const last={},was={};let leap=0,turn=0,again=false
+  play(mech,(d,i)=>{
+    const {act}=d.reactions,pos=d.pos.clone(),step=pos.clone().sub(last.pos??pos)
+    if(i===tick)d.stagger({...ways.back,...ask})
+    if(!again&&act?.t>.5&&act.w<.5){again=true;d.stagger({...ways.side,power:1.3})}
+    if(i>tick)leap=Math.max(leap,step.distanceTo(last.step))
+    for(const {name,parent} of gear){
+      const q=d.joints[parent].q.clone().invert().multiply(d.joints[name].q),far=last[name]?q.angleTo(last[name])*180/Math.PI:0
+      if(i>tick)turn=Math.max(turn,Math.abs(far-was[name]));last[name]=q;was[name]=far
+    }
+    Object.assign(last,{pos,step})
+  },tick*DT+seconds,{input:{forward:1}})
+  assert(again===(name==='a stumble'),named(mech.id,'takes a second blow in',name))
+  assert(leap<most,named(mech.id,'leaps to another place in',name,leap.toFixed(3),'m in one tick'))
+  assert(turn<9,named(mech.id,'drops the pose of its gear in',name,turn.toFixed(1),'degrees in one tick'))
+}
+
 // A hand that wants to touch the floor keeps its place when the whole arm is gone.
 for(const mech of mechs){
   const figure=new Figure(mech),pose=blank()

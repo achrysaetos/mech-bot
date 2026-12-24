@@ -15,7 +15,7 @@ Every mech has one `Drive`. 120 times a second `drive.step()` moves it and `driv
 | `reactions`: hits, stumbles, falls, getting up, collapse | `reactions.js` |
 | `clear`: guns and shields stay off the floor | `clear.js` |
 | `scene`: entrances, crew breaks, finishing blows, victory | `scene.js` |
-| `follow`: loose parts and arms swing after the body, plates rattle | `follow.js` |
+| `follow`: arms and head swing after the body, plates and gear give a little at a jolt | `follow.js` |
 
 A layer higher up wins, and no layer has to know what the others do. Add yours to `layers.js` as one import and one name. `new Drive(mech,{layers:[mine]})` gives one drive a layer of its own, between `scene` and `follow`. A layer that is not needed is fine to leave out: the walk works alone.
 
@@ -105,7 +105,7 @@ Marks so far: `slap` (the toes come down after the heel, with `leg`), `skid` (fe
 - While its guns point at something, so all through a fight, the body stays level and the legs do the work: it keeps 30% of the sway of its walk and 60% of the lean on its thrusters. With the guns up or down, a burst starts with a quarter of `dash`, the lean and the pose alike, and has all of it after a second and a half. The shove when it sets off, `push`, comes on top. The full roll is for entrances and for a limp. The four numbers are `CALM`, `EASY`, `LONG` and `SHORT` in `carriage.js`, the same for every mech. Stiletto's slide in `skate.js` leans under half as far then, by its own `CALM`.
 - `habits` is what it does while it stands: where the weight goes, where it looks, and a small pose. One follows the other, and any motion ends them. A look is quick, or even over `over` seconds. `pace` is how fast the pose comes.
 - `sink`, `crouch` and `dig` are how low the hips are at rest, in a walk and when it brakes. `gaze`, `glance` and `scan` are where the head looks on the way. `carry` is how far the arms come up in a deep crouch, and `hang` how much of the roll of the chest they leave to it.
-- `loose` changes how parts swing, by the kinds in `follow.js` or by the name of a joint.
+- `loose` changes how parts swing, by the kinds in `follow.js` or by the name of a joint. Plates, pods and barrels are bolted on: a hard jolt moves them once, and they rest. With a `damp` below .5 they would jiggle after every step. What sits on a loose part goes with it. Only a part on a worn mount swings to and fro, so that shows the damage.
 
 Step timing and the path of the foot are in `chassis.gait`:
 

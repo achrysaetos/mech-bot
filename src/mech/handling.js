@@ -74,6 +74,8 @@ export const handling=drive=>{
 
   return {
     reset,
+    // What the body does for itself, like the slide, has the feet where the mech stood.
+    settle(){own?.reset()},
     // The knee meets the floor.
     solved(){
       if(!knees.length||now.hit||stand.phase==='up'||stand.phase==='out')return

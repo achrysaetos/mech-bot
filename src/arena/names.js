@@ -8,7 +8,8 @@ export const plain=name=>name.replace(/ ?\b(left|right)\b ?/i,'').toLowerCase()
 const BOX={smoke:'Smoke launcher'}
 // The rack stays on the mech when its drones are out.
 const DRONES={drones:'Drone rack',drone0:'Left drone',drone1:'Right drone'}
-const alike=(mech,gun)=>Object.values(mech.weapons).some(g=>g!==gun&&plain(g.name)===plain(gun.name))
+// Two guns that take turns in one hand are not a pair.
+const alike=(mech,gun)=>Object.values(mech.weapons).some(g=>g!==gun&&plain(g.name)===plain(gun.name)&&!(g.place&&g.place===gun.place))
 // 'armR' is 'Right arm', what it wears goes by the name of the item, and a mount with one gun by the name of that gun.
 // Only one of two guns alike has a side.
 export function partName(mech,key){

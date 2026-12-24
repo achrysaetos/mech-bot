@@ -34,8 +34,8 @@ export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,tw
   const gives=lame?(lame==='L'?-.17:.17)*low:0,struck={lean:lean(x,z,.13*p,twist*.4),chest:lean(x,z,.2*p,twist),head:lean(x,z,-.16*p,-twist*.5)}
   motion.at(.14*tempo,struck)
   if(lame){
-    const over=(key,share)=>[...struck[key].slice(0,2),struck[key][2]+share*gives]
-    hips(.16,-.4*low,.26*tempo);motion.at(.26*tempo,{['knee.'+lame]:vector(lame==='L'?-.55:.55,-.1,1).normalize(),lean:over('lean',1),chest:over('chest',.3),head:over('head',-.6)})
+    const over=(key,share)=>[...struck[key].slice(0,2),struck[key][2]+share*gives],fold=min(.26*tempo,.8*pace) // well before the first foot lands, or the hips leap there
+    hips(.16,-.4*low,fold);motion.at(fold,{['knee.'+lame]:vector(lame==='L'?-.55:.55,-.1,1).normalize(),lean:over('lean',1),chest:over('chest',.3),head:over('head',-.6)})
   }else hips(.12,-.05,.12*tempo)
   const swing=(s,share,long,wide)=>{
     const to=goal(s,share).add(vector(x*wide,0,z*wide)),mid=from[s].clone().lerp(to,.55).setY(m.ankle+(.35+.2*hypot(to.x-from[s].x,to.z-from[s].z)/size)*size*lift)

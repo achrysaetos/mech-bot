@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {Drive, TIMESTEP} from './mech/drive.js'
+import {Drive, TIMESTEP, ticker} from './mech/drive.js'
 import {sequence, DEMO} from './mech/demo.js'
 import {Wake} from './mech/wake.js'
 import {deck} from './deck.js'
@@ -20,11 +20,11 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
   // Keep brief taps until the fixed-step loop has consumed the rising edge.
   function press(code){edge.set(code,sim+(code==='Space'?2:8))}
   const buttons=[...document.querySelectorAll('[data-code]')]
-  let running=false,request=0,lastTime=0,acc=0,chase=false,demo=false,paused=false
+  let running=false,request=0,lastTime=0,ticks=ticker(),chase=false,demo=false,paused=false
   let yaw=.603,pitch=.274,zoom=1,offset=0,steadyY=0,sim=0
   function reset(){
     keys.clear();fingers.clear();pointers.clear();edge.clear()
-    drive.reset();acc=0;sim=0;lastTime=0
+    drive.reset();ticks=ticker();sim=0;lastTime=0
     yaw=.603;pitch=.274;zoom=1;offset=0;steadyY=0;chase=false
     $('chase').setAttribute('aria-pressed','false')
     $('chase').querySelector('span').textContent='Chase'
@@ -141,9 +141,8 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
     request=0
     if(!running)return
     if(!paused){
-      acc+=lastTime?clamp((now-lastTime)/1000,0,.15):0
+      for(let n=ticks(lastTime?Math.max(0,now-lastTime)/1000:0);n>0;n--)tick()
       lastTime=now
-      while(acc>=TIMESTEP){tick();acc-=TIMESTEP}
     }
     paint()
     if(!paused)request=requestAnimationFrame(frame)
@@ -164,7 +163,7 @@ export function createPilot({view,scene,r,canvas,pipeline,software,select,record
   }
   window.addEventListener('keydown',down)
   window.addEventListener('keyup',e=>keys.delete(aliases[e.code]||e.code))
-  function release(){keys.clear();fingers.clear();pointers.clear();edge.clear();lastTime=0;acc=0}
+  function release(){keys.clear();fingers.clear();pointers.clear();edge.clear();lastTime=0;ticks=ticker()}
   window.addEventListener('blur',release)
   document.addEventListener('visibilitychange',release)
   for(const b of buttons){

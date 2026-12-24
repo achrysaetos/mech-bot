@@ -29,7 +29,7 @@
 //     call    its line on the radio announces a big attack: rockets go all at once and not row by row, and the guns
 //             that the book lists as `called` may fire
 // A book also has `side`, the side it mostly dodges to and goes round you (+1 is its own left), `likes`,
-// how much it wants each of the crane's guns, `needs`, the parts its crew repairs first, `called`, the
+// how much it wants each kind of gun from the crane, `needs`, the parts its crew repairs first, `called`, the
 // guns so big that no plan fires them without a call, and `hunts`, how much more than others it wants to break each
 // kind of machinery (../marks.js). `near` is the distance that it keeps when it hides, and `rush` how it goes in with a
 // gun for close quarters (gear.js). Every book has the plans of answers.js and gear.js too, unless it brings its own.

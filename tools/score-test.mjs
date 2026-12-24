@@ -13,14 +13,14 @@ const crew=async names=>(await Promise.all(names.map(loadMech))).map(m=>m.id==='
 const broken=[];console.error=(...x)=>broken.push(x.map(String).join(' '))
 const calm=()=>({noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}})
 function desk(stock,match){
-  const played=[],cuts=[],loops={},note=(name,o)=>{
+  const played=[],cuts=[],loops={},held=new Set(),note=(name,o)=>{
     // A small gun has nothing to do after its shot.
     if(!stock.has(name)&&/^gun\..*\.after$/.test(name))return null
     assert.ok(stock.has(name),'no sound called '+name)
     const v={name,o,phase:match?.phase,clock:match?.clock,time:match?.battle.time};played.push(v);return v
   }
-  return {played,cuts,loops,stock,live:true,ear:{x:0,y:20,z:0},has:n=>stock.has(n),play:note,cut(v){cuts.push(v)},
-    hold:name=>(assert.ok(stock.has(name),'no loop called '+name),{set(o){loops[name]=o.gain},end(){}}),listen(){},tempo(){},resound(){},track(){},hush(){},duck(){},daze(){}}
+  return {played,cuts,loops,held,stock,live:true,ear:{x:0,y:20,z:0},has:n=>stock.has(n),play:note,cut(v){cuts.push(v)},
+    hold:name=>(assert.ok(stock.has(name),'no loop called '+name),held.add(name),{set(o){loops[name]=o.gain},end(){held.delete(name)}}),listen(){},tempo(){},resound(){},track(){},hush(){},duck(){},daze(){}}
 }
 const eye={camera:new T.PerspectiveCamera(),pace:1,watch:0}
 
@@ -183,6 +183,24 @@ for(const [back,act,sound,loop,level] of [['leapjets',{type:'leap'},'jets.leap',
   if(back==='leapjets')assert.ok(hear([{type:'touchdown',power:1}]).includes('jets.touchdown'),'it lands in silence')
   if(!loop)continue
   s[level]=1;hear([]);assert.ok(mixer.loops[loop]>-12,loop);s[level]=0;hear([]);assert.ok(mixer.loops[loop]<-34,loop+' never stops')
+}
+
+// Two hands that burn at once are two sounds, and each stops with its own gun.
+{
+  const [mech]=await crew(['thunderhead']),mechs=[mech.wear({right:'flamethrower',left:'cutter'}),mech],match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.5}})),seed:7}),{battle}=match
+  const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),burns=()=>[...mixer.held].filter(n=>n.endsWith('.burn')).sort()
+  // Both fire twelve times a second for half a second, then only the flamethrower, then neither.
+  const burn=(guns,seconds)=>{
+    const from=mixer.played.length
+    for(let t=0;t<seconds;t+=1/12){for(const weapon of guns)score.event({type:'fire',who:0,weapon,time:battle.time,at:[0,6,0]});for(let i=0;i<10;i++)battle.step();for(let i=0;i<5;i++)score.update(1/60,match,1/60)}
+    return mixer.played.slice(from).map(v=>v.name).filter(n=>/cutter|flamethrower/.test(n))
+  }
+  while(match.phase!=='fight')match.step()
+  score.reset(match)
+  assert.deepEqual(burn(['flamethrower','cutterL'],.5).sort(),['gun.cutter.shot','gun.flamethrower.shot'],'each starts once');assert.deepEqual(burns(),['gun.cutter.burn','gun.flamethrower.burn'])
+  assert.deepEqual(burn(['flamethrower'],.5),['gun.cutter.after'],'the laser is off');assert.deepEqual(burns(),['gun.flamethrower.burn'])
+  assert.deepEqual(burn([],.5),['gun.flamethrower.after'],'the flame is off');assert.deepEqual(burns(),[])
+  burn(['flamethrower','cutterL'],.2);score.stop();assert.deepEqual(burns(),[],'a fight that ends goes silent')
 }
 
 // The first visit to the garage has no fight to take sounds from.

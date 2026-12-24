@@ -8,16 +8,16 @@ import {TIMESTEP, turned} from './drive.js'
 
 const vector=(...v)=>new Vector3(...v),AXES=['x','y','z'],UP=vector(0,1,0)
 // hz        how fast it swings back
-// damp      how soon it rests
+// damp      how soon it rests. Below .5 it swings to and fro after every step, and forty tonnes look like jelly
 // share     how much of the push it takes. 1 hangs free
 // most      the furthest it can swing, radians
 // steady    how much of the swing is left while the joint aims
 const LOOSE={
-  neck:{hz:2.1,damp:.32,share:.3,most:.16,steady:.8},
-  shoulder:{hz:1.05,damp:.34,share:.3,most:.3,steady:.14},
-  elbow:{hz:1.5,damp:.3,share:.3,most:.3,steady:.25},
-  pauldron:{hz:3.1,damp:.2,share:.3,most:.11,steady:1},
-  gear:{hz:3.6,damp:.17,share:.22,most:.09,steady:.25}
+  neck:{hz:2.1,damp:.6,share:.14,most:.16,steady:.8},
+  shoulder:{hz:1.05,damp:.5,share:.3,most:.3,steady:.14},
+  elbow:{hz:1.5,damp:.5,share:.3,most:.3,steady:.25},
+  pauldron:{hz:3.1,damp:.55,share:.1,most:.11,steady:1},
+  gear:{hz:3.6,damp:.55,share:.1,most:.09,steady:.25}
 }
 // The same for a joint whose own drive is dead: nothing but its bearing holds it. In between it is as loose as the
 // drive is worn.
@@ -45,11 +45,13 @@ export function follow(drive){
   const firm=new Set(mech.handling?.brace?.firm)
   for(const n of mech.order)if(firm.has(mech.joints[n].parent))firm.add(n)
   const stands=n=>!!n&&(n.startsWith('ankle.')||stands(mech.joints[n].parent))
+  const loose=n=>rig.groups.gear.includes(n)
   const hangs=Object.values(mech.joints).filter(j=>j.parent&&!j.look&&!j.follow&&!j.spin).flatMap(j=>{
-    const kind=rig.groups.gear.includes(j.name)?'gear':j.name.split('.')[0]
+    const kind=loose(j.name)?'gear':j.name.split('.')[0]
     // What a foot carries is stood on, so it cannot swing.
-    // The barrels of a gun are stiff, or a long muzzle would swing through the floor.
-    if(!LOOSE[kind]||stands(j.parent)||j.name.includes(':'))return []
+    // The barrels of a gun are stiff, or a long muzzle would swing through the floor. What sits on a loose part
+    // goes with it, or a fin on a pod would swing on top of the swing of the pod.
+    if(!LOOSE[kind]||stands(j.parent)||j.name.includes(':')||kind==='gear'&&loose(j.parent))return []
     const set={...LOOSE[kind],...own[kind],...own[j.name]}
     // The forearm points the gun together with the shoulder above it.
     const aims=!!(j.aim||(kind==='elbow'&&mech.joints[j.parent].aim))

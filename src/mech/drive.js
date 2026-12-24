@@ -27,6 +27,20 @@ export function loft(want,{speed,drop,lob}){
   return want
 }
 export const TIMESTEP=1/120, LIMIT=79
+// How many steps each picture gets. A screen shows its pictures evenly, but the browser rounds the time it gives for them. A
+// plain count hands 1 or 3 steps to a picture that is worth 2, and everything shivers. So a picture gets the steps that its own
+// time is closest to, until the count is off by most of a step. After a pause it makes up a tenth of a second at most.
+export function ticker(){
+  let owed=0
+  return dt=>{
+    const own=dt/TIMESTEP
+    owed=Math.min(12,owed+own)
+    let steps=Math.round(own)
+    if(Math.abs(owed-steps)>.75)steps=Math.max(0,Math.round(owed))
+    owed-=steps
+    return steps
+  }
+}
 // How fast a shove dies away, per second. A push of SKID m/s moves a mech one metre.
 export const SKID=9
 // Radians a second that a mech with thrust on one side only is turned by, and radians that it drifts off its course.
