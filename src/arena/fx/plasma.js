@@ -12,7 +12,7 @@ import {PUFF} from '../gas.js'
 const {max,min,random,sin,cos,PI}=Math,V=()=>new Vector3()
 const SKIN=[.64,.52,1],LIT=[.84,.78,1],EMBER=[1,.42,.12],STEAM=[.3,.3,.32]
 const BALL=.2,TICK=1/120
-const REACH=2.6,POP=.2       // metres that the arcs of a burst jump, and seconds that they last
+const REACH=1.5,POP=.2       // metres that the arcs of a burst jump, and seconds that they last
 const SPATTER=6              // smaller marks round the big one
 // How hot the marks start: a wide patch of dull red steel with a small bright heart, and drops in between.
 const PATCH=.19,HEART=.4,DROP=.3
@@ -146,7 +146,7 @@ export const plasma=({root,fx,pipeline})=>{
       for(const b of pops){
         const t=(now-b.born)/POP,left=(1-t)**2
         dot(b.at,.28+.75*Math.sqrt(t),SKIN,22*left,1)
-        for(const w of b.ways)arc(b.at,V().copy(b.at).addScaledVector(w,min(1,.25+t*2.6)),.26,.011,26*left)
+        for(const w of b.ways)arc(b.at,V().copy(b.at).addScaledVector(w,min(1,.25+t*2.6)),.2,.01,16*left)
       }
       // One light for each mech, from the hottest place on it.
       const hottest=new Map()
