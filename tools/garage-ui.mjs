@@ -127,7 +127,7 @@ try{
   assert.equal((await go.text()).trim(),'')
   await go.finish(true,'rotary')
   assert.match(await go.text(),/You won[^]*Kessel is down[^]*1 won, 0 lost[^]*You keep the[^]*Rotary cannon/i)
-  assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isHidden('.ar-rack'));await go.within('result');await go.snap('result')
+  assert.ok(await page.isHidden('#arenaPad'));assert.deepEqual(await page.$$eval('.ar-rack button',all=>all.filter(b=>b.checkVisibility({visibilityProperty:true})).map(b=>b.title)),['Menu (Esc)']);await go.within('result');await go.snap('result')
   await page.keyboard.press('n');assert.ok(!await page.$('dialog[open]'),'N opens a dialog behind the result')
   await page.keyboard.press('Enter');await go.home();await go.phase('prize')
   assert.match(await go.text(),/Rotary cannon[^]*Yours/i);await go.within('prize')
@@ -221,8 +221,11 @@ try{
     window.requestAnimationFrame=f=>{next=f;return 1}
     // Which of the next beats got a picture.
     window.beats=n=>Array.from({length:n},()=>{const f=next,before=calls;next=null;f(now+=1000/60);return +(calls>before)}).join('')
+    window.waits=()=>!!next
     garage.suspend(false)
   })
+  // A frame that the real screen still owes the page comes first. On a busy machine that takes a while.
+  await page.waitForFunction(()=>waits(),null,{polling:20})
   assert.equal(await page.evaluate(()=>beats(10)),'1010101010','the title does not run evenly at 30')
   await page.keyboard.press('x');await go.phase('walk')
   assert.equal(await page.evaluate(()=>beats(8)),'11111111','the walk does not run at 60')

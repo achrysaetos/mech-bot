@@ -506,6 +506,20 @@ const tests={
     }
     for(const [id,left] of Object.entries(idle))assert.deepEqual([...left],[],id+' never uses these')
   },
+  'with side thrusters it jolts away from a cannon that stays on it, and then has none for the shot'(){
+    const {me,match:{battle}}=duel('stiletto','kestrel',{seconds:5,ground:open,wear:[{back:'sidejets'},{right:'pike'}]}),{f,foe}=me,gun=Object.values(foe.weapons).find(w=>w.spec.item==='pike')
+    place(f,0,0);place(foe,0,30,Math.PI);me.watch(0)
+    const jolts=({heat=0,clock=0,off=0})=>{
+      Object.assign(me,{dash:null,nerve:0,stare:null,orders:{}});f.heat=heat;f.stun=0;gun.phase='ready';gun.clock=clock;battle.shots=[]
+      foe.drive.bore=()=>({at:foe.centre,dir:f.centre.sub(foe.centre).normalize().applyAxisAngle(new Vector3(0,1,0),off)})
+      const start=battle.time;let first=null,again=null
+      while(battle.time-start<3){battle.time+=1/30;dodge(me);if(me.dash&&first===null)first=battle.time-start;else if(first!==null&&!me.dash)again??=0;if(again===0&&me.dash)again=battle.time-start}
+      return {first,again}
+    }
+    const {first,again}=jolts({});assert.ok(first>.5&&first<1.3,'it jolts after '+first);assert.ok(!again,'it jolts again after '+again)
+    for(const [why,scene] of Object.entries({'an empty gun':{clock:1.5},'a gun that looks elsewhere':{off:.5}}))assert.equal(jolts(scene).first,null,'it jolts from '+why)
+    assert.equal(jolts({heat:50}).first,null,'it spends its last heat on a guess')
+  },
   'every hand gun gets fired in a round on a mech that wears it'(){
     // Each class that can choose a gun for its hand takes its turn, against the rival who comes closest.
     const guns=Object.values(ITEMS).filter(i=>i.slot==='hand'&&!i.only).map(i=>i.id),wearers=[['kestrel','right'],['broadside','left'],['longreach','left'],['thunderhead','left']],idle=[]

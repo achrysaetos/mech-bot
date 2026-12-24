@@ -96,7 +96,7 @@ function tower(f){
   f.pad('graphite',[0,.5,z0-.02],.44,.44,.04,.06,.012)
   const lid=[[-.27,.62],[-.27,.94],[-.17,1.05],[.17,1.05],[.27,.94],[.27,.62]]
   f.hull('armor','z',[[z0-.05,0,0,0,0,lid],[z1-.16,0,0,0,0,lid],[z1+.08,0,0,0,0,lid.map(([x,y])=>[x*.86,y>.7?y-.1:y])]],.02)
-  if(!f.crowd)f.border('frame',box(-.285,.285,z0-.065,z1+.095,.03),-.66,-.6,.05,.008,'y')
+  if(!f.crowd)f.border('frame',box(-.285,.285,z0-.065,z1+.095,.03),.6,.66,.05,.008,'y')
   // Two webs lean the tower on the back of the housing: every shot jerks all these rounds with it.
   for(const s of [-1,1])f.plate('graphite','x',[[-1.38,.3],[-1.3,.44],[z0-.03,.92],[z0-.03,.72],[-.74,.5],[-.74,.3]],s*.17-.03,s*.17+.03,.012)
   // Between them the spring that presses the rounds down.

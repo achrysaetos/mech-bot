@@ -137,7 +137,8 @@ export default biped({
 
   manner,chassis:{gait},
   pilot:{range:[25,60]},
-  zones:{core:{hp:325},shield:{hp:215,sheds:true,bolted:true}},
+  // The shield holds the left hand, so all depends on the arm with the gun.
+  zones:{core:{hp:430},armR:{hp:290},shield:{hp:215,sheds:true,bolted:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.
   brace:{name:'Trade',kind:'trade',slot:'secondary',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.65,0,-.6],yaw:.22},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
   jets:['L','R'].flatMap(side=>JETS.map(([,tip],i)=>({part:'jet.'+side+i,at:[0,0,0],dir:[0,-Math.sin(tip),-Math.cos(tip)],radius:[.391,.264][i],length:[5.52,3.22][i]})))
