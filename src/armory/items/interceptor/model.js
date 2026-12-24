@@ -8,10 +8,15 @@ const PIVOT=[0,.62,.02],GUN=.36,LONG=1.34                       // the axle of t
 const MAST=[0,.9,-.4]                                           // the search bar turns on top of this
 const LAYER=.092,CLIP=[0,1,2,3]
 
-// `post` is how far the foot goes down until it is inside the body.
-function base(f,{post=.3}={}){
+// `post` is how far the foot goes down until it is inside the body. Where there is no body below, `arm` is how far it
+// reaches in towards the middle of the mech instead.
+function base(f,{post=.3,arm=0}={}){
   f.turn('cast/frame',O,'y',[[.27,-post],[.27,-.2],[.36,-.06],[.46,.02],[.46,.1],[.44,.12]],far(f)?10:f.lite?18:44)
   if(post>.4)for(let i=0;i<4;i++)f.at(O,[0,i*PI/2+PI/4,0]).plate('steel/mid','x',[[.2,.04-post],[.44,.04-post],[.3,-.2],[.4,-.0],[.2,-.0]].map(([z,y])=>[z,y]),-.03,.03,.01)
+  if(arm){
+    f.hull('cast/frame','x',[[-arm,.29,-.22,.34,.4,.07],[.35-arm,.27,-.21,.34,.38,.07],[-.2,.06,-.17,.4,.3,.06],[.12,0,-.17,.36,.26,.06]],.02)
+    const t=f.face([.3-arm,-.012,.28],'y');t.pad('steel/mid',O,.42,.26,.05,.04,.012);bolts(t,[[-.15,-.08],[.15,-.08],[-.15,.08],[.15,.08]],.025,.03)
+  }
   // A tall one is a mast: two collars, and rungs up its back.
   if(post>1&&!far(f)){
     for(const y of [-.62,-1.15])f.hoop('steel/mid',[0,y,0],'y',.285,.09,.03,.008,28)
