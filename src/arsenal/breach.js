@@ -113,7 +113,7 @@ function cradle(f,fit,own){
     if(!own)for(const z of [-.7,-.1,.5])f.pad('cast/frame',[X-.965,-.6,z],.07,.08,.05,.012,.004)
     plaque(f.face([X-.952,-.56,1.06],'x',-1),[0,0,0],.26,.14)
   }
-  umbilical(f,fit,[-.36,-.64,-.76])
+  umbilical(f,fit,[-.36,-.64,-.6])
   if(fit)handle(f,fit,-.36)
 }
 
@@ -128,7 +128,7 @@ function action(f,own){
   sides(f,q=>{q.disk('nickel',[0,0,1.0],'z',.1,.02,.005,24);q.disk('dark',[0,0,1.012],'z',.032,.02,.004,14);if(!f.lite)q.hoop('dark',[0,0,.998],'z',.27,.235,.012,.003,30)})
   f.hull('cast/frame','z',[[-.55,X,-.035,1.5,.79,.06],[-.475,X,-.035,1.52,.81,.06]],.014)
   const r=f.face([X,-.1,-.55],'z',-1)
-  r.panel(plain(own),shape(1.02,.5,.1),-.02,.05,.022,.03,.012);bolts(r,[[-.42,.16],[.42,.16],[-.42,-.16],[.42,-.16],[-.64,.2],[.64,.2],[-.64,-.2],[.64,-.2]],.05,.026)
+  r.panel(plain(own),shape(1.02,.5,.1),-.02,.05,.022,.03,.012);bolts(r,[[-.42,.16],[.42,.16],[-.42,-.16],[.42,-.16]],.05,.026);bolts(r,[[-.64,.2],[.64,.2],[-.64,-.2],[.64,-.2]],-.002,.026)
   if(!far(f)){if(!own){stencil(r,'BREACH',[0,.03,.05],.15);chevrons(r,[0,-.15,.05],.6,.07,8)}rail(r,[0,.2,.05],.4,.08)}
   // Bossed ears for the pin of the hinge.
   for(const s of [-1,1]){
@@ -191,7 +191,7 @@ function barrels(f,own){
       r.plate('soot/dark','z',[[rib[0],-.045],[rib[2],-.062],[rib[2],.062],[rib[0],.045]],4.08,4.36,f.lite?0:.01)
     }
     // Teeth of hard steel, worn bright, that bite into armour.
-    for(let i=0;i<6;i++)q.at(O,[0,0,(i+.5)*PI/3]).hull('steel/mid','z',[[4.4,.33,0,0,0,tooth(.12,.24)],[MUZZLE,.3,0,0,0,tooth(.03,.2)]],f.lite?0:.008)
+    for(let i=0;i<6;i++)q.at(O,[0,0,(i+.5)*PI/3]).hull('steel/mid','z',[[4.4,.325,0,0,0,tooth(.12,.21)],[MUZZLE,.3,0,0,0,tooth(.03,.18)]],f.lite?0:.008)
   })
   // Block between and around the chambers.
   f.hull('cast/frame','z',[[FACE+.05,X,0,.24,.62,.05],[1.7,X,0,.24,.62,.05]],.012)
@@ -268,7 +268,6 @@ function tray(f){
     f.plate('steel/mid','x',[[-.07,-.3],[-.07,.2],[-.03,.25],[.13,.25],[.17,.2],[.17,-.3]],s*.045-.0125,s*.045+.0125,f.lite?0:.004)
     if(!f.lite)f.hull('cast/frame','z',[[-.38,s*.0925,-.32,.062,.07,.012],[.4,s*.0925,-.32,.062,.07,.012]],.008);f.pad('dark',[s*.0925,-.272,.01],.055,.036,.76,.006,.003)
   }
-  if(!f.lite)for(const y of [-.18,.14])for(const s of [-1,1])f.disk('nickel',[s*.062,y,.05],'x',.034,.014,.004,14)
 }
 function slide(f){
   for(const s of [-1,1])f.pad('nickel',[s*.0925,-.24,.015],.042,.034,.74,.006,.003)
@@ -276,7 +275,7 @@ function slide(f){
 function rammer(f){
   if(far(f)){f.pad('cast/frame',[0,0,-.35],1.0,.2,.04,0,0);return}
   for(const s of [-1,1]){
-    f.disk('cast/frame',[s*.385,0,-.35],'z',.15,.04,.01,20);f.disk('rubber',[s*.385,0,-.324],'z',.12,.016,.004,20)
+    f.disk('cast/frame',[s*.385,0,-.35],'z',.15,.04,.01,14);f.disk('rubber',[s*.385,0,-.324],'z',.12,.016,.004,14)
     f.pad('cast/frame',[s*.0925,-.205,-.343],.055,.034,.08,.008,.004)
     f.plate('steel/mid','z',[[.07,-.215],[.14,-.215],[.4,-.12],[.34,.09],[.27,.05],[.07,-.15]].map(([x,y])=>[s*x,y]),-.386,-.36,.006)
   }
@@ -286,7 +285,7 @@ function rammer(f){
 // One shell, base at the origin, along +z. Also for the ones that fly through the air.
 export function shell(f,{fired=false}={}){
   if(far(f)){f.turn('brass/bore',O,'z',[[.02,0],[.286,0],[.286,.05],[.25,.06],[.25,.7],[.1,.8]],8);return}
-  const g=fine(f),n=f.lite?12:32
+  const g=fine(f),n=f.lite?12:24
   g.turn('brass/bore',O,'z',[[.02,.014],[.19,.014],[.2,0],[.24,0],[.286,.012],[.286,.045],[.25,.06],[.25,.085],[.258,.11],[.256,.68],...fired?[[.246,.7],[.236,.7],[.236,.1]]:[[.25,.7]]],n)
   f.disk('nickel',[0,0,.008],'z',.075,.024,.004,20)
   if(fired){pipe(g,'soot/dark',[[.24,.58],[.2615,.6],[.2615,.705],[.24,.705]],n);return}
