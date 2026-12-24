@@ -12,7 +12,8 @@ import {read} from '../src/armory/loadout.js'
 import {loadMech, pick} from './mechs.mjs'
 
 const {rest,id:flagged,wear}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
-const FULL=700000,FIGHT=150000,CROWD=50000
+// With all that it can carry. Bare, a mech stays within 135,000 in a fight and 47,000 in a crowd.
+const FULL=700000,FIGHT=180000,CROWD=62000
 let failed=0
 const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
 const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
@@ -118,10 +119,10 @@ for(const [mount,shut] of new Map(Object.values(mech.weapons).flatMap(w=>w.mount
   say(near<.4&&!block,'mount '+mount.name+' is on '+mount.part+' with a clear line',block||m(near)+' away')
 }
 
-// The right arm can hold any gun of the crane in place of its own.
+// The hand that changes guns can hold any gun of the crane in place of its own.
 if(mech.refit){
   const failed=Object.keys(crane).flatMap(gun=>{try{new Drive(carrying(mech,gun)).step({});return []}catch(e){return gun+': '+e.message}})
-  say(!failed.length,'the right arm takes every crane gun',failed.join('. '))
+  say(!failed.length,'the hand that changes guns takes every crane gun',failed.join('. '))
 }
 
 // Every weapon, one at a time, against a Kestrel that stands still. The rounds of gear hang on no trigger, so its button is

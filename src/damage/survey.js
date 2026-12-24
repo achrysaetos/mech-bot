@@ -2,9 +2,10 @@
 // plates that can come off, what sits on each plate, which plates it carries, and what holds what.
 import {Vector3, Box3} from 'three'
 import {PLAIN} from '../mech/palette.js'
+import {touch} from './touch.js'
 
 const {hypot}=Math
-const known=new WeakMap(),a=new Vector3(),b=new Vector3(),c=new Vector3(),n=new Vector3()
+const known=new WeakMap(),a=new Vector3(),b=new Vector3(),c=new Vector3(),n=new Vector3(),u=new Vector3(),v=new Vector3()
 // Finishes that never form a plate of their own: seals, cables, polished rods and lights.
 const FILL=new Set(['gap','rubber','chrome','bronze','nickel','brass','bore',...PLAIN.filter(n=>n!=='ivory')])
 const PLATE=1.5,THIN=.36      // square metres of surface, and metres of mean thickness
@@ -22,7 +23,7 @@ export function survey(mech,{geometry,pieces}){
     for(let i=first;i<first+count;i++)box.expandByPoint(a.fromArray(at,i*3))
     for(let i=from;i<from+size;i+=3){
       a.fromArray(at,index[i]*3);b.fromArray(at,index[i+1]*3);c.fromArray(at,index[i+2]*3)
-      n.crossVectors(b.clone().sub(a),c.clone().sub(a))
+      n.crossVectors(u.subVectors(b,a),v.subVectors(c,a))
       const s=n.length()/2
       area+=s;volume+=a.dot(n)/6;centre.addScaledVector(a,s/3).addScaledVector(b,s/3).addScaledVector(c,s/3)
     }
@@ -49,6 +50,8 @@ export function survey(mech,{geometry,pieces}){
     p.plate=plates.length
     plates.push({id:plates.length,part:p.part,main:p.id,pieces:[p.id],box:p.box.clone(),centre:p.centre,area:p.area/2,thick:p.thick,thin:p.thick<THIN,normal:facing(p),carries:[]})
   }
+  // A mech stands on the two largest plates of each foot: the sole, and what the ankle sits in.
+  for(const {joints} of mech.chassis.legs)for(const p of plates.filter(p=>mech.parts[p.part].joint===joints.at(-1)).sort((p,q)=>q.area-p.area).slice(0,2)){p.thin=false;all[p.main].stands=true}
   const zoneOf={}
   for(const z of Object.values(mech.zones))for(const part of z.parts)zoneOf[part]=z.name
   for(const p of plates){
@@ -74,42 +77,43 @@ export function survey(mech,{geometry,pieces}){
     const box=p.box.clone().expandByScalar(.04)
     if(box.intersectsBox(q.box)&&box.distanceToPoint(q.centre)<.12&&near.copy(q.centre).sub(p.centre).dot(p.normal)>.03)p.carries.push(q.id)
   }
-  const byPart=Object.groupBy(all,p=>p.part),{links,roots}=bonds(all,Object.values(mech.zones).find(z=>z.vital).parts)
+  const byPart=Object.groupBy(all,p=>p.part),{links,roots}=bonds(mech,all,byPart,touch(at,index))
   const out={pieces:all,plates,byPart,links,roots,holds:[null,...limbs(mech,all)].map(limb=>({limb,up:ways(links,roots,limb)}))}
   known.set(geometry,out)
   return out
 }
 
 // All that can come off at once: an arm with what it carries, a gun, a launcher. One list of marks for each,
-// with a mark for every piece that goes.
+// with a mark for every piece that goes. After those, for each of them and for the bare body, the list of all that can be
+// gone while it is still there.
 function limbs(mech,all){
   const {parts,joints,zones}=mech
-  return Object.values(zones).filter(z=>!z.vital&&(z.sheds||z.parts.some(ARM))).map(z=>{
+  const own=Object.values(zones).filter(z=>!z.vital&&(z.sheds||z.parts.some(ARM))).map(z=>{
     const own=new Set(z.parts),on=new Set(z.parts.some(ARM)?z.parts.map(n=>parts[n].joint):[]),hangs=j=>!!j&&(on.has(j)||hangs(joints[j].parent))
     return Uint8Array.from(all,p=>own.has(p.part)||hangs(parts[p.part].joint))
-  })
+  }),without=limb=>{const rest=own.filter(l=>!limb?.some((mark,id)=>mark&&l[id]));return Uint8Array.from(all,({id})=>rest.some(l=>l[id]))}
+  return [...own,...[null,...own].map(without)]
 }
 const ARM=part=>part.startsWith('upperarm')
 
-// Which pieces touch in the rest pose: `links[id]` lists the neighbours of a piece. Whatever has no way
-// to one of the `roots`, the frame of the body, would hang in the air.
+// Which pieces hold each other in the rest pose: `links[id]` lists those whose metal is close to a piece. Whatever has
+// no way to one of the `roots`, the frame of the body, would hang in the air.
 const TOUCH=.03
-function bonds(all,body){
-  const links=all.map(()=>[]),tie=(p,q)=>{links[p.id].push(q.id);links[q.id].push(p.id)},own=new Set(body)
-  const order=all.toSorted((p,q)=>p.box.min.y-q.box.min.y),meets=(p,q)=>
-    p.box.min.x<q.box.max.x+TOUCH&&q.box.min.x<p.box.max.x+TOUCH&&p.box.min.z<q.box.max.z+TOUCH&&q.box.min.z<p.box.max.z+TOUCH
-  order.forEach((p,i)=>{for(let k=i+1;k<order.length&&order[k].box.min.y<p.box.max.y+TOUCH;k++)if(meets(p,order[k]))tie(p,order[k])})
+function bonds(mech,all,byPart,close){
+  const links=all.map(()=>[]),tie=(p,q)=>{links[p.id].push(q.id);links[q.id].push(p.id)},own=new Set(Object.values(mech.zones).find(z=>z.vital).parts),order=all.toSorted((p,q)=>p.box.min.y-q.box.min.y)
+  const near=(gap,wanted)=>{
+    const meets=({box:p},{box:q})=>p.min.x<q.max.x+gap&&q.min.x<p.max.x+gap&&p.min.z<q.max.z+gap&&q.min.z<p.max.z+gap
+    order.forEach((p,i)=>{for(let k=i+1;k<order.length&&order[k].box.min.y<p.box.max.y+gap;k++)if(wanted(p,order[k])&&meets(p,order[k])&&close(p,order[k],gap))tie(p,order[k])})
+  }
+  near(TOUCH,()=>true)
+  // The links of a belt hold each other, however slack it hangs.
+  for(const {links} of mech.chains)links.slice(1).forEach(({joint},i)=>tie(byPart[links[i].joint][0],byPart[joint][0]))
   const frame=all.filter(p=>own.has(p.part)).sort((p,q)=>(q.layer==='bone')-(p.layer==='bone')||q.area-p.area),roots=frame.slice(0,3).map(p=>p.id)
-  // Some pieces touch nothing even on a whole mech. The nearest piece that is held holds them.
-  for(;;){
-    const held=reach(links,roots),out=all.filter(p=>!held[p.id])
-    if(!out.length)break
-    let least=Infinity,pair=null
-    for(const p of out)for(const q of all)if(held[q.id]){
-      const d=p.centre.distanceToSquared(q.centre)
-      if(d<least){least=d;pair=[p,q]}
-    }
-    tie(...pair)
+  // Some pieces touch nothing even on a whole mech. What is nearest to them holds them.
+  for(let gap=TOUCH*1.5;;gap*=1.5){
+    const held=reach(links,roots)
+    if(held.every(Boolean))break
+    near(gap,(p,q)=>held[p.id]!==held[q.id])
   }
   return {links,roots}
 }

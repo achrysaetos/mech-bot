@@ -1,4 +1,4 @@
-// What the body does while the right arm changes guns. One clip for each phase, from 0 to 1 of its time.
+// What the body does while an arm changes guns. One clip for each phase, from 0 to 1 of its time, written for the right arm.
 // The arm itself points where the rack holds the new gun out, and the hips bring it there.
 import {clip} from './clip.js'
 

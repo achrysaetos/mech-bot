@@ -30,10 +30,10 @@ function swing(bone,to,body,out){
 }
 
 const plate=vector(),line2=vector(),side=vector(),up=vector(),basis=new Matrix4(),home=new Quaternion()
-// How the right arm has to stand to bring its coupling to a dock, {at,dir,up} in the world. Returns the goal
+// How the arm that changes guns has to stand to bring its coupling to a dock, {at,dir,up} in the world. Returns the goal
 // for rig.hand in model coordinates, and `shift`, the way that the shoulder still has to go to get it there.
 export function meet(drive,{at,dir,up:above=[0,1,0]},out={at:vector(),elbow:vector(),fore:new Quaternion(),shift:vector()}){
-  const {mech,pos,yaw}=drive,{hand}=mech,{s,e,w}=drive.limbs['elbow.R'],shoulder=drive.joints['shoulder.R'].p
+  const {mech,pos,yaw}=drive,{hand}=mech,{s,e,w}=drive.limbs['elbow.'+hand.side],shoulder=drive.joints['shoulder.'+hand.side].p
   // The turn that lays the coupling, as it is drawn, along the dock.
   const face=(z,y)=>{side.crossVectors(y,z).normalize();up.crossVectors(z,side);return basis.makeBasis(side,up,z)}
   const frame=frameOf(hand)

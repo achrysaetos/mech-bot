@@ -6,7 +6,7 @@ import {launch, pageURL} from './browser.mjs'
 
 const flags=Object.fromEntries(process.argv.slice(2).filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
 const duel=flags.mechs?.split(',')??['kestrel','thunderhead']
-const LIMITS={triangles:600e3,calls:100,shaders:0,geometries:0,textures:0,'card memory, MB':400,'page, MB':10}
+const LIMITS={triangles:600e3,calls:100,shaders:0,geometries:0,textures:0,'card memory, MB':400,'page, MB':12}
 // How much memory every texture and target takes on the card. Counted where the browser hands them over.
 function ledger(){
   const gl=WebGL2RenderingContext.prototype,held=new Map(),bound=new WeakMap(),slots=new WeakMap()

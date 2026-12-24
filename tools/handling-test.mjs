@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {Battle} from '../src/combat/battle.js'
 import {crane} from '../src/arsenal/index.js'
+import {ITEMS} from '../src/armory/index.js'
 import {hull} from '../src/mech/hull.js'
 import {loadMech, mechIds} from './mechs.mjs'
 
@@ -55,9 +56,9 @@ const tests={
   },
   'a beam stays on its target from the first pulse to the last'(){
     for(const id of ids){
-      const mech=mechs[id].refit([],{instead:crane.cutter}),{slot,mount}=mech.weapons.cutter;let most=0
+      const mech=mechs[id].refit([],{instead:crane.cutter}),{id:gun,slot,mount}=mech.weapons[mech.hand.home];let most=0
       film(mech,{at:[0,30],seconds:4,input:t=>({[slot]:t>1&&t<1.5}),see:({f,e})=>{
-        if(f.weapons.cutter.phase!=='firing')return
+        if(f.weapons[gun].phase!=='firing')return
         const {at,dir}=f.drive.bore([mount].flat()[0]);most=Math.max(most,dir.angleTo(e.centre.sub(at))*180/Math.PI)
       }})
       assert.ok(most>0&&most<3,id+' is '+most+' degrees off')
@@ -76,13 +77,13 @@ const tests={
       film(stiletto,{seconds:3,at:[0,60],input:t=>t>1&&t<2?{...go,boost:true}:{},see:({t,drive,e})=>{
         if(t>1)for(const gun of ['smgL','smg']){const {at,dir}=drive.bore([stiletto.weapons[gun].mount].flat()[0]);off.push(dir.angleTo(e.centre.sub(at))*180/Math.PI)}
       }})
-      const most=Math.max(...off);assert.ok(most<16,JSON.stringify(go)+' takes them '+most+' degrees off')
+      const most=Math.max(...off);assert.ok(most<14,JSON.stringify(go)+' takes them '+most+' degrees off')
     }
   },
   'no shot and no reload tears a joint round in one tick'(){
     for(const id of ids){
       const own=mechs[id],{slot:hand}=own.weapons[own.hand.home]
-      const shots=[...Object.entries(own.weapons).map(([gun,{slot}])=>[own,gun,slot]),...Object.values(crane).map(gun=>[own.refit([],{instead:gun}),gun.id,hand])]
+      const shots=[...Object.entries(own.weapons).map(([gun,{slot}])=>[own,gun,slot]),...Object.values(crane).map(gun=>{const mech=own.refit([],{instead:gun});return [mech,mech.hand.home,hand]})]
       for(const [mech,gun,slot] of shots)for(const brace of [false,true]){
         let last=null;const top={by:0}
         film(mech,{seconds:5,input:t=>({brace,[slot]:t>2&&t<2.1}),see:({t,drive})=>{
@@ -133,7 +134,8 @@ const tests={
       for(const k of [0,.25,.5,.75,1]){
         film(mech,{seconds:2.5,before:hurt({['shoulder.'+side]:k}),input:()=>({aim:null}),see:({t,drive})=>{if(t>2.4)low[k*4]=Math.min(low[k*4]??99,...tips(mech,side).map(n=>drive.muzzle(n).at.y),drive.joints['wrist.'+side].p.y)}})
       }
-      const steps=low.slice(1).map((y,i)=>low[i]-y);const all=low[0]-low[4]
+      // Half a metre above the floor the mech holds it up.
+      const steps=low.slice(1).map((y,i)=>Math.max(low[i],.5)-Math.max(y,.5));const all=low[0]-low[4]
       assert.ok(all>.5&&steps.every(n=>n>-.02&&n<.5*all),`${id} ${side}: ${low}`)
     }
     const parts=kestrel.zones.shield.parts
@@ -156,7 +158,7 @@ const tests={
     assert.ok(half.shield<.9*whole.shield&&dead.shield<.6*whole.shield,[whole.shield,half.shield,dead.shield].join());assert.ok(dead.armL>1.25*whole.armL,dead.armL+' of '+whole.armL)
   },
   'a bent barrel shows it, its shots leave the drawn muzzle, and the aim does not make up for it'(){
-    for(const id of ids)for(const [mech,name] of [...Object.keys(mechs[id].works).filter(n=>n.startsWith('barrel.')).map(n=>[mechs[id],n]),[mechs[id].refit([],{instead:crane.breach}),'barrel.breach'],[mechs[id].refit([],{instead:crane.cutter}),'barrel.cutter']]){
+    for(const id of ids)for(const [mech,name] of [...Object.keys(mechs[id].works).filter(n=>n.startsWith('barrel.')).map(n=>[mechs[id],n]),...[crane.breach,crane.cutter].map(g=>mechs[id].refit([],{instead:g})).map(m=>[m,'barrel.'+m.hand.home])]){
       const mount=mech.works[name].mounts[0],weapon=mech.works[name].weapons[0],{slot}=mech.weapons[weapon],shots=[]
       film(mech,{seconds:3,before:hurt({[name]:1}),input:t=>({[slot]:t>2.4}),see:({t,f,e,drive})=>{
         if(t<2.2||t>2.4)return
@@ -180,6 +182,26 @@ const tests={
         }})
         assert.ok(most>12,`${mech.id} ${w.id} moves ${most} degrees`);assert.ok(end<4,`${mech.id} ${w.id} is ${end} degrees off when it is free`)
       }
+    }
+  },
+  'any gun is worked free in either hand, clear of the floor, and the gun in the other hand stays on the target'(){
+    const guns=Object.values(ITEMS).filter(g=>g.slot==='hand').map(g=>g.id)
+    for(const id of ids)for(const [slot,side,far] of [['right','R','L'],['left','L','R']])for(const gun of mechs[id].armory.slots[slot]?.fixed?[null]:guns){
+      const mech=gun?mechs[id].wear({[slot]:gun}):mechs[id],hand=mech.hands[side],w=mech.weapons[gun?hand?.takes[gun]:hand?.home]
+      // A gun that belongs to one class alone does not go on the others, and a shield is no gun.
+      if(!w)continue
+      const other=mech.weapons[mech.hands[far]?.home]?.mounts[0],[mount]=w.mounts,seen={moves:0,strays:0,low:9,end:null,by:0};let last=null
+      film(mech,{seconds:3,input:()=>({}),see:({t,i,f,e,drive})=>{
+        const own=f.weapons[w.id],off=n=>drive.muzzle(n).dir.angleTo(mech.mounts[n].arc?drive.bore(n).dir:e.centre.sub(drive.muzzle(n).at))*180/Math.PI,now=JOINTS.map(n=>drive.joints[n].q.clone())
+        if(i===RATE)own.jam={left:1.6,time:1.6}
+        if(own.jam)seen.moves=Math.max(seen.moves,off(mount));else if(t>1.2)seen.end??=off(mount)
+        if(t>.9){
+          seen.low=Math.min(seen.low,...w.mounts.map(n=>drive.muzzle(n).at.y));if(other)seen.strays=Math.max(seen.strays,off(other))
+          if(last)now.forEach((q,j)=>{seen.by=Math.max(seen.by,q.angleTo(last[j])*180/Math.PI)})
+        }
+        last=now
+      }})
+      assert.ok(seen.moves>12&&seen.end<4&&seen.low>1&&seen.strays<10&&seen.by<8,`${id} ${w.id}: ${JSON.stringify(seen)}`)
     }
   },
   'a jam that a swap or a hit cuts short does not tear a joint round'(){
@@ -269,7 +291,7 @@ const tests={
   'no hand and no hip jumps while it changes guns'(){
     for(const id of ids){
       const most={'wrist.L':.45,'wrist.R':.35,base:.15},all=Object.keys(most).map(name=>[name,stride(name)]);let swapped=false
-      film(mechs[id].refit([crane.breach]),{seconds:5,before:b=>b.racks.push(b.rack({at:[-6,2],gun:'breach'})),input:t=>({swap:t>1.5}),see:s=>{swapped||=!!s.f.swap;for(const [,{see}] of all)see(s)}})
+      film(mechs[id].refit([crane.breach]),{seconds:5,before:b=>b.racks.push(b.rack({at:[mechs[id].hand.mirror?6:-6,2],gun:'breach'})),input:t=>({swap:t>1.5}),see:s=>{swapped||=!!s.f.swap;for(const [,{see}] of all)see(s)}})
       assert.ok(swapped,id+' takes no gun')
       for(const [name,{most:{far,t}}] of all)assert.ok(far<most[name],`${id}: ${name} goes ${far} m in one tick, at ${t} s`)
     }

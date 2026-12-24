@@ -10,6 +10,7 @@
 //   course(m,zone,far)  the way that oil runs down from there
 //   strip(zone,k)     a zone is lost: tear off a share k of its plates
 //   sever(part)       cut a limb in two, and leave a stump. A generator: go on until it is done
+//   seat()            put back the metal under parts that have just come onto the mech
 //   mend(parts)       the crew has worked on these parts: whole again, in bare primer
 //   thud(e)           a part of a falling mech has struck something hard
 //   save(), load()    everything that lasts, as plain data
@@ -27,8 +28,10 @@ const WHOLE=0,BENT=1,HOLED=2,LOOSE=3,GONE=4
 const BITE=30          // damage that one shot needs to bend a plate by itself
 const DENTS=.25,HOLES=.55,HANGS=.85 // how much of the armour of a side is gone when its plates bend, tear open, and hang loose
 const CLOSE=1.3        // metres around the hit in which every plate flies off at once when a side breaks open
+const JUMP=16          // square metres. A mech that moves further than that in one picture was put there, and nothing on it swings from that
 const CABLES=12          // most torn cables that hang on a mech. The hoses of its joints come on top
-const BARE=/^(tube|barrel|brake|rail)|:barrel/
+// Barrels, and what grips a gun. They stay as long as their gun or their arm does.
+const BARE=/^(tube|barrel|brake|rail|coupler|claw)|:barrel/
 const LENS=new Set(['signal','hot','glow','glass','lamp'])
 
 const spin=new T.Quaternion(),inverse=new T.Quaternion(),away=V(),g=V(),spare=V()
@@ -180,8 +183,8 @@ export class Hull{
     this.later(function*(){if(!(yield* bite.call(this,plate,blow,torn))&&plate.stage<GONE)failed()})
     return true
   }
-  // Armour that is one piece in the rules is one piece here, and leaves as a whole.
-  bolted(plate){return !!this.mech.zones[this.zoneOf[plate.part]]?.bolted}
+  // Armour that is one piece in the rules is one piece here, and leaves as a whole. A barrel goes with its gun, and the claws with their arm.
+  bolted(plate){return BARE.test(plate.part)||!!this.mech.zones[this.zoneOf[plate.part]]?.bolted}
   // Nothing is left of the armour on one side of a zone. What is near the hit flies off there and then. The rest
   // lets go after it, and some of that hangs on by a last bolt for a moment. Metal that holds up the mech is blown open.
   breach({zone,side,at,dir,damage=60}){
@@ -393,14 +396,18 @@ export class Hull{
       const before=reach(links,roots,limb?was.map((c,id)=>c|limb[id]):was)
       for(const id of lost)if(before[id])out.add(id)
     }
-    return [...out]
+    // What leaves for the sake of one limb may have held something on that limb, or for another one.
+    return out.size?[...out,...this.orphans([...ids,...out])]:[]
   }
-  // All that leaves with a plate, or null for one that stays, whatever it looks like: it holds up half a limb.
+  // All that leaves with a plate, or null for one that stays, whatever it looks like: it holds up half a limb, a
+  // barrel, the claws around a gun, or something that the rules count by itself. What went along in a saved fight goes along again.
   takes(plate,also){
-    const crew=this.crowd(plate),own=crew.flatMap(p=>p.pieces).filter(id=>!this.skin.owned[id].gone),size=ids=>ids.reduce((sum,id)=>sum+this.facts.pieces[id].area,0)
+    const saved=!!also,bare=BARE.test(plate.part),stays=id=>{const {stands,part}=this.facts.pieces[id];return stands||!bare&&BARE.test(part)||this.zoneOf[part]!==this.zoneOf[plate.part]}
+    const crew=this.crowd(plate),swung=this.swings.filter(s=>crew.includes(this.plates[s.plate])).flatMap(s=>this.cargo.get(s.bone-this.bones()))
+    const own=[...new Set([...crew.flatMap(p=>p.pieces),...swung])].filter(id=>!this.skin.owned[id].gone),size=ids=>ids.reduce((sum,id)=>sum+this.facts.pieces[id].area,0)
     if(!own.length)return null
     also??=this.orphans(own)
-    if(size(also)<=max(2,1.2*size(own)))return {crew,also,ids:[...own,...also]}
+    if(saved||size(also)<=max(2,1.2*size(own))&&!own.some(stays)&&!also.some(stays))return {crew,also,ids:[...own,...also]}
     plate.thin=false
     return null
   }
@@ -444,6 +451,15 @@ export class Hull{
     this.cables(plate,area>1.6?2:area>.9&&Math.random()<.6?1:0)
     this.drop?.(this.loose(ids,bone),{normal:this.out(plate.part,face,V(),false),dir:dir?this.out(plate.part,dir,V(),false):null,power:clamp(sqrt(damage/40),.6,1.7),plate:plate.id,part:plate.part})
     return true
+  }
+  // Whether all that hangs there still touches metal that is on the mech, or something that does.
+  moored({bone}){
+    const {view,skin,facts:{links,pieces}}=this,rest=new Set(this.cargo.get(bone-this.bones()))
+    const here=id=>{const {part}=pieces[id];return !skin.owned[id].gone&&skin.boneOf(id)<this.bones()&&!view.hidden.has(part)&&!view.loose.has(part)}
+    const held=[...rest].filter(id=>links[id].some(here))
+    for(const id of held)rest.delete(id)
+    for(const id of held)for(const n of links[id])if(rest.delete(n))held.push(n)
+    return !rest.size
   }
   // What a loose plate needs to fall: its node and its real shape.
   loose(ids,bone){
@@ -492,6 +508,29 @@ export class Hull{
   unseen(){
     const {hidden}=this.view,out=x=>hidden.has(x.part)&&x.stump===undefined&&!x.rides
     if(hidden.size&&(this.ropes.some(out)||this.swings.some(out)||this.leaks.some(out)))this.cut(out)
+  }
+  // A gun, a box or an arm that is new here needs the metal that it sits on. The crew puts that back as well. True if it had to.
+  seat(){
+    const {view,facts:{pieces,links,roots,byPart,holds:[{up}]},skin,plates}=this,was=this.shown,out=n=>view.hidden.has(n)||view.loose.has(n)
+    this.shown=new Set(view.names.filter(n=>!out(n)))
+    const come=was?[...this.shown].filter(n=>!was.has(n)).flatMap(n=>byPart[n]??[]):[]
+    if(!come.length)return false
+    const gone=id=>skin.owned[id].gone||skin.boneOf(id)>=this.bones()
+    let any=false,held=null
+    for(const {id} of come){
+      held??=reach(links,roots,pieces.map(p=>+(gone(p.id)||out(p.part))))
+      if(held[id]||gone(id))continue
+      const way=[];let k=id
+      while(!held[k]&&up[k]!==k)way.push(k=up[k])
+      const lost=way.filter(gone)
+      if(!lost.length||way.some(id=>out(pieces[id].part)))continue
+      const back=lost.map(id=>plates[pieces[id].plate??-1]).filter(Boolean),ids=[...new Set([...lost,...back.flatMap(p=>p.pieces)])],mine=new Set(back.map(p=>p.id))
+      this.cut(x=>mine.has(x.plate));this.forget(ids);skin.restore(ids)
+      for(const p of back)Object.assign(p,{stage:WHOLE,since:0,cuts:0})
+      this.log=this.log.filter(l=>!mine.has(l.plate??l.sag??l.tear)).map(l=>l.also?{...l,also:l.also.filter(id=>!ids.includes(id))}:l)
+      held=null;any=true
+    }
+    return any
   }
   // Take cables, hanging plates and leaks away.
   cut(gone){
@@ -634,7 +673,9 @@ export class Hull{
     for(const s of [...this.swings]){
       const from=base(s.part),node=this.node(s.bone)
       if(view.loose.has(s.part)||!this.swings.includes(s))continue
-      const hinge=this.out(s.part,s.hinge,V()),speed=s.was&&dt?hinge.clone().sub(s.was).divideScalar(dt):V()
+      if(!this.moored(s)){this.tear(this.plates[s.plate],{damage:6});continue}
+      const hinge=this.out(s.part,s.hinge,V());if(s.was?.distanceToSquared(hinge)>JUMP){s.was=null;s.went.set(0,0,0)}
+      const speed=s.was&&dt?hinge.clone().sub(s.was).divideScalar(dt):V()
       const pull=dt?speed.clone().sub(s.went).divideScalar(max(dt,1/120)).clampLength(0,60):V();s.went.copy(speed);s.was=hinge
       // Gravity and the jolts of the walk turn the plate about its hinge. It stops against the hull.
       g.set(0,-18,0).sub(pull)
@@ -650,6 +691,7 @@ export class Hull{
       const from=base(r.part,r.stump),node=this.node(r.bone),on=from.parent===root
       const top=r.top.copy(r.root).applyQuaternion(from.quaternion).add(from.position)
       if(on)top.applyQuaternion(root.quaternion).add(root.position)
+      if(r.bob?.distanceToSquared(top)>JUMP)r.bob=null
       const normal=spare.copy(r.face).applyQuaternion(from.quaternion);if(on)normal.applyQuaternion(root.quaternion)
       if(!r.bob){r.bob=V().copy(r.rest).applyQuaternion(from.quaternion);if(on)r.bob.applyQuaternion(root.quaternion);r.bob.multiplyScalar(r.length).add(top);r.last=r.bob.clone()}
       if(dt){

@@ -182,7 +182,7 @@ What a mech wears on its hip, its back and as armor has a state in `fighter.supp
 | --- | --- | --- |
 | `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
 | `heavy` | 1 for each plate | Thick plates over the hull. A round of a `stream` does half its damage when it hits square on, and less the flatter it comes in, down to 15%. A `big` round goes in whole up to 65 degrees, and at worst half of it does. `explosive` ones do all they can. What a plate cannot stop goes on into the hull. A mech without its plates has the speed that they cost it |
-| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the part of the body that it lies on: the core, an arm or a leg. It stops 200 damage at most, after the armour of that part. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on that part within 2.4 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
+| `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the part of the body that it lies on: the core, an arm or a leg. It stops 200 damage at most, after the armour of that part. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on that part within 1.7 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
 | `interceptor` | 8 bursts | The anti-missile gun. It is off until its button is pressed. It follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Whatever flies within 6 m of the one that it hits goes down with it. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
 | `charges` | 3 charges | Each press throws one, in an arc of about 50 m. It bites into the floor, a wall or a mech, rides along on that mech, and can be set off .7 s later. The next press then sets off all of its own, the nearest first. Anybody but the mech that wears it can also shoot it, and a blast close by sets it off. It drops when the arm or the plate that it holds on to comes off, or its wall falls |
 
@@ -198,11 +198,13 @@ Each box is a zone with the name of its system, and each brick and each plate is
 
 `cable.js` ties two mechs together. An item gets one with `rules:cable('harpoon',{lead,seat})`: where the cable leaves the gun, and where the tip of the harpoon sits, both in the frame of the gun. Cables that are out stand in `battle.cables`.
 
-- The trigger fires, and hauls for as long as it is held. The harpoon also comes home when it missed, when the two hulls are about 3 m apart, or when the part it holds in comes off. There is one shot at a time.
-- The pull is one force on both mechs. Whoever has more weight, better feet, thrusters or a stance stays where they are. A light mech pulls itself to a heavy one.
-- A cable that goes taut while the two move apart takes that speed off both at once, and makes them stumble or fall. A hook in a leg is worse, and a hook in an arm shakes its guns.
-- Hauling makes heat, and a winch that overheats lets go.
-- Shots, beams and blasts cut a cable that holds somebody. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
+- The trigger fires, and hauls for as long as it is held. There is one shot at a time.
+- The harpoon also comes home when it missed, when the two hulls are about 3 m apart or the harpoon has reached the gun, and when the part it holds in comes off or is laid down. It lets go of a mech that falls flat or dies, and when the one who hauls falls, is stunned, overheats or opens the vents.
+- A mech that was hauled 10 m or more stumbles when it arrives. One that already stood there does not.
+- The pull is one force on both mechs. Whoever has more weight, better feet, thrusters or a stance stays where they are. A light mech pulls itself to a heavy one. One that staggers or kneels is dragged over the floor.
+- A cable that goes taut while the two move apart takes that speed off both at once, and makes them stumble or fall. The first jerk of a hook is the worst. A hook in a leg is worse too, and a hook in an arm shakes its guns.
+- Hauling makes heat: 30 a second against somebody who holds out, 22 while they come. Thrusters that pull cable out of the drum cost their owner 30 a second.
+- Shots, beams and blasts cut a cable that holds somebody. One heavy shell that strikes it squarely is enough, and a graze only frays it. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
 - A part that has a third of its health left or less, and can come off, comes off after half a second of pull.
 - Reactive bricks throw the harpoon off.
 
@@ -300,7 +302,9 @@ Every shot ends with one `impact` or `fade`, except a charge, which ends with a 
 
 ## Guns that change hands
 
-A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun on its right arm. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+A mech with a `coupling` ([../arsenal](../arsenal/README.md)) can change the gun in one of its hands. The crane sets racks down in the arena, and a mech within 7 m of one takes its gun.
+
+That hand is `mech.hand`. It is never the hand with the gun that makes the class: Longreach, Broadside and Stiletto take a gun with the left hand and keep their railgun, rotary cannon and submachine gun in the right one. Thunderhead takes it with the right hand, and so does Kestrel, whose left arm is a shield. `mech.other` is the hand that keeps its gun, or null. The gun fires with the button of the hand that it is in.
 
 | Step | Seconds | What happens |
 | --- | --- | --- |
@@ -313,7 +317,8 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 
 - `battle.offer(f)`: the rack that this mech could take a gun from now, or null. `input.swap` then starts it.
 - `battle.racks`: `{id,at,yaw,phase,left,gun,spare,taker}`. `phase` is `called`, `falling`, `ready` or `leaving`. `battle.drop('breach',{at,yaw})` calls one, and `battle.lift(rack)` sends it away.
-- `fighter.hand`: `{home,gun}`, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out.
+- `fighter.hand`: `{home,gun,own}` of that hand, or null for a mech whose guns are fixed. A gun is `{id,name,shots,hp,max}`. `shots` is null when it never runs out. `gun` is null for an empty hand. `home` and `own` are null for a hand that was empty from the start.
+- A gun has two names. In a rack it has its own, `breach`. In a hand it has the name of its weapon and of its zone there, which is `breachL` in a left hand. `mech.hand.takes` leads from the first to the second, and `mech.weapons.breachL.item` back.
 - `fighter.swap`: `{phase,left,time,pace,gun,rack,dock}`, or null.
 - `fighter.weapons[id].held` is false for a gun that the mech could carry and does not. Such a weapon is also `disabled`, and its zone is in `fighter.stowed`.
 - `f.hand.own` is the gun that belongs to this mech, wherever it is. Two mechs of one kind each have theirs. `broken` is true once it is in pieces.
@@ -321,7 +326,7 @@ Boosters and jumps are off all through, the other weapons go on firing, and the 
 - `battle.reload(f)` fills the gun in its hand, if that one has counted shots.
 - `battle.store`: the mechs' own guns that a crane has carried off with their racks. `battle.recall(f)` takes the one of a mech out, for `battle.drop(id,{at,own:gun})`. `battle.rehang(f)` puts it into an empty hand, as it was, and returns whether it did.
 
-A mech can pick up only the guns that it was built to hold: `mech.refit([gun,...])`. A match does that for everyone in it. The left gun never changes hands: it goes with its arm. Its events have `along`, the arm that took it along.
+A mech can pick up only the guns that it was built to hold: `mech.refit([gun,...])`. A match does that for everyone in it. The gun of the other hand never changes hands: it goes with its arm. Its events have `along`, the arm that took it along.
 
 ## Footing
 

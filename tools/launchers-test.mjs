@@ -91,6 +91,16 @@ const tests={
       assert.equal(gear(run(2),'shut').length,1);assert.ok(cue('open')<.05)
     })
   },
+  'the swarm finds a target that is close or to the side, and with broken optics only one in front'(){
+    const catches=(far,off,blind)=>{
+      const {f,e,run}=range(stiletto,'swarm',{far,foe:stiletto}),a=off*Math.PI/180;if(blind)f.wound({optics:1})
+      e.drive.pos.set(Math.sin(a)*far,0,Math.cos(a)*far)
+      return hits(run(3,{pull:tap,aim:[0,7,30],each:()=>{f.drive.yaw=0},enemy:{side:1}}),'swarm').length
+    }
+    for(const far of [8,18])assert.ok(catches(far,0,false)>=13,'it flies past somebody '+far+' m away')
+    assert.ok(catches(25,80,false)>=10,'it can not turn to the side');assert.ok(catches(18,0,true)>=12,'broken optics blind it in front')
+    assert.ok(catches(18,90,true)<=4,'broken optics cost nothing')
+  },
   'the swarm goes for the parts that have lost their armor'(){
     const share=bare=>{
       let arm=0,all=0

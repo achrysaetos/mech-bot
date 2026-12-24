@@ -435,9 +435,9 @@ const tests={
   'a brick eats one big shot, and light guns knock it off'(){
     const wearer=carrier(['bricks','smoke']),low={mounts:{gun:{part:'hull',at:[1,1.5,2.1]}}},shoot=w=>fight(block({...low,weapons:{w:{cooldown:.5,...w}}}),wearer,{ticks:61})
     const big=shoot({...beam,damage:160,cooldown:.5}),light=shoot({...beam,damage:12,cooldown:.1}),core=r=>r.battle.fighters[1].zones.core.hp
-    // The first shot finds the brick, the second the bare hull next to another one. One brick cannot stop both.
-    assert.equal(big.of('brick').length,2);assert.equal(big.of('hit')[0].damage,24);assert.equal(core(big),1000-24-24)
-    assert.equal(big.battle.fighters[1].system('bricks').left,2)
+    // The first shot finds the brick, the second the bare spot that it left.
+    assert.equal(big.of('brick').length,1);assert.equal(big.of('hit')[0].damage,24);assert.equal(core(big),1000-24-160)
+    assert.equal(big.battle.fighters[1].system('bricks').left,3)
     assert.equal(light.of('brick').length,0);assert.equal(light.of('zone').length,1);assert.equal(light.battle.fighters[1].system('bricks').left,3)
     // Far more than a brick can stop goes on into the hull.
     assert.equal(core(shoot({...beam,damage:400,cooldown:9})),1000-200)
@@ -447,7 +447,7 @@ const tests={
     const run=(w,at)=>{const {battle,of}=fight(mech(w,at),wearer,{ticks:200}),e=battle.fighters[1];return {off:of('brick').length,left:e.system('bricks').left,taken:1000-e.zones.core.hp}}
     const volley=run({...rockets,burst:6,gap:.06}),slow=run({...rockets,burst:2,gap:1.2})
     assert.deepEqual([volley.off,volley.left],[1,3]);assert.ok(volley.taken<6*14*.2,'most of the volley is gone: '+volley.taken)
-    assert.equal(slow.off,2,'the next volley needs the next brick')
+    assert.equal(slow.off,1);assert.ok(slow.taken>14,'the next volley finds the bare spot: '+slow.taken)
   },
   'a brick guards the hull next to it, but not what is far from it'(){
     const {battle}=fight(target,carrier(['bricks','smoke']),{ticks:2}),[a,e]=battle.fighters,way=new Vector3(0,0,1),{at}=e.volumes.find(v=>v.zone==='brick0')

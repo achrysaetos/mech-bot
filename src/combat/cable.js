@@ -16,13 +16,16 @@ export const CABLE={
   yank:.35,                      // seconds of hauling that even a tap of the trigger gives
   dug:8.5,stance:14,             // kN for each tonne that the feet of the one who hauls hold, and that a stance holds
   caught:[24,1080],              // the same for the one who is hauled, less what it loses because it is pulled off its feet
-  jerk:.75,upset:3.7,            // share of the speed apart that it takes off when it goes taut, and the m/s of it that make a mech stumble
+  drag:4,                        // m/s that it drags a mech of mass 1 that is staggering or on its knees
+  jerk:.75,upset:3.7,again:.4,   // share of the speed apart that it takes off when it goes taut, the m/s of it that make a mech stumble, and how much of that is left after the first time
   legs:1.6,trip:.7,              // how much worse that is with the hook in a leg, and seconds of hauling that take the leg away
   unseat:.6,                     // seconds in which the haul pulls a light mech out of its stance
   loose:.35,tear:.5,             // a part with this share of its health left comes off after so many seconds
   near:3,length:68,              // metres between the hulls at which it lets go, and all the cable there is
-  hp:30,thick:.35,saw:1.1,       // what it takes to cut it, how close a shot has to pass, and the seconds that an edge needs
-  heat:30,lost:6.2,               // heat for each second of hauling, and the seconds that a new harpoon takes
+  halt:1.15,run:10,              // how hard it stops there, and the metres it has to come for all of that
+  hp:30,thick:.14,saw:1.1,       // what it takes to cut it, how close the skin of a shot has to pass, and the seconds that an edge needs
+  heat:30,easy:22,tug:30,        // heat for each second of hauling, while the other one comes, and for whoever pulls cable out with its thrusters
+  lost:6.2,                      // seconds that a new harpoon takes
   sink:.32                       // metres that the head goes in
 }
 const DRUM=.66,TURNS=8           // radius of the drum in metres, and its turns from one end to the other
@@ -71,7 +74,7 @@ export const cable=(item,{lead,seat})=>battle=>{
     if(e&&l.taut>.4){upset(f,l.way.clone().negate(),1.05*C.haul/(13*tonnes(f)));upset(e,l.way,.6*C.haul/(13*tonnes(e)))}
     drop(g);w.rig=C.lost
   }
-  const tonnes=f=>TONNES*f.mech.chassis.mass
+  const tonnes=f=>TONNES*f.mech.chassis.mass,level=v=>v.clone().setY(0)
   function upset(f,way,power){const b=f.balance;if(!b||!f.alive)return;const flat=Math.hypot(way.x,way.z)||1;b.load+=power;b.x+=way.x/flat*power;b.z+=way.z/flat*power}
   // How hard its feet hold against the pull, in kN.
   function hold(f,own){
@@ -85,6 +88,8 @@ export const cable=(item,{lead,seat})=>battle=>{
   }
   const grown=(f,way,force,dt)=>{
     const by=force/tonnes(f)*dt
+    // A motion has the body and takes its speed away, so it is dragged over the floor as it is.
+    if(f.drive.staggered||f.drive.fallen){f.drive.pos.addScaledVector(level(way),C.drag*min(1,force/C.haul)/f.mech.chassis.mass*dt);return}
     f.drive.vel.x+=way.x*by;f.drive.vel.z+=way.z*by
     if(f.drive.altitude>0)f.drive.vy+=way.y*by
   }
@@ -101,16 +106,19 @@ export const cable=(item,{lead,seat})=>battle=>{
     if(fresh&&apart>2){
       const own=f.mech.chassis.mass*(hold(f,true)?2.2:1),its=e.mech.chassis.mass,lost=C.jerk*apart
       const theirs=lost*own/(own+its),mine=lost*its/(own+its)
-      e.drive.vel.addScaledVector(back,theirs);f.drive.vel.addScaledVector(way,mine)
-      upset(e,back,theirs/C.upset*(l.leg?C.legs:1));upset(f,way,1.1*mine/C.upset)
+      e.drive.vel.addScaledVector(level(back),theirs);f.drive.vel.addScaledVector(level(way),mine)
+      // The first time it comes as a surprise.
+      const much=l.jerked?C.again:1;l.jerked=true
+      upset(e,back,much*theirs/C.upset*(l.leg?C.legs:1));upset(f,way,much*1.1*mine/C.upset)
       say('taut',l,{speed:Math.round(apart*10)/10})
     }
     const holds=hold(e,false)
     grown(e,back,max(0,l.force-holds),dt);grown(f,way,max(0,l.force-hold(f,true)),dt)
     if(!e.drive.fallen)lean(e,back,.9*l.taut,dt)
     lean(f,back,.5*l.taut,dt)
-    battle.warm(f,C.heat*dt)
-    if(e.drive.stand.spec&&e.drive.stand.level>.3&&holds<1.15*l.force&&(l.unseat+=dt)>C.unseat){l.unseat=0;e.drive.stand.fall();upset(e,back,1.1)}
+    battle.warm(f,(apart<-1?C.easy:C.heat)*dt)
+    if(apart>0&&e.drive.boost>.3)battle.warm(e,C.tug*e.drive.boost*dt)
+    if(e.drive.stand.spec&&e.drive.stand.level>.3&&holds<1.15*min(l.force,C.haul)&&(l.unseat+=dt)>C.unseat){l.unseat=0;e.drive.stand.fall();upset(e,back,1.1)}
     if(l.leg&&!l.tripped&&(l.pull+=dt)>C.trip&&e.drive.vel.dot(back)>2){l.tripped=true;upset(e,back,1.9)}
     const z=e.zones[l.zone]
     if(e.mech.zones[l.zone].sheds&&!z.lost&&z.hp<=C.loose*z.max&&(l.rip+=dt)>C.tear)tear(g,l,e,z,back)
@@ -143,6 +151,8 @@ export const cable=(item,{lead,seat})=>battle=>{
     say('fray',l,{at:round(at),by,left:max(0,Math.round(l.hp/l.full*100)/100)})
     if(l.hp<=0)snap(g,at,by)
   }
+  // What strikes it squarely does all its damage, and what grazes it only frays it.
+  const full=(near,reach)=>min(1,4*(1-near/reach))
   const foe=(l,who)=>battle.fighters[who].team!==battle.fighters[l.who].team
   const bitten=(g,l)=>{
     const {who,zone,at,dir}=l.bite,e=battle.fighters[who],{f}=g
@@ -151,7 +161,7 @@ export const cable=(item,{lead,seat})=>battle=>{
     // Reactive armour throws it off, and nothing holds in a part that the blow itself took away.
     if(!e.alive||!joint||battle.events.some(x=>x.type==='brick'&&x.shot===l.shot)||e.zones[zone].lost&&e.mech.zones[zone].sheds){l.at.copy(at);free(l,'slipped');return}
     const {drive}=e,deep=at.clone().addScaledVector(dir,C.sink)
-    Object.assign(l,{phase:'haul',target:who,zone,joint,leg:/^leg/.test(zone),spot:rest(drive,joint,deep),time:0,
+    Object.assign(l,{phase:'haul',target:who,zone,joint,base:drive.pos.clone(),leg:/^leg/.test(zone),spot:rest(drive,joint,deep),time:0,
       heading:turned(dir.clone(),-drive.yaw).applyQuaternion(new Quaternion().copy(drive.joints[joint].q).invert()).toArray()})
     l.at.copy(deep);l.from.copy(spot(g,'lead'));l.length=l.at.distanceTo(l.from)+.6
     say('hook',l,{zone,dir:round(dir)})
@@ -161,8 +171,8 @@ export const cable=(item,{lead,seat})=>battle=>{
     ready:(yes,f,w)=>yes&&!w.line&&!w.rig,
     fired(f,w,at,dir){
       if(w.spec.item!==item)return
-      w.line={who:f.id,weapon:w.id,phase:'out',shot:battle.count,target:null,zone:null,joint:null,leg:false,spot:null,heading:null,bite:null,
-        from:at.clone(),at:at.clone(),way:dir.clone(),length:0,taut:0,force:0,hp:C.hp*battle.parts,full:C.hp*battle.parts,time:0,pull:0,rip:0,unseat:0,sawn:0,spark:0,edge:null,tripped:false}
+      w.line={who:f.id,weapon:w.id,phase:'out',shot:battle.count,target:null,zone:null,joint:null,leg:false,spot:null,heading:null,bite:null,base:null,
+        from:at.clone(),at:at.clone(),way:dir.clone(),length:0,taut:0,force:0,hp:C.hp*battle.parts,full:C.hp*battle.parts,time:0,pull:0,rip:0,unseat:0,sawn:0,spark:0,edge:null,tripped:false,jerked:false}
       lines.push(w.line)
     },
     // Where the harpoon is, and which shots pass through a cable.
@@ -171,7 +181,7 @@ export const cable=(item,{lead,seat})=>battle=>{
         if(l.shot===s.id){if(hit)l.at.copy(s.at).addScaledVector(step,min(1,hit.t));l.way.copy(step).normalize()}
         else if(foe(l,s.who)&&hit&&!(l.seen??=new Set()).has(s.id)){
           const {near,t}=between(s.at,s.at.clone().addScaledVector(step,min(1,hit.t)),l.from,l.at)
-          if(near<C.thick+s.spec.radius){l.seen.add(s.id);hurt(l,s.spec.damage,t,s.who)}
+          if(near<C.thick+s.spec.radius){l.seen.add(s.id);hurt(l,s.spec.damage*full(near,C.thick+s.spec.radius),t,s.who)}
         }
       }
       return hit
@@ -194,12 +204,16 @@ export const cable=(item,{lead,seat})=>battle=>{
           if(w.disabled||!f.alive||f.stowed.has(w.id)){snap(g,l.from);w.rig=0}
           else if(l.phase==='out')l.length=l.from.distanceTo(l.at)
           else if(l.phase==='haul'){
-            const e=battle.fighters[l.target],{drive}=e,close=f.mech.chassis.radius+e.mech.chassis.radius+C.near
+            const e=battle.fighters[l.target],{drive}=e,line=level(drive.pos.clone().sub(f.drive.pos)),room=line.length();line.divideScalar(room||1)
             drive.locate(l.joint,l.spot,l.at)
             if(!e.alive)free(l,'dead')
-            else if(e.zones[l.zone].lost&&e.mech.zones[l.zone].sheds)free(l,'torn')
-            else if(f.overheated||f.drive.fallen||f.stun>0||drive.loose||!f.input[w.spec.slot]&&l.time>=C.yank)free(l,'let go')
-            else if(drive.pos.distanceTo(f.drive.pos)<close){upset(e,l.way.clone().negate(),1.15);free(l,'close')}
+            // A gun that a right hand gave up is not lost, it lies on the floor or in a rack.
+            else if(e.stowed.has(l.zone)||e.away.has(l.zone)||e.zones[l.zone].lost&&e.mech.zones[l.zone].sheds)free(l,'torn')
+            else if(f.overheated||f.venting||f.drive.fallen||f.stun>0||drive.loose||!f.input[w.spec.slot]&&l.time>=C.yank)free(l,'let go')
+            // In front of the gun, or with the end of a long barrel right at the drum. It stops the harder the further it was hauled.
+            else if(room<f.mech.chassis.radius+e.mech.chassis.radius+C.near||l.at.clone().sub(l.from).dot(line)<1){
+              upset(e,l.way.clone().negate(),C.halt*clamp(-drive.pos.clone().sub(l.base).dot(line)/C.run,0,1));free(l,'close')
+            }
             else{haul(g,l,dt);if(w.line&&l.phase==='haul')rub(g,l,dt)}
           }else{
             const seat=spot(g,'seat'),step=C.home*dt,far=l.at.distanceTo(seat)
@@ -230,7 +244,7 @@ export const cable=(item,{lead,seat})=>battle=>{
         if(e.type==='beam')for(const l of [...lines]){
           if(!foe(l,e.who))continue
           const {near,t}=between(vector(...e.from),vector(...e.to),l.from,l.at)
-          if(near<C.thick)hurt(l,battle.fighters[e.who].weapons[e.weapon].spec.damage,t,e.who)
+          if(near<C.thick)hurt(l,battle.fighters[e.who].weapons[e.weapon].spec.damage*full(near,C.thick),t,e.who)
         }
         if(e.type==='impact'&&e.splash)for(const l of [...lines]){
           if(!foe(l,e.who))continue

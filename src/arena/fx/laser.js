@@ -26,9 +26,10 @@ export const laser=({root,fx,pipeline})=>{
     },
     event(e,match){
       if(e.type==='beam'&&own(e.who,match)?.[e.weapon]?.round==='cutter'){
-        const key=e.who+e.weapon,b=beams.get(key)??beams.set(key,{to:new Vector3(),out:new Vector3(0,1,0)}).get(key)
+        const key=e.who+e.weapon,b=beams.get(key)??beams.set(key,{to:new Vector3(),out:new Vector3(0,1,0),way:null}).get(key)
         b.fighter=match.battle.fighters[e.who];b.mount=own(e.who,match)[e.weapon].mounts[0]
-        b.time=e.time;b.bite=e.heat??0;b.to.fromArray(e.to);b.out.fromArray(e.from).sub(b.to).normalize();b.lands=false
+        b.time=e.time;b.bite=e.heat??0;b.to.fromArray(e.to);b.out.fromArray(e.from).sub(b.to);b.far=b.out.length();b.out.normalize();b.lands=false
+        b.aim=b.out.clone().negate();b.way??=b.aim.clone()
       }
       const b=(e.type==='hit'||e.type==='impact')&&beams.get((e.type==='hit'?e.by:e.who)+e.weapon)
       if(!b||e.time-b.time>LASTS)return
@@ -48,6 +49,8 @@ export const laser=({root,fx,pipeline})=>{
       }
       for(const [key,b] of beams){
         if(now-b.time>LASTS){beams.delete(key);continue}
+        // The spot rides on the end of the line that src/flight/flight.js draws, also between two pulses.
+        b.to.copy(b.fighter.drive.muzzle(b.mount).at).addScaledVector(b.way.lerp(b.aim,1-exp(-22*dt)).normalize(),b.far)
         if(!b.lands||!dt)continue
         const {x,y,z}=b.to,{x:i,y:j,z:k}=b.out,left=exp(-haze(battle.clouds??[],b.fighter.drive.muzzle(b.mount).at,b.to)/3)
         // Sparks fly off at once. Metal runs only once the beam has bitten in, and then it falls in heavy drops.

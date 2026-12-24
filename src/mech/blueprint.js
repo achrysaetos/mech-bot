@@ -206,7 +206,7 @@ export function defineMech(spec){
     else if(w.joint){known(joints,w.joint,what);point(w.at,what)}
     return [id,rest]
   }))
-  const works=worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassis,hand:spec.hand},own)
+  const works=worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassis,hand:{guns:Object.assign({},...Object.values(spec.hands??{}).map(h=>h?.guns))}},own)
   for(const [id,w] of Object.entries(works)){need(w.kind&&w.joint&&w.zone,'works '+id+' needs kind, zone and a part or a joint');need(w.load>=0,'works '+id+' load is not a number')}
   for(const z of Object.values(zones)){
     if(z.plate)for(const key of Object.keys(z.plate))need(SIDES.includes(key)&&z.plate[key]>=0,'zone '+z.name+' plate has no '+key+', or it is not a number')
@@ -245,5 +245,5 @@ export function defineMech(spec){
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
     mounts,weapons,jets,vents,zones,works,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
-    hand:spec.hand||null,left:spec.left||null,swap:spec.swap||null,refit:spec.refit||null,wear:spec.wear||null,armory:spec.armory||null,loadout:spec.loadout||null,items:spec.items||[],handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{},chains:spec.chains||[]})
+    hands:spec.hands||{R:null,L:null},hand:spec.hand||null,other:spec.other||null,swap:spec.swap||null,refit:spec.refit||null,wear:spec.wear||null,armory:spec.armory||null,loadout:spec.loadout||null,items:spec.items||[],handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{},chains:spec.chains||[]})
 }

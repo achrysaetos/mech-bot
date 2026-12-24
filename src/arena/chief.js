@@ -107,7 +107,7 @@ function failure(f,mine){
 function weak({foe}){
   const {mech,hand}=foe,own=z=>!mech.hand?.guns[z.name]||z.name===hand.gun?.id&&z.name===hand.home
   const z=Object.values(foe.zones).filter(z=>!z.vital&&!z.lost&&own(z)&&(guns(z).length||mech.zones[z.name].lost.speed)).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
-  function guns({name}){return name===mech.hand?.zone?[hand.gun].filter(Boolean):name===mech.left?.zone&&mech.left.home?[mech.weapons[mech.left.home]]:mech.zones[name].weapons.map(id=>mech.weapons[id])}
+  function guns({name}){return name===mech.hand?.zone?[hand.gun].filter(Boolean):name===mech.other?.zone&&mech.other.home?[mech.weapons[mech.other.home]]:mech.zones[name].weapons.map(id=>mech.weapons[id])}
   if(!z||z.hp>z.max*.35)return
   const name=partName(mech,z.name).toLowerCase(),load=/^arm/.test(z.name)?`, and it carries the ${plain(guns(z)[0].name)}`:''
   return {kind:'weak',weight:.8-z.hp/z.max,text:`Their ${name} ${many(name)?'are':'is'} close to breaking${load}. Aim there unless their crew patches it.`}

@@ -2,12 +2,14 @@
 //   node tools/damage-test.mjs [seed] [a,b] [luck]
 // `luck` stands for all that the pictures leave to chance. A run prints its own, so that it can be repeated.
 import assert from 'node:assert/strict'
-import {Group, Vector3} from 'three'
+import {Box3, BoxGeometry, Group, Vector3} from 'three'
 import './assets.mjs'
 import {Match} from '../src/arena/match.js'
+import {Drive} from '../src/mech/drive.js'
 import {MechView} from '../src/mech/view.js'
 import {Shell} from '../src/damage/shell.js'
 import {reach} from '../src/damage/survey.js'
+import {touch} from '../src/damage/touch.js'
 import {loadMech} from './mechs.mjs'
 
 const [seed='5',pair='kestrel,thunderhead',luck=Math.floor(Math.random()*1e9)]=process.argv.slice(2),clock=performance.now.bind(performance)
@@ -99,6 +101,8 @@ assert.equal(lamps.filter(l=>l.power>0).length,bodies.reduce((n,b)=>n+Math.min(2
 // Saved damage comes back on another body in the same shape.
 for(const [i,b] of bodies.entries()){
   const text=JSON.stringify(b.save()),other=stage(new Match({entries:mechs.map(mech=>({mech})),seed:+seed})).bodies[i]
+  // It carries what the first one has left.
+  for(const n of b.view.hidden)other.view.hide(n)
   other.load(JSON.parse(text));sound(other)
   const off=body=>new Set([...body.hull.plates.filter(p=>p.stage>3).flatMap(p=>p.pieces),...body.hull.log.flatMap(l=>l.also??[])]),gone=body=>{const plates=off(body);return body.hull.shell.owned.map((o,id)=>o.gone&&!plates.has(id)?id:-1).filter(id=>id>=0).join()},stages=body=>body.hull.plates.map(p=>Math.min(p.stage,2)+(p.stage>3)).join('')
   assert.equal(gone(other),gone(b));assert.equal(stages(other),stages(b))
@@ -119,9 +123,9 @@ for(const {hull,view} of bodies){
 for(const b of bodies){
   const {fighter}=b,id=fighter.hand?.home
   if(!id||!fighter.alive)continue
-  b.mend(fighter.mech.hand.zone);b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(b.gun(),null)
+  const right=fighter.mech.hand===fighter.mech.hands.R;b.mend(fighter.mech.hand.zone);b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(right?b.gun():null,null);assert(b.zones[id].gone)
   fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
-  assert(b.gun()&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
+  assert((!right||b.gun())&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
 }
 // What burned on an arm before it came off burns on at its own end of the cut, and what the arm carries goes with it.
 for(const b of bodies)for(const side of ['L','R']){
@@ -171,6 +175,71 @@ for(const b of bodies){
     b.event(e,match);hull.work();assert(e.fell===0&&torn()>before,'the head of '+f.mech.id+' is open and looks whole: '+side)
   }
   b.mend('head')
+}
+// Pieces hold each other where their metal is really close, and not where their boxes meet.
+{
+  const boxes=[[[-2,2,-.2],[2,2.4,.2]],[[-2,0,-.2],[-1.6,2,.2]],[[1.6,0,-.2],[2,2,.2]],[[-.5,0,-.2],[.5,1,.2]],[[-.1,2.1,-.1],[.1,2.3,.1]]],at=[],index=[],piece=(...ids)=>{
+    const box=new Box3(),v0=at.length/3,i0=index.length
+    for(const [lo,hi] of ids.map(i=>boxes[i])){
+      const g=new BoxGeometry(...hi.map((n,k)=>n-lo[k])).translate(...hi.map((n,k)=>(n+lo[k])/2)),n=at.length/3
+      at.push(...g.attributes.position.array);index.push(...[...g.index.array].map(i=>i+n));box.union(new Box3(new Vector3(...lo),new Vector3(...hi)))
+    }
+    return {box,vertices:[v0,at.length/3-v0],indices:[i0,index.length-i0]}
+  }
+  const arch=piece(0,1,2),leg=piece(1),block=piece(3),pin=piece(4),close=touch(at,index)
+  assert(arch.box.containsBox(block.box)&&!close(arch,block,.03)&&!close(block,arch,.9),'what stands under an arch does not hold it');assert(close(arch,block,1.01))
+  assert(close(arch,leg,.03)&&close(leg,arch,.03)&&!close(leg,block,.03),'a foot of the arch touches it');assert(close(arch,pin,.03)&&close(pin,arch,.03),'a pin deep inside is held')
+}
+// Whatever comes off, and in whatever order, nothing is left in the air by it: not on the mech as it stands, not when
+// a limb goes after that, and not on a plate that swings. A mech keeps its feet, and a gun its barrel.
+for(const [i,mech] of mechs.entries()){
+  const bare=p=>/^(tube|barrel|brake|rail|coupler|claw)|:barrel/.test(p.part),make=()=>stage(new Match({entries:mechs.map(mech=>({mech})),seed:+seed})).bodies[i],gone=({view,hull:{shell,facts}})=>facts.pieces.map(({id,part})=>+(shell.owned[id].gone||view.hidden.has(part)||view.loose.has(part)||shell.boneOf(id)>=view.names.length))
+  const free=(b,limb)=>{const {facts}=b.hull,cut=gone(b).map((c,id)=>c|(limb?.[id]??0)),held=reach(facts.links,facts.roots,cut);return facts.pieces.filter(p=>!cut[p.id]&&!held[p.id])},area=list=>list.reduce((sum,p)=>sum+p.area,0),names=list=>[...new Set(list.map(p=>p.part))].join()
+  {
+    const {view:{mech:{parts,joints}},hull:{facts,skin}}=make(),close=touch(skin.position,skin.base.index.array),chain=p=>joints[parts[p.part].joint].chain
+    const far=facts.links.flatMap((list,id)=>list.filter(n=>n>id&&!(chain(facts.pieces[id])&&chain(facts.pieces[n]))&&!close(facts.pieces[id],facts.pieces[n],.12)))
+    assert.equal(far.length,0,mech.id+' has pieces that hold each other through the air: '+far.length);assert(reach(facts.links,facts.roots).every(Boolean),mech.id+' has loose pieces')
+  }
+  let torn=0
+  for(let war=0;war<4;war++){
+    const b=make(),{hull,view}=b,limbs=hull.facts.holds.map(h=>h.limb).filter(Boolean),before=limbs.map(l=>new Set(free(b,l).map(p=>p.id))),here=p=>p.stage<3&&!view.hidden.has(p.part)&&!view.loose.has(p.part)
+    for(let k=0;k<40;k++){
+      const p=hull.plates[Math.floor(Math.random()*hull.plates.length)],blow={at:p.centre,normal:p.normal,dir:p.normal.clone().negate(),damage:60}
+      if(here(p)){if(k%3||!p.thin||bare(p))hull.stress(p,blow,1,1,()=>{});else hull.sag(p,blow,9)}
+      if(k===30)for(const z of Object.values(b.zones))if(z.parts.some(p=>p.name.startsWith('legL')||p.name.startsWith('foot.L')))hull.strip(z.name,1)
+      hull.work();for(let n=0;n<2;n++)hull.update(1/60,k,b.fighter.drive,100)
+      const hung=free(b);assert(area(hung)<.05,mech.id+' has metal in the air after plate '+p.id+' of '+p.part+': '+names(hung)+' '+area(hung))
+      if(k%4===3)limbs.forEach((l,n)=>{const hung=free(b,l).filter(p=>!before[n].has(p.id));assert(area(hung)<.05,mech.id+' would have metal in the air without a limb after plate '+p.id+' of '+p.part+': '+names(hung))})
+    }
+    torn+=hull.plates.filter(p=>p.stage>3).length
+    assert(hull.plates.every(p=>!bare(p)||p.stage<3),mech.id+' has a gun without its barrel, or an arm without the claws for one')
+    for(const {joints} of mech.chassis.legs)assert(hull.plates.filter(p=>view.mech.parts[p.part].joint===joints.at(-1)&&p.stage<3).length>1,mech.id+' stands on nothing')
+    // What a swinging plate hung on is shot away.
+    const {facts,skin}=hull,s=hull.swings[0]
+    if(s){hull.lose([...new Set(hull.cargo.get(s.bone-hull.bones()).flatMap(id=>facts.links[id]))].filter(id=>skin.boneOf(id)<hull.bones()));hull.update(1/60,99,b.fighter.drive);assert(!hull.swings.includes(s),mech.id+' has a plate that swings on nothing: '+s.part)}
+    const other=make();for(const n of view.hidden)other.view.hide(n)
+    other.load(JSON.parse(JSON.stringify(b.save())));if(!s){const hung=free(other);assert(area(hung)<.05,mech.id+' has metal in the air after loading: '+names(hung))}
+    for(const x of [b,other]){x.dispose();x.view.dispose()}
+  }
+  assert(torn>40,'plates come off')
+  // The crew brings new boxes and bricks. What they sit on comes back with them.
+  {
+    const b=make(),{hull,view}=b,box=view.names.filter(n=>/^(brick|studs|smoke|rack|canister|interceptor|turret|cells|dart)/.test(n))
+    for(const n of box)view.hide(n)
+    hull.seat();for(const p of hull.plates)if(p.thin&&!bare(p)&&!view.hidden.has(p.part))hull.tear(p)
+    const off=hull.plates.filter(p=>p.stage>3).length
+    for(const n of box)view.hide(n,false)
+    assert(area(free(b))>1);assert(hull.seat());assert.equal(free(b).length,0,mech.id+' has new boxes that sit on nothing');assert(hull.plates.filter(p=>p.stage>3).length>off-9&&!hull.seat())
+    b.dispose();view.dispose()
+  }
+}
+// In a break a stand-in poses the mech, somewhere else and in another pose. All that hangs on it goes along.
+for(const b of stage(new Match({entries:mechs.map(mech=>({mech})),seed:+seed})).bodies){
+  const {hull,view,fighter:{drive,mech}}=b,stand=new Drive(mech),at=new Vector3(),near=()=>{view.apply(b.stand??drive);return hull.ropes.length+hull.swings.length>4&&hull.ropes.every(r=>r.top.distanceTo(hull.out(r.part,r.root,at))<.1)&&hull.swings.every(s=>s.was.distanceTo(hull.out(s.part,s.hinge,at))<.1)}
+  for(const p of hull.plates.filter(p=>p.thin&&p.area>1&&!hull.bolted(p)&&!view.hidden.has(p.part)))if(hull.swings.length<3)hull.sag(p,{at:p.centre},99);else if(hull.ropes.length<9)hull.tear(p)
+  stand.pos.copy(drive.pos).add(at.set(30,0,9));stand.yaw=drive.yaw+2;stand.pose();drive.pose()
+  for(const s of [null,stand,null]){b.stand=s;b.update(1/60);const angles=hull.swings.map(s=>s.angle);assert(near(),'cables or plates of '+mech.id+' stay behind');b.update(1/60);assert(hull.swings.every((s,i)=>Math.abs(s.angle-angles[i])<.2),'a jump of the mech swings its plates')}
+  b.dispose();view.dispose()
 }
 // Nothing stays in the arena when the match is over.
 const root=bodies[0].view.root.parent

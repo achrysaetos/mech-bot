@@ -31,7 +31,7 @@ const tests={
   'on every mech they go out, empty their drums into the enemy, come home and load'(){
     for(const id of Object.keys(bare)){
       const m=meet(id);m.press();assert.ok(m.s.on&&!m.s.ready)
-      assert.ok(Object.values(m.f.mech.zones).every(z=>!z.weapons.includes('drones')),id+': no other part takes them along when it breaks')
+      assert.ok(Object.values(m.f.mech.zones).every(z=>z.name==='drones'||!z.weapons.includes('drones')),id+': no other part takes them along when it breaks')
       m.until(()=>m.battle.drones.length===2,3)
       m.until(()=>!m.s.on,35);assert.equal(shots(m.log).length,2*DRUM,id+' brings rounds back')
       assert.ok(hits(m.log).length>1.9*DRUM,`${id}: ${hits(m.log).length} hits on one that stands still`)

@@ -83,7 +83,7 @@ export default biped({
   // It kneels to fire the charged shot and cannot move until it stands. Without the lock or the leg the knee holds little.
   brace:{name:'Kneel',kind:'kneel',in:1.3,out:1,speed:0,turn:0,feet:FEET,rests:'left',limit:1.8,gives:{spread:.4},carried:{lock:{in:1.4,out:1.6,limit:.3},legR:{in:1.6,out:1.6,limit:.3}}},
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
-  zones:{lock:{hp:120,sheds:true},core:{hp:400},head:{hp:90},armL:{hp:165},armR:{hp:165},legL:{hp:185},legR:{hp:185}},
+  zones:{lock:{hp:120,sheds:true},core:{hp:430},head:{hp:90},armL:{hp:165},armR:{hp:165},legL:{hp:185},legR:{hp:185}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
   jets:[-1,1].map(s=>({part:'back',at:[.476*s,6.692,-.974],dir:[0,-.992,-.404],radius:.22,length:3.4})),
   // The heat of the shot rises off the five middle vanes of the cloak, whose outer faces look up when it is open.

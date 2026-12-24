@@ -1,8 +1,10 @@
 import {O, mix, V} from './forge.js'
 
 // A closed fist, in the frame of the hand region: the wrist is the origin, the knuckles point
-// down and the fingers fold towards -x. Kestrel's own hand is open, to hold a weapon.
-export function fist(f){
+// down and the fingers fold towards -x. Kestrel's own hand is open, to hold a weapon. It is no armour: no part of it
+// comes off by itself.
+export function fist(root){
+  const f=root.bone
   f.disk('frame',[0,-.041,.01],'x',.221,.468,.018)
   f.hull('dark','y',[[-.545,-.03,.012,.46,.64,.09],[-.26,.005,.018,.57,.7,.12],[-.08,0,.012,.43,.52,.1]],.018)
   f.panel('mid',[[-.36,-.43],[-.27,-.13],[.22,-.13],[.37,-.31],[.31,-.49],[-.27,-.51]],.24,.372,.026,.04,.012,'x')

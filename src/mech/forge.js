@@ -146,8 +146,9 @@ export class Forge{
     if(this.hidden)return this
     if(this.lite){
       poly=square(poly,this.level.corner/this.grow)
-      if(b*this.grow<this.level.bevel)return this.add(mat,orient(faceted(prism(poly,lo,hi),26),a),tag)
+      if(b*this.grow<this.level.bevel)b=0
     }
+    if(!b)return this.add(mat,orient(faceted(prism(this.lite?poly:ccw(poly),lo,hi),26),a),tag)
     const m=beveledPrismMesh(ccw(poly),lo,hi,Math.min(b,(hi-lo)*.4),1)
     return this.add(mat,orient(faceted(m,26),a),tag)
   }
@@ -177,7 +178,7 @@ export class Forge{
   }
   disk(mat,p,a,r,l,b=.009,n,tag){
     const f=Math.min(r*.24,l*.35,b), t=l/2
-    if(this.lite&&(r*this.grow<.6*this.level.ring||f*this.grow<this.level.rim))return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
+    if(!f||this.lite&&(r*this.grow<.6*this.level.ring||f*this.grow<this.level.rim))return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
     return this.turn(mat,p,a,[[r-f,-t],[r,-t+f],[r,t-f],[r-f,t]],n,tag)
   }
   hoop(mat,p,a,r,inner,l,b=.007,n=detail(r)){

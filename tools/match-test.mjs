@@ -8,7 +8,7 @@ import {repair, workName} from '../src/arena/names.js'
 import {prizeOf} from '../src/arena/prize.js'
 import {loadMech} from './mechs.mjs'
 
-const [kestrel,thunderhead]=await Promise.all(['kestrel','thunderhead'].map(loadMech))
+const [kestrel,thunderhead,longreach]=await Promise.all(['kestrel','thunderhead','longreach'].map(loadMech))
 const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
 // Both mechs are flown by hand on bare ground, so nothing happens but what the test does.
 const hands=()=>new Match({entries:[{mech:kestrel,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}})
@@ -261,11 +261,28 @@ const crewOf=(match,who)=>match.crew.corners[who]
 }
 {
   // The gun of the left hand goes with its arm, and comes back with it.
-  const m=until(new Match({entries:[{mech:thunderhead,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2}),'fight'),[a]=m.battle.fighters,{home}=thunderhead.left
+  const m=until(new Match({entries:[{mech:thunderhead,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2}),'fight'),[a]=m.battle.fighters,{home}=thunderhead.other
   hurt(m,0,'armL',1e5);m.step();m.step();assert.ok(a.zones[home].lost&&a.weapons[home].disabled)
   until(m,'break');assert.deepEqual(crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id),['patch:armL'])
   assert.ok(m.choose(0,'patch:armL')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:armL')));until(m,'fight')
   assert.ok(!a.zones[home].lost&&!a.weapons[home].disabled,'the gun is back in the hand')
+}
+{
+  // Longreach takes a crane's gun with its left hand. The crew looks after what that hand had, the winner gets the railgun.
+  const m=until(new Match({entries:[{mech:longreach,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}}),'fight'),{battle}=m,[a]=battle.fighters
+  const step=(seconds,input={},done=()=>false)=>{for(let i=0;i<seconds*120&&!done();i++)m.step(input)},rack=battle.rack({at:[40,0],gun:'cutter'})
+  battle.racks.push(rack);a.drive.pos.set(46,0,0);step(5,{swap:true},()=>a.hand.gun?.id==='cutterL'&&!a.swap)
+  assert.equal(a.hand.gun.id,'cutterL');step(4,{},()=>rack.gun);assert.equal(rack.gun?.id,'machinegun','in a rack it has its plain name')
+  assert.ok(!a.weapons.rail.disabled);assert.equal(prizeOf(a).weapon,'rail')
+  // Once that is empty, the crane brings the machine gun back.
+  step(4);a.drive.pos.set(-30,0,20);a.hand.gun.shots=0;step(8)
+  const own=battle.racks.find(r=>r.gun?.id==='machinegun'&&r.phase==='ready');assert.ok(own);assert.equal(a.hand.gun,null)
+  a.drive.pos.set(own.at[0]+6,0,own.at[1]);step(5,{swap:true},()=>a.hand.gun&&!a.swap);assert.equal(a.hand.gun.id,'machinegunL')
+  // The crew hangs each gun on the arm that it belongs to. The horn sounds before it is counted out.
+  step(60,{},()=>m.clock<3);hurt(m,0,'armL',1e5);hurt(m,0,'rail',1e5);m.step();m.step();assert.ok(a.zones.armL.lost&&!a.hand.gun&&a.zones.rail.lost)
+  until(m,'break');const jobs=crewOf(m,0).jobs.filter(j=>j.kind==='patch').map(j=>j.id);assert.ok(jobs.includes('patch:armL')&&jobs.includes('patch:rail'),jobs.join())
+  assert.ok(m.choose(0,'patch:armL')||(m.crew.hurry(1),m.step(),m.choose(0,'patch:armL')));until(m,'fight')
+  assert.equal(a.hand.gun?.id,'machinegunL');assert.ok(!a.weapons.machinegunL.disabled);assert.ok(a.weapons.rail.disabled)
 }
 {
   // Eight pellets from one shot of the breach cannon are one hit, for the result and for the chief.

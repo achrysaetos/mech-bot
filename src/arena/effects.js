@@ -9,6 +9,7 @@ import {Shimmer} from './shimmer.js'
 import {scans, scansGLSL} from '../render/scans.js'
 import {dice, noise} from './cover/shape.js'
 import {ROUNDS} from '../flight/rounds.js'
+import {gunOf} from '../arsenal/carry.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
 const {clamp}=T.MathUtils,TAU=PI*2
@@ -282,7 +283,7 @@ export function effects({software,pipeline,weather}){
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,2+2*s,1.4*s,5*s,.6+.4*s,{opacity:.34,life:1,delay:.05})
       // The bomb of a mortar takes its charge along and leaves no case.
-      if(s<1.5&&!spec.lob&&!spec.nose&&!(c.f.mech.hand?.guns[e.weapon]??c.f.mech.left?.guns[e.weapon])?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
+      if(s<1.5&&!spec.lob&&!spec.nose&&!gunOf(c.f.mech,e.weapon)?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       if(ROUNDS[spec.round]?.own)return
