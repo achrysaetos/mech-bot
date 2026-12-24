@@ -25,6 +25,8 @@ const HOLD=1.4            // seconds that a mech keeps its course, as the comput
 const FAR=240,UP=1.05,DOWN=-.75
 
 export const heading=(yaw,pitch,out=new Vector3())=>out.set(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
+// A missile that hardly turns, in rad/s, flies where it is pointed.
+export const homes=spec=>spec.kind==='missile'&&spec.homing>.5
 // Seconds that a shot needs for d metres.
 export function flight(spec,d,h=0){
   if(!spec.speed)return 0
@@ -241,11 +243,12 @@ export class Sight{
   // The fire computer leads for the weapon in use, once the crosshair has been on the enemy for a moment.
   solve(dt,gun){
     const {foe}=this,close=foe&&!this.blocked&&(this.part?.who===foe.id||this.off(foe.centre)<atan2(foe.mech.height*.45,this.depth))
-    this.solved=clamp(this.solved+(close?dt/SOLVE:-dt/SPOIL),0,1)
+    // Dim sensors take longer.
+    this.solved=clamp(this.solved+(close?dt*min(1,this.f.strain.sight)/SOLVE:-dt/SPOIL),0,1)
     this.aim.copy(this.goal)
     if(!foe||!gun)return
     const {spec}=gun,{pos}=this.f.drive,t=flight(spec,hypot(this.goal.x-pos.x,this.goal.z-pos.z),this.goal.y-pos.y-this.f.mech.height*.63)
-    this.aim.addScaledVector(this.drift,HOLD*(1-exp(-t/HOLD))*smoothstep(this.solved,0,1)*(spec.homing?.4:1))
+    this.aim.addScaledVector(this.drift,HOLD*(1-exp(-t/HOLD))*smoothstep(this.solved,0,1)*(homes(spec)?.4:1))
     this.aim.y=max(.3,this.aim.y)
   }
   // Movement as seen from the eye becomes movement as the legs understand it, and the body turns to the aim.

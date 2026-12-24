@@ -49,9 +49,9 @@ export const behind=(p,d)=>{const {yaw}=p.mind;return new Vector3(p.mind.pos.x-s
 
 // How each of the crane's guns wants to be used.
 const USE={
-  breach:{band:[14,30],say:'Breach cannon. Coming in.',pace:'run',care:.1},
+  breach:{band:[14,30],say:'Shotgun. Coming in.',pace:'run',care:.1},
   cutter:{band:[25,60],say:'Hold still for this.',pace:'walk',care:.4},
-  siege:{band:[45,110],say:'Siege tube up.',pace:'walk',care:.5}
+  siege:{band:[45,110],say:'Rocket up.',pace:'walk',care:.5}
 }
 export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='That will not save you.',fetch='That gun is mine.',veil='Smoke out.'}={})=>({
   // Too hot or hit too hard: out of sight, open the vents, come back cold. It shoots on the way. With the

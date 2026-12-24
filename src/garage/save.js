@@ -18,7 +18,7 @@ export const stock=mechs=>gunsOf(mechs)
 // Guns that a crane can bring to this mech: the three without a home, and the ones you won.
 export const callsOf=(mech,won,{guns})=>Object.values(guns).filter(g=>g.home===null||won.includes(g.id)&&g.home!==mech.id).map(g=>g.id)
 function fit(raw,mech,won,known){
-  const calls=callsOf(mech,won,known),given=raw?.loadout,own=given&&typeof given==='object'?Object.fromEntries([...SLOTS,'spare'].filter(s=>given[s]===null||has(ITEMS,given[s])).map(s=>[s,given[s]])):{}
+  const calls=callsOf(mech,won,known),given=raw?.loadout,own=given&&typeof given==='object'?Object.fromEntries(SLOTS.filter(s=>given[s]===null||has(ITEMS,given[s])).map(s=>[s,given[s]])):{}
   return {loadout:tidy(mech,own),call:calls.includes(now(raw?.call))?now(raw.call):HOME_CALL}
 }
 export function parse(text,known){
@@ -77,7 +77,6 @@ export function sheetOf({mech:id,rival,fits,won,beaten},known){
     const next=weigh(mech,{...loadout,[slot]:i.id});return {...i,on:(loadout[slot]??null)===i.id,over:Math.max(0,Math.round((next.tonnes-limit)*10)/10)}
   })})
   const slots=SLOTS.filter(s=>mech.armory.slots[s]&&!mech.armory.slots[s].fixed).map(s=>row(s,NAMES[s],choices(mech,s),s!=='right'))
-  if('spare' in loadout)slots.push(row('spare','Gun rack',choices({...mech,armory:{...mech.armory,slots:{right:{}}}},'right').filter(i=>i.id!==loadout.right),true))
   return {
     mech:{id,name:mech.name,line:mech.blurb},over,limit,tonnes,
     facts:[['Weight',Math.round(tonnes),'t of '+limit],['Top speed',kmh(mech.chassis.boost*pace/weigh(mech,{}).pace),'km/h'],['Armour',Math.round(armour),'']],

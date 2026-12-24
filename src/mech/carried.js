@@ -74,13 +74,21 @@ export const CARRIED={
 // The same clips for the other side of the body.
 const turned=clip=>({keys:clip.keys,pose:(rig,t,how)=>clip.pose(rig,t,{...how,mirror:true})})
 const across=row=>Object.fromEntries(Object.entries(row).map(([name,v])=>[name,v?.pose?turned(v):v]))
-const flipped=new WeakMap()
+const flipped=new WeakMap(),freed=new WeakMap(),ANY={}
+// A gun in a hand that says nothing about jams is worked free the way that any gun is.
+const whole=row=>{
+  if(row.jam)return row
+  if(!freed.has(row))freed.set(row,{...row,jam:thrown})
+  return freed.get(row)
+}
 // The row for one weapon: what this mech does with it, what the item brings along, or what everybody does with it.
 export function rowOf({handling,weapons},id){
   const w=weapons[id],own=handling?.guns??{}
   if(own[id]||!w?.item)return own[id]??null
-  const row=own[w.item]??w.handling??CARRIED[w.item]
-  if(!row||w.hand!=='L')return row??null
+  const said=own[w.item]??w.handling??CARRIED[w.item]
+  if(!w.hand)return said??null
+  const row=whole(said??ANY)
+  if(w.hand!=='L')return row
   if(!flipped.has(row))flipped.set(row,across(row))
   return flipped.get(row)
 }

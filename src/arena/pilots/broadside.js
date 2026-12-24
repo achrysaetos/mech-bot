@@ -18,7 +18,7 @@ export const broadside={
     // Rockets from behind something solid, until you are out of breath.
     corner:ambush({near:36,far:70,say:'Rockets from here.',main:pods,out:3,cap:74}),
     // Rockets in small groups, beside you more than at you, while it closes the distance.
-    pin:{hold:[2.5,5],say:'Keep your head down.',want:s=>s.seen&&s.d>40&&s.heat<60?.62:0,done:s=>s.d<40,
+    pin:{hold:[2.5,5],say:'Keep your head down.',aim:['knee','hip','ankle'],want:s=>s.seen&&s.d>40&&s.heat<60?.62:0,done:s=>s.d<40,
       orders:(s,p)=>({band:[34,48],pace:s.d>58?'run':'walk',care:.2,side:.2*p.book.side,fire:w=>pods(w)||rotary(w),heat:80})},
     // All eighteen tubes in one go. It plants its feet first.
     ripple:{hold:[2.8,4],say:'All tubes.',want:(s,p)=>s.seen&&s.d>14&&s.d<65&&s.heat<48&&p.kit.some(w=>pods(w)&&!w.clock)?(s.open?1.1:.8):0,done:(s,p)=>!p.kit.some(w=>pods(w)&&(w.phase==='firing'||!w.clock)),

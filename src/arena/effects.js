@@ -15,8 +15,8 @@ const {clamp}=T.MathUtils,TAU=PI*2
 const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
-// Hydraulic oil is a dark brown, and coolant green. The share of light that a drop sends back, a spray of it, and a puddle.
-export const OIL={drop:colour(.07,.036,.012),mist:[.056,.043,.032],pool:colour(.02,.012,.006)},COOLANT={drop:colour(.04,.15,.11),mist:[.3,.4,.36],pool:colour(.012,.05,.038)}
+// Hydraulic oil is a dark brown, and pale where high pressure tears it to mist. Coolant is green. The share of light that a drop sends back, a spray of it, and a puddle.
+export const OIL={drop:colour(.13,.06,.018),mist:[.19,.135,.085],pool:colour(.02,.012,.006)},COOLANT={drop:colour(.04,.15,.11),mist:[.3,.4,.36],pool:colour(.012,.05,.038)}
 // What a cloud is made of, as the share of light it sends back.
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.37,.385,.4],PAINT=[.16,.15,.14]
 
@@ -133,9 +133,10 @@ export function effects({software,pipeline,weather}){
       d[row+11]=0;d[row+12]=life*between(.7,1.4);d[row+13]=scale*(.3+1.1*big);d[row+14]=big>.5?smoking*big*between(.6,1.2):0;d[row+15]=kind;d[row+16]=0
     }
   }
-  // Fluid that leaves a machine under pressure, and falls in drops. The floor below gets wet.
+  // Fluid that leaves a machine under pressure, and falls in drops. The floor below gets wet. It leaves room for the
+  // sparks, which are in the same pool.
   function fluid({drop,mist},{x,y,z},v,count,speed,{wide=.2,width=.05,fog=0}={}){
-    for(let i=some(count*full);i>0;i--){
+    for(let i=some(count*full*(1-streaks.rows.count/streaks.rows.most));i>0;i--){
       n.randomDirection();const s=speed*between(.55,1.1)
       streaks.drop(x,y,z,(v.x+n.x*wide)*s,(v.y+n.y*wide)*s,(v.z+n.z*wide)*s,3,width*between(.6,1.4),drop)
     }

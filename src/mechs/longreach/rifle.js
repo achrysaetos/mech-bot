@@ -32,7 +32,7 @@ const read=(rows,z)=>{
 
 const BORE=[-.72,.42,0]
 export default {
-  id:'rail',name:'Railgun',aim:{yaw:[-.15,.65],pitch:[-1.7,1]},family:'big',shots:null,kick:40,mass:5,hp:260,tip:'barrel',
+  id:'rail',name:'Railgun',aim:{yaw:[-.15,.65],pitch:[-1.7,1]},family:'big',shots:null,kick:40,mass:5,hp:320,tip:'barrel',
   finishes:PAINT,
   weapon:{kind:'shell',damage:190,cooldown:2.6,windup:.6,speed:320,range:200,heat:26,spread:.001,shove:.6,radius:.3,slow:{factor:.6,time:1.4},kick:.55},
   muzzle:[BORE[0],BORE[1],10.2],
