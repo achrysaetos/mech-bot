@@ -1,49 +1,54 @@
 // The controls on the glass of a phone: a stick for the left thumb, triggers and thrusters for the right.
 import {look, el} from '../ui/look.js'
-import {triggers} from './readout.js'
+import {INPUTS} from '../armory/slots.js'
+import {controls} from './readout.js'
+import {portrait} from './portrait.js'
+import {canvas} from './engrave.js'
 
 const {hypot,max,min,round,PI}=Math
 const ICONS={
-  shell:'M13 8h3c3 0 5 2 6 4-1 2-3 4-6 4h-3zM3 12h7M5 8h5M5 16h5',beam:'M2 12h12M19 12h3M18 5v4M18 15v4M13 7l2.5 2.5M13 17l2.5-2.5',
-  missile:'M7 13l7-7c2-2 5-3 7-3 0 2-1 5-3 7l-7 7zM7 13l-4 1 7 7 1-4M7 17l-4 4M15.5 8.5h.01',melee:'M20 4l-1 6-8 8-5-5 8-8zM4 13l7 7M7 17l-4 4',slam:'M12 3v9M8 8l4 4 4-4M3 20c3-5 15-5 18 0',mine:'M4 18h16l-3-6H7zM12 8v4',
+  gun:'M3 10h13v4H3zM16 11h5M7 14v4',
   boost:'M13 3 6 13h5l-1 8 8-11h-5z',jump:'M12 20V6M6 11l6-6 6 6',vent:'M4 7c3-3 5 3 8 0s5 3 8 0M4 13c3-3 5 3 8 0s5 3 8 0M4 19c3-3 5 3 8 0s5 3 8 0',
-  brace:'M12 3v10M7 21l5-8 5 8M4 21h16',swap:'M4 8h13l-3-3M20 16H7l3 3',smoke:'M7 18h10a4 4 0 0 0 0-8 5 5 0 0 0-10-1 4.5 4.5 0 0 0 0 9z',
-  guard:'M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6zM12 8v5M9.5 10.500h5',next:'M12 5v3M12 16v3M5 12h3M16 12h3M12 12h.01M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4'
+  brace:'M12 3v10M7 21l5-8 5 8M4 21h16',swap:'M4 8h13l-3-3M20 16H7l3 3',next:'M12 5v3M12 16v3M5 12h3M16 12h3M12 12h.01M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4'
 }
+const LEAN=.62                  // what is long and thin lies across its button, by so many radians
 const css=`
 #arenaPad{--e:max(16px,env(safe-area-inset-left));--b:max(18px,env(safe-area-inset-bottom));position:fixed;inset:0;z-index:4;pointer-events:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #arenaPad[hidden]{display:none}
 #arenaPad>div{position:absolute;bottom:var(--b)}
+.ap-side{right:max(14px,env(safe-area-inset-right));display:flex;flex-direction:column;align-items:flex-end;gap:12px}
 #arenaPad button,.ap-stick{pointer-events:auto;touch-action:none}
 .ap-stick{left:var(--e);width:136px;height:136px;border-radius:50%;background:radial-gradient(circle,transparent 66%,#07090a4d 67%);box-shadow:inset 0 0 0 1.500px var(--ink3)}
 .ap-stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#07090a80;box-shadow:inset 0 0 0 2px var(--ink)}
 .ap-stick.on i{background:var(--ink)}
-.ap-right{right:max(14px,env(safe-area-inset-right));display:grid;grid-template-columns:repeat(3,auto);gap:10px;align-items:end;justify-items:end}
+.ap-right{display:flex;flex-flow:row-reverse wrap-reverse;gap:10px;align-items:flex-end;width:206px}
 #arenaPad button{position:relative;display:grid;place-items:center;width:var(--s,54px);height:var(--s,54px);border-radius:50%;background:#07090a66;color:var(--ink)}
 #arenaPad button svg{width:44%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #arenaPad button .ap-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);stroke-width:2;stroke-linecap:butt}
 .ap-ring circle{stroke:var(--ink3)}.ap-ring circle+circle{stroke:var(--ink);stroke-dasharray:100;stroke-dashoffset:var(--gone,0)}
 #arenaPad button.on{background:var(--ink);color:#0b0e10}
-#arenaPad button[data-state=wait]{color:var(--ink2)}
-#arenaPad button[data-state=busy] circle+circle,#arenaPad button.lit{stroke:var(--you);color:var(--you)}
-#arenaPad button[data-state=jam] circle+circle,#arenaPad button[data-state=jam]{stroke:var(--foe);color:var(--foe)}
-#arenaPad button[data-state=lost]{opacity:.35}
+#arenaPad button canvas{position:static;pointer-events:none;filter:brightness(1.2)}
+#arenaPad button.on canvas{filter:brightness(.12)}
+#arenaPad button:is([data-state=load],[data-state=wait]){color:var(--ink2)}
+#arenaPad button[data-state=load] canvas{opacity:.55}
+#arenaPad button:is([data-state=wind],[data-state=on]) circle+circle,#arenaPad button.lit{stroke:var(--you);color:var(--you)}
+#arenaPad button:is([data-state=hot],[data-state=jam]) circle+circle{stroke:var(--foe)}
+#arenaPad button:is([data-state=lost],[data-state=empty]){opacity:.35}
 #arenaPad button[hidden]{display:none}
 .ap-right [data-of=primary]{--s:78px}
-.ap-small{right:max(14px,env(safe-area-inset-right));bottom:calc(var(--b) + 176px)!important;display:flex;gap:10px;justify-content:flex-end}
+.ap-small{display:flex;gap:10px;justify-content:flex-end}
 #arenaPad .ap-small button{--s:44px}
-/* Shots that are left in a gun from the crane. */
+/* What is left in it, where that can be counted. */
 #arenaPad b{position:absolute;right:-2px;top:-3px;font:600 13px/16px "Barlow Condensed",Arial Narrow,sans-serif;min-width:16px;text-align:center;background:var(--ink);color:#0b0e10}
-@media(max-height:520px){.ap-stick{width:120px;height:120px}.ap-small{right:calc(max(14px,env(safe-area-inset-right)) + 214px);bottom:var(--b)!important}}`
-const glyph=name=>{const box=el('div');box.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]??ICONS.shell}"/></svg>`;return box.firstChild}
-const STATES={wind:'busy',load:'wait',hot:'wait',empty:'lost'}  // what a button shows of a trigger
+@media(max-height:520px){.ap-stick{width:120px;height:120px}.ap-side{flex-direction:row}}`
+const glyph=name=>{const box=el('div');box.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]??ICONS.gun}"/></svg>`;return box.firstChild}
 const ring=()=>{const box=el('div');box.innerHTML='<svg class="ap-ring" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="24" pathLength="100"/><circle cx="25" cy="25" r="24" pathLength="100"/></svg>';return box.firstChild}
 const flag=(node,name,on)=>{if(node.classList.contains(name)!==on)node.classList.toggle(name,on)}
 
 export function pad({tap}){
   look()
   const stick={id:null,x:0,y:0},held=new Map(),calls={},knob=el('i'),field=el('div.ap-stick',{},knob),right=el('div.ap-right'),small=el('div.ap-small')
-  const root=el('div.ui',{id:'arenaPad',hidden:true},field,small,right)
+  const root=el('div.ui',{id:'arenaPad',hidden:true},field,el('div.ap-side',{},small,right))
   document.head.append(el('style',{},css));document.body.append(root)
   let nodes={}
   const reach=e=>{
@@ -68,26 +73,37 @@ export function pad({tap}){
     for(const type of ['pointerup','pointercancel','lostpointercapture'])node.addEventListener(type,e=>{held.delete(e.pointerId);flag(node,'on',false)})
     return node
   }
+  // The thing that a button works, drawn from its own model and as large as the button takes it.
+  function picture(node,mech,id){
+    const small=portrait(mech,id,8)
+    if(!small)return glyph('gun')
+    const size=node.offsetWidth||54,ratio=min(3,devicePixelRatio||1),{w,h}=small,lean=w>h*1.7?LEAN:0
+    // The turned box has to fit into a circle.
+    const k=size*.9/hypot(w,h),p=portrait(mech,id,round(8*k*ratio*10)/10),wide=hypot(p.w,p.h),pic=canvas(wide,wide),c=pic.getContext('2d')
+    c.translate(wide/2,wide/2);c.rotate(lean);c.drawImage(p.full,-p.w/2,-p.h/2)
+    pic.style.cssText=`width:${pic.width/ratio}px;height:${pic.height/ratio}px`
+    return pic
+  }
   return {stick,has:code=>[...held.values()].includes(code),on(name,call){calls[name]=call},
     release(){held.clear();rest();for(const n of Object.values(nodes))flag(n,'on',false)},
     show(on){if(root.hidden===on)root.hidden=!on},
-    build(f){
+    // The buttons for a mech: around the thumb what it fights with, beside that what it needs now and then.
+    build(f,battle){
       nodes={}
-      const {chassis:c}=f.mech,kind=slot=>Object.values(f.weapons).find(w=>w.spec.slot===slot&&w.held!==false)?.spec
-      const gun=(slot,code)=>{const s=kind(slot);if(!s)return [];const node=button(slot,s.name||slot,code,s.kind);node.append(el('b',{hidden:true}));return [node]}
-      right.replaceChildren(...gun('special','KeyL'),...c.jump?[button('jump','Jump','Space')]:[],...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...gun('secondary','KeyK'),...gun('primary','KeyJ'))
-      small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
+      const {chassis:c}=f.mech,of=Object.fromEntries(controls(f,battle).map(t=>[t.slot,t]))
+      const own=slot=>{const t=of[slot];if(!t)return [];const node=button(slot,t.name,INPUTS.find(i=>i.id===slot).codes.at(-1),'gun');node.append(el('b',{hidden:true}));return [node]}
+      right.replaceChildren(...own('primary'),...own('secondary'),...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...own('special'),...c.jump?[button('jump','Jump','Space')]:[],...own('hip'),...own('back'))
+      small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
     },
-    draw(f,{offer,many}){
-      for(const t of triggers(f)){
-        const node=nodes[t.slot]
+    draw(f,battle,{offer,many}){
+      for(const t of controls(f,battle)){
+        const node=nodes[t.slot],id=t.kit?t.main.id:t.id
         if(!node)continue
-        const state=STATES[t.state]??t.state,gone=state==='lost',{spec}=t.main
-        if(node.dataset.state!==state)node.dataset.state=state
-        node.style.setProperty('--gone',round((1-t.ready)*100))
-        // The gun on the trigger may have come from the crane.
-        if(!gone&&node.spec!==spec){node.spec=spec;node.ariaLabel=node.title=spec.name||t.slot;node.children[1].replaceWith(glyph(spec.kind))}
-        const left=gone?null:t.shots,count=node.lastChild
+        if(node.dataset.state!==t.state)node.dataset.state=t.state
+        node.style.setProperty('--gone',round((1-(t.state==='lost'||t.state==='empty'?0:t.ready))*100))
+        // The gun on the trigger may have come from the crane or from the back.
+        if(node.shows!==id&&node.offsetWidth){node.shows=id;node.ariaLabel=node.title=t.name;node.children[1].replaceWith(picture(node,f.mech,id))}
+        const left=t.kit?t.shots:t.full>1&&t.state!=='lost'?t.left:null,count=node.lastChild
         if(count.left!==left){count.left=left;count.hidden=left===null;count.textContent=left??''}
       }
       const put=(name,on,state='ready',gone=0)=>{
@@ -99,9 +115,6 @@ export function pad({tap}){
       }
       put('vent',true,f.overheated||f.heat<15?'wait':'ready',1-min(1,f.heat/100));flag(nodes.vent,'lit',!!f.venting)
       put('boost',true,f.overheated||f.venting?'lost':'ready');put('jump',true,!f.wounds.jump||f.overheated?'lost':'ready')
-      const have=id=>f.support?.find(s=>s.id===id),smoke=have('smoke'),guard=have('interceptor')
-      put('smoke',!!smoke,smoke?.left&&!smoke.lost?'ready':'lost',smoke?1-smoke.left/smoke.full:0)
-      put('guard',!!guard,guard?.on?'ready':'wait',guard?1-guard.left/guard.full:0)
       put('brace',f.mech.brace?.start==='hold');put('swap',offer);put('next',many)
     }
   }

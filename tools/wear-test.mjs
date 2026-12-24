@@ -49,6 +49,17 @@ const tests={
     const [breach]=battle.events.filter(e=>e.type==='breach');assert.deepEqual([breach.zone,breach.side],['legL','front'])
     const bare=e.works['knee.L'].wear;shoot(battle,'knee.L',thin);assert.ok(e.works['knee.L'].wear-bare>2*through[3])
   },
+  'softened plate stops as much as plate worn that far, and is used up faster'(){
+    const shot=(hard,left=1)=>{
+      const battle=meet(),e=battle.fighters[1],{plate}=e.zones.legL,full=plate.front*=left
+      battle.systems.push({hard:n=>n*hard});shoot(battle,'knee.L',14)
+      return {gone:full-plate.front,wear:e.works['knee.L'].wear}
+    }
+    const cold=shot(1),soft=shot(.5),worn=shot(1,.5)
+    assert.ok(Math.abs(soft.wear-worn.wear)<1e-9&&soft.wear>1.5*cold.wear);assert.ok(Math.abs(soft.gone-2*cold.gone)<1e-9)
+    const battle=meet(),e=battle.fighters[1],{plate}=e.zones.legL;battle.systems.push({hard:()=>.5})
+    for(let i=0;i<8;i++)shoot(battle,'knee.L',plate.front*.5-1e-9);assert.ok(plate.front>=0);assert.ok(battle.events.filter(e=>e.type==='breach').length<=1)
+  },
   'a shot hurts what it hits: the knee, not the hip'(){
     const e=(battle=>{for(let i=0;i<6;i++)shoot(battle,'knee.L',20);return battle.fighters[1]})(meet())
     assert.ok(e.works['knee.L'].wear>5*e.works['hip.L'].wear);assert.equal(e.works['knee.R'].wear,0);assert.ok(e.strain.speed===1||e.dirty)
@@ -105,7 +116,7 @@ const tests={
     assert.deepEqual(ev.filter(e=>/jam|cleared/.test(e.type)).map(e=>[e.type,e.weapon]),[['jam','rail'],['cleared','rail']]);assert.ok(turns.length>300&&turns.every((t,i)=>!i||t>=turns[i-1]),'the arm jumps back')
   },
   'a lost belt, a worn loader and a stance multiply'(){
-    const battle=meet(broadside),[f]=battle.fighters,{spec}=f.weapons.rotaryR,[loader]=f.feeds.rotaryR;ruin(battle,0,loader.id);run(battle,1);const dead=flaw(f,spec).slow
+    const battle=meet(broadside),[f]=battle.fighters,{spec}=f.weapons.rotary,[loader]=f.feeds.rotary;ruin(battle,0,loader.id);run(battle,1);const dead=flaw(f,spec).slow
     f.zones.belt.lost=true;assert.ok(Math.abs(flaw(f,spec).slow-1.8*dead)<1e-9)
     const wait=(brace,...works)=>{const battle=meet(thunderhead);ruin(battle,0,...works);run(battle,300,[{brace}]);const w=battle.fighters[0].weapons.autocannon;w.clock=1;let n=0;while(w.clock){battle.step([{brace}]);n++}return n}
     const up=wait(false,'feed.autocannon')/wait(false),dug=wait(true,'feed.autocannon')/wait(true);assert.ok(Math.abs(up-dug)<.1&&up>1.7,`a dead loader costs ${up} standing and ${dug} dug in`)
@@ -133,14 +144,14 @@ const tests={
   },
   'dead tubes keep their rockets, on their own side only'(){
     const battle=meet(broadside,kestrel,{far:60});ruin(battle,0,'feed.rockets.L')
-    const ev=run(battle,3000,[{aim:[0,8,60],secondary:true,target:1}]),out=ev.filter(e=>e.type==='misfire');assert.ok(out.length>3&&out.every(e=>/L/.test(e.mount)));assert.ok(Math.abs(out.length/(out.length+ev.filter(e=>e.type==='fire'&&/L/.test(e.mount)).length)-.75)<.1)
+    const ev=run(battle,3000,[{aim:[0,8,60],special:true,target:1}]),out=ev.filter(e=>e.type==='misfire');assert.ok(out.length>3&&out.every(e=>/L/.test(e.mount)));assert.ok(Math.abs(out.length/(out.length+ev.filter(e=>e.type==='fire'&&/L/.test(e.mount)).length)-.75)<.1)
   },
   'a stiff shoulder follows a target late'(){
     const off=works=>{const battle=meet(longreach,kestrel,{far:40}),f=ruin(battle,0,...works);let sum=0;run(battle,600,i=>[{aim:[Math.sin(i/60)*18,6,40]}],i=>{if(i<200)return;const {at,dir}=f.drive.muzzle('rail');sum+=dir.angleTo(new Vector3(Math.sin(i/60)*18,6,40).sub(at))});return sum}
     assert.ok(off(['shoulder.R'])>1.6*off([]))
   },
   'a dead shoulder or mount costs the last degrees to the target'(){
-    for(const [m,gun,joint] of [[longreach,'rail','shoulder.R'],[broadside,'rotaryR','shoulder.R']]){
+    for(const [m,gun,joint] of [[longreach,'rail','shoulder.R'],[broadside,'rotary','shoulder.R']]){
       const battle=meet(m),f=battle.fighters[0],{spec}=f.weapons[gun],[mount]=spec.mounts,far=()=>{const {at,dir}=f.drive.bore(mount),to=dir.clone().applyAxisAngle(new Vector3(0,1,0),.1);f.input={...f.input,aim:to.clone().multiplyScalar(50).add(at).toArray()};return battle.line(f,spec,at,dir,mount).angleTo(to)}
       assert.ok(far()<.02);ruin(battle,0,joint);run(battle,1);assert.ok(far()>.06,gun)
     }

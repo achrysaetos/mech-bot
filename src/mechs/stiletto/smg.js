@@ -74,10 +74,10 @@ export function bolt(f,s){
   const h=u.on(f,s>0?e.in:e.out,-.36,.62);h.link('nickel',[s*.2,0,0],[s*.2,0,.15],.026,.006);h.disk(D,[s*.2,0,.17],'z',.042,.06,.01,16)
 }
 
-// The right gun, in the frame of the coupling: the locking plate faces -x, and the forearm is at +x.
+// The gun in the frame of the coupling: the locking plate faces -x, and the forearm is at +x.
 const AT=[-.58,-.84,.3]
-export const right={
-  id:'smgR',name:'Right submachine gun',good:'Shreds anything close.',cost:'Reaches only 40 metres.',family:'stream',shots:null,kick:.6,hp:110,finishes:paint,
+export const smg={
+  id:'smg',name:'Submachine gun',family:'stream',shots:null,kick:.6,hp:110,finishes:paint,
   weapon:{kind:'shell',damage:3.05,burst:8,gap:.05,cooldown:.3,spread:.035,speed:170,range:42,heat:4,kick:.09},
   muzzle:[AT[0],AT[1]+.86,AT[2]+2.86],tip:'front',
   joints:{front:{at:FRONT.map((n,i)=>n+AT[i])},bolt:{at:[AT[0],.0,0],move:{z:{recoil:-THROW}}}},

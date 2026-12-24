@@ -8,7 +8,7 @@ Entrances, crew breaks, finishing blows and victory. A scene is **the same fight
 | --- | --- | --- |
 | `entrance` | before the countdown, in a second match that is thrown away. The real match starts untouched | Space, Enter or a tap, to the countdown |
 | `finish` | after the last hit, in the real match, whose result stands already | the same after .8 s, to the result |
-| `trophy` | after the finish, when `match.prize` names a gun and both right arms have a coupling: the winner takes the rival's gun and keeps it for the victory | the same, to the result with the gun in the hand |
+| `trophy` | after the finish, when `match.prize` names a gun and both mechs have a coupling: the winner takes the gun of the rival's right arm, with the hand that it changes guns with, and keeps it for the victory | the same, to the result with the gun in the hand |
 | `victory` | behind the result, until the next fight | |
 
 Escape opens the menu here as everywhere. Skipping the finish skips the gun too. With reduced motion there is no entrance, no finish and no taking of the gun, the winner just has it. The rules never see a scene: the same seed gives the same fight with it, without it, and skipped (`tools/scene-test.mjs`).
@@ -38,7 +38,7 @@ The rules know a corner as `{who,phase,job,ready}` with `phase` waits, picks, wo
   yield ()=>me.heard('fire')                     // until it is true, 6 seconds at most
 }
 ```
-Stages of the events. `entrance`: dark, then for each mech arrive, gate (its doors begin to open, only Thunderhead and Stiletto the first time), land, ready, and then end. `finish`: fatal, kneel, aim, fire, blow, end. `trophy`: drop (the gun lands in the floor), grip, lock (the claws shut), raise, end. `break`: down, in, dock, clear, up. `victory`: start, always, also after a skip or a draw.
+Stages of the events. `entrance`: dark, then for each mech arrive, gate (its doors begin to open, only Thunderhead and Stiletto the first time), land, ready, and then end. `finish`: fatal, kneel, aim, fire, blow, end. `trophy`: drop (the gun lands in the floor), grip, lock (the claws shut), raise, end. A winner whose arm is dead goes from drop to stand, and leaves the gun in the floor. `break`: down, in, dock, clear, up. `victory`: start, always, also after a skip or a draw.
 
 ## To look at one
 ```sh

@@ -32,7 +32,7 @@ export const broadside={
       // Down the shaft, at two muzzles that look back.
       s.cut({of:floor,from:[[2.6,13.5,3.4],[2.2,12.6,3]],look:[[0,-6,0],[0,-3,0]],fov:[46,44],time:1.3,ease:'line',roll:[-6,-3],hand:.4})
       s.text.black(0)
-      me.pull('primary')
+      me.pull('primary','secondary')
       yield* ride(DEEP,7.6,1.15)
     }
     s.cut({of:floor,from:[[5.6,1,19],[4.8,1.2,17.6]],look:[[0,6,0],[0,8.2,0]],fov:[39,37],time:2,ease:'soft',hand:.4,sees:[]})
@@ -40,7 +40,7 @@ export const broadside={
     let fired=false
     yield* s.during(1.35,k=>{
       lift((short?DEEP:7.6)*(1-k)**1.6)
-      if(k>.45&&!fired){fired=true;me.pull('primary');smoke(7,1.7,true)}
+      if(k>.45&&!fired){fired=true;me.pull('primary','secondary');smoke(7,1.7,true)}
     })
     lift(0);me.thud();s.send('land')
     yield .28
@@ -49,7 +49,7 @@ export const broadside={
     s.name();s.send('ready')
     yield short?.9:1.4
   },
-  range:19,needs:['primary','secondary'],
+  range:19,needs:['rotary','rockets'],
   // It walks in on the kneeling mech, firing everything it has.
   *aim(s,me,foe){
     me.play(lean);me.aim(foe)
@@ -60,12 +60,12 @@ export const broadside={
     yield .6
   },
   *fire(s,me,foe,{watch}){
-    me.input.forward=.7;me.input.primary=true
+    Object.assign(me.input,{forward:.7,primary:true,secondary:true})
     yield ()=>me.heard('fire')
     yield .55
     s.cut({of:me.facing(foe),from:[[-9,3.4,-7],[-7,3.2,-3]],look:[[0,6,14],[0,5.4,16]],fov:[46,42],time:1.4,ease:'line',hand:.5})
     yield .5
-    me.pull('secondary')
+    me.pull('special')
     yield ()=>me.heard('fire',e=>e.weapon==='rockets')
     yield .3
     watch()

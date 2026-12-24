@@ -28,12 +28,12 @@ const USUAL={
 const CAST={
   // Sleeps like a guard at his post: nearly straight, a little to one side.
   kestrel:{
-    limp:{low:[.1,-1,.06],base:[.1,.05,.045],chest:[.34,.05,-.03],neck:[.44,-.12,.06],guns:[.72,0,0],'pauldron.L':[.04,0,-.07],'pauldron.R':[.05,0,.08]},
+    limp:{low:[.1,-1,.06],base:[.1,.05,.045],chest:[.34,.05,-.03],neck:[.44,-.12,.06],'guns:boom':[.72,0,0],'pauldron.L':[.04,0,-.07],'pauldron.R':[.05,0,.08]},
     arms:{L:[.1,.36,.8,.14,.5,0,.05],R:[-.04,.36,.62,.14,-.05,-.05,0]},knees:[-.16,-.06],
     // Rolls the rifle in its grip and lifts it, then lifts the shield, while the weight changes feet.
     tests:clip({mode:'add',keys:[{t:0},
-      {t:.7,'wrist.R':[-.06,.1,.12],'elbow.R':[-.14,0,0],base:{move:[.05,-.04,.01]}},{t:1.1,guns:[-.16,0,0]},{t:1.5,'wrist.R':[.03,-.12,-.14],'elbow.R':[-.2,0,0]},{t:1.9,base:{move:[-.42,.02,.02]},waist:[0,-.04,-.07],guns:[.16,0,0],'elbow.L':[-.04,0,0]},
-      {t:2.4,'wrist.R':[0,0,0],'elbow.R':[.02,0,0],guns:[.03,0,0]},{t:3,'elbow.L':[-.26,0,0],'shoulder.L':[-.13,0,.06],base:{move:[-.4,-.03,.02]},waist:[0,-.04,-.075]},{t:3.7,'elbow.L':[-.22,0,0],'shoulder.L':[-.1,0,.05]},
+      {t:.7,'wrist.R':[-.06,.1,.12],'elbow.R':[-.14,0,0],base:{move:[.05,-.04,.01]}},{t:1.1,'guns:boom':[-.16,0,0]},{t:1.5,'wrist.R':[.03,-.12,-.14],'elbow.R':[-.2,0,0]},{t:1.9,base:{move:[-.42,.02,.02]},waist:[0,-.04,-.07],'guns:boom':[.16,0,0],'elbow.L':[-.04,0,0]},
+      {t:2.4,'wrist.R':[0,0,0],'elbow.R':[.02,0,0],'guns:boom':[.03,0,0]},{t:3,'elbow.L':[-.26,0,0],'shoulder.L':[-.13,0,.06],base:{move:[-.4,-.03,.02]},waist:[0,-.04,-.075]},{t:3.7,'elbow.L':[-.22,0,0],'shoulder.L':[-.1,0,.05]},
       {t:4.6,base:{move:[.36,.03,0]},waist:[0,.04,.065],'elbow.L':[0,0,0],'shoulder.L':[.02,0,0]},{t:6.2}],
       marks:[[.02,'wrist.R'],[.8,'base'],[2.45,'shoulder.L'],[3.1,'base']]}),
     // Turns the rifle in its grip and looks along it.
@@ -41,18 +41,18 @@ const CAST={
   },
   // Sixty tons. The knees give way outward, the howitzers sag, and it needs two tries to get up.
   thunderhead:{
-    limp:{low:[-.05,-1.02,-.04],base:[.12,-.02,-.02],chest:[.22,-.03,.03],neck:[.34,.05,-.03],'gun.L':[.4,0,0],'gun.R':[.52,0,0],mortars:[.5,0,0],hullgun:[.3,.12,0],'pauldron.L':[.04,0,-.06],'pauldron.R':[.04,0,.08]},
+    limp:{low:[-.05,-1.02,-.04],base:[.12,-.02,-.02],chest:[.22,-.03,.03],neck:[.34,.05,-.03],'gun.L':[.4,0,0],'gun.R':[.52,0,0],'mortars:box':[.5,0,0],hullgun:[.3,.12,0],'pauldron.L':[.04,0,-.06],'pauldron.R':[.04,0,.08]},
     arms:{L:[.1,.52,.42,.24,.1,0,0],R:[-.06,.5,.42,.2,.1,0,0]},knees:[.2,.24],
     rise:{base:[.45,3.9,[[-.05,0,.08],[.42,.06,.24],[-.31,.23,.36],[.6,.36,.6],[-.1,.6,.7],[.44,.67,1]]],chest:[1.7,4.1,ROLL],neck:[3.5,4.9,ROLL],
       'shoulder.L':[2.2,4,ROLL],'elbow.L':[2.4,4.2,ROLL],'wrist.L':[2.7,4.4,ROLL],'shoulder.R':[2.6,4.4,ROLL],'elbow.R':[2.85,4.6,ROLL],'wrist.R':[3.1,4.75,ROLL],
       'gun.R':[3,4.7,ROLL],'gun.L':[3.3,5,ROLL],gear:[2.4,4.3,ROLL]},
     tests:clip({mode:'add',keys:[{t:0},
       {t:.5,'trail.L':[-.2,0,.04],'trail.R':[0,0,0],magazine:[0,0,.2]},{t:.8,'trail.L':[-.22,0,.04],'trail.R':[-.2,0,-.04],magazine:[0,0,.785]},{t:1.05,'trail.L':[.02,0,0],'trail.R':[-.22,0,-.04]},{t:1.35,'trail.L':[0,0,0],'trail.R':[.02,0,0]},
-      {t:1.5,'gun.L':[-.14,0,0],mortars:[-.3,0,0],magazine:[0,0,.785]},{t:1.8,'gun.R':[-.12,0,0],'gun.L':[-.1,0,0],mortars:[-.3,.2,0]},{t:2.6,base:{move:[.44,-.05,.03]},waist:[0,.03,.075],'gun.L':[.05,0,0],mortars:[.1,.2,0]},
+      {t:1.5,'gun.L':[-.14,0,0],'mortars:box':[-.3,0,0],magazine:[0,0,.785]},{t:1.8,'gun.R':[-.12,0,0],'gun.L':[-.1,0,0],'mortars:box':[-.3,.2,0]},{t:2.6,base:{move:[.44,-.05,.03]},waist:[0,.03,.075],'gun.L':[.05,0,0],'mortars:box':[.1,.2,0]},
       {t:4.2,base:{move:[-.46,-.03,0]},waist:[0,-.04,-.08],'gun.R':[.04,0,0]},{t:5.8}],
       marks:[[.02,'trail.L'],[1.03,'clank:trail.L'],[1.33,'clank:trail.R'],[1.4,'gun.L'],[1.75,'base'],[2.7,'base']]}),
     // The tubes go up and down once, one after the other.
-    habits:[clip({mode:'add',keys:[{t:0},{t:.7,'gun.L':[-.1,0,0]},{t:1.1,'gun.R':[-.13,0,0],mortars:[-.16,0,0]},{t:1.7,'gun.L':[.02,0,0]},{t:2.2,'gun.R':[.03,0,0],mortars:[.05,0,0]},{t:3}],marks:[[.02,'gun.L']]})],
+    habits:[clip({mode:'add',keys:[{t:0},{t:.7,'gun.L':[-.1,0,0]},{t:1.1,'gun.R':[-.13,0,0],'mortars:box':[-.16,0,0]},{t:1.7,'gun.L':[.02,0,0]},{t:2.2,'gun.R':[.03,0,0],'mortars:box':[.05,0,0]},{t:3}],marks:[[.02,'gun.L']]})],
     scan:[5,.4,.62],look:[.6,.3],gather:.7,wide:8
   },
   // Folded up like a heron: long legs, the head deep on the chest, the muzzle down by the floor.
@@ -72,33 +72,44 @@ const CAST={
   },
   // A brute: hunched over, both cannons straight down in front of the knees. The shoulders come first.
   broadside:{
-    limp:{low:[.04,-1.08,.06],base:[.14,.04,.02],chest:[.36,.06,-.03],neck:[.28,-.1,.05],'pods.L':[.26,0,0],'pods.R':[.3,0,0],'pauldron.L':[.05,0,-.08],'pauldron.R':[.05,0,.06]},
+    limp:{low:[.04,-1.08,.06],base:[.14,.04,.02],chest:[.36,.06,-.03],neck:[.28,-.1,.05],'rockets.L:pods':[.26,0,0],'rockets.R:pods':[.3,0,0],'pauldron.L':[.05,0,-.08],'pauldron.R':[.05,0,.06]},
     arms:{L:[.06,.27,.2,.09,.08,0,0],R:[0,.33,.26,.16,.08,0,0]},knees:[.14,.02],
     rise:{chest:[.35,2.5,[[-.08,0,.14],[.5,.1,.5],[-.06,.48,.6],[.64,.55,1]]],base:[.8,3.3,HEAVES],'shoulder.L':[1.2,2.9,ROLL],'elbow.L':[1.4,3.1,ROLL],'wrist.L':[1.7,3.3,ROLL],'shoulder.R':[1.5,3.3,ROLL],'elbow.R':[1.75,3.5,ROLL],'wrist.R':[2,3.6,ROLL],
       'pauldron.L':[.5,2],'pauldron.R':[.62,2.1],neck:[3,4.3,ROLL],gear:[2,3.6,ROLL]},
     tests:clip({mode:'add',keys:[{t:0},
-      {t:.45,'pauldron.L':[-.05,0,.1],'shoulder.L':[-.16,0,.14],'elbow.L':[-.2,0,0]},{t:.8,'pauldron.R':[-.05,0,-.1],'shoulder.R':[-.18,0,-.14],'elbow.R':[-.22,0,0],'pods.L':[-.2,0,0]},{t:1.15,'shoulder.L':[.05,0,0],'elbow.L':[.04,0,0],'pauldron.L':[0,0,0],'pods.R':[-.2,0,0]},
-      {t:1.5,'shoulder.R':[.05,0,0],'elbow.R':[.04,0,0],'pauldron.R':[0,0,0],'pods.L':[.12,0,0]},{t:1.9,'pods.R':[.1,0,0]},{t:2.3,base:{move:[.48,-.06,.03]},waist:[0,.04,.08]},{t:3.9,base:{move:[-.46,-.04,.02]},waist:[0,-.05,-.08]},{t:5.6}],
-      marks:[[.02,'shoulder.L'],[.7,'pods.L'],[1.35,'base'],[2.5,'base']]}),
+      {t:.45,'pauldron.L':[-.05,0,.1],'shoulder.L':[-.16,0,.14],'elbow.L':[-.2,0,0]},{t:.8,'pauldron.R':[-.05,0,-.1],'shoulder.R':[-.18,0,-.14],'elbow.R':[-.22,0,0],'rockets.L:pods':[-.2,0,0]},{t:1.15,'shoulder.L':[.05,0,0],'elbow.L':[.04,0,0],'pauldron.L':[0,0,0],'rockets.R:pods':[-.2,0,0]},
+      {t:1.5,'shoulder.R':[.05,0,0],'elbow.R':[.04,0,0],'pauldron.R':[0,0,0],'rockets.L:pods':[.12,0,0]},{t:1.9,'rockets.R:pods':[.1,0,0]},{t:2.3,base:{move:[.48,-.06,.03]},waist:[0,.04,.08]},{t:3.9,base:{move:[-.46,-.04,.02]},waist:[0,-.05,-.08]},{t:5.6}],
+      marks:[[.02,'shoulder.L'],[.7,'rockets.L:pods'],[1.35,'base'],[2.5,'base']]}),
     // Rolls its shoulders.
     habits:[clip({mode:'add',keys:[{t:0},{t:.6,'pauldron.L':[-.05,0,.09],'shoulder.L':[-.08,0,.05],chest:[-.02,.04,-.03]},{t:1.1,'pauldron.R':[-.05,0,-.09],'shoulder.R':[-.08,0,-.05],chest:[-.02,-.05,.03]},{t:1.5,'pauldron.L':[.02,0,0],'shoulder.L':[.03,0,0]},{t:2,'pauldron.R':[.02,0,0],'shoulder.R':[.03,0,0],chest:[.03,0,0]},{t:2.8}],marks:[[.02,'shoulder.L']]})],
     scan:[4.4,.5,.8],look:[.7,.34],gather:.62,spins:true
   },
   // A dropped puppet: one side lower than the other. It wakes with a start and cannot keep still.
   stiletto:{
-    limp:{low:[.2,-1.25,-.02],base:[.1,.1,.1],chest:[.42,.1,-.02],neck:[.66,-.28,.16],'wing.L':[.2,-.1,.12],'wing.R':[.3,.12,-.2],'pauldron.L':[.03,0,-.05],'pauldron.R':[.05,0,.08]},
+    limp:{low:[.2,-1.25,-.02],base:[.1,.1,.1],chest:[.42,.1,-.02],neck:[.66,-.28,.16],'pod.L':[.2,-.1,.12],'pod.R':[.3,.12,-.2],'pauldron.L':[.03,0,-.05],'pauldron.R':[.05,0,.08]},
     arms:{L:[.02,.22,.3,.06,.2,0,0],R:[-.04,.3,.16,.1,.14,0,.06]},knees:[-.24,-.3],
     rise:{base:[.12,1.35,HEAVES],chest:[.5,1.7,ROLL],neck:[1.2,2.05,ROLL],'shoulder.L':[.7,1.75,ROLL],'elbow.L':[.8,1.85,ROLL],'wrist.L':[.95,1.95,ROLL],'shoulder.R':[.85,1.95,ROLL],'elbow.R':[.98,2.05,ROLL],'wrist.R':[1.1,2.12,ROLL],
       'pauldron.L':[.6,1.5],'pauldron.R':[.7,1.6],gear:[.65,1.6,ROLL]},
     tests:clip({mode:'add',keys:[{t:0},
-      {t:.28,'wing.L':[.12,-.1,-.28],'wing.R':[.03,0,.08]},{t:.46,'wing.R':[.12,.1,.28],neck:[.02,.3,0]},{t:.64,'wing.L':[-.03,0,.04]},{t:.78,neck:[0,-.34,.04]},{t:.86,'wing.R':[-.03,0,-.05]},{t:.95,'wing.L':[0,0,0],'wrist.L':[-.3,.1,0],neck:[0,-.05,0]},
-      {t:1.05,'wing.R':[0,0,0],'wrist.R':[-.34,-.1,0],'elbow.R':[-.2,0,0]},{t:1.35,'wrist.L':[.12,0,0]},{t:1.75,base:{move:[.34,-.03,0]},waist:[0,.05,.08],'wrist.R':[.1,0,0],'elbow.R':[0,0,0]},{t:2.7,base:{move:[-.3,-.02,.04]},waist:[0,-.05,-.07]},{t:3.9}],
-      marks:[[.02,'wing.L'],[.22,'wing.R'],[1.1,'base']]}),
+      {t:.28,'pod.L':[.12,-.1,-.28],'pod.R':[.03,0,.08]},{t:.46,'pod.R':[.12,.1,.28],neck:[.02,.3,0]},{t:.64,'pod.L':[-.03,0,.04]},{t:.78,neck:[0,-.34,.04]},{t:.86,'pod.R':[-.03,0,-.05]},{t:.95,'pod.L':[0,0,0],'wrist.L':[-.3,.1,0],neck:[0,-.05,0]},
+      {t:1.05,'pod.R':[0,0,0],'wrist.R':[-.34,-.1,0],'elbow.R':[-.2,0,0]},{t:1.35,'wrist.L':[.12,0,0]},{t:1.75,base:{move:[.34,-.03,0]},waist:[0,.05,.08],'wrist.R':[.1,0,0],'elbow.R':[0,0,0]},{t:2.7,base:{move:[-.3,-.02,.04]},waist:[0,-.05,-.07]},{t:3.9}],
+      marks:[[.02,'pod.L'],[.22,'pod.R'],[1.1,'base']]}),
     // A flick of the wings, and a hand that opens and closes.
-    habits:[clip({mode:'add',keys:[{t:0},{t:.25,'wing.R':[.1,.06,.2]},{t:.4,'wing.L':[.08,-.05,-.18],neck:[0,.1,-.03]},{t:.7,'wing.R':[-.02,0,-.03]},{t:.9,'wing.L':[-.02,0,.03],neck:[0,0,0]},{t:1.4}],marks:[[.02,'wing.R']]}),
+    habits:[clip({mode:'add',keys:[{t:0},{t:.25,'pod.R':[.1,.06,.2]},{t:.4,'pod.L':[.08,-.05,-.18],neck:[0,.1,-.03]},{t:.7,'pod.R':[-.02,0,-.03]},{t:.9,'pod.L':[-.02,0,.03],neck:[0,0,0]},{t:1.4}],marks:[[.02,'pod.R']]}),
       clip({mode:'add',keys:[{t:0},{t:.4,'elbow.L':[-.16,0,0],'wrist.L':[-.2,.08,0]},{t:.8,'wrist.L':[.08,-.05,0]},{t:1.2,'elbow.L':[-.12,0,0],'wrist.L':[-.12,0,0]},{t:1.9}],marks:[[.02,'wrist.L']]})],
     scan:[1.7,.75,1.9],look:[1.1,.45],gather:.36
   }
+}
+
+// How it turns a slot to you while you choose for it. Radians on top of how it stands: [x, y, z] of each joint. The back
+// and the hip are written for something on its left side.
+export const SHOW={
+  right:{chest:[0,.12,0],'shoulder.R':[-.3,0,-.1],'elbow.R':[-.34,0,0]},
+  left:{chest:[0,-.12,0],'shoulder.L':[-.3,0,.1],'elbow.L':[-.34,0,0]},
+  shoulders:{chest:[.1,0,0]},
+  back:{base:[0,-.38,0],chest:[.12,-1.04,0],neck:[0,.5,0]},
+  hip:{base:[0,-1.05,0],'shoulder.L':[-.6,0,.1],'elbow.L':[-.2,0,0]},
+  armor:{chest:[-.05,0,0],'shoulder.L':[.1,0,.12],'shoulder.R':[.1,0,-.12]}
 }
 
 const own=(a={},b={})=>({...a,...b})

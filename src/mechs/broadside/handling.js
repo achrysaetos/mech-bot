@@ -21,31 +21,13 @@ jam:clip({keys:[
   {t:.61,ease:'out',['shoulder.'+side]:{kick:[-.06,0,-s*.12]},['elbow.'+side]:{kick:[-1.04,0,0]},base:{move:[s*.05,-.14,0]},chest:[.01,s*.05,-s*.02],neck:[.12,s*.35,0]},
   {t:.95,ease:'soft',['elbow.'+side]:{kick:[.05,0,0]},chest:[.02,0,0]},{t:1}
 ]})})
-// The pods tip back on their feet, the next load drops in, and they come down with a bang.
-const pods=(k,late=0,from={})=>clip({keys:[
-  {t:0,...from},{t:.05,ease:'out',base:{move:[0,-.2*k,-.08]},chest:[-.06*k,0,0]},{t:.14},
-  {t:.4+late},
-  {t:.52+late,ease:'soft','pods.L':{kick:[-.62,0,0]},'pods.R':{kick:[-.62,0,0]},chest:[.05,0,0],neck:[.05,0,0]},
-  {t:.74+late,'pods.L':{kick:[-.62,0,0]},'pods.R':{kick:[-.62,0,0]},chest:[.05,0,0],neck:[.05,0,0]},
-  {t:.8+late,ease:'hit','pods.L':{kick:[.04,0,0]},'pods.R':{kick:[-.55,0,0]},chest:[-.03,0,.03],base:{move:[0,-.08,0]}},
-  {t:.86+late,ease:'hit','pods.R':{kick:[.04,0,0]},chest:[-.03,0,-.03],base:{move:[0,-.1,0]}},
-  {t:.96+late*.5},{t:1}
-]})
-// Eighteen rockets push it down and back, and it stays down until the last one is out.
-const hunch={base:{move:[0,-.62,-.14]},chest:[-.05,0,0],neck:[.08,0,0],...both('elbow',-.3)}
 export const handling={
   // It never stops shaking as long as the barrels turn, and it answers slowly. The arms keep the stream on
   // its line while the body gives.
   kick:{arm:[4.4,.5,.6,.024],chest:[1.5,.4,1.8],hips:[.95,.5,2.4,.6],hold:.85},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
   guns:{
-    rotaryL:spin('L',1),rotaryR:spin('R',-1),
-    rockets:{reload:pods(1)},
-    ripple:{
-      wind:clip({keys:[{t:0},{t:1,ease:'soft',base:{move:[0,-.6,-.1]},chest:[-.1,0,0],neck:[.12,0,0],...both('elbow',-.3)}]}),
-      salvo:clip({keys:[{t:0},{t:.3,ease:'soft',...hunch},{t:1,...hunch}]}),
-      reload:pods(1.6,.06,hunch)
-    }
+    rotary:spin('R',-1)
   },
   brace:{
     in:clip({keys:[

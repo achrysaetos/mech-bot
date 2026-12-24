@@ -4,8 +4,6 @@ import {slab, mirrorX, fit} from '../../mech/plating.js'
 import {nozzle} from '../../mech/fittings.js'
 import {pins, eye, tray, lamp, rungs, grab, seam, patch} from './kit.js'
 
-// Bricks of reactive armour go on these four places. A frame's z axis points out of the armour.
-export const BRICKS=[1,-1].flatMap(k=>[{at:[k*1.86,7.72,1.2],turn:[-.3,k*.92,k*.06],on:[-.02*k,.2,.055]},{at:[0,6.79,1.84],turn:[.52,0,0],on:[k*.44,.02,.055]}])
 // The radiators on both sides of the shell drum. Three slats cover each, and open when the mech vents.
 export const RADIATOR={at:[1.62,7.36,-1.875],turn:[.1,PI-.24,0],slats:[.33,.02,-.29],w:.78,h:.3}
 

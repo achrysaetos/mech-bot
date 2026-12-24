@@ -15,7 +15,7 @@ const mix=(a,b,u)=>a+(b-a)*u
 const angles=new Euler(),spare=new Quaternion(),arm=vector(),local=vector(),spot=vector(),inverse=new Quaternion()
 // A signal that is a function is read only when its joint is placed. The joints above it are then in their place.
 const level=(s,name)=>{const v=s[name]??0;return typeof v==='function'?v():v}
-export const quat=(x=0,y=0,z=0,out=new Quaternion())=>out.setFromEuler(angles.set(x,y,z,'YXZ'))
+export const quat=(x=0,y=0,z=0,out=new Quaternion(),order='YXZ')=>out.setFromEuler(angles.set(x,y,z,order))
 // Turn a vector round the vertical axis.
 export const turned=(p,a)=>p.applyAxisAngle(Y,a)
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -41,7 +41,7 @@ const VEER=.3,DRIFT=.14
 //   marks           moments of a motion that were reached and not yet reported, for sound, dust and camera
 //   stand           the stance it takes and how it rocks under its own guns, see brace.js
 //   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
-//   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
+//   hold            {mount of a weapon that is gone: mount of the one that took its place, or null for an empty hand}, for aimed arms
 //   point           {mount: world position} where an aimed arm points instead of at the target
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 //   strain          what worn machinery costs it, and in `k` how far each piece is gone. SOUND in works.js has the fields,
@@ -234,7 +234,7 @@ export class Drive{
     quat(...sum,out.q)
     const limb=this.limbs[name]
     if(j.spin)out.q.multiply(spare.setFromAxisAngle(arm.fromArray(j.spin.axis),j.spin.by.reduce((a,[signal,gain])=>a+gain*(s[signal]??0),0)))
-    this.rig.finish(name,out.q,offset&&quat(offset.pitch,offset.yaw,0,spare))
+    this.rig.finish(name,out.q,offset&&quat(offset.pitch,offset.yaw,0,spare,j.aim.lobs?'XYZ':'YXZ'))
     this.steady(name,out,parent)
     if(parent)out.q.premultiply(parent.q)
     else{
@@ -295,7 +295,7 @@ export class Drive{
     if(name.startsWith('shoulder')){
       reach(limb,out.p,parent.q,goal.at,goal.bends?goal.bend:null,limb.upper,limb.lower)
       out.q.slerp(limb.upper,goal.w)
-    }else if(name.startsWith('elbow'))out.q.slerp(goal.fores?goal.fore:limb.lower,goal.w)
+    }else if(name.startsWith('elbow'))out.q.slerp(goal.fores?limb.lower.slerp(goal.fore,goal.fores):limb.lower,goal.w)
     else if(goal.aims)out.q.slerp(goal.q,goal.w*goal.aims)
   }
   // How fast a joint moves through the world, in m/s, from the last two poses.

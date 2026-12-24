@@ -1,8 +1,10 @@
 // What the crew chief says in a break: one thing that is true of the last round and that a pilot can use.
 // No browser. It reads the ledger and changes nothing.
 import {says} from './condition.js'
+import {sealed} from './crew.js'
 import {partName, plain} from './names.js'
 import {flaw} from '../combat/wear.js'
+import {lobs} from './gunnery.js'
 
 const SHARES=[[1/4,'a quarter'],[1/3,'a third'],[1/2,'half'],[2/3,'two thirds'],[3/4,'three quarters'],[1,'nearly all']]
 const share=n=>SHARES.reduce((a,b)=>Math.abs(b[0]-n)<Math.abs(a[0]-n)?b:a)[1]
@@ -41,13 +43,15 @@ function gun({hits,taken,foe}){
   const worst=Object.values(guns).sort((a,b)=>b.damage-a.damage)[0]
   if(!worst||taken<60||worst.damage<taken*.45)return
   const {spec,ids,damage}=worst,name=plural(worst.name,ids.size),they=many(name),windup=Math.min(...[...ids].map(id=>foe.weapons[id].spec.windup||0))
-  const hint=windup>=.5?`${they?'They need':'It needs'} ${windup} seconds before a shot. Move when you see it.`
+  const hint=lobs(spec)?`${they?'They shoot':'It shoots'} over walls. Do not wait behind one.`
+    :spec.cut?`${they?'They cut':'It cuts'} deeper the longer the beam stays on one part. Turn that part away.`
+    :windup>=.5?`${they?'They need':'It needs'} ${windup} seconds before a shot. Move when you see it.`
     :spec.range<=70?`${they?'They reach':'It reaches'} ${spec.range} m. Stay further out.`
     :spec.homing>=1?'Put cover between you before they arrive.'
     :spec.speed<=150?`From 100 m a shot takes ${(100/spec.speed).toFixed(1)} seconds to reach you. Change direction when you see it leave.`:''
   return {kind:'gun',weight:damage/taken*.75,text:`You took ${share(damage/taken)} of your damage from their ${name}.${hint?' '+hint:''}`}
 }
-// The gun that wasted most of its shots, and why: the rival's interceptor, or the distance.
+// The gun that wasted most of its shots, and why: what shot them down, or the distance.
 function aim({me,foe,round}){
   const guns={}
   for(const s of round.shots)if(s.who===me.id){
@@ -55,8 +59,8 @@ function aim({me,foe,round}){
     if(name)(guns[name]??={name,ids:new Set(),shots:[]}).shots.push(s),guns[name].ids.add(s.weapon)
   }
   return Object.values(guns).filter(g=>g.shots.length>=6).map(({name,ids,shots:all})=>{
-    const shots=all.filter(s=>s.landed||!s.stopped),stopped=all.length-shots.length,lost=stopped/all.length
-    if(lost>=.3)return {kind:'stopped',weight:.2+lost*.8,text:`Their interceptor shot down ${stopped} of the ${all.length} shots from your ${plural(name,ids.size)}. ${charge(foe)}`}
+    const shots=all.filter(s=>s.landed||!s.stopped),stopped=all.length-shots.length,lost=stopped/all.length,flak=2*all.filter(s=>!s.landed&&s.stopped==='flak').length>stopped
+    if(lost>=.3)return {kind:'stopped',weight:.2+lost*.8,text:`Their ${flak?'flak':'anti-missile'} gun shot down ${stopped} of the ${all.length} shots from your ${plural(name,ids.size)}. ${flak?'Fire right after one of its bursts, while it loads.':charge(foe)}`}
     const landed=shots.filter(s=>s.landed),missed=shots.filter(s=>!s.landed).map(s=>s.far).sort((a,b)=>a-b),rate=landed.length/shots.length
     if(rate>=.3)return
     const half=Math.floor(missed[Math.floor(missed.length*.4)]/10)*10,near=landed.length?sum(landed,s=>s.far)/landed.length:0
@@ -102,9 +106,9 @@ function failure(f,mine){
 }
 // The part of the rival that is closest to breaking off, of those that its crew could patch.
 function weak({foe}){
-  const {mech,hand}=foe,own=z=>!mech.hand||!(z.name in mech.hand.guns)||z.name===hand.gun?.id&&z.name===hand.home
-  const z=Object.values(foe.zones).filter(z=>!z.vital&&!z.lost&&own(z)&&(guns(z).length||mech.zones[z.name].lost.speed)).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
-  function guns({name}){return name===mech.hand?.zone?[hand.gun].filter(Boolean):mech.zones[name].weapons.map(id=>mech.weapons[id])}
+  const {mech,hand}=foe,own=z=>!mech.hand?.guns[z.name]||z.name===hand.gun?.id&&z.name===hand.home
+  const z=Object.values(foe.zones).filter(z=>!z.vital&&!z.lost&&!sealed(foe,z)&&own(z)&&(guns(z).length||mech.zones[z.name].lost.speed)).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
+  function guns({name}){return name===mech.hand?.zone?[hand.gun].filter(Boolean):name===mech.other?.zone&&mech.other.home?[mech.weapons[mech.other.home]]:mech.zones[name].weapons.map(id=>mech.weapons[id])}
   if(!z||z.hp>z.max*.35)return
   const name=partName(mech,z.name).toLowerCase(),load=/^arm/.test(z.name)?`, and it carries the ${plain(guns(z)[0].name)}`:''
   return {kind:'weak',weight:.8-z.hp/z.max,text:`Their ${name} ${many(name)?'are':'is'} close to breaking${load}. Aim there unless their crew patches it.`}

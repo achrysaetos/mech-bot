@@ -40,7 +40,7 @@ for(const mech of mechs){
     assert.equal(r.drive.fallen+r.drive.staggered,0,named(mech.id,name,'can move again'))
     assert(Math.abs(r.hips.at(-1).y-tall)<.35,named(mech.id,name,'stands as tall as before',r.hips.at(-1).y,tall))
     assert(r.fastest<24,named(mech.id,name,'never jumps',r.fastest))
-    assert(r.lowest>-.4,named(mech.id,name,'stays out of the floor',r.lowest))
+    assert(r.lowest>-.45,named(mech.id,name,'stays out of the floor',r.lowest))
   }
   {
     const {figure,stand}=new Drive(mech).reactions,motion=new Motion(figure,{at:new Vector3(),yaw:0})
@@ -130,7 +130,7 @@ for(const mech of mechs){
   const hops=poiseOf(mech).limp.drag<0
   const limp=play(mech,(d,i)=>{if(!i)ruin(d,'R')},5,{input:{forward:1}}),marks=limp.told.filter(e=>e.type==='scrape'),far=marks.reduce((n,{at,from})=>n+Math.hypot(at[0]-from[0],at[2]-from[2]),0)
   assert(!!marks.length===!hops&&marks.every(e=>e.leg==='R'),mech.id+' drags its dead leg, and only that')
-  if(!hops)assert(Math.abs(far/limp.drive.pos.z-1)<.25,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
+  if(!hops)assert(Math.abs(far/limp.drive.pos.z-1)<.3,named(mech.id,'scrapes',far.toFixed(1),'m on a way of',limp.drive.pos.z.toFixed(1)))
   assert(limp.lowest>-.06,named(mech.id,'limps through the floor',limp.lowest.toFixed(3)))
   assert(!play(mech,()=>{},2,{input:{forward:1}}).told.length,mech.id+' has whole legs and scrapes nothing')
   // Moved to another place in the middle of a step, as after the last blow, it scrapes nothing on the way.

@@ -333,7 +333,7 @@ export const cover=battle=>{
   // Something heavy comes down on a mech: it lands on the highest parts that it still has.
   function crush(f,by,{damage,parts=1,stun=0},name){
     const from=blame(by)??f,top=v=>v.shape==='box'?v.at.y+v.half[1]:max(v.a.y,v.b.y)+v.r
-    const high=[...new Map([...f.volumes].sort((a,b)=>top(a)-top(b)).map(v=>[v.zone,v])).values()].sort((a,b)=>top(b)-top(a)).slice(0,parts)
+    const high=[...new Map(f.volumes.filter(v=>!f.aloft.has(v.zone)).sort((a,b)=>top(a)-top(b)).map(v=>[v.zone,v])).values()].sort((a,b)=>top(b)-top(a)).slice(0,parts)
     for(const v of high)battle.damage(from,f,v.zone,damage,name,v.shape==='box'?v.at:v.b,new Vector3(0,-1,0))
     if(stun)battle.hinder(from,f,{stun})
   }
@@ -347,6 +347,8 @@ export const cover=battle=>{
   }
 
   // ---- what a shot met ----
+  // Also for shots that bounce, see src/armory/items/grenades/bounce.js.
+  battle.met=met
   function met(at){
     if(at.y<.06)return {normal:[0,1,0]}
     let best={gap:1}

@@ -1,9 +1,9 @@
 // Film a scene in the real page: a strip of frames, and an mp4.
 //   node tools/scene.mjs entrance kestrel thunderhead          the first mech is yours, the second the rival
 //   node tools/scene.mjs finish kestrel thunderhead --film     frames for a clip, not only for a strip
-//   node tools/scene.mjs trophy longreach kestrel            the winner takes the gun, without the finish before it
+//   node tools/scene.mjs trophy longreach kestrel            the winner takes the gun, without the finish before it. --lose=armR does it with a dead arm
 //   node tools/scene.mjs break kestrel thunderhead --job=patch --lose=armL --pick=4    the crews after the first round.
-//     --job=patch|rearm|refit, --lose=<zone> shot away before, --pick=<second> of your choice, --ready does not wait after it, --across looks at the rival
+//     --job=patch|rearm, --lose=<zone> shot away before, --pick=<second> of your choice, --ready does not wait after it, --across looks at the rival
 // --at=3.2,4 full pictures at these seconds  --from=1 --to=6  --fps=30  --size=960x540  --every=.25 for the strip
 // --after=2 goes on for two seconds after the scene
 // --clean without the text and marks  --full with haze and beams, which a machine without a graphics card leaves out
@@ -34,19 +34,20 @@ try{
     await arena.start({seed,entrance:scene!=='break',short,entries:[{id:you,pilot:['finish','trophy'].includes(scene)?{skill:.5}:'player'},{id:foe,line:'The rival',pilot:{skill:.5}}]})
     arena.suspend(true)
     if(scene==='entrance')return
+    // This puts another match in its place.
+    if(scene!=='break')arena.skip()
+    const {match}=arena,{battle}=match,[f,g]=battle.fighters,gone=(lose??'').split(',').filter(Boolean),hurt=(x,z,n)=>battle.damage(x,x,z,n,'count',x.centre,x.centre.clone().normalize())
+    // Inside a tick, so that everyone hears of it.
+    const within=fn=>{const {step}=battle;battle.step=function(...a){delete battle.step;const events=step.apply(this,a);fn();return events}}
     if(scene==='break'){
-      const {match}=arena,{battle}=match,[f,g]=battle.fighters,hurt=(x,z,n)=>battle.damage(x,x,z,n,'count',x.centre,x.centre.clone().normalize())
       while(match.phase!=='fight')arena.advance(1/60)
       for(let i=0;i<30;i++)arena.advance(1/60)
-      // Inside a tick, so that everyone hears of it.
-      const step=battle.step
-      battle.step=function(...a){
-        delete battle.step;const events=step.apply(this,a),core=Object.values(f.zones).find(z=>z.vital)
-        for(const z of (lose??'').split(',').filter(Boolean))hurt(f,z,9999)
+      within(()=>{
+        const core=Object.values(f.zones).find(z=>z.vital)
+        for(const z of gone)hurt(f,z,9999)
         hurt(f,core.name,core.max*.3)
         for(const x of [f,g])for(const s of x.support)s.rounds=Math.floor(s.full/3)
-        return events
-      }
+      })
       for(let i=0;i<120;i++)arena.advance(1/60)
       match.clock=.05
       while(match.phase!=='break')arena.advance(1/60)
@@ -54,10 +55,10 @@ try{
       return
     }
     // Straight to the last hit of a fight that has gone on for a while.
-    arena.skip()
-    const {match}=arena
     while(match.phase==='ready')match.step()
     for(let i=0;i<600;i++)arena.advance(1/120)
+    within(()=>{for(const z of gone)hurt(f,z,9999)})
+    for(let i=0;i<120;i++)arena.advance(1/120)
     match.tally[1].last={by:0,time:match.battle.time}
     match.count=()=>{delete match.count;match.finish(match.battle.fighters[1],'count',Infinity)}
     arena.advance(1/120)

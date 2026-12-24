@@ -50,7 +50,7 @@ export const stiletto={
     me.aim(()=>me.ahead(40,8));s.send('ready')
     yield short?.7:1.05
   },
-  range:10,needs:['primary','special'],
+  range:10,needs:['smg','swarm'],
   // Round behind it, both guns running, and a stop with its back to the blast.
   *aim(s,me,foe){
     me.aim(foe)
@@ -61,7 +61,7 @@ export const stiletto={
     yield .4
   },
   *fire(s,me,foe,{watch}){
-    me.input={side:1,boost:true,primary:true}
+    me.input={side:1,boost:true,primary:true,secondary:true}
     s.cut({of:foe.facing(me),from:[[-13,1.4,-10],[-12,1.5,-9]],look:()=>me.heart().lerp(foe.heart(),.55),fov:[44,40],time:1.6,ease:'line',hand:.35,sees:[foe]})
     yield* s.during(1.25,()=>{const turn=me.bearing(foe)-me.drive.yaw;me.input.steer=Math.max(-1,Math.min(1,Math.atan2(Math.sin(turn),Math.cos(turn))*4))})
     me.input={};me.pull('special')

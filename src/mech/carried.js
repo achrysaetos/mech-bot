@@ -1,5 +1,5 @@
-// What the body does with the guns that come from the crane. Any mech can hold them, so the clips are
-// written once, for the right arm, and scale with the mech. Their fields are those of `guns` in HANDLING.md,
+// What the body does with guns that any mech can hold. The clips are written once, for the right arm, and scale
+// with the mech. For a gun in the left hand they are played in a mirror. Their fields are those of `guns` in HANDLING.md,
 // and `climb`, how many radians the muzzle goes up in place of the number that the arm has for its own gun,
 // and their times follow `after` in src/arsenal/numbers.js.
 import {clip} from './clip.js'
@@ -70,4 +70,20 @@ export const CARRIED={
     ]),
     jam:thrown
   }
+}
+// The same clips for the other side of the body.
+const turned=clip=>({keys:clip.keys,pose:(rig,t,how)=>clip.pose(rig,t,{...how,mirror:!how?.mirror})})
+const across=row=>Object.fromEntries(Object.entries(row).map(([name,v])=>[name,v?.pose?turned(v):name==='full'?across(v):v]))
+const rows=new WeakMap()
+// The row for one weapon. What this mech does with the gun goes before what the item brings along, field by field, and
+// both go before what everybody does with it. A gun in a hand that says nothing about jams is worked free the way that
+// any gun is.
+export function rowOf(mech,id){
+  const w=mech.weapons[id],own=mech.handling?.guns??{}
+  if(!w?.item)return own[id]??null
+  if(!rows.has(mech))rows.set(mech,{})
+  const made=rows.get(mech)
+  if(id in made)return made[id]
+  const side=row=>row&&w.hand==='L'?across(row):row,common=w.handling??CARRIED[w.item],mine=own[id]??side(own[w.item])
+  return made[id]=common||mine||w.hand?{...w.hand&&side({jam:thrown}),...side(common),...mine}:null
 }

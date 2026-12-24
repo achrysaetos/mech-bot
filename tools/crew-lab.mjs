@@ -1,8 +1,8 @@
 // What is one job of the crew worth? Two computer pilots come out of a break with 60% of their core. One of
 // them has lost its right arm and all charges, and its crew does one job. Then they fight it out.
 //   node tools/crew-lab.mjs [jobs] [times]     as in: node tools/crew-lab.mjs patch,rearm,core 3
-// Jobs: patch (the arm), rearm, smoke, bricks or interceptor (only that system, full), and core (15% more of
-// the core, to compare with). Every pair of mechs does each job with the same seed, and does nothing with it
+// Jobs: patch (the arm), rearm, smoke, bricks or interceptor (the mech wears it, and only that is full), and core (15% more
+// of the core, to compare with). Every pair of mechs does each job with the same seed, and does nothing with it
 // too, so only the job differs. A fight takes about 15 seconds on one core.
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads'
 import {availableParallelism} from 'node:os'
@@ -10,16 +10,16 @@ import {Match} from '../src/arena/match.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const [list='patch,rearm,core',times=2]=process.argv.slice(2),CAP=120*420
-const SYSTEMS=['smoke','bricks','interceptor'],share=f=>f.zones.core.hp/f.zones.core.max
+const SYSTEMS={smoke:'hip',bricks:'armor',interceptor:'hip'},share=f=>f.zones.core.hp/f.zones.core.max
 
 function play(mechs,seed,job){
-  const match=new Match({entries:mechs.map(mech=>({mech})),seed,rules:{rounds:{duel:[.5,Infinity]}}}),{battle}=match,[f,foe]=battle.fighters
-  if(SYSTEMS.includes(job)&&!f.mech.support.fits.includes(job))return null
+  const slot=SYSTEMS[job],loadout=slot&&{...mechs[0].loadout,[slot]:job}
+  if(slot&&!mechs[0].wear(loadout).items.some(row=>row.id===job))return null
+  const match=new Match({entries:mechs.map((mech,i)=>({mech,loadout:i?undefined:loadout})),seed,rules:{rounds:{duel:[.5,Infinity]}}}),{battle}=match,[f,foe]=battle.fighters
   while(match.phase!=='break')match.step()
-  const arm=f.mech.hand?.zone??'armR',lose=zone=>battle.damage(foe,f,zone,1e5,'lab',f.centre,f.centre.clone().set(0,0,-1))
+  const arm=f.mech.hands.R?.zone??'armR',lose=zone=>battle.damage(foe,f,zone,1e5,'lab',f.centre,f.centre.clone().set(0,0,-1))
   for(const {zones:{core}} of [f,foe])core.hp=core.max*.6
   lose(arm)
-  if(SYSTEMS.includes(job)&&!f.system(job))f.refit(f.support[0].id,job)
   if(job!=='rearm')for(const s of f.support)if(s.id!==job){
     s.rounds=0
     if(s.id==='bricks')for(const zone of Object.keys(f.zones))if(/^brick/.test(zone))lose(zone)

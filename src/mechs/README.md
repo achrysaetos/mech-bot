@@ -197,19 +197,11 @@ The three strokes need a weapon with a wind-up: `melee`, `slam`, or a gun with `
 
 The chest turns towards the target by itself. If a weapon is fixed to the chest and points somewhere else, aim the chest with it: `joints:{chest:{aim:{mount:'muzzle',yaw:[-.7,.7],rate:2.2}}}`.
 
-### Support systems
+### What it carries
 
-```js
-support:{
-  carry:['smoke','interceptor'],                                   // the pair it wears unless the player picks another
-  smoke:{joint:'waist',at:[1.75,5.3,-.75],turn:[0,Math.PI,0],mirror:true,side:true},
-  interceptor:{joint:'waist',at:[-1.75,5.3,-.75],mirror:true,side:true},
-  bricks:[{joint:'chest',at:[.98,7.78,1.62],turn:[.12,.72,0]}, ...],
-  vents:[{joint:'chest',at:[0,8,-1.9],turn:[0,Math.PI,0]}]
-}
-```
+`armory` says which guns, gear and armor a class starts with, how many tonnes it can carry, and where each slot sits. The format is in [the armory guide](../armory/README.md#a-place-on-a-mech). `wear({left:'plasma'})` gives the same mech with something else on.
 
-You give the places, and `biped()` adds the parts, joints, zones, hit volumes and the turret's mount from [support.js](../mech/support.js). What they do is in [the combat interface](../combat/README.md#support-systems). Leave a system out when the mech has no room for it. It can then not be picked.
+Smoke, the anti-missile gun and the reactive bricks are drawn by [support.js](../mech/support.js). They come from the slots `hip` and `armor`, and `support:{vents:[...]}` in the blueprint gives the places of the heat vents.
 
 Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only the interceptor stands level and has no `turn`. `smoke` and `interceptor` also take `mirror`, and `side:true`, which adds two arms on their -x side for a box that hangs beside a hip. A number in place of `true` turns the arms round the box by that angle: `side:Math.PI/2` reaches forward.
 
@@ -217,10 +209,10 @@ Every place takes `joint`, `at` in model coordinates, `turn` and `scale`. Only t
 | --- | --- | --- |
 | `smoke` | .76, .94, .84 | Middle of the underside. The canisters fly up and to +z |
 | `interceptor` | .96, 1.1, .8 | Middle of the underside. The turret turns all the way round, so leave it room and a view |
-| `bricks` | .72, .46, .26 each | On the armour, +z out. All on one joint, and usually four. Two short posts reach .3 m into the hull, so the armour under them may be curved |
+| `bricks` | .76, .5, .25 each | On the armour, +z out. [plates/](../armory/plates/index.js) has the places for each mech: four on the chest, one on each shoulder and thigh. Two short posts reach .3 m into the hull, so the armour under them may be curved |
 | `vents` | .84, .96, .1 each | On the back, +z out. The flaps open with the signal `vent` |
 
-To see a pair, or what is left of it, use `PARAM='{"support":["smoke","bricks"]}' npm run render -- --mech=<id>`.
+To see them, use `npm run render -- --mech=<id> --wear=hip:smoke,armor:bricks`.
 
 ### Belts and chains
 
@@ -280,8 +272,9 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
 | `vent`, `heat` | 0 to 1: how far the heat vents are open, and how hot the mech is |
-| `guard.yaw`, `guard.pitch`, `guard.recoil` | The interceptor's turret, in radians, and 1 when it fires |
-| `smoke.recoil` | The smoke launcher shaking after a shot, about -.2 to .2 |
+| `guard.yaw`, `guard.pitch` | The turret of the anti-missile gun, in radians |
+| `used.<gear>` | How many of its loads are gone |
+| `raise.smoke` | The smoke pots shaking after a shot, about -.2 to .2 |
 | `spun.<weapon>` | Seconds that its barrels have turned: they speed up as it winds up and fires, and run down after |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
 | `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |
@@ -345,7 +338,7 @@ The pose is yours: give joints gains on `brace` and `bite`, such as `base:{move:
 | `armL`, `armR` | 190, breaks off | `pauldron`, `upperarm`, `forearm`, `hand`, and gear on that arm |
 | `legL`, `legR` | 210 | `thigh`, `knee`, `shin`, `foot` |
 
-`zones:{core:{hp:560}}` changes one, and a new name adds one. A lost zone silences the weapons that are mounted on its parts. An arm that carries gear with a zone of its own stays on when it is lost, because the gear would hang in the air.
+`zones:{core:{hp:560}}` changes one, and a new name adds one. A lost zone silences the weapons that are mounted on its parts. An arm that carries gear with a zone of its own stays on when it is lost, because the gear would hang in the air. `on:'armR'` names the limb that a zone hangs on, such as the belt of a gun: it goes when the limb breaks off, and comes back with it.
 
 Every zone with machinery in it gets armour plate and that machinery by itself, see [Armour and machinery](../combat/README.md#armour-and-machinery). Change either one like this:
 
@@ -381,7 +374,7 @@ Run `npm run check -- <id>` before you open a pull request. It must pass. It che
 - no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting, jumping and the stance
 - `height`, and hit volumes that cover at least 80% of the silhouette and are at most 30% empty
 - mounts that sit on the geometry with a clear line of fire, and weapons that each hit a Kestrel that stands still
-- the triangle budgets: 450,000 at full detail and 48,000 in the fight version, whose silhouette must match the full one
+- the triangle budgets: 700,000 at full detail, which only the gallery draws, and 180,000 in the fight version with all that it can carry (135,000 with nothing in its left hand, on its back and hip), whose silhouette must match the full one
 
 The checks cannot tell whether a mech looks good. Kestrel has 3,195 pieces and 382,000 triangles. Put renders of your mech beside Kestrel's and match that finish.
 

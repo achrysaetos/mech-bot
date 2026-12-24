@@ -52,11 +52,11 @@ const tests={
     }
   },
   'left is the left of the mech, and a bent barrel shoots where the words say'(){
-    const [battle,f]=meet(kestrel);f.wound({'knee.L':.7,'barrel.guns':1});f.works['barrel.guns'].bent=[-1,0];settle(battle)
+    const twin=kestrel.wear({shoulders:'guns'}),[battle,f]=meet(twin);f.wound({'knee.L':.7,'barrel.guns':1});f.works['barrel.guns'].bent=[-1,0];settle(battle)
     const text=faults(f).map(x=>x.text);assert.ok(text.includes('Left knee slipping')&&text.includes('Twin gun barrel bent badly, shoots right'))
-    assert.ok(f.drive.locate('knee.L',kestrel.joints['knee.L'].at).x>0,'left is +x for a mech that looks along +z')
-    const dir=f.drive.muzzle(f.weapons.guns?.spec.mounts[0]??kestrel.works['barrel.guns'].mounts[0]).dir,spec=Object.values(f.weapons).find(w=>w.spec.mounts.includes(kestrel.works['barrel.guns'].mounts[0])).spec
-    assert.ok(battle.ask('line',battle.line(f,spec,f.centre,dir.clone()),f,spec,kestrel.works['barrel.guns'].mounts[0]).x<dir.x-.02)
+    assert.ok(f.drive.locate('knee.L',twin.joints['knee.L'].at).x>0,'left is +x for a mech that looks along +z')
+    const dir=f.drive.muzzle(f.weapons.guns?.spec.mounts[0]??twin.works['barrel.guns'].mounts[0]).dir,spec=Object.values(f.weapons).find(w=>w.spec.mounts.includes(twin.works['barrel.guns'].mounts[0])).spec
+    assert.ok(battle.ask('line',battle.line(f,spec,f.centre,dir.clone()),f,spec,twin.works['barrel.guns'].mounts[0]).x<dir.x-.02)
   },
   'a part under the crosshair: its armour, and the worst thing in it'(){
     const [battle,f]=meet(kestrel);f.wound({'knee.L':.7,'hip.L':.3});f.zones.legL.plate.front=0;settle(battle)
@@ -69,7 +69,7 @@ const tests={
     assert.deepEqual([1,.6,.4,.1].map(at),[['holds',0],['cracked',0],['breached',1],['going',1]])
   },
   'events: one short line, or none'(){
-    const [battle,f]=meet(kestrel),of=(type,more)=>news({type,who:0,...more},f)
+    const [battle,f]=meet(kestrel.wear({armor:'bricks'})),of=(type,more)=>news({type,who:0,...more},f)
     assert.deepEqual(of('breach',{zone:'core',side:'rear'}),{own:'Back plate gone',seen:'Back plate gone'})
     assert.equal(of('fail',{work:'knee.R',stage:1}),null);assert.deepEqual(of('fail',{work:'knee.R',stage:2}),{seen:'Right knee is going'})
     assert.deepEqual(of('buckle',{leg:'L'}),{own:'Left knee gave way',seen:'Its left knee gave way'})

@@ -1,6 +1,7 @@
 // The end of a duel. The loser is beaten already when this begins: it goes down on a knee, the winner
 // takes its stance and fires its main gun, and the wreck falls. Then the winner behind the result.
 import {acts, lastAct} from './acts/index.js'
+import {INPUTS} from '../armory/slots.js'
 import {cast} from '../combat/shapes.js'
 import {Vector3} from 'three'
 
@@ -35,8 +36,11 @@ export function* finish(s){
     yield 2.5
     return
   }
-  const act=lastAct(me),quiet=()=>{battle.shots=battle.shots.filter(shot=>shot.who===me.id)}
-  // A shot that comes late must not hit the winner either.
+  // A shot that comes late must not hit the winner either, and it does not burn down in its own scene.
+  const act=lastAct(me),quiet=()=>{
+    battle.shots=battle.shots.filter(shot=>shot.who===me.id);Object.assign(me.fighter,{fire:{},burning:0})
+    for(const patch of battle.fields)if(patch.kind==='fire')patch.left=.01
+  }
   foe.spare();me.ready();me.steady();quiet()
   try{
     for(const a of actors)a.stop()
@@ -69,7 +73,7 @@ export function* finish(s){
       text.ask('Finish it','Fire')
       let left=PATIENCE,ready=false
       // The trigger may still be held from the fight.
-      yield ()=>{const down=me.trigger?.primary||me.trigger?.secondary||me.trigger?.special;if(!down)ready=true;return ready&&down||(left-=1/120)<=0}
+      yield ()=>{const down=INPUTS.some(i=>me.trigger?.[i.id]);if(!down)ready=true;return ready&&down||(left-=1/120)<=0}
       text.ask(null)
     }
     s.send('fire',me)
@@ -103,8 +107,8 @@ export function* victory(s){
     for(;;)yield 60
   }
   me.stop();me.aim(null)
-  // With the rival's gun in its hand, and the wreck behind it.
-  if(s.spoils.of(me)){s.spoils.give(me);me.bare=false;me.place({yaw:me.bearing(actors[1-won])+Math.PI-.5})}
+  // With the rival's gun in its hand, or in the floor by a dead arm, and the wreck behind it.
+  if(s.spoils.of(me)){s.spoils.give(me);me.bare=!s.spoils.holder;me.place({yaw:me.bearing(actors[1-won])+Math.PI-.5})}
   yield* acts(me.mech.id).victory(s,me)
   for(;;){
     const front=me.ground()

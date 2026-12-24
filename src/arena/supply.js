@@ -3,6 +3,7 @@
 // that it won from a mech. Both guns come down at once, one on each pad, for whoever gets there.
 // Late in the match a single siege tube comes down, in the middle once the last round has cleared it.
 import {crane} from '../arsenal/index.js'
+import {plain} from '../arsenal/carry.js'
 import {RACK} from '../combat/racks.js'
 import {around} from './grounds.js'
 import {clearance} from './paths.js'
@@ -18,11 +19,12 @@ export const RETURN={siren:2,near:18,lost:45,steps:[11,15,20],room:6}
 const PRIZE='siege',TAU=Math.PI*2
 export const wishOf=({call,loan,mech})=>loan||crane[call]?call:WISH[mech.id]??'breach'
 
-// Each mech of a match, able to carry the guns that will be there. In a duel that includes the rival's own.
+// Each mech of a match with its loadout on, able to carry the guns that will be there. In a duel that includes the rival's own.
 export function outfit(entries){
-  const own=entries.length===2?entries.map(e=>e.mech.hand?.guns[e.mech.hand.home]).filter(Boolean):[]
+  const mechs=entries.map(({mech,loadout})=>loadout&&mech.wear?mech.wear(loadout):mech)
+  const own=entries.length===2?mechs.map(m=>plain(m.hand?.guns[m.hand.home])).filter(Boolean):[]
   const guns=[...entries.map(e=>crane[wishOf(e)]??e.loan),crane[PRIZE],...own]
-  return entries.map(({mech})=>mech.refit?.(guns)??mech)
+  return mechs.map(mech=>mech.refit?.(guns)??mech)
 }
 // Pads that an arena without its own gets: off the line between the two corners of a duel.
 const PADS=[1/3,5/6].map(a=>({at:around(a*TAU,40),yaw:a*TAU}))
@@ -45,7 +47,7 @@ export function supply(match){
     }
   }
   const fetch=f=>{
-    const {home,own}=f.hand
+    const {own}=f.hand
     // After a swap that was cut, its gun lies under a rack that still holds the other one. It stays there while the mech is near.
     const under=battle.racks.find(r=>r.phase==='ready'&&r.gun&&r.spare===own)
     if(under&&apart(under.at,f.drive.pos)>=RETURN.near){under.spare=null;battle.store.push(own)}
@@ -54,13 +56,13 @@ export function supply(match){
     const at=beside(f)
     if(!at)return
     if(old)battle.lift(old)
-    sent.set(f.id,battle.drop(home,{at,yaw:f.drive.yaw,siren:RETURN.siren,own:battle.recall(f)}))
+    sent.set(f.id,battle.drop(own.id,{at,yaw:f.drive.yaw,siren:RETURN.siren,own:battle.recall(f)}))
   }
   return {
     wishes,
     // Once a tick while the fight runs.
     step(){
-      for(const f of battle.fighters)if(f.alive&&f.hand&&!f.swap&&!f.zones[f.mech.hand.zone].lost&&(!f.hand.gun||f.hand.gun.shots===0))fetch(f)
+      for(const f of battle.fighters)if(f.alive&&f.hand?.own&&!f.swap&&!f.zones[f.mech.hand.zone].lost&&(!f.hand.gun||f.hand.gun.shots===0))fetch(f)
       const clock=match.fought??battle.time-match.rules.countdown,now=match.rounds>1?match.round:null
       if(now!==round){round=now;done=new Set();start=clock}
       const t=clock-start,last=now===3

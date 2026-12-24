@@ -1,5 +1,6 @@
 // Battle damage without a browser: whole fights with real bodies, repairs and saved damage.
 //   node tools/damage-test.mjs [seed] [a,b] [luck]
+// A mech can come with another loadout: kestrel+back:drones+armor:heavy
 // `luck` stands for all that the pictures leave to chance. A run prints its own, so that it can be repeated.
 import assert from 'node:assert/strict'
 import {Box3, BoxGeometry, Group, Vector3} from 'three'
@@ -10,6 +11,7 @@ import {MechView} from '../src/mech/view.js'
 import {Shell} from '../src/damage/shell.js'
 import {reach} from '../src/damage/survey.js'
 import {touch} from '../src/damage/touch.js'
+import {read} from '../src/armory/loadout.js'
 import {loadMech} from './mechs.mjs'
 
 const [seed='5',pair='kestrel,thunderhead',luck=Math.floor(Math.random()*1e9)]=process.argv.slice(2),clock=performance.now.bind(performance)
@@ -20,7 +22,7 @@ Math.random=()=>{dice=dice+0x6d2b79f5|0;let t=Math.imul(dice^dice>>>15,1|dice);t
 performance.now=()=>now+=.7
 const {Body}=await import('../src/arena/wreck.js'),{Gas,FLAME,PUFF}=await import('../src/arena/gas.js'),{effects,OIL}=await import('../src/arena/effects.js'),{Rows}=await import('../src/arena/particles.js')
 
-const mechs=await Promise.all(pair.split(',').map(loadMech))
+const mechs=await Promise.all(pair.split(',').map(async words=>{const [id,...wear]=words.split('+'),mech=await loadMech(id);return wear.length?mech.wear(read(wear.join())):mech}))
 const same=(a,b,what)=>{for(let i=0;i<b.length;i++)if(a[i]!==b[i])assert.fail(what+' differs at '+i+': '+a[i]+' instead of '+b[i])}
 function stage(match){
   const bursts={},root=new Group(),fires=[],keep=list=>{const x={x:0,y:0,z:0,power:0};list.push(x);return x},lamps=[],fx={match,lamp:()=>keep(lamps),gas:{hold:()=>keep(fires)},shimmer:{heat(...at){bursts.haze=(bursts.haze||0)+1;assert(at.every(Number.isFinite),'heat haze at no place')}},burst(kind,at){bursts[kind]=(bursts[kind]||0)+1;assert(Number.isFinite(at.x+at.y+at.z),kind+' at no place')},
@@ -119,14 +121,21 @@ for(const {hull,view} of bodies){
   hull.mend([view.names[part]]);assert(soot(0)>50&&soot(2)===0,'a new part starts clean')
   scars.add({part,at,r:1,wide:2,soot:1,strip:1,mark:false});assert(soot(2)>50,'and gets dirty again')
 }
-// A gun that was shot off and comes back is in the hand again. The fight may have ended with one of the crane's in it.
+// A gun that was shot off and comes back is in the hand again. It holds its own gun first, not one from the crane.
 for(const b of bodies){
   const {fighter}=b,id=fighter.hand?.home
   if(!id||!fighter.alive)continue
-  b.mend(fighter.mech.hand.zone);fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
-  b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(b.gun(),null)
   fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
-  assert(b.gun()&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
+  const right=fighter.mech.hand===fighter.mech.hands.R;b.mend(fighter.mech.hand.zone);b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(right?b.gun():null,null);assert(b.zones[id].gone)
+  fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
+  assert((!right||b.gun())&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
+}
+// What a harpoon tears off flies the way that the cable pulls.
+for(const b of bodies)if(b.fighter.alive){
+  const {drive}=b.fighter,pull=new Vector3(Math.sin(drive.yaw),0,Math.cos(drive.yaw)),before=new Set(b.pieces)
+  b.mend('armL');b.event({type:'zone',who:b.fighter.id,by:null,zone:'armL',sheds:true,at:[0,5,0],torn:true,dir:pull.toArray(),power:1.7},match);b.work()
+  const torn=b.pieces.filter(p=>!before.has(p));assert(torn.length,'nothing came off')
+  for(const p of torn){const speed=p.v.clone().addScaledVector(drive.vel,-.8);assert(speed.dot(pull)>0,'a torn piece goes '+speed.toArray().map(n=>n.toFixed(1)))}
 }
 // What burned on an arm before it came off burns on at its own end of the cut, and what the arm carries goes with it.
 for(const b of bodies)for(const side of ['L','R']){
@@ -225,7 +234,7 @@ for(const [i,mech] of mechs.entries()){
   assert(torn>40,'plates come off')
   // The crew brings new boxes and bricks. What they sit on comes back with them.
   {
-    const b=make(),{hull,view}=b,box=view.names.filter(n=>/^(brick|studs|smoke|rack|canister|interceptor|turret|cells|dart)/.test(n))
+    const laden=mech.wear({hip:'smoke',armor:'bricks'}),b=stage(new Match({entries:[laden,laden].map(mech=>({mech})),seed:+seed})).bodies[0],{hull,view}=b,box=view.names.filter(n=>/^(brick|smoke)/.test(n))
     for(const n of box)view.hide(n)
     hull.seat();for(const p of hull.plates)if(p.thin&&!bare(p)&&!view.hidden.has(p.part))hull.tear(p)
     const off=hull.plates.filter(p=>p.stage>3).length

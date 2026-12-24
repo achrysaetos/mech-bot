@@ -21,7 +21,7 @@ export const WALL={z:24.4,width:32,rail:18.6}
 export const BAYS={
   breach:{x:10.4,y:4.3,w:9.6},cutter:{x:0,y:4.3,w:9.6},siege:{x:-10.4,y:4.3,w:9.6},
   rail:{x:6.6,y:8.5,w:16},pike:{x:-8.8,y:8.5,w:11},
-  smgR:{x:10.4,y:12.6,w:9.6},autocannon:{x:0,y:12.6,w:9.6},rotaryR:{x:-10.4,y:12.6,w:9.6}
+  smg:{x:10.4,y:12.6,w:9.6},autocannon:{x:0,y:12.6,w:9.6},rotary:{x:-10.4,y:12.6,w:9.6}
 }
 export const START={at:[2.6,17],look:[-1.5,5.2,-30]}
 // Where you may walk, before the things that stand in the way.

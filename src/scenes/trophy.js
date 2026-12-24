@@ -1,9 +1,12 @@
 // The winner takes the rival's gun, when the blast has left it whole. It comes down muzzle first and
 // stands in the floor before its wreck. The winner lets its own gun fall, closes its claws on the new
-// one, tears it out and holds it up. The arm moves as in a change of guns in a fight.
+// one, tears it out and holds it up. The arm moves as in a change of guns in a fight. With that arm dead or gone it
+// can only stand over the gun.
 import {Group, Quaternion, Vector3} from 'three'
 import {gunView} from '../arsenal/view.js'
+import {inLeft} from '../arsenal/carry.js'
 import {plateOf} from '../arena/armoury.js'
+import {ownGun} from '../arena/prize.js'
 import {clip} from '../mech/clip.js'
 import {meet} from '../mech/reach.js'
 import {cast} from '../combat/shapes.js'
@@ -12,7 +15,9 @@ const {sin,cos,abs,min,max,exp,sqrt,hypot}=Math
 const UP=new Vector3(0,1,0),SIDE=new Vector3(1,0,0)
 const SUNK=.55,FALL=.3,SPEED=52        // metres of muzzle in the floor, seconds of its fall, m/s
 
-// The guns that can be taken. Both are built behind the loading screen, whoever wins.
+const able=({fighter:{zones,mech}})=>!zones[mech.hand.zone].lost
+// The guns that can be taken, each as the hand needs it that would take it. Both are built behind the loading screen, whoever wins.
+const wants=(winner,weapon)=>winner.mech.hand.side==='L'?inLeft(weapon):weapon
 export function spoils({root,pipeline}){
   const group=new Group();group.name='spoils';root.add(group)
   const guns=new Map(),at=new Vector3(),turn=new Quaternion()
@@ -21,18 +26,23 @@ export function spoils({root,pipeline}){
   return {
     reset(next,crew){
       match=next;holder=gun=null
-      const want=new Map(match.mode==='duel'?crew.filter(c=>c.fighter.hand).map(({fighter:{mech}})=>[mech.hand.home,mech]):[])
+      const [a,b]=crew.map(c=>c.fighter),want=new Map(match.mode==='duel'?[[a,b],[b,a]].filter(([f,g])=>f.mech.hand&&g.mech.hands.R).map(([f,g])=>[wants(f,ownGun(g)),g.mech]):[])
       for(const [id,g] of guns)if(!want.has(id)){g.root.removeFromParent();g.dispose();guns.delete(id)}
       for(const [id,mech] of want){
         if(!guns.has(id)){const g=gunView(id,[mech]);pipeline.adopt(g.view);group.add(g.root);guns.set(id,g)}
         guns.get(id).root.visible=false
       }
     },
-    // The gun that this winner can take, or null. Both arms need a coupling.
-    of:winner=>match.prize&&winner.fighter.hand&&guns.get(match.prize.weapon)||null,
-    // From now on it is in the hand of the winner, in place of its own.
+    // The gun that this winner can take, or null. Both arms need a coupling. The player keeps the gun that came with the
+    // rival's mech, so no other one falls.
+    of({fighter:f}){
+      const {prize,player,battle}=match,loser=battle.fighters[1-f.id]
+      if(!prize||!f.hand||f.id===player&&prize.weapon!==loser.mech.armory.stock.right)return null
+      return guns.get(wants(f,prize.weapon))??null
+    },
+    // From now on it is in the hand of the winner, in place of its own. A dead arm takes nothing.
     give(winner){
-      if(holder)return
+      if(holder||!able(winner))return
       gun=this.of(winner);holder=winner.fighter
       winner.disarm();winner.bare=false
       // Where the claws closed a little beside the plate, the gun slips into them.
@@ -45,7 +55,7 @@ export function spoils({root,pipeline}){
     },
     get holder(){return holder},
     // The gun on show, and how far the claws were from it when they closed.
-    get shown(){return [...guns].find(([,g])=>g.root.visible)?.[0]??null},get gap(){return off.length()},
+    get shown(){return [...guns.values()].find(g=>g.root.visible)?.gun.id??null},get gap(){return off.length()},
     update(dt){
       if(!holder)return
       slack=max(0,slack-dt/.16);plateOf(holder,at,turn)
@@ -58,7 +68,7 @@ export function spoils({root,pipeline}){
 // How the gun has to stand so that this winner can take it. In the frame of the winner, which looks along
 // the gun: `at` is the place of the plate, `pitch` how far the muzzle points down, `crouch` how deep it bends.
 function measure(me,gun){
-  const {drive}=me,{size}=drive,{s,e}=drive.limbs['elbow.R'],arm=s.distanceTo(e),shoulder=drive.joints['shoulder.R'].p,p=gun.view.model.geometry.attributes.position
+  const {drive,mech:{hand}}=me,{size}=drive,{s,e}=drive.limbs['elbow.'+hand.side],arm=s.distanceTo(e),shoulder=drive.joints['shoulder.'+hand.side].p,p=gun.view.model.geometry.attributes.position
   const points=[]
   for(let i=0;i<p.count;i+=7)points.push([p.getY(i),p.getZ(i)])
   let best=null
@@ -71,7 +81,7 @@ function measure(me,gun){
     const high=s.y-.15*size,crouch=max(0,high-elbow.y-arm*.93),cost=crouch+max(0,elbow.y-high)*2+abs(pitch-1)*.6
     if(best&&best.cost<=cost)continue
     const rise=high-crouch-elbow.y,far=sqrt(max(.04,(arm*.95)**2-rise*rise))
-    best={cost,pitch,crouch:min(crouch,2.3*size),at:new Vector3(s.x-.1-elbow.x,height,s.z+.6*size+far-elbow.z)}
+    best={cost,pitch,crouch:min(crouch,2.3*size),at:new Vector3(s.x+(hand.mirror?.1:-.1)-elbow.x,height,s.z+.6*size+far-elbow.z)}
   }
   return best
 }
@@ -91,6 +101,11 @@ function site(s,me,foe,{at},way){
   }
   return best
 }
+// It looks down at what it can't take, and up again.
+const behold=clip({mode:'add',keys:[{t:0},
+  {t:.6,ease:'soft',chest:[.13,0,0],neck:[.3,0,0]},{t:1.15,chest:[.13,0,0],neck:[.32,0,0]},
+  {t:1.8,ease:'soft',chest:[-.07,0,0],neck:[-.16,0,0]},{t:9,ease:'hold',chest:[-.07,0,0],neck:[-.16,0,0]}
+]})
 // Down to the gun with the whole weight, and up with it. They lie on top of the poses of the arm, whose
 // hips find the last bit of the way to the gun by themselves.
 const stoop=deep=>clip({mode:'add',keys:[{t:0},
@@ -109,12 +124,17 @@ export function* trophy(s){
   const {actors,battle,spoils,match}=s,won=battle.fighters.findIndex(f=>f.alive),me=actors[won],foe=actors[1-won],gun=me&&spoils.of(me)
   if(!gun)return
   const {root,view}=gun,plan=measure(me,gun),{pitch}=plan,deep=max(0,plan.crouch-.7),walk=me.mech.chassis.walk
+  // It is written for the right hand.
+  const mirror=!!me.mech.hand.mirror,m=mirror?-1:1,seen=([x,...yz])=>[m*x,...yz]
   const place=site(s,me,foe,plan,{reach:plan.at.y/Math.tan(pitch),run:walk*1.15}),{yaw}=place
   const at=place.plate.setY(plan.at.y),turn=new Quaternion().setFromAxisAngle(UP,yaw).multiply(new Quaternion().setFromAxisAngle(SIDE,pitch))
   const dir=new Vector3(0,0,1).applyQuaternion(turn),up=UP.clone().applyQuaternion(turn),dock={at:at.toArray(),dir:dir.toArray(),up:up.toArray()}
   const hole=at.clone().addScaledVector(dir,at.y/sin(pitch)).setY(.1),more=new Quaternion()
   // The frame of the gun: +z is where the winner looks.
-  const there={of:()=>({at:at.clone().setY(0),yaw,size:me.size})},high=at.y/me.size
+  const there={of:()=>({at:at.clone().setY(0),yaw,size:me.size})},high=at.y/me.size,takes=able(me)
+  // Without the arm it stops a few steps earlier, or it would stand in the gun once it turns round.
+  if(!takes)place.stand.lerp(place.start,min(1,2.6*me.size/(walk*1.15)))
+  const named=()=>s.text.name({title:match.prize.name,line:won===match.player?'You take the rival\'s gun':me.fighter.name+' takes the gun',side:match.player<0?'':won===match.player?'you':'foe'})
   try{
     foe.strip()
     me.stop();me.aim(null)
@@ -122,7 +142,7 @@ export function* trophy(s){
     me.walk([place.stand.x,place.stand.z],{near:.5})
     root.visible=true;view.cut()
     // From the side of the gun, so that the winner never steps between it and the lens.
-    const gunside=(shots,rest)=>shots.map(([p,q,a,b])=>({...there,from:[p,q],look:[a,b],round:false,...rest}))
+    const gunside=(shots,rest)=>shots.map(([p,q,a,b])=>({...there,from:[p,q].map(seen),look:[a,b].map(seen),round:false,...rest}))
     s.cut(...gunside([
       [[-7.4,1.1,6.4],[-7,1.2,6],[.4,4.2,-3],[.5,5,-4]],
       [[-9.4,1.1,2.4],[-9,1.2,2.2],[1,4.2,-1.6],[1.2,5,-2]],
@@ -139,11 +159,18 @@ export function* trophy(s){
     let dropped=false
     yield* s.during(1.15,(k,t)=>{
       root.quaternion.copy(turn).multiply(more.setFromAxisAngle(SIDE,.05*exp(-6*t)*sin(42*t)))
-      if(t>.08&&!dropped){dropped=true;me.disarm([-2.2,1.6,-6])}   // behind it, away from the lens
+      if(t>.08&&!dropped){dropped=true;me.disarm(seen([-2.2,1.6,-6]))}   // behind it, away from the lens
     })
     root.position.copy(at);root.quaternion.copy(turn)
+    if(!takes){
+      me.stop();me.play(behold,{fade:.15});s.send('stand',me)
+      s.cut(...gunside([[-7.6,8.6],[-10.4,4.4],[-3.6,11],[7.6,8.6]].map(([x,z])=>[[x,.9,z],[x*.93,1.1,z*.95],[0,4.6,-2.4],[0,5.8,-3.2]]),{fov:[46,43],time:2.2,ease:'soft',hand:.35,sees:[me]}))
+      yield .5;named();yield 1.9
+      s.send('end',me)
+      return
+    }
     // The claws.
-    me.stop();me.place({at:[place.stand.x,place.stand.z],yaw});me.play(stoop(deep),{fade:.12})
+    me.stop();me.place({at:[place.stand.x,place.stand.z],yaw});me.play(stoop(deep),{fade:.12,mirror})
     s.send('grip',me)
     s.cut(...gunside([[-5.4,4.2],[-6.6,1.2],[-3,6.4],[-5.8,-2.2]].map(([x,z])=>[[x,high*.55,z],[x*.86,high*.7,z*.86],[.2,high*.95,-.6],[.1,high,-.4]]),{on:me,fov:[44,38],time:1,ease:'out',hand:.3}))
     yield me.grasp('reach',.58,dock)
@@ -153,13 +180,16 @@ export function* trophy(s){
     const free=me.grasp('wake',.95,dock)
     s.pace(.3);yield .09;s.pace(1)
     // Out of the floor and up, from below.
-    s.send('raise',me);me.play(heave(deep),{fade:.05})
+    s.send('raise',me);me.play(heave(deep),{fade:.05,mirror})
     me.aim(()=>me.ahead(60,64))
     me.burst('dust',hole,{size:7});me.burst('sparks',hole,{size:2.4,v:new Vector3(0,1,0)})
     s.cut(...gunside([[-7.6,8.6],[-10.4,4.4],[-3.6,11],[7.6,8.6]].map(([x,z])=>[[x,.9,z],[x*.93,1,z*.95],[0,5,0],[.2,9,0]]),{on:me,fov:[46,44],time:1.1,ease:'soft',hand:.4}))
-    s.text.name({title:match.prize.name,line:won===match.player?'You take the rival\'s gun':me.fighter.name+' takes the gun',side:match.player<0?'':won===match.player?'you':'foe'})
+    named()
     yield free
     yield .75
-  }finally{spoils.give(me)}
+  }finally{
+    if(takes)spoils.give(me)
+    else{root.position.copy(at);root.quaternion.copy(turn);root.visible=true}
+  }
   s.send('end',me)
 }

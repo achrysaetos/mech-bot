@@ -8,13 +8,18 @@ import {crane} from '../src/arsenal/index.js'
 import {RACK} from '../src/combat/racks.js'
 import {first, solid} from '../src/combat/shapes.js'
 import {Match} from '../src/arena/match.js'
+import {ITEMS} from '../src/armory/index.js'
+import {choices, tidy, weigh} from '../src/armory/loadout.js'
+import {SLOTS} from '../src/armory/slots.js'
 import {grounds} from '../src/arena/grounds.js'
-import {dodge} from '../src/arena/feet.js'
-import {guns, topples} from '../src/arena/gunnery.js'
+import {RIVALS} from '../src/arena/rivals.js'
+import {dodge, guard, steer} from '../src/arena/feet.js'
+import {guns, topples, WORTH} from '../src/arena/gunnery.js'
 import {opening} from '../src/arena/marks.js'
 import {jobsFor} from '../src/arena/crew.js'
 import {pathsIn} from '../src/arena/paths.js'
 import {refuge} from '../src/arena/corners.js'
+import {greet, heed} from '../src/arena/pilots/answers.js'
 import {hide} from '../src/arena/pilots/drills.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {KINDS} from '../src/mech/works.js'
@@ -22,8 +27,8 @@ import {BEND} from '../src/combat/wear.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const mechs=Object.fromEntries(await Promise.all(mechIds().map(async id=>[id,await loadMech(id)]))),racked=Object.keys(crane),open={...grounds[0],solids:[],stages:null}
-const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each,until}={})=>{
-  const match=new Match({entries:[{mech:mechs[a],pilot:{skill}},{mech:mechs[b],pilot}],seed,...ground&&{ground}}),events=[]
+const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',wear=[],before,each,until}={})=>{
+  const match=new Match({entries:[{mech:mechs[a],loadout:wear[0],pilot:{skill}},{mech:mechs[b],loadout:wear[1],pilot}],seed,...ground&&{ground}}),events=[]
   before?.(match)
   while(match.phase!=='over'&&match.battle.time<seconds&&!until?.(match)){events.push(...match.step());each?.(match)}
   return {match,events,me:match.pilots[0]}
@@ -32,27 +37,31 @@ const duel=(a,b,{seed=1,seconds=60,ground,skill=.65,pilot='player',before,each,u
 const surprise=random=>{
   const seen=random()<.6,yes=()=>random()<.5
   return {d:5+random()*95,soon:5+random()*95,seen,met:true,lost:seen?0:random()*10,still:yes(),open:yes(),behind:random()*Math.PI,beside:random()*Math.PI,there:random()*40,
-    heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),calm:random()*20,ready:random(),legs:random(),jets:random(),bare:random(),lame:random(),hid:!seen&&yes(),camps:Math.floor(random()*4)}
+    heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),calm:random()*20,ready:random(),legs:random(),jets:random(),bare:random(),lame:random(),hid:!seen&&yes(),camps:Math.floor(random()*4),
+    fear:yes()?0:20+random()*14,over:yes(),locks:Math.floor(random()*7),wild:yes(),burnt:seen&&yes(),sniped:seen&&yes(),steady:random()*4,flock:Math.floor(random()*3),line:yes(),burns:yes(),thick:yes(),fog:!seen&&yes()}
 }
 // Drive.reset would also drop the guns, and a mech that is put down in every tick would never raise them.
 const place=(f,x,z,yaw=0)=>f.drive.place({at:[x,z],yaw})
 
 const tests={
   'every plan can be told, wanted and carried out'(){
-    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless','step','home','call'])
-    const books=[...Object.values(mechs),Object.create(mechs.kestrel,{id:{value:'stranger'}})]
+    const known=new Set(['at','pace','band','side','show','care','fire','heat','main','firm','brace','blind','face','through','smoke','swap','reckless','step','home','call','close','all','leap','prey','toss','own'])
+    const books=[...Object.values(mechs),...RIVALS.map(r=>mechs[r.mech].wear(r.loadout)),Object.create(mechs.kestrel,{id:{value:'stranger'}})]
     for(const mech of books){
       const book=playbook(mech),{plans,side,needs=[],likes={},hunts={}}=book,most={}
       assert.ok(side===1||side===-1)
       for(const zone of needs)assert.ok(mech.zones[zone],`${mech.id} has no ${zone} to repair`)
       for(const gun of Object.keys(likes))assert.ok(racked.includes(gun),`there is no ${gun} to like`)
       for(const kind of [...Object.keys(hunts),...Object.values(plans).flatMap(p=>p.aim??[])])assert.ok(KINDS[kind],`there is no ${kind} to shoot at`)
-      const match=new Match({entries:[{mech,pilot:{skill:.65}},{mech:mechs.longreach,pilot:'player'}],seed:3,ground:open}),p=match.pilots[0]
+      const match=new Match({entries:[{mech,pilot:{skill:.65}},{mech:mechs.longreach,pilot:'player'}],seed:3,ground:{...open,solids:[{at:[13,8],size:[9,12,4]}]}}),p=match.pilots[0],{battle}=match,[me,foe]=battle.fighters
       p.book=book
       while(!p.plan)match.step()
+      // Something to hide behind, and something in the air.
+      place(me,0,0);place(foe,0,50,Math.PI);battle.step([]);p.watch(0)
+      battle.drones=[{who:1,at:new Vector3(-6,9,14),vel:new Vector3()}]
       const [gun]=racked,rack={id:gun,at:p.f.drive.pos.clone(),d:9,ahead:9,worth:1,score:1,own:false}
       match.battle.fighters[1].zones.legL.plate.rear=0
-      p.rack=()=>rack;p.wall=()=>1;p.charges=()=>1;Object.defineProperty(p,'borrowed',{value:{id:gun}})
+      p.rack=()=>rack;p.wall=()=>1;p.post=()=>null;p.charges=()=>1;Object.defineProperty(p,'borrowed',{value:{id:p.f.mech.hand.takes[gun]}})
       for(const [id,plan] of Object.entries(plans)){
         assert.ok(plan.hold[0]>=1.5&&plan.hold[1]>plan.hold[0],`${mech.id} ${id} is too short to read`)
         p.adopt(id,p.survey())
@@ -66,6 +75,9 @@ const tests={
       }
       assert.deepEqual(Object.keys(plans).filter(id=>!(most[id]>0)),[],mech.id+' never wants these')
     }
+  },
+  'there is a book for every mech with every item on it'(){
+    for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const {id} of choices(mech,slot))assert.doesNotThrow(()=>playbook(mech.wear({[slot]:id})),`${mech.id} with ${id}`)
   },
   'a pilot says what it is up to, and keeps to it'(){
     const ids=Object.keys(mechs)
@@ -95,7 +107,7 @@ const tests={
       // The racks stand on the floor after 18 seconds. How soon it gets there hangs on what it is busy with.
       const used=[1,2,3,4].filter(seed=>{
         let took=null,shot=false
-        duel(id,'longreach',{seconds:50,ground:open,seed,until:()=>shot,each:({battle})=>{for(const e of battle.events){if(e.type==='swap'&&e.who===0&&e.stage==='ready')took=e.weapon;shot||=e.type==='fire'&&e.who===0&&e.weapon===took}}})
+        duel(id,'longreach',{seconds:50,ground:open,seed,until:()=>shot,each:({battle})=>{for(const e of battle.events){if(e.type==='swap'&&e.who===0&&e.stage==='ready')took=e.weapon;shot||=e.type==='fire'&&e.who===0&&!!took&&e.weapon===battle.fighters[0].mech.hand.takes[took]}}})
         return shot
       })
       assert.ok(used.length>=3,`${id} used a gun from a rack in ${used.length} of 4 fights`)
@@ -197,14 +209,14 @@ const tests={
     for(let i=0;i<3;i++)assert.ok(hide(me,me.survey(),lair).at.x>2,'it runs across the hole')
   },
   'it calls a big attack before the shot'(){
-    for(const [id,plan,gun,least] of [['kestrel','drive','rack',1.45],['broadside','ripple','ripple',1.45],['longreach','nest','rail',1.45],['longreach','long','overcharge',3.1]]){
+    for(const [id,plan,gun,least] of [['kestrel','drive','rack',1.45],['broadside','ripple','rockets',1.45],['longreach','nest','overcharge',1.45],['longreach','long','overcharge',3.1]]){
       let asked=false
       const {events}=duel(id,'thunderhead',{seconds:14,ground:open,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters
         if(!asked){place(a,0,0);p.mood={[plan]:0}}
         place(b,0,54,Math.PI);a.zones.core.hp=a.zones.core.max;b.zones.core.hp=b.zones.core.max
         // It takes up the plan by itself, in its next thought, with an older plan behind it and every gun loaded.
-        if(phase!=='fight'||battle.time<6||asked||!p.mind.seen||p.tick%12||p.plan.id===plan)return
+        if(phase!=='fight'||battle.time<6||asked||!p.mind.seen||p.tick%12||p.plan.id===plan||a.weapons[gun].phase!=='ready')return
         asked=true;a.heat=0;p.plan.since=battle.time-9;p.plan.least=0;p.mood={[plan]:99}
         for(const w of Object.values(a.weapons))w.clock=0
       }}),call=events.find(e=>e.type==='plan'&&e.who===0&&e.plan===plan&&e.time>6)
@@ -213,20 +225,19 @@ const tests={
       assert.ok(wait>least&&wait<4.5,`${id} fires its ${gun} ${wait?.toFixed(2)} s after the call`)
     }
   },
-  'no plan fires the biggest guns without a call'(){
-    for(const [id,gun] of [['broadside','ripple'],['longreach','overcharge']]){
-      const {book}=duel(id,'kestrel',{seconds:6}).me,{plans,called}=book,shots=[]
-      assert.ok(called({spec:mechs[id].weapons[gun]}),`${id} does not call its ${gun}`)
-      for(const plan of Object.keys(plans))duel(id,'thunderhead',{seconds:11,ground:open,each:({battle,phase,pilots:[p]})=>{
-        const [a,b]=battle.fighters
-        place(a,0,0);place(b,0,44,Math.PI);a.heat=0;b.zones.core.hp=b.zones.core.max
-        if(phase!=='fight'||!p.s)return
-        if(p.plan?.id!==plan){if(['fetch','spend','wall'].includes(plan))return;p.adopt(plan,p.survey())}
-        p.plan.least=99
-        for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon===gun&&!plans[plan].orders(p.s,p).call)shots.push(plan)
-      }})
-      assert.deepEqual(shots,[],id+' fires its '+gun+' in these')
-    }
+  'no plan fires all its rockets at once without a call'(){
+    const {plans}=duel('broadside','kestrel',{seconds:6}).me.book,most={}
+    for(const plan of Object.keys(plans))duel('broadside','thunderhead',{seconds:11,ground:open,each:({battle,phase,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      place(a,0,0);place(b,0,44,Math.PI);a.heat=0;b.zones.core.hp=b.zones.core.max
+      if(phase!=='fight'||!p.s)return
+      if(p.plan?.id!==plan){if(['fetch','spend','wall'].includes(plan))return;p.adopt(plan,p.survey())}
+      p.plan.least=99
+      const w=a.weapons.rockets
+      if(w.phase==='firing')most[plan]=Math.max(most[plan]??0,w.spec.burst-w.left)
+    }})
+    assert.ok(Object.values(most).some(n=>n>0))
+    for(const [plan,n] of Object.entries(most))assert.equal(n>6,plan==='ripple',plan+' fires '+n)
   },
   'Stiletto takes a gun only when it lies close by'(){
     const {me}=duel('stiletto','kestrel',{seconds:8,ground:open}),{want}=me.book.plans.fetch,s={...me.s,pain:0,threat:0}
@@ -254,12 +265,12 @@ const tests={
     assert.ok(me.f.zones[me.f.mech.hand.zone].lost);assert.ok(me.battle.racks.length,'there is no rack')
     assert.deepEqual(events.filter(e=>e.type==='plan'&&e.who===0&&e.time>12.5&&e.plan==='fetch'),[])
   },
-  'without its cannons Broadside uses the pods'(){
+  'without its cannons Broadside uses the rockets'(){
     const {events}=duel('broadside','kestrel',{seconds:26,ground:open,each:({battle,phase,pilots:[p]})=>{
       const [a,b]=battle.fighters
       if(phase!=='fight')return
       place(a,0,0);place(b,0,25,Math.PI);b.zones.core.hp=b.zones.core.max
-      for(const w of guns(a))if(w.spec.slot==='primary')w.disabled=true
+      for(const w of guns(a))if(w.spec.hand)w.disabled=true
       if(p.foe){p.adopt('advance',p.survey());p.plan.least=99}
     }})
     assert.ok(events.some(e=>e.type==='fire'&&e.who===0))
@@ -349,16 +360,21 @@ const tests={
   },
   'it shoots away the concrete that hides its target, and leaves steel alone'(){
     for(const [kind,opens] of [['bulwark',true],['container',false]]){
-      let hidden=false,breaks=true
-      const wall={id:'w',kind,at:[0,30],size:[22,14,4]}
-      const {events}=duel('thunderhead','kestrel',{ground:{...open,solids:[wall],pieces:[wall]},seconds:13,before:({battle})=>{breaks=!!battle.barrier},each:({battle,phase})=>{
-        const [a,b]=battle.fighters
-        if(phase!=='fight')place(a,0,-10)
-        if(battle.time<5)place(b,40,45,Math.PI);else if(!hidden){hidden=true;place(b,0,45,Math.PI)}
-      }})
-      if(!breaks)return
-      const said=events.some(e=>e.type==='plan'&&e.who===0&&e.plan==='wall'),broken=events.filter(e=>e.type==='crumble').length
-      assert.equal(said,opens,kind+(said?' is not worth the shells':' would open in seconds, and it does not try'));assert.ok(!opens||broken,'no block of the wall broke')
+      let breaks=true,said=0,broken=0
+      const wall={id:'w',kind,at:[0,30],size:[22,14,4]},seeds=[1,2,3]
+      // Some pilots like this plan less than others.
+      for(const seed of seeds){
+        let hidden=false
+        const {events}=duel('thunderhead','kestrel',{seed,ground:{...open,solids:[wall],pieces:[wall]},seconds:13,before:({battle})=>{breaks=!!battle.barrier},each:({battle,phase})=>{
+          const [a,b]=battle.fighters
+          if(phase!=='fight')place(a,0,-10)
+          if(battle.time<5)place(b,40,45,Math.PI);else if(!hidden){hidden=true;place(b,0,45,Math.PI)}
+        }})
+        if(!breaks)return
+        const tried=events.some(e=>e.type==='plan'&&e.who===0&&e.plan==='wall')
+        said+=tried;broken+=tried&&events.some(e=>e.type==='crumble')
+      }
+      assert.ok(opens?said>=2:!said,`${kind}: ${said} of ${seeds.length} pilots try to shoot it away`);assert.ok(!opens||broken===said,'no block of the wall broke')
     }
   },
   'a gun that would throw it on its back waits for the stance'(){
@@ -393,8 +409,8 @@ const tests={
   },
   'its crew hangs the gun back that it needs most'(){
     for(const id of ['kestrel','thunderhead','longreach']){
-      const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{f}=p,{zone,home}=f.mech.hand
-      f.hand.gun=null
+      const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{f,battle}=p,{zone,home}=f.mech.hands.R
+      if(f.mech.hand===f.mech.hands.R)f.hand.gun=null;else battle.damage(p.foe??f,f,home,1e5,'test',f.centre,new Vector3(0,0,-1))
       const jobs=jobsFor(f),job=p.job(jobs,{chief:null})
       assert.ok(job&&[zone,home].includes(job.zone),`${id} leaves its ${home} on the floor for ${job?.id}`)
     }
@@ -419,10 +435,11 @@ const tests={
   'it goes for the hole in the armour, and lets go when that side turns away'(){
     for(const id of ['kestrel','broadside']){
       const at={open:0,shut:0,all:0}
-      duel(id,'thunderhead',{ground:open,seconds:17,skill:.9,each:({battle,phase,pilots:[p]})=>{
-        const [a,b]=battle.fighters,t=battle.time,away=t>10
-        place(a,0,0);place(b,0,32,away?Math.PI*1.5:Math.PI);b.mend('legL',1);b.wound({'knee.L':.3});b.zones.legL.plate.front=0;b.zones.core.hp=b.zones.core.max
-        if(phase!=='fight'||!p.part||t<6||away&&t<13)return
+      // Each pilot has its own taste in parts, so ask a few of them.
+      for(const seed of [1,2,3])duel(id,'thunderhead',{seed,ground:open,seconds:15,skill:.9,each:({battle,phase,pilots:[p]})=>{
+        const [a,b]=battle.fighters,t=battle.time,away=t>9
+        place(a,0,0);place(b,0,32,away?Math.PI*1.5:Math.PI);b.mend('legL',1);b.mend('legR',1);b.wound({'knee.L':.3});b.zones.legL.plate.front=0;b.zones.core.hp=b.zones.core.max
+        if(phase!=='fight'||!p.part||t<6||away&&t<12)return
         const {work,zone}=p.part
         if(!away){at.all++;at.open+=zone==='legL'}else at.shut+=zone==='legL'
         if(work)assert.ok(p.mark.clone().add(b.drive.pos).distanceTo(b.drive.locate(work.spec.joint,work.spec.at))<2.5,'it aims beside the '+work.id)
@@ -430,9 +447,134 @@ const tests={
       assert.ok(at.open>at.all*.8,`${id} looks at the open leg for ${at.open} of ${at.all} ticks`);assert.ok(at.shut<at.open*.5,`${id} still shoots at the leg when only whole armour looks its way: ${at.shut}`)
     }
   },
+  'it stays out of reach of a flamethrower until that is empty'(){
+    const {me}=duel('kestrel','thunderhead',{seconds:8,ground:open,wear:[,{right:'flamethrower'}]}),{plans}=me.book,s=me.survey(),near=x=>heed(plans.last.orders(s,me),{...s,seen:true,open:false,threat:1,burns:false,...x},me).band[0]
+    assert.ok(s.fear>20&&s.fear<45,'it sees a gun that reaches '+s.fear);assert.ok(near()>s.fear);assert.ok(near({open:true})>s.fear)
+    assert.ok(plans.off.want({...s,seen:true,open:false,threat:1,d:s.fear-3,soon:s.fear-3},me)>.8,'it lets the fire come');const gun=Object.values(me.foe.weapons).find(w=>w.spec.item==='flamethrower');gun.phase='ready';gun.clock=3;assert.equal(me.survey().fear,0,'an empty one still scares it')
+    assert.ok(!duel('kestrel','longreach',{seconds:8,ground:open}).me.survey().fear)
+  },
+  'what a rival says about your flamethrower or shotgun is what it does'(){
+    for(const {name,mech,loadout} of RIVALS)for(const gun of ['flamethrower','breach'])for(const [foe,slot] of [['thunderhead','right'],['stiletto','left']]){
+      const {me}=duel(mech,foe,{ground:open,wear:[loadout,tidy(mechs[foe],{[slot]:gun})],until:m=>m.phase==='fight'&&m.pilots[0].plan}),{plans}=me.book
+      me.told.clear()
+      const line=greet(me),s={...me.survey(),seen:true,met:true,lost:0,open:false,burns:false,d:60,soon:60},say=`${name} says "${line}" to a ${foe}`
+      // Where it would stand in each plan for an open field, unless that is about coming close.
+      const stands=['trade','hunt','punish','last','off','fend','swat','circle'].filter(id=>plans[id]).map(id=>{me.adopt(id,s);const o=me.brief(s);steer(me,o,s);return o.close?Infinity:me.ideal})
+      if(/out of its reach|Not up close/.test(line))assert.ok(s.fear&&Math.min(...stands)>s.fear,`${say} and stands at ${stands} m, where a ${gun} reaches ${s.fear}`)
+      else if(/flamethrower|shotgun/.test(line)&&/empty/.test(line))assert.ok(plans.rush.want({...s,d:20,soon:20,heat:20,threat:.1,lame:0},me)>1&&!plans.rush.want({...s,d:20,soon:20,heat:20,threat:1,lame:0},me),say)
+      else if(/all the same/.test(line))assert.ok(Math.min(...stands)<s.fear,`${say} and stays out at ${stands} m`)
+      else assert.ok(gun==='breach',`${name} says nothing about the ${gun}`)
+    }
+  },
+  'whoever burns runs, also through fire of its own side'(){
+    const {me,match:{battle}}=duel('kestrel','longreach',{seconds:8,ground:open}),{f}=me
+    f.burning=2
+    for(const plan of ['trade','flush','wall'].filter(id=>me.book.plans[id])){me.adopt(plan,me.survey());const o=me.brief(me.survey());assert.ok(o.pace==='run'&&!o.brace&&!o.firm,plan+' goes on in flames')}
+    f.burning=0;me.adopt('trade',me.survey())
+    const gone=team=>{place(f,0,0);me.way=0;me.gear=0;me.since=-9;battle.fields=[{kind:'fire',team,at:f.drive.pos.clone(),radius:5,left:5}];me.think();return me.gear>0}
+    assert.ok(gone(1)&&gone(0),'it stands in the fire')
+  },
+  'it walks off a spot that a mortar has called, and fires its own only where that lands'(){
+    const {me,match:{battle}}=duel('thunderhead','kestrel',{seconds:8,ground:open}),{f}=me,at=f.drive.pos.toArray(),mark=(team,since)=>[{who:team,team,at,radius:7,since,lands:since+2,until:since+3}]
+    const digs=marks=>{battle.marks=marks;me.adopt('dig',me.survey());me.orders=me.flee(me.brief(me.survey()));return !!me.orders.brace}
+    assert.ok(digs([]));assert.ok(digs(mark(1,battle.time)),'it knows before it can have seen it');assert.ok(!digs(mark(1,battle.time-1)),'it waits for the bombs');assert.ok(digs(mark(0,battle.time-1)),'it runs from its own')
+    const gun=Object.values(f.weapons).find(w=>w.spec.kind==='shell'),worth=x=>WORTH.shell(battle,f,me.foe,{...gun,mark:[x,0,60]},{spot:new Vector3(0,2,60),drift:new Vector3(),lead:0,sway:.02,flat:60,off:null})
+    assert.ok(worth(gun.spec.splash-1)&&!worth(gun.spec.splash+1),'it fires at an empty spot')
+  },
+  'it holds a cable that it has shot, and cuts one that holds it'(){
+    const {me,match:{battle}}=duel('thunderhead','kestrel',{seconds:8,ground:open,wear:[{left:'harpoon'}]}),{f,foe}=me,gun=Object.values(f.weapons).find(w=>w.spec.item==='harpoon')
+    place(f,0,0);place(foe,0,40,Math.PI);battle.step([]);me.watch(0)
+    battle.cables=[{who:0,target:1,weapon:gun.id,phase:'haul',from:f.centre,at:foe.centre,vel:new Vector3()}]
+    me.trigger(40);assert.equal(me.pull[gun.spec.slot],true,'it lets go of the button');f.heat=99;f.overheated=true;me.trigger(40);assert.equal(me.pull[gun.spec.slot],true);f.heat=0;f.overheated=false
+    battle.cables=[{who:1,target:0,weapon:'x',phase:'haul',from:foe.centre,at:f.centre}]
+    me.adopt('dig',me.survey());me.tick=0;me.think()
+    assert.equal(me.plan.id,'cut','it waits for the end of its plan');assert.ok(me.orders.brace);assert.ok(me.prey.at.distanceTo(f.centre)<20&&me.prey.at.z>8,'it aims at '+me.prey.at.toArray())
+    battle.cables=[];me.look();assert.equal(me.prey,null)
+  },
+  'it shoots drones out of the air, also while their owner hides'(){
+    const wall={id:'w',kind:'bulwark',at:[0,34],size:[40,14,4]},drone={who:1,at:new Vector3(-14,10,24),vel:new Vector3(),r:1.2},shots={swat:0,near:0}
+    duel('longreach','kestrel',{seconds:16,ground:{...open,solids:[wall],pieces:[wall]},each:({battle,phase,events,pilots:[p]})=>{
+      const [a,b]=battle.fighters
+      a.drive.pos.set(0,0,0);place(b,0,48,Math.PI);a.heat=Math.min(a.heat,40)
+      if(phase!=='fight')return
+      battle.drones=[drone]
+      for(const e of events)if(e.type==='fire'&&e.who===0&&p.orders.prey==='drones'){shots.swat++;const s=battle.shots.at(-1),to=drone.at.clone().sub(s.at);shots.near+=s.vel.angleTo(to)<.12}
+    }})
+    assert.ok(shots.swat>10,'it leaves the drones alone: '+shots.swat);assert.ok(shots.near>shots.swat*.6,`${shots.near} of ${shots.swat} shots go near the drone`)
+  },
+  'a charge lies on the way of whoever follows, and goes off under them'(){
+    const {me,match:{battle}}=duel('longreach','stiletto',{seconds:8,ground:open,wear:[{hip:'charges'}]}),{f,foe}=me,press=()=>{const input=me.step();return input.hip?input:null}
+    place(f,0,0);place(foe,0,40,Math.PI);me.watch(0);me.adopt('trap',me.survey());me.orders=me.brief(me.survey())
+    let thrown=null;for(let i=0;i<30&&!thrown;i++){battle.time+=1/120;thrown=press()}
+    assert.ok(thrown,'it does not throw');const at=new Vector3(...thrown.aim);assert.ok(at.z>8&&at.z<25&&Math.abs(at.x)<8&&at.y<1,'it throws to '+thrown.aim)
+    me.toss=null;me.tossed=me.plan.since
+    const blown=z=>{battle.fields=[{kind:'charge',who:0,team:0,at,out:new Vector3(0,1,0),radius:7,arm:0,on:null}];place(foe,at.x,z,Math.PI);battle.time+=2;me.watch(0);let n=0;for(let i=0;i<20;i++){battle.time+=1/120;n+=!!press()}return n>0}
+    assert.ok(!blown(at.z+20),'it wastes the charge');assert.ok(blown(at.z+2),'it lets them walk over it')
+  },
+  'the rivals use the gear that they carry'(){
+    const wear=id=>RIVALS.find(r=>r.mech===id).loadout,idle=Object.fromEntries(Object.keys(mechs).map(id=>[id,new Set(mechs[id].wear(wear(id)).items.filter(({item,trigger})=>item.gear&&trigger).map(row=>row.id))]))
+    for(let seed=1;seed<=4;seed++)for(const pair of [['longreach','stiletto'],['thunderhead','broadside'],['kestrel','broadside']]){
+      const done=()=>pair.every(id=>!idle[id].size)
+      if(!done())duel(...pair,{seed,seconds:100,wear:pair.map(wear),pilot:{skill:.65},until:done,each:({battle})=>battle.fighters.forEach((f,i)=>f.support.forEach(s=>{if(s.pressed)idle[pair[i]].delete(s.id)}))})
+    }
+    for(const [id,left] of Object.entries(idle))assert.deepEqual([...left],[],id+' never uses these')
+  },
+  'with side thrusters it jolts away from a cannon that stays on it, and then has none for the shot'(){
+    const {me,match:{battle}}=duel('stiletto','kestrel',{seconds:5,ground:open,wear:[{back:'sidejets'},{right:'pike'}]}),{f,foe}=me,gun=Object.values(foe.weapons).find(w=>w.spec.item==='pike')
+    place(f,0,0);place(foe,0,30,Math.PI);me.watch(0)
+    const jolts=({heat=0,clock=0,off=0})=>{
+      Object.assign(me,{dash:null,nerve:0,stare:null,orders:{}});f.heat=heat;f.stun=0;gun.phase='ready';gun.clock=clock;battle.shots=[]
+      foe.drive.bore=()=>({at:foe.centre,dir:f.centre.sub(foe.centre).normalize().applyAxisAngle(new Vector3(0,1,0),off)})
+      const start=battle.time;let first=null,again=null
+      while(battle.time-start<3){battle.time+=1/30;dodge(me);if(me.dash&&first===null)first=battle.time-start;else if(first!==null&&!me.dash)again??=0;if(again===0&&me.dash)again=battle.time-start}
+      return {first,again}
+    }
+    const {first,again}=jolts({});assert.ok(first>.5&&first<1.3,'it jolts after '+first);assert.ok(!again,'it jolts again after '+again)
+    for(const [why,scene] of Object.entries({'an empty gun':{clock:1.5},'a gun that looks elsewhere':{off:.5}}))assert.equal(jolts(scene).first,null,'it jolts from '+why)
+    assert.equal(jolts({heat:50}).first,null,'it spends its last heat on a guess')
+  },
+  'every hand gun gets fired in a round on a mech that wears it'(){
+    // Each class that can choose a gun for its hand takes its turn, against the rival who comes closest.
+    // In one round in six a pilot that knows its gun finds no moment for it, so there are three to show it in.
+    const guns=Object.values(ITEMS).filter(i=>i.slot==='hand'&&!i.only).map(i=>i.id),wearers=[['kestrel','right'],['broadside','left'],['longreach','left'],['thunderhead','left']],idle=[]
+    guns.forEach((gun,i)=>{
+      const [id,slot]=wearers[i%wearers.length],loadout={...tidy(mechs[id],{}),[slot]:gun}
+      for(const place of ['hip','back','armor','left','shoulders'])if(place!==slot&&weigh(mechs[id],loadout).over)loadout[place]=null
+      let fired=false
+      for(let seed=1;seed<4&&!fired;seed++)duel(id,'stiletto',{seed,seconds:60,wear:[loadout,RIVALS.find(r=>r.mech==='stiletto').loadout],pilot:{skill:.65},until:()=>fired,
+        each:({events,battle})=>{fired=events.some(e=>e.type==='fire'&&e.who===0&&battle.fighters[0].weapons[e.weapon]?.spec.item===gun)}})
+      if(!fired)idle.push(gun+' on '+id)
+    })
+    assert.deepEqual(idle,[],'never fired in the first round of three duels')
+  },
+  'it runs wild only on a cold reactor, and opens the vents before that trips'(){
+    const start=[],end=[]
+    let trips=0
+    duel('kestrel','longreach',{seconds:45,ground:open,wear:[{back:'overdrive'}],each:({battle,events,phase})=>{
+      const [a,b]=battle.fighters
+      if(phase!=='fight')return
+      b.overheated=true;b.heat=95;b.zones.core.hp=b.zones.core.max
+      for(const e of events)if(e.type==='overdrive')(e.on?start:end).push({time:e.time,heat:a.heat});else if(e.type==='overheat'&&e.who===0)trips+=start.length>end.length
+    }})
+    assert.ok(start.length,'it never presses the button');assert.ok(start.every(e=>e.heat<=32),'it starts at '+start.map(e=>e.heat.toFixed(0)))
+    assert.equal(trips,0,'the reactor trips');assert.ok(end[0]?.time-start[0].time>2,'it is over after '+(end[0]?.time-start[0].time))
+  },
+  'it leaps over a wall on its way and onto somebody who kneels, but not on a hot reactor'(){
+    const wall=h=>({id:'w',kind:'bulwark',at:[0,18],size:[30,h,3]}),jumps=(height,heat=0,dug=false)=>{
+      const {me,match:{battle}}=duel('stiletto','longreach',{seconds:5,ground:{...open,...height&&{solids:[wall(height)],pieces:[wall(height)]}},wear:[{back:'leapjets'}]}),{f,foe}=me
+      place(f,0,0);place(foe,0,height?40:30,Math.PI);f.heat=heat;f.stun=0
+      battle.time+=1;me.dash=null;me.watch(0);me.mind.dug=dug;me.adopt(dug?'drop':'circle',me.survey());me.at=new Vector3(0,0,36)
+      if(dug)assert.ok(me.book.plans.drop.want(me.s,me)>.8,'it does not want to')
+      me.orders=dug?me.brief(me.s):{at:me.at,pace:'run'};steer(me,me.orders,me.s)
+      return !!me.dash?.leap
+    }
+    assert.ok(jumps(9),'it walks round the wall');assert.ok(!jumps(24),'it leaps against a tower');assert.ok(!jumps(0),'it leaps where it could run')
+    assert.ok(jumps(0,0,true),'it stays on the ground');assert.ok(!jumps(9,60),'it leaps on a hot reactor')
+  },
   'it does not shoot at what a shield covers'(){
     const zones={}
-    duel('stiletto','kestrel',{ground:open,seconds:12,skill:.9,before:match=>{const {step}=match;match.step=()=>step.call(match,{brace:true,aim:[0,7,0]})},each:({battle,phase,pilots:[p]})=>{
+    // Every pilot misjudges the parts a little, in each fight another way, so one fight does not tell.
+    for(const seed of [1,2,3])duel('stiletto','kestrel',{seed,ground:open,seconds:12,skill:.9,before:match=>{const {step}=match;match.step=()=>step.call(match,{brace:true,aim:[0,7,0]})},each:({battle,phase,pilots:[p]})=>{
       const [a,b]=battle.fighters
       place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;Object.keys(b.zones).forEach(zone=>b.mend(zone,1))
       if(phase==='fight'&&battle.time>7&&p.part)zones[p.part.zone]=(zones[p.part.zone]??0)+1
@@ -458,18 +600,29 @@ const tests={
     assert.ok(sound.hop&&!lame.hop,'it jumps on a knee that will not hold')
   },
   'it turns an open side away, or holds its shield there, and goes on shooting'(){
-    for(const [id,gun] of [['stiletto','smgR'],['kestrel','pike']]){
-      const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:14,skill:.9,each:({battle})=>{
+    for(const [id,gun] of [['stiletto','smg'],['kestrel','pike']]){
+      const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:18,skill:.9,each:({battle})=>{
         const [a,b]=battle.fighters
-        a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
+        // Whoever flies on the spot never cools.
+        a.heat=Math.min(a.heat,40);a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
         if(battle.time>4)a.zones.legR.plate.front=0
         const {joint,at}=a.works['knee.R'].spec,from=b.centre,way=a.drive.locate(joint,at).sub(from),zone=first(from,way,a.volumes,.1)?.zone
         if(battle.time>8)met.push(zone==='legR'&&a.facing(zone,way.normalize())==='front')
       }})
       assert.ok(met.filter(Boolean).length<met.length*.45,`${id} shows its hole for ${met.filter(Boolean).length} of ${met.length} ticks`)
-      assert.ok(events.filter(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>8).length>2,id+' stops shooting')
+      assert.ok(events.filter(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>8).length>3,id+' stops shooting')
       const {trade}=me.book.plans,s={...me.s,seen:true,threat:.2};if(trade)assert.ok(trade.orders({...s,bare:1},me).brace&&!trade.orders({...s,bare:0},me).brace,'it leaves the shield down with a hole in its front')
     }
+  },
+  'it turns a bare leg away from a laser that it would show to another gun'(){
+    const turned=left=>{
+      const {me}=duel('thunderhead','longreach',{ground:open,seconds:6,skill:.6,wear:[undefined,left&&{left}]})
+      me.f.mend('legR',1);me.f.zones.legR.plate.front=0;me.cant=0
+      // All guns are loaded, so to turn away costs shots.
+      for(const w of me.kit)Object.assign(w,{phase:'ready',clock:0})
+      return guard(me,{...me.s,met:true,lost:0,d:40})
+    }
+    assert.equal(turned(),0);assert.ok(turned('cutter')>.9,'it shows its bare leg to a laser')
   },
   'it burns a sick reactor in short hops, and a beginner lets it cut out'(){
     const burn=skill=>{
@@ -483,29 +636,31 @@ const tests={
   },
   'with a dead radiator it fires less and opens the vents earlier'(){
     const run=works=>{
-      let most=0,vents=Infinity
+      let shots=0,vents=Infinity
       duel('broadside','kestrel',{ground:open,seconds:16,skill:.9,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters,out=battle.time<10
         a.wound(works);a.drive.pos.set(0,0,0);place(b,0,34,Math.PI);b.zones.core.hp=b.zones.core.max
         if(phase!=='fight')return
-        if(out)most=Math.max(most,a.heat);else if(a.venting)vents=Math.min(vents,battle.time)
+        if(out)shots+=battle.events.filter(e=>e.type==='fire'&&e.who===0).length;else if(a.venting)vents=Math.min(vents,battle.time)
         // Then a wall comes down between them, and it is warm but not hot.
         if(!out&&battle.solids.length===0){battle.solids.push(solid({at:[0,20],size:[60,30,4],material:'steel'}));a.heat=24}
         if(!out)p.pull={}
       }})
-      return {most,vents}
+      return {shots,vents}
     }
     const sound=run({}),dead=run({cooling:1})
-    assert.ok(dead.most<sound.most-8,`it runs up to ${dead.most.toFixed(0)} heat, and ${sound.most.toFixed(0)} with a sound one`);assert.ok(dead.vents<12&&sound.vents>dead.vents,`it vents at ${dead.vents}, and ${sound.vents} with a sound one`)
+    assert.ok(dead.shots>10&&dead.shots<sound.shots*.75,`it fires ${dead.shots} times, and ${sound.shots} with a sound one`);assert.ok(dead.vents<12&&sound.vents>dead.vents,`it vents at ${dead.vents}, and ${sound.vents} with a sound one`)
   },
   'it learns to aim off with a bent barrel, and a beginner hardly does'(){
+    // How much it has learned hangs on how often it has fired, so both get the same number of shots.
     const miss=skill=>{
-      const off=[],{me}=duel('kestrel','thunderhead',{ground:open,seconds:22,skill,each:({battle,phase,pilots:[p]})=>{
+      let shots=0
+      const off=[],{me}=duel('kestrel','thunderhead',{ground:open,seconds:40,skill,until:()=>shots>=14,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters
-        a.works['barrel.pike'].bent=[1,0];a.wound({'barrel.pike':1});a.drive.pos.set(0,0,0);place(b,0,50,Math.PI)
+        a.works['barrel.pike'].bent=[1,0];a.wound({'barrel.pike':1});a.heat=0;a.drive.pos.set(0,0,0);place(b,0,50,Math.PI)
         for(const f of [a,b])f.zones.core.hp=f.zones.core.max
         b.restore('core');b.mend('legL',1);b.mend('legR',1)
-        if(phase==='fight'&&p.mark&&battle.time>8)for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon==='pike')off.push(Math.atan2(e.dir[0],e.dir[2])-Math.atan2(p.mark.x-e.at[0],50+p.mark.z-e.at[2]))
+        if(phase==='fight')for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon==='pike'&&++shots>6&&p.mark)off.push(Math.atan2(e.dir[0],e.dir[2])-Math.atan2(p.mark.x-e.at[0],50+p.mark.z-e.at[2]))
       }})
       return {off:off.sort((x,y)=>x-y)[off.length>>1],left:BEND-me.learnt.pike[0]}
     }

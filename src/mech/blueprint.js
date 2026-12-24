@@ -2,10 +2,12 @@
 // and weapon mount of a mech. Field reference: src/mechs/README.md
 import {Matrix4, Quaternion, Euler, Vector3} from 'three'
 import {palette} from './palette.js'
+import {INPUTS} from '../armory/slots.js'
 import {START, KINDS} from './brace.js'
 import {KINDS as MACHINES, SIDES, worksOf, platesOf} from './works.js'
 
-export const SLOTS=['primary','secondary','special']
+// The inputs that fire a weapon.
+export const SLOTS=INPUTS.map(i=>i.id)
 export const WEAPONS={
   shell:['damage','cooldown','speed','range'],
   beam:['damage','cooldown','range'],
@@ -13,12 +15,14 @@ export const WEAPONS={
   melee:['damage','cooldown','reach','windup','active'],
   mine:['damage','cooldown','trigger','life'],
   ram:['damage','cooldown','min'],
+  // Damage that the rules of an item deal by themselves, such as a charge or a drone. No trigger fires it.
+  gear:['damage'],
   slam:['damage','cooldown','splash','windup','leap']
 }
 // Numbers every mech can use in a gain table. src/mechs/README.md says what each one means.
 export const SIGNALS=['time','move','boost','fly','air','lift','forward','strafe','steer','bank','surge','slew',
   'stride','thrust','swing','step','sway','pace','paceAbs','idle','load','land','jet','aiming','down',
-  'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','haul','slide','vent','heat','guard.yaw','guard.pitch','guard.recoil','smoke.recoil',
+  'brace','bite','kickX','kickZ','tread','carve','drift','rise','apex','veer','haul','slide','vent','heat','guard.yaw','guard.pitch',
   'swap','swap.open','swap.reach','swap.drop','swap.lock','swap.wake','bare']
 // What a weapon tells the joints, each followed by a dot and its id.
 export const LEVELS=['recoil','strike','raise','spun','burn','spent','used','open','case','load','reload','lift','tray','ram','jam']
@@ -54,9 +58,9 @@ export function defineMech(spec){
   const weapons={}
   for(const [id,w] of Object.entries(spec.weapons||{})){
     need(Object.hasOwn(WEAPONS,w.kind),'weapon '+id+' has unknown kind '+w.kind)
-    need(w.kind==='ram'||SLOTS.includes(w.slot),'weapon '+id+' needs a slot: '+SLOTS.join(', '))
+    need(['ram','gear'].includes(w.kind)||SLOTS.includes(w.slot),'weapon '+id+' needs a slot: '+SLOTS.join(', '))
     for(const key of WEAPONS[w.kind])need(w[key]>0,'weapon '+id+' needs '+key)
-    const mounts=['ram','slam'].includes(w.kind)&&!w.mount?[]:[].concat(w.mount)
+    const mounts=['ram','slam','gear'].includes(w.kind)&&!w.mount?[]:[].concat(w.mount)
     if(w.throws)known(spec.zones||{},w.throws,'weapon '+id)
     if(w.leaves)for(const key of w.leaves.mine?['trigger','life','damage']:['radius','time','dps'])need(w.leaves[key]>0,'weapon '+id+' leaves needs '+key)
     mounts.forEach(m=>known(spec.mounts||{},m,'weapon '+id))
@@ -67,7 +71,7 @@ export function defineMech(spec){
   }
   const signals=spec.signals||{}
   for(const name of Object.keys(signals))need(!SIGNALS.includes(name),'signal '+name+' is already the name of a number every mech has')
-  const allowed=new Set([...SIGNALS,...Object.keys(signals),...Object.keys(weapons).flatMap(id=>LEVELS.map(level=>level+'.'+id))])
+  const allowed=new Set([...SIGNALS,...Object.keys(signals),...[...Object.keys(weapons),...(spec.items||[]).map(i=>i.id)].flatMap(id=>LEVELS.map(level=>level+'.'+id))])
   const levels=(row,what)=>Object.entries(row||{}).map(([signal,gain])=>{
     need(allowed.has(signal),what+' uses unknown signal '+signal)
     need(Number.isFinite(gain),what+' gain for '+signal+' is not a number')
@@ -140,7 +144,7 @@ export function defineMech(spec){
       need(!owner[p],'part '+p+' is in zones '+owner[p]+' and '+name)
       owner[p]=name
     }
-    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,bolted:!!z.bolted,plate:z.plate,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
+    zones[name]={name,hp:z.hp,armor:{front:1,side:1,rear:1,top:1,...z.armor},vital:!!z.vital,sheds:!!z.sheds,over:z.over||0,on:z.on||null,bolted:!!z.bolted,plate:z.plate,parts:z.parts||[],weapons:[...new Set([...z.weapons||[],...Object.values(weapons).filter(w=>w.throws===name).map(w=>w.id)])],lost:z.lost||{}}
   }
   // Where steam and hot air leave the body, and the zone that takes the place with it when it falls off.
   const vents=(spec.vents||[]).map((v,i)=>{
@@ -202,7 +206,7 @@ export function defineMech(spec){
     else if(w.joint){known(joints,w.joint,what);point(w.at,what)}
     return [id,rest]
   }))
-  const works=worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassis,hand:spec.hand},own)
+  const works=worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassis,hand:{guns:Object.assign({},...Object.values(spec.hands??{}).map(h=>h?.guns))}},own)
   for(const [id,w] of Object.entries(works)){need(w.kind&&w.joint&&w.zone,'works '+id+' needs kind, zone and a part or a joint');need(w.load>=0,'works '+id+' load is not a number')}
   for(const z of Object.values(zones)){
     if(z.plate)for(const key of Object.keys(z.plate))need(SIDES.includes(key)&&z.plate[key]>=0,'zone '+z.name+' plate has no '+key+', or it is not a number')
@@ -212,7 +216,7 @@ export function defineMech(spec){
   for(const [part,signal] of heats){known(parts,part,'heats');need(allowed.has(signal),'heats of '+part+' uses unknown signal '+signal)}
   let brace=null
   if(spec.brace){
-    const b=spec.brace,dash=b.start==='dash',FIELDS=['name','kind','start','in','out','speed','turn','stop','limit','feet','bite','gives','carried','move'],FOOT=['at','yaw','heel','knee','first'],GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
+    const b=spec.brace,dash=b.start==='dash',FIELDS=['name','kind','start','in','out','speed','turn','stop','limit','feet','bite','gives','carried','move','slot','rests'],FOOT=['at','yaw','heel','knee','first'],GIVES=['cooldown','spread','windup','heat','swap'],FACTORS=['in','out','limit','off']
     const words=(table,known,what)=>{for(const key of Object.keys(table||{}))need(known.includes(key),what+' has no '+key+'. It takes '+known.join(', '))}
     const numbers=(table,keys,what)=>{for(const key of keys)need(table[key]===undefined||Number.isFinite(table[key]),what+' '+key+' is not a number')}
     const only=(table,known,what)=>{words(table,known,what);numbers(table||{},known,what)}
@@ -223,26 +227,23 @@ export function defineMech(spec){
     need(!b.bite||b.bite.length===2&&b.bite.every(n=>n>0),'brace.bite needs [seconds down, seconds up]')
     need(!dash||b.speed!==0,'brace.speed 0 locks the feet, which a stance on thrusters cannot do')
     need(!b.move||typeof b.move==='function','brace.move is not a function')
+    need(!b.slot||SLOTS.includes(b.slot),'brace.slot must be one of '+SLOTS.join(', '))
     only(b.gives,GIVES,'brace.gives')
     for(const [zone,row] of Object.entries(b.carried||{})){known(zones,zone,'brace.carried');only(row,FACTORS,'brace.carried.'+zone)}
     for(const [id,foot] of Object.entries(b.feet||{})){need(chassis.legs?.some(l=>l.id===id),'brace.feet names '+id+', which is not a leg');point(foot.at,'brace.feet.'+id);words(foot,FOOT,'brace.feet.'+id);numbers(foot,['yaw','heel','knee'],'brace.feet.'+id)}
-    brace={start:'hold',speed:+dash,turn:+dash,stop:1,limit:1,bite:null,feet:null,move:null,...b,gives:b.gives||{},carried:b.carried||{}}
+    brace={start:'hold',speed:+dash,turn:+dash,stop:1,limit:1,bite:null,feet:null,move:null,slot:null,...b,gives:b.gives||{},carried:b.carried||{}}
   }
   const manner=spec.manner||{}
   for(const table of [...Object.values(manner.poses||{}),...(manner.habits||[]).map(h=>h.turn||{})])for(const [name,at] of Object.entries(table)){known(joints,name,'manner');for(const p of Array.isArray(at)?[at]:Object.values(at))point(p,'manner '+name)}
   for(const h of manner.habits||[])need(h.hold>0,'every habit in manner needs hold, in seconds')
   for(const part of [spec.handling?.knee||[]].flat())known(parts,part,'handling.knee')
   const {support}=spec
-  if(support){
-    need(support.carry.length===2&&support.carry.every(id=>support.fits.includes(id)),'support.carry needs two of '+support.fits.join(', '))
-    for(const id of support.fits)need(id==='bricks'?zones.brick0:zones[id]?.sheds,'support '+id+' needs its zone')
-    if(support.fits.includes('interceptor'))known(mounts,'interceptor','support')
-  }
+  for(const id of support?.fits??[])need(id==='bricks'?zones.brick0:zones[id]?.sheds,'support '+id+' needs its zone')
   const {range}=spec.pilot||{}
   if(spec.pilot)need(range?.length===2&&range[0]>=0&&range[1]>range[0],'pilot.range needs [near,far] in metres')
 
   return Object.freeze({id:spec.id,name:spec.name,mark:spec.mark||spec.name.slice(0,2).toUpperCase(),blurb:spec.blurb||'',
     height:spec.height,scale:spec.height/13.4887,finishes:{...palette,...spec.finishes},joints,order,root:roots[0].name,parts,build:spec.build,chassis,signals,
     mounts,weapons,jets,vents,zones,works,hit,heats,brace,manner,cooling:spec.cooling||20,shots:spec.shots||null,lamp:spec.lamp||null,pilot:spec.pilot||null,support:support||null,
-    hand:spec.hand||null,swap:spec.swap||null,refit:spec.refit||null,handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{},chains:spec.chains||[]})
+    hands:spec.hands||{R:null,L:null},hand:spec.hand||null,other:spec.other||null,swap:spec.swap||null,refit:spec.refit||null,wear:spec.wear||null,armory:spec.armory||null,loadout:spec.loadout||null,items:spec.items||[],handling:spec.handling||null,weather:spec.weather||{},marks:spec.marks??{},chains:spec.chains||[]})
 }

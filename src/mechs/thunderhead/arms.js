@@ -49,20 +49,7 @@ const P=(w,z0,z1,c)=>[[-w,z1-c*1.2],[-w*.42,z1],[w*.42,z1],[w,z1-c*1.2],[w,z0+c]
 function guard(f){
   const g=f.at([0,-.1,-.76],[.2,PI,0]);slab(g,'light',[[-.34,-.56],[-.44,.06],[-.2,.72],[.2,.72],[.44,.06],[.34,-.56]],{t:.26,c:.085});g.slash(-.1,.1,0,.055,.22,'ivory',3);pins(g,[[-.2,-.38],[.2,-.38]],0,.03)
 }
-// Left forearm. Elbow at the origin, wrist at y=-length.
-export function forearm(f,s,length){
-  const L=length
-  const h=new Shell('y',[[-L+.1,P(.62,-.64,.8,.22)],[-L+.48,P(.76,-.8,.98,.26)],[-.72,P(.7,-.74,.9,.26)],[-.12,P(.54,-.56,.62,.22)]]),e=edges(h),m=-(L+.24)/2
-  h.piece(f,'armor',-L+.1,-L+.2,{bevel:.02}).piece(f,'ivory',-L+.215,-L+.31,{bevel:.012}).piece(f,'light',-L+.345,-.74,{bevel:.04}).piece(f,'graphite',-.69,-.12,{bevel:.032})
-  const v=h.on(f,e.up,m,.5);hatch(v,.5,.74,{rows:0,c:.09});v.grille([0,.06,.034],.34,.42,5,'mid',.05)
-  for(const k of [e.upout,e.upin]){const q=h.on(f,k,m-.02,.5);q.pad('armor',O,.2,.86,.05,.04,.01);pins(q,[[0,.3],[0,-.3]],.03,.026);h.rivets(f,k,-.42,[.5],.03)}
-  const i=h.on(f,e.in,m,.5);i.grille(O,.66,.66,5,'mid',.07);h.rivets(f,e.in,-L+.4,[.15,.85],.026)
-  h.on(f,e.down,m,.5).grille(O,.62,.78,6,'frame',.07);patch(h.on(f,e.out,m,.5),-.3,-.3,.32,.32,'shade')
-  guard(f)
-  f.disk('dark',[0,-L-.08,0],'y',.4,.3,.02,32);f.disk('bronze',[0,-L-.02,0],'y',.425,.06,.012,32)
-}
-
-// Right forearm: an armoured cowl over the elbow, and in front of it the steel ring that a gun locks to.
+// Forearm: an armoured cowl over the elbow, and in front of it the steel ring that a gun locks to.
 // RING is the way from the elbow to the middle of the ring, SEAT from the axis of the arm to its flat face,
 // and FEED the middle of the hole for the ammunition socket: along the arm, up, and out from the axis.
 export const RING=1.42, SEAT=.86, FEED=[.44,.04,.74]

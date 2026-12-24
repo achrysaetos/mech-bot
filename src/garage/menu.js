@@ -1,11 +1,11 @@
 // Every screen around the fight, as flat ink over the picture. show(name,data) puts one up. The same name
 // again changes only what is different, so the focus, the scroll and every movement go on.
 import {el, key, look} from '../ui/look.js'
+import {INPUTS, SLOTS} from '../armory/slots.js'
 import {css} from './menu.css.js'
 
 const OUT='cubic-bezier(.16,1,.3,1)',SEEN='mech-bot.walked'
 const calm=matchMedia('(prefers-reduced-motion:reduce)'),desk=matchMedia('(hover:hover) and (pointer:fine)')
-const SCALE={Weight:70,'Top speed':100,Armour:2200}      // the full length of the line under a fact
 const move=(node,frames,options)=>calm.matches?null:node.animate(frames,{easing:OUT,fill:'backwards',...options})
 
 // ---- how things come and go ----
@@ -65,54 +65,41 @@ function fold(sheet){
   const eye=new ResizeObserver(see);eye.observe(sheet);for(const part of sheet.children)eye.observe(part)
   return mark
 }
-// "Right rotary cannon, Left rotary cannon" is one kind of gun, twice.
-function armament(names){
-  const count=new Map()
-  for(const n of names){const kind=n.replace(/^(left|right) | (left|right)$/i,'');count.set(kind,(count.get(kind)??0)+1)}
-  return [...count].map(([n,c])=>(n[0].toUpperCase()+n.slice(1)).replace(/ /g,'\u00a0')+(c>1?'\u00a0×'+c:'')).join(', ')
+// Tells good from bad by shape, place and colour: up is what your choice does to the rival, down what the rival does to it.
+const arrow=kind=>{const svg=drawn('12 10',kind==='pro'?'M6 0 12 10H0z':'M6 10 0 0h12z');svg.classList.add('sign',kind==='pro'?'you':'foe');return svg}
+function signs(){
+  const pro=arrow('pro'),con=arrow('con'),node=el('span.signs',{},pro,con)
+  return {node,set(of){pro.classList.toggle('on',!!of?.pro);con.classList.toggle('on',!!of?.con)}}
 }
-
-// One list of the fitting: names on the left, what the chosen ones do beside them. The mark is a line that
-// stretches from the old name to the new one.
-function options(kind,title,pick,notes){
-  const list=el('ul'),rows=el('div.rows',{},list),note=el('div.note.small'),node=el('section.gm-group.'+kind,{ariaLabel:title},rule(),el('h3.small.soft',{'data-in':''},title),rows,note)
-  const marks=[],at=new Map();let ids=null
-  const make=o=>{
-    const b=el('button.opt',{type:'button','data-in':'',onclick:()=>pick(o.id)},el('b',{},o.name))
-    if(o.mech){b.firstChild.append(drawn('24 24','M3 3 21 21M21 3 3 21'));b.append(el('span.small',{},o.mech))}
-    return b
-  }
-  function put(mark,i,all){
-    const deep=all>4&&kind==='guns'?4:all,r=i%deep,c=i/deep|0,down=r>(mark.row??r)
-    mark.row=r;mark.id=[...at.keys()][i]
-    Object.assign(mark.node.style,{top:`calc(${r+.5}*var(--h) - .5em)`,bottom:`calc(${deep-r-.5}*var(--h) - .5em)`,left:c?'calc((100% + 1em)*var(--next) - .62em - 3px)':'',transition:`top ${down?.36:.2}s ${OUT},bottom ${down?.2:.36}s ${OUT},left .26s ${OUT}`})
-  }
-  return {node,set(all){
-    const next=all.map(o=>o.id).join()
-    if(next!==ids){
-      const held=[...at].find(([,b])=>b===document.activeElement)?.[0],fresh=ids!==null
-      ids=next;at.clear()
-      for(const o of all)at.set(o.id,make(o))
-      list.replaceChildren(...[...at.values()].map(b=>el('li',{},b)))
-      node.classList.toggle('two',kind==='guns'&&all.length>4);node.classList.toggle('wide',kind==='foes'||kind==='guns'&&all.length>4)
-      if(fresh)[...at.values()].forEach((b,i)=>rise(b,i*18))
-      at.get(held)?.focus({preventScroll:true})
-    }
-    all.forEach(o=>{
-      const b=at.get(o.id),svg=b.querySelector('svg')
-      b.ariaPressed=String(!!o.on);b.disabled=o.fits===false
-      if(svg)svg.style.display=o.beaten?'':'none'
-      b.ariaLabel=o.name+(o.mech?', '+o.mech:'')+(o.beaten?', beaten':'')+(b.disabled?', does not fit':'')
-    })
-    // Marks on names that stay chosen do not move. A free one goes to the name that has none.
-    const on=all.filter(o=>o.on).map(o=>o.id),open=on.filter(id=>!marks.some(m=>m.id===id))
-    while(marks.length<on.length){const m={node:el('i.mark',{'data-in':'mark'})};marks.push(m);rows.append(m.node)}
-    while(marks.length>on.length)marks.pop().node.remove()
-    for(const m of marks)put(m,[...at.keys()].indexOf(on.includes(m.id)?m.id:open.shift()),all.length)
-    const said=notes(all),was=[...note.children].map(p=>p.textContent)
-    if(said.map(([t])=>t).join()===was.join())return
-    note.replaceChildren(...said.map(([t,soft])=>el(soft?'p.soft':'p',{'data-in':''},t)))
-    if(was.length)[...note.children].forEach((p,i)=>was.includes(p.textContent)||rise(p,30+i*40))
+// The weight as one line, as long as what the mech may carry: its own body, then a piece for every slot. What is over the
+// limit goes on behind the mark.
+const BODY='body',ROOM=1.14
+function freight(slots){
+  const tonnes=el('span'),limit=el('small'),speed=el('span'),bar=el('div.bar'),past=el('i.past'),note=el('p.small'),bits=new Map([BODY,...slots].map(s=>[s,el('i.bit')]))
+  bar.append(...bits.values(),past,el('i.limit'))
+  const node=el('div.gm-load',{'data-in':''},el('p.figures',{},el('span',{},tonnes,limit),el('span',{},speed,el('small',{},' km/h'))),bar,note)
+  const tenth=n=>(Math.round(n*10)/10).toLocaleString('en')
+  return {node,set({tonnes:t,limit:most,over,parts},v,slot,trial){
+    const part=n=>Math.max(0,n)/(most*ROOM)*100+'%',of=new Map(parts.map(p=>[p.slot,p.mass]))
+    of.set(BODY,t-parts.reduce((n,p)=>n+p.mass,0))
+    for(const [s,bit] of bits){bit.style.width=part(of.get(s)??0);bit.classList.toggle('open',s===slot)}
+    past.style.left=part(most);past.style.width=part(t-most);bar.style.setProperty('--limit',part(most))
+    roll(tonnes,t,tenth);roll(speed,v);limit.textContent=` of ${most} t`
+    node.classList.toggle('over',!!over);node.classList.toggle('trial',!!trial)
+    note.textContent=over?`${tenth(over)} t too heavy to walk out`:''
+  }}
+}
+// What stands under the choices: what the marked one does, what it is good against and what beats it.
+function about(){
+  const name=el('h4'),text=el('p'),lists=el('div.lists'),use=el('p.use.small.soft'),node=el('div.gm-about',{},name,text,lists,use)
+  let shown=''
+  return {node,set(c,input,still){
+    const now=c?c.id+JSON.stringify(c.lists):''
+    if(now===shown)return
+    shown=now;name.textContent=c?.name??'';text.textContent=c?.text??''
+    lists.replaceChildren(...(c?.lists??[]).map(([title,side,all])=>el('div',{},el('h5.small.soft',{},arrow(side==='you'?'pro':'con'),title),el('ul',{},...all.map(({text,hit})=>el(hit?'li.'+side:'li',{},text))))))
+    use.replaceChildren(...input&&c?.id?['In a fight ',key(input)]:[])
+    if(!still)[text,...lists.querySelectorAll('li')].forEach((n,i)=>rise(n,i*14))
   }}
 }
 
@@ -121,10 +108,10 @@ export function menu({title,act}){
   look();document.head.append(el('style',{},css))
   const said=el('p.gm-said',{role:'status'}),root=el('div.ui.gm',{},said),sign=document.querySelector('#loading div')
   document.body.append(root)
-  // `side` is where the next mech comes from. `trace` is where the last name stood, for the one that follows it.
-  let screen=null,view=null,busy=' ',side=null,trace=null,area=null,watch=0
+  // `way` is where the next mech comes from. `trace` is where the last name stood, for the one that follows it.
+  let screen=null,view=null,busy=' ',way=null,trace=null,area=null,watch=0
   const needs={}
-  const step=n=>{side=n;act.fit(n);side=null}
+  const step=n=>{way=n;act.fit(n);way=null}
 
   function enter({node,name}){
     // The same name, somewhere else: it moves there first, and the rest waits until it has gone past.
@@ -163,10 +150,10 @@ export function menu({title,act}){
   const draw={
     title(){
       const h=el('h1',{'data-in':'name'}),line=el('p',{'data-in':''}),sill=el('i.gm-sill',{'data-in':'line'})
-      const way=(text,run)=>el('button.way',{type:'button',onclick:run,'data-in':''},text)
+      const link=(text,run)=>el('button.way',{type:'button',onclick:run,'data-in':''},text)
       lay(h,title)
       return {node:el('section.gm-title',{},el('button.all',{type:'button',ariaLabel:'Enter the garage',onclick:act.begin}),wash(),h,sill,
-        el('div.gm-foot',{},line,el('p.soft',{'data-in':''},'Choose a mech, fit it out, walk it into the arena.'),el('div.ways',{},way('Watch a fight',act.watch),way('Inspect the mechs',act.inspect)))),
+        el('div.gm-foot',{},line,el('p.soft',{'data-in':''},'Choose a mech, fit it out, walk it into the arena.'),el('div.ways',{},link('Watch a fight',act.watch),link('Inspect the mechs',act.inspect)))),
       set(){sill.classList.toggle('busy',!!busy);reword(line,busy||(root.dataset.hand==='touch'?'Tap to enter':'Press any key'))},
       // Any key at all, but not the ones that move the focus, belong to the browser or turn the sound off.
       key:e=>/^(Tab|Escape|F\d+|Shift|Control|Alt|Meta|CapsLock|ContextMenu|OS|KeyM$)/.test(e.code)?null:act.begin}
@@ -185,65 +172,132 @@ export function menu({title,act}){
         card=null
         if(!thing)return
         forget()
-        card=mech?plate(name,[mech.line],go('Take this mech','E',()=>act.fit(0))):plate(name,[gun.good,gun.cost])
+        card=mech?plate(name,[mech.line],go('Take this mech','E',()=>act.fit(0))):plate(name,gun.lines)
         node.append(card.node);enter(card)
         said.textContent=name+(mech?'. Press E to take this mech.':'')
       },key:e=>card&&dot.classList.contains('on')&&(e.code==='KeyE'||e.code==='Enter')?()=>act.fit(0):null}
     },
+    // On the left what the mech carries, on the right what else could go there, and the mech between them. A small screen
+    // shows one list at a time.
     fit(){
-      const h=heading(),line=el('p',{'data-in':''}),arms=el('p.soft.small',{'data-in':''}),facts=el('dl.gm-facts'),numbers=new Map()
-      const pick=kind=>id=>act.pick(kind,id),one=(all,...of)=>{const o=all.find(o=>o.on);return o?of.map((k,i)=>[o[k],i>0]):[]}
-      const guns=options('guns','Ask the crane for',pick('guns'),all=>one(all,'good','cost'))
-      const systems=options('systems','Carry two',pick('systems'),all=>[...all.filter(o=>o.on).map(o=>[o.text]),...all.filter(o=>o.fits===false).map(o=>[`This mech has no place for ${o.name.toLowerCase()}.`,true])])
-      const foes=options('foes','Against',pick('rivals'),all=>one(all,'line'))
-      const out=go('Walk out','Enter',act.launch),cap=out.firstChild;cap.className='key gm-cap'
+      const h=heading(),line=el('p',{'data-in':''}),load=freight(SLOTS),list=el('ul.gm-rows'),rows=new Map()
+      const title=el('h3.st'),aside=el('p.small.soft'),back=el('button.back',{type:'button',ariaLabel:'Back to the mech',onclick:()=>close()},drawn('12 24','M10 2 2 12l8 10')),options=el('ul.gm-options'),info=about()
+      const pick=el('div.gm-pick',{},wash('.right'),el('div.gm-head',{},back,title,aside),el('div.gm-list',{},options),info.node)
+      let now=null,place=null,made='',buttons=new Map(),trial=null
+      const out=go('Walk out','Enter',act.launch)
       const turn=(name,k,n,d,...text)=>button('way.step.small',name,k,()=>step(n),drawn('12 24',d),...text)
       const steps=el('div.steps',{},turn('Previous mech','A',-1,'M10 2 2 12l8 10'),turn('Next mech','D',1,'m2 2 8 10-8 10',el('span',{},'Other mechs')),button('way.small','Back','Esc',act.back,'Back'))
       for(const b of steps.children)b.querySelector('svg')?.classList.add('chev')
-      const sheet=el('div.gm-sheet',{},el('div.gm-who',{},line,facts,arms),guns.node,systems.node,foes.node),more=fold(sheet)
-      const node=el('section.gm-fit.side',{},wash(),wash('.top'),h,sheet,el('div.gm-foot',{},more,out,steps),cap)
-      const list=()=>[...sheet.querySelectorAll('.opt:enabled')]
-      // The middle of something in the layout, without the movement that it is just making.
-      const level=n=>{let y=n.offsetHeight/2;for(;n!==node;n=n.offsetParent)y+=n.offsetTop-n.offsetParent.scrollTop;return y}
-      // The key cap stands beside whatever Enter does now.
-      function aim(still){
-        const at=document.activeElement,mine=node.contains(at)&&at.matches('button:focus-visible'),to=mine?at.matches('.opt')?at:null:out
-        out.classList.toggle('idle',mine&&at!==out);cap.style.opacity=to||at===out?1:0
-        if(!to)return
-        cap.style.transition=still?'none':'';cap.style.transform=`translateY(${level(to)}px) translateY(-50%)`
+      const sheet=el('div.gm-sheet',{},list),foot=el('div.gm-foot',{},fold(sheet),out,steps)
+      const side=el('div.side',{},wash(),wash('.top'),h,el('div.gm-top',{},line,load.node),sheet,foot),node=el('section.gm-fit',{},side)
+      const small=matchMedia('(max-width:1079px),(max-height:559px),(max-aspect-ratio:1/1)'),tall=matchMedia('(max-aspect-ratio:1/1)')
+      const row=()=>now?.rows.find(r=>r.id===place),on=r=>r.choices.find(c=>c.on)
+      // A small screen has the choices where the list of places was, a large one in a column of their own.
+      function settle(){
+        node.classList.toggle('small',small.matches);node.classList.toggle('open',!!place)
+        if(small.matches)side.insertBefore(pick,foot);else node.append(pick)
+        pick.inert=!place;sheet.inert=small.matches&&!!place;area=null;tell()
       }
-      node.addEventListener('focusin',()=>aim());node.addEventListener('focusout',()=>queueMicrotask(()=>node.isConnected&&aim()))
-      sheet.addEventListener('scroll',()=>aim(true),{passive:true})
-      const tall=matchMedia('(max-aspect-ratio:1/1)')
+      // On a small screen the words stand right under the choice they are about.
+      function tell(still){
+        const r=row(),c=trial??(r&&on(r)),at=small.matches&&buttons.get(c?.id)?.parentNode
+        if(at){if(info.node.parentNode!==at)at.append(info.node)}else if(info.node.parentNode!==pick)pick.append(info.node)
+        if(!now)return
+        info.set(c,INPUTS.find(i=>i.id===r?.input)?.key,still);load.set(c?.weight??now.weight,c?.speed??now.speed,place,!!trial)
+      }
+      const weigh=c=>{trial=c&&!c.on?c:null;tell()}
+      function open(id){
+        if(id===place)return
+        const fresh=!place;place=id;trial=null;act.open(id);fire('move');fill(true);settle();see()
+        for(const [k,{b}] of rows)b.ariaExpanded=String(k===id)
+        if(fresh)move(pick,[{opacity:0,offset:0}],{duration:200})
+      }
+      function close(){
+        const from=rows.get(place)?.b,mine=pick.contains(document.activeElement)
+        place=trial=null;act.open(null);fire('back');for(const {b} of rows.values())b.ariaExpanded='false'
+        settle();if(mine)mark(from)
+      }
+      const mark=b=>{b?.focus({preventScroll:true,focusVisible:true});b?.scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'})}
+      const enterList=()=>mark(buttons.get(on(row())?.id)??[...buttons.values()][0])
+      // The choices for the open place. What is the same stays where it is.
+      function fill(fresh){
+        const r=row();if(!r)return
+        const rival=r.id==='rival',key=r.id+r.choices.map(c=>c.id).join()
+        reword(title,r.name);aside.replaceChildren(...r.fixed?[r.fixed]:rival?[arrow('con'),`carries what beats your mech`]:[arrow('pro'),`good against ${now.foe}`,arrow('con'),`beaten by ${now.foe}`])
+        if(key!==made){
+          const held=[...buttons].find(([,b])=>b===document.activeElement)
+          made=key;buttons=new Map(r.choices.map(c=>{
+            // A finger marks nothing: the words would move to this row, and the row away from under the finger, before the click.
+            const marks=signs(),b=el('button.opt',{type:'button',onclick:()=>choose(c.id),onpointerenter:e=>{if(e.pointerType==='mouse')weigh(of(c.id))},onfocus:()=>{if(b.matches(':focus-visible'))weigh(of(c.id))},onblur:()=>weigh(null)},el('b',{},c.name),marks.node,el('span.small.mass'))
+            if(rival)b.firstChild.append(drawn('24 24','M3 3 21 21M21 3 3 21'))
+            b.marks=marks;return [c.id,b]
+          }))
+          options.classList.toggle('foes',rival);options.replaceChildren(...[...buttons.values()].map(b=>el('li',{},b)));options.parentNode.scrollTop=0
+          if(fresh)[...buttons.values()].forEach((b,i)=>rise(b,i*14))
+          if(held)enterList()
+        }
+        for(const c of r.choices){
+          const b=buttons.get(c.id),heavy=!!c.weight?.over,cross=b.querySelector('b svg')
+          b.ariaPressed=String(!!c.on);b.marks.set(c);b.lastChild.textContent=c.beside??'';b.classList.toggle('heavy',heavy)
+          if(cross)cross.style.display=c.beaten?'':'none'
+          b.ariaLabel=[c.name,c.beside,heavy&&c.weight.over+' t too heavy',c.pro&&'good against '+now.foe,c.con&&(rival?'carries what beats your mech':'beaten by '+now.foe),c.beaten&&'beaten'].filter(Boolean).join(', ')
+        }
+      }
+      const see=()=>buttons.get(on(row())?.id)?.parentNode.scrollIntoView({block:'nearest'})
+      const of=id=>row()?.choices.find(c=>c.id===id)
+      function choose(id){
+        const c=of(id)
+        if(!c||c.on){fire('move');return}
+        trial=null;act.pick(place,id);see();const w=now.weight;said.textContent=`${c.name}. ${w.tonnes} of ${w.limit} t${w.over?', too heavy':''}.`
+      }
+      options.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')weigh(null)})
+      small.addEventListener('change',settle);tall.addEventListener('change',settle)
+      function places(s){
+        const ids=s.rows.map(r=>r.id).join()
+        if(list.dataset.ids!==ids){
+          const fresh=!!list.dataset.ids;list.dataset.ids=ids;rows.clear()
+          for(const r of s.rows){
+            const marks=signs(),what=el('b'),mass=el('span.small.mass'),b=el('button.row',{type:'button','data-in':'',ariaExpanded:String(r.id===place),
+              onclick:e=>{open(r.id);if(!e.detail)enterList()},onfocus:e=>{if(!small.matches&&b.matches(':focus-visible'))open(r.id)}},el('span.small.soft',{},r.name),what,marks.node,mass)
+            rows.set(r.id,{b,what,mass,marks})
+          }
+          list.replaceChildren(...s.rows.map(r=>el('li'+(r.id==='crane'?'.apart':''),{},rows.get(r.id).b)))
+          if(fresh)[...rows.values()].forEach(({b},i)=>rise(b,i*18))
+        }
+        for(const r of s.rows){
+          const {b,what,mass,marks}=rows.get(r.id),c=on(r)
+          reword(what,r.value??'Nothing');b.classList.toggle('none',!r.value);b.classList.toggle('foes',r.id==='rival');marks.set(c)
+          mass.textContent=r.id==='rival'?c.beside:r.mass?r.mass+' t':''
+          b.ariaLabel=[r.name+':',r.value??'nothing',r.mass&&r.mass+' t',c?.pro&&'good against '+s.foe,c?.con&&r.id!=='rival'&&'beaten by '+s.foe].filter(Boolean).join(' ')
+        }
+      }
+      settle()
       return {node,name:h,lean(x){h.style.transform=x?`translateX(${x}px)`:'';h.style.transition=x?'none':'transform .3s '+OUT},
         set(s){
-          const first=!h.ariaLabel
-          lay(h,s.mech.name,first?null:side??1);reword(line,s.mech.line);reword(arms,armament(s.weapons))
-          for(const [label,value,unit] of s.facts){
-            if(!numbers.has(label)){
-              const n=el('span'),bar=el('i');numbers.set(label,[n,bar])
-              facts.append(el('div',{'data-in':''},el('dt.small.soft',{},el('span.bar',{},bar),label),el('dd',{},n,el('small',{},unit))))
-              bar.style.transform='scaleX(0)'
-            }
-            const [n,bar]=numbers.get(label),wait=first?280:0
-            roll(n,value,plain,wait);bar.style.transitionDelay=wait+'ms'
-            requestAnimationFrame(()=>bar.style.transform=`scaleX(${Math.min(1,value/(SCALE[label]??value*1.5))})`)
-          }
-          guns.set(s.guns);systems.set(s.systems);foes.set(s.rivals)
+          const first=!now;now=s
+          lay(h,s.mech.name,first?null:way??1);reword(line,s.mech.line);places(s)
+          if(place&&!row())close()
+          fill();trial=trial&&of(trial.id);if(trial?.on)trial=null;tell()
+          out.disabled=!!s.weight.over
           if(said.dataset.of!==s.mech.id)said.textContent=s.mech.name+'. '+s.mech.line
           said.dataset.of=s.mech.id
-          if(first){requestAnimationFrame(()=>aim(true));move(cap,{opacity:[0,0,1]},{duration:900,easing:'linear'})}
         },
-        resize:()=>aim(true),
+        // What you point at on the mech itself.
+        open(id){if(id&&rows.has(id))open(id);else if(place)close()},
+        resize:settle,
         free(){
-          // A tall screen shows the upper body large, and the legs go on behind the text.
-          return tall.matches?[-.5,.06,1.5,1.06]:[Math.min(.6,(sheet.getBoundingClientRect().right+24)/innerWidth),0,1,1]
+          // A tall screen shows the upper body large, and the legs go on behind the text. What you choose for lies above it.
+          if(tall.matches)return place&&place!=='rival'&&place!=='crane'?[-.25,.02,1.25,.64]:[-.5,-.08,1.5,.92]
+          return [Math.min(.6,(side.getBoundingClientRect().right+12)/innerWidth),0,place&&!small.matches?(pick.getBoundingClientRect().left-12)/innerWidth:1,1]
         },
         key(e){
-          const at=document.activeElement,all=list(),i=all.indexOf(at)
-          const go=n=>()=>{const to=all[i<0?n>0?0:all.length-1:i+n];if(to){to.focus({preventScroll:true,focusVisible:true});to.scrollIntoView({block:'nearest',behavior:calm.matches?'auto':'smooth'})}else at.blur();fire('move')}
-          return {ArrowUp:go(-1),ArrowDown:go(1),KeyW:go(-1),KeyS:go(1),ArrowLeft:()=>step(-1),KeyA:()=>step(-1),ArrowRight:()=>step(1),KeyD:()=>step(1),
-            Enter:act.launch,NumpadEnter:act.launch,Space:()=>{},Escape:i<0?act.back:()=>{at.blur();fire('back')}}[e.code]
+          const at=document.activeElement,mine=pick.contains(at)||small.matches&&!!place,b=rows.get(place)?.b,marked=node.contains(at)&&at.matches('button')
+          const all=mine?[...buttons.values()]:[...[...rows.values()].map(r=>r.b),...out.disabled?[]:[out]],i=all.indexOf(at)
+          const go=n=>()=>{const to=all[i<0?n>0?0:all.length-1:i+n];if(to)mark(to);fire('move')}
+          return {ArrowUp:go(-1),ArrowDown:go(1),KeyW:go(-1),KeyS:go(1),KeyA:()=>step(-1),KeyD:()=>step(1),
+            ArrowLeft:()=>mine?small.matches?close():mark(b):marked||step(-1),ArrowRight:()=>mine||at===out?null:marked?at.click():place?enterList():step(1),
+            Enter:act.launch,NumpadEnter:act.launch,Space:()=>{},
+            Escape:mine&&!small.matches?()=>{mark(b);fire('back')}:place?()=>{close();if(!small.matches)document.activeElement.blur()}:marked?()=>{at.blur();fire('back')}:act.back}[e.code]
         }}
     },
     result(r){
@@ -260,7 +314,7 @@ export function menu({title,act}){
       table.append(el('span.small.soft',{'data-in':''},'Damaged'),...r.broken.map(text=>el('p.small',{'data-in':'',style:'margin-bottom:.8em'},text[0].toUpperCase()+text.slice(1))))
       const fact=(label,text)=>[el('span.small.soft',{'data-in':''},label),el('span',{'data-in':'',style:'grid-column:2/4'},text)]
       table.append(...fact('Time',Math.floor(r.seconds/60)+':'+String(r.seconds%60).padStart(2,'0')),...fact('Record',`${r.record.won} won, ${r.record.lost} lost`))
-      const gain=r.gun?[el('div.gm-gain',{},rule(),el('p.small.soft',{'data-in':'',style:'margin-top:.6em'},'You keep the'),el('h3.st.you',{'data-in':''},r.gun.name),el('p',{'data-in':''},r.gun.good),el('p.soft',{'data-in':''},r.gun.cost))]:[]
+      const gain=r.gun?[el('div.gm-gain',{},rule(),el('p.small.soft',{'data-in':'',style:'margin-top:.6em'},'You keep the'),el('h3.st.you',{'data-in':''},r.gun.name),...r.gun.lines.map((t,i)=>el(i?'p.soft':'p',{'data-in':''},t)))]:[]
       said.textContent=`${r.title}. ${r.line}`
       const sheet=el('div.gm-sheet',{},el('p.big',{'data-in':''},r.line),table,...gain)
       return {node:el('section.gm-result.side',{},wash(),wash('.top'),h,sheet,el('div.gm-foot',{},fold(sheet),go('Rematch','R',act.rematch,'.second'),go('Back to hangar','Enter',act.garage))),
@@ -309,7 +363,7 @@ export function menu({title,act}){
   // The keys of the arena sleep while the result stands over it.
   addEventListener('keydown',e=>{if(screen==='result'&&/^Key[NH]$/.test(e.code)&&!document.querySelector('dialog[open]'))e.stopImmediatePropagation()},true)
   let swipe=null
-  addEventListener('pointerdown',e=>{if(screen==='fit'&&e.pointerType!=='mouse'&&e.isPrimary)swipe={id:e.pointerId,x:e.clientX,y:e.clientY,on:false}})
+  addEventListener('pointerdown',e=>{if(screen==='fit'&&e.pointerType!=='mouse'&&e.isPrimary&&root.contains(e.target))swipe={id:e.pointerId,x:e.clientX,y:e.clientY,on:false}})
   addEventListener('pointermove',e=>{
     if(swipe?.id!==e.pointerId||screen!=='fit')return
     const x=e.clientX-swipe.x,y=e.clientY-swipe.y
@@ -341,6 +395,8 @@ export function menu({title,act}){
       if(text)sign.textContent=text;else sign.parentNode.classList.add('plain')
       if(screen==='title')view.set()
     },
+    // Shows the choices for a place on the mech, or closes them.
+    open(place){view?.open?.(place)},
     // The part of the picture that no text covers, as shares of the screen: left, top, right, bottom.
     free:()=>area??=view?.free?.()??[0,0,1,1],
     key(e){
