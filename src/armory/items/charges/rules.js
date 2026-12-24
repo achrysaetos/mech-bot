@@ -94,6 +94,8 @@ export const rules=battle=>{
         if(!s)continue
         const own=mine(f),flying=()=>battle.shots.some(o=>o.who===f.id&&o.weapon===ID&&!o.spent),ready=own.filter(p=>!p.arm&&!p.fuse),{cues}=f.drive
         s.armed=ready.length
+        // Only the last charge is waited for, so a wish ends when the crew has brought new ones.
+        if(s.rounds)s.wish=false
         if(f.alive&&!s.lost){
           if(s.whip){if(!(s.whip=Math.max(0,s.whip-dt)))toss(f,s)}
           else if(s.pressed||s.wish){

@@ -83,6 +83,8 @@ export const fire=battle=>{
       s.spent=true;stick(by,s,battle.fighters[hit.who],hit.zone,s.at,dir);splash(s,s.at,hit.who,{zone:hit.zone,dir:round(dir)})
       return
     }
+    // A charge that has bitten goes off in the flames.
+    if(hit.charge){s.spent=true;splash(s,s.at,null,{normal:round(dir.clone().negate())});battle.tell('landed',by,s.spec,hit,s.at.clone(),dir,{shot:s.id});return}
     if(s.at.y<.3){s.spent=true;feed(by,s.spec,s.at);splash(s,s.at,null,{normal:[0,1,0]});return}
     outward(s.at,battle.solids,n)
     const into=-s.vel.dot(n)
