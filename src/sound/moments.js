@@ -33,8 +33,9 @@ export const MOMENTS={
     const a=this.actors[who],voice='gun.'+voiceOf(weapon),own=this.own(who)
     a.charging.delete(weapon)
     if(this.mixer.has(voice+'.burn')){
-      const fresh=time-(a.lit??-9)>HELD
-      a.lit=time;a.beam={name:voice,at}
+      // Two hands can burn at once, so every gun has a loop of its own. score.js ends it.
+      const beam=a.beams.get(weapon),fresh=!beam||time-beam.lit>HELD
+      a.beams.set(weapon,{...beam,name:voice,at,lit:time})
       if(fresh)this.say(voice+'.shot',at,{when})
       return
     }

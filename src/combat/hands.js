@@ -6,7 +6,7 @@
 //   wake   the mech may walk again, the new gun cannot fire yet
 // A gun is one object that moves from hand to rack to hand: {id,name,shots,full,hp,max}. shots is null for
 // a gun that never runs out, and full is what a new one holds. The hit zone of a gun in the hand has its health, and it is copied back.
-// While a hand holds it, its id is that of the weapon there: a left hand has 'breachL' of the 'breach' that came in a rack.
+// While a hand holds it, its id is that of the weapon there: a left hand has 'craneBreachL' of the 'craneBreach' that came in a rack.
 // Interface: README.md, "Guns that change hands".
 import {Vector3, MathUtils} from 'three'
 import {Drive, TIMESTEP, turned, wrap} from '../mech/drive.js'

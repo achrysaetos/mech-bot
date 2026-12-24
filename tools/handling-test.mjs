@@ -51,12 +51,12 @@ const tests={
   'the gun in the hand stays out of the floor'(){
     const low={y:9},see=({t,f})=>{const id=Object.keys(f.weapons).find(id=>f.weapons[id].held),{y}=f.drive.muzzle([f.mech.weapons[id].mount].flat()[0]).at;if(y<low.y)Object.assign(low,{y,t,id:f.mech.id+' '+id})}
     for(const zone of ['lock','legR'])film(longreach,{seconds:8,before:lose(zone),input:t=>({brace:t>.5,special:t>3}),see})
-    for(const id of ids)film(mechs[id].refit([],{instead:crane.breach}),{input:t=>({primary:t>1,secondary:t>1}),see})
+    for(const id of ids)film(mechs[id].refit([],{instead:crane.craneBreach}),{input:t=>({primary:t>1,secondary:t>1}),see})
     assert.ok(low.y>.05,low.id+' is at '+low.y+' m after '+low.t+' s')
   },
   'a beam stays on its target from the first pulse to the last'(){
     for(const id of ids){
-      const mech=mechs[id].refit([],{instead:crane.cutter}),{id:gun,slot,mount}=mech.weapons[mech.hand.home];let most=0
+      const mech=mechs[id].refit([],{instead:crane.craneCutter}),{id:gun,slot,mount}=mech.weapons[mech.hand.home];let most=0
       film(mech,{at:[0,30],seconds:4,input:t=>({[slot]:t>1&&t<1.5}),see:({f,e})=>{
         if(f.weapons[gun].phase!=='firing')return
         const {at,dir}=f.drive.bore([mount].flat()[0]);most=Math.max(most,dir.angleTo(e.centre.sub(at))*180/Math.PI)
@@ -155,7 +155,7 @@ const tests={
       }})
       assert.ok(done!==null,mech.id+' is not cut off');assert.ok(top.by<12,`${mech.id}: ${top.name} turns ${top.by} degrees in one tick`)
     }
-    for(const id of ids)for(const [phase,part] of [['reach',.8],['lock',.5]])after(mechs[id].refit([crane.breach]),{seconds:4,before:b=>b.racks.push(b.rack({at:[-6,2],gun:'breach'})),input:t=>({swap:t>1.5&&t<1.6})},({f})=>{
+    for(const id of ids)for(const [phase,part] of [['reach',.8],['lock',.5]])after(mechs[id].refit([crane.craneBreach]),{seconds:4,before:b=>b.racks.push(b.rack({at:[-6,2],gun:'craneBreach'})),input:t=>({swap:t>1.5&&t<1.6})},({f})=>{
       if(f.swap?.phase!==phase||1-f.swap.left/f.swap.time<part)return false
       f.stun=.5;return true
     })
@@ -206,7 +206,7 @@ const tests={
     assert.ok(half.shield<.9*whole.shield&&dead.shield<.6*whole.shield,[whole.shield,half.shield,dead.shield].join());assert.ok(dead.armL>1.25*whole.armL,dead.armL+' of '+whole.armL)
   },
   'a bent barrel shows it, its shots leave the drawn muzzle, and the aim does not make up for it'(){
-    for(const id of ids)for(const [mech,name] of [...Object.keys(mechs[id].works).filter(n=>n.startsWith('barrel.')).map(n=>[mechs[id],n]),...[crane.breach,crane.cutter].map(g=>mechs[id].refit([],{instead:g})).map(m=>[m,'barrel.'+m.hand.home])]){
+    for(const id of ids)for(const [mech,name] of [...Object.keys(mechs[id].works).filter(n=>n.startsWith('barrel.')).map(n=>[mechs[id],n]),...[crane.craneBreach,crane.craneCutter].map(g=>mechs[id].refit([],{instead:g})).map(m=>[m,'barrel.'+m.hand.home])]){
       const mount=mech.works[name].mounts[0],weapon=mech.works[name].weapons[0],{slot}=mech.weapons[weapon],shots=[]
       film(mech,{seconds:3,before:hurt({[name]:1}),input:t=>({[slot]:t>2.4}),see:({t,f,e,drive})=>{
         if(t<2.2||t>2.4)return
@@ -281,11 +281,11 @@ const tests={
   },
   'a worn loader stretches the whole reload'(){
     const shut=k=>{
-      const mech=kestrel.refit([],{instead:crane.breach});let shot=null,closed=null,next=null
-      film(mech,{seconds:9,before:hurt({'feed.breach':k}),input:t=>({primary:t>1}),see:({t,f,drive})=>{
-        const w=f.weapons.breach
+      const mech=kestrel.refit([],{instead:crane.craneBreach});let shot=null,closed=null,next=null
+      film(mech,{seconds:9,before:hurt({'feed.craneBreach':k}),input:t=>({primary:t>1}),see:({t,f,drive})=>{
+        const w=f.weapons.craneBreach
         if(shot===null&&w.at!==undefined)shot=t
-        if(shot!==null&&closed===null&&t>shot+.6&&drive.cues['open.breach']<.01)closed=t-shot
+        if(shot!==null&&closed===null&&t>shot+.6&&drive.cues['open.craneBreach']<.01)closed=t-shot
         if(shot!==null&&closed!==null&&next===null&&w.phase==='ready'&&!w.clock)next=t-shot
         if(next===null&&closed!==null&&w.phase!=='ready')next=t-shot
       }})
@@ -362,12 +362,12 @@ const tests={
     }
     for(const mech of [thunderhead,longreach]){const a=spin(['neck'],1);film(mech,{seconds:9,at:[0,60],before:hurt({optics:1}),input:()=>({}),see:a.see});still(mech.id+' without its head',a.top,6)}
     const a=spin(arms,2)
-    film(longreach.refit([crane.breach]),{seconds:6,before:b=>{hurt({'knee.L':1,'knee.R':1,gyro:1,reactor:1})(b);b.racks.push(b.rack({at:[-6,2],gun:'breach'}))},input:t=>({swap:t>2}),see:a.see});still('a gun change',a.top,15)
+    film(longreach.refit([crane.craneBreach]),{seconds:6,before:b=>{hurt({'knee.L':1,'knee.R':1,gyro:1,reactor:1})(b);b.racks.push(b.rack({at:[-6,2],gun:'craneBreach'}))},input:t=>({swap:t>2}),see:a.see});still('a gun change',a.top,15)
   },
   'no hand and no hip jumps while it changes guns'(){
     for(const id of ids){
       const most={'wrist.L':.45,'wrist.R':.35,base:.15},all=Object.keys(most).map(name=>[name,stride(name)]);let swapped=false
-      film(mechs[id].refit([crane.breach]),{seconds:5,before:b=>b.racks.push(b.rack({at:[mechs[id].hand.mirror?6:-6,2],gun:'breach'})),input:t=>({swap:t>1.5}),see:s=>{swapped||=!!s.f.swap;for(const [,{see}] of all)see(s)}})
+      film(mechs[id].refit([crane.craneBreach]),{seconds:5,before:b=>b.racks.push(b.rack({at:[mechs[id].hand.mirror?6:-6,2],gun:'craneBreach'})),input:t=>({swap:t>1.5}),see:s=>{swapped||=!!s.f.swap;for(const [,{see}] of all)see(s)}})
       assert.ok(swapped,id+' takes no gun')
       for(const [name,{most:{far,t}}] of all)assert.ok(far<most[name],`${id}: ${name} goes ${far} m in one tick, at ${t} s`)
     }

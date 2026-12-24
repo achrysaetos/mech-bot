@@ -108,7 +108,7 @@ const TESTS={
     const go=await visit(DESK),{page}=go,{won}=await record(page)
     await go.fly();await go.skip();await go.until('fight');await go.win();assert.equal((await go.state()).scene,'finish');await go.menu('finish')
     assert.equal((await record(page)).won,won+1,'a win does not count when you leave before the result')
-    await go.fly();await go.skip();await go.until('fight');await go.win('siege');await go.run(1);await page.evaluate(()=>arena.skip());assert.equal((await go.state()).scene,'victory');await go.menu('victory')
+    await go.fly();await go.skip();await go.until('fight');await go.win('craneSiege');await go.run(1);await page.evaluate(()=>arena.skip());assert.equal((await go.state()).scene,'victory');await go.menu('victory')
     assert.equal(await page.evaluate(()=>garage.screens.screen),'prize','the gun is lost')
     await go.fly();await go.skip();await go.until('fight');await go.win();await go.run(1);await page.evaluate(()=>arena.skip());await go.run(2)
     await page.waitForFunction(()=>garage.screens.screen==='result');await page.waitForTimeout(1500)

@@ -10,7 +10,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name text good cost family shots kick mass hp finishes weapon after muzzle dir tail tip chambers casing vents clasp joints parts signals heats slot aim only built pair gear loads rules foresee pilot answers outfit handling side seats zone draft'.split(' ')
+const GUN='id like name text good cost family shots kick mass hp finishes weapon after muzzle dir tail tip chambers casing vents clasp joints parts signals heats slot aim only built pair gear loads rules foresee pilot answers outfit handling side seats zone draft'.split(' ')
 const YAW={R:[-.25,.4],L:[-.4,.25]}
 
 // The gun in the left hand has the name of the same gun in the right one with an L behind it, so that a mech can
@@ -66,7 +66,7 @@ const muzzles=gun=>gun.muzzle?Array.isArray(gun.muzzle[0])?gun.muzzle:[gun.muzzl
 const tipOf=(g,i,name)=>{const tip=Array.isArray(g.tip)?g.tip[i]:g.tip;return tip?name+':'+tip:name}
 const mountsOf=(gun,id=gun.id)=>muzzles(gun).map((_,i,all)=>all.length>1?id+'.'+(i+1):id)
 // What the rules know about a gun on a trigger.
-const weaponOf=(g,slot,mount,more)=>({...g.weapon,name:g.name,slot,...g.family&&{family:g.family},...g.kick!==undefined&&{impulse:g.kick},mass:g.mass??4,mount,item:g.id,...g.handling&&{handling:g.handling},...more})
+const weaponOf=(g,slot,mount,more)=>({...g.weapon,name:g.name,slot,...g.family&&{family:g.family},...g.kick!==undefined&&{impulse:g.kick},mass:g.mass??4,mount,item:g.id,like:g.like??g.id,...g.handling&&{handling:g.handling},...more})
 const zoneOf=g=>({hp:g.hp,sheds:true,...g.zone})
 const lampsOf=spec=>({glow:spec.finishes?.glow?'glow':'signal',signal:'signal',hot:'hot',glass:'glass'})
 const known=(g,fail)=>{for(const key of Object.keys(g))if(!GUN.includes(key))fail((g.slot&&g.slot!=='hand'?'item ':'gun ')+g.id+' has no '+key+'. It takes '+GUN.join(', '))}

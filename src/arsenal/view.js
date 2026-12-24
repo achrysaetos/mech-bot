@@ -37,7 +37,7 @@ function blueprint(gun,{joints,parts}){
     build(f){for(const [name,{draw}] of Object.entries(parts))draw(f.part(name))}})
 }
 // {id,gun,left,root,view,materials,pose(levels),dispose()}. Give `view` to pipeline.adopt(). `levels` are the signals of
-// the gun without its name, such as {used:3,open:1}. 'breachL' is the gun as a left hand holds it.
+// the gun without its name, such as {used:3,open:1}. 'craneBreachL' is the gun as a left hand holds it.
 export function gunView(id,mechs=[],{detail='fight'}={}){
   const gun=typeof id==='string'?gunNamed(id,mechs):id,left=typeof id==='string'&&inRight(id)!==id,mech=gunMech(gun,left),view=new MechView(mech,{detail}),drive=new Drive(mech)
   const pose=(levels={})=>{

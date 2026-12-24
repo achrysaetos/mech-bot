@@ -13,10 +13,10 @@ import {UI} from './ui.js'
 import {SUPPORT} from './support.js'
 import {WOUNDS} from './wounds.js'
 import {JETS} from './guns/jets.js'
-import {breach, cutter, siege} from '../arsenal/numbers.js'
+import {breach, cutter, siege, kindOf} from '../arsenal/numbers.js'
 
-// The left and the right gun of a pair sound the same.
-export const voiceOf=id=>GUNS[id]?id:id.replace(/[LR]$/,'')
+// The left and the right gun of a pair sound the same, and so do the guns of the crane and of the armory.
+export const voiceOf=id=>GUNS[id]?id:kindOf(id.replace(/[LR]$/,''))
 
 // What the recipes need to know about the mechs of a match, small enough to send to a worker.
 export function order(mechs,{radius=80}={}){

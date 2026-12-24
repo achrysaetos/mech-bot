@@ -19,7 +19,7 @@ export const PITCH=20                            // from one berth to the next, 
 // height `rail`.
 export const WALL={z:24.4,width:32,rail:18.6}
 export const BAYS={
-  breach:{x:10.4,y:4.3,w:9.6},cutter:{x:0,y:4.3,w:9.6},siege:{x:-10.4,y:4.3,w:9.6},
+  craneBreach:{x:10.4,y:4.3,w:9.6},craneCutter:{x:0,y:4.3,w:9.6},craneSiege:{x:-10.4,y:4.3,w:9.6},
   rail:{x:6.6,y:8.5,w:16},pike:{x:-8.8,y:8.5,w:11},
   smg:{x:10.4,y:12.6,w:9.6},autocannon:{x:0,y:12.6,w:9.6},rotary:{x:-10.4,y:12.6,w:9.6}
 }

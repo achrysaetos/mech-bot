@@ -3,7 +3,7 @@
 // barrels turn down about the hinge, and the top cover, which is bolted to them, pulls a loading tray with the
 // next two shells out of the magazine. The empties fly out over it. Then the tray climbs its spine under the
 // cover until the shells are in line with the chambers, and two pushers on a double slide ram them home.
-import {breach as numbers} from './numbers.js'
+import {breach as numbers, craned} from './numbers.js'
 import {PI, O, shape, Shell, slab, edges, smith, shoe, handle, umbilical, eye, cylinder, rail, plaque, stencil, chevrons, counter, shutter, rails, pipe, far, fine} from './gunsmith.js'
 
 // There are about a hundred bolts on it, so only the big ones have a washer.
@@ -64,7 +64,7 @@ const make=(numbers,own)=>smith(numbers,{
     ...own?each((i,s)=>({['lamp'+i]:{joint:'lamp'+i,draw:f=>shade(strip(f).at([LAMPS,0,0]),s)}})):{counter:{joint:'counter',draw:f=>shutter(strip(f),6,{pitch:LAMP})}}
   }
 })
-export default make(numbers,false)
+export default make(craned(numbers),false)
 export const shotgun=numbers=>make(numbers,true)
 
 // ---- what stays on the arm

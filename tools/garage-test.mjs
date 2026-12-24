@@ -40,16 +40,20 @@ for(const text of [null,'','{','null','[]','7','{"mech":"palisade","won":"all","
 }
 assert.deepEqual(parse('{"won":["rail","rail","breach"]}',known).won,['rail'])
 assert.deepEqual(parse('{"won":["rotaryR","smgR","rotary"]}',known).won,['rotary','smg'],'guns that an older game stored keep their place')
+for(const [old,call] of [['breach','craneBreach'],['cutter','craneCutter'],['siege','craneSiege']])assert.equal(parse(JSON.stringify({fits:{stiletto:{call:old}}}),known).fits.stiletto.call,call,'what an older game asked the crane for')
+// What the crane brings is one gun with a few shots, so it must not go by the words of an armory gun with more, or of a pair.
+for(const g of Object.values(guns)){assert.ok(g.text&&g.good&&g.cost,g.id+' has no words');assert.ok(!/each hand/i.test(g.text),g.id+' comes alone')}
+for(const [call,item] of [['craneBreach','breach'],['craneCutter','cutter'],['craneSiege','siege']])assert.notEqual(guns[call].text,ITEMS[item].text,call)
 
 // Choices last until the next visit.
 const store=shelf(),a=garageBook(store,known)
-a.change({mech:'thunderhead',rival:'wren'});a.ask('siege')
+a.change({mech:'thunderhead',rival:'wren'});a.ask('craneSiege')
 a.wear('left','breach');a.wear('hip',null);assert.deepEqual([a.state.fits.thunderhead.loadout.left,a.state.fits.thunderhead.loadout.hip],['breach',null])
 a.wear('right',null);assert.equal(a.state.fits.thunderhead.loadout.right,'autocannon');a.wear('shoulders','rack');assert.equal(a.state.fits.thunderhead.loadout.shoulders,'howitzers','what makes a class stays')
 const b=garageBook(store,known)
 assert.deepEqual(b.state,a.state)
 const setup=setupOf(b.state,known)
-assert.equal(setup.entries[0].id,'thunderhead');assert.equal(setup.entries[0].pilot,'player');assert.equal(setup.entries[0].call,'siege')
+assert.equal(setup.entries[0].id,'thunderhead');assert.equal(setup.entries[0].pilot,'player');assert.equal(setup.entries[0].call,'craneSiege')
 assert.deepEqual(setup.entries[0].loadout,a.state.fits.thunderhead.loadout)
 assert.equal(setup.entries[1].id,'stiletto');assert.equal(setup.entries[1].rival,'wren');assert.ok(setup.entrance)
 
@@ -91,7 +95,7 @@ const gun=home.find(g=>g.home==='stiletto').id
 assert.equal(b.settle({won:true,rival:'wren',prize:gun}),gun)
 assert.equal(b.settle({won:true,rival:'wren',prize:gun}),null,'the same gun is not new twice')
 assert.equal(b.settle({won:false,rival:'wren',prize:'rail'}),null,'a lost fight wins nothing')
-assert.equal(b.settle({won:null,prize:'rail'}),null);assert.equal(b.settle({won:true,prize:'breach'}),null,'a crane gun is no prize')
+assert.equal(b.settle({won:null,prize:'rail'}),null);assert.equal(b.settle({won:true,prize:'craneBreach'}),null,'a crane gun is no prize')
 assert.deepEqual(b.state.record,{won:3,lost:1});assert.deepEqual(b.state.beaten,['wren'])
 assert.ok(rowOf(sheetOf(b.state,known),'crane').choices.some(g=>g.id===gun&&g.beside==='won'))
 b.change({mech:'stiletto'});assert.ok(!rowOf(sheetOf(b.state,known),'crane').choices.some(g=>g.id===gun))

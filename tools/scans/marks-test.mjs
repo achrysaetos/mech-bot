@@ -20,7 +20,7 @@ for(const id of ids.length?ids:mechIds()){
   assert(Math.abs(was.area-is.area)<1e-5*was.area&&Math.abs(was.volume-is.volume)<1e-5*was.volume,id+' changes its shape under the marks')
   assert(painted.stats.triangles<plain.stats.triangles*1.02,id+' gets too many triangles from its marks')
   // With another gun in its hand the rest of it looks the same.
-  const other=mech.refit?mech.refit([],{instead:crane.breach}):mech
+  const other=mech.refit?mech.refit([],{instead:crane.craneBreach}):mech
   const body=({marks})=>marks.filter(({piece:{part}})=>![mech,other].some(m=>m.hand?.guns[part.split(':')[0]])).map(m=>[m.piece.part,m.name,m.x.toFixed(3),m.y.toFixed(3)].join(' '))
   assert.deepEqual(body(compact(other)),body(painted),id+' gets other marks with another gun')
   assert(painted.marks.length>=20&&painted.marks.every(m=>sheet[m.name]),id+' has too few marks')
