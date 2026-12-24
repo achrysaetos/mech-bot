@@ -10,7 +10,7 @@ const X=-.9,SPREAD=.3,TIP=3.95
 export const CHAMBERS=8,BACK=.42            // metres that a barrel slides back
 const REAR=-1.5,DRUM=[-.5,.6],HOUSE=[.7,1.2],MOUTH=1.46,COLLAR=2.4
 const L='light',A='armor',S='steel/mid',C='cast/frame',D='dark'
-const SIDES={upper:1,lower:-1},COILS=4,TURNS=1.5
+const SIDES={upper:1,lower:-1},COILS=3,TURNS=2
 const tube=(f,mat,p,n,sides)=>{
   if(!far(f))return pipe(f,mat,p,n,sides)
   const r=Math.max(...p.map(q=>q[0])),z=p.map(q=>q[1]),a=Math.min(...z),b=Math.max(...z)
@@ -107,8 +107,8 @@ const rod=k=>f=>{
 const spring=(k,i)=>f=>{
   const g=f.at([X,k*SPREAD,0]),long=(COLLAR-MOUTH)/COILS,z=MOUTH+i*long
   if(f.crowd){g.disk('graphite',[0,0,z+long/2],'z',.2,long,0,6);return}
-  // Drawn round the y axis, where the ends of the wire keep their place.
-  const wound=g.at([0,0,z],[PI/2,0,0]),steps=f.lite?14:8
+  // Whole turns, so that the groups meet on the side of the arm, where nobody sees the joint.
+  const wound=g.at([0,0,z],[PI/2,0,0]),steps=f.lite?16:11
   wound.hose('nickel',Array.from({length:steps+1},(_,n)=>{const u=-.04+1.08*n/steps,a=(i+u)*2*PI*TURNS;return [.2*cos(a),u*long,.2*sin(a)]}),.042)
 }
 
