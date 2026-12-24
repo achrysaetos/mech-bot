@@ -47,6 +47,8 @@ export function kit({place}){
     let clock=null
     m.step=(...a)=>{clock=clock===null||Math.abs(clock-A.t)>.2?A.t:clock+1/120;A.tick?.(clock,A);return step(...a)}
   }
+  // The seconds before the picture starts. `tick` sees them as time below 0.
+  A.lead=seconds=>{A.t=-seconds;while(A.t<-1e-6)A.advance(1/60);A.t=0}
   // The last hit of a fight.
   A.end=()=>{
     arena.skip()

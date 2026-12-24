@@ -4,6 +4,7 @@
 import {existsSync, mkdirSync, statSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {CUTS, STILLS, INSPECTOR, FILM} from './cuts.mjs'
+import {SHOTS} from './shots.mjs'
 import {moving} from './webp.mjs'
 
 const from='checks/readme/',into='render/game/',FPS=24
@@ -14,10 +15,10 @@ const only=process.argv.slice(2),wanted=n=>!only.length||only.includes(n)
 const filmed=(name,shot,file)=>{const there=existsSync(from+file);if(!there)console.log(name.padEnd(34),`film it first: node tools/readme.mjs ${shot}`);return there}
 
 // GitHub drops every <video>, so the films on the page are moving pictures.
-for(const [name,{at=0,seconds,fps=12,crop}] of Object.entries(CUTS)){
+for(const [name,{at=0,seconds,fps=12,crop,wide=800}] of Object.entries(CUTS)){
   if(!wanted(name)||!filmed(name,name,name+'/0000.jpg'))continue
-  const out=`${into}${name}.webp`
-  moving(['-framerate',FPS+'','-start_number',Math.round(at*FPS)+'','-t',seconds+'','-i',`${from}${name}/%04d.jpg`],(crop?`crop=${crop},`:'')+'scale=800:-2:flags=lanczos',{fps,quality:60},out)
+  const out=`${into}${name}.webp`,rate=SHOTS[name].fps??FPS
+  moving(['-framerate',rate+'','-start_number',Math.round(at*rate)+'','-t',seconds+'','-i',`${from}${name}/%04d.jpg`],(crop?`crop=${crop},`:'')+`scale=${wide}:-2:flags=lanczos`,{fps,quality:60},out)
   size(out)
 }
 for(const name of STILLS){
