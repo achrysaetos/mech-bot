@@ -1,5 +1,6 @@
 // The controls on the glass of a phone: a stick for the left thumb, triggers and thrusters for the right.
 import {look, el} from '../ui/look.js'
+import {triggers} from './readout.js'
 
 const {hypot,max,min,round,PI}=Math
 const ICONS={
@@ -25,6 +26,7 @@ const css=`
 #arenaPad button.on{background:var(--ink);color:#0b0e10}
 #arenaPad button[data-state=wait]{color:var(--ink2)}
 #arenaPad button[data-state=busy] circle+circle,#arenaPad button.lit{stroke:var(--you);color:var(--you)}
+#arenaPad button[data-state=jam] circle+circle,#arenaPad button[data-state=jam]{stroke:var(--foe);color:var(--foe)}
 #arenaPad button[data-state=lost]{opacity:.35}
 #arenaPad button[hidden]{display:none}
 .ap-right [data-of=primary]{--s:78px}
@@ -34,6 +36,7 @@ const css=`
 #arenaPad b{position:absolute;right:-2px;top:-3px;font:600 13px/16px "Barlow Condensed",Arial Narrow,sans-serif;min-width:16px;text-align:center;background:var(--ink);color:#0b0e10}
 @media(max-height:520px){.ap-stick{width:120px;height:120px}.ap-small{right:calc(max(14px,env(safe-area-inset-right)) + 214px);bottom:var(--b)!important}}`
 const glyph=name=>{const box=el('div');box.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]??ICONS.shell}"/></svg>`;return box.firstChild}
+const STATES={wind:'busy',load:'wait',hot:'wait',empty:'lost'}  // what a button shows of a trigger
 const ring=()=>{const box=el('div');box.innerHTML='<svg class="ap-ring" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="24" pathLength="100"/><circle cx="25" cy="25" r="24" pathLength="100"/></svg>';return box.firstChild}
 const flag=(node,name,on)=>{if(node.classList.contains(name)!==on)node.classList.toggle(name,on)}
 
@@ -76,17 +79,15 @@ export function pad({tap}){
       small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),button('guard','Interceptor on or off','guard'),button('smoke','Smoke','Digit1'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
     },
     draw(f,{offer,many}){
-      for(const slot of ['primary','secondary','special']){
-        const node=nodes[slot]
+      for(const t of triggers(f)){
+        const node=nodes[t.slot]
         if(!node)continue
-        const kit=Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.held!==false),live=kit.filter(w=>!w.disabled&&w.shots!==0),first=live.sort((a,b)=>a.clock-b.clock)[0]
-        const state=!first?'lost':live.some(w=>w.phase!=='ready')?'busy':first.clock||f.overheated||f.venting?'wait':'ready'
+        const state=STATES[t.state]??t.state,gone=state==='lost',{spec}=t.main
         if(node.dataset.state!==state)node.dataset.state=state
-        node.style.setProperty('--gone',first?round(min(1,first.clock/first.spec.cooldown)*100):100)
+        node.style.setProperty('--gone',round((1-t.ready)*100))
         // The gun on the trigger may have come from the crane.
-        const {spec}=first??{}
-        if(spec&&node.spec!==spec){node.spec=spec;node.ariaLabel=node.title=spec.name||slot;node.children[1].replaceWith(glyph(spec.kind))}
-        const left=first?.shots??null,count=node.lastChild
+        if(!gone&&node.spec!==spec){node.spec=spec;node.ariaLabel=node.title=spec.name||t.slot;node.children[1].replaceWith(glyph(spec.kind))}
+        const left=gone?null:t.shots,count=node.lastChild
         if(count.left!==left){count.left=left;count.hidden=left===null;count.textContent=left??''}
       }
       const put=(name,on,state='ready',gone=0)=>{

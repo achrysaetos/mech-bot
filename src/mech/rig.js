@@ -54,7 +54,7 @@ export class Rig{
     }
     const {foot,hand}=this.goals
     foot.L.w=foot.R.w=hand.L.w=hand.R.w=this.body.w=this.loose.L=this.loose.R=0
-    this.grounded=false;this.knee.part=null;this.share=this.swing=1
+    this.grounded=false;this.cushion=0;this.knee.part=null;this.share=this.swing=1
   }
   // Let every layer write. `layers` run from the bottom of the stack to the top.
   write(layers,s){
@@ -98,7 +98,7 @@ export class Rig{
     for(const name of [].concat(what))for(const n of this.groups[name]||[name]){
       const s=this.find(n)
       // Whoever has the whole body looks after the floor.
-      if(!left&&n===this.drive.mech.root)this.grounded=false
+      if(n===this.drive.mech.root){this.cushion*=left;if(!left)this.grounded=false}
       s.keep*=left;s.x*=left;s.y*=left;s.z*=left
       if(s.turned)s.over.slerp(NONE,1-left)
       if(s.kicked)s.kick.slerp(NONE,1-left)
@@ -172,7 +172,8 @@ export class Rig{
     if(body.w){body.at.lerp(pivot,mix);body.q.slerp(one,mix)}else{body.at.copy(pivot);body.q.copy(one)}
     body.w=all
   }
-  floor(){this.grounded=true}
+  // A body that sinks towards the floor on its feet slows down over the last `soft` metres.
+  floor(soft=0){this.grounded=true;this.cushion=Math.max(this.cushion,soft*this.share)}
   // A part that the body kneels on. It never sinks into the floor, and with a full share it never leaves it
   // either: the hips ride up and down over it, however hard the rest of the body is thrown about.
   kneel(part,w=1){this.knee.part=part;this.knee.w=clamp(w*this.share,0,1)}
@@ -203,14 +204,23 @@ export class Rig{
     q.slerp(body.q,body.w)
     p.copy(spot).sub(spot.copy(middle).applyQuaternion(q))
   }
+  // The parts that are on the mech now: not what was shot off, nor the guns that its hand does not hold. Each with the
+  // foot that it stands on, if any.
+  get steel(){
+    const {drive}=this,{mech,arms,stand}=drive,off=[...stand.gone].filter(z=>mech.zones[z]?.sheds)
+    for(const id in mech.hand?.guns)if(arms?!arms[id]?.held:id!==mech.hand.home)off.push(id)
+    const key=off.join()
+    if(this.off!==key){
+      const none=new Set(off.flatMap(z=>mech.zones[z]?.parts??[])),foot=n=>/^ankle\.[LR]$/.test(n)?n.at(-1):null
+      this.off=key;this.rest=Object.entries(hull(mech)).filter(([n])=>!none.has(n)).map(([,part])=>({part,side:foot(part.joint)??foot(mech.joints[part.joint].parent??'')}))
+    }
+    return this.rest
+  }
   // How far the lowest point of the body is below the floor, in metres. Standing feet do not count.
   get sunk(){
-    const {drive,loose,goals}=this
+    const {loose,goals}=this
     let low=Infinity
-    for(const part of Object.values(hull(drive.mech))){
-      const side=part.joint==='ankle.L'?'L':part.joint==='ankle.R'?'R':null
-      if(!side||loose[side]||goals.foot[side].w)low=Math.min(low,this.lowest(part))
-    }
+    for(const {part,side} of this.steel)if(!side||loose[side]||goals.foot[side].w)low=Math.min(low,this.lowest(part))
     return -low
   }
   // The height of the lowest point of one part.

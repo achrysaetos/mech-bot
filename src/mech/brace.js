@@ -17,6 +17,7 @@ export class Brace{
     this.drive=drive;this.spec=drive.mech.brace
     this.tonnes=drive.mech.chassis.mass*TONNE;this.standing=this.tonnes*STEADY
     this.beat=2*PI/(1.05*sqrt(drive.mech.chassis.mass))
+    this.sound=1                 // how much of the limit bad knees and a bad gyro leave, see combat/wear.js
   }
   reset(){
     Object.assign(this,{phase:'up',level:0,bite:0,want:false,broken:false,lost:{in:1,out:1,limit:1,off:0},gone:new Set(),kick:{x:0,z:0,vx:0,vz:0},changed:[]})
@@ -33,7 +34,7 @@ export class Brace{
   get limit(){return this.bears(this.eased)}
   // The same once it is as far in its stance as it can get.
   get firm(){return this.bears(ease(this.most))}
-  bears(eased){return this.standing*(this.spec?mix(1,mix(1,this.spec.limit,this.lost.limit),eased):1)}
+  bears(eased){return this.standing*this.sound*(this.spec?mix(1,mix(1,this.spec.limit,this.lost.limit),eased):1)}
   given(name){return this.spec?mix(1,this.spec.gives[name]??1,this.eased):1}
   // Seconds until it is set, or up again.
   get clock(){

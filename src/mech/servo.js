@@ -3,15 +3,19 @@
 // last solved pose without the kick of the guns, so lean and joints further along the arm are included.
 // Like the turret of a tank it is stabilised: it answers the turning of the body below it at once. It learns
 // how fast the target itself moves a moment later, so that a trembling hand does not shake the gun.
+// A worn drive has less strength. It gets going late, sticks, and sinks under the weight of the gun until it catches
+// it and heaves it back up. Everything else that shows on a worn arm is in slack.js.
 import {Vector3, Quaternion, MathUtils} from 'three'
 import {loft, wrap, quat} from './drive.js'
 
-const {clamp,damp}=MathUtils,{PI,hypot,atan2,asin,abs,sign,min,sqrt}=Math
+const {clamp,damp}=MathUtils,{PI,hypot,atan2,asin,abs,sign,min,max,sqrt}=Math
 const inverse=new Quaternion(),spare=new Quaternion(),held=new Vector3()
 const JUMP=.12   // radians in one tick from which a goal has jumped and is not followed but swung to
 const GRIP=90    // how fast the motor gets to the speed it is asked for, 1/s
 const PARK=1.2   // seconds without a target after which a gun on the back goes to its rest
 const LEARN=9    // how fast it learns the speed of the target, 1/s
+const SINK=1.3   // how fast a drive that sticks sinks, as a share a second of the way that it sticks
+const DROOP=.42  // radians that a gun on a dead mount hangs down once it has no target
 export const bearing=v=>[atan2(v.x,v.z),-asin(clamp(v.y,-1,1))]
 // Seconds to reach its top speed, how hard it follows a small error in 1/s, and how late it brakes: above 1 it
 // swims past the target and comes back.
@@ -52,21 +56,28 @@ export function servo(drive,target,dt){
       // A mech that is dazed for a moment does not put its guns away. Arms and chest hang as the body does.
       a.goal=null;a.lost+=dt
       if(a.lost<PARK&&name!=='chest')yaw=pitch=0
+      else pitch+=min(aim.pitch[1],DROOP*(drive.strain.k['motor.'+name]??0))
     }
-    const [lo,hi]=aim.yaw,goal=a.yaw+yaw,round=hi-lo>=2*PI-1e-6
+    const {slow=1,stick=0}=drive.strain.servo[name]??{},top=aim.rate*slow
+    const [lo,hi]=aim.yaw,[down,up]=aim.pitch,goal=a.yaw+yaw,round=hi-lo>=2*PI-1e-6
     // When the short way round ends outside the range, take the long way.
     if(!round&&goal>hi&&goal-2*PI>=lo)yaw-=2*PI
     else if(!round&&goal<lo&&goal+2*PI<=hi)yaw+=2*PI
-    const most=aim.rate/(rise*tempo)
+    const most=top/(rise*tempo)
     const push=(err,v,along)=>{
-      const want=along+sign(err)*min(k/tempo*abs(err),sqrt(2*most*late*abs(err)),aim.rate)
-      return clamp(v+clamp((want-v)*GRIP*dt,-most*dt,most*dt),-aim.rate,aim.rate)
+      const want=along+sign(err)*min(k/tempo*abs(err),sqrt(2*most*late*abs(err)),top)
+      return clamp(v+clamp((want-v)*GRIP*dt,-most*dt,most*dt),-top,top)
     }
-    a.vy=push(yaw,a.vy||0,swing[0]);a.vp=push(pitch,a.vp||0,swing[1])
+    // A worn drive sticks. It lets go once it is pulled far enough, and jerks to where it should have been.
+    // What lies outside its range does not pull at it.
+    a.rise=a.pitch-clamp(a.pitch+pitch,down,up)
+    const off=max(round?abs(yaw):abs(clamp(a.yaw+yaw,lo,hi)-a.yaw),abs(a.rise))
+    a.stuck=stick>0&&(a.stuck?off<stick:off<stick*.12)
+    if(a.stuck){yaw=pitch=0;if(spot)a.pitch+=SINK*stick*dt}
+    a.vy=push(yaw,a.vy||0,a.stuck?0:swing[0]);a.vp=push(pitch,a.vp||0,a.stuck?0:swing[1])
     a.yaw+=a.vy*dt;a.pitch+=a.vp*dt
     if(round)a.yaw=wrap(a.yaw)
     else if(a.yaw<lo||a.yaw>hi){a.yaw=clamp(a.yaw,lo,hi);a.vy=0}
-    const [down,up]=aim.pitch
     if(a.pitch<down||a.pitch>up){a.pitch=clamp(a.pitch,down,up);a.vp=0}
   }
 }

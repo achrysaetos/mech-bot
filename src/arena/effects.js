@@ -14,6 +14,8 @@ const {clamp}=T.MathUtils,TAU=PI*2
 const colour=(r,g,b)=>new T.Color(r,g,b)
 // Light of burning gas, of molten metal and of a beam.
 const FIRE=colour(1,.55,.22),METAL=colour(1,.68,.38),ARC=colour(.62,.8,1)
+// Hydraulic oil is a dark brown, and pale where high pressure tears it to mist. Coolant is green. The share of light that a drop sends back, a spray of it, and a puddle.
+export const OIL={drop:colour(.13,.06,.018),mist:[.19,.135,.085],pool:colour(.02,.012,.006)},COOLANT={drop:colour(.04,.15,.11),mist:[.3,.4,.36],pool:colour(.012,.05,.038)}
 // What a cloud is made of, as the share of light it sends back.
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19],CONCRETE=[.42,.395,.36],DIRT=[.2,.175,.145],FLOOR=[.31,.28,.24],STEAM=[.37,.385,.4],PAINT=[.16,.15,.14]
 
@@ -101,7 +103,7 @@ export function effects({software,pipeline,weather}){
   const wisp={size:1,life:.8,color:[.12,.11,.1],opacity:.4,drag:1.8,rise:.6,swell:.5,turn:0}
   const root=new T.Group();root.name='effects'
   const full=software?.7:1
-  const gas=new Gas(1200),streaks=new Streaks(1600),flares=new Flares(200),marks=new Marks(160,120),shimmer=new Shimmer(96)
+  const gas=new Gas(1200),streaks=new Streaks(1600),flares=new Flares(200),marks=new Marks(160,120,160),shimmer=new Shimmer(96)
   const solid=models(root,640),chips=new Rows(640,17)
   root.add(decal(marks.sheet.mesh),mist(gas.mesh),shimmer.mesh,...[streaks.sheet,flares.sheet].map(p=>air(p.mesh)))
   let match=null,crew=[],blast=null,blasts=[]
@@ -130,6 +132,16 @@ export function effects({software,pipeline,weather}){
       d[row+11]=0;d[row+12]=life*between(.7,1.4);d[row+13]=scale*(.3+1.1*big);d[row+14]=big>.5?smoking*big*between(.6,1.2):0;d[row+15]=kind;d[row+16]=0
     }
   }
+  // Fluid that leaves a machine under pressure, and falls in drops. The floor below gets wet. It leaves room for the
+  // sparks, which are in the same pool.
+  function fluid({drop,mist},{x,y,z},v,count,speed,{wide=.2,width=.05,fog=0}={}){
+    for(let i=some(count*full*(1-streaks.rows.count/streaks.rows.most));i>0;i--){
+      n.randomDirection();const s=speed*between(.55,1.1)
+      streaks.drop(x,y,z,(v.x+n.x*wide)*s,(v.y+n.y*wide)*s,(v.z+n.z*wide)*s,3,width*between(.6,1.4),drop)
+    }
+    if(fog)smoke(x+v.x*fog*.5,y+v.y*fog*.5,z+v.z*fog*.5,v.x*speed*.6,v.y*speed*.6,v.z*speed*.6,mist,fog,.5,.4,{rise:-3,drag:3.4,swell:1.2})
+  }
+  streaks.wet=(x,z,width,r)=>{const {pool}=r===Math.fround(OIL.drop.r)?OIL:COOLANT;marks.spill(x,z,width*between(7,13),pool.r,pool.g,pool.b)}
   // Fine gravel that jumps off the floor.
   const grit=(x,z,count,speed,wide)=>{for(let i=some(count*full);i>0;i--){const a=random()*TAU,far=wide*sqrt(random());shards(STONE,x+sin(a)*far,.04,z+cos(a)*far,sin(a)*.5,1.1,cos(a)*.5,1/full,speed,.12,0,1.3)}}
   // A case turns end over end about a level axis, so that it comes to lie on its side: `i`, 0, `k` is the
@@ -140,6 +152,8 @@ export function effects({software,pipeline,weather}){
     g[row+6]=i;g[row+7]=0;g[row+8]=k;g[row+9]=angle;g[row+10]=rate
     g[row+11]=0;g[row+12]=life;g[row+13]=scale;g[row+14]=0;g[row+15]=BRASS;g[row+16]=0
   }
+  // A case that was crushed in the breech falls out.
+  function spit({x,y,z},v,s,way=random()*TAU){brass(p.set(x,y,z),v,sin(way),cos(way),random()*TAU,between(5,12),.42+.5*s,between(4,6))}
   // The empty case leaves the breech on the outer side of the gun.
   function eject(c,mount,x,y,z,a,b,d,s){
     const {drive,mech}=c.f,{joint}=mech.mounts[mount]
@@ -509,7 +523,7 @@ export function effects({software,pipeline,weather}){
   }
   function reset(){
     for(const pool of [streaks,flares,marks])pool.rows.count=0
-    gas.clear();shimmer.clear();marks.old.count=chips.count=0;match=null;crew=[];blasts=[]
+    gas.clear();shimmer.clear();marks.old.count=marks.wet.count=chips.count=0;match=null;crew=[];blasts=[]
   }
 
   // For whatever burns and breaks. `size` is in metres, `v` the speed of the thing.
@@ -520,6 +534,7 @@ export function effects({software,pipeline,weather}){
     smoke:(x,y,z,s,v)=>smoke(x,y,z,v.x+between(-.4,.4),v.y+1.4,v.z+between(-.4,.4),[.075,.07,.065],s*.8,1.9,.42,{rise:3.2,drag:.8,swell:1.4}),
     puff:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y,v.z,POWDER,s*.85,.8,.4,{rise:.8,drag:3.2,swell:.9}),
     steam:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y+.4,v.z,STEAM,s*1.3,1.9,.26,{rise:1.4,drag:.9,swell:1.1}),
+    hiss:(x,y,z,s,v)=>smoke(x,y,z,v.x,v.y,v.z,STEAM,s,.75,.2,{rise:2,drag:3,swell:1.3}),
     trail:(x,y,z,s,v)=>smoke(x,y,z,v.x*.25,v.y*.25,v.z*.25,[.085,.08,.075],s*.7,1.2,.38,{rise:2.4,swell:1}),
     flame(x,y,z,s,v){if(v.lengthSq()<1&&random()<.1)shimmer.heat(x,y+s*1.4,z,s,1.1,.8,1.6);if(random()<.4)gas.add(FLAME,x,max(0,y-s*.35),z,v.x*.6,v.y*.6,v.z*.6,{size:s*between(1.7,2.7),life:between(.9,1.5),color:SOOT,opacity:.9,burn:1,drag:2,turn:0})},
     streamer(x,y,z,s,v){gas.add(BLAST,x,y,z,v.x*.4,v.y*.4,v.z*.4,{size:s*between(.7,1.1),life:between(.9,1.5),color:SOOT,burn:1.2,opacity:.8,drag:2,rise:1,start:.06,turn:random()*TAU})},
@@ -530,5 +545,5 @@ export function effects({software,pipeline,weather}){
   }
   const burst=(kind,at,{size=1,v=still}={})=>kinds[kind](at.x,at.y,at.z,size,v)
 
-  return {root,gas,shimmer,event,update,face,reset,burst,light,lamp,spray,shards,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
+  return {root,gas,shimmer,event,update,face,reset,burst,light,lamp,spray,shards,fluid,spit,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
 }

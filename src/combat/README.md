@@ -110,7 +110,7 @@ Guns, thrusters and jumps draw on one budget of 100, so nobody can fire everythi
 zones:{
   core:{hp:420,vital:true,armor:{front:.8,rear:1.3},parts:['hull']},
   armR:{hp:190,sheds:true,weapons:['rifle'],parts:['upperarm.R','rifle']},
-  legL:{hp:210,parts:['thigh.L','shin.L'],lost:{speed:.55,turn:.7,jump:false}}
+  legL:{hp:210,parts:['thigh.L','shin.L'],lost:{speed:.45,turn:.7,jump:false}}
 },
 hit:[
   {zone:'core',part:'hull',box:[[0,7,0],[3.4,2,3]]},             // centre and full size, optional turn
@@ -118,9 +118,40 @@ hit:[
 ]
 ```
 
-A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
+A zone also has armour plate and machinery, which decide how well it works long before it is lost. See [Armour and machinery](#armour-and-machinery).
+
+A mech goes down when a `vital` zone reaches 0. When any other zone reaches 0, its `weapons` stop working and `lost` scales its speed and turning. `lost:{feed:{gun:1.8}}` makes that gun wait 1.8 times as long between bursts, for a zone that feeds it. A zone that `sheds` breaks off: its parts disappear and shots pass through. A zone with `bolted:true`, such as Kestrel's shield, is a loose piece of armour. What is more than it has left goes on along the same line into whatever is behind it. A plate with `over:1.1` counts as struck even where the hit volume of the hull or a limb reaches up to 1.1 m out past it. A shield or a gun in front of it still takes the shot. A lost zone that stays on passes half of later damage to the core. `armor` multiplies damage by the side it came from: `front`, `side`, `rear` or `top`.
 
 Hit volumes move with the joint of their part. Use one volume per moving part, so that a gap in the body is a gap for shots too.
+
+## Armour and machinery
+
+The health of a zone is its structure. What the pilot notices is what sits inside it. Every zone with machinery has armour plate on each side, and the machinery sits at a real place behind it: the knee in the knee, the reactor in the chest, the loader at the back of the gun. [wear.js](wear.js) has the rules and all numbers, [mech/works.js](../mech/works.js) the usual set that a mech gets from its joints, jets and guns.
+
+1. A hit meets the plate of the side it came from. The legs look where the hips look. The chest, the arms, the head and all that hangs on them look where the chest looks, so a pilot can turn a hole away and still aim. The plate wears by the damage of the shot. While it holds, it takes up to a seventh off the structure, and a quarter of the shot gets through to the machinery, three fifths when the plate is about to go.
+2. When a plate has nothing left, a `breach` event names the side. From then on every shot at that side goes all the way in and hurts a sixth more.
+3. What gets through wears the machinery close to the line of the shot, most of all the closest piece. A shot that passes none does next to nothing to it. A shot goes 2.2 m deep, so from the front it never gets to the radiator and the thrusters: those take somebody behind you. `wear` goes from 0 to 1. The first twentieth costs nothing. From there the function falls evenly until the piece is dead at .95. A `fail` event tells each time a piece becomes `worn` (.16), `failing` (.5) or `dead` (.95).
+4. The machinery of a lost zone is dead. A lost leg is never better than one with three dead joints.
+
+| Kind | What gets worse with its wear |
+| --- | --- |
+| `hip` | Walking speed, turning |
+| `knee` | Walking speed, height of a jump, the kick that the mech can take. From two fifths on it gives way (`buckle`) when the mech lands: a stumble, and near its end one knee on the floor. It also gives way, never more than a stumble and at most once in 8 seconds, when the thrusters go out at speed and the legs have to stop the mech, and when a heavy shove catches it on its feet. The worse the knee, the less it takes |
+| `ankle` | Grip: the mech starts late and slides on when it stops or turns. One dead ankle doubles the way that it needs to stop from full thrust. Height of a jump |
+| `shoulder` | The arm turns slower, sticks and jerks. Its guns also lose their `gimbal`, the last degrees to the target, down to a sixth |
+| `elbow` | The guns of that arm shake |
+| `motor` | The same as a shoulder, for a gun on a mount of its own |
+| `barrel` | It is bent, so shots go to one side: always the same one, up to 2.2 degrees, away from the shot that bent it. They also scatter. A beam loses up to two fifths of its damage |
+| `feed` | Reloads take up to 1.8 times as long. A lost belt and the stance multiply with that. A gun with tubes on both sides of the body has two loaders and waits for both. The hit that takes a loader to failing, and the one that kills it, jam the gun there and then (`jam`), until its mech has worked it free (`cleared`). Weapons with one loader are one gun: all of them are stuck, and the events name the one that the loader is called after. A second hit makes a jam longer and does not start it again. A launcher leaves up to three of four rockets in their tubes (`misfire`) |
+| `reactor` | Guns and thrusters make more heat, the chest turns slower. From half its wear a long burn of the thrusters cuts out for half a second (`stutter`). They light again without the heat for it |
+| `cooling` | The mech cools slower, also with open vents |
+| `thruster` | Speed on thrusters. With more thrust left on one side the mech turns and drifts to the other |
+| `gyro` | The kick and the pushes that the mech can take, and the circle of its aim |
+| `optics` | Missiles turn slower and lock on in a narrower cone, guns scatter, and the lead on a moving target takes up to three times as long to work out |
+
+Legs and thrusters are apart on purpose. A mech with ruined knees still flies well, but every landing hurts. One without thrusters has to walk.
+
+`f.works[id]` is one piece: `wear`, `stage` (0 to 3), `zone` and `spec`, its row in the blueprint. `f.zones[z].plate` has the health left on each side, or null for a zone without plate, and `f.zones[z].whole` what it had at first. `f.strain` has the finished factors, and `f.strain.k[id]` how much of each piece is gone, 0 to 1. `f.strain.bend[mount]` is how many radians the barrel on that mount points to the left and up of its line. `f.drive.strain` is the same object, for the animation. `flaw(f,spec,mount)` says what is wrong with a gun. Its `slow` is the whole factor on the reload, with the lost belt but without the stance: a gun that is `ready` needs `clock*slow` seconds. `f.facing(zone,dir)` is the side of a zone that a shot along `dir` meets, and `health(f,work)` the damage that kills a piece, both also for the pilots. `f.wound({'knee.L':.7})` wears machinery by hand, for a test or a film. `f.condition(zone)` and `f.restore(zone,state)` save plate and machinery and put them back, as a gun does that changes hands.
 
 ## Support systems
 
@@ -161,6 +192,12 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `hit` | `who, by, weapon, struck, zone, side, damage, hp, at, dir`: `struck` is the zone that was hit. `zone` is the one that lost health, which is the core when `struck` was already lost. `dir` is the way of the blow. `weapon` is not always a gun: `tower`, `slab` and `rack` fell on the mech, `ring` and `count` are rules of the match. The page adds `surface`, the real spot on the armour, see [damage](../damage/README.md) |
 | `hinder` | `who, by, stun, slow` |
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
+| `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
+| `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
+| `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long, or longer when it is hit again. It works again |
+| `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
+| `stutter` | `who, at`: a failing reactor cut the thrusters |
+| `buckle` | `who, leg, cause, power, at`: a bad knee gave way. `cause` is `land`, `stop` or `shove`. A `stagger` or a `fall` follows |
 | `down` | `who, by, at` |
 | `overheat`, `cooled` | `who` |
 | `vent` | `who, open`: the heat vents open or shut |
@@ -232,7 +269,7 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 
 | Call | Effect |
 | --- | --- |
-| `fighter.mend(zone,share)` | Gives a zone back `share` of its armour. A zone that was lost works again, with its weapons |
+| `fighter.mend(zone,share)` | Gives a zone back `share` of its health, its plate and its machinery. A zone that was lost works again, with its weapons |
 | `fighter.station({at,yaw})` | Puts a mech somewhere else, at rest. Damage and heat stay |
 | `fighter.cease()` | Stops every shot that is being wound up or fired |
 | `battle.clear()` | Takes away every shot, mine and pool, with a `fade` for each |
@@ -241,7 +278,8 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | --- | --- |
 | `battle` | `time`, `tick`, `ended`, `arena`, `fighters`, `shots`, `fields`, `clouds`, `solids` (what stops shots and mechs now). `cover`, `falling`, `sinking` and `terrain` are in [breakable cover](../arena/cover/README.md) |
 | `battle.fighters[i]` | `id`, `team`, `name`, `mech` (the blueprint), `drive`, `alive`, `health` (1 to 0), `heat`, `overheated`, `venting`, `ventLeft` (seconds until the vents have done their work), `spread` (radians), `stun`, `slow`, `away` (thrown zones), `middle` (its place in the air or on the ground), `centre` (the point to aim at), `volumes`, `kick` (`{standing,now}`, what it can take in kN·s), `braceState` (`{name,kind,phase,clock,level,bite}` or null), `open` (`{why,left}` while it cannot act or defend itself, or null), `given(name)` (what its stance does to `cooldown`, `spread`, `windup`, `heat` or `swap`), `askBrace(seconds)` |
-| `.zones[name]` | `hp`, `max`, `vital`, `lost`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
+| `.works[id]`, `.strain` | Its machinery and what the wear costs, see [Armour and machinery](#armour-and-machinery) |
+| `.zones[name]` | `hp`, `max`, `vital`, `lost`, `plate`, `whole`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
 | `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |

@@ -3,7 +3,7 @@
 import {O, PI, shape} from '../../mech/forge.js'
 import {slab} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
-import {cannon, barrels, MUZZLE} from './guns.js'
+import {cannon, barrels, MUZZLE, WAIST} from './guns.js'
 
 // Its axis, and where the origin of the cannon lies, in the frame of the coupling.
 const X=-.93,Z=-1.02
@@ -14,8 +14,8 @@ export default {
   finishes:{light:[0x5b2013,.4,.5],armor:[0x38140f,.42,.52],white:[0xa8a190,.22,.5],ivory:[0xa8a190,.16,.5],
     graphite:[0x34353b,.5,.48],mid:[0x55524f,.5,.46],frame:[0x3b3c42,.62,.42]},
   weapon:{kind:'shell',damage:3.5,burst:15,gap:.06,cooldown:.6,windup:.3,speed:170,range:46,spread:.026,heat:19,kick:.12},
-  muzzle:[X,0,Z+MUZZLE],
-  joints:{barrels:{at:[X,0,Z],spin:{axis:[0,0,1],by:{spun:30}}}},
+  muzzle:[X,0,Z+MUZZLE],tip:'barrels',
+  joints:{barrels:{at:[X,0,Z+WAIST],spin:{axis:[0,0,1],by:{spun:30}}}},
   parts:{
     body:{
       hit:[{box:[[X,0,Z+.2],[1.3,1.4,2.2]]}],

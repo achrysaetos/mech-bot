@@ -8,11 +8,13 @@ import {cast} from '../combat/shapes.js'
 import {returns} from './crew.js'
 import {clearance, pathsIn} from './paths.js'
 import {corner} from './corners.js'
-import {bearing, dodge, flat, steer} from './feet.js'
-import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, tunnel, volley, yields} from './gunnery.js'
+import {bearing, dodge, flat, guard, shields, steer} from './feet.js'
+import {STEP, BANDS, CHANCE, WORTH, ahead, big, flight, guns, loaded, topples, tunnel, volley, worn, yields} from './gunnery.js'
+import {pick, spot} from './marks.js'
+import {breath, flaw} from '../combat/wear.js'
 import {playbook} from './pilots/index.js'
 
-const {PI,min,max,abs,hypot,exp,sqrt,sin,cos}=Math
+const {PI,min,max,abs,hypot,exp,sqrt,sin,cos,atan2}=Math
 const clamp=(n,lo,hi)=>max(lo,min(hi,n)),mix=(a,b,u)=>a+(b-a)*u,vector=(...v)=>new Vector3(...v)
 const THINK=12,LOOK=4                    // ticks between two thoughts, and between two looks at the target and the triggers
 const HOT=97
@@ -41,10 +43,15 @@ export class Autopilot{
     Object.assign(this,{match,battle,f,id,skill,seed:(seed*2654435761)>>>0})
     this.sway=mix(.12,.008,skill);this.react=mix(.6,.2,skill);this.book=playbook(f.mech)
     this.tick=id*5%THINK;this.core=max(...Object.values(f.zones).filter(z=>z.vital).map(z=>z.max))
-    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),den:vector(),camps:0,hid:false,yaw:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
+    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),den:vector(),camps:0,hid:false,yaw:0,chest:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
     this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={};this.pain=0
     this.way=0;this.gear=0;this.since=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
-    this.pull={};this.gun=null;this.lead=0;this.mark=null;this.part=null
+    this.pull={};this.gun=null;this.lead=0
+    // The part that it shoots at, when it looks for a better one, and when it last saw this one (marks.js).
+    this.mark=null;this.part=null;this.eyes=this.shown=0;this.taste={}
+    // What its own damage makes it do: how much of it lies open and how far it turns its hips away (feet.js), how far
+    // each bent gun shoots beside the mark, as far as it has found out, and whether it lets a sick reactor rest.
+    this.bared=this.cant=0;this.shields=shields(f);this.learnt={};this.rest=false
     this.plan=null;this.at=null;this.news=null;this.said=null;this.nook=null;this.left=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.heard=0;this.vent=false;this.puff=0;this.press=0
     for(let i=0;i<5;i++)this.random()
     this.side=this.random()<.5?1:-1
@@ -92,11 +99,11 @@ export class Autopilot{
     }
     for(const k in this.grudge)this.grudge[k]*=.8
     if(pick===this.foe)return
-    this.foe=pick;this.part=null;this.noticed=this.spent=0;this.threat=1;this.heard=this.battle.time
+    this.foe=pick;this.part=null;this.eyes=0;this.taste={};this.noticed=this.spent=0;this.threat=1;this.heard=this.battle.time
     if(!this.book.plans[this.plan?.id]?.own)this.plan=this.nook=null
     if(!pick)return
     const {mind}=this,{pos}=pick.drive
-    Object.assign(mind,{lost:0,view:0,met:false,dug:false,camps:0,yaw:bearing(pos,this.f.drive.pos)})
+    const yaw=bearing(pos,this.f.drive.pos);Object.assign(mind,{lost:0,view:0,met:false,dug:false,camps:0,yaw,chest:yaw})
     mind.pos.copy(pos);mind.vel.set(0,0,0);this.watch(0);this.drift.copy(mind.vel)
   }
   // Follow the target by eye. Out of sight, it only guesses on from where the target was last seen.
@@ -108,7 +115,7 @@ export class Autopilot{
     }
     if(mind.seen){
       mind.view=mind.lost>GLANCE?0:mind.view+dt
-      mind.pos.copy(pos);mind.vel.copy(vel);Object.assign(mind,{yaw,y:altitude,lost:0,met:true,dug:foe.braceState?.level>.5})
+      mind.pos.copy(pos);mind.vel.copy(vel);const {x,z}=foe.fore('core');Object.assign(mind,{yaw,chest:atan2(x,z),y:altitude,lost:0,met:true,dug:foe.braceState?.level>.5})
       return
     }
     if(!mind.lost){
@@ -138,6 +145,7 @@ export class Autopilot{
       d,to,soon:max(0,d-closing*1.2),                         // metres now, and in about a second
       seen:mind.seen,lost:mind.lost,met:mind.met,
       still:mind.vel.length()<2.5,
+      lame:max(0,1-(.6*foe.strain.boost+.4*foe.strain.speed)*foe.wounds.speed), // how much of its running and walking the target has lost
       dug:mind.dug,                                           // it was in its stance when last seen
       hid:mind.lost>0&&mind.hid,                              // it went behind something, and not I
       camps:flat(mind.den,mind.pos)<HAUNT*1.5?mind.camps:0,   // how often it has gone out of sight just there
@@ -149,6 +157,8 @@ export class Autopilot{
       cool:!this.battle.glows?.(f)&&f.heat<40,                // smoke would hide it
       threat:this.threat,                                     // how much of the target's firepower is ready
       calm:this.battle.time-this.heard,                       // seconds since the target last fired
+      legs:min(1,f.strain.speed*f.wounds.speed),jets:min(1,f.strain.boost*f.wounds.speed), // what its own legs and thrusters have left
+      bare:this.bared,                                        // how much of its own hull lies open to the target
       ready:alpha?heavy.reduce((sum,w)=>sum+(w.phase==='ready'&&!w.clock?volley(w.spec):0),0)/alpha:0
     }
   }
@@ -156,11 +166,13 @@ export class Autopilot{
   rack(){
     const {f,mind,book,battle}=this,{hand}=f
     if(!this.armed)return null
+    // With its own gun bent or stuck, any other one is worth the walk.
+    const own=f.weapons[hand.home],{stray,left}=worn(f,own),ruin=1-left*min(1,.02/max(.02,stray))
     let best=null
     for(const r of battle.racks||[]){
       const id=r.gun?.id??r.spare?.id,at=vector(r.at[0],0,r.at[1]),d=flat(at,f.drive.pos)
       if(!id||!f.weapons[id]||r.phase==='called'&&id!==hand.home||r.phase==='leaving'||r.phase==='gone'||r.taker!=null&&r.taker!==f.id||hypot(...r.at)>this.match.ring-4||buried(battle,r))continue
-      const worth=id===hand.home?this.bare?1:0:this.borrowed?0:book.likes?.[id]??.5
+      const worth=id===hand.home?this.bare?1:0:this.borrowed?0:(book.likes?.[id]??.5)+.6*ruin
       const ahead=flat(at,mind.pos)-d,score=worth-d/160+min(.2,ahead/150)
       if(worth&&(!best||score>best.score))best={id,at,d,ahead,worth,score,own:id===hand.home}
     }
@@ -214,33 +226,19 @@ export class Autopilot{
     plan.begin?.(s,this)
     const say=typeof plan.say==='function'?plan.say(s,this):plan.say
     this.plan={id,say,since:this.battle.time,least,most:most*(1+this.normal()*.12)}
-    this.part=null;this.said=id;this.mood={}
+    this.said=id;this.mood={};this.eyes=0
     if(!again)this.news={plan:id,say}
   }
-  // Which part of the target to shoot at: the core, or a limb worth more than the time it costs. Light
-  // guns knock reactive bricks off first.
-  // It stays on that part for as long as the plan lasts.
+  // Which part of the target to shoot at, see marks.js. It looks for a better one now and then.
   look(){
-    const {foe,f,mind}=this
-    if(!mind.seen){this.mark=null;return}
-    const from=this.gun?f.drive.bore(this.gun.spec.mounts[0]).at:this.eye(f.drive.pos)
-    const armed=Object.values(foe.weapons).filter(w=>!w.disabled).length
-    const middle=v=>v.shape==='box'?v.at:v.a.clone().lerp(v.b,.5)
-    const blunt=this.gun?.spec.splash>3?.4:1            // shells that burst are for the middle of the target
-    let best=-1,pick=null,mark=null
-    this.mark=null
-    for(const v of foe.volumes){
-      const zone=foe.zones[v.zone],plan=foe.mech.zones[v.zone]
-      if(zone.lost&&!zone.vital)continue
-      const at=middle(v),size=v.shape==='box'?max(v.half[0],v.half[2])*2+v.half[1]:v.r*2+v.a.distanceTo(v.b)*.5
-      // The last weapon stays on: a fight should end with a knockout, not with a disarmed mech.
-      const arms=(plan.weapons||[]).filter(id=>!foe.weapons[id].disabled).length,brick=/^brick/.test(v.zone)
-      const gain=brick?this.gun&&!big(this.gun.spec)?.12:0:zone.vital?1.5+(1-foe.health)*2:((arms<armed?arms*.7:0)+(plan.lost?.speed?.4:.1))*this.skill*blunt
-      const score=(gain/(zone.hp/foe.toughness+50)*100*sqrt(size)+(this.part?0:this.random()*.25)+(v.zone===this.part?.4:0))*(this.sees(from,at)?1:.12)
-      if(score>best){best=score;pick=v.zone;mark=at}
+    const {foe,f,battle}=this
+    if(!this.mind.seen){this.mark=null;return}
+    if(battle.time>=this.eyes||foe.zones[this.part?.zone]?.lost){
+      this.part=pick(this,this.gun?f.drive.bore(this.gun.spec.mounts[0]).at:this.eye(f.drive.pos))
+      this.eyes=battle.time+mix(.9,.4,this.skill)
     }
-    if(!pick)return
-    this.part=pick;this.mark=mark.clone().sub(foe.drive.pos);this.mark.y-=foe.drive.altitude
+    this.mark=this.part?spot(foe,this.part).sub(foe.drive.pos):null
+    if(this.mark)this.mark.y-=foe.drive.altitude
   }
   think(){
     if(--this.review<=0||!this.foe?.alive){this.review=5;this.choose()}
@@ -253,9 +251,10 @@ export class Autopilot{
     // to a lobbed weapon that is ready, because that one has to aim much further ahead.
     const may=this.kit.filter(w=>this.may(w)),kit=may.length?may:this.kit
     const lob=this.tick%240<100&&kit.find(w=>w.spec.lob&&s.d<w.spec.range&&(w.phase!=='ready'||!w.clock))
-    this.gun=lob||kit.map(w=>[volley(w.spec)*CHANCE[w.spec.kind](w.spec,s.d,this.foe.mech,this.sway)/(.25+w.clock),w]).sort((a,b)=>b[0]-a[0])[0]?.[1]||null
+    this.gun=lob||kit.map(w=>{const {stray,left}=worn(this.f,w);return [volley(w.spec)*left*CHANCE[w.spec.kind](w.spec,s.d,this.foe.mech,this.sway+stray)/(.25+w.clock),w]}).sort((a,b)=>b[0]-a[0])[0]?.[1]||null
     this.look()
     steer(this,this.orders,s)
+    this.cant=guard(this,s)
   }
   get charging(){return this.kit.some(w=>big(w.spec)&&w.phase==='windup')}
   // Metres from the middle at which it can still stand. The ring that closes in overtime takes some more.
@@ -269,6 +268,8 @@ export class Autopilot{
     if(this.match.phase!=='overtime'||hypot(pos.x,pos.z)<this.match.ring-this.f.mech.chassis.radius-CLOSE)return orders
     return {...orders,at:null,pace:'run',brace:false,firm:false}
   }
+  // How well its radiator still keeps up with its reactor, from 1 to about .3. A beginner finds out when it overheats.
+  get cool(){const {cooling,heat}=this.f.strain;return mix(1,min(1,cooling/heat),this.skill)}
   // How hot it thinks it is. A beginner misses part of the heat, and overheats.
   get warmth(){return this.f.heat-30*(1-this.skill)**2}
   // What the plan asks of the feet and the hands right now.
@@ -281,14 +282,15 @@ export class Autopilot{
       this.pain+=e.damage/this.core
       this.grudge[e.by]=(this.grudge[e.by]||0)+e.damage;this.wobble[0]+=this.normal()*.004*min(4,e.damage/12)
     }else if(e.type==='fire'&&e.who===this.foe?.id)this.heard=battle.time
+    else if(e.type==='fire'&&e.who===f.id)this.learn(e)
     if(this.foe)this.watch(dt)
     if(this.tick++%THINK===0)this.think()
     const {foe,mind,orders}=this
     if(!foe?.alive)return {forward:0}
     if(this.tick%LOOK===0)dodge(this)
     const {pos}=drive
-    // It only learns the target's speed with a delay, so a sudden turn makes it miss.
-    this.drift.lerp(mind.vel,1-exp(-dt/mix(.42,.1,this.skill)))
+    // It only learns the target's speed with a delay, so a sudden turn makes it miss. Dim sensors make that longer.
+    this.drift.lerp(mind.vel,1-exp(-dt*min(1,f.strain.sight)/mix(.42,.1,this.skill)))
     const base=vector(mind.pos.x,mind.y,mind.pos.z).add(this.mark||vector(0,foe.mech.height*(mind.seen?.5:orders.through?.4:.15),0))
     const far=flat(base,pos),{gun}=this
     const lead=gun?ahead(flight(gun.spec,far,base.y-pos.y))*(gun.spec.kind==='missile'?.4:1):0
@@ -299,16 +301,31 @@ export class Autopilot{
     const shake=this.sway*(.5+min(.7,abs(track)*2.5)+.7*drive.boost+min(1,abs(drive.angular)*.4)+(f.stun>0?2:0))*sqrt(f.given?.('spread')??1)
     for(const i of [0,1])this.wobble[i]+=-this.wobble[i]*dt*2.2+shake*this.normal()*sqrt(dt*4.4)
     const across=vector(base.z-pos.z,0,pos.x-base.x).normalize()
-    this.spot.copy(base).addScaledVector(across,this.wobble[0]*far);this.spot.y=max(.4,this.spot.y+this.wobble[1]*far*.6)
+    // With a bent barrel it aims beside the mark, on the other side.
+    const [off,up]=this.off(gun)
+    this.spot.copy(base).addScaledVector(across,(this.wobble[0]-off)*far);this.spot.y=max(.4,this.spot.y+(this.wobble[1]*.6-up)*far)
 
     const {dash}=this,way=dash?dash.way:this.way,gear=dash?2:this.gear
     const lit=f.lit||drive.boost>=.5,affords=heat=>this.warmth+heat<100
-    const input={forward:0,side:0,steer:0,boost:gear===2&&(lit||affords(HEAT.boost)),jump:this.hop&&affords(HEAT.jump),aim:this.spot.toArray(),target:mind.seen?foe.id:null}
-    const turn=orders.face==='way'&&gear&&!dash?this.way:bearing(pos,this.spot)
+    // A sick reactor cuts the thrusters after a while. It lets go of them just before, and burns in short hops.
+    const most=breath(f)-mix(-1,.25,this.skill)
+    this.rest=this.rest?f.burn>.2:f.burn>most
+    const input={forward:0,side:0,steer:0,boost:gear===2&&!this.rest&&(lit||affords(HEAT.boost)),jump:this.hop&&affords(HEAT.jump),aim:this.spot.toArray(),target:mind.seen?foe.id:null}
+    const turn=orders.face==='way'&&gear&&!dash?this.way:bearing(pos,this.spot)+(dash?0:this.cant)
     input.steer=clamp(wrap(turn-drive.yaw)*3.4/c.turn,-1,1)
     if(gear){const local=wrap(way-drive.yaw);input.forward=cos(local);input.side=sin(local)}
     if(this.tick%LOOK===0)this.trigger(far)
     return Object.assign(input,this.pull,this.levers(orders,dash))
+  }
+  // Where this gun throws its shots, to the left and up, as far as the pilot has found out.
+  off(gun){return this.learnt[gun?.id]??[0,0]}
+  // It sees where its own shots go, and learns that a barrel is bent. Never quite to the end.
+  learn({weapon,mount}){
+    const {f,skill,learnt}=this,{spec}=f.weapons[weapon],{bend}=flaw(f,spec,mount)
+    if(!bend){delete learnt[weapon];return}
+    if(!this.mind.seen)return
+    const now=this.off({id:weapon}),part=mix(.05,.35,skill)/sqrt(spec.burst)
+    learnt[weapon]=now.map((n,i)=>n+(bend[i]*mix(.4,.9,skill)-n)*part)
   }
   // Everything that is neither a foot nor a trigger: the stance, the vents, smoke, and a gun from a rack.
   levers({brace=false,smoke=false,swap=false,blind=false,through=false},dash){
@@ -317,7 +334,7 @@ export class Autopilot{
     // them open for a moment.
     // A beginner thinks of it late.
     const alone=this.vent?!mind.seen||mind.view<this.react*2:mind.lost>GLANCE
-    this.vent=!blind&&!through&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill))&&alone
+    this.vent=!blind&&!through&&!f.overheated&&f.heat>(this.vent?4:mix(60,22,this.skill)*mix(.5,1,this.cool))&&alone
     // One press for each plan.
     if(smoke&&this.puff!==plan.since&&this.charges('smoke')){this.puff=plan.since;this.press=battle.time+.1}
     return {brace:!!brace&&!dash,vent:this.vent,smoke:battle.time<this.press,swap:!!swap&&!f.swap&&!!battle.offer?.(f)}
@@ -327,7 +344,9 @@ export class Autopilot{
   // Pull a trigger only for a gun that the plan allows and a shot that is worth its heat. The guns that
   // the plan is about come first: the others leave enough room for them.
   trigger(far){
-    const {f,foe,battle,mind}=this,{main=null,heat:cap=75,blind=false,reckless=false,through=false}=this.orders
+    const {f,foe,battle,mind}=this,{main=null,heat:most=75,blind=false,reckless=false,through=false}=this.orders
+    // One that no longer gets rid of its heat keeps more of it free.
+    const cap=most*mix(.6,1,this.cool)
     const pull=this.pull={primary:false,secondary:false,special:false}
     if(f.overheated||this.vent||f.stun>0||!blind&&!through&&(!mind.seen||mind.view<this.react))return
     const {kit}=this,ready=kit.filter(w=>w.phase==='ready'&&w.clock===0)
@@ -339,9 +358,10 @@ export class Autopilot{
       // One trigger fires every gun in its slot, so it costs the heat of them all.
       const {spec}=w,group=ready.filter(o=>o.spec.slot===spec.slot),more=pull[spec.slot]?0:group.reduce((sum,o)=>sum+o.spec.heat,0)
       if(!this.may(w)||!mind.seen&&!through&&spec.splash<3||!(reckless&&main?.(w,this))&&topples(f,group))continue
-      const most=foe.health<.12?HOT:main?main(w,this)?cap:cap-saved:thrift(w)>best*.55?cap:cap-22
-      if(more&&heat+more>most)continue
-      if(WORTH[spec.kind](battle,f,foe,w,aim)){pull[spec.slot]=true;heat+=more}
+      const top=foe.health<.12?HOT:main?main(w,this)?cap:cap-saved:thrift(w)>best*.55?cap:cap-22
+      // A cold machine may always fire.
+      if(more&&heat>8&&heat+more>top)continue
+      if(WORTH[spec.kind](battle,f,foe,w,{...aim,off:this.off(w)})){pull[spec.slot]=true;heat+=more}
     }
   }
 
@@ -357,7 +377,7 @@ export class Autopilot{
   // It stands in its corner again, everybody has moved, and so has the cover.
   regroup(){
     this.foe=this.plan=this.nook=this.nooks=this.left=this.said=this.dash=this.mark=this.at=null;this.vent=this.hop=false;this.pull={}
-    this.gear=this.stuck=this.detour=this.nerve=this.pain=this.noticed=this.review=0
+    this.part=null;this.gear=this.stuck=this.detour=this.nerve=this.pain=this.noticed=this.review=0
     this.drift.set(0,0,0)
   }
 }

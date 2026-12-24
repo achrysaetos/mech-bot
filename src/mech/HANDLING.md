@@ -8,6 +8,7 @@
 | --- | --- |
 | The gun follows its target like a heavy thing on a motor | `servo.js` |
 | The kick runs through gun, arm, chest and hips | `kickback.js` |
+| Worn arms hang, are heaved up and shake. Bent barrels | `slack.js` |
 | Poses of the four phases of a gun swap | `handover.js` |
 | The arm takes hold of the gun in the rack | `reach.js`, `meet()` |
 | Everything of one mech | `src/mechs/<id>/handling.js` |
@@ -36,6 +37,8 @@ export const handling={
 | `guns.<id>.wind` | clip over the windup, 0 to 1. After the shot its last pose fades out by itself, over what `salvo` and `reload` add |
 | `guns.<id>.salvo` | clip over a burst, 0 at the first shot and 1 at the last. `reload` has to begin with the pose it ends in |
 | `guns.<id>.reload` | clip over the wait for the next shot, 0 to 1. `dug` scales it in the stance |
+| `guns.<id>.jam` | clip over the time that the gun is jammed, 0 to 1. The same drive that moves it in a fight does it: the breech is pounded on the hip, a slide is torn back |
+| `guns.<id>.cycle` | `{open:keys,recoil:keys}`: which moving parts of the gun work during the jam. The keys are like those of `open` |
 | `guns.<id>.burn`, `shake` | the pose while a beam burns, at `t` 1, and how many radians the arm trembles |
 | `guns.<id>.open`, `load` | `[t,level]` keys over the same wait. They drive the signals `open.<id>` and `load.<id>`. Every gun in the table also gets `reload.<id>`, which runs from 0 at the shot to 1 when the next one can go |
 | `guns.<id>.ram` | `{at,kick,from,thump}`: a shell is rammed home at `at`, and the body feels it |
@@ -45,12 +48,29 @@ export const handling={
 | `body` | for a stance that clips can't show: `drive=>({reset,step(dt,input),pose(rig,signals),share})`. It poses the whole body itself, and `share`, 0 to 1, tells how much of the body is its own. Stiletto's slide is one (`src/mechs/stiletto/skate.js`) |
 | `brace.firm` | joints that stop swinging in the stance, with all that hangs from them: a shield that stands on the floor |
 | `brace.ready` | how much of `ready` stays in the stance, .35 if you leave it out. 0 when the stance puts an arm in an exact place |
+| `limp` | `{L:{joint:[x,y,z]}}`: how an arm hangs when its shoulder is dead, in radians from the rest pose. For an arm that carries something long or wide. The rest hang straight down |
 | `vent` | the pose while it vents heat, at `t` 1 |
 | `swap` | own clips in place of the shared `drop`, `reach`, `lock` and `wake` |
 
 `kick` is measured at a third of what the body can take standing. Bigger and smaller shots scale from there by the `impulse` of the weapon, and the limit of the stance makes the body stiffer.
 
 The guns from the crane have their own rows in `carried.js`, one for all mechs. A mech that wants another answer to one of them names it in its own `guns`.
+
+## Worn arms and guns
+The rules wear out the machinery ([Armour and machinery](../combat/README.md#armour-and-machinery)). `drive.strain.k[id]` says how much of a piece is gone, from 0 to 1, and everything below grows with it. Nothing starts at a stage.
+
+| Hurt | What you see | File |
+| --- | --- | --- |
+| `shoulder` | At rest the arm hangs. To aim, the chest leans back and heaves it up, late. The gun is carried low and close to the body. It sinks between shots, sticks, and breaks loose with a jolt. A shot throws it further and it comes back slower. The plate over the shoulder sinks with it. A shield goes down beside the leg, and shots pass where it was | `slack.js`, `servo.js`, `kickback.js`, `follow.js` |
+| `elbow` | The forearm shakes, most of all while it holds the gun up and right after a shot | `slack.js` |
+| `motor` | A turret turns in fits, leans over to its side and nods under its line. A dead one hangs | `servo.js`, `slack.js` |
+| `barrel` | It is bent, seven times as far as its shots go astray, and to the same side. The aim does not know | `slack.js` |
+| `feed` | The clip of the reload runs as slowly as the reload. In a jam the mech works the gun free with `jam` and is back on its target when the rules say `cleared`. A swap, a stun or the loss of the gun ends it half way | `handling.js`, the table of the mech |
+| `feed` of a launcher | A rocket that does not leave coughs in its tube and jerks the launcher forward. The salvo has holes | `handling.js` |
+
+- The aim sees the hang, the heave and the sag, and points the gun in spite of them. The rest is a `kick`: the aim does not take it back, and shots do not go wrong because of it. What a worn part does to the shots is in the rules.
+- A gun needs a joint for its barrel, and the muzzle has to sit on it. Else the whole gun bends at the wrist. Give it a name with a colon, like `tube.L:front`: `follow` leaves those alone.
+- Look at one with `f.wound({'shoulder.R':1})`.
 
 ## Rules of thumb
 - A clip adds to what is below it, so an empty key means no change. Leave the legs to the walk: shift `base` and the knees follow.
@@ -66,4 +86,4 @@ The guns from the crane have their own rows in `carried.js`, one for all mechs. 
 `drive.servo()` points the guns, and it measures the pose without the kick. A shot leaves from where the muzzle is seen, along `drive.bore(mount)`, the line without the kick. So a body that is rocked by its own cannon looks the part and still hits what it aimed at.
 
 ## Checks
-`node tools/swap-test.mjs` checks that the arm meets the gun. `npm run check -- <id> --fast` checks that every gun still hits from every range. `node tools/motion.mjs` films a motion.
+`node tools/handling-test.mjs` checks the kick, the reloads, the worn arms and the jams. `node tools/swap-test.mjs` checks that the arm meets the gun. `npm run check -- <id> --fast` checks that every gun still hits from every range. `node tools/motion.mjs` films a motion.

@@ -13,12 +13,23 @@ export const BREAK={
   first:7.5,second:12.5,     // when the first and the second crew stop waiting for their pilot
   think:2.6,           // how long a computer pilot looks before it chooses
   work:5,              // how long a job takes
-  broken:.5,           // a part below this share of its armour can be patched too, before it is lost
+  broken:.5,           // a part below this share of its health can be patched before it is lost
   last:3               // the countdown at the end
 }
-// What the crew cannot weld: the core, support boxes and bricks, and any gun but the mech's own.
-const sealed=(f,{name,vital})=>vital||/^brick\d+$/.test(name)||f.support.some(s=>s.id===name)||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
-const low=z=>z.hp<z.max*BREAK.broken
+// What the crew cannot weld: support boxes and bricks, and any gun but the mech's own. The frame of the core stays as it
+// is too, but the armour on it and the machinery inside can be changed.
+const sealed=(f,{name})=>/^brick\d+$/.test(name)||f.support.some(s=>s.id===name)||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
+const low=z=>!z.vital&&z.hp<z.max*BREAK.broken
+const FAILING=2            // the stage of machinery from which on a crew looks after it, see combat/wear.js
+// What is wrong with a part, the worst first: {work}, the machinery that is failing, {side}, the side that lies open,
+// or {} for one that is badly shot up or gone.
+function causeOf(f,z){
+  if(gone(f,z.name))return {}
+  const [work]=f.inside(z.name).filter(w=>w.stage>=FAILING).sort((a,b)=>b.wear*need(f,b)-a.wear*need(f,a))
+  if(work)return {work:work.id}
+  const side=!low(z)&&z.plate&&['front','side','rear','top'].find(s=>z.whole[s]&&!z.plate[s])
+  return side?{side}:{}
+}
 // Its own gun can be patched while the arm holds it, and hung back on an empty one. An arm that needs a patch itself brings it along.
 const hangs=(f,zone)=>{
   const arm=f.zones[f.mech.hand.zone],{gun}=f.hand
@@ -39,20 +50,33 @@ const spent=f=>{
 }
 
 // Every job that would change something on this mech:
-//   {id, kind:'patch', zone}   {id, kind:'rearm', load}   {id, kind:'refit', drop, take}
+//   {id, kind:'patch', zone, cause}   {id, kind:'rearm', load}   {id, kind:'refit', drop, take}
 export function jobsFor(f){
-  const parts=Object.values(f.zones).filter(z=>!sealed(f,z)&&(gone(f,z.name)||low(z)))
-  const jobs=parts.sort((a,b)=>returns(f,b.name)-returns(f,a.name)||worth(f,b.name)-worth(f,a.name)).map(z=>({id:'patch:'+z.name,kind:'patch',zone:z.name}))
+  const jobs=Object.values(f.zones).filter(z=>!sealed(f,z)).map(z=>({id:'patch:'+z.name,kind:'patch',zone:z.name,cause:causeOf(f,z)}))
+    .filter(({zone,cause})=>gone(f,zone)||low(f.zones[zone])||cause.work||cause.side)
+    .sort((a,b)=>returns(f,b.zone)-returns(f,a.zone)||gain(f,b.zone)-gain(f,a.zone))
   // `load` is the gun from the crane that gets its shots back too, or null.
   if(f.support.some(s=>s.left<s.full&&!s.lost)||spent(f))jobs.push({id:'rearm',kind:'rearm',load:spent(f)?.gun??null})
   if(f.spare)for(const s of f.support)jobs.push({id:'refit:'+s.id,kind:'refit',drop:s.id,take:f.spare})
   return jobs
 }
-// How much a mech misses a part, from 0 to 1: its share of the guns, or what a leg does for it.
-function worth(f,zone){
-  const {lost}=f.mech.zones[zone],all=Object.values(f.weapons).reduce((sum,w)=>w.held===false&&w.id!==f.hand.home?sum:sum+fire(w.spec),0)||1
-  const guns=gunsOf(f,zone).reduce((sum,id)=>sum+fire(f.mech.weapons[id]),0)/all
-  return Math.min(1,.3+guns*1.1+(lost.speed?.35:0))
+// The share of its fire that comes from these guns.
+function share(f,ids){
+  const all=Object.values(f.weapons).reduce((sum,w)=>w.held===false&&w.id!==f.hand.home?sum:sum+fire(w.spec),0)||1
+  return ids.reduce((sum,id)=>sum+fire(f.mech.weapons[id]),0)/all
+}
+// How much a mech misses a part that is gone, from 0 to 1: its share of the guns, or what a leg does for it.
+const worth=(f,zone)=>Math.min(1,.3+share(f,gunsOf(f,zone))*1.1+(f.mech.zones[zone].lost.speed?.35:0))
+// How much it misses each piece of machinery once that is dead.
+const NEED={hip:.35,knee:.5,ankle:.2,shoulder:.35,elbow:.3,motor:.3,reactor:.6,cooling:.55,thruster:.6,gyro:.35,optics:.3}
+const need=(f,{spec})=>spec.weapons?.15+.6*share(f,spec.weapons):NEED[spec.kind]*spec.load
+const HOLE=.12             // what an open side is worth, and twice that on the core
+// What a patch gives back.
+function gain(f,zone){
+  if(returns(f,zone))return worth(f,zone)
+  const z=f.zones[zone],holes=z.plate?Object.keys(z.plate).filter(s=>z.whole[s]&&!z.plate[s]).length:0
+  // A part that is only worn is never missed more than one that is gone, except for the core.
+  return Math.min(z.vital?1:worth(f,zone),(low(z)?.45*worth(f,zone):0)+f.inside(zone).reduce((sum,w)=>sum+need(f,w)*(f.strain.k[w.id]??0),0)+holes*HOLE*(z.vital?2:1))
 }
 // What each system is good against, as a share of the damage that a round brought.
 const ANSWERS={
@@ -67,7 +91,7 @@ export function advise(f,jobs,seen){
   // A tower or a slab that came down did damage as well, and no system answers those.
   const against=id=>Object.entries(seen.taken).reduce((sum,[w,n])=>sum+(guns[w]&&ANSWERS[id](guns[w].spec)?n:0),0)/total
   const rate={
-    patch:({zone})=>worth(f,zone)*(returns(f,zone)?1:.45),
+    patch:({zone})=>gain(f,zone),
     // It fills nothing that was shot off.
     rearm:()=>(1-(spent(f)?.left??1))*.5+f.support.reduce((sum,s)=>sum+(s.lost?0:(1-s.left/s.full)*(.1+.3*against(s.id))),0),
     refit:({drop,take})=>{const old=f.support.find(s=>s.id===drop);return .1+.45*against(take)-(.1+.45*against(drop))*(old.lost?0:.3+.7*old.left/old.full)}
@@ -118,7 +142,8 @@ export class Crew{
     let gun=null
     if(kind==='patch'){
       const home=f.hand?.home,empty=f.hand&&!f.hand.gun
-      if(!(empty&&zone===home))f.mend(zone,1)
+      if(f.zones[zone].vital)f.restore(zone)
+      else if(!(empty&&zone===home))f.mend(zone,1)
       if(empty&&(zone===home||zone===f.mech.hand.zone)){
         gun=home
         // Its own gun, if the crane took that along, or else a new one.

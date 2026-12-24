@@ -19,6 +19,24 @@ const bolt=clip({keys:[
   {t:.62,ease:'hit','elbow.R':{kick:[-.07,.04,0]},chest:[.04,.05,.01],neck:[.03,0,.02]},
   {t:.8,ease:'soft'},{t:1}
 ]})
+// The rifle comes down across the body, the left hand takes hold of the slide, tears it back and rams it home.
+const SLIDE=z=>({L:{at:[-3.72,8.25,z],space:'elbow.R',elbow:[.8,-.6,0]}})
+const clearing=clip({keys:[
+  {t:0},{t:.07,ease:'out','elbow.R':{kick:[.07,0,0]},chest:[.02,-.05,0],neck:[.15,-.35,0]},
+  {t:.32,ease:'soft','shoulder.R':{kick:[0,.2,0]},'elbow.R':{kick:[.16,.5,0]},base:{move:[0,-.2,0]},chest:[.05,-.36,0],neck:[.25,.02,0],hand:SLIDE(3)},
+  {t:.4,'shoulder.R':{kick:[0,.2,0]},'elbow.R':{kick:[.17,.52,0]},base:{move:[0,-.22,0]},chest:[.05,-.37,0],neck:[.26,.02,0],hand:SLIDE(3)},
+  {t:.5,ease:'in','shoulder.R':{kick:[0,.22,0]},'elbow.R':{kick:[.1,.56,0]},base:{move:[-.06,-.16,-.1]},chest:[-.03,-.26,-.03],neck:[.26,-.04,0],hand:SLIDE(1.9)},
+  {t:.58,'shoulder.R':{kick:[0,.22,0]},'elbow.R':{kick:[.12,.55,0]},base:{move:[-.05,-.18,-.08]},chest:[-.02,-.27,-.03],neck:[.27,-.04,0],hand:SLIDE(1.9)},
+  {t:.67,ease:'hit','shoulder.R':{kick:[0,.18,0]},'elbow.R':{kick:[.2,.44,0]},base:{move:[.04,-.26,.08]},chest:[.09,-.38,0],neck:[.22,.02,0],hand:SLIDE(3)},
+  {t:.76,ease:'soft','elbow.R':{kick:[.1,.22,0]},chest:[.03,-.16,0],neck:[.1,0,0]},
+  {t:1}
+]})
+// The left arm goes up and flings itself down, like a hand that shakes off water.
+const shaken=clip({keys:[
+  {t:0},{t:.32,ease:'soft','shoulder.L':{kick:[-.24,0,.2]},'elbow.L':{kick:[-.72,0,0]},chest:[-.04,.05,-.03],neck:[.15,.4,0]},
+  {t:.64,ease:'hit','shoulder.L':{kick:[.12,0,.12]},'elbow.L':{kick:[.45,0,0]},base:{move:[.05,-.16,.04]},chest:[.07,.05,.05],neck:[.2,.4,0]},
+  {t:.74,ease:'soft','shoulder.L':{kick:[.06,0,.1]},'elbow.L':{kick:[.3,0,0]},base:{move:[.02,-.05,0]},chest:[.02,.05,.02],neck:[.2,.4,0]},{t:1}
+]})
 // On its knee: the left forearm lies along the raised thigh with the hand over the knee.
 const ON_KNEE={L:{at:[1.75,5.1,1.95],turn:[-.45,-1.4,0],space:'hip.L',elbow:[1,-.25,-.2]}}
 const knelt={base:{move:[0,-.6,.1],turn:[.03,-.06,0]},chest:[.07,-.03,0],neck:[-.02,0,0],hand:ON_KNEE}
@@ -59,7 +77,9 @@ const cool=clip({keys:[
 export const handling={
   kick:{arm:[2.4,.5,.7,.18],chest:[1.55,.38,1.5],hips:[1.1,.4,1.5,.5]},
   ready:clip({keys:[{t:0},{t:1,...guard}]}),
-  guns:{rail:{wind:still,reload:bolt},overcharge:{wind:charge,reload:cool}},
+  guns:{rail:{wind:still,reload:bolt,jam:clearing},wrist:{jam:shaken},overcharge:{wind:charge,reload:cool}},
+  // The long barrel pulls the forearm down with it.
+  limp:{R:{'shoulder.R':[.12,0,0],'elbow.R':[.62,0,0]}},
   // The shoe of the knee lock comes down on the floor, or the bare knee once the lock is shot off.
   knee:['lock','knee.R'],brace:{in:kneel,out:stand},thump:.38,
   vent:clip({keys:[{t:0},{t:1,base:{move:[0,-.35,0]},chest:[.14,0,.05],neck:[.12,0,0],'elbow.R':{kick:[.35,0,0]},'elbow.L':[-.3,0,0]}]})

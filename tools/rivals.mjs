@@ -37,10 +37,10 @@ const DO={
 const COMMON={cover:'stay',corner:'meet',fetch:'meet',wall:'steel',veil:'stay',spend:'meet',last:'stay'}
 export const ANSWERS={
   thunderhead:{...COMMON,corner:'rush',dig:'stay',shell:'flank',move:'rush',shove:'slip'},
-  kestrel:{...COMMON,trade:'stay',drive:'stay',punish:'meet',flank:'meet',hunt:'meet'},
+  kestrel:{...COMMON,open:'meet',trade:'stay',drive:'stay',punish:'meet',flank:'meet',hunt:'meet'},
   longreach:{...COMMON,stalk:'stay',nest:'hide',long:'hide',fend:'rush'},
   broadside:{...COMMON,advance:'meet',pin:'back',ripple:'stay',hold:'slip',spend:'slip'},
-  stiletto:{...COMMON,circle:'meet',bait:'stay',dive:'meet',away:'meet',spend:'stay'}
+  stiletto:{...COMMON,open:'meet',circle:'meet',bait:'stay',dive:'meet',away:'meet',spend:'stay'}
 }
 class Reader extends Autopilot{
   brief(s){

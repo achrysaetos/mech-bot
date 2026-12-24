@@ -31,7 +31,7 @@ npm run speed -- --mechs=longreach,stiletto
 npm run test:speed                         # the pacer and the thinner mechs, without a browser
 ```
 
-`npm run speed` plays a whole duel and fails when a limit is passed: 600,000 triangles or 100 draw calls in the busiest pass, 400 MB on the card, a 10 MB page, or any shader, geometry or texture made during the fight. These counts are right on every machine. Times are only true on a real graphics card.
+`npm run speed` plays a whole duel and fails when a limit is passed: 600,000 triangles or 100 draw calls in the busiest pass, 400 MB on the card, a 12 MB page, or any shader, geometry or texture made during the fight. These counts are right on every machine. Times are only true on a real graphics card.
 
 Don't trust the timer of the graphics card (`EXT_disjoint_timer_query_webgl2`) on an Apple chip. It slows its clock when it has little to do, so the timer says 12 to 16 ms for a picture that needs 9. Draw several pictures and wait for them with `readPixels`, as `speed.cost()` does.
 
