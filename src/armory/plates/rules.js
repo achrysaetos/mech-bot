@@ -49,7 +49,7 @@ export const plates=battle=>({
 // ---- Reactive armor ----
 const SPARK=5                      // damage that sets off a brick when it explodes
 const LEAK=.15,MOST=200            // the share of it that goes on into the hull, and the most that a brick can stop
-const COVER=2.4,HOLD=1             // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
+const COVER=1.7,HOLD=1             // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
 // What sets off a brick: anything that explodes, and one big shot (half of that is enough for one heavy round).
 const sparks=(s,damage)=>{const kind=s&&family(s);return kind==='explosive'&&damage>=SPARK||kind==='big'&&damage>=BIG/2}
 const BRICK=/^brick\d+$/
