@@ -59,7 +59,7 @@ function coupling(f,fit){
     if(!f.lite)for(let i=0;i<6;i++)f.disk(D,[x,y-.22+i*.09,z],'y',.088,.022,.006,18)
   }else f.disk('rubber',[x-.14,y,z],'z',.08,.6,.012,18)
   // Coolant in, coolant out, and the power line, from the elbow to the rear housing.
-  const [u,v,w]=fit?.feed||[-.22,.2,-1.5],port=[-.38,.3,-1.32]
+  const [u,v,w]=fit?.feed||[.2,.2,-1.5],port=[-.38,.3,-1.32]
   steel(f,D,'x',[[-.44,port[2],port[1],.62,.42,.08],[-.34,port[2],port[1],.56,.36,.07]],.012)
   for(const [k,m,r] of [[-1,'rubber',.075],[0,'bronze',.05],[1,'rubber',.075]]){
     const q=[port[0]+.03,port[1],port[2]+k*.18],e=[u-.02,v+(k?0:.1),w+k*.09]

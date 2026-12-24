@@ -7,6 +7,7 @@ import {Match} from '../src/arena/match.js'
 import {COVER} from '../src/arena/grounds.js'
 import {LEAP} from '../src/armory/items/leapjets/rules.js'
 import {KICK} from '../src/armory/items/sidejets/rules.js'
+import {WILD} from '../src/armory/items/overdrive/rules.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
 const all=await Promise.all(mechIds().map(loadMech)),kestrel=all.find(m=>m.id==='kestrel'),FAR=[0,90]
@@ -120,8 +121,13 @@ const tests={
     }
   },
   'overdrive speeds up a gun'(){
-    const shots=on=>{const {f,run,e}=stage(kestrel,'overdrive',{foe:[0,40],toughness:1e4}),pull=t=>({back:on&&t<.05,primary:true,aim:e.centre.toArray(),target:1});return of(run(6,pull,()=>{f.heat=0}),'fire').filter(x=>x.who===0).length}
-    const [usual,wild]=[shots(false),shots(true)];assert.ok(wild>=usual*1.35,`${wild} shots instead of ${usual}`)
+    // The time between two shots, once all of it is there. A count would hang on how slow the gun is.
+    const gap=on=>{
+      const {f,run,e}=stage(kestrel,'overdrive',{foe:[0,40],toughness:1e4}),pull=t=>({back:on&&t<.05,primary:true,aim:e.centre.toArray(),target:1})
+      const shots=of(run(12,pull,()=>{f.heat=0}),'fire').filter(x=>x.who===0&&f.weapons[x.weapon].spec.slot==='primary').map(x=>x.time).slice(2)
+      return (shots.at(-1)-shots[0])/(shots.length-1)
+    }
+    const faster=gap(false)/gap(true);assert.ok(Math.abs(faster-WILD.guns)<.06,`${faster.toFixed(2)} times as fast`)
   },
   'a machine that is shot off does nothing, and a flight ends'(){
     for(const mech of all)for(const back of ['leapjets','sidejets','overdrive']){
