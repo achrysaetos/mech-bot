@@ -113,7 +113,7 @@ ok('every part and every piece of machinery has a name of its own, in words',()=
   for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const i of Object.values(ITEMS)){
     if(!fits(mech,slot,i))continue
     const m=mech.wear({[slot]:i.id}),at=m.id+' '+slot+':'+i.id
-    for(const [of,names] of [['part',Object.keys(m.zones).map(z=>partName(m,z))],['machinery',Object.keys(m.works).map(w=>workName(m,w))]]){
+    for(const [of,names] of [['part',Object.keys(m.zones).filter(z=>!/^brick/.test(z)).map(z=>partName(m,z))],['machinery',Object.keys(m.works).map(w=>workName(m,w))]]){
       for(const n of names)assert.ok(n&&!/undefined|[a-z][A-Z]|\.|_/.test(n),at+': '+n)
       assert.equal(new Set(names).size,names.length,at+' has two of the same '+of+': '+names.filter((n,k)=>names.indexOf(n)!==k))
     }

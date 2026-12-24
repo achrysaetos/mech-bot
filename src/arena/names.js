@@ -10,6 +10,7 @@ const alike=(mech,gun)=>Object.values(mech.weapons).some(g=>g!==gun&&plain(g.nam
 // 'armR' is 'Right arm', what it wears goes by the name of the item, and a mount with one gun by the name of that gun.
 // Only one of two guns alike has a side.
 export function partName(mech,key){
+  if(/^brick/.test(key))return 'Reactive armor'
   const {weapons}=mech.zones[key],worn=mech.items.find(i=>i.id===key),gun=mech.weapons[weapons[0]]
   if(/^(core|head|arm|leg)/.test(key)||weapons.length!==1)return worn?BOX[key]??worn.item.name:zoneName(key)
   return capital((alike(mech,gun)?HANDS[gun.place?.[0].toUpperCase()]??HANDS[key.at(-1)]??'':'')+plain(gun.name))
