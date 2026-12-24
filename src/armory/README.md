@@ -145,6 +145,8 @@ node tools/loadout-test.mjs "works on" plasma         # does it fire, hit and he
 npm run test:battle                                   # the rules of the fight
 npm run page && npm run render -- --mech=stiletto --wear=left:plasma,back:drones main:final upper:final
 npm run check -- stiletto --wear=left:plasma          # one mech, with the mesh audits
+node tools/plates-test.mjs heavy                      # armor: does it cut into anything while the mech moves
+node tools/armor-sim.mjs 3 --armor=none,heavy         # what armor is worth: damage to the core in the first minute of a duel
 ```
 
 A gun takes up to 80,000 triangles in full, 20,000 in a fight (`f.lite`) and about 6,000 far away (`f.kit.lite==='crowd'`). Gear takes half of that. A whole mech has at most 256 moving parts.
