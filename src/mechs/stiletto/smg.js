@@ -30,7 +30,12 @@ export function body(f,s){
   // Magazine well in front of the guard, raked forward.
   const m=f.at(WELL.at,WELL.turn);m.hull(G,'y',[[-.36,0,0,.3,.42,.06],[.0,0,0,.36,.5,.08],[.22,0,-.03,.38,.56,.08]],.016)
   for(const k of [-1,1]){const q=m.face([k*.18,-.02,0],'x',k);q.pad(L,O,.32,.22,.05,.05,.01);q.bolt(-.11,.05,.025,.012);q.bolt(.11,.05,.025,.012);q.pad(M,[k*.0,-.16,.0],.1,.07,.06,.015,.005)}
-  // Shroud over the barrel: six sided, open along its sides.
+  f.at([0,1.12,-.86]).face(O,'z',-1).lens([0,0,.02],.04,'glass')
+}
+// The barrel in its shroud, and the fore grip.
+export const FRONT=[0,.86,1.4]
+export function front(f){
+  // Six sided, open along its sides.
   const H=[[-.17,-.1],[-.17,.1],[-.08,.2],[.08,.2],[.17,.1],[.17,-.1],[.08,-.2],[-.08,-.2]],b=f.at([0,.86,0])
   b.disk(F,[0,0,1.42],'z',.2,.2,.016,28);b.disk('bronze',[0,0,1.54],'z',.17,.06,.01,28)
   const h=new Shell('z',[[1.5,H],[2.16,fit(H,.86)]]),he=edges(h);h.piece(b,A,undefined,undefined,{bevel:.014})
@@ -39,7 +44,6 @@ export function body(f,s){
   barrel(b,2.0,2.42,.105,{bore:.6,mat:T,rings:[[2.24,.13,.05,S],[2.29,.125,.04,'nickel']],n:28});muzzle(b,2.42,.4)
   // Fore grip that doubles as a light.
   const g=b.at([0,-.28,1.8]);g.pad(G,O,.17,.2,.5,.05,.014);g.lens([0,0,.26],.06);for(const k of [-1,1])g.face([k*.085,0,0],'x',k).grille(O,.3,.1,3,M,.03)
-  f.at([0,1.12,-.86]).face(O,'z',-1).lens([0,0,.02],.04,'glass')
 }
 
 // The long curved magazine. Slots in its sides show the rounds.
@@ -75,8 +79,8 @@ const AT=[-.58,-.84,.3]
 export const right={
   id:'smgR',name:'Right submachine gun',good:'Shreds anything close.',cost:'Reaches only 40 metres.',family:'stream',shots:null,kick:.6,hp:110,finishes:paint,
   weapon:{kind:'shell',damage:3.05,burst:8,gap:.05,cooldown:.3,spread:.035,speed:170,range:42,heat:4,kick:.09},
-  muzzle:[AT[0],AT[1]+.86,AT[2]+2.86],
-  joints:{bolt:{at:[AT[0],.0,0],move:{z:{recoil:-THROW}}}},
+  muzzle:[AT[0],AT[1]+.86,AT[2]+2.86],tip:'front',
+  joints:{front:{at:FRONT.map((n,i)=>n+AT[i])},bolt:{at:[AT[0],.0,0],move:{z:{recoil:-THROW}}}},
   parts:{bolt:{joint:'bolt',draw:f=>bolt(f.at(AT),-1)},body:{
     draw(f,hold){
       const g=f.at(AT);body(g,-1);magazine(g)
@@ -95,6 +99,6 @@ export const right={
       f.at(hold.grip).disk('rubber',O,'y',.08,.62,.02,20);for(const k of [-1,1])f.at(hold.grip).disk(M,[0,k*.3,0],'y',.1,.06,.012,20)
       f.link(F,[x,y-.34,z],[AT[0]+.1,y-.34,z],.055);f.pad(F,[x,y-.34,z],.2,.1,.2,.04,.012);f.pad(G,[AT[0]+.16,y-.2,z],.16,.42,.26,.04,.014)
     },
-    hit:[{box:[[AT[0],.02,.55],[.6,.8,2.5]]},{capsule:[[AT[0],.02,1.8],[AT[0],.02,3]],r:.24}]
-  }}
+    hit:[{box:[[AT[0],.02,.55],[.6,.8,2.5]]}]
+  },front:{joint:'front',draw:f=>front(f.at(AT)),hit:[{capsule:[[AT[0],.02,1.8],[AT[0],.02,3]],r:.24}]}}
 }

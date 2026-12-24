@@ -1,4 +1,4 @@
-// The small bright things: sparks, glows and marks on the floor, in fixed pools with one draw call each.
+// The small things: sparks, drops, glows and marks on the floor, in fixed pools with one draw call each.
 // The CPU moves the particles and the shaders give them their shape. A particle is a row in one flat
 // array, so a fight never allocates for them. Fire, smoke and dust are in gas.js.
 import * as T from 'three'
@@ -86,10 +86,11 @@ export class Rows{
 // Lines of light. A spark is a drop of burning metal: it leaves white hot, flies its own path, bounces, breaks
 // up on the floor and cools through orange to red. What you see of it is the path of one exposure.
 // A bolt stands still between two points. `pale` is how white its core is.
-const SPARK=0,BOLT=1
+// A drop is fluid: it gives off no light, covers what is behind it, and tells `wet` where it falls on the floor.
+const SPARK=0,BOLT=1,DROP=2
 export class Streaks{
   constructor(most){
-    this.rows=new Rows(most,18)
+    this.rows=new Rows(most,18);this.wet=null
     this.sheet=new Sheet(most+260,['head','tail','light'],{order:9,uniforms:{thin:{value:.001}},
       vertex:`
 uniform float thin;
@@ -114,9 +115,15 @@ void main(){
       fragment:`
 varying vec2 at;varying float run,pale,plain,dim;varying vec3 hue;
 void main(){
-  float t=clamp(at.x/max(run,.001),0.,1.),slim=mix(mix(.35,1.,t),1.,plain);
+  float t=clamp(at.x/max(run,.001),0.,1.),slim=plain>1.5?mix(.12,1.,t):mix(mix(.35,1.,t),1.,plain);
   float d=length(vec2(max(0.,max(-at.x,at.x-run)),at.y/slim));
   if(d>1.)discard;
+  if(plain>1.5){
+    // Lit from all sides, and brighter along the middle where it mirrors the sky.
+    float cover=(1.-smoothstep(.45,1.,d))*dim*pale;
+    gl_FragColor=vec4(hazed(hue*(keyColor*.14+skyColor*.35)+skyColor*.04*(1.-smoothstep(.1,.5,d)),where),1.)*cover*throughSmoke(where);
+    return;
+  }
   float ripple=mix(1.,.62+.76*texture2D(clouds,vec2(at.x*.012-clock*2.1,at.y*.06+clock*.7)).g,plain);
   float sheath=(exp(-d*d*4.6)-.01)*ripple,core=1.-smoothstep(.1,.4,d);
   vec3 c=hue*sheath+mix(hue,vec3(max(hue.r,max(hue.g,hue.b))),.6)*core*pale;
@@ -131,6 +138,7 @@ void main(){
   // `heat` is 1 for a spark that starts white, .5 for one that starts orange.
   spark(x,y,z,vx,vy,vz,life,width,heat=1,fall=14,drag=.9){this.write(SPARK,x,y,z,vx,vy,vz,life,width,WHITE,heat,.5,1,fall,drag)}
   bolt(ax,ay,az,bx,by,bz,life,width,tint,power,pale=1,swell=0){this.write(BOLT,ax,ay,az,bx-ax,by-ay,bz-az,life,width,tint,power,pale,swell,0,0)}
+  drop(x,y,z,vx,vy,vz,life,width,tint){this.write(DROP,x,y,z,vx,vy,vz,life,width,tint,1,1,1,14,.5)}
   // One frame only: a shot in flight, a flame.
   now(hx,hy,hz,tx,ty,tz,width,tint,power,pale,plain=0){
     this.sheet.put(hx,hy,hz,width,tx,ty,tz,pale,tint.r*power,tint.g*power,tint.b*power,plain)
@@ -145,6 +153,7 @@ void main(){
       d[i+3]*=slow;d[i+4]=d[i+4]*slow-d[i+15]*dt;d[i+5]*=slow
       d[i]+=d[i+3]*dt;d[i+1]+=d[i+4]*dt;d[i+2]+=d[i+5]*dt
       if(d[i+1]<.04&&d[i+4]<0){
+        if(d[i+9]===DROP){this.wet?.(d[i],d[i+2],d[i+8],d[i+10],d[i+11],d[i+12]);rows.drop(k);continue}
         const hard=-d[i+4],left=d[i+7]-d[i+6]
         d[i+1]=.04;d[i+4]*=-between(.2,.5);d[i+3]*=.7;d[i+5]*=.7
         if(hard>5&&left>.15&&rows.count<rows.most)for(let n=0;n<2;n++)
@@ -162,6 +171,8 @@ void main(){
         sheet.put(d[i],d[i+1],d[i+2],d[i+8]*(1+(1-left)*d[i+14]),d[i]+d[i+3],d[i+1]+d[i+4],d[i+2]+d[i+5],d[i+13],d[i+10]*power,d[i+11]*power,d[i+12]*power,1)
         continue
       }
+      // Fluid under pressure flies in strings and not in balls.
+      if(d[i+9]===DROP){const long=open*2.5;sheet.put(d[i],d[i+1],d[i+2],d[i+8]*(1.15-.4*left),d[i]-d[i+3]*long,d[i+1]-d[i+4]*long,d[i+2]-d[i+5]*long,min(1,left*4),d[i+10],d[i+11],d[i+12],2);continue}
       const h=d[i+10]*left**.7,power=26*h*h*h*min(1,left*5)
       sheet.put(d[i],d[i+1],d[i+2],d[i+8]*(.55+.45*left),d[i]-d[i+3]*open,d[i+1]-d[i+4]*open,d[i+2]-d[i+5]*open,.5,power,power*(.1+.58*h*h),power*.42*h**4,0)
     }
@@ -218,12 +229,13 @@ void main(){
   end(){this.sheet.end()}
 }
 
-// Marks that lie on the floor: scorch, and the light of a fire. They are drawn with the solids, so smoke and haze come over them.
-export const SCORCH=0,SHEEN=1
+// Marks that lie on the floor: scorch, the light of a fire, and what a hurt machine has spilled. They are drawn with the
+// solids, so smoke and haze come over them.
+export const SCORCH=0,SHEEN=1,SPILL=2
 export class Marks{
-  constructor(scorches,rest){
-    this.old=new Rows(scorches,12);this.rows=new Rows(rest,12);this.both=[this.old,this.rows]
-    this.sheet=new Sheet(scorches+rest,['spot','form','light'],{order:5,
+  constructor(scorches,rest,spills){
+    this.old=new Rows(scorches,12);this.rows=new Rows(rest,12);this.wet=new Rows(spills,12);this.all=[this.wet,this.old,this.rows]
+    this.sheet=new Sheet(scorches+rest+spills,['spot','form','light'],{order:5,
       vertex:`
 varying vec2 st,ground;varying vec4 mark;varying vec3 hue;
 void main(){
@@ -242,6 +254,13 @@ varying vec2 st,ground;varying vec4 mark;varying vec3 hue;
 void main(){
   float r=length(st),a=mark.z,seed=mark.w;
   if(r>1.)discard;
+  if(mark.x>1.5){
+    // A film of fluid with a lobed edge. It darkens the floor and mirrors the sky.
+    vec4 n=texture2D(clouds,st*.16+seed);
+    float edge=r+(n.r-.5)*.75+(texture2D(clouds,ground*.3).g-.5)*.3,film=(1.-smoothstep(.5,.62,edge))*a*throughSmoke(where);
+    gl_FragColor=vec4(hue*(keyColor*.14+skyColor*.35)+skyColor*.06*smoothstep(.55,.3,edge),1.)*film*vec4(vec3(1.),.9);
+    return;
+  }
   if(mark.x>.5){
     float k=1.-r;
     gl_FragColor=vec4(hue*k*k*(.5+k)*a*throughSmoke(where),0.);
@@ -263,13 +282,28 @@ void main(){
     d[i]=x;d[i+1]=z;d[i+2]=size;d[i+3]=random()*6.283;d[i+4]=0;d[i+5]=life;d[i+6]=kind;d[i+7]=alpha
     d[i+8]=tint.r*heat;d[i+9]=tint.g*heat;d[i+10]=tint.b*heat;d[i+11]=random()
   }
-  step(dt){for(const rows of this.both)for(let k=rows.count-1;k>=0;k--)if((rows.data[k*12+4]+=dt)>=rows.data[k*12+5])rows.drop(k)}
+  // Fluid that lands in a puddle makes it larger. Elsewhere it starts a new one.
+  spill(x,z,size,r,g,b){
+    const {wet}=this,d=wet.data
+    for(let k=wet.count-1;k>=0;k--){
+      const i=k*12
+      if(d[i+8]!==Math.fround(r)||(d[i]-x)**2+(d[i+1]-z)**2>(d[i+2]*.55+.1)**2)continue
+      const share=min(1,(size/d[i+2])**2)
+      d[i]+=(x-d[i])*share;d[i+1]+=(z-d[i+1])*share;d[i+2]=min(2.4,Math.hypot(d[i+2],size*.6));d[i+4]=min(d[i+4],2)
+      return
+    }
+    // The fuller the pool, the fewer new ones: each has to lie there until it has dried.
+    if(random()>(1-wet.count/wet.most)**2)return
+    const i=wet.next()
+    d[i]=x;d[i+1]=z;d[i+2]=size;d[i+3]=random()*6.283;d[i+4]=0;d[i+5]=between(50,70);d[i+6]=SPILL;d[i+7]=.92;d[i+8]=r;d[i+9]=g;d[i+10]=b;d[i+11]=random()
+  }
+  step(dt){for(const rows of this.all)for(let k=rows.count-1;k>=0;k--)if((rows.data[k*12+4]+=dt)>=rows.data[k*12+5])rows.drop(k)}
   draw(){
     this.sheet.begin()
-    for(const rows of this.both){
+    for(const rows of this.all){
       const d=rows.data
       for(let k=0;k<rows.count;k++){
-        const i=k*12,t=d[i+4]/d[i+5],old=d[i+6]===SCORCH,heat=old?exp(-d[i+4]*1.5):1
+        const i=k*12,t=d[i+4]/d[i+5],old=d[i+6]!==SHEEN,heat=d[i+6]===SCORCH?exp(-d[i+4]*1.5):1
         this.sheet.put(d[i],d[i+1],d[i+2],d[i+3],d[i+6],t,d[i+7]*(old?min(1,(1-t)*2.5):Math.sin(PI*t)),d[i+11],d[i+8]*heat,d[i+9]*heat,d[i+10]*heat,0)
       }
     }

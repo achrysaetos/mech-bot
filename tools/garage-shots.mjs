@@ -36,7 +36,7 @@ try{
         if(name==='launch')await page.evaluate(i=>{garage.pose('fit',{mech:i});garage.screens.key({code:'Enter'})},mech)
         // A fight that ended this way. In the game the arena is behind the words, here it is the garage.
         if(name==='result'||name==='prize')await page.evaluate(([i,lost,prize])=>{
-          const side=(team,dealt,landed)=>({team,mech:{name:team?'Thunderhead 60':'you'},t:{dealt,fired:100,landed}}),both=[side(0,2140,34),side(1,1386,21)]
+          const side=(team,dealt,landed)=>({team,zones:{},works:{},mech:{name:team?'Thunderhead 60':'you'},t:{dealt,fired:100,landed}}),both=[side(0,2140,34),side(1,1386,21)]
           garage.pose('fit',{mech:i});garage.book.change({won:[],record:{won:2,lost:2}})
           garage.over({winner:lost?1:0,player:0,clock:4,tally:both.map(s=>s.t),battle:{fighters:both,time:88},entries:[{},{rival:'brandt'}],prize:lost?null:{weapon:'autocannon'}})
           if(prize){garage.pose('prize');garage.screens.show('prize',{name:'Autocannon',good:'Steady fire that wears armour down.',cost:'Needs you to stay on target.'})}

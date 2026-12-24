@@ -17,7 +17,7 @@ export const steadiness=battle=>{
     before(dt){
       for(const f of battle.fighters){
         const {drive,mech:{chassis:c}}=f,{vel,boost,fly,angular}=drive
-        const want=AIM.stand+AIM.walk*Math.min(1,vel.length()/c.walk)*(1-boost)+AIM.boost*boost*(1-(c.steady??0))+AIM.air*fly+AIM.turn*Math.min(1,Math.abs(angular)/c.turn)
+        const want=AIM.stand+f.strain.sway*(AIM.walk*Math.min(1,vel.length()/c.walk)*(1-boost)+AIM.boost*boost*(1-(c.steady??0))+AIM.air*fly+AIM.turn*Math.min(1,Math.abs(angular)/c.turn))
         f.sway=damp(f.sway,want,want>f.sway?AIM.open:AIM.close,dt)
         f.jolt=damp(f.jolt,0,AIM.close,dt)
         f.spread=Math.min(AIM.most,f.sway+f.jolt)*f.given('spread')

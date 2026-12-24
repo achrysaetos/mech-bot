@@ -95,7 +95,9 @@ export function carriage(drive){
     seen+=dt
     const {shift=0,look=[0,0],over=0}=habit<0?{}:now(),free=1-drive.aiming,calm=quiet*free*(1-drive.stand.eased),part=over?Math.min(1,seen/over):1
     const [far,round]=man.scan,side=clamp(input.side||0,-1,1)
-    walker.shift=damp(walker.shift,shift*quiet*(1-.5*drive.aiming)*(1-drive.stand.eased),3.2/tempo,dt)
+    // It never puts its weight on a bad leg to rest the good one.
+    const {away}=drive.ails
+    walker.shift=damp(walker.shift,(shift*(1-.5*drive.aiming)*(1-abs(away))+away)*quiet*(1-drive.stand.eased),3.2/tempo,dt)
     const [yaw,pitch]=look.map((n,i)=>(from[i]+(n-from[i])*part)*calm)
     Object.assign(goals,{follow:yaw,peer:pitch,look:yaw+free*(man.glance*side+drive.move*far*clamp(1.7*sin(2*PI*drive.time/round),-1,1))})
     acts.forEach((s,i)=>s.step(habit>=0&&i===habit%acts.length?calm:0,dt))
@@ -103,7 +105,7 @@ export function carriage(drive){
   // Standing, walking, on thrusters or in the air, as shares.
   const doing=()=>{const {move,boost,fly}=drive,down=1-fly;return [(1-move)*(1-boost)*down,move*(1-boost)*down,boost*down,fly]}
   function aim(input={}){
-    const {fly,boost,move,forward,surge,slew,stand,angular,rise}=drive
+    const {fly,boost,move,forward,surge,slew,stand,angular,rise,ails}=drive
     // Rooted in a stance, or holding still for a new gun, the body stays over the middle.
     const rooted=Math.max(stand.spec?.speed===0?stand.eased:0,drive.cues.swap||0),ground=(1-fly)*(1-rooted)*(1-Math.min(1,boost*1.4))
     let x=0,z=0,h=0,lead=0,bear=0
@@ -116,10 +118,12 @@ export function carriage(drive){
       lead+=l.s*f.at.z;bear+=l.s*l.load
     }
     lead/=size
+    // On its good leg every mech lets the bad side hang, also one whose hips lean the other way.
+    const list=man.list+(abs(man.list)-man.list)*abs(ails.away)*(1-move)
     Object.assign(goals,{
       // Less in a side step, or the leg behind couldn't reach the floor.
-      x:man.over*x*(1-.8*move*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
-      list:man.list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
+      x:man.over*x*(1-.8*Math.min(1,4*move)*abs(drive.strafe))*ground,z:man.lurch*z*ground,heave:(man.bounce*h-size*(man.sink+(man.crouch-man.sink)*move))*ground-man.dig*size*clamp(-surge*Math.sign(forward),0,1)*(1-drive.slide)*(1-fly)*(1-stand.eased),
+      list:list*bear*ground,tilt:-man.tilt*bear*ground,yaw:-man.twist*lead*ground,counter:man.counter*lead*ground,swing:man.swing*lead*ground,
       pitch:.35*man.lean*forward*move+man.dash*boost*clamp(forward,-.7,1)+(surge<0?man.brace*Math.min(1,drive.vel.length()/mech.chassis.walk):man.push*(1-fly))*surge+fly*(.08-.17*rise),
       roll:-(.16*boost*drive.strafe+.05*slew+.055*angular*forward*(1+2*boost)),
       nod:man.lean*(forward*move)+.1*boost*forward+fly*(.05-.12*rise),steer:(angular+man.lead*((input.steer||0)*mech.chassis.turn-angular))*(1-rooted)
@@ -127,7 +131,7 @@ export function carriage(drive){
   }
   return {
     reset(){for(const s of [...all,...ring,...fades])s.reset(0);states[0].reset(1);quiet=1;habit=-1;wait=TICS;falling=0;low=[0,0];sunk=false;own=1;was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0};aim()},
-    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2},
+    settle(){Object.assign(goals,{look:0,peer:0,follow:0});aim();for(const [k,s] of Object.entries(body))s.reset(goals[k]);for(const s of ring)s.reset(0);doing().forEach((w,i)=>states[i].reset(w));own=(1-drive.stand.eased)**2;low=low.map((n,i)=>drive.ails.low['LR'[i]]-goals.heave/size)},
     step(dt,input){
       const {tempo:slow}=drive,pace=drive.vel.length(),walk=mech.chassis.walk
       aim(input)
@@ -157,7 +161,7 @@ export function carriage(drive){
       // handling.js holds the whole body in a stance. One that it moves in comes too fast for the guns to follow.
       own=damp(own,(1-drive.stand.eased)**2,drive.stand.spec?.speed?8:40,dt)
       // One arm answers later than the other.
-      low=low.map((n,i)=>damp(n,-(body.heave.at+(walker?.drop||0))/size,[16,9][i],dt))
+      low=low.map((n,i)=>damp(n,drive.ails.low['LR'[i]]-(body.heave.at+(walker?.drop||0))/size,[16,9][i],dt))
       quiet=damp(quiet,drive.cues.swap||drive.move>.05||drive.boost>.05||drive.fly>.05||input.steer?0:1,1.4,dt)
     },
     pose(rig,s){
@@ -180,6 +184,7 @@ export function carriage(drive){
       rig.turn('neck',-.62*(at('nod')+.8*at('pitch'))-.1*load+at('peer')-.012*calm*breath,.24*at('steer')-man.gaze*at('counter')+at('look')-.28*at('follow'),-.83*man.gaze*at('tilt')-.4*at('roll'))
       // The lower the hips, the higher the arms, so that what they carry stays off the floor.
       const deep=low.map(n=>Math.max(0,n-squat/size-.35)),chest=at('tilt')+at('roll')
+      drive.deep={L:deep[0],R:deep[1]}
       if(deep[0]||sunk||was.altitude>0)rig.floor()
       for(const [i,[side,k]] of [['L',1],['R',-1]].entries()){
         if(!rig.has('shoulder.'+side))continue

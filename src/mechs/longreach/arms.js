@@ -341,8 +341,18 @@ export function wristguns(f){
   const box=new Shell('y',[[-1.5,oct(.13,.27,-.17,.05,.73)],[-1.2,oct(.17,.33,-.23,.07,.74)],[-.62,oct(.18,.33,-.25,.08,.75)],[-.3,oct(.12,.22,-.16,.05,.74)]]),e=edges(box)
   box.piece(f,A,-1.5,-1.24,{bevel:.014}).piece(f,L,-1.2,-.62,{bevel:.018}).piece(f,G,-.58,-.3,{bevel:.016})
   for(const y of [-1.3,-.66])f.pad(D,[.56,y,.04],.16,.18,.34,.04,.012)
-  // Barrels in a slotted blue shroud, tied together by a clamp near the muzzles. The pair is turned, so that both show
-  // from the front and from the side.
+  // Ammunition box behind, with the belt curling out of it and into the receiver.
+  f.hull(G,'y',[[-1.02,.75,-.5,.3,.34,.06],[-.94,.75,-.5,.36,.42,.07],[-.5,.75,-.52,.36,.42,.07],[-.42,.75,-.52,.3,.34,.06]],.014,14)
+  f.hull(M,'y',[[-.66,.75,-.51,.38,.44,.075],[-.58,.75,-.51,.38,.44,.075]],.006,14)
+  for(let i=0;i<8;i++){const a=.1+i*.36,p=[-1.02-.16*Math.sin(a),-.33-.17*Math.cos(a)];f.disk('bronze',[.75,...p],'x',.034,.26,.008,10);if(i%2)f.at([.75,...p],[a,0,0]).pad(D,O,.12,.1,.09,.02,.006)}
+  if(f.lite)return
+  const o=box.on(f,e.out,-.9,.5);o.panel(A,shape(.3,.38,.06),-.03,.024,.014,.018,.006);o.grille([0,.05,.024],.18,.18,4,M,.03);o.slash(-.05,-.11,.024,.02,.07,'amber',3)
+  box.rivets(f,e.out,-.46,[.25,.75],.018);f.face([.93,-.8,-.5],'x').warning(O,.9)
+}
+// Their barrels in a slotted blue shroud, tied together by a clamp near the muzzles. The pair is turned, so that both
+// show from the front and from the side.
+export const FRONT=[.735,-1.5,.05]
+export function front(f){
   const pair=f.at([.735,0,.05],[0,-.52,0])
   for(const k of [-1,1]){
     const b=pair.at([0,0,k*.145],[Math.PI/2,0,0])
@@ -353,12 +363,5 @@ export function wristguns(f){
   }
   pair.hull(L,'y',[[-1.98,0,0,.17,.45,.05],[-1.9,0,0,.21,.53,.07],[-1.62,0,0,.22,.55,.07],[-1.54,0,0,.18,.47,.05]],.012,14)
   pair.hull(D,'y',[[-2.36,0,0,.16,.42,.05],[-2.33,0,0,.2,.47,.06],[-2.26,0,0,.2,.47,.06],[-2.23,0,0,.16,.42,.05]],.008,14);boss(pair.face([.1,-2.295,0],'x'),.05)
-  // Ammunition box behind, with the belt curling out of it and into the receiver.
-  f.hull(G,'y',[[-1.02,.75,-.5,.3,.34,.06],[-.94,.75,-.5,.36,.42,.07],[-.5,.75,-.52,.36,.42,.07],[-.42,.75,-.52,.3,.34,.06]],.014,14)
-  f.hull(M,'y',[[-.66,.75,-.51,.38,.44,.075],[-.58,.75,-.51,.38,.44,.075]],.006,14)
-  for(let i=0;i<8;i++){const a=.1+i*.36,p=[-1.02-.16*Math.sin(a),-.33-.17*Math.cos(a)];f.disk('bronze',[.75,...p],'x',.034,.26,.008,10);if(i%2)f.at([.75,...p],[a,0,0]).pad(D,O,.12,.1,.09,.02,.006)}
-  if(f.lite)return
-  for(const i of [-1,0,1])pair.at([.11,-1.76,i*.13],[.35,0,0]).pad('gap',O,.012,.2,.045,.01,.003)
-  const o=box.on(f,e.out,-.9,.5);o.panel(A,shape(.3,.38,.06),-.03,.024,.014,.018,.006);o.grille([0,.05,.024],.18,.18,4,M,.03);o.slash(-.05,-.11,.024,.02,.07,'amber',3)
-  box.rivets(f,e.out,-.46,[.25,.75],.018);f.face([.93,-.8,-.5],'x').warning(O,.9)
+  if(!f.lite)for(const i of [-1,0,1])pair.at([.11,-1.76,i*.13],[.35,0,0]).pad('gap',O,.012,.2,.045,.01,.003)
 }

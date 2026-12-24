@@ -2,6 +2,7 @@
 // limit throws it back, and a stance raises the limit. How a body takes the kick is in mech/brace.js.
 import {Vector3} from 'three'
 import {TIMESTEP, SKID, turned} from '../mech/drive.js'
+import {flaw} from './wear.js'
 
 const round=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3),{min,max}=Math
 const FIRING=1.1                // seconds that a mech counts as firing after a shot
@@ -64,7 +65,7 @@ export const recoil=battle=>{
         report(f)
         for(const key of ['asked','firing','left'])r[key]=max(0,r[key]-dt)
         r.own&&=r.left>0||stand.broken
-        for(const id in r.reload)r.reload[id]=max(0,r.reload[id]-dt/f.given('cooldown'))
+        for(const id in r.reload)r.reload[id]=max(0,r.reload[id]-dt/f.given('cooldown')/flaw(f,f.weapons[id].spec).slow)
         r.load=max(0,r.load-stand.limit*dt/FADE)
         // A stance that helps lets the clocks of the guns run faster.
         const faster=(w,name)=>{const k=f.given(name);if(k!==1&&w.clock)w.clock=max(1e-5,w.clock-dt*(1/k-1))}
@@ -108,11 +109,12 @@ export const recoil=battle=>{
   }
 }
 // How much of its limit one pull of a trigger takes when all these guns fire as soon as they can, as fired()
-// adds it up. Over 1 the mech is thrown back. A gun that needs the stance is fired from it.
-export function pull(f,guns){
-  const {stand}=f.drive,limit=guns.some(w=>w.spec.brace)&&stand.spec?.start==='hold'?stand.firm:stand.limit
+// adds it up. Over 1 the mech is thrown back. A gun that needs the stance is fired from it. `best` is for a mech at rest,
+// in the stance that holds it best.
+export function pull(f,guns,best=false){
+  const {stand}=f.drive,limit=(best||guns.some(w=>w.spec.brace))&&stand.spec?.start==='hold'?stand.firm:best?stand.bears(0):stand.limit
   const shots=guns.flatMap(({phase,clock,left,spec})=>Array.from({length:phase==='firing'?left:spec.burst},(_,i)=>[clock+(phase==='ready'?spec.windup:0)+i*spec.gap,spec.impulse]))
-  let {load}=f.recoil,last=0,most=0
+  let load=best?0:f.recoil.load,last=0,most=0
   for(const [t,impulse] of shots.sort((a,b)=>a[0]-b[0])){
     const heavy=impulse>HEAVY*limit
     load=max(0,load-limit*(t-last)/FADE);last=t

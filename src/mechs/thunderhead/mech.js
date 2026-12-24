@@ -11,7 +11,7 @@ import {head} from './head.js'
 import {pauldron, forearm, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
 import {thigh, knee, shin, foot} from './legs.js'
 import {trailJoints, trailParts} from './trail.js'
-import {cradle, tube, block, tray, ram, round, MUZZLE, HINGE, SWING, RAM, DROP} from './howitzer.js'
+import {cradle, tube, front, block, tray, ram, round, MUZZLE, FRONT, HINGE, SWING, RAM, DROP} from './howitzer.js'
 import {mortars, TUBES, hullgun, MOUTH} from './arsenal.js'
 import autocannon from './autocannon.js'
 import {manner, gait} from './manner.js'
@@ -72,6 +72,7 @@ export default biped({
       ['gun.'+side]:{parent:'chest',at:trunnion(s),turn:{x:{brace:RISE-.09}},aim:{mount:'howitzer'+side,pitch:[-.4,.6],yaw:[-.08,.08],rate:1.1}},
       // The tube runs back along its own axis.
       ['tube.'+side]:{parent:'gun.'+side,at:trunnion(s),move:{y:{['slide.'+side]:-SLIDE*sin(RISE)},z:{['slide.'+side]:-SLIDE*cos(RISE)}}},
+      ['tube.'+side+':front']:{parent:'tube.'+side,at:place(gunframe(s),[0,0,FRONT])},
       // The breech block drops across the tube. The tray, its rammer and the shell swing round one hinge.
       ['block.'+side]:{parent:'tube.'+side,at:trunnion(s),move:{y:{['open.howitzer'+side]:-DROP*cos(RISE)},z:{['open.howitzer'+side]:DROP*sin(RISE)}}},
       ['tray.'+side]:{parent:'gun.'+side,at:place(gunframe(s),HINGE),spin:{axis:along0,by:{['load.howitzer'+side]:-s*SWING}}},
@@ -91,7 +92,8 @@ export default biped({
   parts:{
     ...both((side,s)=>({
       ['cradle.'+side]:{joint:'gun.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:cradle,hit:[{box:[[0,0,-.2],[1.1,1.7,2.8]]}]},
-      ['tube.'+side]:{joint:'tube.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:tube,hit:[{capsule:[[0,0,1.2],[0,0,6.2]],r:.42}]},
+      ['tube.'+side]:{joint:'tube.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:tube,hit:[{capsule:[[0,0,1.2],[0,0,3.4]],r:.42}]},
+      ['tube.'+side+':front']:{joint:'tube.'+side+':front',at:trunnion(s),turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:front,hit:[{capsule:[[0,0,3.4],[0,0,6.2]],r:.42}]},
       ['block.'+side]:{joint:'block.'+side,turn:[-RISE,0,0],mirror:s<0,zone:'gun'+side,draw:block},
       ...Object.fromEntries(Object.entries({tray,ram,round}).map(([name,draw])=>[name+'.'+side,{joint:name+'.'+side,turn:[-RISE,0,SWING],mirror:s<0,zone:'gun'+side,draw}])),
       ['skirt.'+side]:{joint:'skirt.'+side,turn:[-.5,.24,.06],mirror:s<0,draw:skirt},
@@ -104,11 +106,11 @@ export default biped({
     hullgun:{joint:'hullgun',draw:hullgun,hit:[{capsule:[[0,0,0],[0,0,1]],r:.12}]}
   },
   mounts:{
-    ...both(side=>({['howitzer'+side]:{part:'tube.'+side,at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]},['case.howitzer'+side]:{part:'tube.'+side,at:[0,0,-2.02],dir:[0,.2,-1]}})),
+    ...both(side=>({['howitzer'+side]:{part:'tube.'+side+':front',at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]},['case.howitzer'+side]:{part:'tube.'+side,at:[0,0,-2.02],dir:[0,.2,-1]}})),
     mortars:{part:'mortars',at:[0,-TUBES,0],dir:[0,-1,0]},
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
-  zones:{core:{hp:465,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:200},['leg'+side]:{hp:250},['gun'+side]:{hp:130,sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
+  zones:{core:{hp:415,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:260},['gun'+side]:{hp:130,plate:{front:50,side:36,rear:18,top:18},sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
   manner,
   chassis:{gait,walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),

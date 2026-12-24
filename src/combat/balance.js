@@ -44,11 +44,11 @@ export const balance=battle=>{
         if(f.alive&&drive.fallen)f.stun=max(f.stun,2*dt)
         if(drive.fallen)b.tough=max(b.tough,drive.loose?FLOORED:TOUGH[0])
         if(!f.alive)continue
-        for(const s of ['L','R']){const z=f.zones['leg'+s];if(z)drive.lame[s]=z.lost?1:max(0,.42-z.hp/z.max)}
-        if(drive.reactions)drive.reactions.worn=1-f.health
+        drive.worn=1-f.health
       }
     },
-    blow(amount,{who:e,zone,spec,weapon,side,at,dir}){
+    blow(amount,{who:e,zone,spec,weapon,side,at,dir,spill}){
+      if(spill)return amount
       const b=e.balance,{drive}=e,kind=spec?.kind,push=(spec?.push??PUSH[kind]??0)*amount/(e.mech.zones[zone.name].armor[side]||1)
       if(!push)return amount
       const cap=e.kick?.now??36*e.mech.chassis.mass,power=push/cap

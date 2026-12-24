@@ -1,23 +1,27 @@
 // The body of one mech in a fight: its pose, the marks of battle, what breaks off it, and the wreck
 // that stays. What happens to the armour itself is in src/damage/. Nothing here changes the rules.
 //
-//   event(e,match)   every event of the battle. A hit gets `surface`: the real spot on the armour
+//   event(e,match)   every event of the battle. A hit gets `surface`: the real spot on the armour, and a
+//                    breach gets `fell`: how many plates are there to fall
 //   mend(zone)       the crew has repaired a zone: everything back on, in bare primer
 //   save(), load(d)  the damage as plain data
 //   sweep(at,r)      clear the floor of wreckage
 //   hold()           somebody else stages this death. fall({at,dir,power}) then lets it happen
 //   dim(level)       lights: 1 is on, 0 is out
 //   gun()            the gun in the right hand: {id,at,turn,hide()}, or null
+//   stand            the drive of a stand-in that poses the mech in place of its own, as in a break, or null
 import * as T from 'three'
-import {facing} from './effects.js'
+import {facing, OIL} from './effects.js'
 import {FLAME} from './gas.js'
+import {Ailing} from './ailing.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
 import {LAMPS} from '../mech/search.js'
 
-const {random,min,max,hypot,sqrt,sin,cos,exp}=Math
+const {random,min,max,hypot,sqrt,sin,cos,exp}=Math,{smoothstep}=T.MathUtils
 const between=(a,b)=>a+random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const GRAVITY=18,BOUNCE=.24,GRIP=.62
 const FIRE=[1,.42,.13]
+const SLACK=.32         // radians that a plate hangs askew by its last bolt
 const PLATES=30         // loose plates of one mech that lie around at the same time
 
 // The outermost points of a cloud. They stand for its hull.
@@ -57,7 +61,14 @@ function clusters(parts){
   return out
 }
 
-const arm=V(),speed=V(),push=V(),way=V(),world=V(),struck=V(),spun=new T.Quaternion(),frame=new T.Matrix4(),axes=new T.Matrix3(),inverse=new T.Matrix3(),flip=new T.Matrix3()
+// The bolt that still holds such a plate is in an upper corner. The plate turns in its own plane, so that its middle sinks.
+function slack({parts}){
+  const box=parts.reduce((b,p)=>b.union(p.box),new T.Box3()),half=box.getSize(V()).multiplyScalar(.5),[flat,wide]=half.x<half.z?['x','z']:['z','x']
+  const pivot=box.getCenter(V()),axis=V();pivot.y+=half.y*.8;pivot[wide]-=half[wide]*.7;axis[flat]=flat==='x'?1:-1
+  return {pivot,axis,angle:0,speed:0}
+}
+
+const swung=new T.Quaternion(),arm=V(),speed=V(),push=V(),way=V(),world=V(),struck=V(),spun=new T.Quaternion(),frame=new T.Matrix4(),axes=new T.Matrix3(),inverse=new T.Matrix3(),flip=new T.Matrix3()
 const contacts=Array.from({length:48},()=>({r:V(),n:V(),depth:0,back:0,load:0,give:0}))
 const rate=(c,v,w)=>speed.crossVectors(w,c.r).add(v)
 
@@ -203,13 +214,14 @@ export class Piece{
 
 export class Body{
   constructor(fighter,view,wake,fx){
-    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,held:false,jobs:[],leaving:new Set(),lights:1,posed:-1,at:V(),spare:V()})
+    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,stand:null,held:false,jobs:[],leaving:new Set(),lights:1,posed:-1,at:V(),spare:V()})
     this.parts=anatomy(view)
     this.scale=sqrt(fighter.mech.height/13.5)
     this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
     this.hull=new Hull({mech:fighter.mech,view,zones:this.zones,drop:(...a)=>this.scatter(...a),reclaim:()=>this.clear(this.pieces.find(p=>p.plate&&p.asleep))})
     // Now, behind the loading screen, and not at the first shot.
     this.hull.ready()
+    this.ailing=new Ailing(this)
     this.hands(true)
     this.lenses=(LAMPS[fighter.mech.id]?.lamps??[]).map(({part,at})=>({part,piece:this.hull.skin.closest(this.hull.ids(part),V(...at))?.piece}))
     // A thruster lamp that comes and goes changes the number of lights, and that rebuilds every shader.
@@ -233,7 +245,19 @@ export class Body{
   pose(){
     const tick=this.fx.match?.battle.tick??-2
     if(this.posed===tick)return
-    this.posed=tick;this.view.apply(this.fighter.drive)
+    this.posed=tick;this.view.apply(this.fighter.drive);this.hang()
+  }
+  // A plate that is bolted on in one piece hangs askew by its last bolts before it goes.
+  hang(dt=0){
+    const {view,fighter:{mech,away}}=this
+    for(const zone of Object.values(this.zones)){
+      const loose=mech.zones[zone.name].bolted&&!zone.gone&&!away.has(zone.name)?smoothstep(this.worn(zone.name),.55,.9):0
+      if(!loose){zone.slack=null;continue}
+      const s=zone.slack??=slack(zone),node=view.node(zone.parts[0].name)
+      s.speed+=dt*((SLACK*loose-s.angle)*38-s.speed*2.6);s.angle=min(.5,s.angle+dt*s.speed)
+      const at=this.at.copy(s.pivot).applyQuaternion(node.quaternion).add(node.position),turn=swung.setFromAxisAngle(way.copy(s.axis).applyQuaternion(node.quaternion),s.angle)
+      for(const {name} of zone.parts){const n=view.node(name);n.position.sub(at).applyQuaternion(turn).add(at);n.quaternion.premultiply(turn)}
+    }
   }
   event(e,match=this.fx.match){
     const {fighter,view,hull}=this
@@ -251,7 +275,8 @@ export class Body{
       // The ring and the count hurt a mech without touching it, and a pool of fire only blackens it.
       if(!spec||this.zones[e.struck].gone)return
       this.pose()
-      e.surface=hull.hit(e,spec,full)
+      e.surface=hull.hit(e,spec,side=>this.worn(e.zone,side))
+      if(zone.slack)zone.slack.speed+=min(1.6,e.damage*.02)
     }else if(e.type==='zone'){
       const zone=this.zones[e.zone]
       if(fighter.mech.zones[e.zone].vital||zone.gone)return
@@ -263,8 +288,16 @@ export class Body{
       // Full boxes come from the store, clean and whole.
       if(e.job==='rearm')for(const s of fighter.support)if(!s.lost&&this.zones[s.zone])this.mend(s.zone,0)
     }
+    else if(e.type==='breach'){this.pose();e.fell=hull.breach(e)}
     else if(e.type==='thud'){this.pose();hull.thud(e)}
     else if(e.type==='down'&&!this.held)this.fall({by:e.by})
+    else if(e.type==='step'||e.type==='land')for(const {slack} of Object.values(this.zones))if(slack)slack.speed+=e.type==='land'?1.6:.7
+    this.ailing.hear(e)
+  }
+  // How much of the armour on one side of a zone is gone, from 0 to 1. A zone without plate has only its own strength.
+  worn(name,side){
+    const {plate,whole,hp,max:full,lost}=this.fighter.zones[name]
+    return lost?1:!plate?1-hp/full:whole[side]?1-plate[side]/whole[side]:side in plate?1:0
   }
   // A hit lights up the plates around it.
   light(parts,e){
@@ -289,8 +322,7 @@ export class Body{
   wreck(zone){
     zone.lost=true;zone.char=.35;this.pose()
     this.view.mark({char:.35},zone.parts.map(p=>p.name))
-    this.hull.strip(zone.name,.75)
-    this.hull.dim(zone.parts.map(p=>p.name),1)
+    this.hull.strip(zone.name,.75);this.glows()
   }
   // Other zones that sit on an arm: a shield or a gun, also one that is put away.
   carried(arm){
@@ -303,8 +335,9 @@ export class Body{
   shed(zone,{by=null,power=1,dir=null}={}){
     const {view,hull}=this,off=[zone,...this.carried(zone)],parts=off.flatMap(z=>this.shown(z)),names=parts.map(p=>p.name),away=dir?V().copy(dir):this.away(by,V())
     if(!parts.length)return
-    this.pose();view.mark({char:.3,flash:0},names);hull.dim(names,1)
+    this.pose();view.mark({char:.3,flash:0},names)
     for(const z of off)z.gone=true
+    this.glows()
     for(const name of names)this.glow.delete(name)
     for(const name of names)this.leaving.add(name)
     this.jobs.push(this.part(parts,{away,power}))
@@ -324,7 +357,7 @@ export class Body{
       if(out.lengthSq()>.01)out.normalize()
       piece.v.copy(drive.vel).multiplyScalar(.8).addScaledVector(away,between(3,5.5)*scale*power).addScaledVector(out,between(1.6,3.4)*scale*power);piece.v.y=between(3,5.5)*scale*power
       piece.w.set(between(-1,1),between(-1,1),between(-1,1)).normalize().multiplyScalar(between(2.5,4.6)/sqrt(max(1,piece.reach)))
-      piece.smoke=between(12,24)
+      piece.smoke=between(5,9)
     }
   }
   // Go on with what is being cut, for so many milliseconds. True when nothing is left.
@@ -355,7 +388,6 @@ export class Body{
     if(dir)piece.v.addScaledVector(dir,-between(.4,1.8)*power)
     piece.v.y+=between(.8,3.4)*power*scale
     piece.w.set(between(-1,1),between(-1,1),between(-1,1)).normalize().multiplyScalar(between(3,8)/sqrt(max(.6,piece.reach)))
-    piece.smoke=random()<.3?between(2,5):0
     this.pieces.push(piece)
     const plates=this.pieces.filter(p=>p.plate)
     if(plates.length>PLATES)this.clear(plates.find(p=>p.asleep))
@@ -388,8 +420,10 @@ export class Body{
     for(const p of [...this.pieces])if(p.plate?mine.has(hull.plates[p.id].part):p.parts.some(q=>mine.has(q.name)))this.clear(p)
     for(const n of names){if(view.loose.has(n))view.retrieve(n);else if(zone.away)view.hide(n,false);if(zone.stowed)view.hide(n)}
     hull.mend(names,{primer})
-    const {hand}=this.fighter
-    Object.assign(zone,{gone:false,lost:false,away:false,char:0,gun:hand?.gun?.id===name?hand.gun:null})
+    const {hand,strain}=this.fighter
+    // The crew hangs the new part on before the rules know of it. Until they do, nothing in it is broken.
+    Object.assign(zone,{gone:false,lost:false,away:false,char:0,lit:1,mended:strain,gun:hand?.gun?.id===name?hand.gun:null})
+    this.ailing.stale=true
   }
   save(){this.work();return {hull:this.hull.save(),zones:Object.values(this.zones).map(({name,gone,lost,char})=>({name,gone:!!gone,lost:!!lost,char}))}}
   load({hull,zones}){
@@ -398,19 +432,22 @@ export class Body{
       const zone=this.zones[name],names=zone.parts.map(p=>p.name)
       Object.assign(zone,{gone,lost,char,away:gone})
       this.view.mark({char},names)
-      if(gone||lost)this.hull.dim(names,1)
       if(gone)for(const n of names)this.view.hide(n)
     }
-    this.hull.unseen()
+    this.hull.unseen();this.glows();this.ailing.stale=true
   }
   // ---- The end ----
   hold(){
     this.held=true
     if(this.death&&!this.death.blown){this.death=null;this.dim(1)}
   }
-  dim(level){
-    this.lights=level
-    this.hull.dim(this.view.names.filter(n=>!this.zones[this.parts[n].zone].gone),1-level)
+  dim(level){this.lights=level;this.glows()}
+  // Lamps and eyes give what the reactor behind them still has to give. In steps, for every change goes to the graphics card.
+  glows(){
+    for(const z of Object.values(this.zones)){
+      const lit=z.gone||z.lost?0:Math.round(this.lights*this.ailing.power*(z.name==='head'?this.ailing.sight:1)*24)/24
+      if(lit!==(z.lit??1)){z.lit=lit;this.hull.dim(z.parts.map(p=>p.name),1-lit)}
+    }
   }
   gun(){
     const {view,fighter:{hand,drive,mech}}=this,id=hand?.gun?.id
@@ -457,21 +494,22 @@ export class Body{
       if(fire.length)fx.burst('pop',this.hull.spot(fire[Math.floor(random()*fire.length)],at),{size:1.3*this.scale})
     }
   }
-  // Shadows, flames and searchlights go along with the drive that poses the body. In a break that is not the fighter's own.
-  trail(drive){this.wake.update(drive,{shine:i=>this.shine(this.lenses[i])})}
+  // Shadows, flames and searchlights go along with the drive that poses the body.
+  trail(drive){this.wake.update(drive,{shine:i=>this.shine(this.lenses[i]),burn:i=>this.ailing.burn(i)})}
   // A searchlight goes out with its arm, and with the plate that it is bolted to.
   shine({part,piece}){
-    const {view,hull}=this
-    return view.loose.has(part)||this.zones[this.parts[part].zone].lost||!hull.ids(part).includes(piece)?0:this.lights
+    const {view,hull}=this,zone=this.zones[this.parts[part].zone]
+    return view.loose.has(part)||!hull.ids(part).includes(piece)?0:zone.lit??1
   }
   update(dt){
-    const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0
-    this.hands();view.apply(fighter.drive);this.trail(fighter.drive);this.posed=-1
+    const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0,drive=this.stand??fighter.drive
+    this.hands();view.apply(drive);this.hang(dt);this.trail(drive);this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
+    if(hull.seat())this.ailing.stale=true
     // An arm that comes off goes before the smaller cuts.
-    hull.update(dt,clock,fighter.drive,this.work(4)?3:0)
-    this.suffer(dt)
+    hull.update(dt,clock,drive,this.work(4)?3:0)
+    this.ailing.update(dt);this.glows();this.suffer(dt)
     for(const piece of [...this.pieces])this.move(piece,dt)
   }
   // A thrown zone flies with its shot. It spins about its thinnest side, edge first, until it is caught.
@@ -489,7 +527,7 @@ export class Body{
     at.copy(held.at).sub(root.position).applyQuaternion(home)
     for(const n of nodes){n.position.sub(middle).applyQuaternion(swing).add(at);n.quaternion.premultiply(swing)}
   }
-  // Hit flashes, and what comes out of the holes: smoke, fire and sparks.
+  // Hit flashes, and what comes out of the wounds that a blow left: oil, sparks and fire. What the machinery does is in ailing.js.
   chance(perSecond,dt){return random()<perSecond*dt}
   suffer(dt){
     const {fighter,view,fx,at,spare,glow,hull,scale}=this
@@ -500,29 +538,24 @@ export class Body{
     }
     this.blaze(dt)
     if(!dt)return
-    const share=1/sqrt(1+hull.leaks.length/5),{vel}=fighter.drive
+    const {vel}=fighter.drive
     for(const l of hull.leaks){
       if(l.kind==='spark'){
         // Shorted cables spit in fits.
         if((l.fit=(l.fit??0)-dt)<-between(.4,1.6))l.fit=between(.08,.3)
-        if(l.fit>0&&this.chance(16*share,dt))fx.burst('sparks',hull.spot(l,at),{size:.35+.5*l.level,v:hull.way(l,spare).multiplyScalar(.5)})
-      }else if(l.kind==='smoke'){
-        if(this.chance(3.4*l.level*share,dt))fx.burst(random()<.7?'trail':'smoke',hull.spot(l,at),{size:(.3+.5*l.level)*scale,v:vel})
-      }else{
+        if(l.fit>0&&this.chance(16,dt))fx.burst('sparks',hull.spot(l,at),{size:.35+.5*l.level,v:hull.way(l,spare).multiplyScalar(.5)})
+      }else if(l.kind==='oil'){
+        // The pump still runs, and pushes the oil of a lost limb out of the stump in beats.
+        const push=min(1,l.left/9)*max(0,sin(l.left*6.5))
+        fx.fluid(OIL,hull.spot(l,at),hull.way(l,spare).addScaledVector(vel,.08),130*push*dt,2+5*push,{wide:.22,width:.075*scale})
+      }else if(l.kind==='fire'){
         const lit=l.level*min(1,l.left/6)
-        if(this.chance(1.7*lit*share,dt)){hull.spot(l,at).y+=(.9+1.2*l.level)*scale;fx.burst('smoke',at,{size:(.7+1.1*l.level)*scale,v:vel})}
+        if(this.chance(1.7*lit,dt)){hull.spot(l,at).y+=(.9+1.2*l.level)*scale;fx.burst('smoke',at,{size:(.7+1.1*l.level)*scale,v:vel})}
         if(this.chance(1.4*lit,dt))fx.burst('ember',hull.spot(l,at),{size:.5*l.level*scale})
         // The air bends over a fire that stands still, not behind one that runs.
         if(vel.lengthSq()<1&&this.chance(.8*lit,dt)){const size=(1.2+1.9*l.level)*scale;hull.spot(l,at);fx.shimmer.heat(at.x,at.y+size*.9,at.z,size*.8,1.2,.8,1.6)}
       }
     }
-    // A core that is nearly through trails smoke wherever it was hit.
-    const hurt=1-fighter.health/.4,{core}=this
-    if(hurt<=0||this.death||!this.chance(2+3*hurt,dt))return
-    const list=this.shown(core)
-    this.where(list[Math.floor(random()*list.length)].name,at).y+=.8*scale
-    fx.burst(random()<.5?'smoke':'trail',at,{size:(.55+.5*hurt)*scale,v:vel})
-    if(random()<.1)fx.burst('sparks',at,{size:1,v:spare.set(between(-1,1),.6,between(-1,1))})
   }
   // A fire stays on its wound, wherever the mech carries it, and lights the metal around it.
   blaze(dt){
@@ -537,7 +570,8 @@ export class Body{
       Object.assign(fire,{x:at.x,y:max(0,at.y-.12*size),z:at.z,size,left})
       lit.push(fire)
     }
-    // Every light costs time in every pixel, so only the two largest fires get one.
+    if(this.ailing.glow)lit.push(this.ailing.glow)
+    // Every light costs time in every pixel, so only the two largest fires get one. An open reactor counts as a fire.
     lit.sort((a,b)=>b.size*b.left-a.size*a.left)
     this.lamps.forEach((lamp,i)=>{
       const f=lit[i]

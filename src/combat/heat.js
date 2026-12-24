@@ -27,8 +27,8 @@ export const heat=battle=>{
     before(dt){
       for(const f of battle.fighters){
         const {boost}=f.input
-        // Letting go for a moment does not put the thrusters out.
-        if(boost&&!f.lit&&f.drive.boost<LIT)battle.warm(f,HEAT.boost)
+        // Letting go for a moment does not put the thrusters out, and a reactor that cut out lights them again for nothing.
+        if(boost&&!f.lit&&f.drive.boost<LIT&&!f.relight)battle.warm(f,HEAT.boost)
         f.lit=boost
         if(battle.events.some(e=>e.type==='jump'&&e.who===f.id))battle.warm(f,HEAT.jump)
       }
@@ -40,7 +40,7 @@ export const heat=battle=>{
       for(const f of battle.fighters){
         const {drive}=f,to=f.alive&&exposed(f)?1:0
         if(f.venting)f.vented+=dt
-        f.ventLeft=f.venting?Math.max(f.heat/HEAT.vent,HEAT.least-f.vented):0
+        f.ventLeft=f.venting?Math.max(f.heat/(HEAT.vent*f.strain.cooling),HEAT.least-f.vented):0
         drive.vent+=Math.max(-dt*4,Math.min(dt*4,to-drive.vent))
         drive.heat=Math.min(1,f.heat/100)
       }

@@ -8,7 +8,7 @@ import {head} from './head.js'
 import {chest, back, waist, skirt} from './torso.js'
 import {pauldron, forearm, hand} from './arms.js'
 import {thigh, knee, shin, foot, PINS} from './legs.js'
-import {cannon, barrels, reel, pod, cradle, tubes, PIVOT, MUZZLE, DRUM as WHEEL} from './guns.js'
+import {cannon, barrels, reel, pod, cradle, tubes, PIVOT, MUZZLE, WAIST, DRUM as WHEEL} from './guns.js'
 import {pointing} from '../../arsenal/carry.js'
 import {drum, reel as spool, belt, route, DRUM, FEED} from './belt.js'
 import {SEAT} from './arms.js'
@@ -60,7 +60,7 @@ export default biped({
   signals:{fed:s=>s['spun.rotaryR']??0},
   chains:{belt:belt(route({at:frame.shoulder,turn:[0,0,-.14]},down))},
   joints:{
-    'spindle.L':{part:'cannon.L',at:GUN,spin:{axis:[0,1,0],by:{'spun.rotaryL':30}}},
+    'spindle.L':{part:'cannon.L',at:offset(GUN,[0,-WAIST,0]),spin:{axis:[0,1,0],by:{'spun.rotaryL':30}}},
     // The drums turn as fast as the rounds leave them.
     'reel.L':{part:'cannon.L',at:offset(GUN,WHEEL),spin:{axis:[1,0,0],by:{'spun.rotaryL':FEED/.7}}},
     spool:{part:'drum',at:O,spin:{axis:[0,0,-1],by:{fed:FEED/.93}}},...both((side,s)=>({
@@ -94,7 +94,7 @@ export default biped({
     gunL:{part:'barrels.L',at:offset(GUN,[0,-MUZZLE,0]),dir:[0,-1,0]},
     ...Object.fromEntries(['L','R'].flatMap(side=>tubes.map((p,i)=>['pod'+side+i,{part:'pod.'+side,at:p}])))
   },
-  zones:{core:{hp:512},head:{hp:130},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:250}})),pods:{hp:190,sheds:true},belt:{hp:110,sheds:true,lost:{feed:{rotaryR:1.8}}}},
+  zones:{core:{hp:400},head:{hp:130},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:250}})),pods:{hp:190,sheds:true},belt:{hp:110,sheds:true,lost:{feed:{rotaryR:1.8}}}},
   // Closer than the usual volumes, so that a shot at a pod is not caught by the back or the shoulder below it.
   hit:{
     back:[{box:[[0,7.74,-1.74],[3.68,2.35,1.55]]},{box:[[0,9.1,-1.1],[1.6,.5,.75]]}],waist:[{box:[[0,5.47,-.12],[2.4,2.5,2.4]]}],

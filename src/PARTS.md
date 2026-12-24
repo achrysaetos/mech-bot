@@ -12,7 +12,8 @@ A fight has three stages, and a new part belongs in one or two of them.
 | --- | --- | --- |
 | Weight, movement, recoil, the brace | `src/mech/drive.js`, `legs.js`, `brace.js`, `src/combat/recoil.js` | signals for the joints |
 | The animation system, and how each mech walks, turns, boosts, lands and stands | none: movement numbers stay with the part above | `src/mech/body.js`, the poses in `legs.js` |
-| Hits, stumbles, falls, getting up, limping, going down for good | `src/combat/balance.js` | `src/mech/reactions.js`, and `poise.js` for each mech's own way |
+| Hits, stumbles, falls, getting up, going down for good | `src/combat/balance.js` | `src/mech/reactions.js`, and `poise.js` for each mech's own way |
+| Limping, swaying and slumping with worn machinery | `src/combat/wear.js` | `src/mech/limp.js`, the steps in `legs.js`, and `poise.js` for each mech's own way |
 | Aiming, firing, reloads, gun changes, getting into and out of the brace | none: the timing comes from the rules | poses in `src/mech/` |
 | Entrances, crew breaks, finishing blows, victory | none | a layer, and `eye.guest` for the camera |
 | Heat and steady aim | `src/combat/heat.js`, `aim.js` | |
@@ -55,6 +56,9 @@ export const vents=battle=>{
 | `input(input,f)` | Before a mech obeys its pilot. Returns the input to use |
 | `before(dt)` | Everyone has moved and is posed. No weapon has fired yet |
 | `ready(yes,f,w)` | A trigger is pulled and the weapon could fire. Return false to hold it back |
+| `warmth(amount,f)` | Heat that something makes. Return the heat to add |
+| `fires(yes,f,w,mount)` | Whether this shot of a burst leaves the gun. Return false for a dud |
+| `line(dir,f,spec,mount)` | The line of a shot, before its scatter. Return the way it leaves |
 | `cooling(rate,f)` | Heat that the mech loses per second. Return the rate to use, or 0 |
 | `spread(radians,f,spec)` | Scatter of the shot that is leaving. Returns the radians to use |
 | `fired(f,w,at,dir)` | A shot has just left the barrel |

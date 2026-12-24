@@ -30,6 +30,7 @@ const O=[0,0,0]
 // round like a door. In metres for the run of a gun, else in radians.
 const RUN=1.3,CLIMB=.42,TWIST=.3,soft=(x,most)=>most*Math.tanh(x/most)
 const LIGHT=4   // tonnes of a gun that swings at the pace of the arm
+const WEAK=[.7,.38] // how much further a shot throws an arm or a mount whose drive is dead, and how much slower it comes back
 // How big a shot looks for its share of what the body can take: a bullet is seen, a cannon is not absurd.
 const size=share=>min(2.3,1.55*share**.62)
 
@@ -56,7 +57,7 @@ export class Kickback{
       const [hz,damp,reach,climb]=row(side?'arm':'gear')
       if(side)carrier='arm'+side
       ;(this.guns[id]??={})[mount]={side,carrier,climb:CARRIED[id]?.climb??climb,pace:min(1,sqrt(LIGHT/(mass||LIGHT)))}
-      this.links[carrier]??={side,joint:side?null:carrier,reach,run:new Link(slow(hz),damp),lift:new Link(slow(hz)*.72,.55),rattle:new Link(9,.22),arm:[0,0,0],from:[0,0,0]}
+      this.links[carrier]??={side,joint:side?null:carrier,drives:side?['shoulder.'+side,'elbow.'+side]:['motor.'+carrier],reach,weak:0,run:new Link(slow(hz),damp),lift:new Link(slow(hz)*.72,.55),rattle:new Link(9,.22),arm:[0,0,0],from:[0,0,0]}
     }
     const [ch,cd,twist]=row('chest'),[hh,hd,shift,sink]=row('hips')
     Object.assign(this,{twist,shift,sink,chest:new Link(slow(ch),cd),bend:new Link(slow(ch),cd),hips:new Link(slow(hh),hd)})
@@ -69,9 +70,10 @@ export class Kickback{
   shot(weapon,share,at,dir,{climb=1,mount}={}){
     const mounts=this.guns[weapon]||{},gun=mounts[mount]||Object.values(mounts)[0]
     if(!gun||!(share>0))return
-    const link=this.links[gun.carrier],s=size(share)/size(1/3),back=dir.map(n=>-n),waist=this.drive.joints.chest.p
+    const link=this.links[gun.carrier],{k}=this.drive.strain,weak=max(...link.drives.map(id=>k[id]??0)),s=size(share)/size(1/3)*(1+WEAK[0]*weak),back=dir.map(n=>-n),waist=this.drive.joints.chest.p
     link.from=[at[0]-waist.x,at[1]-waist.y,at[2]-waist.z]
-    link.run.pace(gun.pace);link.lift.pace(gun.pace)
+    const pace=gun.pace*(1-WEAK[1]*weak)
+    link.weak=weak;link.run.pace(pace);link.lift.pace(pace)
     link.run.hit(back,link.reach*s)
     // The muzzle climbs and swings a little outwards, never twice the same.
     const drift=((this.shots++*2654435761>>>0)/4294967296-.5)*.9+(gun.side==='R'?-.25:gun.side==='L'?.25:0)
@@ -104,7 +106,7 @@ export class Kickback{
       rig.kick(joint,axis.x,axis.y,axis.z)
     }
     for(const l of Object.values(this.links)){
-      const d=l.run.x.map(n=>soft(n,RUN)),climb=soft(l.lift.x[0],CLIMB)+l.rattle.x[0],swing=soft(l.lift.x[1],CLIMB)+l.rattle.x[1]
+      const d=l.run.x.map(n=>soft(n,RUN)),most=CLIMB*(1+WEAK[0]*l.weak),climb=soft(l.lift.x[0],most)+l.rattle.x[0],swing=soft(l.lift.x[1],most)+l.rattle.x[1]
       if(l.side){
         // The elbow is driven back and the forearm keeps its line: the gun runs back level.
         const s=joints['shoulder.'+l.side].p,e=joints['elbow.'+l.side].p,a=[e.x-s.x,e.y-s.y,e.z-s.z],long=max(1e-6,hypot(...a)**2)

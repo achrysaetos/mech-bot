@@ -3,7 +3,7 @@ import {biped} from '../../mech/biped.js'
 import {offset, both} from '../../mech/blueprint.js'
 import {LIFT} from './core.js'
 import {kestrel} from './armour.js'
-import {pod, boom, tubes} from './shoulderguns.js'
+import {pod, boom, tubes, front, FRONT} from './shoulderguns.js'
 import {core, louvre, thruster, JETS, LOUVRE, PITCH, SEAT} from './dorsal.js'
 import {ankle, sleeves, rods} from './legs.js'
 import {palm, fingers, tips, thumb, KNUCKLE, MIDDLE} from './hands.js'
@@ -108,11 +108,13 @@ export default biped({
     pods:{parent:'chest',at:lifted([2.011,10.484,-2.283]),move:slide(turned([0,0,1],POD),-.09,'recoil.rack')},
     chest:{aim:{mount:'gunLow',yaw:[-.7,.7],rate:2.2}},
     guns:{at:guns,parent:'chest',aim:{mount:'gunLow',pitch:[-.2,1.1],rate:1.8}},
-    tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')}
+    tubes:{parent:'guns',at:guns,move:slide(turned([0,0,1],GUNS),-.42,'recoil.guns')},
+    'guns:front':{parent:'tubes',at:offset(guns,turned([0,0,FRONT],GUNS))}
   },
   parts:{
     guns:{joint:'guns',turn:GUNS,zone:'guns',draw:boom,hit:[{box:[[0,0,.1],[1.4,1.5,2.9]]},{box:[[0,0,2.9],[.6,1.2,2.9]]}]},
-    tubes:{joint:'tubes',turn:GUNS,zone:'guns',draw:tubes},
+    tubes:{joint:'tubes',at:guns,turn:GUNS,zone:'guns',draw:tubes},
+    'guns:front':{joint:'guns:front',at:guns,turn:GUNS,zone:'guns',draw:front},
     ...Object.fromEntries(['rackA','rackB'].map((name,i)=>[name,{joint:'pods',at:lifted([1.498+1.026*i,10.484,-2.283]),turn:POD,zone:'rack',draw:f=>pod(f,i),hit:[{box:[[0,0,0],[1,1.6,2.6]]}]}])),
     ...Object.fromEntries([0,1,2,3].map(i=>['louvre'+i,{joint:'louvre'+i,draw:f=>louvre(f,i)}])),
     ...both((side,s)=>({
@@ -134,8 +136,8 @@ export default biped({
   },
 
   mounts:{
-    gunHigh:{part:'tubes',at:[0,.317,4.33]},
-    gunLow:{part:'tubes',at:[0,-.317,4.33]},
+    gunHigh:{part:'guns:front',at:[0,.317,4.33]},
+    gunLow:{part:'guns:front',at:[0,-.317,4.33]},
     rackA:{part:'rackA',at:[0,.1,1.25]},
     rackB:{part:'rackB',at:[0,.1,1.25]}
   },
@@ -153,7 +155,7 @@ export default biped({
     // Two on the bare plates of the yokes, two side by side on the glacis.
     bricks:[[1.095,8.8,.83,-1.15,.34,.96],[.31,8.13,1.99,-.93,0,.8]].flatMap(([x,y,z,tip,yaw,scale])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[tip,yaw*k,0],scale})))
   },
-  zones:{core:{hp:430},guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:300,sheds:true}},
+  zones:{core:{hp:325},guns:{hp:120,sheds:true},rack:{hp:110,sheds:true},shield:{hp:215,sheds:true,bolted:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.
   brace:{name:'Trade',kind:'trade',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.65,0,-.6],yaw:.22},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
   jets:['L','R'].flatMap(side=>JETS.map(([,tip],i)=>({part:'jet.'+side+i,at:[0,0,0],dir:[0,-Math.sin(tip),-Math.cos(tip)],radius:[.391,.264][i],length:[5.52,3.22][i]})))

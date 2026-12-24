@@ -22,7 +22,8 @@ export const ambush=({near,far,say,main,out=3,cap=72,brace=false,want=.82,fire=(
       // Once it is there it stays for its turns, unless something better than good comes up.
       if(p.nook&&!over(s,p)&&!lost(s,p)&&p.battle.time-p.plan.since<p.plan.most)return .82
       const reach=p.borrowed?p.f.weapons[p.borrowed.id].spec.range:far,post=reach>=near*1.4&&s.met&&s.lost<2&&s.d>near*.9&&s.d<far*1.25&&p.post(near,far)
-      return post?want+(s.pain>.1?.1:0)-Math.max(0,flat(post.hide,p.f.drive.pos)-8)/140:0
+      // With its armour open it would rather not stand in the open.
+      return post?want+(s.pain>.1?.1:0)+.12*s.bare-Math.max(0,flat(post.hide,p.f.drive.pos)-8)/140:0
     },
     begin:(s,p)=>{p.nook={...p.post(near,far),open:false,since:p.battle.time,pain:0,fired:false,times:0,blank:0,lost:0};p.at=p.nook.hide},
     orders:(s,p)=>{
