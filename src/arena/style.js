@@ -20,23 +20,29 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 .ar-bar b{position:absolute;inset:0;transform-origin:left;background:var(--fill)}
 
 /* Everything over the fight is flat ink straight on the picture, as in src/ui/look.js. */
-.ar-rack{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:2px;z-index:3;transition:opacity .16s}
+.ar-rack{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:2px;z-index:3}
 #arenaHud .ar-rack button{background:none;clip-path:none;padding:0 9px;height:36px;color:#ece8ddb3;filter:drop-shadow(0 1px 3px #07090a)}
 #arenaHud .ar-rack button:hover{color:#ece8dd}
-.ar-rack span:not(.ar-toggle){display:none}
-.ar-sep{display:none}
-.ar-toggle svg:nth-child(2),.ar-halted .ar-toggle svg:first-child{display:none}
-.ar-halted .ar-toggle svg:nth-child(2){display:block}
-/* Someone who plays has no free mouse. The buttons come with the pause. */
+.ar-toggle svg:nth-child(2),.ar-resting .ar-toggle svg:first-child{display:none}
+.ar-resting .ar-toggle svg:nth-child(2){display:block}
+#arenaHud .ar-rack .ar-menu{gap:7px;color:#ece8dd;background:#07090ab0}
+#arenaHud.ar-touch .ar-rack :is(.ar-menu,.ar-hide){width:42px;height:42px}
+#arenaHud :is(.ar-menu,.ar-way) kbd{padding:2px 5px;border:1px solid #ece8dd99;border-radius:0;background:none;color:inherit;font:600 12px/1 "Barlow Condensed",Arial Narrow,sans-serif}
+.ar-touch :is(.ar-menu,.ar-way) kbd{display:none}
+/* Someone who plays has no free mouse, so only the menu button stays, for its key. */
 body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
-.ar-playing:not(.ar-halted) .ar-rack{opacity:0;visibility:hidden}
-.ar-playing.ar-touch:not(.ar-halted) .ar-rack{opacity:1;visibility:visible}
-.ar-touch:not(.ar-halted) .ar-rack>:not(:has(.ar-toggle)){display:none}
-.ar-touch .ar-rack{top:calc(max(14px,env(safe-area-inset-top)) + 40px);right:auto;left:max(6px,env(safe-area-inset-left))}
+:is(body:is(.scene,:has(>.gm[data-screen=result]))>#arenaHud,#arenaHud:is(.ar-playing,.ar-touch)):not(.ar-resting) .ar-rack>:not(.ar-menu),.ar-resting .ar-rack>:not(.ar-menu,.ar-hide){display:none}
+.ar-touch .ar-rack{top:calc(max(14px,env(safe-area-inset-top)) + 40px);right:auto;left:max(6px,env(safe-area-inset-left));flex-direction:row-reverse}
+/* A scene, the crew's screen and the result lie over the display. The menu and its button come first even there. */
+body:is(.scene,.crew-break,:has(>.gm[data-screen=result]))>#arenaHud{z-index:7}
+body>#arenaHud.ar-resting{z-index:8}
+body:has(>#arenaHud.ar-resting)>#scene>*{visibility:hidden}
+body:has(>.gm[data-screen=result]) .ar-paused{background:#07090ae0;pointer-events:auto}
+body:is(.scene,.crew-break,:has(>.gm[data-screen=result]))>.ar-touch .ar-rack{top:max(8px,env(safe-area-inset-top));left:auto;right:max(6px,env(safe-area-inset-right));flex-direction:row}
 @media(max-width:700px){#arenaHud:not(.ar-touch) .ar-rack{top:calc(max(14px,env(safe-area-inset-top)) + 48px);right:max(5px,env(safe-area-inset-right))}}
 .ar-restore{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));opacity:.6}
 #arenaHud .ar-reopen{display:none;position:absolute;left:50%;top:140px;transform:translateX(-50%);height:40px;padding:0 20px;font:600 18px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#07090a;background:#ece8dd;clip-path:none;z-index:2}
-#arenaHud.ar-over .ar-reopen{display:flex}
+#arenaHud.ar-over:not(.ar-resting) .ar-reopen{display:flex}
 
 .ar-table{position:absolute;left:max(var(--edge),env(safe-area-inset-left));top:calc(var(--top) + 30px);width:220px;height:calc(var(--rows)*var(--pitch));z-index:2;font-family:"Barlow Condensed",Arial Narrow,sans-serif}
 #arenaHud .ar-row,.ar-side{position:absolute;left:0;top:0;width:100%;transform:translateY(calc(var(--i,0)*var(--pitch)));transition:transform .5s cubic-bezier(.3,.8,.2,1),opacity .3s}
@@ -95,17 +101,14 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
 .ar-call[data-kind=alarm] .ar-heading{color:#ff5b3a}
 .ar-call[data-kind=down]{--size:64px}
 @keyframes arIn{0%{opacity:0;transform:translateY(8px)}}
-.ar-paused{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:#07090a80;z-index:1}
-.ar-resting .ar-paused{display:flex}
+.ar-paused{position:absolute;inset:0;width:auto;max-width:none;height:auto;max-height:none;margin:0;padding:0;border:0;outline:0;box-shadow:none;color:inherit;background:#07090aa6;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:1}
+.ar-paused[open]{display:flex}
 .ar-resting .ar-stage{display:none}
 .ar-paused .ar-heading{font:600 96px/.86 "Barlow Condensed",Arial Narrow,sans-serif;letter-spacing:0}
-#arenaHud .ar-paused .ar-view{display:none;gap:10px;align-items:center;height:44px;padding:0 14px;font:500 18px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#ece8dd;background:none;border:0}
-#arenaHud.ar-playing .ar-paused .ar-view{display:flex}
-.ar-view:hover{text-decoration:underline;text-underline-offset:4px}
-.ar-view kbd{border:1px solid #ece8dd99;padding:2px 6px;font:inherit;font-size:14px}
-.ar-touch .ar-view kbd{display:none}
-.ar-touch .ar-view{text-decoration:underline;text-underline-offset:4px}
-#arenaHud .ar-paused .ar-go{height:46px;padding:0 24px;font:600 20px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#07090a;background:#f0a63c;clip-path:none}
+#arenaHud .ar-way{justify-content:space-between;width:260px;height:44px;padding:0;font:500 20px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#ece8dd;clip-path:none}
+#arenaHud .ar-way:not(:last-child){border-bottom:1px solid #ece8dd3d}
+#arenaHud:not(.ar-playing) .ar-view{display:none}
+#arenaHud .ar-paused .ar-go{width:260px;height:46px;padding:0 24px;font:600 20px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#07090a;background:#f0a63c;clip-path:none}
 
 .ar-go{height:44px;padding:0 26px 0 20px;font:700 15px var(--text);background:#f46345;color:#101820;clip-path:${cut(11)}}
 .ar-go:disabled{background:#3a464f;color:#8e9aa1;cursor:default}
@@ -280,6 +283,8 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
  .ar-table,.ar-feed{top:66px}
  #arenaHud .ar-stage{top:20%}
  .ar-call[data-kind]{--size:64px}
+ .ar-paused{gap:10px}
+ .ar-paused .ar-heading{font-size:54px}
  .ar-setup{width:100vw;height:100dvh}
  .ar-tools{min-height:0;padding-top:4px;padding-bottom:8px}
  .ar-setup .ar-foot{padding-top:7px;padding-bottom:9px}
@@ -294,6 +299,7 @@ body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
 
 @media(hover:hover){
  #arenaHud .ar-go:not(:disabled):hover{color:#101820;background:#ff8a62}
+ #arenaHud .ar-way:hover{color:#f0a63c;background:none}
  #arenaHud .ar-pick:hover{opacity:1;color:var(--ink);background:#2c3c48c9}
  #arenaHud .ar-flip:hover{color:#101820;background:#fff}
 }

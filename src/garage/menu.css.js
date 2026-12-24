@@ -2,7 +2,7 @@
 // the margin beside it. src/hud.css sets the sizes that the loading sign shares: --m --v --f --big --row.
 export const css=`
 body.inGarage>:is(header,footer,#readout,.shade,#restore){display:none!important}
-body:has(>.gm[data-screen=result])>#arenaPad,body:has(>.gm[data-screen=result])>#arenaHud>:not(dialog){display:none!important}
+body:has(>.gm[data-screen=result])>#arenaPad,body:has(>.gm[data-screen=result])>#arenaHud>:not(dialog,.ar-rack,.ar-restore){display:none!important}
 .gm{--name:min(7vw,14.4vh);--col:clamp(340px,31vw,620px);--h:max(1.56em,24px);--dark:#07090a;position:fixed;inset:0;z-index:6;overflow:clip;pointer-events:none;font-size:var(--f);line-height:1.34}
 .gm button{pointer-events:auto}
 .gm button:disabled{cursor:default}

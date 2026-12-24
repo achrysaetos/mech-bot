@@ -4,6 +4,7 @@ const KEY='mech-bot.sound',css=`
 body.inArena #sound,body.inGarage #sound{display:flex}
 body.inGarage #sound{bottom:auto;top:max(16px,env(safe-area-inset-top));z-index:7}
 body.scene #sound{opacity:.35}
+body:has(>#arenaHud.ar-resting) #sound{z-index:9;opacity:1}
 #sound button{all:unset;display:flex;align-items:center;gap:8px;min-height:32px;padding:0 2px;cursor:pointer}
 #sound button:focus-visible{outline:2px solid #f0a63c;outline-offset:3px}
 #sound kbd{display:grid;place-items:center;width:18px;height:18px;border:1px solid #ece8dd99;font:600 11px/1 var(--text,Arial,sans-serif)}
@@ -29,7 +30,7 @@ export function panel(change){
   slider.oninput=()=>set({level:+slider.value,off:+slider.value===0})
   slider.onchange=()=>slider.blur()
   addEventListener('keydown',e=>{
-    if(e.code!=='KeyM'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!box.offsetParent&&getComputedStyle(box).display==='none'||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target!==slider)return
+    if(e.code!=='KeyM'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||!box.offsetParent&&getComputedStyle(box).display==='none'||document.querySelector('dialog[open]:not(.ar-paused)')||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target!==slider)return
     e.preventDefault();self.toggle()
   })
   const add=()=>{const style=document.createElement('style');style.textContent=css;document.head.append(style);document.body.append(box)}
