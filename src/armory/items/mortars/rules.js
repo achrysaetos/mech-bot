@@ -14,7 +14,7 @@ const RING=2.7              // the first bomb lands on the mark, the other five 
 const EYES=1.2              // heights of the mech from which the pilot looks down on the floor
 const LEAD=1.4              // seconds that the crosshair may lie ahead of a mech that moves, see src/arena/sight.js
 const SKIN=.6               // metres from a wall that still count as on it
-const AIMED=.2,WAIT=2       // radians that the pipes may be off before the spot is called, and seconds they get to turn
+const AIMED=.2,WAIT=2.5       // radians that the pipes may be off before the spot is called, and seconds they get to turn
 const FAST=16               // pipes a second that can go down
 const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3),from=new Vector3(),want=new Vector3(),look=new Vector3(),way=new Vector3()
 

@@ -6,6 +6,7 @@ import {flat} from '../feet.js'
 import {refuge} from '../corners.js'
 import {big, bite, guns, lobs, volley, NEAR} from '../gunnery.js'
 import {armed, hide} from './drills.js'
+import {close} from './gear.js'
 
 const {max,min}=Math
 const CLEAR=3                            // metres that it stays outside the reach of a close gun
@@ -50,6 +51,11 @@ export function prey(p,what){
   const c=(battle.cables??[]).find(c=>c.target===f.id&&c.phase!=='home')
   return c?{at:c.at.clone().lerp(c.from,LINE),vel:f.drive.vel}:null
 }
+// Metres that keep it out of a close gun which reaches `reach`, 0 when its own guns reach no further than that.
+function outside(p,reach){
+  const near=reach+CLEAR
+  return max(0,...p.kit.map(w=>bite(w.spec,p.foe.mech)))<near+2?0:near
+}
 export function heed(orders,s,p){
   // Fire goes out sooner on the run, and its own guns only add to the heat.
   if(s.burns&&!p.f.swap)return {...orders,...orders.pace==='still'?{at:null,band:[s.d-6,s.d+14],side:.6*p.book.side}:{},pace:'run',brace:false,firm:false,heat:min(orders.heat??75,55)}
@@ -57,8 +63,8 @@ export function heed(orders,s,p){
   // about coming close has weighed that already.
   const {band,close}=orders
   if(!band||!s.fear||close)return orders
-  const own=max(0,...p.kit.map(w=>bite(w.spec,p.foe.mech))),near=s.fear+CLEAR
-  return own<near+2||band[0]>=near?orders:{...orders,band:[near,max(band[1],near+10)]}
+  const near=outside(p,s.fear)
+  return !near||band[0]>=near?orders:{...orders,band:[near,max(band[1],near+10)]}
 }
 
 // `off` is for a mech whose own book has no plan for someone who comes too close.
@@ -90,17 +96,26 @@ export const answers=({near})=>({
     orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,prey:'cable',heat:97})}
 })
 
-// What it says when it has seen this on you. Each line is a promise, and the code above keeps it.
+// What it says when it has seen this on you. Each line is a promise, and the code above keeps it. What a rival can
+// promise depends on what it carries itself: with a gun for close quarters it comes in when yours are empty (`rush`,
+// `dive`), and with nothing else it comes in anyway.
+const storms=p=>!!p.book.plans.rush&&p.kit.some(close)
+const shy=(id,name,line)=>p=>{
+  const reach=bite(guns(p.foe).find(w=>w.spec.item===id)?.spec??{},p.f.mech)
+  if(!reach||storms(p))return reach?name+' I come in when your guns are empty.':null
+  return reach>NEAR?null:outside(p,reach)?line:name+' I come close all the same.'
+}
+const over=p=>p.book.plans.corner?'You shoot over walls. I will not stay at a corner.':'You shoot over walls. I will not sit still.'
+const missiles='Missiles. I run for a wall when they come.'
 const LINES={
-  flamethrower:'A flamethrower. I stay out of its reach.',
-  breach:'A shotgun. Not up close, then.',
-  harpoon:'A harpoon. I will shoot the cable.',
-  drones:'Drones. Those go first.',
-  overdrive:'Overdrive. I can wait that out.',
-  cutter:'A laser. You will not see my open side.',
+  flamethrower:shy('flamethrower','A flamethrower.','A flamethrower. I stay out of its reach.'),
+  breach:shy('breach','A shotgun.','A shotgun. Not up close, then.'),
+  harpoon:'A harpoon. I will shoot at the cable.',
+  drones:'Drones. I will shoot those down.',
+  overdrive:p=>storms(p)||p.book.plans.dive?'Overdrive. I wait until your guns are empty.':'Overdrive. I can wait that out.',
+  cutter:'A laser. I will turn a bare leg away from it.',
   heavy:p=>p.book.plans.flank||p.book.plans.dive?'Thick plates in front. Your back has none.':null,
-  rack:'Missiles. I keep a wall close.',swarm:'Missiles. I keep a wall close.',
-  mortars:'You shoot over walls. I will not sit still.',napalm:'You shoot over walls. I will not sit still.',grenades:'You shoot over walls. I will not sit still.'
+  rack:missiles,swarm:missiles,mortars:over,napalm:over,grenades:over
 }
 export function greet(p){
   const line=p.foe.mech.items.map(({id})=>typeof LINES[id]==='function'?LINES[id](p):LINES[id]).find(line=>line&&!p.told.has(line))

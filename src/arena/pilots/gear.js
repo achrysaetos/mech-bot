@@ -33,7 +33,8 @@ export const ripe=s=>s.dug||s.open||s.still||s.steady>SET||!s.seen&&s.lost>.4
 const has=(p,id)=>{const s=p.f.system?.(id);return !!s&&!s.lost&&s.left!==0}
 const ready=(p,test)=>p.kit.some(w=>test(w)&&w.phase==='ready'&&!w.clock)
 const mine=p=>(p.battle.fields??[]).filter(q=>q.kind==='charge'&&q.who===p.id)
-const close=w=>w.spec.item!=='harpoon'&&bite(w.spec)>0&&bite(w.spec)<=NEAR,hook=w=>w.spec.item==='harpoon'
+export const close=w=>w.spec.item!=='harpoon'&&bite(w.spec)>0&&bite(w.spec)<=NEAR
+const hook=w=>w.spec.item==='harpoon'
 const cable=p=>(p.battle.cables??[]).some(c=>c.who===p.id&&c.phase!=='home')
 // Whether the target stands on one of its charges, and it does not.
 const sprung=p=>mine(p).some(q=>!q.arm&&p.mind.lost<3&&flat(q.on?.who===p.foe.id?p.mind.pos:q.at,p.mind.pos)<q.radius*.95&&flat(q.at,p.f.drive.pos)>q.radius+2)

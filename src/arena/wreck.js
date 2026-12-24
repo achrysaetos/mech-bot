@@ -281,7 +281,7 @@ export class Body{
     }else if(e.type==='zone'){
       const zone=this.zones[e.zone]
       if(fighter.mech.zones[e.zone].vital||zone.gone)return
-      if(e.sheds)this.shed(zone,e)
+      if(e.sheds)this.shed(zone,{...e,dir:e.dir?V().fromArray(e.dir):null})
       else this.wreck(zone)
     }else if(e.type==='crew'){
       if(e.stage!=='done')return

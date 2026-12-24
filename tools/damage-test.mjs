@@ -130,6 +130,13 @@ for(const b of bodies){
   fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
   assert((!right||b.gun())&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
 }
+// What a harpoon tears off flies the way that the cable pulls.
+for(const b of bodies)if(b.fighter.alive){
+  const {drive}=b.fighter,pull=new Vector3(Math.sin(drive.yaw),0,Math.cos(drive.yaw)),before=new Set(b.pieces)
+  b.mend('armL');b.event({type:'zone',who:b.fighter.id,by:null,zone:'armL',sheds:true,at:[0,5,0],torn:true,dir:pull.toArray(),power:1.7},match);b.work()
+  const torn=b.pieces.filter(p=>!before.has(p));assert(torn.length,'nothing came off')
+  for(const p of torn){const speed=p.v.clone().addScaledVector(drive.vel,-.8);assert(speed.dot(pull)>0,'a torn piece goes '+speed.toArray().map(n=>n.toFixed(1)))}
+}
 // What burned on an arm before it came off burns on at its own end of the cut, and what the arm carries goes with it.
 for(const b of bodies)for(const side of ['L','R']){
   const {hull,zones,fighter:{hand}}=b,part='upperarm.'+side,up=new Vector3(0,1,0),arm=zones['arm'+side]

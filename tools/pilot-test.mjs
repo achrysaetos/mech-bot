@@ -19,7 +19,7 @@ import {opening} from '../src/arena/marks.js'
 import {jobsFor} from '../src/arena/crew.js'
 import {pathsIn} from '../src/arena/paths.js'
 import {refuge} from '../src/arena/corners.js'
-import {heed} from '../src/arena/pilots/answers.js'
+import {greet, heed} from '../src/arena/pilots/answers.js'
 import {hide} from '../src/arena/pilots/drills.js'
 import {playbook} from '../src/arena/pilots/index.js'
 import {KINDS} from '../src/mech/works.js'
@@ -453,6 +453,19 @@ const tests={
     assert.ok(s.fear>20&&s.fear<45,'it sees a gun that reaches '+s.fear);assert.ok(near()>s.fear);assert.ok(near({open:true})>s.fear)
     assert.ok(plans.off.want({...s,seen:true,open:false,threat:1,d:s.fear-3,soon:s.fear-3},me)>.8,'it lets the fire come');const gun=Object.values(me.foe.weapons).find(w=>w.spec.item==='flamethrower');gun.phase='ready';gun.clock=3;assert.equal(me.survey().fear,0,'an empty one still scares it')
     assert.ok(!duel('kestrel','longreach',{seconds:8,ground:open}).me.survey().fear)
+  },
+  'what a rival says about your flamethrower or shotgun is what it does'(){
+    for(const {name,mech,loadout} of RIVALS)for(const gun of ['flamethrower','breach'])for(const [foe,slot] of [['thunderhead','right'],['stiletto','left']]){
+      const {me}=duel(mech,foe,{ground:open,wear:[loadout,tidy(mechs[foe],{[slot]:gun})],until:m=>m.phase==='fight'&&m.pilots[0].plan}),{plans}=me.book
+      me.told.clear()
+      const line=greet(me),s={...me.survey(),seen:true,met:true,lost:0,open:false,burns:false,d:60,soon:60},say=`${name} says "${line}" to a ${foe}`
+      // Where it would stand in each plan for an open field, unless that is about coming close.
+      const stands=['trade','hunt','punish','last','off','fend','swat','circle'].filter(id=>plans[id]).map(id=>{me.adopt(id,s);const o=me.brief(s);steer(me,o,s);return o.close?Infinity:me.ideal})
+      if(/out of its reach|Not up close/.test(line))assert.ok(s.fear&&Math.min(...stands)>s.fear,`${say} and stands at ${stands} m, where a ${gun} reaches ${s.fear}`)
+      else if(/flamethrower|shotgun/.test(line)&&/empty/.test(line))assert.ok(plans.rush.want({...s,d:20,soon:20,heat:20,threat:.1,lame:0},me)>1&&!plans.rush.want({...s,d:20,soon:20,heat:20,threat:1,lame:0},me),say)
+      else if(/all the same/.test(line))assert.ok(Math.min(...stands)<s.fear,`${say} and stays out at ${stands} m`)
+      else assert.ok(gun==='breach',`${name} says nothing about the ${gun}`)
+    }
   },
   'whoever burns runs, also through fire of its own side'(){
     const {me,match:{battle}}=duel('kestrel','longreach',{seconds:8,ground:open}),{f}=me
