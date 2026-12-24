@@ -5,8 +5,11 @@ import {CELLS} from './model.js'
 import {worn, counting, loading, slam, to} from '../tubes.js'
 
 const LINGER=1.1                      // seconds that the cases stay open after the last missile
-const SLOW=20,PULL=62,FAST=46         // it leaves at 20 m/s and speeds up
-const BLOOM=.2                        // seconds until it turns towards its target
+const SLOW=20,PULL=62,FAST=46         // it leaves at 20 m/s, and speeds up once it knows where to go
+const BLOOM=.2,NEAR=100               // seconds until it turns towards its target, or less when that is close: metres a second
+const AGILE=2                         // how much harder it turns while it is slow, as a share. The launcher has told it where to
+                                      // go: with sound optics it even comes round from the side, with broken ones the
+                                      // mech has to face its target
 const BARE=4                          // how much rather it takes a part without armor
 export const ORDER=[4,8,3,7,2,6,1,5]  // cells from the outside in
 
@@ -33,13 +36,15 @@ export const rules=battle=>{
         ORDER.forEach((n,i)=>{gone[i]=b.spent>2*i&&!b.stuck.has(n)?1:to(gone[i],0,dt*4);cue('gone'+n,gone[i])})
       }
       for(const s of battle.shots)if(s.weapon==='swarm'){
-        s.age=(s.age??0)+dt
-        s.vel.setLength(Math.min(FAST,SLOW+s.age*PULL))
+        s.age=(s.age??0)+dt;s.sharp??=s.seek
+        s.bloom??=s.target===null?0:Math.min(BLOOM,battle.fighters[s.target].centre.distanceTo(s.at)/NEAR)
+        const speed=Math.min(FAST,SLOW+Math.max(0,s.age-s.bloom)*PULL)
+        s.vel.setLength(speed);s.seek=s.sharp+AGILE*(FAST-speed)/(FAST-SLOW)
       }
     },
     seek(goal,s){
       if(s.weapon!=='swarm')return goal
-      if(!(s.age>BLOOM))return null
+      if(!(s.age>s.bloom))return null
       if(s.part===undefined)s.part=pick(s)
       return s.part?battle.fighters[s.target].drive.locate(s.part.joint,s.part.at??s.part.a):goal
     }
