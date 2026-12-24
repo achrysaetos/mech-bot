@@ -27,6 +27,8 @@ try{
   assert.ok(lies,'the arm lies on the floor')
   await run(2);await snap('lost')
   assert.equal(await until('bell',1),'bell');await run(.5);await snap('bell')
+  // The rival had a minute with a player who stood still. Only the arm shall count when the crew gives its advice.
+  await page.evaluate(()=>arena.match.battle.fighters[0].mend('core',1))
   // The mouse is free for the buttons of the break, and the next round takes it back.
   await page.evaluate(()=>arena.suspend(false));await page.mouse.click(640,300);await page.waitForFunction(()=>document.pointerLockElement)
   await page.evaluate(()=>arena.hands.sight.turn(2.5,.3));assert.equal(await until('break',2),'break')
