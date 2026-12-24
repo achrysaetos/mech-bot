@@ -10,6 +10,7 @@ import {sole} from '../../mech/hull.js'
 const {clamp,lerp:mix}=MathUtils,{PI,abs,sign,sin,cos,atan2,hypot,max}=Math
 const LOW=-1.9,DEEP=-2      // metres that the hips go down in the slide and in the stop
 const LEAN=.5,BACK=.5           // radians into the way it goes, and away from it while it stops
+const CALM=.55                  // share of both that it takes back while its guns point at something, as in carriage.js
 const REACH=3.7                 // metres that the trailing foot stays behind
 const STROKE=1.15               // seconds on one leg when it goes straight on
 const SKIM=.14                  // metres between the sole and the floor
@@ -103,13 +104,13 @@ export const skate=drive=>{
       else if(walker.gliding)for(const k of ['L','R']){const leg=walker.leg(k);leg.footYaw+=wrap(drive.yaw+feet[k].turn[1]-leg.footYaw)*clamp(grip.at,0,1)}
     },
     pose(rig,s){
-      const ground=1-s.fly,st=stop.at*ground,b=body.at*ground,h=head.at*ground,w=clamp(max(legs.at,stop.at),0,1)*ground
+      const ground=1-s.fly,st=stop.at*ground,b=body.at*ground,h=head.at*ground,sway=1-CALM*drive.aiming,w=clamp(max(legs.at,stop.at),0,1)*ground
       if(w<.002&&!hold&&grip.at<.002&&abs(b)+abs(h)+abs(stop.at)<.002)return
       const [dx,dz]=way(),q=trail.at,straight=abs(dz),turn=across.at
       rig.take('base',w)
       // Down over the folded leg, ahead of it at the start and behind its blades in the stop.
-      rig.move('base',dx*(.5*b-.75*st)+.3*q*straight*b,LOW*b*(1-clamp(st,0,1))+DEEP*st,dz*(.5*b-.75*st))
-      const lean=LEAN*b*(1-clamp(st,0,1))-BACK*st,steer=.2*tilt.at*b
+      rig.move('base',sway*dx*(.5*b-.75*st)+.3*q*straight*b,LOW*b*(1-clamp(st,0,1))+DEEP*st,sway*dz*(.5*b-.75*st))
+      const lean=sway*(LEAN*b*(1-clamp(st,0,1))-BACK*st),steer=.2*tilt.at*b
       thrown.identity()
       // It sinks into every stroke, and the jets shake it.
       const stride=-.25*straight*sin(PI*clamp(stroke/STROKE,0,1)),jet=b*(1-clamp(st,0,1))
@@ -117,9 +118,9 @@ export const skate=drive=>{
       const bend=(joint,...by)=>{rig.turn(joint,...by);joint==='base'?thrown.premultiply(quat(...by,tip)):thrown.multiply(quat(...by,tip))}
       bend('base',0,turn*st,0);bend('base',dz*lean+.004*jet*rig.noise(22,9),0,-dx*lean-steer-.1*q*straight*b+.04*jet*rig.noise(23,.7))
       // The shoulders throw themselves that way before the hips do.
-      const throwing=(h-b)*.7
-      bend('waist',.3*st*dz,-.5*turn*st,.06*q*straight*b)
-      bend('chest',.2*straight*h+throwing*dz+.22*st*dz,-.4*turn*st,dx*(.14*h-throwing)-dx*.2*st+.06*steer)
+      const throwing=sway*(h-b)*.7
+      bend('waist',sway*.3*st*dz,-.5*turn*st,.06*q*straight*b)
+      bend('chest',.2*straight*h+throwing*dz+sway*.22*st*dz,-.4*turn*st,dx*(.14*h-throwing)-sway*dx*.2*st+.06*steer)
       rig.turn('neck',-.8*(dz*lean+.2*straight*h+throwing*dz),0,.75*(dx*lean-.14*dx*h+steer))
       // The guns stay on the target while the body whips round under them, faster than their motors run.
       if(drive.sight){

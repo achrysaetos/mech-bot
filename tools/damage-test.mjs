@@ -119,11 +119,12 @@ for(const {hull,view} of bodies){
   hull.mend([view.names[part]]);assert(soot(0)>50&&soot(2)===0,'a new part starts clean')
   scars.add({part,at,r:1,wide:2,soot:1,strip:1,mark:false});assert(soot(2)>50,'and gets dirty again')
 }
-// A gun that was shot off and comes back is in the hand again.
+// A gun that was shot off and comes back is in the hand again. The fight may have ended with one of the crane's in it.
 for(const b of bodies){
   const {fighter}=b,id=fighter.hand?.home
   if(!id||!fighter.alive)continue
-  b.mend(fighter.mech.hand.zone);b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(b.gun(),null)
+  b.mend(fighter.mech.hand.zone);fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
+  b.event({type:'zone',who:fighter.id,by:null,zone:id,sheds:true,at:[0,5,0]},match);assert.equal(b.gun(),null)
   fighter.hand.gun=null;match.battle.rearm(fighter);b.update(1/60)
   assert(b.gun()&&b.shown(b.zones[id]).length===b.zones[id].parts.length,'the new gun is there')
 }
