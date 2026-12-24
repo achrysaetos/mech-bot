@@ -1,7 +1,10 @@
 // node tools/seams-test.mjs [name]   Where parts of the armory meet that were built apart: gear against gear, and gear across rounds.
 import assert from 'node:assert/strict'
+import {Vector3} from 'three'
 import {Battle} from '../src/combat/battle.js'
 import {controls} from '../src/arena/readout.js'
+import {Match} from '../src/arena/match.js'
+import {grounds} from '../src/arena/grounds.js'
 import {crane} from '../src/arsenal/index.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
@@ -10,6 +13,13 @@ const meet=(mine,its,{far=24,...more}={})=>{
   const battle=new Battle({seed:5,toughness:40,parts:.25,fighters:[{mech:mine,team:0,at:[0,0]},{mech:its,team:1,at:[0,far],yaw:Math.PI}],...more})
   return {battle,f:battle.fighters[0],e:battle.fighters[1]}
 }
+// A match up to its first break, on open ground. `play` gives the player's input at second t of the round.
+const round=(loadout,play)=>{
+  const match=new Match({entries:[{mech:mechs.kestrel,loadout,pilot:'player'},{mech:mechs.broadside,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[]},rules:{rounds:{duel:[8,8,Infinity]}}}),[f]=match.battle.fighters
+  let t=0;while(match.phase!=='break'&&t<60){const on=match.phase==='fight';match.step(on?play(t,f,match.battle):{});if(on)t+=1/120}
+  return {match,f}
+}
+const jobs=match=>match.crew.corners[0].jobs.map(j=>j.kind)
 const tests={
   'a shield that burns away braces nobody'(){
     const {battle,e}=meet(mechs.broadside.wear({left:'flamethrower',armor:null}),mechs.kestrel.wear({armor:null}),{far:18})
@@ -38,6 +48,14 @@ const tests={
       if(up&&on&&battle.time>up+.6&&e.drive.altitude>0)slow=Math.min(slow,e.drive.vel.z)
     }
     assert.ok(hook&&up,'no hook, or no leap');assert.ok(slow<9,'it flies away at '+slow.toFixed(1)+' m/s')
+  },
+  'what is still running at the horn can be filled up in that break'(){
+    const {match,f}=round({back:'overdrive'},()=>({back:true}))
+    assert.ok(match.battle.time>1&&!f.system('overdrive').on,'it still runs');assert.ok(jobs(match).includes('rearm'),'the crew has '+jobs(match))
+  },
+  'drones that are out at the horn do not bring back the one that was lost'(){
+    const {match,f}=round({back:'drones'},(t,f,battle)=>{if(t>5&&f.aloft.size===2)battle.damage(f,f,'drone0',1e4,'test',f.aloft.get('drone0').at,new Vector3(0,0,1));return {back:t<.2}})
+    assert.ok(f.zones.drone0.lost,'none was lost');for(let i=0;i<240;i++)match.step({});assert.ok(f.zones.drone0.lost,'it is back without the crew');assert.ok(jobs(match).includes('rearm'))
   },
   'jets wait until the hatches are shut'(){
     for(const back of ['leapjets','sidejets']){

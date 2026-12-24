@@ -20,7 +20,7 @@ export const BREAK={
 // is too, but the armour on it and the machinery inside can be changed.
 // The gun of the other hand needs the arm that holds it.
 // Bricks and plates over the hull come back with the gear, all together, and so do the drones.
-const sealed=(f,{name})=>!!f.mech.zones[name].over||f.support.some(s=>zonesOf(f.mech,s.id).includes(name))||name===f.mech.other?.home&&f.zones[f.mech.other.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
+export const sealed=(f,{name})=>!!f.mech.zones[name].over||f.support.some(s=>zonesOf(f.mech,s.id).includes(name))||name===f.mech.other?.home&&f.zones[f.mech.other.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
 const low=z=>!z.vital&&z.hp<z.max*BREAK.broken
 const FAILING=2            // the stage of machinery from which on a crew looks after it, see combat/wear.js
 // What is wrong with a part, the worst first: {work}, the machinery that is failing, {side}, the side that lies open,
