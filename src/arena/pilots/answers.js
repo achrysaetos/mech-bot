@@ -4,7 +4,7 @@
 // Drones, cables, fire and charges come from the rules of those items. Without them on the field there is no answer.
 import {flat} from '../feet.js'
 import {refuge} from '../corners.js'
-import {bite, guns, lobs, volley, NEAR} from '../gunnery.js'
+import {big, bite, guns, lobs, volley, NEAR} from '../gunnery.js'
 import {armed, hide} from './drills.js'
 
 const {max,min}=Math
@@ -29,6 +29,9 @@ export function read(p){
     over:kit.some(w=>lobs(w.spec)),                                       // you can shoot over its wall
     locks:shots.filter(o=>{const to=eye.clone().sub(o.at),d=to.length();return o.vel.dot(to)>0&&d<SOON*o.spec.speed}).length, // missiles on their way
     wild:runs('overdrive'),
+    // A beam on its hull, or somebody in his stance with a big gun that reaches this far. Smoke is for these.
+    burnt:!!mind.seen&&kit.some(w=>w.spec.cut&&w.phase==='firing'),
+    sniped:!!mind.seen&&mind.dug&&kit.some(w=>big(w.spec)&&w.spec.range>=100&&w.clock<LULL),
     flock:(battle.drones??[]).filter(d=>theirs(d.who)&&d.at.distanceTo(eye)<FLOCK).length,
     line:(battle.cables??[]).some(c=>c.target===f.id&&c.phase!=='home'),
     burns:f.burning>0,

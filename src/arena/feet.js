@@ -14,7 +14,7 @@ const COMPASS=Array.from({length:16},(_,i)=>i*PI/8)
 const GEARS={still:0,walk:1,run:2}
 const SOON=.95                           // seconds ahead that it judges a course
 const DASH=.5                            // seconds of one dodge
-const LEAP=1.3                           // seconds to get off the ground with leap jets. In the air the way stays the same
+const LEAP=1.3                           // seconds to get off the ground with leap jets
 const RAIN=1.8                           // seconds before they land in which it runs from lobbed shells
 const LIMP=.72                           // share of its walking speed below which it no longer trusts its legs
 const HURRY=2.1                          // seconds that the thrusters have to save over walking before it lights them for a way
@@ -38,7 +38,7 @@ export function coast({pos,vel,strain},{thrust=Infinity,boostThrust=thrust,brake
 
 // Weigh 16 directions at two speeds, and standing still. It keeps a course for a while, so that a
 // person can read it.
-export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,show=1,step=false,leap:leaps=false},s){
+export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,show=1,step=false,leap:leaps},s){
   const {f,foe,battle,match,mind}=p,{drive,mech}=f,{chassis:c}=mech,{pos}=drive,go=pace(f),{strain}=f
   // With bad legs it flies where it would have walked. A burst that has just begun it finishes, also when the new plan walks.
   const lit=p.gear===2,early=!step&&battle.time-p.lit<(lit?BURN:PAUSE),limps=strain.speed*f.wounds.speed<LIMP&&f.heat<55
@@ -110,7 +110,9 @@ export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,sh
     if(lit!==(p.gear===2))p.lit=battle.time
   }
   p.hop=!!c.jump&&sure(f)&&moving>3&&battle.fields.some(q=>q.kind!=='charge'&&harms(q,f)&&flat(q.at,pos)<q.radius+c.radius+2.5)
-  const over=leaps&&!p.dash?leap(p):null
+  // Up there it can still steer a little, so it comes down on whoever moves on.
+  if(p.dash?.leap&&at)Object.assign(p.dash,{way:bearing(pos,at),to:at.clone()})
+  const over=!p.dash&&(leaps||gait==='run'&&!step)?leap(p,at,leaps):null
   if(over!==null)p.dash={way:over,since:battle.time,until:battle.time+LEAP,leap:true,to:at.clone()}
 }
 // Fire on the floor burns everybody. Anything else that lies there leaves its own side alone. What sticks to the
