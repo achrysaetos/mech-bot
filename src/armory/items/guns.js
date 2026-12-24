@@ -16,7 +16,7 @@ const handling={cycle:{shot0:pulled,shot1:pulled},jam:clip({keys:[
 ]})}
 const both=make=>Object.fromEntries([-1,1].flatMap((side,i)=>make(side,i)))
 export default {id:'guns',handling,rules:barrels('guns',{back:.42}),name:'Twin guns',slot:'shoulders',mass:3,hp:120,text:'Two quick shots, the instant you press.',good:'whoever peeks',cost:'armor',
-  weapon:{kind:'beam',damage:19,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
+  weapon:{kind:'beam',damage:22,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
   seats:{broadside:seat([1.8,9.72,-1.6],1),longreach:seat([1.5,10.6,-1.7],.85),stiletto:seat([1,10.1,-1.5],.75)},
   finishes:{'cast/frame':PAINT['cast/frame'],'steel/mid':PAINT['steel/mid']},
   muzzle:MUZZLES,tip:['front0','front1'],

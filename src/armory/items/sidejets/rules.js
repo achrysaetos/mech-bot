@@ -20,7 +20,7 @@ export const rules=battle=>{
     let act=acts.get(f.id)
     if(act&&(drive.tick<act.tick||!fit)){acts.delete(f.id);act=null}
     if(abs(f.input.side||0)>.2)last.set(f.id,sign(f.input.side))
-    if(!act&&s.pressed&&!s.clock&&fit&&!f.overheated&&f.stun<=0){act={phase:'wait',t:0,way:sign(f.input.side||0)||last.get(f.id)||1};acts.set(f.id,act)}
+    if(!act&&s.pressed&&!s.clock&&fit&&!f.overheated&&!f.venting&&f.stun<=0){act={phase:'wait',t:0,way:sign(f.input.side||0)||last.get(f.id)||1};acts.set(f.id,act)}
     if(!act)return
     act.tick=drive.tick;act.t+=dt
     if(act.phase==='wait'){

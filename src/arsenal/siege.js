@@ -9,7 +9,7 @@ import {PI, O, mix, shape, slab, smith, shoe, handle, umbilical, eye, ringOf, bo
 const {smoothstep,clamp}=MathUtils,{cos,sin,hypot,max,min}=Math
 // The axis of the tube. The drum turns about one that lies D below it.
 const X=-1.31,Y=.22,D=.455,LOW=Y-D
-const R=.32,BORE=.342,SHELL=.385                       // radii of a rocket, the bore and a chamber
+const R=.32,BORE=.342,SHELL=.373                       // radii of a rocket, the bore and a chamber
 const BACK=-1.28,YOKE=[.62,.82],MUZZLE=2.86,TAIL=-2.44  // where along the gun
 const JUMP=.52,NOSE=.5,LONG=1.18                        // metres: the tube jumps, a nose stands out, a rocket in the drum
 const REACH=MUZZLE,HIDE=NOSE+.12                        // from the chamber to the muzzle, and back out of sight
@@ -125,7 +125,7 @@ function yokes(f){
     if(full)for(let i=0;i<3;i++)p.at(O,[0,0,i*THIRD+PI/2]).pad('steel/mid',[.12,0,.006],.13,.04,.03,.01,.004)
   }
   f.link('steel/mid',[X,LOW,d-.03],[X,LOW,BACK+.02],.16,.012,28)
-  const m=drumAt(f,c);m.disk('steel/mid',[0,0,-.03],'z',.19,.1,.014,28);m.disk('cast/frame',[0,0,-.2],'z',.155,.3,.02,28);m.disk('dark',[0,0,-.36],'z',.1,.05,.01,20)
+  const m=drumAt(f,c);m.disk('steel/mid',[0,0,-.035],'z',.19,.09,.014,28);m.disk('cast/frame',[0,0,-.2],'z',.155,.3,.02,28);m.disk('dark',[0,0,-.36],'z',.1,.05,.01,20)
   if(far(f))return
   for(const z of [-.12,-.2,-.28])m.disk('steel/mid',[0,0,z],'z',.172,.028,.006,20)
   if(!full)return
@@ -159,7 +159,7 @@ function roof(f){
   g.plate('green','z',cap,z0,-.02,.014)
   // It narrows in front, where the gap has to stay open to the eye.
   g.plate('green','y',[[-.36,-.02],[-.2,.34],[-.2,z1],[.2,z1],[.2,.34],[.36,-.02]],.5,.585,.014)
-  const t=f.face([X,Y+.55,-.72],'y').at(O,[0,0,PI])
+  const t=f.face([X,Y+.54,-.72],'y').at(O,[0,0,PI])
   slab(t,'green',[[-.24,-.66],[-.3,-.56],[-.3,.5],[-.22,.64],[.22,.64],[.3,.5],[.3,-.56],[.24,-.66]],{t:.09,c:.035,b:.01})
   if(far(f))return
   t.grille([0,.3,.012],.34,.36,4,'steel/mid',.035)
@@ -244,7 +244,7 @@ function tube(f){
 // Three chambers on an axle, tied together by star plates. The back plate has a notch for every stop.
 function drum(f){
   const g=drumAt(f),full=!f.lite,k=n(f,30)
-  g.disk('cast/frame',[0,0,BACK/2],'z',.13,-BACK,.02,20)
+  g.disk('cast/frame',[0,0,BACK/2+.006],'z',.13,-BACK-.012,.02,20)
   for(let i=0;i<3;i++){
     const [x,y]=seat(i),c=f.at([x,y,0])
     if(far(f)){pipe(c,'green',[[BORE,BACK],[SHELL,BACK],[SHELL,-.004],[BORE,-.004]],k);continue}
@@ -263,7 +263,7 @@ function drum(f){
     const w=g.at(O,[0,0,-(i+.5)*THIRD]);w.pad('soot/dark',[0,.3,BACK/2],.3,.24,-BACK-.12,.05,.02)
     if(!far(f))for(const z of [-1.0,-.3])w.pad('cast/frame',[0,.41,z],.17,.07,.13,.02,.008)
   }
-  g.plate('cast/frame','z',circle(.33,full?30:12),-.13,-.02,.012)
+  g.plate('cast/frame','z',circle(.33,full?30:12),-.12,-.03,.012)
   if(far(f))return
   // Index plate, seen edge on in front of the rear yoke.
   g.plate('steel/mid','z',circle(1,36).map(([x,y],i)=>{const r=i%12===6?.5:.6;return [r*x,r*y]}),BACK-.05,BACK+.0,.008)
@@ -280,6 +280,6 @@ function warhead(f){
   if(!far(f))f.turn('band',O,'z',[[.2,-.352],[.2475,-.352],[.2705,-.41],[.2,-.41]],k)
   if(f.lite)return
   f.disk('copper/bronze',[0,0,-.075],'z',.0835,.02,.004,24)
-  pipe(f,'steel/mid',[[R-.03,-.8],[R+.006,-.8],[R+.006,-.745],[R-.03,-.745]],k)
+  pipe(f,'steel/mid',[[R-.03,-.808],[R+.006,-.808],[R+.006,-.745],[R-.03,-.745]],k)
   for(let i=0;i<3;i++)f.at(O,[0,0,i*THIRD]).at([0,.262,-.445],[-.32,0,0]).disk('dark',O,'y',.022,.04,.004,6)
 }
