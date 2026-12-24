@@ -32,7 +32,7 @@ export const hide=(p,s,lair,near=30)=>{
   const {pos}=p.f.drive,cover=p.battle.solids.filter(o=>o.id===lair.cover),at=cover.map(o=>den(p,o)).filter(Boolean).sort((a,b)=>flat(a,pos)-flat(b,pos))[0]
   if(at)lair.at=at
   else if(!lair.at||!cover.length||s.seen&&flat(lair.at,pos)<3)Object.assign(lair,refuge(p,near))
-  return {...lair.at?{at:lair.at,step:true}:{band:[s.d+12,s.d+40],side:.6*p.book.side},show:-1,pace:'run'}
+  return {...lair.at?{at:lair.at,step:true,leap:true}:{band:[s.d+12,s.d+40],side:.6*p.book.side},show:-1,pace:'run'}
 }
 // The rival has a hole in its armour on a side that looks away from here. It says so and comes round to it,
 // with cold guns on the way. Whoever hears that turns that side away.
@@ -81,9 +81,9 @@ export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='Th
       const {band,pace,care}=USE[loan(p)]||{band:[near,near*2],pace:'run',care:.4}
       return {band,pace,care,side:.2*p.side,heat:90,main:w=>w.id===p.borrowed?.id,reckless:true,blind:loan(p)==='siege'}
     }},
-  // Smoke goes up in front of a loaded target, and it comes out on the other side. It shoots for as long as
-  // it sees anything.
-  veil:{hold:[1.5,4],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen&&(s.threat>.6&&s.pain>.1||s.locks>2)?.76:0,done:s=>s.open||s.there<3||s.seen&&s.ready>.7,
+  // Smoke goes up in front of a loaded target, or of one that takes aim on one knee, and it comes out on the other side.
+  // It shoots for as long as it sees anything.
+  veil:{hold:[1.5,4],say:veil,want:(s,p)=>p.charges('smoke')&&s.cool&&s.seen?(s.sniped&&s.d>40?.86:s.threat>.6&&s.pain>.1?.76:0):0,done:s=>s.open||s.there<3||s.seen&&s.ready>.7,
     begin:(s,p)=>{p.side=-p.book.side;p.at=beside(p,s,p.side,near+8,1.2)},
     orders:(s,p)=>({at:p.at,pace:s.heat>40?'walk':'run',smoke:true,heat:75})}
 })

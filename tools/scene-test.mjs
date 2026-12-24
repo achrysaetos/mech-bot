@@ -119,6 +119,16 @@ try{
     const end=T.pass()
     return {end,checks:{'the victory comes':end.next==='victory','no prize':!match.prize}}
   })
+  await test('a gun that the wall does not keep is not lifted',async()=>{
+    const seen=[]
+    for(const loadout of [{right:'breach'},{}]){
+      await arena.start({seed:11,entrance:true,entries:[{id:'kestrel',pilot:'player'},{id:'thunderhead',loadout,pilot:{skill:.6}}]});arena.suspend(true);arena.skip()
+      T.fight(300)
+      T.beat();T.pass();if(arena.scene?.name==='trophy')T.run(3)
+      seen.push(!!arena.scenes.guns.shown)
+    }
+    return {seen,checks:{'only its own gun is lifted':seen.join()==='false,true'}}
+  })
   await test('a finish can be skipped, but not at once',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.beat()
     T.run(.4);arena.skip();const early=arena.scene?.name

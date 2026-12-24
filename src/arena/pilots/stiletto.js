@@ -27,7 +27,7 @@ export const stiletto={
     // Your guns are empty, or you did not take the bait. It goes for your back.
     dive:{hold:[2,4],say:'Behind you.',aim:['cooling','thruster','gyro'],want:(s,p)=>(s.seen||s.camps>1&&s.lost<3)&&s.d<70&&s.heat<55&&(s.open||s.camps>1||quicker(p)&&(s.threat<.45||p.baits>0||s.lame>.4))?1:0,
       begin:(s,p)=>{p.baits=0},done:s=>s.heat>85||s.threat>.8&&s.behind<1.2&&s.d<30,
-      orders:(s,p)=>s.d>22||s.behind<1.6?{at:behind(p,13),pace:'run',heat:97}:{band:[9,18],pace:s.heat>60?'walk':'run',side:.6*p.book.side,care:0,close:true,all:true,heat:97}},
+      orders:(s,p)=>s.d>22||s.behind<1.6?{at:behind(p,13),pace:'run',leap:true,heat:97}:{band:[9,18],pace:s.heat>60?'walk':'run',side:.6*p.book.side,care:0,close:true,all:true,heat:97}},
     // Your armour is open somewhere. It comes round to that side.
     open:opened(.86),
     // In and out. It leaves to the same side every time.

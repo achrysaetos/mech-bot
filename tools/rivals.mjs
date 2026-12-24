@@ -37,7 +37,7 @@ const DO={
   meet:{begin:(s,p)=>p.f.drive.pos.clone(),orders:(s,p)=>({at:p.read.at,pace:'still',brace:true,firm:true,main:w=>big(w.spec),heat:92})}
 }
 const COMMON={cover:'stay',corner:'meet',fetch:'meet',wall:'steel',veil:'stay',spend:'meet',last:'stay',
-  outlast:'rush',duck:'stay',swat:'rush',cut:'stay',off:'stay',flush:'slip',hook:'hide',rush:'back',trap:'slip'}
+  outlast:'rush',duck:'stay',swat:'rush',cut:'stay',off:'stay',flush:'slip',hook:'hide',rush:'back',drop:'slip',trap:'slip'}
 export const ANSWERS={
   thunderhead:{...COMMON,corner:'rush',dig:'stay',shell:'flank',move:'rush',shove:'slip'},
   kestrel:{...COMMON,open:'meet',trade:'stay',drive:'stay',punish:'meet',flank:'meet',hunt:'meet'},

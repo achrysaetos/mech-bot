@@ -33,8 +33,13 @@ export function spoils({root,pipeline}){
         guns.get(id).root.visible=false
       }
     },
-    // The gun that this winner can take, or null. Both arms need a coupling.
-    of:winner=>match.prize&&winner.fighter.hand&&guns.get(wants(winner,match.prize.weapon))||null,
+    // The gun that this winner can take, or null. Both arms need a coupling. The player keeps the gun that came with the
+    // rival's mech, so no other one falls.
+    of({fighter:f}){
+      const {prize,player,battle}=match,loser=battle.fighters[1-f.id]
+      if(!prize||!f.hand||f.id===player&&prize.weapon!==loser.mech.armory.stock.right)return null
+      return guns.get(wants(f,prize.weapon))??null
+    },
     // From now on it is in the hand of the winner, in place of its own. A dead arm takes nothing.
     give(winner){
       if(holder||!able(winner))return

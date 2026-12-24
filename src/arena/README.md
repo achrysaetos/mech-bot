@@ -70,7 +70,7 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 1. **Mind.** It sees a target only with a clear line. Behind cover or in smoke it guesses on from where the target was last, and hears it again after four seconds. It does not know what the target does there, and when it comes back into view, it needs a moment before it shoots.
 2. **Survey.** The fight in a few numbers: distance, heat, who has shots ready, who is open, what is left of its own legs and thrusters.
 3. **Plan.** Each mech has a book of plans in [pilots/](pilots/index.js). It takes the one that suits the moment and keeps it for at least the time in `hold`. The event `plan` (`who, plan, say`) tells the page.
-4. **Feet and hands.** [feet.js](feet.js) finds the way and dodges. After a dodge it needs a few seconds, and it mostly dodges to the same side. [gunnery.js](gunnery.js) judges what a shot is worth.
+4. **Feet and hands.** [feet.js](feet.js) finds the way and dodges. After a dodge it needs a few seconds, and it mostly dodges to the same side. It holds a course, and a burst of the thrusters lasts, because short ones only rock the mech. [gunnery.js](gunnery.js) judges what a shot is worth.
 
 `skill` makes the hand steadier, the reaction faster and the choice of plan sharper. It also decides how well a pilot chooses what to shoot at, and how well it looks after its own damage. It gives no extra health or damage.
 
@@ -97,13 +97,20 @@ Each rival in [rivals.js](rivals.js) has a loadout that is one idea, with a hole
 
 | Rival | Carries | The idea | The hole |
 | --- | --- | --- | --- |
-| Ibarra, Kestrel | Heavy cannon, shield, napalm, smoke | Fire over the wall, and the cannon stays loaded for whoever runs out of it. Smoke gets it back behind its own corner | Come close and stay in the open |
+| Ibarra, Kestrel | Heavy cannon, shield, guided missiles, smoke | Missiles make you move, and the cannon waits for the place where you end up. Smoke gets it back behind its own corner | Take the missiles on a wall, then come close |
 | Brandt, Thunderhead | Howitzers, shotgun, harpoon, drones, anti-missile gun | Shells the wall that you hide behind. The harpoon brings you from the range of the howitzers into that of the shotgun | A wall cuts the cable. At 50 metres only the howitzers work, and they need the stance |
 | Sable, Longreach | Railgun, machine gun, leap jets, remote charges | One shot from each window, one leap to the next, and a charge on the way that you follow | It must land. Shoot the red lamp before you follow |
 | Kessel, Broadside | Rotary cannon, flamethrower, rockets, overdrive, heavy armor | Rockets hold you behind your wall while it walks. In front of the wall come fire and overdrive | Keep a gun loaded and keep moving. It is the slowest, and it cooks after the overdrive |
 | Wren, Stiletto | Two submachine guns, missile swarm, side thrusters, smoke | Draws your big shot, jolts aside, and is behind you before the next one is loaded | Save the shot until it has jolted |
 
-When a pilot uses its gear is one table, `PRESS` in [pilots/gear.js](pilots/gear.js). An item that is not in there can bring its own `pilot`. A plan that needs an item names it in `fits`, and only a mech that carries it has that plan in its book. The harpoon and napalm fire only in a plan that is about them (`OWN`).
+When a pilot uses its gear is one table, `PRESS` in [pilots/gear.js](pilots/gear.js). An item that is not in there can bring its own `pilot`. A plan that needs an item names it in `fits`, and only a mech that carries it has that plan in its book. The harpoon fires only in its own plan (`OWN`). Napalm and mortars fire in every plan, but only at someone who will still be there when they land: on one knee, venting, standing still, hidden, or on a straight way (`ripe`).
+
+What else it knows about its own gear:
+
+- **Laser.** It burns the part that lost its plate. While no big gun of its own is ready, it burns plate too.
+- **Smoke.** For missiles that are locked on it, a laser on its hull, and a sniper on one knee. A mech that is hot, vents or has just fired glows through its own cloud, so it presses the button only while it is cool.
+- **Overdrive.** It starts below 30 heat, against someone who cannot answer or to finish a fight. In the first three seconds its guns leave heat for it, and at 84 it opens the vents, because that costs less than an overheat.
+- **Leap jets.** Over a wall that stands on its way, out of sight when it is hurt, behind you (Stiletto), and in the plan `drop`. Below 45 heat only.
 
 ### What they do about yours
 
@@ -128,7 +135,7 @@ A pilot sees what you wear. In the first moments of a round it names one thing a
 | Armour open on one side | It turns that side away as far as its guns allow, and further while they load. Kestrel keeps its shield before the hole, wherever a plate hangs. All like corners more |
 | Bad knees and hips | It does not jump, brakes earlier, and flies where it would have walked. Thunderhead digs in where it stands |
 | Bad thrusters | It walks. Stiletto stops diving at your back |
-| Sick reactor | It burns in short hops, and lets go just before the thrusters cut out |
+| Sick reactor | It walks more, and burns in short hops with a pause after each. A good one lets go just before the thrusters cut out |
 | Dead radiator | It fires less and opens the vents earlier |
 | Bent barrel | It learns to aim beside you, never quite enough, and comes closer |
 | Stuck or ruined gun | It fires another one, and any gun in a rack is worth the walk |
@@ -152,9 +159,10 @@ Each pilot has weak moments and strong ones. In a weak moment the player can dea
 | | `swat` | Shoots at your drones | Weak | Shoot. Its guns are busy |
 | | `cut` | Hangs on your cable, plants its feet and shoots at the line | Weak | Shoot. It stands still |
 | With a mortar, napalm or grenades | `flush` | Calls it, stops, and fires over your wall or into your smoke. Its other guns wait for you | Strong | Leave at once, on the side that it does not look at |
-| With a harpoon | `hook` | Calls it, plants its feet, and hooks you from up to 48 m. Only if you are lighter | Strong | Put something solid between you |
-| With a shotgun or flamethrower | `rush` | Comes all the way in when your guns are empty | Strong | Back away. Keep one gun loaded |
-| With charges | `trap` | Throws a charge on the way to you, and hides | Even | Do not follow. Shoot the lamp |
+| With a harpoon | `hook` | Calls it, plants its feet, and hooks you from up to 48 m. It says why: you kneel, you run away, a part of you hangs loose, or you are no heavier than it is. With a gun for close quarters it pulls itself to someone heavier | Strong | Put something solid between you |
+| With a shotgun or flamethrower | `rush` | Comes all the way in when your guns are empty. With a cold overdrive, when half of them are | Strong | Back away. Keep one gun loaded |
+| With leap jets and a gun for close quarters | `drop` | Calls it and leaps at you when you kneel, vent, or use the same corner again | Even | Walk aside while it is in the air. It is hot when it lands |
+| With charges | `trap` | Throws a charge at you from less than 34 m, or else on the way to you, and hides | Even | Do not follow. Shoot the lamp |
 | Kestrel | `off` | Backs away from a flamethrower or a shotgun | Even | Do not run after it with an empty gun |
 | Kestrel and Stiletto | `open` | Calls the part whose armour is gone, and runs round to that side | Even | Turn that side away, and stand firm |
 | All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side. Not if you never shoot | Weak | Stand firm, aim at that side and be first. Go up close to Thunderhead. Do not back away |

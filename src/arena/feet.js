@@ -5,7 +5,7 @@ import {wrap} from '../mech/drive.js'
 import {first} from '../combat/shapes.js'
 import {clearance} from './paths.js'
 import {STEP, BANDS, big, cycle, girth, guns, volley, yields} from './gunnery.js'
-import {GIVE} from '../combat/wear.js'
+import {GIVE, breath} from '../combat/wear.js'
 import {leap} from './pilots/gear.js'
 
 const {PI,min,max,abs,hypot,exp,sin,cos,atan2}=Math
@@ -14,10 +14,16 @@ const COMPASS=Array.from({length:16},(_,i)=>i*PI/8)
 const GEARS={still:0,walk:1,run:2}
 const SOON=.95                           // seconds ahead that it judges a course
 const DASH=.5                            // seconds of one dodge
-const LEAP=1.3                           // seconds to get off the ground with leap jets. In the air the way stays the same
+const LEAP=1.3                           // seconds to get off the ground with leap jets
 const RAIN=1.8                           // seconds before they land in which it runs from lobbed shells
 const LIMP=.72                           // share of its walking speed below which it no longer trusts its legs
 const HURRY=2.1                          // seconds that the thrusters have to save over walking before it lights them for a way
+const CLOSER=6                           // metres to that place at which it lets go of them again
+const KEEP=[.6,2.6],STEPS=[.45,1.6]      // how much it likes the course that it has, and the seconds in which that fades. On a step out of cover, less
+export const PAUSE=1.6                   // seconds between two bursts of the thrusters at least
+const BURN=1.4                           // and that one of them lasts at least
+const FITFUL=.45                         // what it costs to cut one short, or to start the next too soon
+const SICK=[3,.3]                        // a reactor that carries no burst of this many seconds, and what that takes off the thrusters
 export const bearing=(from,to)=>atan2(to.x-from.x,to.z-from.z)
 export const flat=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 
@@ -32,10 +38,11 @@ export function coast({pos,vel,strain},{thrust=Infinity,boostThrust=thrust,brake
 
 // Weigh 16 directions at two speeds, and standing still. It keeps a course for a while, so that a
 // person can read it.
-export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,show=1,step=false,leap:leaps=false},s){
+export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,show=1,step=false,leap:leaps},s){
   const {f,foe,battle,match,mind}=p,{drive,mech}=f,{chassis:c}=mech,{pos}=drive,go=pace(f),{strain}=f
-  // With bad legs it flies where it would have walked.
-  const wish=f.heat>86?min(1,GEARS[gait]):gait==='walk'&&strain.speed*f.wounds.speed<LIMP&&f.heat<55?2:GEARS[gait],fast=go.run>go.walk*1.05?wish:min(1,wish),left=at?flat(at,pos):0
+  // With bad legs it flies where it would have walked. A burst that has just begun it finishes, also when the new plan walks.
+  const lit=p.gear===2,early=!step&&battle.time-p.lit<(lit?BURN:PAUSE),limps=strain.speed*f.wounds.speed<LIMP&&f.heat<55
+  const wish=f.heat>86?min(1,GEARS[gait]):gait==='walk'&&(limps||lit&&early)?2:GEARS[gait],fast=go.run>go.walk*1.05?wish:min(1,wish),left=at?flat(at,pos):0
   const mine=yields(f,foe,p.sway*1.4,true),theirs=yields(foe,f,.022,false),peak=max(1,...mine,...theirs)
   const value=Array.from(mine,(m,i)=>(m-care*theirs[i])/peak-.7*min(1.5,max(band[0]-i*STEP,i*STEP-band[1],0)/12))
   const contact=c.radius+foe.mech.chassis.radius
@@ -45,7 +52,7 @@ export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,sh
   const goal=at||((show>0&&!s.seen||s.d>p.ideal+10)&&mind.pos)
   const lane=goal&&p.paths.next(pos,goal).at,along=lane&&bearing(pos,lane)
   // One step out of cover is a burst of the thrusters that ends where it should stand.
-  const skid=(drive.vel.length()**2)/2/((c.brake??Infinity)*strain.grip),haste=step?left>skid+2.5:left*(1/go.walk-1/go.run)>HURRY
+  const skid=(drive.vel.length()**2)/2/((c.brake??Infinity)*strain.grip),haste=step?left>skid+2.5:lit?left>skid+CLOSER:left*(1/go.walk-1/go.run)>HURRY
   const others=battle.fighters.filter(e=>e.alive&&e!==f),edge=match.ring-c.radius
   const {solids}=battle,falling=battle.falling||[],hazards=[...battle.fields.filter(q=>!q.arm&&harms(q,f)),...rain(p)]
   const judge=(way,gear)=>{
@@ -87,9 +94,11 @@ export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,sh
     return score
   }
   if(p.detour>0){p.detour--;return}
-  const settled=battle.time-p.since,now={score:p.gear<=fast?judge(p.way,p.gear)+.45*exp(-settled/1.6):-Infinity,way:p.way,gear:p.gear}
+  // Every short burst rocks the whole mech, and nobody can read where it wants to go.
+  const sick=breath(f)<SICK[0]&&!step?SICK[1]*p.skill:0,fitful=early?FITFUL:0
+  const settled=battle.time-p.since,[keep,fades]=step?STEPS:KEEP,now={score:p.gear<=fast?judge(p.way,p.gear)-(p.gear===2?sick:0)+keep*exp(-settled/fades):-Infinity,way:p.way,gear:p.gear}
   let best=now
-  const weigh=(way,gear)=>{const score=judge(way,gear)+(p.random()-.5)*mix(.2,.04,p.skill);if(score>best.score)best={score,way,gear}}
+  const weigh=(way,gear)=>{const score=judge(way,gear)+(p.random()-.5)*mix(.2,.04,p.skill)-(gear===2!==lit?fitful:0)-(gear===2?sick:0);if(score>best.score)best={score,way,gear}}
   weigh(p.way,0)
   for(const way of COMPASS)for(let gear=1;gear<=fast;gear++)weigh(way,gear)
   const moving=drive.vel.length(),held=(f.braceState?.level||0)>.05||!!f.swap
@@ -98,9 +107,12 @@ export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,sh
   if(best!==now){
     if(best.gear!==p.gear||abs(wrap(best.way-p.way))>.5)p.since=battle.time
     p.way=best.way;p.gear=best.gear
+    if(lit!==(p.gear===2))p.lit=battle.time
   }
   p.hop=!!c.jump&&sure(f)&&moving>3&&battle.fields.some(q=>q.kind!=='charge'&&harms(q,f)&&flat(q.at,pos)<q.radius+c.radius+2.5)
-  const over=leaps&&!p.dash?leap(p):null
+  // Up there it can still steer a little, so it comes down on whoever moves on.
+  if(p.dash?.leap&&at)Object.assign(p.dash,{way:bearing(pos,at),to:at.clone()})
+  const over=!p.dash&&(leaps||gait==='run'&&!step)?leap(p,at,leaps):null
   if(over!==null)p.dash={way:over,since:battle.time,until:battle.time+LEAP,leap:true,to:at.clone()}
 }
 // Fire on the floor burns everybody. Anything else that lies there leaves its own side alone. What sticks to the
