@@ -18,14 +18,16 @@ const ROUND=['hub','race','line','shaft','seat','fastener','socket']
 // Distances are stored in 16 bits, up to FAR metres. Amounts are stored in 8 bits, up to MOST.
 export const FAR=4
 const MOST=3
-const SOOTY=.55
+const SOOTY=.55,SIDE=1 // metres that soot reaches from a mouth, and between two mouths that count as one
 
 // How a mech is weathered, with the places where its guns and thrusters blacken it.
 export function climate(mech){
   const w={...USUAL,reach:.36*mech.height,...mech.weather}
   const mounts=new Set(Object.values(mech.weapons).filter(s=>['shell','missile','beam'].includes(s.kind)).flatMap(s=>s.mounts))
   const at=p=>new Vector3(...p)
-  w.vents=[...[...mounts].map(m=>mech.mounts[m]&&{at:at(mech.mounts[m].at),r:SOOTY}),...(mech.jets||[]).map(j=>({at:at(j.at),r:SOOTY*1.6}))].filter(Boolean)
+  // The tubes of a launcher stand so close that all of them blacken it like one.
+  const mouths=[...mounts].flatMap(m=>mech.mounts[m]?[at(mech.mounts[m].at)]:[]).reduce((all,p)=>all.some(q=>q.distanceTo(p)<SIDE)?all:[...all,p],[])
+  w.vents=[...mouths.map(p=>({at:p,r:SOOTY})),...(mech.jets||[]).map(j=>({at:at(j.at),r:SOOTY*1.6}))]
   return w
 }
 // A gun from another mech brings its own colours along, as in 'autocannon/dark'.

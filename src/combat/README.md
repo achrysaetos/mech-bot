@@ -70,6 +70,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
 | `cut` | none | A beam burst that stays on one part hurts it up to this many times harder, once the plate on that side is gone. Not a vital part |
 | `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
+| `back` | 2.4 and more | Metres from the mouth of a launcher to where its fire leaves behind it. With 0 a charge throws the missile out and its motor lights in the air |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
 | `splash` | 0 | Metres. Damage falls to nothing at this distance |
@@ -184,6 +185,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `rack` | `rack, weapon, stage, left, at`: `siren`, `lower`, `down`, `loaded` (the old gun is in it), `broken`, `lift`, `gone` |
 | `spent`, `discard` | `who, weapon, at`: the last shot has left. The gun is thrown away, at the place `at` |
 | `backblast` | `who, weapon, at, dir, length` |
+| `gear` | `who, weapon, what`: a part of a launcher moved or its eye found or lost the target (`sees`, `blind`). `GUNS` in `src/sound/guns.js` has a voice for each `what` |
 | `swing` | `who, weapon`: a melee attack or a slam started its wind-up |
 | `impact` | `who, weapon, at, splash, struck, normal, piece, material`: a shot, a mine or a slam struck. `struck` is the fighter it met, or null for the floor and scenery. Then `normal` is the way out of the surface. `piece` is the id of the cover, `'wall'` for the outer wall, and missing on the floor. `material` is there when it met scenery that has one: `concrete`, `steel` or `glass` |
 | `fade` | `at`: a shot ran out of range, or a mine or a pool ran out |

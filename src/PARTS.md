@@ -63,6 +63,7 @@ export const vents=battle=>{
 | `spread(radians,f,spec)` | Scatter of the shot that is leaving. Returns the radians to use |
 | `fired(f,w,at,dir)` | A shot has just left the barrel |
 | `sees(yes,from,e)` | Can `e` be made out from this point? Ask with `battle.sees(from,e)`. Missiles, computer pilots and the display do |
+| `seek(goal,s)` | Where the missile `s` steers to, the middle of its target. Return another point, or null and it flies straight on |
 | `trace(hit,from,step,r,owner)` | What a moving ball meets first: `{t,who,zone}`, with `t` as a share of `step`. Return a nearer hit, or the same one |
 | `landed(f,spec,hit,at,dir,source)` | A shot, a beam or a blow has met something. `hit.who` is null for scenery |
 | `zone(name,{who,spec,amount})` | Which zone a hit counts for, before armour. Return another name to pass the hit on, as a brick does to the hull behind it |

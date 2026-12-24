@@ -40,12 +40,7 @@ export const handling={
       {t:1}
     ]})},
     // Behind the shield the arm works alone. A chest that rocked along would lift the shield off the floor.
-    breach:{...CARRIED.breach,dug:.25},
-    // The cassettes come forward one after the other, and it shrugs them home.
-    rack:{reload:clip({keys:[
-      {t:0},{t:.06,ease:'out',base:{move:[-.05,-.16,-.05]},chest:[-.06,.03,-.04]},{t:.16},
-      {t:.74},{t:.8,ease:'out',chest:[.03,-.04,.06],'pauldron.L':[0,0,.08]},{t:.84,ease:'hit',chest:[-.03,.03,-.05],'pauldron.L':[0,0,-.05]},{t:.92},{t:1}
-    ]})}
+    breach:{...CARRIED.breach,dug:.25}
   },
   // The arm hangs straight, and the shield plumb from its bearing: beside the leg, where it covers nothing.
   limp:{L:{'shoulder.L':[.1,0,.06],'elbow.L':[.5,0,-.05],bearing:[-.62,0,0]}},
