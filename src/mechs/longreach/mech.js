@@ -86,7 +86,7 @@ export default biped({
     bricks:[[.6,9.3,1.16,.42],[1.2,9.42,.9,.61]].flatMap(([x,y,z,out])=>[-1,1].map(k=>({joint:'chest',at:[x*k,y,z],turn:[.13,out*k,0]})))
   },
   // The rifle has its own armour, so a lost arm is not needed to lose the gun, nor the other way round.
-  zones:{lock:{hp:120,sheds:true},core:{hp:440},head:{hp:90},armL:{hp:165},armR:{hp:165},legL:{hp:185},legR:{hp:185}},
+  zones:{lock:{hp:120,sheds:true},core:{hp:400},head:{hp:90},armL:{hp:165},armR:{hp:165},legL:{hp:185},legR:{hp:185}},
   // Under the cloak, blowing down behind the legs. In the coordinates of the back region.
   jets:[-1,1].map(s=>({part:'back',at:[.476*s,6.692,-.974],dir:[0,-.992,-.404],radius:.22,length:3.4})),
   // The heat of the shot rises off the five middle vanes of the cloak, whose outer faces look up when it is open.

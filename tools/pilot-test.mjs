@@ -34,7 +34,8 @@ const surprise=random=>{
   return {d:5+random()*95,soon:5+random()*95,seen,met:true,lost:seen?0:random()*10,still:yes(),open:yes(),behind:random()*Math.PI,beside:random()*Math.PI,there:random()*40,
     heat:random()*100,hot:random()<.1,cool:yes(),health:random(),edge:random()*2-1,pain:random()*.4,threat:random(),calm:random()*20,ready:random(),legs:random(),jets:random(),bare:random(),lame:random(),hid:!seen&&yes(),camps:Math.floor(random()*4)}
 }
-const place=(f,x,z,yaw=0)=>f.drive.reset({at:[x,z],yaw})
+// Drive.reset would also drop the guns, and a mech that is put down in every tick would never raise them.
+const place=(f,x,z,yaw=0)=>f.drive.place({at:[x,z],yaw})
 
 const tests={
   'every plan can be told, wanted and carried out'(){
@@ -433,7 +434,7 @@ const tests={
     const zones={}
     duel('stiletto','kestrel',{ground:open,seconds:12,skill:.9,before:match=>{const {step}=match;match.step=()=>step.call(match,{brace:true,aim:[0,7,0]})},each:({battle,phase,pilots:[p]})=>{
       const [a,b]=battle.fighters
-      place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;Object.values(b.zones).forEach(z=>{z.hp=z.max});b.restore('core')
+      place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;Object.keys(b.zones).forEach(zone=>b.mend(zone,1))
       if(phase==='fight'&&battle.time>7&&p.part)zones[p.part.zone]=(zones[p.part.zone]??0)+1
     }})
     const all=Object.values(zones).reduce((x,y)=>x+y);assert.ok(all>200&&!(zones.core>all*.3),'behind the shield it aims at '+JSON.stringify(zones))
