@@ -173,7 +173,7 @@ function handle(g,fit){
 function body(g,fit){
   const f=g.at([AXIS,0,0])
   shoe(g);receiver(f);tower(f);sight(f);cradle(f);handle(g,fit)
-  umbilical(g,fit,[AXIS+.18,-.42,-.86],{r:.075})
+  umbilical(g,fit,[AXIS+.18,-.42,-.68],{r:.075})
 }
 
 // ---- what the shot drives back
@@ -223,7 +223,7 @@ function front(g){
   }
   if(!far)pipe(f,'steel/mid',[[BORE,5.4],[BORE+.05,5.4],[BORE+.05,MUZZLE],[BORE+.012,MUZZLE],[BORE,MUZZLE-.02]],30)
   if(!far)pipe(f,'gap',[[BORE-.006,4.3],[BORE+.002,4.3],[BORE+.002,5.38],[BORE-.006,5.38]],24)
-  f.disk('gap',[0,0,4.4],'z',BORE-.004,.04,0,16)
+  f.disk('gap',[0,0,4.4],'z',BORE-.004,.04,.004,16)
 }
 
 // ---- ammunition. One round, base at the origin, along +z. The shell that flies has the same colours.
@@ -244,7 +244,7 @@ const off=.008      // the time in which a round that is in the chamber gives it
 export default {
   id:'pike',name:'Heavy cannon',family:'big',shots:null,kick:20,hp:150,
   finishes:{'steel/mid':[0x5d5e62,.74,.36],'cast/frame':[0x34353a,.52,.58],'soot/dark':[0x1a1a1c,.5,.66],'brass/bronze':[0x8d6a35,.9,.34],'brass/bore':[0x93703b,.9,.32],'copper/bronze':[0x8a4f33,.85,.36]},
-  weapon:{kind:'shell',damage:100,cooldown:1.9,speed:150,range:130,heat:20,spread:.004,shove:.3,kick:.35},
+  weapon:{kind:'shell',damage:90,cooldown:1.9,speed:150,range:130,heat:20,spread:.004,shove:.3,kick:.35},
   // `lift` is the barrel and `open` the bolt on their way back, `load` a round that drops and `ram` the bolt behind it.
   after:{
     lift:[[0,0],[RUN[0],1],[RUN[1],1],[RUN[2],0]],open:[[0,0],[RUN[0],1],[SLAM[0],1],[SLAM[1],0]],
