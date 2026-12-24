@@ -30,7 +30,7 @@ export function wav(channels,rate=RATE){
 if(words[0]==='fight')await fight()
 else{
   await load()
-  const wanted=order((await Promise.all(names.map(loadMech))).map(m=>m.wear(read(opts.wear)))
+  const wanted=order((await Promise.all(names.map(loadMech))).map(m=>m.wear(read(opts.wear))))
   wanted.guns.push(...others(wanted))
   const all=recipes(wanted),save=words[0]==='wav',like=words.slice(save?1:0)
   for(const name of Object.keys(all).filter(n=>!like.length||like.some(l=>n.includes(l)))){

@@ -1,6 +1,6 @@
 // What each event of a fight sounds like. `this` is the Score, see score.js.
-// Every entry gets the event and {when, spec, last, bare}: seconds until it is due, the gun it came from, whether it was the last round of a pull,
-// and whether it went in where the plate has gone.
+// Every entry gets the event and {when, spec, last, wait, bare}: seconds until it is due, the gun it came from, whether it was the last round of a pull,
+// how many seconds later the gun begins to reload, and whether it went in where the plate has gone.
 // The events are described in src/combat/README.md. An event without an entry is silent.
 import {rowOf} from '../mech/carried.js'
 import {voiceOf} from './bake.js'
@@ -27,7 +27,7 @@ export const MOMENTS={
     const me=this.mine
     if(me&&me.f.id!==who&&spec?.damage>60&&a.f.input.target===me.f.id)this.warn('threat',when)
   },
-  fire({who,weapon,at,time},{when,spec,last}){
+  fire({who,weapon,at,time},{when,spec,last,wait}){
     const a=this.actors[who],voice='gun.'+voiceOf(weapon),own=this.own(who)
     a.charging.delete(weapon)
     if(this.mixer.has(voice+'.burn')){
@@ -39,7 +39,7 @@ export const MOMENTS={
     const v=this.say(voice+'.shot',at,{when,rate:between(.97,1.03),gain:own?1:0,near:own})
     const force=(spec?.damage??20)/79
     if(v&&force>=.9){this.mixer.duck(3+4*min(1,force),.4);if(own)this.mixer.daze(.22*min(1.6,force),.8)}
-    if(last)this.say(voice+'.after',at,{when:when+.02,follow:()=>this.chest(a.f),gain:own?3:0})
+    if(last)this.say(voice+'.after',at,{when:when+wait+.02,follow:()=>this.chest(a.f),gain:own?3:0})
     if(own&&(spec?.cooldown??0)>=2)a.armed.add(weapon)
   },
   // A part of a gun or a launcher moves: a drawer slams home, a lid shuts.
@@ -58,6 +58,11 @@ export const MOMENTS={
     if(shots.length)this.say('hit.flak',at,{when:when+.02,gain:-3})
   },
   swat({who,at},{when}){this.say('hurt.gut',at,{when,gain:2});if(this.own(who))this.excite(.1)},
+  // The trigger was let go before the next row, so the gun reloads now.
+  short({who,weapon},{when,wait}){
+    const a=this.actors[who]
+    this.say('gun.'+voiceOf(weapon)+'.after',this.chest(a.f),{when:when+wait+.02,follow:()=>this.chest(a.f),gain:this.own(who)?3:0})
+  },
   backblast({at,who},{when}){this.say('aid.backblast',at,{when,near:this.own(who)})},
   spent({who},{when}){if(this.own(who))this.tell('pit.empty',{when})},
   empty(e,o){MOMENTS.spent.call(this,e,o)},

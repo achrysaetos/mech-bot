@@ -245,6 +245,7 @@ The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
 | `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long, or longer when it is hit again. It works again |
 | `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
+| `short` | `who, weapon`: the trigger was let go before the next row of a salvo, so the gun reloads now |
 | `stutter` | `who, at`: a failing reactor cut the thrusters |
 | `buckle` | `who, leg, cause, power, at`: a bad knee gave way. `cause` is `land`, `stop` or `shove`. A `stagger` or a `fall` follows |
 | `down` | `who, by, at` |

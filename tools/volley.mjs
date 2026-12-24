@@ -4,9 +4,10 @@
 //        that a machine without a graphics card gets, in a tenth of the time, to look at motion
 //        [--foe=broadside] the rival, [--against=shoulders:rockets] what it carries, and [--reply=jump,primary] the buttons that
 //        it holds down, from [--late=.4] seconds before the first shot
-// view: side, chase, incoming, muzzle, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
+// view: side, chase, incoming, muzzle, gun, back, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
 // first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
 // A mech wears what stands behind its name: "stiletto+right:cutter+left:plasma cutter side .5 hold".
+// A gun in the left hand has the name of its weapon with an L behind it.
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
 import {read} from '../src/armory/loadout.js'
@@ -68,7 +69,10 @@ try{
         // Whole pictures at 60 a second, so that everything that depends on the frame looks as in the game.
         while(match.battle.time<want-1e-6)arena.advance(Math.min(1/60,Math.max(1/480,(want-match.battle.time)/q.slow)))
         const p=match.battle.shots.find(s=>s.who===0)?.at.toArray()
+        // Beside the gun, on its own side of the body: from ahead of the elbow, and from behind it.
+        const me=match.battle.fighters[0],side=me.weapons[q.weapon].spec.hand==='L'?-1:1,{x,y,z}=me.drive.muzzle(me.weapons[q.weapon].spec.mounts[0]).at,out=(ahead,up,wide)=>[x+ahead,y+up,z+side*wide]
         const views={
+          gun:[out(.5,1.8,7.5),out(-3,-.1,0),44],back:[out(-10.5,3.2,5.5),out(-2.2,-.2,0),44],
           side:[[0,9,Z+Math.max(26,q.range*.55)],mid,46],
           chase:[[-a-14,11.5,Z+5.5],[a,6,Z],45],
           incoming:[[a-6,8,Z+7],[-a,9,Z],40],
@@ -87,7 +91,7 @@ try{
         // The edges settle over a few pictures.
         for(let i=0;i<(q.plain?2:10);i++)arena.paint()
         return {cost,jpg:document.querySelector('canvas').toDataURL('image/jpeg',.93),time:match.battle.time-stage.fired,shots:match.battle.shots.length}
-      },{t,view,range,Z,slow,cost:'cost' in flags,plain:'plain' in flags})
+      },{t,view,range,Z,slow,weapon,cost:'cost' in flags,plain:'plain' in flags})
       const file=`${out}/${mech}-${weapon}-${view.split(':')[0]}${slow<1?'-slow':''}-${i}.jpg`
       writeFileSync(file,Buffer.from(shot.jpg.split(',')[1],'base64'))
       console.log(file,'t='+shot.time.toFixed(3),'shots='+shot.shots+shot.cost)

@@ -54,7 +54,7 @@ export class Score{
     const w=e.weapon&&this.actors[e.type==='hit'?e.by:e.who]?.f.weapons[e.weapon]
     // Whether a shot met plate or went into open machinery.
     const zone=e.type==='hit'&&this.actors[e.who].f.zones[e.struck]
-    this.queue.push({e,spec:w?.spec,last:e.type==='fire'&&!!w&&w.left<=0,bare:!!zone?.plate&&!(zone.plate[e.side]>0)})
+    this.queue.push({e,spec:w?.spec,last:e.type==='fire'&&!!w&&w.left<=0,wait:max(0,(w?.at??0)-e.time),bare:!!zone?.plate&&!(zone.plate[e.side]>0)})
   }
   update(world,match,dt){
     const {mixer,eye}=this,{battle}=match,pace=max(.05,eye.pace??1)
@@ -64,7 +64,7 @@ export class Score{
     // The veil of walls between a sound and the ear is looked up a few times a second.
     if((this.tuned-=dt)<=0){this.tuned=.12;this.shade.clear()}
     // A sound that fails is not worth a fight that stops.
-    for(const {e,spec,last,bare} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,bare,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
+    for(const {e,spec,last,wait,bare} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,wait,bare,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
     this.from=battle.time
     for(const a of this.actors)this.body(a,world,dt)
     this.shots(battle,pace);flames(this);this.arena(match,dt);this.cockpit(match,dt)
