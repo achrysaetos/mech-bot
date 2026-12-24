@@ -10,10 +10,12 @@ import {cast, gap, solid} from './shapes.js'
 import {turned} from '../mech/drive.js'
 
 export const RACK={called:6,falling:4,leaving:6,load:3,size:[3.4,2.2,5]}
-const CLEAR=4.6          // metres from the middle of a rack that is landing within which nobody may stand
+const CLEAR=4.6          // metres from the middle of a rack to that of Kestrel. A mech that is still 1.4 m closer when it lands is hit
 const CRUSH=60           // damage to a mech that a rack comes down on
 const vector=(...v)=>new Vector3(...v)
 const at3=({at:[x,z]},y=0)=>vector(x,y,z)
+// Whether a mech stands where a rack touches it, however the rack is turned.
+const meets=(r,{drive,mech})=>drive.pos.distanceTo(at3(r))<Math.hypot(RACK.size[0],RACK.size[2])/2+mech.chassis.radius
 
 // Where the plate and the muzzle side of the gun in a rack are: in its cradle, or on the way to a hand.
 // {at,yaw}: the coupling frame of the gun, as in src/arsenal/README.md.
@@ -59,7 +61,7 @@ export const racks=battle=>{
     r.left=r.phase==='called'?0:RACK.leaving;r.phase='leaving';r.news='lift';clear(r)
   }
   battle.lift=lift
-  const clear=r=>{battle.solids=battle.solids.filter(s=>s.rack!==r.id);r.solid=null}
+  const clear=r=>{battle.solids=battle.solids.filter(s=>s.rack!==r.id);for(const f of battle.fighters)f.over.delete(r.solid);r.solid=null}
   const land=r=>{
     r.phase='ready';r.left=0
     if(!r.bare){
@@ -67,9 +69,9 @@ export const racks=battle=>{
       // A new list, because the pilots keep the old one for every later fight.
       battle.solids=[...battle.solids,r.solid]
       for(const f of battle.fighters){
+        // Whoever stands there slides off, as it would off a roof.
+        if(meets(r,f))f.over.add(r.solid)
         if(f.drive.pos.distanceTo(at3(r))>=CLEAR-1.4+f.mech.chassis.radius-2.9||f.drive.altitude>RACK.size[1])continue
-        // It slides off, as it would off a roof.
-        f.over.add(r.solid)
         if(f.alive)battle.damage(f,f,Object.values(f.zones).find(z=>z.vital).name,CRUSH,'rack',f.centre,vector(0,-1,0))
       }
     }
@@ -96,8 +98,8 @@ export const racks=battle=>{
         else if(r.phase==='falling'){
           // Whoever stands below is pushed out of the way in the last second.
           if(r.left<1&&!r.bare)for(const f of battle.fighters){
-            const away=f.drive.pos.clone().sub(at3(r)),d=away.length()
-            if(f.alive&&d<CLEAR+f.mech.chassis.radius-2.9)f.drive.push.lerp(away.lengthSq()>1e-6?away.setLength(6):vector(6,0,0),.2)
+            const away=f.drive.pos.clone().sub(at3(r))
+            if(f.alive&&meets(r,f))f.drive.push.lerp(away.lengthSq()>1e-6?away.setLength(6):vector(6,0,0),.2)
           }
           if(!r.left)land(r)
         }else if(r.phase==='leaving'&&!r.left){r.phase='gone';say(r,'gone')}

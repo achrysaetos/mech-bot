@@ -21,11 +21,11 @@ const spot=new Vector3(),step=new Vector3(),tip=new Quaternion(),thrown=new Quat
 export const skate=drive=>{
   const spring=(hz,damp)=>new Spring({hz,damp})
   // The shoulders go first, then the hips, then the legs.
-  const head=spring(3.3,.58),body=spring(2.2,.5),legs=spring(1.8,.7),stop=spring(1.5,.6),trail=spring(1.6,.72),grip=spring(2.6,.95),x=spring(2.1,.75),z=spring(2.1,.75),across=spring(3,.8),tilt=spring(2.4,.7)
-  const all=[head,body,legs,stop,trail,grip,x,z,across,tilt]
-  let going,braking,side,stroke,turn,hold
+  const head=spring(3.3,.58),body=spring(2.2,.5),legs=spring(1.8,.7),stop=spring(1.5,.6),trail=spring(1.6,.72),grip=spring(2.6,.95),x=spring(2.1,.75),z=spring(2.1,.75),across=spring(3,.8),tilt=spring(2.4,.7),lead=spring(3,.8)
+  const all=[head,body,legs,stop,trail,grip,x,z,across,tilt,lead]
+  let going,braking,side,first,stroke,turn,hold
   const feet={L:{at:[0,0,0],turn:[0,0,0]},R:{at:[0,0,0],turn:[0,0,0]}},rest={L:new Vector3(),R:new Vector3()}
-  const reset=()=>{for(const s of all)s.reset();going=braking=false;side=1;stroke=turn=hold=0}
+  const reset=()=>{for(const s of all)s.reset();going=braking=false;side=first=1;stroke=turn=hold=0}
   reset()
 
   // How high an ankle has to be for its foot, turned like this, to touch the floor.
@@ -43,14 +43,14 @@ export const skate=drive=>{
   function place(st){
     const [dx,dz]=way(),q=trail.at,out=legs.at
     // While it stops: along the blades, and the leg that goes first.
-    const turn=across.at,fx=sin(turn),fz=cos(turn),first=sign(dx*cos(turn)-dz*sin(turn))||1
+    const turn=across.at,fx=sin(turn),fz=cos(turn)
     for(const [k,s] of [['L',1],['R',-1]]){
       const u=clamp((1-s*q)/2,0,1),far=u*u*(3-2*u),pitch=.62*dz*far,tilt=-dx*.42*far
-      const {at,turn:t}=feet[k],ahead=s===first?2.45:-.35
+      const {at,turn:t}=feet[k],ahead=1.05+1.4*s*lead.at
       const slide=[mix(s*.5+dx*1.05,s*.85-dx*REACH,far),0,mix(-.15+dz*1.15,-.3-dz*REACH,far)]
-      const brake=[dx*ahead+fx*first*s*.45,0,dz*ahead+fz*first*s*.45]
+      const brake=[dx*ahead+fx*lead.at*s*.45,0,dz*ahead+fz*lead.at*s*.45]
       for(let i=0;i<3;i++)at[i]=mix(slide[i]*out,brake[i],st)
-      t[0]=pitch*(1-st);t[1]=mix(-s*.3*far*abs(dz),turn,st);t[2]=mix(tilt,-first*.2*(s===first?1:.4),st)
+      t[0]=pitch*(1-st);t[1]=mix(-s*.3*far*abs(dz),turn,st);t[2]=mix(tilt,-.2*(.7*lead.at+.3*s),st)
       at[1]=high(k,t)+mix(SKIM+1.4*far*(1-far),.02,st)
     }
   }
@@ -81,24 +81,33 @@ export const skate=drive=>{
         const path=atan2(x.at,z.at),near=abs(path)<.25||abs(path)>PI-.25
         turn=clamp(near?-side*PI/2:wrap(path-sign(path)*PI/2),-ACROSS,ACROSS)
       }
-      if(on||pace<2.2||altitude>0||limp.fallen)braking=false
+      // Asked to go on that way, it walks as soon as the jets are out and it is down to a walk.
+      const calm=drive.boost<.1&&drive.want.dot(vel)>0?1.2*drive.mech.chassis.walk:2.2
+      // It keeps to the stop until the jets have caught, or the feet would settle and be torn off again.
+      if(on||pace<calm&&!input.boost||altitude>0||limp.fallen)braking=false
       going=on
       head.step(+on,dt);body.step(+on,dt);legs.step(+on,dt);trail.step(side,dt);tilt.step(drive.steering,dt)
       // It rises out of the stop more slowly than it falls into it.
       stop.hz=braking?1.5:.8
       stop.step(braking?Math.min(1,.45+pace/16):0,dt)
-      if(abs(stop.at)<.02)across.reset(turn);else across.step(turn,dt)
-      if(braking||!hold&&grip.at>.002)place(clamp(stop.at,0,1))
-      // The feet stay where they came to rest. Once they lie flat there, the walk goes on from that spot.
+      // The leg that goes first in the stop. The feet pass each other when it changes, they do not swap places.
+      if(braking){const [dx,dz]=way();first=sign(dx*cos(turn)-dz*sin(turn))||1}
+      if(abs(stop.at)<.02){across.reset(turn);lead.reset(first)}else{across.step(turn,dt);lead.step(first,dt)}
+      // The feet stay where they came to rest. Once they lie flat there, or leave sooner, the walk goes on from that spot.
+      // A new burst does not wait that long for them.
       const held=hold
-      hold=braking?1:on||altitude>0||pace>3?0:max(0,hold-dt/SETTLE)
-      if(held&&!hold&&!on&&altitude<=0)grip.reset();else grip.step(+(on||hold>0),dt)
+      hold=braking?1:on||altitude>0||pace>max(3,calm)?0:max(0,hold-dt/SETTLE*(input.boost?4:1))
+      if(braking||!hold&&grip.at>.002)place(clamp(stop.at,0,1))
+      if(held&&!hold&&(held<1||!on&&altitude<=0))grip.reset();else grip.step(+(on||hold>0),dt)
+      const glided=walker.gliding
       if(hold)for(const k of ['L','R']){
         const spot=rest[k]
         if(braking){turned(spot.fromArray(feet[k].at).setY(0),drive.yaw).add(drive.pos).setY(0);spot.yaw=drive.yaw+feet[k].turn[1]}
         // Until the slide has hold of the feet, they come over from where the walk has them.
-        const {sole,footYaw}=walker.leg(k),u=1-Math.exp(-dt*(grip.at*(1-drive.fly)>.98?60:18))
-        step.copy(sole).lerp(spot,u);walker.plant(k,{at:step.toArray(),yaw:footYaw+wrap(spot.yaw-footYaw)*u})
+        const leg=walker.leg(k),{sole,footYaw,roll}=leg,u=1-Math.exp(-dt*60*(grip.at*(1-drive.fly))**3)
+        step.copy(sole);if(glided)step.add(turned(walker.reach(leg),drive.yaw));step.lerp(spot,u);walker.plant(k,{at:step.toArray(),yaw:footYaw+wrap(spot.yaw-footYaw)*u})
+        // One that was in the air comes down on the way there.
+        if(glided){leg.sole.y=leg.was.y=step.y;leg.roll=roll*(1-u)}
       }
       // The knees follow the feet.
       else if(walker.gliding)for(const k of ['L','R']){const leg=walker.leg(k);leg.footYaw+=wrap(drive.yaw+feet[k].turn[1]-leg.footYaw)*clamp(grip.at,0,1)}

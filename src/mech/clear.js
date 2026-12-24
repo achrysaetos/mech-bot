@@ -7,6 +7,7 @@ const CLEAR=.45  // metres that the muzzle of a gun stays above the floor
 const BRIM=[.1,.3] // and the lowest edge of a gun or a shield, more on a dead shoulder: the floor already lifts the body for one that comes closer, which swings a loose arm down
 const NEAR=[.8,2.2],STEEP=1.1 // metres above the floor where a gun begins to come out of the vertical, and how steep it is then. One that hangs straight down cannot be lifted off the floor, only swung over it
 const LOWER=1.5  // radians a second that an arm comes down again
+const RAISE=5    // and that it goes up at most
 const FOLD=[.4,.5,2.6] // how an arm without a gun folds up: shares of the shoulder and the elbow, and metres that a radian lifts it
 const spot=new Vector3()
 
@@ -21,14 +22,17 @@ export const clear=drive=>{
   // The gun that hangs from the elbow, or nothing for an empty hand.
   const muzzle=({hand,gun})=>{for(const id in hand||{})if(!drive.arms||drive.arms[id]?.held)return [mech.weapons[id].mount].flat()[0];return hand?null:gun}
   const brim=a=>BRIM[0]+(BRIM[1]-BRIM[0])*(drive.strain.k[a.shoulder]??0)
+  let was=null
   const reset=()=>{for(const a of arms)a.by=0}
   return {
     reset,
     step(dt){
-      const down=drive.limp.fallen||drive.fallen,low=a=>brim(a)-min(...rig.steel.filter(o=>a.on(o.part)).map(o=>rig.lowest(o.part)))
+      // A stumble starts from the pose of now, and that has the lift in it already.
+      const act=drive.reactions?.act??null;if(act&&act!==was)reset();was=act
+      const down=drive.limp.fallen||drive.fallen&&drive.reactions.holds,low=a=>brim(a)-min(...rig.steel.filter(o=>a.on(o.part)).map(o=>rig.lowest(o.part)))
       for(const a of arms){
-        const mount=a.aims&&muzzle(a),lift=far=>a.by=clamp(a.by+max(far,-LOWER*dt),0,1.2)
-        if(down||a.aims&&(!mount||drive.swap&&a.hand)||stand.gone.has(a.zone))a.by=damp(a.by,0,8,dt)
+        const mount=a.aims&&muzzle(a),lift=far=>a.by=clamp(a.by+clamp(far,-LOWER*dt,RAISE*dt),0,1.2)
+        if(down||a.aims&&(!mount||drive.swap&&drive.swap.phase!=='wake'&&a.hand)||stand.gone.has(a.zone))a.by=damp(a.by,0,8,dt)
         else if(a.aims){
           const {at,dir}=drive.muzzle(mount),high=at.y-drive.deck,most=STEEP+(PI/2-STEEP)*smoothstep(high,...NEAR),steep=atan2(-dir.y,dir.x*sin(drive.yaw)+dir.z*cos(drive.yaw))
           lift(max(max(CLEAR-high,high<NEAR[1]?low(a):-9)/max(2,at.distanceTo(drive.locate(a.elbow,mech.joints[a.elbow].at,spot))),min(.3*(steep-most),high<NEAR[1]?9:LOWER*dt)))

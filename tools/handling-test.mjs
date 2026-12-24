@@ -291,6 +291,21 @@ const tests={
       assert.ok(low>-.05,`${mech.id} ${works}: ${low} m`);assert.ok(most.far<.2,`${mech.id} ${works}: the hips go ${most.far} m in one tick, at ${most.t} s`)
     }
   },
+  'dead arms do not jolt when a stumble begins, and no gun goes into the floor while its mech gets up'(){
+    const arms=['shoulder.L','elbow.L','shoulder.R','elbow.R'],dead=hurt(Object.fromEntries([...arms,'knee.L','knee.R','gyro','reactor'].map(n=>[n,1])))
+    for(const id of ids)for(const [from,x,z] of [[1,0,-1],[1.6,0,1]])for(const power of [1.3,2]){
+      const mech=mechs[id],{joints}=mech,hangs=n=>!!n&&(/^elbow/.test(n)||hangs(joints[n].parent)),top={by:0},far={by:0};let last=null,low=9
+      film(mech,{seconds:from+(power<2?.4:4),before:dead,input:()=>({aim:null}),see:({t,i,drive})=>{
+        if(i===Math.round(from*RATE))drive.stagger({x,z,power})
+        if(t<from)return
+        const now=arms.map(n=>drive.joints[joints[n].parent].q.clone().invert().multiply(drive.joints[n].q)),{y}=drive.joints.base.p
+        if(last){now.forEach((q,k)=>{const by=q.angleTo(last.now[k])*180/Math.PI;if(by>top.by)Object.assign(top,{by,n:arms[k],t})});if(Math.abs(y-last.y)>far.by)Object.assign(far,{by:Math.abs(y-last.y),t})}
+        last={now,y};if(power===2)low=Math.min(low,...drive.rig.steel.filter(o=>hangs(o.part.joint)).map(o=>drive.rig.lowest(o.part)))
+      }})
+      const what=`${id}, shoved after ${from} s with ${power}: `
+      assert.ok(top.by<12,`${what}${top.n} turns ${top.by} degrees in one tick, at ${top.t} s`);assert.ok(low>-.15,`${what}a gun goes to ${low} m`);assert.ok(far.by<.5,`${what}the hips go ${far.by} m in one tick, at ${far.t} s`)
+    }
+  },
   'a shield stands on the floor on a bad knee too'(){
     const rim=hull(kestrel).skirt
     for(const knee of ['knee.L','knee.R']){

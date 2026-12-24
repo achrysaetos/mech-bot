@@ -3,6 +3,7 @@ import {Battle} from '../src/combat/battle.js'
 import {crane} from '../src/arsenal/index.js'
 import {plate, SWAP} from '../src/combat/hands.js'
 import {berth, RACK} from '../src/combat/racks.js'
+import {gap} from '../src/combat/shapes.js'
 import {gunMech} from '../src/arsenal/view.js'
 import {MechView} from '../src/mech/view.js'
 import {loadMech, mechIds} from './mechs.mjs'
@@ -153,6 +154,20 @@ const tests={
     assert.ok(Math.abs(lower.time-siren.time-RACK.called)<.05);assert.ok(Math.abs(down.time-lower.time-RACK.falling)<.05)
     assert.equal(battle.solids.length,1);assert.ok(f.drive.pos.length()>4)
   },
+  'a mech slides off from under a rack that lands, and nobody holds on to a rack that is gone'(){
+    // The rack touches down after 1.5 seconds.
+    const falls=(m,at,seconds,each)=>fight(m,thunderhead,{racks:[{at,yaw:.4,gun:'breach',phase:'falling'}],input:{},seconds,each(b,i){if(!i)b.racks[0].left=1.5;each(b,i)}})
+    for(const m of Object.values(mechs))for(const at of [[0,0],[3.9,2.3],[2.6,1.5],[0,-3]]){
+      let last=null,most=0
+      const {battle,f}=falls(m,at,2,b=>{const {pos}=b.fighters[0].drive;if(last)most=Math.max(most,pos.distanceTo(last));last=pos.clone()}),off=gap(f.drive.pos,battle.solids[0])
+      assert.ok(most<.5,`${m.id}, rack at ${at}: ${most} m in one tick`);assert.ok(off>m.chassis.radius-.05,`${m.id} ends ${off} m from the rack at ${at}`)
+    }
+    // It lies on the floor while the rack comes down and goes again, here and at the other end of the arena.
+    for(const at of [[1,1],[40,0]]){
+      const {f}=falls(kestrel,at,7,(b,i)=>{if(i===120)b.fighters[0].drive.stagger({x:1,z:0,power:3,down:true,flat:true});if(i===240)b.lift(b.racks[0])})
+      assert.ok(!f.drive.loose);assert.equal(f.over.size,0,'rack at '+at)
+    }
+  },
   'the cutting beam bites deeper the longer it stays on one arm'(){
     const cutter=kestrel.refit([],{instead:crane.cutter}),still=b=>({primary:true,aim:b.fighters[1].drive.locate('elbow.R',thunderhead.joints['elbow.R'].at).toArray()})
     const {of}=fight(cutter,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9}),heat=of('beam').map(e=>e.heat)
@@ -238,6 +253,19 @@ const tests={
         if(rack.phase==='ready')low=Math.min(low,list.find(c=>c.rack===rack).hook.position.y)
       }
       assert(low>SLING-.3&&low<SLING+.5,`at ${fps} pictures a second it comes down to ${low.toFixed(1)} m`)
+    }
+  },
+  'a rack comes down on its crane as evenly as the screen shows its pictures'(){
+    // The browser gives the time of a picture to a tenth of a millisecond, or to a whole one.
+    for(const round of [.1,1])for(const [fps,at] of [[60,[-20,30]],[60,[45,-25]],[120,[-20,30]]]){
+      const {list,update}=fleet({steel:null,root:new Group()}),rack={at,yaw:0},down=RACK.called+RACK.falling,ways=[];let last=0,high=null
+      for(let i=1,t;(t=i/fps)<down-.5;i++){
+        const now=Math.round(i*1000/fps/round)*round;Object.assign(rack,t<RACK.called?{phase:'called',left:RACK.called-t}:{phase:'falling',left:down-t})
+        update((now-last)/1000,[rack]);last=now
+        const {y}=list.find(c=>c.rack===rack).hook.position;if(t>RACK.called+.5)ways.push(high-y);high=y
+      }
+      const uneven=Math.max(...ways.slice(1).map((n,i)=>Math.abs(n-ways[i])))
+      assert(Math.min(...ways)>0&&uneven<.05,`at ${fps} pictures a second it goes ${ways.slice(0,6).map(n=>n.toFixed(2)).join(', ')} m from one to the next`)
     }
   },
   'no empty case is built in the middle of a fight'(){
