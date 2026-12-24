@@ -10,7 +10,7 @@ import {coupler, claw, CLAWS, OPEN} from './coupling.js'
 const O=[0,0,0],AXES={x:[1,0,0],y:[0,1,0],z:[0,0,1]}
 // Lamps burn in the colour of the mech that carries the gun. Everything else keeps the gun's own paint.
 const LAMPS=['glow','signal','hot','glass']
-const GUN='id name text good cost family shots kick mass hp finishes weapon after muzzle dir tail tip chambers casing vents clasp joints parts signals heats slot aim only built pair gear loads rules pilot answers outfit handling side seats zone draft'.split(' ')
+const GUN='id name text good cost family shots kick mass hp finishes weapon after muzzle dir tail tip chambers casing vents clasp joints parts signals heats slot aim only built pair gear loads rules foresee pilot answers outfit handling side seats zone draft'.split(' ')
 const YAW={R:[-.25,.4],L:[-.4,.25]}
 
 // The gun in the left hand has the name of the same gun in the right one with an L behind it, so that a mech can

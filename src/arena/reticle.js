@@ -49,13 +49,19 @@ function follow(battle,f,{speed=1e4,drop=0,radius},at,line,most,n){
   }
   return {points,end:points.at(-1),time:most,who:null,struck:false}
 }
-// The path of the next shot, and whether something stands in its way before it gets to `aim`.
+// The path of the next shot, and whether something stands in its way before it gets to `aim`. A gun whose shot does more than
+// fly and fall brings its own `foresee` with its item, see armory/items/grenades/bounce.js. `touch` is where it bounces first.
 export function path(battle,f,gun,aim){
   const {spec}=gun,{at,dir}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),line=battle.line(f,spec,at,dir.clone()),{drop=0}=spec,speed=spec.speed||1e4,up=line.y*speed
+  const from=p=>hypot(aim.x-at.x,aim.z-at.z)-hypot(p.x-at.x,p.z-at.z),near=max(3,spec.splash||0),{foresee}=f.mech.items.find(i=>i.id===spec.item)?.item??{}
+  if(foresee){
+    const shot=foresee(battle,f,spec,at,line),{touch,who,end}=shot
+    return {...shot,struck:true,stopped:who===null&&touch?.y>.6&&from(touch)>near&&hypot(end.x-aim.x,end.z-aim.z)>near}
+  }
   // Down to the floor, or as far as it carries.
   const fall=drop?(up+sqrt(max(0,up*up+2*drop*at.y)))/drop:line.y<0?at.y/-up:Infinity,most=min(fall*1.002+1e-3,drop?Infinity:spec.range/speed)
-  const shot=follow(battle,f,spec,at,line,most,drop?PIECES:1),{end,struck,who}=shot,short=hypot(aim.x-at.x,aim.z-at.z)-hypot(end.x-at.x,end.z-at.z)
-  return {...shot,stopped:struck&&who===null&&end.y>.6&&short>max(3,spec.splash||0)}
+  const shot=follow(battle,f,spec,at,line,most,drop?PIECES:1),{end,struck,who}=shot
+  return {...shot,stopped:struck&&who===null&&end.y>.6&&from(end)>near}
 }
 // A shell that is thrown at a spot on the floor which the rules of its gun have chosen, `gun.mark`. The ring stays on that
 // spot. What stands under the way down stops it, unless its blast still gets there.
@@ -108,10 +114,11 @@ export function reticle(pen){
       if(points.length>2)text(shot.time.toFixed(1)+' s',edge[0],edge[1]+13*pen.S,{size:14,align:'center',alpha:a})
     }
     if(strong&&ring(end.x,end.z,r*.12)){c.closePath();line(INK,1.5,a)}
-    // The last part of its way down.
-    const {S}=pen,k=points.length-1;let on=false
+    // The last part of its way down, and all of it once it has bounced.
+    const {S}=pen,k=points.length-1,first=shot.touch?points.findIndex(p=>p.equals(shot.touch)):k;let on=false
+    if(shot.touch&&ring(shot.touch.x,shot.touch.z,.7,0,PI,shot.touch.y+.06)){c.closePath();line(INK,1.5,a)}
     c.beginPath()
-    for(let i=ceil(k*.5);i<=k&&k>2;i++){const p=project(points[i]);if(p.w>4){on?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);on=true}else on=false}
+    for(let i=ceil(first*.5);i<=k&&k>2;i++){const p=project(points[i]);if(p.w>4){on?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);on=true}else on=false}
     c.setLineDash([2.5*S,6*S]);line(INK,2,a*.8);c.setLineDash([])
     return under
   }

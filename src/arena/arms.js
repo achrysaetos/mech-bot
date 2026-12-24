@@ -2,7 +2,8 @@
 // drawing says how the gun is doing. It fills from the breech to the muzzle while it loads, jumps back with each
 // shot, burns while it fires, and breaks in two when it is shot off.
 import {look, el, key, ticks} from '../ui/look.js'
-import {controls} from './readout.js'
+import {controls, HOT} from './readout.js'
+import {partName} from './names.js'
 import {portrait} from './portrait.js'
 import {canvas} from './engrave.js'
 
@@ -34,7 +35,8 @@ const css=`
 .dk-gun:is([data-state=empty],[data-state=lost]) .key{color:var(--ink3)}
 .dk-gun[data-state=ready].fresh>canvas{animation:dkFresh .32s ease-out}
 @keyframes dkFresh{0%{filter:brightness(1.9)}}
-.dk-worn{display:contents}`
+.dk-worn{display:contents}
+.dk-row.dk-bomb{color:var(--foe)}`
 
 const put=(node,text)=>{if(node.seen!==text)node.textContent=node.seen=text}
 const flag=(node,name,on)=>{on=!!on;if(node.classList.contains(name)!==on)node.classList.toggle(name,on)}
@@ -51,7 +53,7 @@ function picture(mech,id,gun,size){
 export function arms(){
   look();document.head.append(el('style',{},css))
   const node=el('div.dk-guns'),worn=el('div.dk-worn')
-  let f=null,keys=false,size=1,ratio=1,rows=[],what='',plain=[]
+  let f=null,keys=false,size=1,ratio=1,rows=[],what='',plain=[],bitten='',bombs=[]
 
   // One row. `t` is a line of controls() in readout.js.
   function row(t){
@@ -100,16 +102,26 @@ export function arms(){
       put(r.more,gone||!t.big?'':f.braceState.name+' for '+plainly(t.big.spec.name));flag(own,'solo',!own.lastChild.textContent)
       return
     }
-    put(r.state,t.note||(t.state==='load'?secs(t.wait):WORDS[t.state]))
-    const left=t.left===null||t.state==='lost'?null:t.left
+    put(r.state,t.note||(t.state==='load'?secs(t.wait):t.state==='hot'&&f.venting?'Vents open':WORDS[t.state]))
+    const pays=t.cost&&t.state==='ready'
+    put(r.cost,pays?t.cost+' heat':'');put(r.warn,pays&&f.heat+t.cost>=HOT?'Overheats you':'')
+    // What can be used once needs no counting.
+    const left=t.left===null||t.full===1||t.state==='lost'?null:t.left
     if(r.left!==left){r.left=left;r.count.replaceChildren(...left===null?[]:t.full>FEW?[String(left)]:[ticks(t.full,left)])}
-    flag(own,'solo',left===null&&!r.state.seen)
+    flag(own,'solo',left===null&&!own.lastChild.textContent)
+  }
+  // Bombs of somebody else that hold on to this mech, by the part that they sit on.
+  function stuck(battle){
+    const on=battle.fields.filter(p=>p.on?.who===f.id&&!p.spent).map(p=>'Charge on '+partName(f.mech,p.on.zone).toLowerCase()),said=on.join()
+    if(said===bitten)return
+    bitten=said;for(const n of bombs)n.remove()
+    worn.append(...bombs=[...new Set(on)].map(words=>{const n=on.filter(w=>w===words).length;return el('div.dk-row.dk-bomb',{},el('span',{},words+(n>1?' ×'+n:'')))}))
   }
   // What works without a button, such as reactive armor: a name and what is left of it, beside the figure.
   function passive(){
     const all=f.support.filter(s=>!s.trigger)
     if(all.length!==plain.length||all.some((s,i)=>s!==plain[i].s)){
-      plain=all.map(s=>({s,left:null,count:el('span')}));worn.replaceChildren(...plain.map(p=>p.own=el('div.dk-row',{},el('span',{},p.s.name),p.count)))
+      plain=all.map(s=>({s,left:null,count:el('span')}));bitten='';bombs=[];worn.replaceChildren(...plain.map(p=>p.own=el('div.dk-row',{},el('span',{},p.s.name),p.count)))
     }
     for(const p of plain)if(p.left!==p.s.left){p.left=p.s.left;p.count.replaceChildren(ticks(p.s.full,p.left));flag(p.own,'gone',!p.left)}
   }
@@ -117,11 +129,11 @@ export function arms(){
     // Every drawing that the fight may need is made now, behind the loading screen.
     prepare(mech,u){
       const at=u*min(2,devicePixelRatio||1)
-      for(const id of Object.keys(mech.weapons))picture(mech,id,true,at)
+      for(const w of Object.values(mech.weapons))if(w.kind!=='gear')picture(mech,w.id,true,at)
       for(const i of mech.items)if(i.item.gear&&i.trigger)picture(mech,i.id,false,at)
     },
     // The mech whose buttons these are, and whether the one who looks has them under the fingers.
-    seat(next,hold,u){f=next;keys=hold;size=u;ratio=min(2,devicePixelRatio||1);what='';plain=[];worn.replaceChildren()},
+    seat(next,hold,u){f=next;keys=hold;size=u;ratio=min(2,devicePixelRatio||1);what=bitten='';plain=[];bombs=[];worn.replaceChildren()},
     event(e){
       if(!f||e.who!==f.id||e.type!=='fire')return
       const {spec}=f.weapons[e.weapon],r=rows.find(r=>r.slot===spec.slot)
@@ -130,7 +142,7 @@ export function arms(){
     update(match,dt){
       const list=controls(f,match.battle),now=list.map(t=>t.slot+(t.kit?t.main.id:t.id)).join()
       if(now!==what){what=now;build(list);list.forEach((t,i)=>rows[i].slot=t.slot)}
-      list.forEach((t,i)=>fill(rows[i],t));passive()
+      list.forEach((t,i)=>fill(rows[i],t));passive();stuck(match.battle)
       for(const r of rows){
         if(!r.kick&&!r.moved)continue
         const x=r.kick>.02?round(r.kick*KICK*size*2)/2:0
