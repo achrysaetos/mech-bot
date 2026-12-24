@@ -101,9 +101,12 @@ const ARM=part=>part.startsWith('upperarm')
 const TOUCH=.03
 function bonds(mech,all,byPart,close){
   const links=all.map(()=>[]),tie=(p,q)=>{links[p.id].push(q.id);links[q.id].push(p.id)},own=new Set(Object.values(mech.zones).find(z=>z.vital).parts),order=all.toSorted((p,q)=>p.box.min.y-q.box.min.y)
+  // Of all guns that one hand may hold, only one is there. So none of them holds a piece of another.
+  const grip={};for(const hand of Object.values(mech.hands??{}))for(const gun of Object.keys(hand?.guns??{}))for(const part of mech.zones[gun]?.parts??[])grip[part]=[hand,gun]
+  const apart=({part:p},{part:q})=>grip[p]&&grip[p][0]===grip[q]?.[0]&&grip[p][1]!==grip[q][1]
   const near=(gap,wanted)=>{
     const meets=({box:p},{box:q})=>p.min.x<q.max.x+gap&&q.min.x<p.max.x+gap&&p.min.z<q.max.z+gap&&q.min.z<p.max.z+gap
-    order.forEach((p,i)=>{for(let k=i+1;k<order.length&&order[k].box.min.y<p.box.max.y+gap;k++)if(wanted(p,order[k])&&meets(p,order[k])&&close(p,order[k],gap))tie(p,order[k])})
+    order.forEach((p,i)=>{for(let k=i+1;k<order.length&&order[k].box.min.y<p.box.max.y+gap;k++)if(wanted(p,order[k])&&meets(p,order[k])&&!apart(p,order[k])&&close(p,order[k],gap))tie(p,order[k])})
   }
   near(TOUCH,()=>true)
   // The links of a belt hold each other, however slack it hangs.

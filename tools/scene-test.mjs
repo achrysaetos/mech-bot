@@ -65,6 +65,30 @@ try{
       const {fighters}=arena.match.battle,rounds=()=>fighters[1].system('interceptor')?.rounds,before=rounds(),end=T.pass()
       return {end,checks:{'the finish comes first':end.name==='finish','then the rival\'s gun, or the victory':end.next===T.after(),'the loser is down':!fighters[1].alive&&fighters[0].alive,'the last shot was fired':end.stages.includes('fire')&&end.stages.includes('blow'),'the loser lets the last volley in':rounds()===before,'it is quick':end.t<12}}
     },pair)
+  await test('a winner who still rises on the leap jets comes down and finishes',async()=>{
+    const ends=[]
+    for(const wait of [12,60]){
+      await arena.start({seed:11,entrance:true,entries:[{id:'kestrel',loadout:{back:'leapjets'},pilot:'player'},{id:'broadside',pilot:{skill:.6}}]});arena.suspend(true);arena.skip()
+      const {match}=arena,[me,foe]=match.battle.fighters
+      while(match.phase!=='fight')match.step({})
+      for(let i=0,up=0;i<900&&up<wait;i++){match.step({back:i<20});up+=me.drive.altitude>0}
+      const rising=me.drive.vy>0;match.finish(foe,'count',Infinity);arena.advance(1/60)
+      const end=T.pass();ends.push(rising&&end.name==='finish'&&end.t<12&&me.alive)
+    }
+    return {ends,checks:{'the finish ends':ends.every(Boolean)}}
+  })
+  await test('a winner who burns lives through its own finish',async()=>{
+    await arena.start({seed:11,entrance:true,entries:[{id:'broadside',loadout:{left:'flamethrower',armor:null},pilot:'player'},{id:'stiletto',pilot:{skill:.6}}]});arena.suspend(true);arena.skip()
+    const {match}=arena,[foe,me]=match.battle.fighters,core=Object.values(me.zones).find(z=>z.vital)
+    while(match.phase!=='fight')match.step({})
+    for(let i=0;i<2400&&!(me.fire.core>1);i++){
+      const {x,z}=foe.drive.pos;me.drive.pos.set(x+Math.sin(foe.drive.yaw)*13,0,z+Math.cos(foe.drive.yaw)*13)
+      match.step({aim:me.centre.toArray(),secondary:true});core.hp=core.max
+    }
+    const burnt=me.fire.core;core.hp=5;match.finish(foe,'count',Infinity);arena.advance(1/60)
+    const end=T.pass()
+    return {end,burnt,checks:{'it burned':burnt>1,'it lives':me.alive&&core.hp>0,'it fires the last shot':end.stages.includes('fire'),'it is quick':end.t<12}}
+  })
   for(const [a,b] of [['kestrel','thunderhead'],['thunderhead','stiletto'],['stiletto','broadside'],['longreach','kestrel'],['broadside','longreach']])
     await test(a+' takes the gun of '+b,async([a,b])=>{
       const gun=()=>arena.scenes.guns,own=f=>f.mech.hand.home,prize=f=>f.mech.hands.R.home

@@ -36,8 +36,11 @@ export function* finish(s){
     yield 2.5
     return
   }
-  const act=lastAct(me),quiet=()=>{battle.shots=battle.shots.filter(shot=>shot.who===me.id)}
-  // A shot that comes late must not hit the winner either.
+  // A shot that comes late must not hit the winner either, and it does not burn down in its own scene.
+  const act=lastAct(me),quiet=()=>{
+    battle.shots=battle.shots.filter(shot=>shot.who===me.id);Object.assign(me.fighter,{fire:{},burning:0})
+    for(const patch of battle.fields)if(patch.kind==='fire')patch.left=.01
+  }
   foe.spare();me.ready();me.steady();quiet()
   try{
     for(const a of actors)a.stop()

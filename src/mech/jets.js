@@ -57,6 +57,8 @@ function leap(drive){
   }
   return {
     reset(){low=air=near=rising=fall=was=sunk=grip=clear.L=clear.R=0;act=null;for(const s of [way.x,way.z,bow])s.reset()},
+    // Whoever is put down somewhere has not landed there.
+    settle(){this.reset()},
     step(dt){
       if(!feet)learn()
       const g=mech.chassis.gravity,h=drive.altitude,{cues}=drive,flying=cues['leap.leapjets']>0,dip=cues['dip.leapjets']||0
