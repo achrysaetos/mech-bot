@@ -19,6 +19,7 @@ function duel(mech,foe,{far=45,seconds=6,solids=[],mine=()=>({}),theirs=()=>({})
   return {battle,f,e,events,of:(type,who)=>events.filter(x=>x.type===type&&(who===undefined||x.who===who))}
 }
 const slid=(drive,mech,joint)=>{const {parent,at}=mech.joints[joint];return drive.locate(joint,at).distanceTo(drive.locate(parent,at))}
+const turn=({drive,mech},[x,,z])=>{const off=Math.atan2(x-drive.pos.x,z-drive.pos.z)-drive.yaw;return Math.max(-1,Math.min(1,Math.atan2(Math.sin(off),Math.cos(off))*3.4/mech.chassis.turn))}
 const wears=(mech,id)=>{const m=mech.wear({shoulders:id});return [m,m.weapons[id].slot]}
 
 const tests={
@@ -41,6 +42,32 @@ const tests={
     assert.ok(flat(at(e.centre.toArray()),e.drive.pos.toArray())<1)
     assert.ok(Math.hypot(...at([0,0,3]))>=10.9);assert.ok(Math.hypot(...at([0,0,400]))<=reaches(spec)+.01);assert.equal(at(null),null)
   },
+  'a crosshair ahead of a mech that runs marks that place, and not one far behind it'(){
+    const [m,slot]=wears(kestrel,'mortars'),{of}=duel(m,stiletto,{far:45,hold:false,seconds:3,theirs:()=>({side:1,boost:true}),mine:(t,e)=>({aim:e.centre.clone().addScaledVector(e.drive.vel,1.2).toArray(),[slot]:t>1})}),[mark]=of('mark',0)
+    assert.ok(mark);const {battle,f,e}=duel(m,stiletto,{far:45,seconds:.1});e.drive.vel.set(24,0,0)
+    const aim=e.centre.clone().addScaledVector(e.drive.vel,1.2).toArray();assert.ok(flat(spotted(battle,f,f.weapons.mortars.spec,aim),aim)<.1)
+  },
+  'an enemy close behind a wall does not pull the mark onto the wall'(){
+    const [m,slot]=wears(kestrel,'mortars'),wall={at:[0,28],size:[20,9.4,5]}
+    const {of}=duel(m,stiletto,{far:36,solids:[wall],seconds:4,mine:t=>({aim:[0,6,25.5],[slot]:t<.3})}),[mark]=of('mark',0)
+    assert.ok(mark.at[2]>31,'the mark is at '+mark.at);assert.ok(of('hit',1).length)
+  },
+  'no spot is called before the pipes point there, and then every bomb goes there'(){
+    for(const mech of [kestrel,broadside,stiletto]){
+      const [m,slot]=wears(mech,'mortars'),spot=[8,0,-45]
+      const {of}=duel(m,thunderhead,{seconds:7,mine:(t,e,f)=>({aim:t<.5?[0,0,45]:spot,steer:t<.5?0:turn(f,spot),[slot]:t>.5&&t<.7})}),[mark]=of('mark',0),hits=of('impact',0)
+      assert.ok(mark,mech.id+' never calls it');assert.equal(hits.length,6);for(const h of hits)assert.ok(flat(h.at,spot)<mark.radius,`${mech.id}: ${flat(h.at,spot).toFixed(1)} m off`)
+      assert.ok(Math.abs(mark.time+mark.left-hits[0].time)<.15)
+    }
+  },
+  'a mark lies there until its last bomb is down, and goes when the salvo is called off'(){
+    const [m,slot]=wears(kestrel,'mortars'),lie=[],last=[]
+    for(const stun of [0,1]){
+      const {of}=duel(m,thunderhead,{seconds:6,mine:t=>({[slot]:t<.3}),each:(b,t)=>{const [f]=b.fighters;if(stun&&f.weapons.mortars.called)f.stun=.5;if(b.marks.length)lie[stun]=t}})
+      last[stun]=of('impact',0).at(-1)?.time
+    }
+    assert.ok(Math.abs(lie[0]-last[0])<.05);assert.equal(last[1],undefined);assert.ok(lie[1]<1,'it lies there for '+lie[1])
+  },
   'a pipe goes down with each bomb, and all six are up again when it is loaded'(){
     const [m,slot]=wears(kestrel,'mortars'),rest=m.joints['mortars:pipe0'].at,low=[]
     // How far each pipe has slid down into its block.
@@ -48,7 +75,15 @@ const tests={
     const deepest=[0,1,2,3,4,5].map(i=>Math.max(...low.map(row=>row[i]))),first=[0,1,2,3,4,5].map(i=>low.findIndex(row=>row[i]>.3))
     assert.equal(of('fire',0).length,6);assert.equal(new Set(of('fire',0).map(e=>e.mount)).size,6,'every pipe has one bomb')
     assert.ok(deepest.every(d=>d>.5),'a pipe stays up: '+deepest.map(d=>d.toFixed(2)));assert.deepEqual([...first].sort((a,b)=>a-b),first,'they do not go down in turn')
-    assert.ok(low.at(-1).every(d=>d<.01)&&rest,'a pipe is still down');assert.equal(f.weapons.mortars.turn,0)
+    assert.ok(low.slice(Math.round(10*120)).every(row=>row.every(d=>d<.01))&&rest,'a pipe is still down');assert.equal(f.weapons.mortars.turn,0)
+  },
+  'a salvo that a jam cuts short costs the whole reload'(){
+    const [m,slot]=wears(kestrel,'mortars')
+    const {of}=duel(m,thunderhead,{seconds:12,mine:()=>({[slot]:true}),each:b=>{
+      const w=b.fighters[0].weapons.mortars
+      if(w.phase==='firing'&&w.left===3&&!w.stuck){w.stuck=true;w.jam={left:1.6,time:1.6};w.phase='ready';w.left=0}
+    }}),shots=of('fire',0).map(e=>e.time)
+    assert.ok(shots.length>3);assert.ok(shots[3]-shots[2]>9,`it fires again after ${(shots[3]-shots[2]).toFixed(1)} s`);assert.equal(of('fire',0)[3].mount,'mortars.1')
   },
   'a flak shell that would miss bursts beside its target, and one that hits does more'(){
     const [m,slot]=wears(kestrel,'flak'),run=off=>duel(m,thunderhead,{mine:(t,e)=>({aim:[e.centre.x+off,e.centre.y,e.centre.z],[slot]:t>1})})
@@ -61,6 +96,15 @@ const tests={
     const [m,slot]=wears(kestrel,'flak'),{of}=duel(m,thunderhead,{solids:[{at:[0,38],size:[24,16,2]}],mine:()=>({[slot]:true})})
     assert.ok(of('flak').length>4&&of('flak').every(e=>e.met==='cover'));assert.equal(of('hit',1).length,0)
   },
+  'a low wall covers the legs from flak, and not what stands above it'(){
+    const [m,slot]=wears(kestrel,'flak'),{of}=duel(m,thunderhead,{solids:[{at:[5.5,45],size:[1.5,6.8,16]}],mine:(t,e)=>({aim:[e.centre.x+8.5,e.centre.y+2,e.centre.z],[slot]:t>1})})
+    assert.ok(of('flak').some(e=>e.met==='mech'));assert.ok(of('hit',1).length)
+  },
+  'a shield that splinters break no longer carries the stance'(){
+    const [m,slot]=wears(stiletto,'flak')
+    const {e}=duel(m,kestrel,{seconds:4,theirs:()=>({[kestrel.brace.slot]:true}),mine:(t,e)=>({aim:[e.centre.x+(t>2.4?-7:7),e.centre.y,e.centre.z],[slot]:t>1}),each:b=>{const z=b.fighters[1].zones.shield;if(z&&!z.lost)z.hp=Math.min(z.hp,.01)}})
+    assert.ok(e.zones.shield.lost,'nothing broke it');assert.ok(e.drive.stand.gone.has('shield'))
+  },
   'flak clears rockets and guided missiles out of the air'(){
     const [m,slot]=wears(kestrel,'flak')
     for(const [foe,id] of [[broadside,'rockets'],[kestrel,'rack']]){
@@ -71,11 +115,12 @@ const tests={
     }
   },
   'a mech that is caught in a leap is thrown down, a light one harder than a heavy one'(){
-    const [m,slot]=wears(kestrel,'flak'),leap=foe=>duel(m,foe,{seconds:4,theirs:t=>({jump:t>1.5&&t<1.8,boost:t>1.5}),mine:(t,e)=>({[slot]:t>1.5&&e.drive.altitude>.9})})
+    const [m,slot]=wears(kestrel,'flak'),leap=(foe,seconds=4)=>duel(m,foe,{seconds,theirs:t=>({jump:t>1.5&&t<1.8,boost:t>1.5}),mine:(t,e)=>({[slot]:t>1.5&&t<3&&e.drive.altitude>.9})})
     const alone=duel(m,stiletto,{seconds:4,theirs:t=>({jump:t>1.5&&t<1.8})}),light=leap(stiletto),heavy=leap(thunderhead)
     assert.equal(alone.of('fall').length,0);assert.equal(light.of('swat',1).length,1)
     assert.ok(light.of('land',1)[0].time<alone.of('land',1)[0].time,'it does not come down any sooner')
-    assert.equal(light.of('fall',1)[0]?.kind,'flat');assert.equal(heavy.of('fall',1).length,0);assert.ok(heavy.of('stagger',1).length)
+    assert.equal(light.of('fall',1)[0]?.kind,'flat');assert.equal(leap(stiletto,14).of('stagger',1).length,0,'it stumbles on its own once it is up again')
+    assert.equal(heavy.of('fall',1).length,0);assert.ok(heavy.of('stagger',1).length)
     assert.equal(duel(m,stiletto,{mine:()=>({[slot]:true}),seconds:4}).of('swat').length,0,'on the ground it only hurts')
   },
   'a drone in the air is struck on its own'(){

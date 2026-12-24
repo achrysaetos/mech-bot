@@ -40,7 +40,6 @@ function turn(s,spot,{normal,material},knock){
 }
 export function bounces(battle){
   return {
-    path:(known,f,spec,at,dir)=>is(spec)?foresee(battle,f,spec,at,dir):known,
     flight(hit,s,step,dt){
       if(!hit||!is(s.spec))return hit
       return roll(battle,battle.fighters[s.who],s,hit,step,dt,{

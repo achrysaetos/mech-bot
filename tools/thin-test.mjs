@@ -12,7 +12,7 @@ await thin.ready
 for(const id of ids){
   const {default:mech}=await import(`../src/mechs/${id}/mech.js`),base=compact(mech,'fight'),{geometry,pieces}=base
   const before={index:geometry.index.array.slice(),position:geometry.attributes.position.array.slice(),normal:geometry.attributes.normal.array.slice()},count=before.position.length/3
-  const model={geometry},view={model,mech,base,detail:'fight',root:{matrixWorld:new Matrix4()},loose:new Set(),hidden:new Set()}
+  const model={geometry},view={model,mech,base,detail:'fight',root:{matrixWorld:new Matrix4()},loose:new Set(),hidden:new Set(),flying:[]}
   let skin=null
   thin.prepare(view);thin.reset([{view,skin:()=>skin}])
   const {position:{array:P},normal:{array:N},rim:{array:R},mark:{array:M}}=geometry.attributes
@@ -50,6 +50,10 @@ for(const id of ids){
     console.log(name+':',Math.round(share*100)+'% of the triangles')
   })
 
+  // A part that flies on its own may be next to the camera while its mech is far away.
+  view.flying=['drone'];view.centres={drone:new Vector3(0,mech.height/2,mech.height/2+STEPS[0].error*1.1*camera.projectionMatrix.elements[5]*rows/2-2)};view.node=()=>view.root
+  assert.equal(drawn(STEPS[0].error).length,before.index.length,id+': whatever flies close by is drawn in full')
+  view.flying=[]
   // A dented piece is drawn from its own triangles, one that is gone not at all, and all others stay thin.
   const [dented,lost]=pieces.map((p,i)=>i).filter(i=>pieces[i].indices[1]>300)
   skin={index:before.index,geometry:{index:{version:1}},owned:pieces.map(({indices},i)=>({indices:[indices],changed:i===dented||i===lost,gone:i===lost}))}

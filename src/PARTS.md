@@ -19,7 +19,9 @@ A fight has three stages, and a new part belongs in one or two of them.
 | Heat and steady aim | `src/combat/heat.js`, `aim.js` | |
 | Changing guns, crane drops | `src/combat/hands.js`, `racks.js`, `src/arsenal/numbers.js` | `src/arena/armoury.js` |
 | What a mech can carry: guns, gear, armor, weight | `src/armory/`, `src/arsenal/carry.js` | the models in `src/armory/items/` and `src/arsenal/` |
-| Gear and its buttons. Smoke, bricks, anti-missile gun | `src/combat/support.js` | a layer |
+| Gear and its buttons. Smoke, anti-missile gun | `src/combat/support.js` | a layer |
+| Attack drones | `src/combat/drones.js` | `src/arena/fx/drones.js`, and `view.fly(parts)` for parts that leave their mech |
+| Heavy armor and reactive bricks: where they lie and what they stop | `src/armory/plates/rules.js` | `src/armory/plates/`, bricks in `src/mech/support.js`, `src/arena/fx/armor.js` |
 | Rounds, carried damage, crews | `src/arena/match.js` and new files | a layer |
 | The place | `src/arena/grounds.js` | `scenery.js` |
 | Cover that breaks | `cover.js`, a system. `battle.solids` is what stops shots and mechs | [cover/](arena/cover/README.md), a layer |
@@ -72,7 +74,6 @@ export const vents=battle=>{
 | `hard(share,e,zone,side)` | How hard the plate on one side of a zone is, 1 for cold steel. Hot plate of .5 stops as much as cold plate that is worn to half, and is used up twice as fast |
 | `restage(solids)` | The cover has changed for the next round. `battle.solids` already holds the new pieces |
 | `flight(hit,s,step,dt)` | A shot is about to move by `step`. `hit` is what it meets on the way. Return it, or null when you have moved the shot `s` yourself |
-| `path(known,f,spec,at,dir)` | The display asks where a shot of `f` would go from `at` along `dir`. For a shot that your `flight` moves, return `{points,end,time,who}`. Otherwise return `known` |
 | `clear()` | Every shot and field was taken away, between two rounds |
 | `after(dt)` | Everything has landed. `battle.events` holds what happened in this tick |
 

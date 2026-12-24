@@ -25,7 +25,7 @@ export const shoulders={
       [ram(rnd,1,{pitch:74}),.55,.5],[clack(rnd,{size:5,life:.26}),1.52,1.1],[cut(rnd,'metal-bang',.7,0,.8),1.53,.4],
       ...Array.from({length:6},(_,i)=>[slide(rnd,.12,{from:500,to:900}),1.84+i*.145,.35]),...Array.from({length:6},(_,i)=>[clack(rnd,{size:2.4,life:.1}),1.95+i*.145,.6]),
       [clack(rnd,{size:4,life:.2}),2.9,.8],[ram(rnd,1.6,{pitch:62}),3.8,.55],
-      ...Array.from({length:6},(_,i)=>[clack(rnd,{size:2.9,life:.14}),4.98+i*.655,.75])
+      ...Array.from({length:6},(_,i)=>[clack(rnd,{size:2.9,life:.14}),[5.4,5.85,6.23,6.6,6.98,7.42][i],.75])
     ],8.8)},
     falls:{db:-7,takes:2,make:falling}
   },

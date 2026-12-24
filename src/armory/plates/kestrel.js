@@ -43,10 +43,10 @@ function drawShin(f){
 
 export const kestrel={
   slabs:{
-    chestplate:{joint:'chest',hp:150,draw:drawChest,hit:[...snout.hit,...yoke.hit,...flank.hit]},
-    shoulderplate:{pair:true,joint:'pauldron',hp:75,draw:drawShoulder,hit:[...cap.hit,...door.hit]},
-    thighplate:{pair:true,joint:'hip',hp:65,draw:drawThigh,hit:thigh.hit},
-    shinplate:{pair:true,joint:'knee',hp:65,draw:drawShin,hit:shin.hit}
+    chestplate:{joint:'chest',hp:90,draw:drawChest,hit:[...snout.hit,...yoke.hit,...flank.hit]},
+    shoulderplate:{pair:true,joint:'pauldron',hp:45,draw:drawShoulder,hit:[...cap.hit,...door.hit]},
+    thighplate:{pair:true,joint:'hip',hp:40,draw:drawThigh,hit:thigh.hit},
+    shinplate:{pair:true,joint:'knee',hp:40,draw:drawShin,hit:shin.hit}
   },
   bricks:seats([
     {joint:'chest',on:[[.84,8.61,1.38],[1.27,8.54,1.38],[1.45,8.87,.53],[.74,8.98,.53]],scale:.94},

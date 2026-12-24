@@ -176,8 +176,10 @@ export class Battle{
     if(spec.drop)loft(want,spec)
     return steer(dir,want.normalize(),spec.gimbal*f.grasp(mount))
   }
-  scatter(f,spec,line,mount){
-    const dir=line.clone(),spread=this.ask('spread',spec.spread,f,spec,mount)
+  scatter(f,spec,line,mount){return this.stray(line,this.ask('spread',spec.spread,f,spec,mount))}
+  // A line within `spread` radians of another.
+  stray(line,spread){
+    const dir=line.clone()
     if(spread){
       const side=vector(dir.z,0,-dir.x).normalize(),up=vector().crossVectors(dir,side)
       const a=this.random()*Math.PI*2,r=Math.sqrt(this.random())*Math.tan(spread)
@@ -328,16 +330,17 @@ export class Battle{
     if(source.shot||source.field||spec.splash||hit.who===null)this.emit('impact',{who:f.id,weapon:spec.id,...source,at:round(at),splash:spec.splash,struck:hit.who,...hit.material&&{material:hit.material}})
     this.tell('landed',f,spec,hit,at,dir,source)
     if(hit.who!==null){
-      const e=this.fighters[hit.who]
-      if(spec.shove)this.shove(e,dir,spec.shove)
-      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source,spec);this.hinder(f,e,spec,source)
+      const e=this.fighters[hit.who],own=!e.aloft.has(hit.zone)
+      if(spec.shove&&own)this.shove(e,dir,spec.shove)
+      this.damage(f,e,hit.zone,spec.damage,spec.id,at,dir,source,spec);if(own)this.hinder(f,e,spec,source)
     }
-    if(spec.splash)for(const e of this.fighters){
-      if(!e.alive||e.team===f.team||e.id===hit.who)continue
-      const spot=nearest(at,e.volumes),share=1-spot.near/spec.splash
+    if(spec.splash)for(const e of this.fighters)if(e.alive&&e.team!==f.team)for(const body of e.bodies){
+      const own=!e.aloft.has(body[0].zone)
+      if(e.id===hit.who&&(own?!e.aloft.has(hit.zone):body[0].zone===hit.zone))continue
+      const spot=nearest(at,body),share=1-spot.near/spec.splash
       if(share<=0)continue
-      if(spec.shove)this.shove(e,e.drive.pos.clone().sub(at),spec.shove*share)
-      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source,spec);this.hinder(f,e,spec,source)
+      if(spec.shove&&own)this.shove(e,e.drive.pos.clone().sub(at),spec.shove*share)
+      this.damage(f,e,spot.zone,spec.damage*share,spec.id,spot.at,(own?e.centre:spot.at.clone()).sub(at).normalize(),source,spec);if(own)this.hinder(f,e,spec,source)
     }
     const left=spec.leaves
     if(!left||this.random()>=(left.chance??1))return
@@ -361,6 +364,8 @@ export class Battle{
     if(!e.alive)return
     const zone=this.ask('zone',struck,{who:e,spec,amount})
     let z=e.zones[zone]
+    const flying=e.aloft.get(zone)
+    if(flying&&z.lost)return
     const {armor,bolted}=e.mech.zones[zone],side=e.facing(zone,dir)
     const bare=amount*armor[side]
     amount=this.ask('blow',bare,{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source,spill})
@@ -368,13 +373,13 @@ export class Battle{
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
     const over=bolted&&!z.lost?Math.max(0,amount-z.hp):0,rest=over/amount*bare/armor[side]
     amount-=over;z.hp=Math.max(0,z.hp-amount)
-    this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir)})
+    this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir),...flying&&{aloft:true}})
     if(z.hp>0||z.lost)return
     z.lost=true;e.touch()
     const {weapons,sheds}=e.mech.zones[z.name]
     for(const id of weapons)e.weapons[id].disabled=true
     e.assess()
-    this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at)})
+    this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at),...flying&&{vel:round(flying.vel)}})
     if(over)this.beyond(f,e,rest,weapon,at,dir,source,spec)
     if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,...source,at:round(e.middle)})}
   }

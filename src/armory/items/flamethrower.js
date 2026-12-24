@@ -58,13 +58,13 @@ function spine(f){
 
 // Two half balls, bolted together at the waist and held by four straps.
 function tank(f){
-  const {r}=TANK,q=f.at([X,TANK.y,TANK.z]),n=far(f)?12:f.lite?22:44,half=k=>Array.from({length:k+1},(_,i)=>i/k*PI/2)
-  const steps=half(far(f)?3:f.lite?6:11)
+  const {r}=TANK,q=f.at([X,TANK.y,TANK.z]),n=far(f)?10:f.lite?18:44,half=k=>Array.from({length:k+1},(_,i)=>i/k*PI/2)
+  const steps=half(far(f)?3:f.lite?5:11)
   q.turn('tank/armor',O,'z',[...steps.map(a=>[r*sin(a),-r*cos(a)]),...steps.slice(0,-1).reverse().map(a=>[r*sin(a),r*cos(a)])],n)
   for(const s of [-1,1])q.hoop('cast/frame',[0,0,s*.035],'z',r+.075,r-.03,.058,.012,n)
-  if(!far(f))ringOf(q.face([0,0,-.064],'z',-1),O,r+.035,f.lite?10:20,.024,.1)
+  if(!f.lite)ringOf(q.face([0,0,-.064],'z',-1),O,r+.035,20,.024,.1)
   // The straps run from the collar in front, over the waist, to the ring round the filler cap.
-  const arc=(k,a,b)=>Array.from({length:f.lite?8:15},(_,i)=>{const t=a+(b-a)*i/(f.lite?7:14);return [k*cos(t),k*sin(t)]})
+  const arc=(k,a,b)=>Array.from({length:f.lite?6:15},(_,i)=>{const t=a+(b-a)*i/(f.lite?5:14);return [k*cos(t),k*sin(t)]})
   if(!far(f))for(let i=0;i<4;i++){
     const s=q.at(O,[0,0,i*PI/2+PI/4])
     s.plate('cast/frame','x',[...arc(r+.034,.42,PI-.42),...arc(r-.01,.42,PI-.42).reverse()],-.06,.06,.008)
@@ -75,7 +75,7 @@ function tank(f){
   const collar=(s,a,l)=>{const e=q.face([0,0,s*r],'z',s);e.turn('cast/frame',O,'z',[[a+.14,-.1],[a+.13,-.03],[a+.03,.0],[a,.03],[a,l],[0,l]],far(f)?8:f.lite?16:32);return e}
   collar(1,.27,.12)
   const cap=collar(-1,.2,.05)
-  cap.disk('steel/mid',[0,0,.075],'z',.235,.05,.014,f.lite?16:32);ringOf(cap,[0,0,.1],.195,8,.022,.2)
+  cap.disk('steel/mid',[0,0,.075],'z',.235,.05,.014,far(f)?8:f.lite?14:32);if(!far(f))ringOf(cap,[0,0,.1],.195,f.lite?6:8,.022,.2)
   cap.disk('copper/bronze',[0,0,.13],'z',.09,.08,.012,20)
   if(!far(f)){
     // Hand wheel on the filler.
@@ -92,7 +92,7 @@ function tank(f){
 function valve(f){
   const g=f.at([X,0,0]),o=k=>shape(.7*k,.7*k,.17*k)
   g.hull('cast/frame','z',[[-.1,0,0,0,0,o(.84)],[-.04,0,0,0,0,o(1)],[.4,0,0,0,0,o(1)],[.47,0,0,0,0,o(.84)]],.02)
-  g.hoop('steel/mid',[0,0,.5],'z',.4,.2,.08,.014,f.lite?18:40);ringOf(g,[0,0,.54],.345,f.lite?8:12,.026,.13)
+  g.hoop('steel/mid',[0,0,.5],'z',.4,.2,.08,.014,far(f)?8:f.lite?16:40);if(!far(f))ringOf(g,[0,0,.54],.345,f.lite?6:12,.026,.13)
   // Boss of the lever, and its two stops.
   const s=f.face([X-.35,0,LEVER.z],'x',-1);s.disk('steel/mid',[0,0,0],'z',.17,.06,.012,f.lite?16:30)
   if(f.lite)return
@@ -103,15 +103,15 @@ function valve(f){
 function lever(gun){
   const f=gun.at([LEVER.x,0,LEVER.z])
   // Drawn upright: the valve is shut. The boss turns on x.
-  f.disk('steel/mid',[-.045,0,0],'x',.115,.09,.012,f.lite?14:26);f.disk('nickel',[-.1,0,0],'x',.05,.03,.006,6)
+  f.disk('steel/mid',[-.045,0,0],'x',.115,.09,.012,far(f)?6:f.lite?12:26);if(!far(f))f.disk('nickel',[-.1,0,0],'x',.05,.03,.006,6)
   f.hull('steel/mid','y',[[-.08,-.06,0,.045,.17,.016],[.12,-.06,0,.045,.13,.016],[.5,-.09,0,.045,.09,.016]],.008)
-  f.link('tank/armor',[-.09,.4,0],[-.09,.76,0],.052,.016,f.lite?10:20)
+  f.link('tank/armor',[-.09,.4,0],[-.09,.76,0],.052,.016,far(f)?5:f.lite?8:20)
   if(!f.lite)f.disk('steel/mid',[-.09,.41,0],'y',.062,.03,.006,18)
 }
 
 // The barrel inside a cage. The coil lies open between the bars.
 function barrel(f){
-  const n=f.lite?16:36
+  const n=far(f)?8:f.lite?14:36
   f.disk('soot/dark',[X,0,1.33],'z',.2,1.62,.01,n)
   for(const z of [.6,1.36,2.06])f.hoop('cast/frame',[X,0,z],'z',.4,.335,.085,.012,n)
   if(!far(f))for(let i=0;i<4;i++)round(f,i*PI/2+PI/4).pad('cast/frame',[0,.385,1.33],.12,.055,1.5,.02,.01)
@@ -119,8 +119,8 @@ function barrel(f){
   if(!far(f))f.hose('copper/bronze',[[X-.18,-.3,.36],[X-.24,-.36,.5],[X-.2,-.3,.64],[X-.1,-.25,COIL.from]],.042)
   // Gas for the pilot lights, in a bottle under the cage.
   const y=-.55
-  f.turn('nickel',[X,y,0],'z',[[0,.5],[.06,.51],[.115,.57],[.125,.64],[.125,1.5],[.1,1.6],[.05,1.64],[0,1.64]],f.lite?10:26)
-  for(const z of [.72,1.36]){f.hoop('cast/frame',[X,y,z],'z',.146,.12,.07,.006,f.lite?10:26);f.hull('cast/frame','y',[[-.44,X,z,.17,.08,.02],[-.38,X,z,.3,.08,.02]],.008)}
+  f.turn('nickel',[X,y,0],'z',[[0,.5],[.06,.51],[.115,.57],[.125,.64],[.125,1.5],[.1,1.6],[.05,1.64],[0,1.64]],far(f)?6:f.lite?10:26)
+  if(!far(f))for(const z of [.72,1.36]){f.hoop('cast/frame',[X,y,z],'z',.146,.12,.07,.006,f.lite?10:26);f.hull('cast/frame','y',[[-.44,X,z,.17,.08,.02],[-.38,X,z,.3,.08,.02]],.008)}
   if(f.lite)return
   f.disk('copper/bronze',[X,y,1.69],'z',.045,.1,.01,12)
   // A spider of three thin pipes from the bottle to the pilots.
@@ -130,7 +130,7 @@ const mixY=(a,b,k)=>a+(b-a)*k
 function coil(f){
   const {r,from,to,turns}=COIL
   if(far(f)){f.disk('coil/ember',[X,0,(from+to)/2],'z',r+.03,to-from,0,8);return}
-  if(f.lite){for(let i=0;i<turns;i++){const z=from+(i+.5)*(to-from)/turns;f.hoop('coil/ember',[X,0,z],'z',r+.05,r-.05,.095,.02,12)}return}
+  if(f.lite){for(let i=0;i<turns;i++){const z=from+(i+.5)*(to-from)/turns;f.hoop('coil/ember',[X,0,z],'z',r+.05,r-.05,.095,0,12)}return}
   const k=turns*9
   f.hose('coil/ember',Array.from({length:k+1},(_,i)=>{const a=-PI/2-i*2*PI/9;return [X+r*cos(a),r*sin(a),from+(to-from)*i/k]}),.052)
 }
@@ -144,7 +144,7 @@ function pumps(f){
   for(const s of [-1,1])cylinder(f,[X+s*x,y,z+l],[X+s*x,y,z],r,{ports:0})
   for(const k of [z+.3,z+l-.24]){
     f.hull('steel/mid','y',[[.5,X,k,.62,.12,.02],[y-.05,X,k,.52,.12,.02]],.01)
-    for(const s of [-1,1])f.hoop('steel/mid',[X+s*x,y,k],'z',r+.035,r-.004,.12,.01,f.lite?14:28)
+    if(!far(f))for(const s of [-1,1])f.hoop('steel/mid',[X+s*x,y,k],'z',r+.035,r-.004,.12,.01,f.lite?14:28)
   }
   // The line that takes the pressure back to the tank.
   if(!far(f))f.hose('copper/bronze',[[X-x,y,z+l+.02],[X-x-.02,y-.02,z+l+.12],[X-.36,y-.16,z+l+.1],[X-.43,.5,z+l-.1],[X-.43,.44,1.1],[X-.43,.4,.62],[X-.3,.34,.4]],.032)
@@ -158,20 +158,20 @@ function pumps(f){
 function sled(gun){
   const f=gun.at([X,PUMP.y,FULL])
   const {x,z,y}=PUMP,deep=z-FULL
-  for(const s of [-1,1])f.link('chrome',[s*x,0,0],[s*x,0,deep+.3],.05,.006,f.lite?10:24)
+  for(const s of [-1,1])f.link('chrome',[s*x,0,0],[s*x,0,deep+.3],.05,.006,far(f)?5:f.lite?8:24)
   f.hull('stencil','x',[[-.31,0,0,.13,.12,.03],[-.24,0,0,.17,.16,.04],[.24,0,0,.17,.16,.04],[.31,0,0,.13,.12,.03]],.012)
   f.hull('steel/mid','y',[[-.16,0,0,.2,.2,.03],[-.07,0,0,.2,.14,.03]],.01)
-  for(const s of [-1,1]){f.disk('steel/mid',[s*x,0,-.1],'z',.075,.05,.012,f.lite?10:6);if(!f.lite)f.disk('nickel',[s*x,0,-.14],'z',.03,.05,.006,12)}
+  if(!far(f))for(const s of [-1,1]){f.disk('steel/mid',[s*x,0,-.1],'z',.075,.05,.012,f.lite?10:6);if(!f.lite)f.disk('nickel',[s*x,0,-.14],'z',.03,.05,.006,12)}
   // A black band, so that it stands out against the sky and against the tank.
   if(!far(f))f.hull('ink','x',[[-.085,0,0,.174,.164,.04],[.085,0,0,.174,.164,.04]],.004)
 }
 
 function bell(f){
-  const g=f.at([X,0,0]),n=far(f)?10:f.lite?18:44,sides=far(f)?0:18
+  const g=f.at([X,0,0]),n=far(f)?10:f.lite?16:44,sides=far(f)?0:18
   const out=[[.27,2.18],[.262,2.42],[.275,2.58],[.3,2.74],[.337,2.92],[.38,3.1],[.43,3.3],[.475,3.5]],thick=[.07,.062,.06,.062,.064,.066,.068,.066]
   const band=(c,i,j)=>pipe(g,'heat'+c+'/frame',[out[i],out[j],[out[j][0]-thick[j],out[j][1]],[out[i][0]-thick[i],out[i][1]]],n,sides)
   far(f)?[[1,0,3],[5,3,7]].forEach(b=>band(...b)):HEAT.forEach((_,i)=>band(i,i,i+1))
-  g.hoop('cast/frame',[0,0,BELL],'z',.42,.19,.1,.016,n);ringOf(g,[0,0,BELL+.05],.36,f.lite?8:12,.028,.13)
+  g.hoop('cast/frame',[0,0,BELL],'z',.42,.19,.1,.016,n);if(!far(f))ringOf(g,[0,0,BELL+.05],.36,f.lite?6:12,.028,.13)
   // The lip, thick and black.
   pipe(g,'soot/dark',[[.39,3.46],[.49,3.46],[RIM+.03,3.5],[RIM+.03,LIP-.03],[RIM,LIP],[.42,LIP],[.39,LIP-.05]],n,sides)
   // Ribs between the pilots, and the air holes between the ribs.
@@ -183,7 +183,7 @@ function bell(f){
   // Three pilot lights that look in over the lip.
   for(const a of PILOTS){
     const u=g.at(O,[0,0,a-PI/2])
-    u.link('steel/mid',[0,.5,2.42],[0,.6,3.5],.04,.01,f.lite?8:16)
+    u.link('steel/mid',[0,.5,2.42],[0,.6,3.5],.04,.01,far(f)?4:f.lite?8:16)
     if(!far(f))u.hull('cast/frame','z',[[2.5,0,.42,.1,.2,.02],[2.66,0,.42,.1,.2,.02]],.01)
     u.hull('cast/frame','z',[[3.42,0,.56,.14,.16,.03],[3.52,0,.57,.17,.18,.04],[3.66,0,.57,.17,.18,.04],[3.7,0,.57,.15,.16,.04]],.01)
     u.disk('bore',[0,.57,3.7],'z',.052,.012,.002,f.lite?8:18)

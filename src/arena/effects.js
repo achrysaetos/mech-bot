@@ -3,7 +3,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {air, decal, mist} from '../render/layers.js'
-import {ROUNDS} from '../flight/rounds.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {Shimmer} from './shimmer.js'
@@ -189,8 +188,8 @@ export function effects({software,pipeline,weather}){
         {size:big,life:life*between(.7,1.3),color,opacity:opacity*between(.7,1),drag:2.3,rise:.12,swell:.7,turn:random()*TAU,spin:between(-.1,.1),delay:delay*random()})
     }
   }
-  function explode(x,y,z,r,{smoky=1,ground=DIRT}={}){
-    const low=y<r*.6,big=clamp(r/6,.25,2.2),slow=.5+.4*big,mid=low?max(y,r*.55):y
+  function explode(x,y,z,r,{smoky=1,ground=DIRT,lasts=1}={}){
+    const low=y<r*.6,big=clamp(r/6,.25,2.2),slow=(.5+.4*big)*lasts,mid=low?max(y,r*.55):y
     // A salvo makes one cloud, not one for each rocket.
     const time=match?.battle.time??0,first=!blasts.some(b=>hypot(b.x-x,b.z-z)<b.r+r)
     blasts=blasts.filter(b=>time-b.time<1.2&&time>=b.time);blasts.push({x,z,r,time})
@@ -240,8 +239,8 @@ export function effects({software,pipeline,weather}){
   // --- what a battle event looks like ---
   const show={
     fire(e,c,spec){
-      // Some rounds draw their own fire: a stream of fuel and a canister in fx/fire.js.
-      if(spec.kind==='mine'||ROUNDS[spec.round]?.own||spec.spills)return
+      // Some rounds draw their own fire: a stream of fuel and a canister in fx/fire.js, and the drones in fx/drones.js.
+      if(spec.kind==='mine'||spec.kind==='gear'||ROUNDS[spec.round]?.own||spec.spills)return
       // The bazooka blows nearly all of its fire out behind, see armoury.js.
       // The fire leaves the barrel behind a round that sticks out of it by `nose` metres.
       const [a,b,d]=e.dir,[x,y,z]=e.at.map((v,i)=>v-e.dir[i]*(spec.nose??0)),s=ROUNDS[spec.round]?.flash??heft(spec.damage*(e.pellets||1))
@@ -300,8 +299,9 @@ export function effects({software,pipeline,weather}){
         blast=blow(e,e.who)
         if(e.struck!==null||y<=1)n.set(0,1,0)
         if(e.struck!==null)made='concrete'
-        // The bombs of a mortar land together. Each is drawn smaller than it reaches, or nobody would see the mech between them.
-        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08)*(spec?.lob?.7:1),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE})
+        // The bombs of a mortar land together. Each is drawn smaller than it reaches and clears sooner, or nobody would see the mech between them.
+        const salvo=!!spec?.lob&&spec.burst>1
+        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08)*(salvo?.7:1),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE,...salvo&&{smoky:.3,lasts:.6}})
         return
       }
       // A plain shot that meets a mech is drawn by its hit.

@@ -9,7 +9,7 @@ import {bracket} from '../bracket.js'
 // The middle of the chamber, how far out the mouths and the hinges of the gills are, and how far the engine slides.
 export const CORE=[0,.42,-.98],MOUTH={out:1.72,wide:1.16,high:.4,apart:.235},HINGE={out:1.74,up:.5},SLIDE=.2,GILL=1.92
 // Where the frame behind it stands on each back.
-const FOOT={kestrel:[-.2,.8],broadside:[-.4,.3],thunderhead:[-2.2,.3],longreach:[-1,.4],stiletto:[-.4,1.7]}
+const FOOT={kestrel:[-.215,.785],broadside:[-.4,.3],thunderhead:[-2.2,.3],longreach:[-1,.4],stiletto:[-.4,1.7]}
 export const paint={
   skin:[0x74776f,.26,.55],'band/light':[0x8f571f,.2,.58],'cast/frame':[0x3a3b3f,.55,.56],
   'bell/mid':[0x66676b,.8,.42],'straw/bronze':[0x5f5348,.76,.46],'blue/mid':[0x41434c,.76,.46],'copper/bronze':[0x6a4030,.8,.42],'burnt/dark':[0x1b1a1b,.5,.7],'ember/glass':[0x35150a,.1,.7,0xff5a1a,.6]
@@ -35,8 +35,8 @@ export function cradle(f){
     const Y=y+k*.5,Zr=-.52
     f.link('chrome',[-1.12,Y,Zr],[1.12,Y,Zr],.062,.008,24)
     for(const s of [-1,1]){
-      f.plate('cast/frame','x',[[Zr-.13,Y-.12],[Zr-.13,Y+.12],[Zr+.12,Y+.14],[-.14,Y+.09],[-.14,Y-.09],[Zr+.12,Y-.14]],s>0?.98:-1.14,s>0?1.14:-.98,.02)
-      f.hull('cast/frame','z',[[-.3,s*.86,Y,.56,.16,.04],[-.14,s*.8,Y,.68,.2,.05]],.014)
+      f.plate('cast/frame','x',[[Zr-.13,Y-.12],[Zr-.13,Y+.12],[Zr+.12,Y+.14],[-.13,Y+.09],[-.13,Y-.09],[Zr+.12,Y-.14]],s>0?.98:-1.14,s>0?1.14:-.98,.02)
+      f.hull('cast/frame','z',[[-.3,s*.86,Y,.54,.16,.04],[-.14,s*.8,Y,.68,.2,.05]],.014)
       f.disk('nickel',[s*1.15,Y,Zr],'x',.085,.04,.01,6)
       if(!lite)stud(f.face([s*1.06,Y+k*.13,Zr+.02],'y',k),0,0,0,.034)
       // The buffer: a stack of dished springs between the saddle and the shoe of the engine.
@@ -67,7 +67,7 @@ export function block(f){
   // The valve on top: a hand wheel to bleed it, and the line that fills it from the mech.
   c.disk('cast/frame',[0,r+.03,0],'y',.17,.14,.02,32);c.disk('steel/mid',[0,r+.13,0],'y',.1,.12,.014,24)
   if(!lite){
-    c.hoop('band/light',[0,r+.22,0],'y',.17,.13,.035,.01,32);for(const a of [0,PI/2])c.at([0,r+.22,0],[0,a,0]).pad('steel/mid',O,.29,.025,.035,.006,.004)
+    c.hoop('band/light',[0,r+.22,0],'y',.17,.13,.035,.01,32);for(const [a,h] of [[0,.025],[PI/2,.021]])c.at([0,r+.22,0],[0,a,0]).pad('steel/mid',O,.29,h,.035,.006,.004)
     c.hose('rubber',[[-.12,r+.08,.02],[-.24,r+.12,.12],[-.27,r+.06,.42],[-.26,.26,.66]],.05);c.link('copper/bronze',[-.13,r+.08,.02],[-.2,r+.105,.075],.066,.008,18)
     plaque(c.at([0,.27,-r+.075],[-.62,PI,0]),O,.22,.12)
   }
@@ -88,7 +88,7 @@ function nozzles(e){
     for(const t of [.3,.55,.8]){const [w,h]=at(t);duct(q,t>.7?'burnt/dark':'cast/frame',[[.9+t*l-.022,w+.075,h+.075],[.9+t*l+.022,w+.075,h+.075],[.9+t*l+.022,w+.02,h+.02],[.9+t*l-.022,w+.02,h+.02]])}
     // A thick lip, and what glows at the end of the throat.
     duct(q,'burnt/dark',[[X-.07,W+.07,H+.07],[X-.02,W+.1,H+.1],[X+.02,W+.07,H+.07],[X+.02,W-.02,H-.02],[X-.07,W-.02,H-.02]])
-    q.plate('ember/glass','z',shape(.4,.1,.03),.9,.915,0)
+    q.plate('ember/glass','z',shape(.4,.1,.03),.9,.915,.003)
     if(lite)continue
     // Two vanes in each slot keep the jet straight.
     for(const x of [-.2,.2])q.plate('burnt/dark','x',[[1.0,-.09],[1.0,.09],[X-.1,H*.47],[X-.1,-H*.47]],x-.012,x+.012,.004)

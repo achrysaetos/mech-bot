@@ -18,8 +18,8 @@
 // wake     what a very fast round leaves: glowing air along the whole path, for `life` seconds
 // sheds    a part that falls away at the muzzle, and how many
 // glow     light on everything near it: power and radius
-// flash    how big the fire and smoke at the muzzle are, as a heft. Without it the damage of the gun decides
 // own      a layer in src/arena/fx/ draws what it does at the muzzle and where it ends
+// flash    how big the fire and smoke at the muzzle are, as a heft. Without it the damage of the gun decides
 const HOT=[1,.4,.1],RED=[1,.16,.02],PLASMA=[.6,.82,1]
 const GREY=[.36,.36,.37],PALE=[.52,.51,.5],DARK=[.2,.19,.185]
 
@@ -34,6 +34,8 @@ export const ROUNDS={
     smoke:{from:.05,spread:.13,dense:.4,life:.45,tone:GREY,ragged:.6,gap:2.6,curl:.3},glow:{power:50,radius:11}},
   canister:{every:3,tracer:{hue:HOT,power:16,width:.036,dull:.3},
     smoke:{from:.025,spread:.1,dense:.2,life:.2,tone:GREY,ragged:.5,gap:3,curl:.25},glow:{power:12,radius:6}},
+  drone:{body:'cannon',spin:40,every:2,tracer:{hue:HOT,power:26,width:.05,dull:.16},
+    smoke:{from:.02,spread:.1,dense:.18,life:.18,tone:GREY,ragged:.5,gap:3,curl:.3},glow:{power:16,radius:7}},
   ap:{body:'ap',spin:30,every:1,tracer:{hue:HOT,power:42,width:.075},
     smoke:{from:.05,spread:.035,dense:.5,life:.7,tone:GREY,ragged:.75,gap:2.4,curl:.3},ember:.03,glow:{power:60,radius:11}},
   he:{body:'he',spin:9,every:1,tracer:{hue:RED,power:3,width:.03},

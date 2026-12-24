@@ -4,12 +4,12 @@
 // The events are described in src/combat/README.md. An event without an entry is silent.
 import {rowOf} from '../mech/carried.js'
 import {voiceOf} from './bake.js'
-import {louder} from './mixer.js'
 import {FALL} from './guns/shoulders.js'
 import {FUZE} from '../armory/items/charges/rules.js'
+import {louder} from './mixer.js'
 
 const {min,max,abs,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),between=(a,b)=>a+(b-a)*random()
-const SMALL=/^(smoke|charges|interceptor|brick\d?)$/         // boxes on the armour, not limbs
+const SMALL=/^(smoke|charges|interceptor|(brick|drone)\d?)$/         // boxes on the armour, not limbs
 const DROP=9                                            // metres that a loose piece falls in the first second, as in arena/wreck.js
 const LAST={knee:'seize',hip:'seize',ankle:'seize',shoulder:'seize',elbow:'seize',motor:'seize',feed:'seize',thruster:'nozzle',cooling:'radiator',optics:'glass'}
 const KNOCK=.34                                          // seconds into its sound at which a jammed gun is struck
@@ -41,7 +41,16 @@ export const MOMENTS={
     const v=this.say(voice+'.shot',at,{when,rate:between(.97,1.03),gain:own?1:0,near:own})
     const force=(spec?.damage??20)/79
     if(v&&force>=.9){this.mixer.duck(3+4*min(1,force),.4);if(own)this.mixer.daze(.22*min(1.6,force),.8)}
-    if(last)this.say(voice+'.after',at,{when:when+wait+.02,follow:()=>this.chest(a.f),gain:own?3:0})
+    if(last){
+      const after=this.say(voice+'.after',at,{when:when+wait+.02,follow:()=>this.chest(a.f),gain:own?3:0})
+      // The mortar is heard loading for as long as that takes. score.js stops it when it is lost, or loaded by the crew.
+      if(weapon==='mortars')a.loading.set(weapon,after)
+    }
+    // The first bomb is on its way to the mark. Before that, the salvo could still be called off.
+    if(a.called?.weapon===weapon){
+      const {at,radius,lands}=a.called,{mine}=this,under=mine&&mine.f.drive.pos.distanceTo({x:at[0],y:0,z:at[2]})<radius*1.6
+      this.say(voice+'.falls',[at[0],12,at[2]],{when:when+max(0,lands-time-FALL),gain:under?6:0,near:under});a.called=null
+    }
     if(own&&(spec?.cooldown??0)>=2)a.armed.add(weapon)
   },
   // A part of a gun or a launcher moves: a drawer slams home, a lid shuts. With `at` it happens out there, such as a grenade that bounces.
@@ -49,11 +58,8 @@ export const MOMENTS={
     const {f}=this.actors[who],own=this.own(who),chest=()=>this.chest(f),gain=louder(force)+(own?2:0)
     this.say('gun.'+voiceOf(weapon)+'.'+what,at??chest(),at?{when,rate:between(.96,1.04),gain}:{when,follow:chest,near:own,gain})
   },
-  // Bombs on their way to a marked spot. They are heard there, and louder by whoever stands on it.
-  mark({at,weapon,radius,left},{when}){
-    const {mine}=this,under=mine&&mine.f.drive.pos.distanceTo({x:at[0],y:0,z:at[2]})<radius*1.6
-    this.say('gun.'+voiceOf(weapon)+'.falls',[at[0],12,at[2]],{when:when+max(0,left-FALL),gain:under?6:0,near:under})
-  },
+  // A spot for the bombs of a mortar. They are heard there as they fall, and louder by whoever stands on it.
+  mark({who,at,weapon,radius,left,time}){this.actors[who].called={weapon,at,radius,lands:time+left}},
   // A flak shell bursts in the air, and takes along what it was fired at.
   flak({at,weapon,met,shots},{when}){
     this.say('gun.'+voiceOf(weapon)+'.bursts',at,{when,rate:between(.94,1.06),gain:met==='end'?-5:shots.length?2:0})
@@ -303,6 +309,13 @@ export const MOMENTS={
   // The pot thumps, and the canister bursts and hisses .2 s later, see guns/gear.js.
   smoke({at,from},{when}){this.say('aid.smoke',from||at,{when})},
   brick({at,who},{when}){this.say('aid.brick',at,{when});this.excite(.1);if(this.own(who))this.mixer.daze(.4,.9)},
+  // The attack drones. Their fans go on all the time, see score.js.
+  drone({who,stage,at},{when}){
+    const own=this.own(who),near=own&&stage!=='aim',name={throw:'throw',aim:'aim',catch:'catch',load:'load',loaded:'loaded'}[stage]
+    if(name)this.say('gun.drones.'+name,at,{when,near,gain:own?2:0})
+    if(stage==='down'){this.say('hit.burst',at,{when,gain:-1,rate:between(1.05,1.15)});this.excite(.25)}
+  },
+  drones({who,on},{when}){if(this.own(who))this.tell('aid.guard',{when,rate:on?1.15:.9})},
   intercept({from,at},{when}){this.say('aid.intercept',from,{when});this.say('hit.flak',at,{when:when+.06,gain:-3})},
   guard({on},{when}){this.tell('aid.guard',{when,rate:on?1:.8})},
   // A charge leaves the wheel, bites, and goes off as an `impact`. Who threw it hears in the cockpit when it is live.
