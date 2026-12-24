@@ -338,7 +338,7 @@ The pose is yours: give joints gains on `brace` and `bite`, such as `base:{move:
 | `armL`, `armR` | 190, breaks off | `pauldron`, `upperarm`, `forearm`, `hand`, and gear on that arm |
 | `legL`, `legR` | 210 | `thigh`, `knee`, `shin`, `foot` |
 
-`zones:{core:{hp:560}}` changes one, and a new name adds one. A lost zone silences the weapons that are mounted on its parts. An arm that carries gear with a zone of its own stays on when it is lost, because the gear would hang in the air.
+`zones:{core:{hp:560}}` changes one, and a new name adds one. A lost zone silences the weapons that are mounted on its parts. An arm that carries gear with a zone of its own stays on when it is lost, because the gear would hang in the air. `on:'armR'` names the limb that a zone hangs on, such as the belt of a gun: it goes when the limb breaks off, and comes back with it.
 
 Every zone with machinery in it gets armour plate and that machinery by itself, see [Armour and machinery](../combat/README.md#armour-and-machinery). Change either one like this:
 

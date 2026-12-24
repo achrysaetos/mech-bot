@@ -53,7 +53,7 @@ In a break both mechs stand in their corners for 20 seconds, and each crew does 
 - `match.choose(id,jobId)` picks a job. A pilot that says nothing gets the recommended one.
 - `match.crew.hurry(id)` says that a pilot does not want to wait. Computer pilots never do. The clock jumps to the last three seconds when everyone is ready and the work is done.
 - `match.crew.progress(corner)` and `match.crew.deadline(corner)` are for the display.
-- `{type:'crew',who,stage,job,at,zone,drop,take,gun}` is the event. `stage` is `start` or `done`, and `job` is the kind of job. `gun` is there when the mech's own gun came back with the part.
+- `{type:'crew',who,stage,job,at,zone,drop,take,back}` is the event. `stage` is `start` or `done`, and `job` is the kind of job. `back` are all zones that a patch brought back: the part, the gun it carries and what hangs on it, such as a belt.
 
 The advice of the chief weighs what each job gives back: the fire that a gun lost, the steps that a knee lost, the cooling that a radiator lost. The numbers are `NEED` in crew.js.
 

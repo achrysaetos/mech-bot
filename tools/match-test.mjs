@@ -8,7 +8,7 @@ import {repair, workName} from '../src/arena/names.js'
 import {prizeOf} from '../src/arena/prize.js'
 import {loadMech} from './mechs.mjs'
 
-const [kestrel,thunderhead,longreach]=await Promise.all(['kestrel','thunderhead','longreach'].map(loadMech))
+const [kestrel,thunderhead,longreach,broadside]=await Promise.all(['kestrel','thunderhead','longreach','broadside'].map(loadMech))
 const run=(match,seconds=420,each=()=>{})=>{for(let i=0;i<seconds*120&&match.phase!=='over';i++)each(match.step(),match);return match}
 // Both mechs are flown by hand on bare ground, so nothing happens but what the test does.
 const hands=()=>new Match({entries:[{mech:kestrel,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}})
@@ -360,5 +360,21 @@ const crewOf=(match,who)=>match.crew.corners[who]
   const trail=m=>JSON.stringify([m.battle.snapshot(),m.tally,m.standings])
   const both=[0,1].map(()=>run(new Match({entries:[{mech:thunderhead},{mech:kestrel}],seed:6})))
   assert.equal(trail(both[0]),trail(both[1]),'the same seed gives the same breaks');assert.ok(both[0].round>1)
+}
+{
+  // The belt of Broadside's right gun goes with the arm and comes back with it. One that was shot off alone is a job of its own.
+  const m=until(new Match({entries:[{mech:broadside,pilot:'player'},{mech:kestrel,pilot:'player'}],seed:2,ground:{...grounds[0],solids:[],stages:null}}),'fight'),{battle}=m,[f]=battle.fighters,struck=zone=>f.volumes.some(v=>v.zone===zone)
+  assert.ok(struck('belt'))
+  hurt(m,0,'armR',1e4)
+  const went=m.step().filter(e=>e.type==='zone'&&e.along==='armR').map(e=>e.zone)
+  assert.ok(went.includes('belt')&&went.includes('rotary')&&f.zones.belt.lost&&!struck('belt'),'the belt stays in the air without its arm')
+  until(m,'break')
+  for(let i=0;i<BREAK.length*120&&crewOf(m,0).phase!=='picks';i++)m.step()
+  assert.ok(!crewOf(m,0).jobs.some(j=>j.zone==='belt'),'nobody can hang up a belt without the arm');assert.ok(m.choose(0,'patch:armR'))
+  let done=null
+  for(let i=0;i<BREAK.length*120&&!done;i++)done=m.step().find(e=>e.type==='crew'&&e.who===0&&e.stage==='done')
+  assert.deepEqual([...done.back].sort(),['armR','belt','rotary']);assert.ok(!f.zones.belt.lost&&!f.weapons.rotary.disabled&&struck('belt'))
+  until(m,'fight');hurt(m,0,'belt',1e4);m.step();assert.ok(f.zones.belt.lost&&!f.zones.armR.lost)
+  until(m,'break');assert.ok(crewOf(m,0).jobs.some(j=>j.id==='patch:belt'))
 }
 console.log('Three rounds carry their damage, and each crew does one job in a break')
