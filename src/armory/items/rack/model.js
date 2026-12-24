@@ -4,6 +4,7 @@
 import {O} from '../../../mech/forge.js'
 import {slab} from '../../../mech/plating.js'
 import {bolts, ringOf, pipe, far} from '../../../arsenal/gunsmith.js'
+import {insetPoly} from '../../../../geometry-quality-kit/procedural-mesh.js'
 import {plane} from '../launchers.js'
 
 export const MAST=[0,.74,-.56],EYE=[0,1.3,-.56],LENS=[0,1.3,-.1]
@@ -12,7 +13,7 @@ const R=.47                                  // radius of the ball that the lids
 export function mast(f){
   // A bridge over both roofs, so that either cassette can be lifted out under it.
   const [x,y,z]=MAST
-  f.hull('graphite','x',[[-.86,z,y-.05,.5,.08,.02],[-.42,z,y-.02,.72,.12,.03],[.42,z,y-.02,.72,.12,.03],[.86,z,y-.05,.5,.08,.02]],.012)
+  f.hull('graphite','x',[[-.86,z,y-.05,.5,.08,.02],[-.42,z,y-.027,.72,.134,.03],[.42,z,y-.027,.72,.134,.03],[.86,z,y-.05,.5,.08,.02]],.012)
   f.disk('steel/mid',[x,y+.06,z],'y',.37,.08,.014,40);f.disk('dark',[x,y+.115,z],'y',.33,.05,.008,36)
   if(!far(f)){ringOf(f.face([x,y+.04,z],'y'),O,.43,0);for(const s of [-1,1])bolts(f.face([s*.7,y+.005,z],'y'),[[0,-.17],[0,.17]],0,.03)}
 }
@@ -48,7 +49,7 @@ export function lid(f,s){
   const lat=[0,.52,1.04],lon=[-.95,-.34,.34,.95]
   for(let i=0;i<2;i++)for(let j=0;j<3;j++){
     const [q,edge]=plane(e,[at(lat[i],lon[j]),at(lat[i],lon[j+1]),at(lat[i+1],lon[j+1]),at(lat[i+1],lon[j])])
-    slab(q,i?'armor':'light',edge,{t:.05,c:.016,back:.008,b:.006})
+    slab(q,i?'armor':'light',insetPoly(edge,i*.003),{t:.05,c:.016,back:.008,b:.006})
   }
 }
 // What carries the cassettes on a mech that was not built for them. Kestrel has its boom.

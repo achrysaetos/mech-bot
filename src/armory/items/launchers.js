@@ -26,8 +26,8 @@ export const hexagon=r=>Array.from({length:6},(_,i)=>{const a=(i+.5)*PI/3;return
 export function bore(f,r,wall,z0,z1,mats=['steel/mid','soot/dark'],n=32){
   const [steel,soot]=mats,R=r+wall,b=wall*.34
   pipe(f,steel,far(f)?[[r,z0],[R,z0],[R,z1],[r,z1]]:[[r,z0],[R,z0],[R,z1-b],[R-b,z1],[r+b,z1],[r,z1-b*1.6]],n,10)
-  if(!far(f))pipe(f,soot,[[r-.012,z0],[r+.004,z0],[r+.004,z1-b*2],[r-.004,z1-b*2]],n*.6|0,7)
-  f.disk('gap',[0,0,z0+.01],'z',r+wall*.3,.02,0,far(f)?8:16)
+  if(!far(f))pipe(f,soot,[[r-.012,z0+.005],[r+.004,z0+.005],[r+.004,z1-b*2],[r-.004,z1-b*2]],n*.6|0,7)
+  f.disk('gap',[0,0,z0+.025],'z',r+wall*.3,.02,0,far(f)?8:16)
 }
 // The frame of a flat plate through these points, seen from outside against the clock, and its outline in that frame.
 export function plane(f,points){
