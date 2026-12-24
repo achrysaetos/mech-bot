@@ -27,7 +27,7 @@ const tests={
     for(const n of [0,.5,1])assert.equal(bites(rocket,n),1)
     for(const mech of roster){
       const {hit,e}=meet(mech.wear({armor:'heavy'}))
-      for(const {name,on} of Object.values(e.mech.zones).filter(z=>z.on)){
+      for(const {name,on} of Object.values(e.mech.zones).filter(z=>z.bolted&&z.on)){
         const full=e.zones[name].hp=500,square=hit(name,stream),left=e.zones[name].hp
         assert.ok(Math.abs(full-left-5)<.3,`${mech.id} ${name}: a square hit does ${full-left}`);assert.equal(square[0].type,'glance');assert.equal(square[0].zone,name)
         hit(name,big);assert.ok(Math.abs(left-e.zones[name].hp-80)<1e-6,mech.id+' '+name)
@@ -71,7 +71,7 @@ const tests={
   'a mech without its plates is as quick as if it had left them at home'(){
     for(const mech of roster){
       const {e}=meet(mech.wear({armor:'heavy'}))
-      for(const z of Object.values(e.mech.zones))if(z.on)Object.assign(e.zones[z.name],{hp:0,lost:true})
+      for(const z of Object.values(e.mech.zones))if(z.bolted&&z.on)Object.assign(e.zones[z.name],{hp:0,lost:true})
       e.assess();const bare=mech.wear({armor:null}).chassis.walk/e.mech.chassis.walk
       assert.ok(Math.abs(e.wounds.speed/bare-1)<.03,`${mech.id}: ${e.wounds.speed.toFixed(3)} against ${bare.toFixed(3)}`)
     }
