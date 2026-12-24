@@ -134,7 +134,8 @@ const tests={
         film(mech,{seconds:2.5,before:hurt({['shoulder.'+side]:k}),input:()=>({aim:null}),see:({t,drive})=>{if(t>2.4)low[k*4]=Math.min(low[k*4]??99,...tips(mech,side).map(n=>drive.muzzle(n).at.y),drive.joints['wrist.'+side].p.y)}})
       }
       const steps=low.slice(1).map((y,i)=>low[i]-y);const all=low[0]-low[4]
-      assert.ok(all>.5&&steps.every(n=>n>-.02&&n<.5*all),`${id} ${side}: ${low}`)
+      // Where the floor holds a long gun up, it may come up a hand's breadth again.
+      assert.ok(all>.5&&steps.every((n,i)=>(n>-.02||low[i]<.5&&n>-.1)&&n<.5*all),`${id} ${side}: ${low}`)
     }
     const parts=kestrel.zones.shield.parts
     for(const go of [{},{forward:1},{side:1},{side:-1},{forward:1,boost:true},{brace:true},{jump:true}])for(const k of [.6,1]){
