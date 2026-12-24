@@ -469,15 +469,20 @@ const tests={
   },
   'it turns an open side away, or holds its shield there, and goes on shooting'(){
     for(const [id,gun] of [['stiletto','smgR'],['kestrel','pike']]){
-      const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:14,skill:.9,each:({battle})=>{
-        const [a,b]=battle.fighters
-        a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
-        if(battle.time>4)a.zones.legR.plate.front=0
-        const {joint,at}=a.works['knee.R'].spec,from=b.centre,way=a.drive.locate(joint,at).sub(from),zone=first(from,way,a.volumes,.1)?.zone
-        if(battle.time>8)met.push(zone==='legR'&&a.facing(zone,way.normalize())==='front')
-      }})
+      // How long it shows the hole hangs on the plan of the moment: between none and most of the time in one fight.
+      const met=[];let me
+      for(const seed of [1,2,3,4,5]){
+        const run=duel(id,'longreach',{ground:open,seconds:14,skill:.9,seed,each:({battle})=>{
+          const [a,b]=battle.fighters
+          a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
+          if(battle.time>4)a.zones.legR.plate.front=0
+          const {joint,at}=a.works['knee.R'].spec,from=b.centre,way=a.drive.locate(joint,at).sub(from),zone=first(from,way,a.volumes,.1)?.zone
+          if(battle.time>8)met.push(zone==='legR'&&a.facing(zone,way.normalize())==='front')
+        }})
+        me=run.me
+        assert.ok(run.events.filter(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>8).length>2,id+' stops shooting')
+      }
       assert.ok(met.filter(Boolean).length<met.length*.45,`${id} shows its hole for ${met.filter(Boolean).length} of ${met.length} ticks`)
-      assert.ok(events.filter(e=>e.type==='fire'&&e.who===0&&e.weapon===gun&&e.time>8).length>2,id+' stops shooting')
       const {trade}=me.book.plans,s={...me.s,seen:true,threat:.2};if(trade)assert.ok(trade.orders({...s,bare:1},me).brace&&!trade.orders({...s,bare:0},me).brace,'it leaves the shield down with a hole in its front')
     }
   },
