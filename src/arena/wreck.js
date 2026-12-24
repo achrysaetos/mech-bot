@@ -1,7 +1,8 @@
 // The body of one mech in a fight: its pose, the marks of battle, what breaks off it, and the wreck
 // that stays. What happens to the armour itself is in src/damage/. Nothing here changes the rules.
 //
-//   event(e,match)   every event of the battle. A hit gets `surface`: the real spot on the armour
+//   event(e,match)   every event of the battle. A hit gets `surface`: the real spot on the armour, and a
+//                    breach gets `fell`: how many plates are there to fall
 //   mend(zone)       the crew has repaired a zone: everything back on, in bare primer
 //   save(), load(d)  the damage as plain data
 //   sweep(at,r)      clear the floor of wreckage
@@ -286,7 +287,7 @@ export class Body{
       // Full boxes come from the store, clean and whole.
       if(e.job==='rearm')for(const s of fighter.support)if(!s.lost&&this.zones[s.zone])this.mend(s.zone,0)
     }
-    else if(e.type==='breach'){this.pose();hull.breach(e)}
+    else if(e.type==='breach'){this.pose();e.fell=hull.breach(e)}
     else if(e.type==='thud'){this.pose();hull.thud(e)}
     else if(e.type==='down'&&!this.held)this.fall({by:e.by})
     else if(e.type==='step'||e.type==='land')for(const {slack} of Object.values(this.zones))if(slack)slack.speed+=e.type==='land'?1.6:.7

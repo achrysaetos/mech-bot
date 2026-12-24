@@ -144,7 +144,8 @@ export class Drive{
     }
     // How far the body leans into the curve. It takes a moment, however fast the curve begins.
     this.carve=damp(this.carve,this.steering,9,dt)
-    this.pos.addScaledVector(this.vel,dt).addScaledVector(this.push,dt)
+    // A shove that makes it stumble is walked off, from the first tick on.
+    this.pos.addScaledVector(this.vel,dt).addScaledVector(this.push,this.reactions?.asked?0:dt)
     this.push.multiplyScalar(Math.exp(-dt*this.skid))
     const out=Math.hypot(this.pos.x,this.pos.z)
     this.wall=out>=this.limit

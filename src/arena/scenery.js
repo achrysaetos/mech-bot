@@ -129,7 +129,7 @@ export function scenery(ground,{software=false}={}){
     event(e,match){
       const f=match.battle.fighters[e.who],at=f?.drive?.pos,where=e.at??at,shout=(loud,p=at)=>{if(p)people.cheer(p.x,p.z,loud);thrill=min(1.2,thrill+loud*.5)}
       const bang=BANG[e.type];if(bang&&where)birds.scare(where.x??where[0],where.z??where[2]??where[1],bang)
-      if(e.type==='down'){shout(1.3);words.shout((f?.name??'')+' IS DOWN','#fff1dc','#5a1006',6);for(const c of cars.list)c.kick(.012)}
+      if(e.type==='down'){shout(1.3);words.shout((f?.name??'').toUpperCase()+' IS DOWN','#fff1dc','#5a1006',6);for(const c of cars.list)c.kick(.012)}
       else if(e.type==='zone'||e.type==='lost'||e.type==='shed')shout(.7)
       else if(e.type==='hit'&&e.damage>0)thrill=min(1.2,thrill+min(.12,e.damage*.0016))
       else if(e.type==='rack'&&e.stage==='siren'){shout(.55,{x:e.at[0],z:e.at[1]});words.shout('GUN DROP','#1b1204','#e2901e',5)}

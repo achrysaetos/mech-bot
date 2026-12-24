@@ -36,7 +36,8 @@ export function stagger(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=1.2,tw
   }else hips(.12,-.05,.12*tempo)
   const swing=(s,share,long,wide)=>{
     const to=goal(s,share).add(vector(x*wide,0,z*wide)),mid=from[s].clone().lerp(to,.55).setY(m.ankle+(.35+.2*hypot(to.x-from[s].x,to.z-from[s].z)/size)*size*lift)
-    motion.at(t,{['foot.'+s]:from[s].clone(),['sole.'+s]:[0,0,0],['knee.'+s]:stand.foot[s].knee.clone()},'soft')
+    // The first foot leaves from where it stands and how it stands.
+    if(t)motion.at(t,{['foot.'+s]:from[s].clone(),['sole.'+s]:[0,0,0],['knee.'+s]:stand.foot[s].knee.clone()},'soft')
     motion.at(t+long*.5,{['foot.'+s]:mid,['sole.'+s]:[.3*(z<0?-1:1)*abs(z),0,-.12*x]})
     motion.at(t+long,{['foot.'+s]:to,['sole.'+s]:[0,0,0]},'hit').mark(t+long,'plant',{side:s})
     from[s]=to
@@ -76,8 +77,10 @@ export function drop(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=2.2,twist
   const back=z<.25,place=back?min(foot[up].z-.8*l1,z*far*.8):max(foot[up].z-.8*l1,z*far+.35*l1),side=x*far
   const knee=kneeling(m,{down,z:place,x:side,hand:hand==='down'?down:hand==='up'?up:hand,guard,press})
   const stepT=.34*tempo,kneeT=.72*tempo,T=tempo,step=back?down:up,move=abs(knee['foot.'+up][2]-foot[up].z)+abs(knee['foot.'+up][0]-foot[up].x)>.5*size
+  // From a landing the hips are low already, and the way is down.
+  const first=max(m.kneel*1.05,min(stand.hips.at.y,pose.hips.at.y)-.1*size)
   // Struck: chest first, the head stays behind.
-  motion.at(.13*T,{chest:lean(x,z,.26*p,twist),head:lean(x,z,-.22*p,-twist*.6),lean:lean(x,z,.1*p,twist*.3),hips:stand.hips.at.clone().add(vector(side*.15,-.1*size,place*.12))})
+  motion.at(.13*T,{chest:lean(x,z,.26*p,twist),head:lean(x,z,-.22*p,-twist*.6),lean:lean(x,z,.1*p,twist*.3),hips:stand.hips.at.clone().add(vector(side*.15,0,place*.12)).setY(first)})
   const to=n=>vector(...knee['foot.'+n])
   // A foot in the air comes down first.
   if(foot[up].y>m.ankle){foot[up].y=m.ankle;motion.at(stepT*.6,{['foot.'+up]:foot[up],['sole.'+up]:sole(up)},'hit')}
@@ -92,7 +95,7 @@ export function drop(figure,pose,stand,{at,yaw,x:px,z:pz,far=1.5,power=2.2,twist
     motion.at(stepT,{['foot.'+down]:foot[down].clone().add(vector(0,.15*size,0)),['sole.'+down]:[.45,0,0]})
   }
   motion.mark(stepT,'plant',{side:step})
-  motion.at(stepT,{hips:stand.hips.at.clone().add(vector(side*.7,0,0)).setZ(place*.72).setY(m.kneel+(m.tall-m.kneel)*.68),lean:lean(x,z,.12*p,twist*.3),chest:lean(x,z,.1*p,twist*.6),head:[.12,0,0]})
+  motion.at(stepT,{hips:stand.hips.at.clone().add(vector(side*.7,0,0)).setZ(place*.72).setY(max(m.kneel*1.03,min(first-.3*size,m.kneel+(m.tall-m.kneel)*.68))),lean:lean(x,z,.12*p,twist*.3),chest:lean(x,z,.1*p,twist*.6),head:[.12,0,0]})
   // The arms go out for balance, then one comes down hard.
   for(const n of SIDES){const k=n==='L'?1:-1;motion.at(stepT,{['hand.'+n]:[side*.8+k*m.shoulder*1.75,m.tall*.8,place+.5*m.reach*(back?1:.6)],['elbow.'+n]:[k*.9,-.3,-.5],['plant.'+n]:[0,0,0]})}
   const {hips,chest,head,...rest}=knee,arms={},legs={}

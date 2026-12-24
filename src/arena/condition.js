@@ -37,7 +37,7 @@ const called=(f,w)=>workName(f.mech,w.id,row(w,f)[0])
 // The way that a bent barrel throws its shots.
 const aside=({bent})=>{const [x,y]=bent??[1,0];return abs(x)>=abs(y)?x>0?'left':'right':y>0?'high':'low'}
 const state=(w,f)=>row(w,f)[1][w.stage-1]
-const carried=(f,z)=>!f.stowed.has(z.name)&&!f.mech.zones[z.name].bolted
+const carried=(f,z)=>!f.stowed.has(z.name),brick=z=>/^brick/.test(z.name)
 const open=z=>z.plate?SIDES.filter(s=>z.whole[s]&&z.plate[s]<=0):[]
 const plateName=(f,zone,side)=>f.mech.zones[zone].vital?({front:'chest plate',rear:'back plate'})[side]??'chest '+PLATES[side]:partName(f.mech,zone).toLowerCase()+' '+PLATES[side]
 
@@ -46,7 +46,7 @@ const plateName=(f,zone,side)=>f.mech.zones[zone].vital?({front:'chest plate',re
 export function faults(f,zone=null){
   const list=[]
   for(const z of Object.values(f.zones)){
-    if(zone&&z.name!==zone||!carried(f,z))continue
+    if(zone&&z.name!==zone||!carried(f,z)||brick(z))continue
     const name=partName(f.mech,z.name)
     if(z.lost){if(!f.mech.zones[z.name].sheds)list.push({id:z.name,zone:z.name,stage:3.2,text:name+' dead',seen:name+' is dead'});continue}
     if(!z.vital&&z.hp<z.max*WEAK)list.push({id:z.name,zone:z.name,stage:2.6,text:name+' about to break',seen:name+' is about to break'})
@@ -63,7 +63,8 @@ export function faults(f,zone=null){
 }
 // What does not work any more, by name: 'left knee, radiator, chest plate and 2 more', or 'nothing'. For the break and the result.
 export function broken(f,most=3){
-  const gone=Object.values(f.zones).filter(z=>z.lost&&carried(f,z)&&!/^(brick|drone)/.test(z.name)).map(z=>partName(f.mech,z.name).toLowerCase())
+  // Its own gun counts as put away once it is shot off.
+  const gone=Object.values(f.zones).filter(z=>z.lost&&(carried(f,z)||z.name===f.hand?.home)&&!brick(z)&&!/^drone\d/.test(z.name)).map(z=>partName(f.mech,z.name).toLowerCase())
   const works=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear).map(w=>called(f,w))
   const plates=Object.values(f.zones).filter(z=>!z.lost&&carried(f,z)).flatMap(z=>open(z).map(side=>plateName(f,z.name,side)))
   const all=[...new Set([...gone,...works,...plates])],more=all.length-most
@@ -77,6 +78,15 @@ export function condition(f,zone){
   const words=[...bare.length?['armour '+(bare.length>2?'gone':'open '+listed(bare.map(s=>WHERE[s])))]:thin?['armour cracked']:[],
     ...!z.vital&&z.hp<z.max*WEAK?['about to break']:inside?[(row(inside,f)[0]+' '+state(inside,f)).trim()]:[]]
   return words.length?capital(words.join(', ')):''
+}
+// The same as it shows from the side that a shot would meet: "Armour open, knee slipping". `open` is true where a shot from
+// there gets in. What is only worn cannot be seen.
+export function outlook(f,zone,side){
+  const z=f.zones[zone];if(z.lost)return {text:'Dead',open:false}
+  const left=s=>z.plate&&z.whole[s]?z.plate[s]/z.whole[s]:1,bare=open(z),inside=f.inside(zone).filter(w=>w.stage>1).sort((a,b)=>b.wear-a.wear)[0],here=left(side)<=0
+  const words=[here?'armour open':bare.length?'armour open '+WHERE[bare[0]]:left(side)<THIN?'armour cracked':'',
+    !z.vital&&z.hp<z.max*WEAK?'about to break':inside?(row(inside,f)[0]+' '+state(inside,f)).trim():''].filter(Boolean)
+  return {text:words.length?capital(words.join(', ')):'',open:here}
 }
 // What an event means for the mech it happened to, in one short line: as its own pilot hears it, and as its rival's gunner
 // calls it out. Null for what neither has to be told, or what the display shows in its place.

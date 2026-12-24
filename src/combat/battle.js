@@ -166,13 +166,13 @@ export class Battle{
     const off=m=>{const {at,dir}=f.drive.bore(m);return dir.angleTo(vector(...aim).sub(at))}
     return mounts.map(m=>[off(m),m]).sort((a,b)=>a[0]-b[0])[0][1]
   }
-  // The way a shot from `at` would leave now, before any scatter.
-  line(f,spec,at,dir){
+  // The way a shot from `at` would leave this mount now, before any scatter.
+  line(f,spec,at,dir,mount=spec.mounts[0]){
     const {aim}=f.input
     if(!aim)return dir
     const want=vector(...aim).sub(at)
     if(spec.drop)loft(want,spec)
-    return steer(dir,want.normalize(),spec.gimbal)
+    return steer(dir,want.normalize(),spec.gimbal*f.grasp(mount))
   }
   scatter(f,spec,line,mount){return this.stray(line,this.ask('spread',spec.spread,f,spec,mount))}
   // A line within `spread` radians of another.
@@ -189,7 +189,7 @@ export class Battle{
     const {spec}=w,who=f.id,weapon=w.id,mount=this.barrel(f,w),{at,dir:barrel}=f.drive.bore(mount)
     if(!this.ask('fires',true,f,w,mount)){this.emit('misfire',{who,weapon,mount,at:round(at),dir:round(barrel)});return}
     // A canister sends several balls down one barrel, each on its own line.
-    const {pellets}=spec,line=this.ask('line',this.line(f,spec,at,barrel),f,spec,mount),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line,mount)),dir=pellets?line:dirs[0]
+    const {pellets}=spec,line=this.ask('line',this.line(f,spec,at,barrel,mount),f,spec,mount),dirs=Array.from({length:pellets||1},()=>this.scatter(f,spec,line,mount)),dir=pellets?line:dirs[0]
     const ids=['shell','missile'].includes(spec.kind)?dirs.map(()=>++this.count):[null],[shot]=ids
     f.drive.cues['recoil.'+weapon]=1
     this.emit('fire',{who,weapon,mount,shot,at:round(at),dir:round(dir),...pellets&&{pellets,shots:ids}})
@@ -355,17 +355,19 @@ export class Battle{
     }
     if(fresh)this.emit('hinder',{who:e.id,by:f.id,...source,stun,slow:slow?slow.factor:1})
   }
-  damage(f,e,struck,amount,weapon,at,dir,source={},spec=null){
+  // `spill` is what is left of a blow that has hit a plate before, and pushed the mech with all it had.
+  damage(f,e,struck,amount,weapon,at,dir,source={},spec=null,spill=false){
     if(!e.alive)return
     const zone=this.ask('zone',struck,{who:e,spec,amount})
     let z=e.zones[zone]
     const flying=e.aloft.get(zone)
     if(flying&&z.lost)return
     const {armor,bolted}=e.mech.zones[zone],side=e.facing(zone,dir)
-    amount=this.ask('blow',amount*armor[side],{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source})
+    const bare=amount*armor[side]
+    amount=this.ask('blow',bare,{by:f,who:e,zone:z,struck,spec,weapon,side,at,dir,source,spill})
     if(!amount)return
     if(z.lost){amount*=WRECK;z=Object.values(e.zones).find(z=>z.vital)}
-    const over=bolted&&!z.lost?Math.max(0,amount-z.hp):0
+    const over=bolted&&!z.lost?Math.max(0,amount-z.hp):0,rest=over/amount*bare/armor[side]
     amount-=over;z.hp=Math.max(0,z.hp-amount)
     this.emit('hit',{who:e.id,by:f.id,weapon,...source,struck,zone:z.name,side,damage:Math.round(amount*10)/10,hp:Math.round(z.hp*10)/10,at:round(at),dir:round(dir),...flying&&{aloft:true}})
     if(z.hp>0||z.lost)return
@@ -374,13 +376,13 @@ export class Battle{
     for(const id of weapons)e.weapons[id].disabled=true
     e.assess()
     this.emit('zone',{who:e.id,by:f.id,...source,zone:z.name,sheds,at:round(at),...flying&&{vel:round(flying.vel)}})
-    if(over)this.beyond(f,e,over/armor[side],weapon,at,dir,source,spec)
+    if(over)this.beyond(f,e,rest,weapon,at,dir,source,spec)
     if(z.vital){e.alive=false;this.emit('down',{who:e.id,by:f.id,...source,at:round(e.middle)})}
   }
   // What a plate that is bolted on could not stop goes on to whatever is behind it.
   beyond(f,e,amount,weapon,at,dir,source,spec){
     const way=dir.clone().normalize(),step=way.clone().multiplyScalar(DEEP),from=at.clone().addScaledVector(way,-.2),hit=first(from,step,e.volumes,spec?.radius??0,1)
-    if(hit)this.damage(f,e,hit.zone,amount,weapon,from.addScaledVector(step,hit.t),dir,source,spec)
+    if(hit)this.damage(f,e,hit.zone,amount,weapon,from.addScaledVector(step,hit.t),dir,source,spec,true)
   }
   // Take everything out of the air and off the floor.
   clear(){

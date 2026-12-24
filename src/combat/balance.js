@@ -47,7 +47,8 @@ export const balance=battle=>{
         drive.worn=1-f.health
       }
     },
-    blow(amount,{who:e,zone,spec,weapon,side,at,dir}){
+    blow(amount,{who:e,zone,spec,weapon,side,at,dir,spill}){
+      if(spill)return amount
       const b=e.balance,{drive}=e,kind=spec?.kind,push=(spec?.push??PUSH[kind]??0)*amount/(e.mech.zones[zone.name].armor[side]||1)
       if(!push||e.aloft.has(zone.name))return amount
       const cap=e.kick?.now??36*e.mech.chassis.mass,power=push/cap

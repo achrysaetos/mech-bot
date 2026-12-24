@@ -76,7 +76,7 @@ const FAILS={
   shoulder:['That arm follows late. Let them come into your line.','That arm follows you late. Keep moving sideways.'],
   elbow:['The guns on that arm shake. Go closer.','The guns on that arm shake. Stay further out.'],
   motor:['It follows late. Let them come into your line.','It follows you late. Keep moving sideways.'],
-  feed:['It loads slowly, and one more bad hit jams it.','It loads slowly. Come out right after a shot.'],
+  feed:['It loads slowly, so wait for a sure shot.','It loads slowly. Come out right after a shot.'],
   reactor:['Your thrusters cut out on a long burn. Burn in short hops.','Their thrusters cut out on a long burn. Push when they stop.'],
   cooling:['You cool slowly. Fire less, and vent early.','They cool slowly. Make them fire, then push.'],
   thruster:['You pull to that side when you burn. Walk more.','They cannot run from you now.'],
@@ -90,11 +90,13 @@ function crooked(f,work,mine){
   const left=side>0===mine
   return mine?`It is bent and shoots to the ${left?'left':'right'}. Aim to the ${left?'right':'left'} of them.`:`It is bent and shoots to your ${left?'left':'right'}. Step to the other side.`
 }
+// What to do about a piece that fails, for its own pilot or for the other one.
+export const advice=(f,work,mine=true)=>work.spec.kind==='barrel'?crooked(f,work,mine):FAILS[work.spec.kind][mine?0:1]
 // The worst failure in a mech that is still there after the round.
 function failure(f,mine){
   const [work]=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear)
   if(!work)return
-  const {kind}=work.spec,tip=kind==='barrel'?crooked(f,work,mine):FAILS[kind][mine?0:1]
+  const tip=advice(f,work,mine)
   return {kind:mine?'broken':'failing',weight:(mine?.35:.3)+.3*work.wear,text:`${mine?'Your':'Their'} ${workName(f.mech,work.id)} is ${work.stage>2?'dead':'failing'}. ${tip}`}
 }
 // The part of the rival that is closest to breaking off, of those that its crew could patch.

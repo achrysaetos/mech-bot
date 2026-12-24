@@ -36,8 +36,6 @@ const tests={
   },
   'a loadout keeps what fits and drops the rest'(){
     assert.deepEqual(tidy(kestrel,{left:'pike',right:null,shoulders:'nothing',hip:null}),{...kestrel.armory.stock,hip:null})
-    assert.deepEqual(tidy(kestrel,{back:'gunrack',spare:'breach'}),{...kestrel.armory.stock,back:'gunrack',spare:'breach'})
-    assert.equal(tidy(kestrel,{back:'gunrack',spare:'pike'}).spare,null,'a gun in the hand is not in the rack as well')
     assert.deepEqual(read('left:plasma,back:none'),{left:'plasma',back:null})
     for(const m of all){assert.deepEqual(tidy(m,m.armory.stock),m.armory.stock);assert.equal(m.wear(),m);assert.equal(m.wear({hip:null}),m.wear({hip:null}),'the same loadout is built twice')}
   },

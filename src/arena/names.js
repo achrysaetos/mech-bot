@@ -23,9 +23,14 @@ const under=(mech,joint,top)=>{for(let j=joint;j;j=mech.joints[j].parent)if(j===
 // the gun on it, and only one of two guns alike has a side.
 export function workName(mech,id,name=mech.works[id].name){
   const w=mech.works[id],side=w.side??/\.([LR])(:|$)/.exec(w.turns??id)?.[1],guns=Object.values(mech.weapons)
-  const gun=mech.weapons[id.split('.')[1]]??(w.kind==='motor'?guns.find(g=>g.mounts.some(m=>under(mech,mech.mounts[m].joint,w.turns))):null)
+  const gun=mech.weapons[id.split('.')[1]]??(w.kind==='motor'?guns.find(g=>g.mounts.some(m=>under(mech,mech.mounts[m].joint,w.turns)))??mech.weapons[mech.zones[w.zone].weapons[0]]:null)
+  const worn=!gun&&mech.items.find(i=>i.id===w.zone)
+  if(worn)return (HANDS[side]??'')+plain(worn.item.name)+' '+name
   if(!gun)return (HANDS[side]??'')+(w.kind==='thruster'&&/^leg/.test(w.zone)?'leg ':'')+name
   if(w.kind==='feed'&&gun.kind==='beam')name='power feed'
+  // A launcher that turns more than one thing calls them by the names of their joints.
+  const own=w.kind==='motor'&&/:([a-z]+)/.exec(w.turns)?.[1]
+  if(own&&Object.values(mech.works).some(o=>o!==w&&o.kind==='motor'&&o.zone===w.zone&&(/\.([LR])(:|$)/.exec(o.turns)?.[1])===side))name=own
   return ((side||alike(mech,gun)?HANDS[side??(w.at[0]>0?'L':'R')]:'')+plain(gun.name).replace(/s$/,'')+' '+name).trim()
 }
 const are=name=>/s$/.test(name)?'are':'is'
