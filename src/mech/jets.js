@@ -26,7 +26,7 @@ function leap(drive){
   const {mech,size,tempo}=drive,hip=mech.joints['hip.L'].at[1],down=poiseOf(mech).knee.down??'R',up=down==='L'?'R':'L'
   const way={x:new Spring({hz:1.3/tempo,damp:.7}),z:new Spring({hz:1.3/tempo,damp:.7})},bow=new Spring({hz:1.9/tempo,damp:.75}),spot=vector(),speed=vector(),ahead=vector(),turn=new Quaternion()
   const arms=SIDES.map(s=>[s,Object.values(hull(mech)).filter(p=>drive.rig.groups['arm'+s].includes(p.joint))]),clear={L:0,R:0}
-  let low=0,air=0,near=0,rising=0,fall=0,was=0,act=null,feet=null,m
+  let low=0,air=0,near=0,rising=0,fall=0,was=0,sunk=0,grip=0,soft=false,act=null,feet=null,m
   // Where the feet stand once the knee is down, in the model frame.
   function learn(){
     const {figure,stand}=drive.reactions
@@ -56,19 +56,23 @@ function leap(drive){
     if(w<1)rig.floor()
   }
   return {
-    reset(){low=air=near=rising=fall=was=clear.L=clear.R=0;act=null;for(const s of [way.x,way.z,bow])s.reset()},
+    reset(){low=air=near=rising=fall=was=sunk=grip=clear.L=clear.R=0;act=null;for(const s of [way.x,way.z,bow])s.reset()},
     step(dt){
       if(!feet)learn()
       const g=mech.chassis.gravity,h=drive.altitude,{cues}=drive,flying=cues['leap.leapjets']>0,dip=cues['dip.leapjets']||0
       // What is left of the crouch stretches out while the engines take over.
       low=dip?.3*hip*smooth(min(1,dip/.72)):damp(low,0,9/tempo,dt)
-      const left=h>0?(drive.vy+sqrt(drive.vy**2+2*g*h))/g:0
+      const {vy}=drive,pull=max(g,(sunk-vy)/dt),end=sqrt(vy**2+2*pull*h),left=h>0?(vy+end)/pull:0
       air=hasty(air,flying&&h>.6?1:0,dt,.5,.3)
-      near=hasty(near,flying&&drive.vy<0&&left<REACH?1:0,dt,.42,.12)
+      // After a short flight there is less time for it.
+      if(h>0)soft=end<HARD
+      near=hasty(near,flying&&vy<0&&left<REACH?1:0,dt,min(.42,max(dt,left)/max(1e-3,1-near)),.12);sunk=vy
+      // How much of the legs is its own. On the floor they go from the feet of the landing straight to the walk.
+      grip=h>0?1-(1-smooth(air))*(1-smooth(near)):max(0,grip-dt/.3)
       const local=turned(speed.copy(drive.vel),-drive.yaw),lean=flying?1:0
       rising=damp(rising,flying?clamp(drive.vy/12,-1,1):0,4/tempo,dt)
       way.x.step(lean*clamp(local.x/14,-1,1),dt);way.z.step(lean*clamp(local.z/14,-1,1),dt)
-      if(was>0&&h===0&&fall>HARD&&!drive.fallen&&!drive.staggered&&cues['leap.leapjets'])touch()
+      if(was>0&&h===0&&!soft&&!drive.fallen&&!drive.staggered&&cues['leap.leapjets'])touch()
       fall=h>0?max(0,-drive.vy):0;was=h
       if(act&&(drive.staggered||drive.fallen))act=null
       bow.step(act&&act.t<act.hit+HOLD*tempo?1:0,dt)
@@ -88,17 +92,18 @@ function leap(drive){
     pose(rig){
       const crouch=low/(.3*hip)
       if(low>.004){rig.move('base',0,-low,-.14*low);rig.turn('waist',.16*crouch);rig.turn('chest',.3*crouch);rig.turn('neck',-.34*crouch);rig.floor()}
-      if(air>.002){
+      if(air>.002||grip>.002){
         // Up: stretched along its way, both legs behind it. Over the top one knee comes up. Down: the feet go first.
-        const w=smooth(air),b=smooth(near),climb=max(0,rising),sink=max(0,-rising),z=way.z.at,x=way.x.at,over=1-abs(rising)
+        const w=smooth(air),b=was?smooth(near):1,climb=max(0,rising),sink=max(0,-rising),z=way.z.at,x=way.x.at,over=1-abs(rising)
         rig.turn('chest',(-.24*climb-.1*over+.12*sink)*w);rig.turn('neck',(.1*climb+.05*over+.2*sink)*w)
         if(!act)rig.turn('base',(STEEP*climb-.2*sink)*z*w,0,-(STEEP*climb-.2*sink)*x*w)
         if(!act)for(const s of SIDES){
-          const {at,turn,knee}=feet[s],[lift,far,toes]=FLIGHT[s===up?'up':'down'].reduce((sum,row,i)=>sum.map((n,k)=>n+row[k]*[climb,over,sink][i]),[0,0,0])
+          // Without a knee both soles come down flat.
+          const {at:own,turn,knee}=feet[s],flat=feet[up],at=soft?[own[0],flat.at[1],own[2]]:own,[lift,far,toes]=FLIGHT[s===up?'up':'down'].reduce((sum,row,i)=>sum.map((n,k)=>n+row[k]*[climb,over,sink][i]),[0,0,0])
           // A knee of its own only for the landing, or it would jump there from where the walk had it.
           const near=b&&{knee:ahead.set(0,0,1).applyQuaternion(drive.joints.waist.q).lerp(knee,b)}
-          rig.foot(s,{at:[at[0]*.9,feet[up].at[1]+lift*size,far*size],turn:[toes,0,0],space:'body',...near},w)
-          if(b)rig.foot(s,{at,turn,space:'body',...near},b)
+          if(b<1)rig.foot(s,{at:[at[0]*.9,feet[up].at[1]+lift*size,far*size],turn:[toes,0,0],space:'body',...near},w)
+          if(b)rig.foot(s,{at,turn:soft?flat.turn:turn,space:'body',...near},was?b:grip)
         }
       }
       if(act)kneel(rig)
