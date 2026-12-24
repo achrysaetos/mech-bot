@@ -8,7 +8,7 @@ import {pointing} from '../../arsenal/carry.js'
 import {chest, back, magazine, waist, guard, skirt, slat, RADIATOR} from './torso.js'
 import * as works from './works.js'
 import {head} from './head.js'
-import {pauldron, gunarm, hand, RING, SEAT, FEED, DECK} from './arms.js'
+import {pauldron, gunarm, hand, RING, SEAT, FEED} from './arms.js'
 import {thigh, knee, shin, foot} from './legs.js'
 import {trailJoints, trailParts} from './trail.js'
 import {cradle, tube, front, block, tray, ram, round, MUZZLE, FRONT, HINGE, SWING, RAM, DROP} from './howitzer.js'
@@ -24,7 +24,6 @@ const ball=[-.86,7.925,1.962]
 // The locking plate of a gun, on the seat of the ring round the forearm.
 const from=[-elbow[0],...elbow.slice(1)],turn=pointing(from,[-wrist[0],...wrist.slice(1)]),along=direct(frameOf({at:from,turn}),[0,0,1])
 const ring={joint:'elbow.R',at:from.map((n,i)=>n+along[i]*RING-(i?0:SEAT+.16)),turn,feed:[SEAT+.08-FEED[2],FEED[1],FEED[0]-RING],grip:[SEAT+.33,0,1.16],fist:.68}
-const deck=place(frameOf({at:frame.shoulder,turn:[0,0,-DECK.tilt]}),DECK.at)
 // What a howitzer does by itself after a shot. `t` is the share of the wait until it can fire again. The
 // tube runs back over the shoulder and is home at .34. The tray comes up with a shell, the rammer
 // strikes at .66, and that shell stays in the chamber until it is fired.
@@ -70,8 +69,7 @@ export default biped({
     slots:{
       right:{},left:{},shoulders:{fixed:true},
       back:{joint:'chest',at:[0,7.2,-2.6]},
-      // A smoke rack or an interceptor stands on each shoulder.
-      hip:{joint:'waist',at:[1.6,5.9,-1.5],fits:Object.fromEntries([['smoke','L',1],['interceptor','R',-1]].map(([id,side,s])=>[id,{joint:'pauldron.'+side,at:deck.map((n,i)=>i?n:s*n)}]))},
+      hip:{joint:'waist',at:[1.6,5.9,-1.5]},
       armor:{}
     }
   },

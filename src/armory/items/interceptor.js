@@ -9,6 +9,7 @@ export default smith({id:'interceptor',name:'Anti-missile gun',slot:'hip',mass:1
   pilot:({f,battle},s)=>!s.on&&battle.shots.some(o=>!o.spent&&battle.fighters[o.who].team!==f.team&&catchable(o.spec)&&o.at.distanceTo(f.drive.pos)<NEAR&&o.vel.dot(f.drive.pos.clone().sub(o.at))>0),
   // On top of the body, where it sees over the head and nothing stands in the way of its barrels.
   seats:{
-    kestrel:{scale:1.08},thunderhead:{scale:1.2},longreach:{fit:{post:.7}},
-    broadside:{joint:'chest',at:[0,11.2,-.95],scale:1,fit:{post:1.65}},stiletto:{joint:'chest',mirror:false,at:[0,9.75,-.45],scale:.8,fit:{post:.6}}
+    kestrel:{joint:'chest',at:[0,9,-1.45],scale:1.08},thunderhead:{joint:'pauldron.R',side:'R',at:[3.37,9.11,-.04],scale:1.2},
+    longreach:{joint:'chest',at:[2.12,10.15,-1.2],fit:{post:.4,arm:1.1}},broadside:{joint:'chest',at:[0,11.2,-.95],fit:{post:1.65}},
+    stiletto:{joint:'chest',at:[0,9.75,-.45],scale:.8,fit:{post:.6}}
   }},model)

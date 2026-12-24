@@ -435,9 +435,9 @@ const tests={
   'a brick eats one big shot, and light guns knock it off'(){
     const wearer=carrier(['bricks','smoke']),low={mounts:{gun:{part:'hull',at:[1,1.5,2.1]}}},shoot=w=>fight(block({...low,weapons:{w:{cooldown:.5,...w}}}),wearer,{ticks:61})
     const big=shoot({...beam,damage:160,cooldown:.5}),light=shoot({...beam,damage:12,cooldown:.1}),core=r=>r.battle.fighters[1].zones.core.hp
-    // The first shot finds the brick, the second the bare hull next to another one. One brick cannot stop both.
-    assert.equal(big.of('brick').length,2);assert.equal(big.of('hit')[0].damage,24);assert.equal(core(big),1000-24-24)
-    assert.equal(big.battle.fighters[1].system('bricks').left,2)
+    // The first shot finds the brick, the second the bare spot that it left.
+    assert.equal(big.of('brick').length,1);assert.equal(big.of('hit')[0].damage,24);assert.equal(core(big),1000-24-160)
+    assert.equal(big.battle.fighters[1].system('bricks').left,3)
     assert.equal(light.of('brick').length,0);assert.equal(light.of('zone').length,1);assert.equal(light.battle.fighters[1].system('bricks').left,3)
     // Far more than a brick can stop goes on into the hull.
     assert.equal(core(shoot({...beam,damage:400,cooldown:9})),1000-200)
@@ -447,7 +447,7 @@ const tests={
     const run=(w,at)=>{const {battle,of}=fight(mech(w,at),wearer,{ticks:200}),e=battle.fighters[1];return {off:of('brick').length,left:e.system('bricks').left,taken:1000-e.zones.core.hp}}
     const volley=run({...rockets,burst:6,gap:.06}),slow=run({...rockets,burst:2,gap:1.2})
     assert.deepEqual([volley.off,volley.left],[1,3]);assert.ok(volley.taken<6*14*.2,'most of the volley is gone: '+volley.taken)
-    assert.equal(slow.off,2,'the next volley needs the next brick')
+    assert.equal(slow.off,1);assert.ok(slow.taken>14,'the next volley finds the bare spot: '+slow.taken)
   },
   'a brick guards the hull next to it, but not what is far from it'(){
     const {battle}=fight(target,carrier(['bricks','smoke']),{ticks:2}),[a,e]=battle.fighters,way=new Vector3(0,0,1),{at}=e.volumes.find(v=>v.zone==='brick0')
@@ -501,8 +501,9 @@ const tests={
     for(const {of} of [few,many,empty])assert.deepEqual([...of('impact'),...of('fade')].map(e=>e.shot).sort((a,b)=>a-b),of('fire').map(e=>e.shot))
   },
   'the interceptor catches what falls from above, and saves its rounds behind a wall'(){
-    const wearer=carrier(['interceptor','smoke']),mortar=kestrel.wear({shoulders:'mortars'}),guarded=kestrel.wear({hip:'interceptor'})
-    for(const [yaw,reply] of [[Math.PI,{}],[3.9,{steer:1}],[2.7,{side:1}],[3.4,{forward:1}]]){
+    const wearer=carrier(['interceptor','smoke']),mortar=kestrel.wear({shoulders:'mortars'})
+    // Thunderhead carries it on its right shoulder, built as in a mirror.
+    for(const guarded of roster.filter(m=>m.id==='kestrel'||m.id==='thunderhead').map(m=>m.wear({hip:'interceptor'})))for(const [yaw,reply] of [[Math.PI,{}],[3.9,{steer:1}],[2.7,{side:1}],[3.4,{forward:1}]]){
       const {of}=fight(mortar,guarded,{far:55,yaw,ticks:560,toughness:4,reply:(b,i)=>({...reply,hip:i===0}),input:(b,i)=>({[mortar.weapons.mortars.slot]:i>120&&i<150,aim:b.fighters[1].centre.toArray(),target:1})})
       assert.ok(of('intercept').length>=of('fire').length-1);assert.equal(of('hit',1).length,0)
     }

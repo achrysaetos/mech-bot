@@ -6,7 +6,7 @@ import {O} from './forge.js'
 import {slab} from './plating.js'
 
 const {PI}=Math
-const HP={brick:22}
+const HP={brick:10}
 const OVER=1.4                      // metres that a brick may lie inside the hit volume of the hull and still be struck first
 
 // ---- Reactive bricks: two flat boxes in the paint of the mech, on a tray that stays behind ----

@@ -4,6 +4,7 @@
 // pulls the eight petals of the hood apart, and the lens comes forward out of its lamp ring. The fins heat up from
 // the front to the back, so they show how much of a burn is left before the gun has to cool.
 import {smoothstep} from 'three/src/math/MathUtils.js'
+import {haze} from '../combat/support.js'
 import {cutter as numbers} from './numbers.js'
 import {PI, O, shape, slab, smith, shoe, handle, umbilical, eye, ringOf, bolts, stud, stencil, chevrons, counter, shutter, rails, rail, plaque, pipe, far, LAMP} from './gunsmith.js'
 
@@ -20,9 +21,24 @@ const upright=(f,a)=>f.at([X,0,0],[0,0,a-PI/2])
 const each=(list,name,make)=>Object.fromEntries(list.map((a,i)=>[name+'.'+i,make(a,i)]))
 const strip=f=>f.face([X-.475,.445,BANK],'x',-1).at(O,[-PI/4,0,0])
 
-// A gun with a number of `shots` shows them on a counter. `warm`, from 0 to 1, is how long it has been burning: the
-// rules of the item keep it, and the crane's gun has a curve for it.
-export const laser=row=>{const {shots}=row;return smith(row,{
+const FOG=3               // metres of thick smoke that leave a third of the light
+const HEAT=2.4,COOL=5     // seconds of burning until the last fin glows, and until all of them are dark again
+// Smoke eats the light, and the fins of the gun remember how long it has been burning: `warm`, from 0 to 1.
+const rules=battle=>{
+  const lasers=battle.fighters.flatMap(f=>Object.values(f.weapons).filter(w=>w.spec.item==='cutter').map(w=>({f,w})))
+  return {
+    blow:(amount,{by,spec,at})=>spec?.item==='cutter'&&battle.clouds?.length?amount*Math.exp(-haze(battle.clouds,by.drive.muzzle(spec.mounts[0]).at,at)/FOG):amount,
+    after(dt){
+      for(const {f,w} of lasers){
+        w.warm=Math.min(1,Math.max(0,(w.warm??0)+dt*(w.phase==='firing'?1/HEAT:-1/COOL)))
+        f.drive.cues['warm.'+w.id]=w.warm
+      }
+    }
+  }
+}
+
+// A gun with a number of `shots` shows them on a counter. A jam opens and shuts the hood, and `after` lets go of it again.
+export const laser=row=>{const {shots}=row;return smith({...row,rules,after:{open:[[0,0]]}},{
   finishes:{
     [W]:[0x737a7d,.3,.5],[B]:[0x27466a,.28,.48],'fin/ember':[0x4a4e54,.72,.38],[CU]:[0x6a4735,.85,.4],
     'lens/glass':[0x0c2136,.82,.09],'coat/glass':[0x35607f,.8,.16],'aim/glass':[0x35110e,.75,.1],
@@ -41,8 +57,8 @@ export const laser=row=>{const {shots}=row;return smith(row,{
   // `raise` sinks while the clock of the burst takes over, so neither may count twice.
   signals:{
     petals:at=>Math.min(1,Math.max(at('raise')*1.35,at('burn'),at('open'))),
-    doors:at=>Math.min(1,Math.max(at('raise')*1.35,at('burn'),smoothstep(at('warm')+at('load'),.06,.3))),
-    ...Object.fromEntries(FINS.map((_,i)=>['fin'+i,at=>.68*Math.min(1,Math.max(0,(at('warm')+at('load'))*2.2-i*.6))]))
+    doors:at=>Math.min(1,Math.max(at('raise')*1.35,at('burn'),smoothstep(at('warm'),.06,.3))),
+    ...Object.fromEntries(FINS.map((_,i)=>['fin'+i,at=>.68*Math.min(1,Math.max(0,at('warm')*2.2-i*.6))]))
   },
   // The fins glow one block after the other, from the lens to the back.
   heats:Object.fromEntries(FINS.map((_,i)=>['fins.'+i,'fin'+i])),
@@ -57,7 +73,7 @@ export const laser=row=>{const {shots}=row;return smith(row,{
     ...shots&&{counter:{joint:'counter',draw:f=>shutter(strip(f).flip(-1),shots)}}
   }
 })}
-export default laser({...numbers,name:'Laser',good:'Cuts off a part that has lost its plate.',after:{load:[[0,0],[1.4,1],[1.7,1],[6,0]]}})
+export default laser({...numbers,name:'Laser',good:'Cuts off a part that has lost its plate.'})
 
 function body(f,fit,shots){
   shoe(f,-.46)
@@ -86,7 +102,7 @@ function pump(f,fit,shots){
     bolts(o,[[1.02,.19],[1.4,.23],[1.44,-.2],[1.05,-.24]],0,.026)
     if(s<0&&!far(f))stencil(o,shots?'0'+shots:'10',[1.23,-.01,0],.3,'stencil')
   }
-  const r=f.face([0,.56,0],'y')
+  const r=f.face([0,.57,0],'y')
   slab(r,W,[[-.3,.92],[.3,.92],[.3,1.38],[.2,1.5],[-.2,1.5],[-.3,1.38]],{t:.12,c:.045,b:.01})
   if(!far(f))for(let i=0;i<3;i++)r.pad('gap',[0,1.24+i*.085,.001],.34,.04,.02,.018,.004)
   bolts(r,[[-.23,.98],[.23,.98]],0,.022);if(!far(f))eye(f,[0,.57,-1.06],.62)
@@ -96,14 +112,14 @@ function pump(f,fit,shots){
 function bay(f){
   const lite=f.lite
   f.hull(C,'z',[[-.95,0,-.13,.84,.56,.16],[1.3,0,-.13,.84,.56,.16]],.016)
-  for(const s of [-1,1])f.pad(C,[s*.36,.29,.16],.09,.36,2.1,.02,.012)
+  for(const s of [-1,1])f.pad(C,[s*.36,.29,.16],.09,.36,2.08,.02,.012)
   for(const z of [-.89,1.23])f.pad(C,[0,.29,z],.8,.42,.1,.04,.012)
   f.pad(K,[0,.155,.16],.64,.02,2.04,.004,.003)
   f.disk('crystal/glow',[0,.335,.16],'z',.105,1.94,.03,6)
   if(far(f))return
   for(const x of [-.21,.21])f.link('chrome',[x,.25,-.8],[x,.25,1.14],.034,.006,lite?6:14)
   for(const z of [-.62,.16,.94]){
-    f.pad(S,[0,.24,z],.56,.17,.1,.03,.008);pipe(f.at([0,.335,z]),CU,[[.105,-.05],[.15,-.05],[.15,.05],[.105,.05]],24)
+    f.pad(S,[0,.24,z],.56,.17,.12,.03,.008);pipe(f.at([0,.335,z]),CU,[[.105,-.05],[.15,-.05],[.15,.05],[.105,.05]],24)
   }
 }
 
@@ -152,7 +168,7 @@ function head(f){
   pipe(f,'lamp/glow',[[.4,2.9],[.545,2.9],[.545,2.985],[.4,2.985]],40)
   if(!far(f))for(const a of PETALS){
     const u=f.at(O,[0,0,a-PI/2])
-    for(const x of [-.15,.15])u.plate(S,'x',[[2.8,.6],[2.8,.7],[2.83,.76],[2.89,.76],[2.92,.7],[2.92,.6]],x-.03,x+.03,.007)
+    for(const x of [-.15,.15])u.plate(S,'x',[[2.788,.6],[2.788,.7],[2.83,.76],[2.89,.76],[2.92,.7],[2.92,.6]],x-.03,x+.03,.007)
     u.disk('dark',[0,HINGE.r,HINGE.z],'x',.03,.4,.006,10)
   }
 }
@@ -171,7 +187,7 @@ function petal(f,i){
   if(far(f))return
   // Dark lining, and the lever to the ring.
   g.plate(K,'z',[[-w+.05,.02],[w-.05,.02],[e-.02,-l+.08],[-e+.02,-l+.08]],-.15,-.1,.008)
-  g.plate(S,'x',[[.13,-.13],[.2,-.05],[.2,.02],[.14,.035],[.02,.0],[.02,-.13]].map(([a,b])=>[b,a]),-.05,.05,.007)
+  g.plate(S,'x',[[.13,-.142],[.2,-.05],[.2,.02],[.14,.035],[.02,.0],[.02,-.142]].map(([a,b])=>[b,a]),-.05,.05,.007)
   bolts(g,[[-.18,.0],[.18,.0]],0,.026)
   if(l>.6)g.pad('gap',[0,-l*.5,.001],.1,l*.3,.02,.03,.004)
   if(top){g.at([0,-l+.2,0]).slash(0,0,0,.06,.16,B,3);bolts(g,[[-.13,-l+.42],[.13,-l+.42]],0,.022)}
@@ -202,7 +218,7 @@ function aim(f){
   g.turn(C,O,'z',far(f)?[[0,1.18],[.12,1.24],[.145,2.34],[0,2.34]]:[[0,1.18],[.09,1.19],[.12,1.24],[.12,1.86],[.145,1.92],[.145,2.34],[.12,2.34],[.12,2.24],[0,2.24]],28)
   pipe(g,W,[[.13,1.96],[.17,1.96],[.17,2.38],[.145,2.38],[.13,2.26]],28)
   g.turn('aim/glass',O,'z',[[0,2.22],[.13,2.22],[.13,2.32],[.11,2.36],[.07,2.385],[0,2.395]],24)
-  for(const z of far(f)?[2.32]:[1.3,2.32])f.hull(S,'y',[[.4,0,z,.3,.1,.03],[.66,0,z,.2,.1,.03]],.01)
+  for(const z of far(f)?[2.32]:[1.3,2.32])f.hull(S,'y',[[.4,0,z,.3,.124,.03],[.66,0,z,.2,.124,.03]],.01)
   if(far(f))return
   g.disk(CU,[0,0,1.86],'z',.137,.05,.008,24);for(const z of [1.3])g.disk(S,[0,0,z],'z',.142,.09,.012,24)
   g.hose('rubber',[[0,0,1.2],[0,-.02,1.1],[.03,-.12,1.06],[.04,-.26,1.1]],.028)
@@ -212,7 +228,7 @@ function bottle(f){
   const y=-.64,x=-.1
   f.hull(C,'z',[[-.7,0,-.45,.4,.14,.03],[1.2,0,-.45,.4,.14,.03]],.012)
   f.turn('nickel',[x,y,0],'z',[[0,-.42],[.08,-.41],[.15,-.35],[.175,-.27],[.175,.94],[.15,1.02],[.08,1.08],[0,1.09]],28)
-  if(!far(f))for(const z of [-.1,.72]){pipe(f.at([x,y,z]),C,[[.17,-.05],[.2,-.05],[.2,.05],[.17,.05]],28);f.pad(C,[x*.5,-.5,z],.26,.16,.1,.03,.008)}
+  if(!far(f))for(const z of [-.1,.72]){pipe(f.at([x,y,z]),C,[[.17,-.05],[.2,-.05],[.2,.05],[.17,.05]],28);f.pad(C,[x*.5,-.5,z],.26,.16,.12,.03,.008)}
   if(far(f))return
   f.hose(CU,[[x,y,1.07],[x,y,1.2],[x*.8,y+.05,1.32],[x*.4,-.52,1.42],[0,-.4,1.46]],.036);f.hose(CU,[[x,y,-.4],[x,y,-.54],[x*.8,-.58,-.7],[x*.4,-.5,-.84],[0,-.4,-.9]],.036)
   chevrons(f.face([x-.176,y,.3],'x',-1),[0,0,0],.4,.06,5,B)

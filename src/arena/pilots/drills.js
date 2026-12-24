@@ -50,6 +50,8 @@ export const opened=want=>({
 export const behind=(p,d)=>{const {yaw}=p.mind;return new Vector3(p.mind.pos.x-sin(yaw)*d,0,p.mind.pos.z-cos(yaw)*d)}
 
 // How each of the crane's guns wants to be used.
+// The gun that somebody left it, by the name that this has in every hand.
+const loan=p=>p.borrowed&&p.f.weapons[p.borrowed.id].spec.item
 const USE={
   breach:{band:[14,30],say:'Shotgun. Coming in.',pace:'run',care:.1},
   cutter:{band:[25,60],say:'Hold still for this.',pace:'walk',care:.4},
@@ -73,11 +75,11 @@ export const drills=({near=30,hot=68,far=Infinity,cover='Falling back.',wall='Th
     done:(s,p)=>!p.f.swap&&(!!p.borrowed||!p.rack()),fail:(s,p)=>!p.f.swap&&!p.rack(),
     orders:(s,p)=>({at:p.at=p.rack()?.at??p.at,pace:s.there>9?'run':'walk',swap:true,smoke:s.there<14&&s.cool&&s.threat>.4,show:-1,heat:55,firm:!!p.f.swap})},
   // It holds a gun that is not its own, with a few shots in it. Those are for now.
-  spend:{hold:[3,14],say:(s,p)=>USE[p.borrowed.id]?.say??'Let us see what this does.',want:(s,p)=>!p.borrowed?0:s.open||s.threat<.5||s.d<(USE[p.borrowed.id]?.band[1]??near*2)?.78:.55,fail:(s,p)=>!p.borrowed,
+  spend:{hold:[3,14],say:(s,p)=>USE[loan(p)]?.say??'Let us see what this does.',want:(s,p)=>!p.borrowed?0:s.open||s.threat<.5||s.d<(USE[loan(p)]?.band[1]??near*2)?.78:.55,fail:(s,p)=>!p.borrowed,
     begin:(s,p)=>{p.side=p.random()<.7?p.book.side:-p.book.side},
     orders:(s,p)=>{
-      const {band,pace,care}=USE[p.borrowed?.id]||{band:[near,near*2],pace:'run',care:.4}
-      return {band,pace,care,side:.2*p.side,heat:90,main:w=>w.id===p.borrowed?.id,reckless:true,blind:p.borrowed?.id==='siege'}
+      const {band,pace,care}=USE[loan(p)]||{band:[near,near*2],pace:'run',care:.4}
+      return {band,pace,care,side:.2*p.side,heat:90,main:w=>w.id===p.borrowed?.id,reckless:true,blind:loan(p)==='siege'}
     }},
   // Smoke goes up in front of a loaded target, and it comes out on the other side. It shoots for as long as
   // it sees anything.

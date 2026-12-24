@@ -55,10 +55,7 @@ export default biped({
       right:{fixed:true},left:{},
       shoulders:{joint:'chest',at:FOOT},
       back:{joint:'chest',at:[0,7.4,-2.8]},
-      hip:{joint:'waist',at:[0,6.1,-1.9],fits:{
-        smoke:{at:[-1.74,5.72,-1.76],turn:[0,-Math.PI/2,0],mirror:true,side:Math.PI,scale:.85},
-        interceptor:{at:[1.74,5.72,-1.76],side:Math.PI/2,scale:.85}
-      }},
+      hip:{joint:'waist',at:[0,6.1,-1.9]},
       armor:{}
     }
   },

@@ -83,10 +83,10 @@ export class Autopilot{
   }
   distance(e){return flat(e.drive.pos,this.f.drive.pos)}
   charges(id){return this.f.system?.(id)?.left||0}
-  // The gun that somebody else left it, and whether the arm is empty.
+  // The gun that somebody else left it, and whether the hand misses its own.
   get borrowed(){const {hand}=this.f;return hand?.gun&&hand.gun.id!==hand.home?hand.gun:null}
   get armed(){const {f}=this;return !!f.hand&&!f.zones[f.mech.hand.zone].lost}
-  get bare(){return this.armed&&!this.f.hand.gun&&!this.f.swap}
+  get bare(){return this.armed&&!!this.f.hand.own&&!this.f.hand.gun&&!this.f.swap}
   eye(p,f=this.f){return vector(p.x,f.drive.altitude+f.mech.height*.7,p.z)}
 
   // ---- What it knows ----
@@ -175,13 +175,13 @@ export class Autopilot{
   rack(){
     const {f,mind,book,battle}=this,{hand}=f
     if(!this.armed)return null
-    // With its own gun bent or stuck, any other one is worth the walk.
-    const own=f.weapons[hand.home],{stray,left}=worn(f,own),ruin=1-left*min(1,.02/max(.02,stray))
+    // With its own gun bent or stuck, or none at all, any other one is worth the walk.
+    const own=f.weapons[hand.home],{stray,left}=own?worn(f,own):{stray:0,left:0},ruin=1-left*min(1,.02/max(.02,stray))
     let best=null
     for(const r of battle.racks||[]){
-      const id=r.gun?.id??r.spare?.id,at=vector(r.at[0],0,r.at[1]),d=flat(at,f.drive.pos)
-      if(!id||!f.weapons[id]||r.phase==='called'&&id!==hand.home||r.phase==='leaving'||r.phase==='gone'||r.taker!=null&&r.taker!==f.id||hypot(...r.at)>this.match.ring-4||buried(battle,r))continue
-      const worth=id===hand.home?this.bare?1:0:this.borrowed?0:(book.likes?.[id]??.5)+.6*ruin
+      const name=r.gun?.id??r.spare?.id,id=f.mech.hand.takes[name],at=vector(r.at[0],0,r.at[1]),d=flat(at,f.drive.pos)
+      if(!id||r.phase==='called'&&id!==hand.home||r.phase==='leaving'||r.phase==='gone'||r.taker!=null&&r.taker!==f.id||hypot(...r.at)>this.match.ring-4||buried(battle,r))continue
+      const worth=id===hand.home?this.bare?1:0:this.borrowed?0:(book.likes?.[name]??.5)+.6*ruin
       const ahead=flat(at,mind.pos)-d,score=worth-d/160+min(.2,ahead/150)
       if(worth&&(!best||score>best.score))best={id,at,d,ahead,worth,score,own:id===hand.home}
     }
@@ -408,9 +408,9 @@ export class Autopilot{
   // Which of these jobs its crew should do in the break. crew.js describes the jobs and `seen`.
   // Whatever its plans depend on comes first. For the rest it takes the advice of the chief.
   job(jobs,seen){
-    const {f}=this,arm=[f.mech.hand?.zone,f.hand?.home]
+    const {f}=this,arms=Object.values(f.mech.hands).filter(Boolean).map(h=>[h.zone,h.home])
     // The gun in the hand and the hand itself come back in one job, which may bear either name.
-    const wanted=(this.book.needs||[]).flatMap(zone=>f.hand&&arm.includes(zone)?arm:zone).find(zone=>jobs.some(j=>j.zone===zone)&&returns(f,zone))
+    const wanted=(this.book.needs||[]).flatMap(zone=>arms.find(arm=>arm.includes(zone))??zone).find(zone=>jobs.some(j=>j.zone===zone)&&returns(f,zone))
     return wanted?jobs.find(j=>j.zone===wanted):seen.chief
   }
   // It stands in its corner again, everybody has moved, and so has the cover.

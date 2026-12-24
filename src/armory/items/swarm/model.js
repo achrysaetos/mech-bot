@@ -23,7 +23,7 @@ export function foot(f){
   // Two cheeks carry the drum. The load runs from its pins straight down into the ring.
   const [,y,z]=DRUM
   for(const s of [-1,1])f.at([s*.46,0,0]).plate('graphite','x',[[-.34,.1],[.34,.1],[.22,.32],[z+.27,y+.12],[z+.12,y+.27],[z-.12,y+.27],[z-.27,y+.12],[z-.24,.3]],-.075,.075,.018)
-  f.pad('graphite',[0,.18,-.02],.86,.14,.4,.04,.014)
+  f.pad('graphite',[0,.185,-.02],.86,.14,.4,.04,.014)
   // The bridge behind the drum that both wing cases hang from.
   f.hull('graphite','x',[[-.52,z-.3,y+.13,.2,.22,.05],[-.3,z-.38,y+.2,.22,.24,.05],[.3,z-.38,y+.2,.22,.24,.05],[.52,z-.3,y+.13,.2,.22,.05]],.014)
 }

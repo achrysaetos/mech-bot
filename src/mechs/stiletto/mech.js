@@ -66,7 +66,7 @@ export default biped({
       shoulders:{joint:'chest',at:[1.3,9.7,-1.3],turn:[-.5,0,0],scale:.75},
       back:{joint:'chest',at:[0,8,-1.5],scale:.8},
       // On top of the hips, ahead of the jets.
-      hip:{joint:'waist',at:[1.42,6.78,0],scale:.8,fits:{interceptor:{at:[-1.42,6.78,0],mirror:true}}},
+      hip:{joint:'waist',at:[1.42,6.78,0],scale:.8},
       armor:{}
     }
   },

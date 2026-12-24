@@ -41,7 +41,7 @@ const VEER=.3,DRIFT=.14
 //   marks           moments of a motion that were reached and not yet reported, for sound, dust and camera
 //   stand           the stance it takes and how it rocks under its own guns, see brace.js
 //   vent, heat      how far the heat vents are open and how hot it is, 0 to 1, written by the battle
-//   hold            {mount of a weapon that is gone: mount of the one that took its place}, for aimed arms
+//   hold            {mount of a weapon that is gone: mount of the one that took its place, or null for an empty hand}, for aimed arms
 //   point           {mount: world position} where an aimed arm points instead of at the target
 //   limp            speed and turn factors, jump permission and `fallen`, for damaged mechs
 //   strain          what worn machinery costs it, and in `k` how far each piece is gone. SOUND in works.js has the fields,
@@ -295,7 +295,7 @@ export class Drive{
     if(name.startsWith('shoulder')){
       reach(limb,out.p,parent.q,goal.at,goal.bends?goal.bend:null,limb.upper,limb.lower)
       out.q.slerp(limb.upper,goal.w)
-    }else if(name.startsWith('elbow'))out.q.slerp(goal.fores?goal.fore:limb.lower,goal.w)
+    }else if(name.startsWith('elbow'))out.q.slerp(goal.fores?limb.lower.slerp(goal.fore,goal.fores):limb.lower,goal.w)
     else if(goal.aims)out.q.slerp(goal.q,goal.w*goal.aims)
   }
   // How fast a joint moves through the world, in m/s, from the last two poses.

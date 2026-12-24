@@ -16,7 +16,7 @@ export const REGIONS=['hips','torso','head','armL','armR','legL','legR','gear','
 export const facing=(q,out)=>q.isQuaternion?out.copy(q):turn(...q,out)
 
 const slot=()=>({keep:1,aim:1,over:new Quaternion(),turned:false,kick:new Quaternion(),kicked:false,mix:vector(),x:0,y:0,z:0})
-const goal=()=>({w:0,at:vector(),q:new Quaternion(),aims:0,bend:vector(),bends:0,fores:false})
+const goal=()=>({w:0,at:vector(),q:new Quaternion(),aims:0,bend:vector(),bends:0,fore:new Quaternion(),fores:0})
 
 export class Rig{
   constructor(drive){
@@ -152,19 +152,27 @@ export class Rig{
       if(steady)g.q.slerp(one,mix);else g.q.copy(one)
     }
     g.aims=steady*(1-mix)+(q?mix:0)
-    if(bend){g.bend.fromArray(bend.isVector3?bend.toArray():bend);g.bends=1}else if(!g.w)g.bends=0
+    if(bend){
+      if(bend.isVector3)pivot.copy(bend);else pivot.fromArray(bend)
+      if(g.w&&g.bends)g.bend.lerp(pivot,mix);else g.bend.copy(pivot)
+      g.bends=1
+    }else if(!g.w)g.bends=0
     g.w=all
   }
   foot(side,where,w=1){this.aimAt(this.goals.foot[side],{...where,bend:where.knee},w)}
   // `fore` is the full turn of the forearm in the model frame, for an arm that has to lock onto something.
   hand(side,where,w=1){
-    const g=this.goals.hand[side]
+    const g=this.goals.hand[side],k=clamp(w*this.share,0,1),had=g.w
+    if(!k)return
     this.aimAt(g,{...where,bend:where.elbow},w)
-    if(where.fore)(g.fore??=new Quaternion()).copy(where.fore)
-    g.fores=!!where.fore
+    // The hand may leave its knee for the gun: `fores` is the share of a forearm that has to lie just so.
+    const mix=k/g.w,steady=had?g.fores:0
+    if(where.fore){if(steady)g.fore.slerp(where.fore,mix);else g.fore.copy(where.fore)}
+    g.fores=steady*(1-mix)+(where.fore?mix:0)
   }
   // Hands let go of what the layers below made them hold, and a knee of the floor.
-  free(w=1){const left=1-clamp(w*this.share,0,1),{hand}=this.goals;hand.L.w*=left;hand.R.w*=left;this.knee.w*=left}
+  free(w=1){this.drop('L',w);this.drop('R',w);this.knee.w*=1-clamp(w*this.share,0,1)}
+  drop(side,w=1){this.goals.hand[side].w*=1-clamp(w*this.share,0,1)}
   hang(side,w=1){this.loose[side]=1-(1-this.loose[side])*(1-clamp(w*this.share,0,1))}
   // The middle of the hips and the turn of the whole body, in the world.
   root({at,turn:q=[0,0,0],space='world'},w=1){

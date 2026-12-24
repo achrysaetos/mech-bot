@@ -3,7 +3,7 @@ import {biped} from '../../mech/biped.js'
 import {offset, both} from '../../mech/blueprint.js'
 import {LIFT} from './core.js'
 import {kestrel} from './armour.js'
-import {core, louvre, thruster, JETS, LOUVRE, PITCH, SEAT} from './dorsal.js'
+import {core, louvre, thruster, JETS, LOUVRE, PITCH} from './dorsal.js'
 import {ankle, sleeves, rods} from './legs.js'
 import {palm, fingers, tips, thumb, KNUCKLE, MIDDLE} from './hands.js'
 import {mount, slab, leaf, skirt, stage, PIVOT, LEAF, SKIRT, SLIDE} from './shield.js'
@@ -77,10 +77,7 @@ export default biped({
       right:{},left:{fixed:true},
       shoulders:{joint:'chest',at:lifted([1.9,9.6,-1.95]),fits:{rack:{at:lifted([2.011,10.484,-2.283]),turn:POD},guns:{at:guns,turn:GUNS}}},
       back:{joint:'chest',at:[0,7.2,-2.9]},
-      hip:{joint:'waist',at:[-1.45,6,-1.5],fits:{
-        // The smoke canisters stand on the outrigger behind the left hip, the interceptor on the deck behind the head.
-        smoke:{at:lifted([1.25,5.25,-1.45]),turn:[0,Math.PI,0]},interceptor:{joint:'chest',at:SEAT}
-      }},
+      hip:{joint:'waist',at:[-1.45,6,-1.5]},
       armor:{}
     }
   },
@@ -140,7 +137,7 @@ export default biped({
 
   manner,chassis:{gait},
   pilot:{range:[25,60]},
-  zones:{core:{hp:345},shield:{hp:215,sheds:true,bolted:true}},
+  zones:{core:{hp:325},shield:{hp:215,sheds:true,bolted:true}},
   // One foot back and the shield across the front. Guns change in half the time behind it.
   brace:{name:'Trade',kind:'trade',slot:'secondary',in:.35,out:.25,speed:.45,turn:.6,limit:2,feet:{L:{at:[2.65,0,-.6],yaw:.22},R:{at:[-2.35,0,-1.55],yaw:-.3}},carried:{shield:{off:1}}},
   jets:['L','R'].flatMap(side=>JETS.map(([,tip],i)=>({part:'jet.'+side+i,at:[0,0,0],dir:[0,-Math.sin(tip),-Math.cos(tip)],radius:[.391,.264][i],length:[5.52,3.22][i]})))

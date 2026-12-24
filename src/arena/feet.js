@@ -228,7 +228,8 @@ export function guard(p,s){
     let idle=0
     // A gun that is still loading when the mech has turned there and back misses nothing.
     if(!quiet)for(const [w,n,lo,hi] of kit){const over=max(-c-hi,c+lo);if(over>.1&&!(w.phase==='ready'&&w.clock>2*over/mech.chassis.turn+.5))idle+=n/all}
-    const cost=open(c,limb)*mix(.2,1,skill)+idle*FIRE+abs(c)*TWIST-(c===p.cant?.09:0)
+    // All its holes together count no more than one in the core, so they never outweigh all its guns.
+    const cost=min(1,open(c,limb))*mix(.2,1,skill)+idle*FIRE+abs(c)*TWIST-(c===p.cant?.09:0)
     if(cost<best){best=cost;pick=c}
   }
   return pick

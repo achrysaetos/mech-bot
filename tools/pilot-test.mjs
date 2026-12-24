@@ -58,7 +58,7 @@ const tests={
       battle.drones=[{who:1,at:new Vector3(-6,9,14),vel:new Vector3()}]
       const [gun]=racked,rack={id:gun,at:p.f.drive.pos.clone(),d:9,ahead:9,worth:1,score:1,own:false}
       match.battle.fighters[1].zones.legL.plate.rear=0
-      p.rack=()=>rack;p.wall=()=>1;p.post=()=>null;p.charges=()=>1;Object.defineProperty(p,'borrowed',{value:{id:gun}})
+      p.rack=()=>rack;p.wall=()=>1;p.post=()=>null;p.charges=()=>1;Object.defineProperty(p,'borrowed',{value:{id:p.f.mech.hand.takes[gun]}})
       for(const [id,plan] of Object.entries(plans)){
         assert.ok(plan.hold[0]>=1.5&&plan.hold[1]>plan.hold[0],`${mech.id} ${id} is too short to read`)
         p.adopt(id,p.survey())
@@ -101,7 +101,7 @@ const tests={
       // The racks stand on the floor after 18 seconds. How soon it gets there hangs on what it is busy with.
       const used=[1,2,3,4].filter(seed=>{
         let took=null,shot=false
-        duel(id,'longreach',{seconds:50,ground:open,seed,until:()=>shot,each:({battle})=>{for(const e of battle.events){if(e.type==='swap'&&e.who===0&&e.stage==='ready')took=e.weapon;shot||=e.type==='fire'&&e.who===0&&e.weapon===took}}})
+        duel(id,'longreach',{seconds:50,ground:open,seed,until:()=>shot,each:({battle})=>{for(const e of battle.events){if(e.type==='swap'&&e.who===0&&e.stage==='ready')took=e.weapon;shot||=e.type==='fire'&&e.who===0&&!!took&&e.weapon===battle.fighters[0].mech.hand.takes[took]}}})
         return shot
       })
       assert.ok(used.length>=3,`${id} used a gun from a rack in ${used.length} of 4 fights`)
@@ -403,8 +403,8 @@ const tests={
   },
   'its crew hangs the gun back that it needs most'(){
     for(const id of ['kestrel','thunderhead','longreach']){
-      const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{f}=p,{zone,home}=f.mech.hand
-      f.hand.gun=null
+      const {pilots:[p]}=new Match({entries:[{mech:mechs[id],pilot:{skill:.65}},{mech:mechs.kestrel,pilot:'player'}],ground:open}),{f,battle}=p,{zone,home}=f.mech.hands.R
+      if(f.mech.hand===f.mech.hands.R)f.hand.gun=null;else battle.damage(p.foe??f,f,home,1e5,'test',f.centre,new Vector3(0,0,-1))
       const jobs=jobsFor(f),job=p.job(jobs,{chief:null})
       assert.ok(job&&[zone,home].includes(job.zone),`${id} leaves its ${home} on the floor for ${job?.id}`)
     }

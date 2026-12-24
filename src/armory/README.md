@@ -32,6 +32,8 @@ A loadout is `{right,left,shoulders,back,hip,armor}`, each the id of an item or 
 
 Each class has one thing that no other class gets. It stays in its slot (`fixed`): Kestrel the shield, Broadside the rotary cannon, Thunderhead the howitzers, Longreach the railgun, Stiletto the submachine gun in the right hand. The right hand always holds a gun.
 
+Guns from the crane go into the hand that has no fixed thing in it, so a class never loses its own gun to a swap. Where both hands are free, it is the right one (`trades` in [slots.js](slots.js)). An empty left hand can take one too.
+
 Everything counts against one limit in tonnes, `armory.limit` in the `mech.js` of the class. More weight than the class has by itself makes it slower, less makes it quicker. A mech over its limit can't leave the garage.
 
 ## An item
@@ -143,6 +145,8 @@ node tools/loadout-test.mjs "works on" plasma         # does it fire, hit and he
 npm run test:battle                                   # the rules of the fight
 npm run page && npm run render -- --mech=stiletto --wear=left:plasma,back:drones main:final upper:final
 npm run check -- stiletto --wear=left:plasma          # one mech, with the mesh audits
+node tools/plates-test.mjs heavy                      # armor: does it cut into anything while the mech moves
+node tools/armor-sim.mjs 3 --armor=none,heavy         # what armor is worth: damage to the core in the first minute of a duel
 ```
 
 A gun takes up to 80,000 triangles in full, 20,000 in a fight (`f.lite`) and about 6,000 far away (`f.kit.lite==='crowd'`). Gear takes half of that. A whole mech has at most 256 moving parts.

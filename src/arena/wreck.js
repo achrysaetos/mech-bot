@@ -8,13 +8,15 @@
 //   sweep(at,r)      clear the floor of wreckage
 //   hold()           somebody else stages this death. fall({at,dir,power}) then lets it happen
 //   dim(level)       lights: 1 is on, 0 is out
-//   gun()            the gun in the right hand: {id,at,turn,hide()}, or null
+//   gun()            the gun in the right hand, which a winner can take: {id,at,turn,hide()}, or null
+//   stand            the drive of a stand-in that poses the mech in place of its own, as in a break, or null
 import * as T from 'three'
 import {facing, OIL} from './effects.js'
 import {FLAME} from './gas.js'
 import {Ailing} from './ailing.js'
 import {Hull, compass, outlined} from '../damage/hull.js'
 import {LAMPS} from '../mech/search.js'
+import {seatOf} from '../arsenal/carry.js'
 
 const {random,min,max,hypot,sqrt,sin,cos,exp}=Math,{smoothstep}=T.MathUtils
 const between=(a,b)=>a+random()*(b-a),V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -213,7 +215,7 @@ export class Piece{
 
 export class Body{
   constructor(fighter,view,wake,fx){
-    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,held:false,jobs:[],leaving:new Set(),lights:1,posed:-1,at:V(),spare:V()})
+    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,stand:null,held:false,jobs:[],leaving:new Set(),lights:1,posed:-1,at:V(),spare:V()})
     this.parts=anatomy(view)
     this.scale=sqrt(fighter.mech.height/13.5)
     this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
@@ -450,10 +452,10 @@ export class Body{
     }
   }
   gun(){
-    const {view,fighter:{hand,drive,mech}}=this,id=hand?.gun?.id
-    if(!id||this.zones[id]?.gone||this.zones[mech.hand.zone].gone)return null
-    const {joint,at,turn}=mech.hand
-    return {id,at:drive.locate(joint,at),turn:new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw).multiply(drive.joints[joint].q).multiply(new T.Quaternion().setFromEuler(new T.Euler(...turn))),
+    const {view,fighter:{hand,drive,mech}}=this,{R}=mech.hands,id=mech.hand===R?hand?.gun?.id:R?.home
+    if(!id||this.zones[id]?.gone||this.zones[R.zone].gone)return null
+    const {joint,at}=R
+    return {id,at:drive.locate(joint,at),turn:new T.Quaternion().setFromAxisAngle(V(0,1,0),drive.yaw).multiply(drive.joints[joint].q).multiply(seatOf(R)),
       hide:()=>{for(const p of mech.zones[id].parts)view.hide(p)}}
   }
   // The core gives out: a last flicker, a blast from the chest, and then a wreck that burns.
@@ -469,7 +471,7 @@ export class Body{
     death.at?at.copy(death.at):this.where(chest.name,at)
     fx.burst('boom',at,{size:1.4+mech.height*.32*power})
     // One arm goes first, because cutting it cannot wait, but not the one that holds a gun the winner may take.
-    const prize=this.fx.match?.prize?mech.hand?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
+    const prize=this.fx.match?.prize?mech.hands.R?.zone:null,arms=zones.filter(z=>z.name!==prize&&z.parts.some(p=>p.name.startsWith('upperarm')))
     if(arms.length>1||arms.length&&random()<.5)this.shed(arms[Math.floor(random()*arms.length)],{dir,power:1.25*power})
     hull.strip(core.name,.55,{power:1.5*power});hull.open(chest.name,1.4*power)
     for(const z of zones)if(!z.gone&&z!==core&&random()<.6)hull.strip(z.name,.3,{power})
@@ -494,7 +496,7 @@ export class Body{
       if(fire.length)fx.burst('pop',this.hull.spot(fire[Math.floor(random()*fire.length)],at),{size:1.3*this.scale})
     }
   }
-  // Shadows, flames and searchlights go along with the drive that poses the body. In a break that is not the fighter's own.
+  // Shadows, flames and searchlights go along with the drive that poses the body.
   trail(drive){this.wake.update(drive,{shine:i=>this.shine(this.lenses[i]),burn:i=>this.ailing.burn(i)})}
   // A searchlight goes out with its arm, and with the plate that it is bolted to.
   shine({part,piece}){
@@ -502,12 +504,13 @@ export class Body{
     return view.loose.has(part)||!hull.ids(part).includes(piece)?0:zone.lit??1
   }
   update(dt){
-    const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0
-    this.hands();view.apply(fighter.drive);this.hang(dt);this.trail(fighter.drive);this.posed=-1
+    const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0,drive=this.stand??fighter.drive
+    this.hands();view.apply(drive);this.hang(dt);this.trail(drive);this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
+    if(hull.seat())this.ailing.stale=true
     // An arm that comes off goes before the smaller cuts.
-    hull.update(dt,clock,fighter.drive,this.work(4)?3:0)
+    hull.update(dt,clock,drive,this.work(4)?3:0)
     this.ailing.update(dt);this.glows();this.suffer(dt)
     for(const piece of [...this.pieces])this.move(piece,dt)
   }

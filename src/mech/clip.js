@@ -79,8 +79,8 @@ class Clip{
     this.floors=keys.some(k=>k.floor)
   }
   // Write the pose at t seconds. w is the share, mirror swaps left and right, size scales the metres.
-  // add lets it come on top of what is below, whatever its mode.
-  pose(rig,t,{w=1,mirror=false,size=1,add=this.mode==='add'}={}){
+  // add lets it come on top of what is below, whatever its mode. full {L,R} are the hands that hold something: they can't take hold of anything else.
+  pose(rig,t,{w=1,mirror=false,size=1,add=this.mode==='add',full}={}){
     const m=mirror?-1:1,name=n=>mirror?swap(n):n,take=!add
     const {move,turn}=this.base
     if(move||turn){
@@ -103,6 +103,7 @@ class Clip{
       if(c)rig.kick(joint,angle[0]*c,m*angle[1]*c,m*angle[2]*c)
     }
     for(const l of this.limbs){
+      if(l.kind==='hand'&&full?.[name(l.side)])continue
       const k=l.at.read(t,at)*w
       if(!k)continue
       // A point on the mech's own steel is where it is, however big the mech.

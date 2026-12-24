@@ -6,7 +6,9 @@ import {clip} from '../../mech/clip.js'
 // The trigger fires one barrel, and the other one too if it is still held GAP later. Each barrel costs half the heat and half
 // the wait. LOAD is how long the gun takes to break open, load and shut, see `after` in src/arsenal/numbers.js. That
 // happens at the end of the wait, so that the gun is ready the moment it snaps shut.
-const COOLDOWN=2.8,GAP=.16,LOAD=1.3,OPENS=1-LOAD/COOLDOWN
+const COOLDOWN=3.8,GAP=.16,LOAD=1.3,OPENS=1-LOAD/COOLDOWN
+// The shot loses its punch in the air: all of it up to 16 metres, a third at 38.
+const NEAR=16,FAR=38,LEFT=.33
 const {reload,...common}=CARRIED.breach
 const handling={...common,climb:.1,reload:clip({keys:[
   {t:0},
@@ -21,6 +23,11 @@ const rules=battle=>{
   const guns=battle.fighters.flatMap(f=>Object.values(f.weapons).filter(w=>w.spec.item==='breach'&&w.spec.row).map(w=>({f,w,busy:false}))),empty=(f,w,barrel,level)=>{f.drive.cues[`empty${barrel}.${w.id}`]=level}
   const load=(f,w)=>{for(const barrel of [1,2])empty(f,w,barrel,0)}
   return {
+    blow(amount,{by,spec,at}){
+      if(!guns.some(g=>g.w.spec===spec))return amount
+      const far=Math.hypot(at.x-by.drive.pos.x,at.z-by.drive.pos.z)
+      return amount*(1-(1-LEFT)*Math.min(1,Math.max(0,far-NEAR)/(FAR-NEAR)))
+    },
     fired(f,w){
       const g=guns.find(g=>g.w===w)
       if(!g)return
@@ -39,5 +46,5 @@ const rules=battle=>{
   }
 }
 export default {...shotgun({...breach,shots:null,kick:26,mass:6,name:'Shotgun',
-  weapon:{...breach.weapon,row:1,gap:GAP,cooldown:COOLDOWN,damage:30,spread:.095,push:.11,heat:24,range:50}}),
+  weapon:{...breach.weapon,row:1,gap:GAP,cooldown:COOLDOWN,damage:22,spread:.14,push:.11,heat:24,range:50}}),
   slot:'hand',rules,handling,text:'Two giant barrels. Tap for one, hold for both. Takes an arm off at 15 meters, and both at once throw all but the heaviest mechs back.',good:'whoever rushes you, corners',cost:'distance, and your footing'}

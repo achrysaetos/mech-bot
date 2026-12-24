@@ -13,5 +13,7 @@ export const INPUTS=[
 // The input that fires a weapon in this slot, or sets off the gear in it. A mech can say otherwise with
 // `triggers` in its armory. Armor works by itself.
 export const TRIGGERS={right:'primary',left:'secondary',shoulders:'special',back:'back',hip:'hip'}
+// The hand that takes a gun from a crane in a fight. A class keeps what makes it what it is, so that is the other one.
+export const trades=({right,left})=>right?.fixed&&!left?.fixed?'L':'R'
 // What kind of item each slot takes.
 export const TAKES={right:'hand',left:'hand',shoulders:'shoulders',back:'back',hip:'hip',armor:'armor'}
