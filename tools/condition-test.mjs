@@ -16,7 +16,9 @@ class Tag{
   get textContent(){return this.children.map(k=>k.textContent??k).join('')||this.own}set textContent(text){this.children=[];this.own=text}
   get lastChild(){return this.children.at(-1)}
   append(...kids){this.children.push(...kids)}replaceChildren(...kids){this.children=kids}setAttribute(){}toDataURL(){return ''}
-  getContext(){return new Proxy({},{get:(t,k)=>t[k]??(k==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4)}):()=>{}),set:(t,k,v)=>(t[k]=v,true)})}
+  // `log` holds what was drawn: the name of each call and its numbers.
+  log=[]
+  getContext(){return new Proxy({},{get:(t,k)=>t[k]??(k==='createImageData'?(w,h)=>({data:new Uint8ClampedArray(w*h*4)}):(...a)=>{this.log.push([k,...a.filter(Number.isFinite)])}),set:(t,k,v)=>(t[k]=v,true)})}
   all(name){return this.children.flatMap(k=>k.all?[...k.marks.has(name)?[k]:[],...k.all(name)]:[])}
 }
 Object.assign(globalThis,{innerWidth:1280,innerHeight:720,devicePixelRatio:1,document:{createElement:()=>new Tag(),head:new Tag()}})
@@ -116,6 +118,21 @@ const tests={
     for(const f of [me,foe])f.zones.core.hp=f.zones.core.max*.3
     kill(match.battle,foe,'legL');foe.stun=1;go(.2)
     assert.deepEqual([0,1].map(i=>text('dk-grade',i)),['Core breached','Core breached']);assert.match(text('dk-state',1),/^Stunned/);assert.equal(text('dk-harm',1),'Left leg is dead');assert.equal(text('dk-harm',0),'')
+  },
+  'the drawing of the own mech holds still while the mech runs, jumps and is hit, and shows a plate that falls'(){
+    const {match,me,foe,dash,go}=seat();go(.2)
+    const [mine]=dash.node.all('dk-own'),{log}=mine.children[0],from=me.drive.pos.clone()
+    // Where the last picture has each limb.
+    const limbs=()=>{const all=log.splice(0);return JSON.stringify(all.slice(all.findLastIndex(([k])=>k==='clearRect')).filter(([k])=>k==='drawImage'||k==='setTransform'))},first=limbs()
+    assert.ok(first.length>1000)
+    for(let i=0;i<480;i++){
+      const events=match.step({forward:1,steer:.5,boost:i>200,jump:i>300});if(i%60===0)dash.event({type:'hit',who:0,by:1,zone:'core',damage:60,dir:[1,0,0],at:[0,0,0]})
+      events.forEach(dash.event);if(i%4===0)dash.update(1/30,{hands:{mode:'mouse',target:1},watch:0})
+      assert.ok(!mine.style.transform,'it swings with a hit')
+    }
+    assert.ok(me.drive.pos.distanceTo(from)>15);assert.equal(log.length,0,'it is drawn again without damage')
+    me.zones.legL.plate.front=0;dash.event({type:'breach',who:0,by:foe.id,zone:'legL',side:'front'});go(.3);assert.ok(log.some(([k])=>k==='rotate'),'no plate falls')
+    go(2);log.length=0;me.zones.armL.hp*=.3;go(.2);assert.ok(limbs()===first,'the limbs are somewhere else')
   },
   'a part that is lost is told, whatever breaks after it, and advice waits for a quiet moment'(){
     const {me,go,line,tell,dash}=seat();go(.1)
