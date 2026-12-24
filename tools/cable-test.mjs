@@ -51,8 +51,11 @@ const tests={
   },
   cuts(){
     const side=(b,f,e)=>{const l=b.cables[0];return l?.phase==='haul'?{aim:l.at.clone().lerp(l.from,.35).toArray(),primary:true}:{}}
-    let d=duel('broadside','kestrel',{them:(t,b,f,e)=>side(b,f,e)})
-    say(d.first('snap')?.by===1,'shots at the cable cut it',secs(d.first('snap'),d.first('hook')?.time)+', '+d.of('fray').length+' hits on it, '+trouble(d,0).join(' '))
+    // One shell that grazes the cable frays it, and one that strikes it squarely cuts it. Which it is depends on how the mech stands.
+    const tries=[1,2,3,4,5,6,7,8,9,10,11,12].map(seed=>duel('broadside','kestrel',{seed,until:2.5,them:(t,b,f,e)=>side(b,f,e)})),cuts=tries.filter(d=>d.first('snap')?.by===1)
+    say(tries.every(d=>d.first('fray')?.by===1),'shots at the cable reach it',tries.map(d=>d.first('fray')?.left).join(' '))
+    say(cuts.length>2,'and those that strike it squarely cut it',cuts.length+' of '+tries.length)
+    let d=cuts[0]
     say(d.w.rig>0||d.w.clock>0,'    and the next harpoon takes a while',d.w.rig.toFixed(1)+' s left')
     const cut=[23,26,29,32,35,38].filter(far=>duel('broadside','kestrel',{far,them:()=>({primary:true})}).first('snap'))
     say(cut.length<4,'shots at the mech do so only by chance',cut.length+' of 6')
