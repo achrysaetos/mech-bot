@@ -18,6 +18,7 @@ const SPECK=.16                                   // metres: what is smaller lea
 const CALM=5.5                                    // how fast the figure follows, slow enough that a step is only a sway
 const SWING=2.4                                   // metres beside the figure for an arm that is thrown out
 const SQUAT=.72                                   // no limb looks shorter than this share of itself
+const LIFT=.5                                     // metres that a jump lifts the figure
 const TICK=1/24                                   // seconds between two drawings while something moves
 const FALL=.85                                    // seconds that a plate takes to fall away
 
@@ -198,7 +199,8 @@ export function cutaway({mirror=true}={}){
         spot(next,n).sub(p);const k=max(1,SQUAT*rest/(hypot(n.x,n.y)||1)),dx=(n.x*k-a*x-u*y)/rest**2,dy=(n.y*k-b*x-v*y)/rest**2
         a+=dx*x;u+=dx*y;b+=dy*x;v+=dy*y
       }
-      const x=p.x+root.p.x,y=p.y+root.p.y
+      // In the air it rises a little in its frame, and not out of it.
+      const x=p.x+root.p.x,y=p.y+root.p.y-max(0,f.drive.altitude-LIFT)
       return [a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]]
     })
     // Limbs that are drawn longer than they look from the front lift the body, and not one foot into the floor.

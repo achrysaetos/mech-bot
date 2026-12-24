@@ -31,10 +31,10 @@ function drawShin(f){const {outside,inside}=shin.draw(f,'light');for(const g of 
 
 export const longreach={
   slabs:{
-    chestplate:{joint:'chest',hp:130,draw:drawChest,hit:breast.hit},
-    shoulderplate:{pair:true,joint:'pauldron',hp:{L:90,R:60},draw:drawShoulder,hit:s=>s==='L'?shield.hit:hood.hit},
-    thighplate:{pair:true,joint:'hip',hp:55,draw:drawThigh,hit:thigh.hit},
-    shinplate:{pair:true,joint:'knee',hp:60,draw:drawShin,hit:shin.hit}
+    chestplate:{joint:'chest',hp:80,draw:drawChest,hit:breast.hit},
+    shoulderplate:{pair:true,joint:'pauldron',hp:{L:55,R:36},draw:drawShoulder,hit:s=>s==='L'?shield.hit:hood.hit},
+    thighplate:{pair:true,joint:'hip',hp:34,draw:drawThigh,hit:thigh.hit},
+    shinplate:{pair:true,joint:'knee',hp:36,draw:drawShin,hit:shin.hit}
   },
   bricks:seats([
     {joint:'chest',on:[[.16,9.74,1.49],[.16,8.8,1.35],[.82,9.08,1.1],[.8,9.84,1.22]],at:[0,.23],scale:.74},

@@ -305,7 +305,8 @@ export function cockpit({follow}){
       seat(null);foe=null
     },
     event(e){
-      const f=match.battle.fighters[e.who]
+      // A charge that bites into a mech is news about the one that wears it.
+      const f=match.battle.fighters[e.type==='stick'?e.on?.who:e.who]
       figure.event(e);kit.event(e)
       if(e.type==='plan'&&e.say&&e.who!==me?.id)say('foe',f.name,e.say)
       if(e.type==='hit'&&f===you){

@@ -240,8 +240,8 @@ export function effects({software,pipeline,weather}){
   // --- what a battle event looks like ---
   const show={
     fire(e,c,spec){
-      // Some rounds draw their own fire: a stream of fuel and a canister in fx/fire.js.
-      if(spec.kind==='mine'||ROUNDS[spec.round]?.own||spec.spills)return
+      // Some rounds draw their own fire: a stream of fuel and a canister in fx/fire.js, and the drones in fx/drones.js.
+      if(spec.kind==='mine'||spec.kind==='gear'||ROUNDS[spec.round]?.own||spec.spills)return
       // The bazooka blows nearly all of its fire out behind, see armoury.js.
       // The fire leaves the barrel behind a round that sticks out of it by `nose` metres.
       const [a,b,d]=e.dir,[x,y,z]=e.at.map((v,i)=>v-e.dir[i]*(spec.nose??0)),s=ROUNDS[spec.round]?.flash??heft(spec.damage*(e.pellets||1))
@@ -281,8 +281,8 @@ export function effects({software,pipeline,weather}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,2+2*s,1.4*s,5*s,.6+.4*s,{opacity:.34,life:1,delay:.05})
-      // The bomb of a mortar takes its charge along and leaves no case, and gear throws out its own, see fx/.
-      if(s<1.5&&!spec.lob&&!spec.nose&&spec.kind!=='gear'&&!(c.f.mech.hand?.guns[e.weapon]??c.f.mech.left?.guns[e.weapon])?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
+      // The bomb of a mortar takes its charge along and leaves no case.
+      if(s<1.5&&!spec.lob&&!spec.nose&&!(c.f.mech.hand?.guns[e.weapon]??c.f.mech.left?.guns[e.weapon])?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
       if(ROUNDS[spec.round]?.own)return

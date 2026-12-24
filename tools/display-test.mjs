@@ -8,6 +8,7 @@ import {rig} from '../src/arena/shoulder.js'
 import {controls, gunOn, impact} from '../src/arena/readout.js'
 import {kind, path, thrownAt, farthest, reticle} from '../src/arena/reticle.js'
 import {partName, workName} from '../src/arena/names.js'
+import {news} from '../src/arena/condition.js'
 import {ITEMS} from '../src/armory/index.js'
 import {fits} from '../src/armory/loadout.js'
 import {SLOTS} from '../src/armory/slots.js'
@@ -53,6 +54,18 @@ ok('the ring on the floor lies where the shell comes down, and the seconds besid
     assert.ok(at,id+' never lands');const off=Math.hypot(at[0]-say.end.x,at[2]-say.end.z)
     assert.ok(off<(gun.spec.drop>20?2.6:4),id+' lands '+off.toFixed(1)+' m beside its ring');assert.ok(Math.abs(t-say.time)<.12,id+' flies '+t.toFixed(2)+' s, not '+say.time.toFixed(2))
   }
+})
+
+ok('the ring of a grenade lies where it bursts, also when it comes back from a wall',()=>{
+  for(const wall of [null,{at:[9,16],size:[14,9,1.5]}]){
+    const {battle,f,sight,run}=meet(kestrel.wear({right:'grenades'}),70);sight.move(.12,-.06);run(.3);if(wall)battle.solids.push(solid(wall))
+    const gun=f.weapons.grenades,aim=[9,wall?5:.3,wall?15:4],step=input=>battle.step([{aim,...input},{}]);for(let i=0;i<120;i++)step({})
+    const say=path(battle,f,gun,{x:aim[0],y:aim[1],z:aim[2]});assert.ok(!say.stopped,'blocked');assert.ok(wall?say.end.z<15:say.end.z>12,'it ends at '+say.end.z.toFixed(1))
+    let at=null;for(let i=0;i<120*6&&!at;i++)for(const e of step({primary:!i}))if(e.type==='impact')at=e.at
+    assert.ok(Math.hypot(at[0]-say.end.x,at[2]-say.end.z)<2.6,'it bursts '+at+', the ring is at '+say.end.toArray().map(n=>n.toFixed(1)))
+  }
+  // Meant for the enemy behind the wall, and it only hits the wall.
+  const {battle,f,e,run}=meet(kestrel.wear({right:'grenades'}),70);run(.3);battle.solids.push(solid({at:[0,-10],size:[30,16,1.5]}));assert.ok(path(battle,f,f.weapons.grenades,e.centre).stopped)
 })
 
 ok('a wall stops a flat shell and not a mortar',()=>{
@@ -105,6 +118,30 @@ ok('gear that is used loads, runs out and breaks in its line',()=>{
   assert.equal(line().state,'empty');battle.damage(battle.fighters[1],f,'smoke',1e5,'test',f.centre,f.centre.set(0,0,-1));assert.equal(line().state,'lost')
 })
 
+ok('charges say how many the button sets off, and who wears one is told',()=>{
+  const {battle,f,e,run}=meet(kestrel.wear({hip:'charges'}),26),line=()=>controls(f,battle).find(t=>t.id==='charges')
+  assert.equal(line().state,'ready');assert.equal(line().note,'')
+  const events=[...run(.1,{hip:true}),...run(.25)];assert.equal(line().left,2);assert.equal(line().note,'Arming')
+  events.push(...run(1.8));assert.equal(line().note,'Set off 1');assert.equal(line().state,'on')
+  const bite=events.find(e=>e.type==='stick');assert.ok(bite.on?.who===e.id,'it missed');assert.match(news(bite,e).own,/^Charge on your [a-z ]+$/);assert.match(news(bite,e).seen,/^Charge on its /)
+  run(.1,{hip:true});run(.5);assert.equal(line().note,'');assert.equal(line().state,'ready')
+  // The last one is out: the button is not done yet.
+  run(.1,{hip:true});run(.6);run(.1,{hip:true});assert.equal(line().left,0);assert.notEqual(line().state,'empty');run(2);assert.equal(line().state,'on')
+  run(.1,{hip:true});run(.6);assert.equal(line().state,'empty')
+})
+
+ok('what a mech carries on its back says what it costs, what it does now, and when it is too hot for it',()=>{
+  const line=(f,battle)=>controls(f,battle).find(t=>t.slot==='back')
+  let {battle,f,run}=meet(kestrel.wear({back:'leapjets'}))
+  assert.equal(line(f,battle).cost,40);run(.1,{back:true});run(.9,{forward:1});assert.equal(line(f,battle).note,'Press to drop')
+  run(6);assert.equal(line(f,battle).state,'ready');f.heat=100;f.overheated=true;assert.equal(line(f,battle).state,'hot')
+  ;({battle,f,run}=meet(kestrel.wear({back:'sidejets'})));assert.equal(line(f,battle).cost,30);run(.1,{back:true,side:1});assert.equal(line(f,battle).state,'load')
+  ;({battle,f,run}=meet(kestrel.wear({back:'drones'})));assert.equal(line(f,battle).state,'ready');run(.1,{back:true});run(3);assert.equal(line(f,battle).note,'In the air');assert.equal(line(f,battle).left,2)
+  battle.damage(battle.fighters[1],f,'drone1',1e4,'pike',f.centre,f.centre.clone().sub(battle.fighters[1].centre).normalize());run(.2);assert.equal(line(f,battle).left,1)
+  ;({battle,f,run}=meet(kestrel.wear({back:'overdrive'})));run(.1,{back:true});run(2);const now=line(f,battle)
+  assert.equal(now.state,'on');assert.ok(Math.abs(now.ready-(1-f.heat/100))<1e-9);run(14);assert.equal(line(f,battle).state,'empty');assert.equal(line(f,battle).note,'Burned out')
+})
+
 ok('the gun for the stance takes over once the mech kneels, and until then the line says that it waits',()=>{
   const {battle,f,run}=meet(longreach),line=()=>controls(f,battle)[0]
   assert.equal(line().main.id,'rail');assert.equal(line().big.id,'overcharge');assert.equal(gunOn(f,'primary').id,'rail')
@@ -120,7 +157,7 @@ ok('every part and every piece of machinery has a name of its own, in words',()=
   for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const i of Object.values(ITEMS)){
     if(!fits(mech,slot,i))continue
     const m=mech.wear({[slot]:i.id}),at=m.id+' '+slot+':'+i.id
-    for(const [of,names] of [['part',Object.keys(m.zones).filter(z=>!/^brick/.test(z)).map(z=>partName(m,z))],['machinery',Object.keys(m.works).map(w=>workName(m,w))]]){
+    for(const [of,names] of [['part',Object.keys(m.zones).filter(z=>!/^(brick|drone)\d/.test(z)).map(z=>partName(m,z))],['machinery',Object.keys(m.works).map(w=>workName(m,w))]]){
       for(const n of names)assert.ok(n&&!/undefined|[a-z][A-Z]|\.|_/.test(n),at+': '+n)
       assert.equal(new Set(names).size,names.length,at+' has two of the same '+of+': '+names.filter((n,k)=>names.indexOf(n)!==k))
     }

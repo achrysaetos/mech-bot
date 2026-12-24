@@ -8,6 +8,7 @@ Everything that a mech can carry. One file in `items/` for each thing, and a pla
 | `slots.js` | The six slots, their names and their buttons |
 | `loadout.js` | What fits where, what a mech weighs, how that slows it down |
 | `outfit.js` | Puts a loadout on the blueprint of a class |
+| `plates/` | Heavy armor and reactive bricks: one file for each class says where they lie, `shop.js` draws them, `rules.js` says what they do |
 | `draft.js` | Boxes and tubes that stand in for a model that nobody has built yet |
 | `../arsenal/carry.js` | Hangs a gun on a hand, or an item on its seat |
 | `../combat/support.js` | What is left in the gear, and its buttons |
@@ -89,7 +90,7 @@ armory:{
     right:{},left:{fixed:true},
     shoulders:{joint:'chest',at:[1.9,9.6,-1.95],turn:[0,0,0],scale:1, // a model position
       fits:{rack:{at:[2,10.5,-2.3]}},without:['mortars']},            // another seat for one item, and what has no place
-    armor:{bricks:[{joint,at,turn,scale}]}
+    armor:{}                                                          // where plates and bricks lie is in plates/<mech>.js
   }
 }
 ```

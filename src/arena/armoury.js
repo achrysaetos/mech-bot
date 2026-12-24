@@ -350,7 +350,7 @@ export const armoury=({root,fx,place,pipeline})=>{
         for(const g of ready)give(g)
       }
       for(const p of pool)if(!p.stand)shapeOf(p)
-      brass.reset(new Set(cast.flatMap(({fighter:{mech}})=>[mech.hand,mech.left].flatMap(h=>Object.values(h?.guns||{})))))
+      brass.reset(cast.flatMap(({fighter:{mech}})=>[mech.hand,mech.left].flatMap(h=>Object.values(h?.guns||{}))))
       for(const c of cast)if(c.fighter.hand)hands(c)
     },
     event,

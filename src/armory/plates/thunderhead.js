@@ -32,10 +32,10 @@ function drawShin(f){
 
 export const thunderhead={
   slabs:{
-    chestplate:{joint:'chest',hp:200,draw:drawChest,hit:[...glacis.hit,...cheeks.hit]},
-    shoulderplate:{pair:true,joint:'pauldron',hp:110,draw:drawShoulder,hit:shoulder.hit},
-    thighplate:{pair:true,joint:'hip',hp:80,draw:drawThigh,hit:thigh.hit},
-    shinplate:{pair:true,joint:'knee',hp:90,draw:drawShin,hit:shin.hit}
+    chestplate:{joint:'chest',hp:120,draw:drawChest,hit:[...glacis.hit,...cheeks.hit]},
+    shoulderplate:{pair:true,joint:'pauldron',hp:65,draw:drawShoulder,hit:shoulder.hit},
+    thighplate:{pair:true,joint:'hip',hp:50,draw:drawThigh,hit:thigh.hit},
+    shinplate:{pair:true,joint:'knee',hp:50,draw:drawShin,hit:shin.hit}
   },
   bricks:seats([
     {joint:'chest',on:[[1.56,7.5,1.7],[1.98,7.16,1.2],[2.06,8.06,.82],[1.7,8.34,1.22]],scale:1.05},
