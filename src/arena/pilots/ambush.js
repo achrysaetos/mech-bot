@@ -15,14 +15,15 @@ export const ambush=({near,far,say,main,out=3,cap=72,brace=false,want=.82,fire=(
   // Has it done what it came out for, or is it time to come out?
   const back=(n,s,guns,since)=>since>out||since>.6&&(n.fired&&guns.every(w=>w.phase==='ready'&&w.clock>EMPTY)||s.heat>cap||s.pain>n.pain+.12)
   const go=(p,s,guns,since)=>s.there<3.5&&(since>6||since>1&&!p.vent&&s.heat<cap*.55&&s.pain<.2&&guns.length>0&&guns.every(w=>w.phase!=='ready'||w.clock<.25))
-  const over=(s,p)=>!p.nook.open&&(p.nook.times>=TIMES||p.nook.blank>=BLANK),lost=(s,p)=>s.d<near*.65||p.nook.lost>.8
+  // One turn is all it gets from somebody who shoots over the wall.
+  const over=(s,p)=>!p.nook.open&&(p.nook.times>=(s.over?1:TIMES)||p.nook.blank>=BLANK),lost=(s,p)=>s.d<near*.65||p.nook.lost>.8
   return {
     hold:[3,14],say,done:over,fail:lost,
     want:(s,p)=>{
       if(s.calm>CALM||!p.kit.some(w=>main(w,p)||w.id===p.borrowed?.id))return 0
       // Once it is there it stays for its turns, unless something better than good comes up.
       if(p.nook&&!over(s,p)&&!lost(s,p)&&p.battle.time-p.plan.since<p.plan.most)return .82
-      const reach=p.borrowed?p.f.weapons[p.borrowed.id].spec.range:far,post=reach>=near*1.4&&s.met&&s.lost<2&&s.d>near*.9&&s.d<far*1.25&&p.post(near,far)
+      const reach=p.borrowed?p.f.weapons[p.borrowed.id].spec.range:Math.min(far,Math.max(...p.kit.filter(w=>main(w,p)).map(w=>w.spec.range))),post=reach>=near*1.4&&s.met&&s.lost<2&&s.d>near*.9&&s.d<far*1.25&&p.post(near,far)
       // With its armour open it would rather not stand in the open.
       return post?want+(s.pain>.1?.1:0)+.12*s.bare-Math.max(0,flat(post.hide,p.f.drive.pos)-8)/140:0
     },

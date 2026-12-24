@@ -204,7 +204,7 @@ export function barrel(f,i){
   a.pad('graphite',[0,0,-.38],.56,.56,.2,.13,.014)
   band(a,'nickel',-.27,.24,.05)
   band(a,'nickel',-.5,.19,.06)
-  a.turn('frame',O,'z',[[.12,-.3],[.17,-.28],[.17,2.27],[.12,2.28]],28)
+  a.turn('frame',O,'z',[[.12,-.3],[.17,-.28],[.17,2.155],[.12,2.155]],28)
   // Polished sleeve that slides through the mantlet.
   a.disk('nickel',[0,0,1.75],'z',.232,1.06,.01,28)
 }

@@ -38,12 +38,14 @@ function magazine(f){
   f.plate('olive','y',[[-w,-.0],[w,-.0],[w,-long+.12],[w-.12,-long],[-w+.12,-long],[-w,-long+.12]],y-.05,y+.05,.016)
   // Posts and the slab that covers the second load.
   for(const s of [-1,1]){
-    f.pad('cast/frame',[s*(w-.05),0,-.06],.1,2*y,.12,.02,.012)
+    f.pad('cast/frame',[s*(w-.056),0,-.075],.1,2*y,.12,.02,.012)
     const o=f.face([s*w,0,-long*.76],'x',s)
     slab(o,'olive',shape(.46,2*y-.1,.08),{t:.08,c:.03,b:.008})
     if(!far(f)){bolts(o,[[-.17,.4],[.17,.4],[-.17,-.4],[.17,-.4]],0,.024);if(s>0)stencil(o,'6',[0,.05,0],.36,'stencil')}
     f.pad('steel/mid',[s*(w-.03),0,-.31],.05,.06,.42,.012,.006)
   }
+  // Each row of bombs slides on a shelf of its own.
+  for(const row of [-.245,.245])f.pad('steel/mid',[0,row-.16,mid],2*w-.1,.02,long-.16,.01,.004)
   // Rear wall with the cylinders of the rammer.
   const r=f.face([0,0,-long],'z',-1)
   slab(r,'cast/frame',shape(2*w-.1,2*y-.06,.14),{t:.1,c:.035,b:.01})
@@ -74,12 +76,12 @@ export function battery(root){
   f.hull('olive','z',[[-.1,0,0,1.5,1.06,.17],[.2,0,0,1.5,1.06,.17]],.02)
   for(const s of [-1,1]){
     f.plate('cast/frame','x',[[-.6,-.34],[-.5,-.46],[.12,-.46],[.12,.46],[-.5,.46],[-.6,.34]],Math.min(s*.7,s*.76),Math.max(s*.7,s*.76),.012)
-    f.disk('steel/mid',[s*.8,0,0],'x',.19,.3,.016,28)
+    f.disk('steel/mid',[s*.8,0,0],'x',.19,.27,.016,28)
   }
   sector(f,[.99,0,0],.42,-2.75+.35,-.35)
   for(const [i,[x,y]] of PIPES.entries()){
-    const q=f.at([x,y,0]),top=y>0?.78:.42
-    // Jacket, open in front, with the gland that wipes the pipe.
+    const q=f.at([x,y,0]),top=(y>0?.78:.42)+(x?0:.012)
+    // Jacket, open in front, with the gland that wipes the pipe. Those in the middle stand out a little, over their neighbours.
     pipe(q,'cast/frame',[[WALL+.006,-.5],[JACKET,-.5],[JACKET,top],[WALL+.006,top]],32)
     pipe(q,'steel/mid',[[WALL+.004,top-.1],[JACKET+.028,top-.1],[JACKET+.028,top-.02],[JACKET+.01,top+.03],[WALL+.004,top+.03]],32)
     if(!far(f)){

@@ -6,6 +6,7 @@ import {ambush} from './ambush.js'
 import {drills, light, warned} from './drills.js'
 
 const {abs,max,min}=Math
+const LEAVE=24                           // metres to the target at which it gets up from its knee
 // On its knee the first shot is the overcharge, and while that cools down the rifle fires plain ones.
 const over=w=>!!w.spec.stance,rail=w=>w.spec.damage>=100
 // A rival that stands still and does it no harm gets it closer, to where its wrist guns reach.
@@ -21,8 +22,12 @@ const free=p=>{
   const {at}=f.drive.bore(gun.spec.mounts[0])
   return p.sees(at.setY(f.drive.altitude+f.mech.height*KNEE),new Vector3(mind.pos.x,foe.mech.height*.5,mind.pos.z))
 }
+// It does not kneel for somebody who can be on top of it before the shot.
+const room=(s,p)=>min(s.soon,s.d-1.5*p.mind.vel.length())>LEAVE+6
 export const longreach={
   side:1,
+  near:50,
+  rush:false,
   hand:-1,
   likes:{breach:.2,cutter:.1,siege:.3},
   needs:['rail','legL','legR'],
@@ -33,18 +38,18 @@ export const longreach={
     // marks a spot as used, and it would choose the one that it stands on.
     stalk:{hold:[2,6],say:'Changing windows.',want:()=>.5,
       begin:(s,p)=>{spot(s,p);if(!p.kit.some(rail))p.nestAt=p.at},done:s=>s.there<4,
-      orders:(s,p)=>({at:p.at,pace:s.there>14?'run':'walk',fire:light,heat:50})},
+      orders:(s,p)=>({at:p.at,pace:s.there>14?'run':'walk',leap:true,fire:light,heat:50})},
     // Out on one knee, one shot, and gone again while the rifle loads.
     corner:ambush({near:50,far:115,say:'One window, one shot.',main:rail,out:4,cap:60,brace:true,want:.84}),
     // On one knee. One breath, one shot, and a second one if nobody answers.
-    nest:{hold:[3.4,6.2],say:'Holding my breath.',aim:['barrel','feed'],want:(s,p)=>s.seen&&s.d>34&&free(p)&&(s.ready>0||p.plan?.id==='nest')&&s.heat<70&&(s.there<5||s.d>50)?.66:0,
+    nest:{hold:[3.4,6.2],say:'Holding my breath.',aim:['barrel','feed'],want:(s,p)=>s.seen&&s.d>34&&free(p)&&(s.ready>0||p.plan?.id==='nest')&&s.heat<70&&(s.there<5||s.d>50)&&room(s,p)?.66:0,
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.nestAt=p.at},
-      fail:(s,p)=>s.soon<26||s.lost>2||s.seen&&!free(p),done:s=>s.pain>.04,
+      fail:(s,p)=>s.soon<LEAVE||s.lost>2||s.seen&&!free(p),done:s=>s.pain>.04,
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,main:rail,fire:warned(p,rail,1),heat:80})},
     // Everything into one round. It has to stand still for it for more than three seconds.
-    long:{hold:[3.8,6],say:'One round. Hold still.',aim:['reactor'],want:(s,p)=>s.seen&&s.d>38&&free(p)&&s.heat<32&&p.kit.some(w=>over(w)&&!w.clock)&&(s.open||s.dug||p.mind.vel.length()<4)?.86:0,
+    long:{hold:[3.8,6],say:'One round. Hold still.',aim:['reactor'],want:(s,p)=>s.seen&&s.d>38&&room(s,p)&&free(p)&&s.heat<32&&p.kit.some(w=>over(w)&&!w.clock)&&(s.open||s.dug||p.mind.vel.length()<4)?.86:0,
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.nestAt=p.at},
-      fail:(s,p)=>s.soon<22||s.seen&&!free(p),done:s=>s.heat>55,
+      fail:(s,p)=>s.soon<LEAVE||s.seen&&!free(p),done:s=>s.heat>55,
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,call:true,fire:w=>over(w)&&warned(p,over,1.9)(w),heat:99})},
     // Too close for a rifle that long.
     fend:{hold:[2,4.5],say:'Too close.',want:s=>min(s.d,s.soon)<38&&s.seen?.95:0,done:s=>s.d>58,
