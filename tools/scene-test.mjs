@@ -109,6 +109,17 @@ try{
     const end=T.pass()
     return {end,checks:{'the victory comes':end.next==='victory','no prize':!match.prize}}
   })
+  await test('without the arm, and for a gun that the wall does not keep, the winner lifts nothing',async()=>{
+    const seen=[]
+    for(const [loadout,lost] of [[{},true],[{right:'breach'},false],[{},false]]){
+      await arena.start({seed:11,entrance:true,entries:[{id:'kestrel',pilot:'player'},{id:'thunderhead',loadout,pilot:{skill:.6}}]});arena.suspend(true);arena.skip()
+      const {match}=arena,[me]=match.battle.fighters
+      T.fight(300);if(lost)match.battle.damage(match.battle.fighters[1],me,me.mech.hand.zone,1e5,'rail',me.centre,me.centre.clone().set(0,0,1))
+      T.beat();T.pass();if(arena.scene?.name==='trophy')T.run(3)
+      seen.push(!!arena.scenes.guns.shown)
+    }
+    return {seen,checks:{'only the third gun is lifted':seen.join()==='false,false,true'}}
+  })
   await test('a finish can be skipped, but not at once',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip();T.beat()
     T.run(.4);arena.skip();const early=arena.scene?.name
