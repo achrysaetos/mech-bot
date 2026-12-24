@@ -227,7 +227,8 @@ export function menu({title,act}){
         if(key!==made){
           const held=[...buttons].find(([,b])=>b===document.activeElement)
           made=key;buttons=new Map(r.choices.map(c=>{
-            const marks=signs(),b=el('button.opt',{type:'button',onclick:()=>choose(c.id),onpointerenter:e=>{if(e.pointerType==='mouse')weigh(of(c.id))},onfocus:()=>weigh(of(c.id)),onblur:()=>weigh(null)},el('b',{},c.name),marks.node,el('span.small.mass'))
+            // A finger marks nothing: the words would move to this row, and the row away from under the finger, before the click.
+            const marks=signs(),b=el('button.opt',{type:'button',onclick:()=>choose(c.id),onpointerenter:e=>{if(e.pointerType==='mouse')weigh(of(c.id))},onfocus:()=>{if(b.matches(':focus-visible'))weigh(of(c.id))},onblur:()=>weigh(null)},el('b',{},c.name),marks.node,el('span.small.mass'))
             if(rival)b.firstChild.append(drawn('24 24','M3 3 21 21M21 3 3 21'))
             b.marks=marks;return [c.id,b]
           }))
