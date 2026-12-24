@@ -20,7 +20,11 @@ export const BREAK={
 // is too, but the armour on it and the machinery inside can be changed.
 // The gun of the other hand needs the arm that holds it.
 // Bricks and plates over the hull come back with the gear, all together, and so do the drones.
-export const sealed=(f,{name})=>!!f.mech.zones[name].over||f.support.some(s=>zonesOf(f.mech,s.id).includes(name))||name===f.mech.other?.home&&f.zones[f.mech.other.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
+const geared=(f,name)=>!!f.mech.zones[name].over||f.support.some(s=>zonesOf(f.mech,s.id).includes(name))
+// What went with a limb that broke off, and comes back with it, such as the belt of a gun.
+const tied=(f,zone)=>f.zones[zone].lost?Object.values(f.mech.zones).filter(z=>z.on===zone&&f.zones[z.name].lost&&!geared(f,z.name)).map(z=>z.name):[]
+const adrift=(f,{on})=>!!on&&f.zones[on].lost&&f.mech.zones[on].sheds
+export const sealed=(f,{name})=>geared(f,name)||adrift(f,f.mech.zones[name])||name===f.mech.other?.home&&f.zones[f.mech.other.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
 const low=z=>!z.vital&&z.hp<z.max*BREAK.broken
 const FAILING=2            // the stage of machinery from which on a crew looks after it, see combat/wear.js
 // What is wrong with a part, the worst first: {work}, the machinery that is failing, {side}, the side that lies open,
@@ -44,6 +48,8 @@ const empty=(f,zone)=>bare(f)&&zone===f.mech.hand.zone
 const along=(f,zone)=>{const {other}=f.mech;return other?.home&&zone===other.zone&&f.zones[other.home].lost?other.home:null}
 // The guns that work again when this zone does. An empty arm gets its own gun back.
 export const gunsOf=(f,zone)=>empty(f,zone)?[f.hand.home]:along(f,zone)?[along(f,zone)]:f.mech.zones[zone].weapons
+// All that is hung on again when this zone is patched.
+export const comes=(f,zone)=>[...new Set([zone,...empty(f,zone)||bare(f)&&zone===f.hand.home?[f.hand.home]:[],...along(f,zone)?[along(f,zone)]:[],...tied(f,zone)])]
 // Off the mech altogether: shot away, or a gun of its own that it does not hold any more.
 export const gone=(f,zone)=>f.zones[zone].lost||zone===f.hand?.home&&!f.hand.gun
 // A patch brings something back that does not work now.
@@ -126,7 +132,7 @@ export class Crew{
   // When a crew that is waiting for its pilot starts by itself.
   deadline(c){return c.turn?BREAK.second:BREAK.first}
   enter(c,phase){c.phase=phase;c.since=this.time}
-  // `gun` is the id of its own gun, if that came back with the part.
+  // `back` are the zones that came back as new, the guns and what hangs on the part among them.
   tell(c,stage,extra){
     const {kind,id,...job}=c.job
     this.match.battle.emit('crew',{who:c.who,stage,job:kind,...job,...extra,at:this.match.battle.fighters[c.who].drive.pos.toArray()})
@@ -138,14 +144,13 @@ export class Crew{
   }
   finish(c){
     const {battle}=this.match,f=battle.fighters[c.who],{kind,zone,load}=c.job
-    let gun=null
+    let back
     if(kind==='patch'){
-      const home=f.hand?.home,empty=bare(f),other=along(f,zone)
+      const home=f.hand?.home,empty=bare(f)&&(zone===home||zone===f.mech.hand.zone)
+      back=comes(f,zone)
       if(f.zones[zone].vital)f.restore(zone)
-      else if(!(empty&&zone===home))f.mend(zone,1)
-      if(other){gun=other;f.mend(other,1)}
-      if(empty&&(zone===home||zone===f.mech.hand.zone)){
-        gun=home
+      else for(const z of back)if(!(empty&&z===home))f.mend(z,1)
+      if(empty){
         // Its own gun, if the crane took that along, or else a new one.
         if(battle.rehang(f))f.mend(home,1);else battle.rearm(f)
       }
@@ -153,7 +158,7 @@ export class Crew{
       f.rearm()
       if(load)battle.reload(f)
     }
-    this.enter(c,'done');this.tell(c,'done',gun&&{gun})
+    this.enter(c,'done');this.tell(c,'done',back&&{back})
   }
   step(dt){
     this.time+=dt

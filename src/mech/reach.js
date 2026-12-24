@@ -10,7 +10,7 @@ const vector=()=>new Vector3(),line=vector(),pole=vector(),elbow=vector(),rest=v
 export function reach({s,e,w},at,body,goal,bend,upper,lower){
   const l1=s.distanceTo(e),l2=e.distanceTo(w)
   line.copy(goal).sub(at)
-  const far=Math.min(l1+l2-.01,Math.max(Math.abs(l1-l2)+.05,line.length()||.05));line.normalize()
+  const far=stretch(Math.max(Math.abs(l1-l2)+.05,line.length()||.05),l1+l2-.01);line.normalize()
   if(bend)pole.copy(bend)
   else{
     // Where the elbow points when the arm is at rest.
@@ -23,6 +23,13 @@ export function reach({s,e,w},at,body,goal,bend,upper,lower){
   elbow.copy(line).multiplyScalar(along).addScaledVector(pole,rise)
   swing(rest.copy(e).sub(s),elbow,body,upper)
   swing(rest.copy(w).sub(e),line.multiplyScalar(far).sub(elbow),body,lower)
+}
+// How far an arm goes for a point that is `far` away. It slows down over the last bit, because an elbow that comes
+// straight at an even speed of the hand whips round at the end.
+const LAST=.03
+function stretch(far,length){
+  const last=LAST*length,over=far-length+last
+  return over>0?length-last*Math.exp(-over/last):far
 }
 // The shortest turn from where the body carries a bone to where it has to point.
 function swing(bone,to,body,out){

@@ -107,8 +107,8 @@ export function* victory(s){
     for(;;)yield 60
   }
   me.stop();me.aim(null)
-  // With the rival's gun in its hand, and the wreck behind it.
-  if(s.spoils.of(me)){s.spoils.give(me);me.bare=false;me.place({yaw:me.bearing(actors[1-won])+Math.PI-.5})}
+  // With the rival's gun in its hand, or in the floor by a dead arm, and the wreck behind it.
+  if(s.spoils.of(me)){s.spoils.give(me);me.bare=!s.spoils.holder;me.place({yaw:me.bearing(actors[1-won])+Math.PI-.5})}
   yield* acts(me.mech.id).victory(s,me)
   for(;;){
     const front=me.ground()

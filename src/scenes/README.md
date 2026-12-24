@@ -38,7 +38,7 @@ The rules know a corner as `{who,phase,job,ready}` with `phase` waits, picks, wo
   yield ()=>me.heard('fire')                     // until it is true, 6 seconds at most
 }
 ```
-Stages of the events. `entrance`: dark, then for each mech arrive, gate (its doors begin to open, only Thunderhead and Stiletto the first time), land, ready, and then end. `finish`: fatal, kneel, aim, fire, blow, end. `trophy`: drop (the gun lands in the floor), grip, lock (the claws shut), raise, end. `break`: down, in, dock, clear, up. `victory`: start, always, also after a skip or a draw.
+Stages of the events. `entrance`: dark, then for each mech arrive, gate (its doors begin to open, only Thunderhead and Stiletto the first time), land, ready, and then end. `finish`: fatal, kneel, aim, fire, blow, end. `trophy`: drop (the gun lands in the floor), grip, lock (the claws shut), raise, end. A winner whose arm is dead goes from drop to stand, and leaves the gun in the floor. `break`: down, in, dock, clear, up. `victory`: start, always, also after a skip or a draw.
 
 ## To look at one
 ```sh

@@ -6,7 +6,7 @@ import {Box3, Color, Group, Matrix4, Quaternion, Vector3} from 'three'
 import {Drive, TIMESTEP} from '../mech/drive.js'
 import {boxOf} from '../mech/support.js'
 import {clip} from '../mech/clip.js'
-import {BREAK, gone} from '../arena/crew.js'
+import {BREAK, comes, gone} from '../arena/crew.js'
 import {lens} from './lens.js'
 import {material} from './crew/drawing.js'
 import {machines, Truck, ease} from './crew/machines.js'
@@ -129,7 +129,7 @@ class Corner{
     const {fighter:f,view,body,who}=this,{mech}=f,of=zones=>zones.flatMap(z=>body.zones[z]?.parts.map(p=>p.name)??[]),seen=n=>!view.hidden.has(n)
     const w=this.work={job,names:[],come:[],feed:[],t:0,docked:false}
     if(job.kind==='patch'){
-      const back=[job.zone,...f.hand?.home&&!f.hand.gun&&(job.zone===f.hand.home||job.zone===mech.hand.zone)?[f.hand.home]:[]],off=back.filter(z=>gone(f,z))
+      const back=comes(f,job.zone),off=back.filter(z=>gone(f,z))
       // A part that was shot away comes down on a hook. The wreckage that lay about is cleared.
       if(off.length){for(const z of off)body.mend(z);w.come=of(off).filter(n=>seen(n)||n in (mech.hand?.guns??{})||off.some(z=>z===f.hand?.home))}
       w.names=of(back).filter(seen);if(!w.names.length)w.names=of(back)

@@ -4,16 +4,6 @@ import {family, BIG} from '../../combat/family.js'
 
 const {min,max,abs}=Math,flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 
-// What lies on a limb goes with it when that breaks off.
-const follow=battle=>{
-  for(const f of battle.fighters)for(const host of f.gone)if(f.mech.zones[host].sheds)for(const {name,on} of Object.values(f.mech.zones)){
-    if(on!==host||f.zones[name].lost)continue
-    const {at}=f.volumes.find(v=>v.zone===name)
-    Object.assign(f.zones[name],{hp:0,lost:true});f.assess();f.touch()
-    battle.emit('zone',{who:f.id,by:f.id,zone:name,along:host,sheds:true,at:flat(at)})
-  }
-}
-
 // ---- Heavy armor ----
 // Light rounds skip off thick steel, and the flatter they come in the less they leave. One big round goes in unless it comes in
 // very flat. What explodes doesn't care. So turn your plates away from a machine gun, and look for the square hit yourself.
@@ -42,8 +32,7 @@ export const plates=battle=>({
     const {square,out}=meets(who,struck,at,dir),share=bites(spec,square)
     if(share<1&&spec.kind!=='pool')battle.emit('glance',{who:who.id,by:by.id,weapon:spec.id,zone:struck,share:Math.round(share*100)/100,power:spec.damage,at:flat(at),dir:flat(dir.clone().normalize()),normal:flat(out)})
     return amount*share
-  },
-  after(){follow(battle)}
+  }
 })
 
 // ---- Reactive armor ----
@@ -78,6 +67,5 @@ export const bricks=battle=>({
     const stopped=min(amount*(1-LEAK),blast.left)
     blast.left-=stopped
     return amount-stopped
-  },
-  after(){follow(battle)}
+  }
 })

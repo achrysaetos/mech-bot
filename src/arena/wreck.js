@@ -285,7 +285,7 @@ export class Body{
       else this.wreck(zone)
     }else if(e.type==='crew'){
       if(e.stage!=='done')return
-      for(const zone of new Set([e.zone,e.gun]))if(zone)this.mend(zone)
+      for(const zone of e.back??[])this.mend(zone)
       // Full boxes come from the store, clean and whole.
       if(e.job==='rearm')for(const s of fighter.support)if(!s.lost&&this.zones[s.zone])this.mend(s.zone,0)
     }

@@ -1,6 +1,7 @@
 // The winner takes the rival's gun, when the blast has left it whole. It comes down muzzle first and
 // stands in the floor before its wreck. The winner lets its own gun fall, closes its claws on the new
-// one, tears it out and holds it up. The arm moves as in a change of guns in a fight.
+// one, tears it out and holds it up. The arm moves as in a change of guns in a fight. With that arm dead or gone it
+// can only stand over the gun.
 import {Group, Quaternion, Vector3} from 'three'
 import {gunView} from '../arsenal/view.js'
 import {inLeft} from '../arsenal/carry.js'
@@ -14,6 +15,7 @@ const {sin,cos,abs,min,max,exp,sqrt,hypot}=Math
 const UP=new Vector3(0,1,0),SIDE=new Vector3(1,0,0)
 const SUNK=.55,FALL=.3,SPEED=52        // metres of muzzle in the floor, seconds of its fall, m/s
 
+const able=({fighter:{zones,mech}})=>!zones[mech.hand.zone].lost
 // The guns that can be taken, each as the hand needs it that would take it. Both are built behind the loading screen, whoever wins.
 const wants=(winner,weapon)=>winner.mech.hand.side==='L'?inLeft(weapon):weapon
 export function spoils({root,pipeline}){
@@ -31,16 +33,16 @@ export function spoils({root,pipeline}){
         guns.get(id).root.visible=false
       }
     },
-    // The gun that this winner can take, or null. Both arms need a coupling, and the winner needs the arm. The player keeps
-    // the gun that came with the rival's mech, so no other one is lifted.
+    // The gun that this winner can take, or null. Both arms need a coupling. The player keeps the gun that came with the
+    // rival's mech, so no other one falls.
     of({fighter:f}){
       const {prize,player,battle}=match,loser=battle.fighters[1-f.id]
-      if(!prize||!f.hand||f.zones[f.mech.hand.zone].lost||f.id===player&&prize.weapon!==loser.mech.armory.stock.right)return null
-      return guns.get(wants({fighter:f,mech:f.mech},prize.weapon))??null
+      if(!prize||!f.hand||f.id===player&&prize.weapon!==loser.mech.armory.stock.right)return null
+      return guns.get(wants(f,prize.weapon))??null
     },
-    // From now on it is in the hand of the winner, in place of its own.
+    // From now on it is in the hand of the winner, in place of its own. A dead arm takes nothing.
     give(winner){
-      if(holder)return
+      if(holder||!able(winner))return
       gun=this.of(winner);holder=winner.fighter
       winner.disarm();winner.bare=false
       // Where the claws closed a little beside the plate, the gun slips into them.
@@ -99,6 +101,11 @@ function site(s,me,foe,{at},way){
   }
   return best
 }
+// It looks down at what it can't take, and up again.
+const behold=clip({mode:'add',keys:[{t:0},
+  {t:.6,ease:'soft',chest:[.13,0,0],neck:[.3,0,0]},{t:1.15,chest:[.13,0,0],neck:[.32,0,0]},
+  {t:1.8,ease:'soft',chest:[-.07,0,0],neck:[-.16,0,0]},{t:9,ease:'hold',chest:[-.07,0,0],neck:[-.16,0,0]}
+]})
 // Down to the gun with the whole weight, and up with it. They lie on top of the poses of the arm, whose
 // hips find the last bit of the way to the gun by themselves.
 const stoop=deep=>clip({mode:'add',keys:[{t:0},
@@ -124,7 +131,10 @@ export function* trophy(s){
   const dir=new Vector3(0,0,1).applyQuaternion(turn),up=UP.clone().applyQuaternion(turn),dock={at:at.toArray(),dir:dir.toArray(),up:up.toArray()}
   const hole=at.clone().addScaledVector(dir,at.y/sin(pitch)).setY(.1),more=new Quaternion()
   // The frame of the gun: +z is where the winner looks.
-  const there={of:()=>({at:at.clone().setY(0),yaw,size:me.size})},high=at.y/me.size
+  const there={of:()=>({at:at.clone().setY(0),yaw,size:me.size})},high=at.y/me.size,takes=able(me)
+  // Without the arm it stops a few steps earlier, or it would stand in the gun once it turns round.
+  if(!takes)place.stand.lerp(place.start,min(1,2.6*me.size/(walk*1.15)))
+  const named=()=>s.text.name({title:match.prize.name,line:won===match.player?'You take the rival\'s gun':me.fighter.name+' takes the gun',side:match.player<0?'':won===match.player?'you':'foe'})
   try{
     foe.strip()
     me.stop();me.aim(null)
@@ -152,6 +162,13 @@ export function* trophy(s){
       if(t>.08&&!dropped){dropped=true;me.disarm(seen([-2.2,1.6,-6]))}   // behind it, away from the lens
     })
     root.position.copy(at);root.quaternion.copy(turn)
+    if(!takes){
+      me.stop();me.play(behold,{fade:.15});s.send('stand',me)
+      s.cut(...gunside([[-7.6,8.6],[-10.4,4.4],[-3.6,11],[7.6,8.6]].map(([x,z])=>[[x,.9,z],[x*.93,1.1,z*.95],[0,4.6,-2.4],[0,5.8,-3.2]]),{fov:[46,43],time:2.2,ease:'soft',hand:.35,sees:[me]}))
+      yield .5;named();yield 1.9
+      s.send('end',me)
+      return
+    }
     // The claws.
     me.stop();me.place({at:[place.stand.x,place.stand.z],yaw});me.play(stoop(deep),{fade:.12,mirror})
     s.send('grip',me)
@@ -167,9 +184,12 @@ export function* trophy(s){
     me.aim(()=>me.ahead(60,64))
     me.burst('dust',hole,{size:7});me.burst('sparks',hole,{size:2.4,v:new Vector3(0,1,0)})
     s.cut(...gunside([[-7.6,8.6],[-10.4,4.4],[-3.6,11],[7.6,8.6]].map(([x,z])=>[[x,.9,z],[x*.93,1,z*.95],[0,5,0],[.2,9,0]]),{on:me,fov:[46,44],time:1.1,ease:'soft',hand:.4}))
-    s.text.name({title:match.prize.name,line:won===match.player?'You take the rival\'s gun':me.fighter.name+' takes the gun',side:match.player<0?'':won===match.player?'you':'foe'})
+    named()
     yield free
     yield .75
-  }finally{spoils.give(me)}
+  }finally{
+    if(takes)spoils.give(me)
+    else{root.position.copy(at);root.quaternion.copy(turn);root.visible=true}
+  }
   s.send('end',me)
 }
