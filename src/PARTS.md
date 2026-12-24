@@ -67,6 +67,7 @@ export const vents=battle=>{
 | `landed(f,spec,hit,at,dir,source)` | A shot, a beam or a blow has met something. `hit.who` is null for scenery |
 | `zone(name,{who,spec,amount})` | Which zone a hit counts for, before armour. Return another name to pass the hit on, as a brick does to the hull behind it |
 | `blow(amount,{by,who,zone,struck,spec,weapon,side,at,dir,source})` | Damage after armour, before it lands. Return what is left, or 0 to stop it. `struck` is the name of the zone that was hit first. `spec` is null for the ring and the count |
+| `hard(share,e,zone,side)` | How hard the plate on one side of a zone is, 1 for cold steel. Hot plate of .5 stops as much as cold plate that is worn to half, and is used up twice as fast |
 | `restage(solids)` | The cover has changed for the next round. `battle.solids` already holds the new pieces |
 | `after(dt)` | Everything has landed. `battle.events` holds what happened in this tick |
 

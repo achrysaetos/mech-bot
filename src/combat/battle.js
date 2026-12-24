@@ -199,7 +199,7 @@ export class Battle{
     if(spec.kind==='beam'){
       const step=dir.clone().multiplyScalar(spec.range),hit=this.trace(at,step,spec.radius,f)
       const end=at.clone().addScaledVector(step,Math.min(1,hit.t))
-      const heat=spec.cut?this.dwell(w,hit):0
+      const heat=spec.cut?this.dwell(w,hit,dir):0
       this.emit('beam',{who,weapon,from:round(at),to:round(end),...spec.cut&&{heat:Math.round(heat*100)/100}})
       this.strike(f,heat?{...spec,damage:spec.damage*(1+(spec.cut-1)*heat)}:spec,hit,end,dir)
       return
@@ -208,9 +208,10 @@ export class Battle{
     const target=spec.kind==='missile'?this.lock(f,at,dir):null
     dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,seek:Math.min(1.3,f.strain.sight),target,back:false,spent:false}))
   }
-  // How deep a cutting beam has got, from 0 to 1. It starts again on another part, and never gets through a core.
-  dwell(w,{who,zone}){
-    const spot=who===null||this.fighters[who].zones[zone].vital?null:who+zone
+  // How deep a cutting beam has got, from 0 to 1. The plate on that side has to go first. It starts again on
+  // another part, and never gets through a core.
+  dwell(w,{who,zone},dir){
+    const e=this.fighters[who],z=e?.zones[zone],spot=!z||z.vital||z.plate?.[e.facing(zone,dir)]>0?null:who+zone
     w.depth=spot&&w.spot===spot&&w.left<w.spec.burst?Math.min(1,w.depth+1/(w.spec.burst-1)):0
     w.spot=spot
     return w.depth

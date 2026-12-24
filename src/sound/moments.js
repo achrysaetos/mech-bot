@@ -62,7 +62,7 @@ export const MOMENTS={
   impact({at,splash,struck,weapon,material},{when,spec}){
     const damage=spec?.damage??20
     if(splash){
-      const size=splash<3?'bang':splash<6?'burst':'boom',plasma=spec?.kind==='beam'
+      const size=splash<3?'bang':splash<6?'burst':'boom',plasma=spec?.kind==='beam'||spec?.round==='plasma'
       this.say('hit.'+(plasma&&size!=='bang'?'plasma':size),at,{when,rate:between(.94,1.06),gain:clamp(4*log2(damage/(size==='bang'?14:size==='burst'?30:60)),-7,4)})
       if(splash>=6&&damage>30)this.mixer.duck(4,.35)
     }
@@ -70,6 +70,8 @@ export const MOMENTS={
     if(material==='steel'||material==='glass')this.say(damage<12?'hit.ping':'hit.hit',at,{when,gain:-2})
     else this.say(damage<16?'hit.dirt':'hit.rubble',at,{when,gain:clamp(3*log2(damage/(damage<16?5:40)),-6,4)})
   },
+  // Plate that plasma has softened spits for as long as the first drops run off it.
+  soften({at,share,who},{when}){if(share>.5)this.say('hit.sear',at,{when:when+.06,gain:2,near:this.own(who)})},
   // Plate rings, and a player can be calm. Open machinery does not ring any more.
   hit({who,by,weapon,struck,zone,damage,at,field},{when,spec,bare}){
     const e=this.actors[who],own=this.own(who),heat=field!==undefined||spec?.kind==='beam',{bolted,vital}=e.f.mech.zones[struck]??{}

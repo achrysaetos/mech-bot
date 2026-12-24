@@ -12,9 +12,10 @@ import {stiletto} from './guns/stiletto.js'
 import {crane} from './guns/crane.js'
 import {machinegun} from './guns/machinegun.js'
 import {autocannon} from './guns/autocannon.js'
+import {energy} from './guns/energy.js'
 
 const {min,max,sqrt}=Math
-export const GUNS={...kestrel,...thunderhead,...longreach,...broadside,...stiletto,...crane,...machinegun,...autocannon}
+export const GUNS={...kestrel,...thunderhead,...longreach,...broadside,...stiletto,...crane,...machinegun,...autocannon,...energy}
 
 // ---- Guns nobody has written a recipe for ----
 // The blueprint says enough: kind, damage, rate of fire and speed.

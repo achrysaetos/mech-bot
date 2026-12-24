@@ -68,7 +68,7 @@ All kinds need `damage`, and `cooldown` in seconds. The cooldown starts after th
 | `burst`, `gap` | 1, .1 | Shots per pull of the trigger, and the seconds between them |
 | `spread` | 0 | Radians of scatter |
 | `pellets` | none | Balls in one shot of a shell, each with the full `damage` and its own scatter |
-| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder. Not a vital part |
+| `cut` | none | A beam burst that stays on one part hurts it up to this many times harder, once the plate on that side is gone. Not a vital part |
 | `blast` | none | `{length,angle,damage}`: what comes out of the back of a tube |
 | `gimbal` | .12 | Radians that a shot may leave the barrel line to meet the aim point |
 | `radius` | .18 | Radius of the shot, or thickness of the blade |
@@ -193,6 +193,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `hinder` | `who, by, stun, slow` |
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
+| `soften` | `who, by, weapon, zone, side, share, seconds, at, dir`: plasma made this side of the zone soft. `share` is how much of it, from 0 to 1 |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
 | `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long, or longer when it is hit again. It works again |
 | `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
