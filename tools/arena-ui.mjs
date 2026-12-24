@@ -60,7 +60,7 @@ try{
   // What is wrong with the own mech stands beside its figure: three lines at most, the worst among them, and none once it is mended.
   const faults=()=>page.$$eval('.dk-faults p',list=>list.map(p=>[p.textContent,+p.dataset.stage])),own=works=>page.evaluate(([i,works])=>arena.match.battle.fighters[i].wound(works),[me,works])
   await own({'knee.R':.6,cooling:1,'barrel.guns':.7,'hip.L':.3,'ankle.L':.2});await run(.4)
-  assert.deepEqual((await faults()).map(f=>f[0]).sort(),['Radiator dead','Right knee slipping','Twin guns barrel bent, shoots left']);await snap('hurt')
+  assert.deepEqual((await faults()).map(f=>f[0]).sort(),['Radiator dead','Right knee slipping','Twin gun barrel bent, shoots left']);await snap('hurt')
   await own({'knee.R':0,cooling:0,'barrel.guns':0,'hip.L':0,'ankle.L':0});await run(.4);assert.deepEqual(await faults(),[])
   assert.ok((await words('.dk-ask')).includes('Take the '+gun),'the rack in reach is not offered')
   await page.keyboard.down('g');await run(.4);await page.keyboard.up('g');assert.match(await words('.dk-ask'),/Reaching|Locking|away/)

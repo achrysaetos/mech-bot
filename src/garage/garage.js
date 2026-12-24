@@ -162,7 +162,7 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     const share=t=>t.fired?Math.round(t.landed/t.fired*100)+'%':'0%'
     screens.show('result',{won,title:won===null?'Draw':won?'You won':'You lost',rival:rival?.name??other.mech.name,mech:other.mech.name,seconds:Math.round(match.fought),
       line:won===null?'Nobody is left standing.':won?(rival?.name??'Your rival')+' is down.':(rival?.name??'Your rival')+' is still standing.',
-      broken:[me,other].map(f=>broken(f)),stats:[['Hits',share(mine),share(theirs)]],record:book.state.record,gun:gun&&known.guns[gun]})
+      broken:[me,other].map(f=>match.harm?.[f.id]??broken(f)),stats:[['Hits',share(mine),share(theirs)]],record:book.state.record,gun:gun&&known.guns[gun]})
     return true
   }
 

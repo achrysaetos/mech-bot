@@ -1,6 +1,6 @@
 // What damage is called: every piece of machinery at each stage, every armour plate, and the core. The display, the
 // calls about the rival and the break between the rounds all take their words from here. No browser.
-import {partName, plain, workName} from './names.js'
+import {are, partName, plain, single, workName} from './names.js'
 import {SIDES} from '../mech/works.js'
 
 const {abs,min}=Math,capital=s=>s[0].toUpperCase()+s.slice(1)
@@ -37,9 +37,11 @@ const called=(f,w)=>workName(f.mech,w.id,row(w,f)[0])
 // The way that a bent barrel throws its shots.
 const aside=({bent})=>{const [x,y]=bent??[1,0];return abs(x)>=abs(y)?x>0?'left':'right':y>0?'high':'low'}
 const state=(w,f)=>row(w,f)[1][w.stage-1]
+// The same as a sentence without its end: 'left knee is slipping', 'sensors are blind'.
+export const says=(f,w)=>{const name=called(f,w);return `${name} ${are(name)} ${state(w,f)}`}
 const carried=(f,z)=>!f.stowed.has(z.name),brick=z=>/^brick/.test(z.name)
 const open=z=>z.plate?SIDES.filter(s=>z.whole[s]&&z.plate[s]<=0):[]
-const plateName=(f,zone,side)=>f.mech.zones[zone].vital?({front:'chest plate',rear:'back plate'})[side]??'chest '+PLATES[side]:partName(f.mech,zone).toLowerCase()+' '+PLATES[side]
+const plateName=(f,zone,side)=>f.mech.zones[zone].vital?({front:'chest plate',rear:'back plate'})[side]??'chest '+PLATES[side]:single(partName(f.mech,zone).toLowerCase())+' '+PLATES[side]
 
 // Everything that is wrong with a mech, the worst first: {id, text, stage, seen}. `seen` is what a gunner would call out, or
 // nothing where nothing shows from outside. In `zone` only what is wrong with that part.
