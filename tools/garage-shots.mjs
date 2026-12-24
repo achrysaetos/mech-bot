@@ -1,5 +1,6 @@
 // Pictures of the garage: node tools/garage-shots.mjs [names...] [--size=1280x720,393x852] [--mech=2] [--out=checks/garage] [--page=index.html]
 // Names: loading, title, walk, near, gun, look (from --at=x,z,yaw,pitch), fit, launch, result, prize. Run `npm run page` first.
+// fit:shoulders opens the choices of a place, fit:shoulders:mortars also puts that on, and fit:shoulders:mortars@.5 shows it half a second later.
 // Sizes under 500 px on one side are phones: touch, no hover. --guns=4 adds guns that were won. --lost shows a defeat.
 import {mkdirSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
@@ -23,8 +24,8 @@ try{
     const run=(seconds,step=.05)=>page.evaluate(([s,d])=>{for(let t=0;t<s;t+=d)garage.advance(d);for(let i=0;i<12;i++)garage.paint(1)},[seconds,step])
     for(const [width,height] of mine){
       await page.setViewportSize({width,height})
-      for(const name of names.length?names:['title','walk','near','fit']){
-        const start=Date.now()
+      for(const job of names.length?names:['title','walk','near','fit']){
+        const start=Date.now(),[name,place,want='']=job.split(':'),[item,after]=want.split('@')
         const sign=on=>page.evaluate(on=>{document.body.classList.toggle('ready',!on);document.querySelector('#loading').classList.toggle('plain',!on);garage.screens.loading(on?'Building Thunderhead 60':'')},on)
         if(name==='loading')await sign(true)
         if(name==='title')await page.evaluate(()=>{garage.screens.show('title');garage.pose('title')})
@@ -32,7 +33,10 @@ try{
         if(name==='near')await page.evaluate(i=>{const left=i%2===0,z=-4-20*(i>>1);garage.me.near=null;garage.screens.show('walk',{});garage.pose('walk',{at:[left?-2.5:2.5,z+2],yaw:left?-1.72:1.72,pitch:.42})},mech)
         if(name==='look')await page.evaluate(([x,z,yaw,pitch])=>{garage.screens.show('walk',{});garage.pose('walk',{at:[x,z],yaw,pitch})},at)
         if(name==='gun')await page.evaluate(()=>{garage.screens.show('walk',{});garage.pose('walk',{at:[2,9],yaw:.06,pitch:.24})})
-        if(name==='fit')await page.evaluate(i=>garage.pose('fit',{mech:i}),mech)
+        if(name==='fit'){
+          await page.evaluate(([i,place])=>{garage.screens.open(null);garage.pose('fit',{mech:i});if(place)garage.screens.open(place)},[mech,place])
+          if(item){await run(1.6);await page.evaluate(([place,item])=>garage.act.pick(place,item==='none'?null:item),[place,item])}
+        }
         if(name==='launch')await page.evaluate(i=>{garage.pose('fit',{mech:i});garage.screens.key({code:'Enter'})},mech)
         // A fight that ended this way. In the game the arena is behind the words, here it is the garage.
         if(name==='result'||name==='prize')await page.evaluate(([i,lost,prize])=>{
@@ -41,9 +45,9 @@ try{
           garage.over({winner:lost?1:0,player:0,clock:4,tally:both.map(s=>s.t),battle:{fighters:both,time:88},entries:[{},{rival:'brandt'}],prize:lost?null:{weapon:'autocannon'}})
           if(prize){garage.pose('prize');garage.screens.show('prize',{name:'Autocannon',good:'Steady fire that wears armour down.',cost:'Needs you to stay on target.'})}
         },[mech,lost,name==='prize'])
-        await run(name==='launch'?+opt('t','2.4'):name==='prize'?4:1.5)
+        await run(after?+after:name==='launch'?+opt('t','2.4'):name==='prize'?4:place?2.4:1.5)
         await page.waitForFunction(()=>!document.querySelector('.gm .gone')&&!document.querySelector('.gm').getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations===1),null,{timeout:60000})
-        const file=`${out}/${name}${['near','fit','launch'].includes(name)?'-'+mech:''}${width===1280?'':'-'+width}.png`
+        const file=`${out}/${[name,place,item].filter(Boolean).join('-')}${after?'@'+after:''}${['near','fit','launch'].includes(name)?'-'+mech:''}${width===1280?'':'-'+width}.png`
         await page.screenshot({path:file,timeout:120000});console.log(file,Date.now()-start+'ms')
         if(name==='loading')await sign(false)
       }

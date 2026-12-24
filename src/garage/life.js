@@ -5,7 +5,7 @@ import {Drive, TIMESTEP, wrap} from '../mech/drive.js'
 import {hull} from '../mech/hull.js'
 import {Spring} from '../mech/spring.js'
 import {DOOR, beside} from './plan.js'
-import {cast, progress} from './poses.js'
+import {SHOW, cast, progress} from './poses.js'
 
 const {clamp,damp,smoothstep}=MathUtils,{abs,min,max,sign,hypot,atan2,sin,cos,PI,exp}=Math
 // How often a joint swings in a second as it takes up its place, and how soon it rests.
@@ -36,11 +36,13 @@ function lamps(view){
 export function life(view,berth){
   const {mech}=view,who=cast(mech),rand=seeded(berth.n*7919),between=(a,b)=>a+(b-a)*rand(),mass=mech.chassis.mass
   const names=Object.keys(who.limp),events=[],lamp=lamps(view)
+  // The bodies of what was put on later. Their lamps burn as the chest does.
+  let others=new Map()
   const lit=view.names.map(part=>({part,joint:mech.parts[part].joint,after:between(0,.5),beat:rand()*99|0}))
   // Where the person who chose this mech looks from, and the door it walks to.
   const you=beside(berth,-5.5,6,25),door=[DOOR.at[0],8,DOOR.at[1]],face=sign(wrap(PI-berth.yaw))
   let power=false,clock=99,haste=1,spare=0,out=null,person=null,near=0,stare=0,still=0
-  let limp={},goal={},turns={},low,sway,gaze,look,run=null,rested=0,next={},side=1,glance=null,arm={L:[0,0,0,0],R:[0,0,0,0]},spin=0,steps=0,numb=1,pushes=[],prop={}
+  let limp={},goal={},turns={},low,sway,gaze,look,run=null,rested=0,next={},side=1,glance=null,arm={L:[0,0,0,0],R:[0,0,0,0]},spin=0,steps=0,numb=1,pushes=[],prop={},shown=null,facing=1,open={}
 
   const say=(type,detail)=>events.push({type,...detail})
   const servo=(joint,speed=1)=>say('servo',{joint,speed})
@@ -93,6 +95,15 @@ export function life(view,berth){
       low[0].goal+=.46*size*w;low[1].goal+=.05*size*abs(w)
       add('chest',0,-.04*w,-.085*w);add('neck',0,0,.03*w);sway.lean.goal=.08*w
       for(const [s,k] of [['L',1],['R',-1]]){const a=arm[s],[x,y]=[2,3].map(i=>a[i]=damp(a[i],a[i-2],1.9/tempo,dt));add('shoulder.'+s,x*awake,k*.5*y*awake,-.03*w);add('elbow.'+s,(y-.5*x)*awake);add('wrist.'+s,-.6*x*awake,k*y*awake)}
+    }
+    // It turns the place to you that you are fitting out, and holds it there.
+    function show(dt,awake){
+      for(const slot of Object.keys(SHOW)){
+        const k=open[slot]=damp(open[slot]??0,shown===slot?awake:0,3.4/tempo,dt)
+        if(k<.001)continue
+        const flip=facing<0&&(slot==='back'||slot==='hip'),s=flip?-1:1,over={L:'R',R:'L'}
+        for(const [n,[x,y,z]] of Object.entries(SHOW[slot]))add(flip?n.replace(/(?<=\.)[LR]$/,c=>over[c]):n,x*k,y*k*s,z*k*s)
+      }
     }
     // Where the head turns. It holds still until the thing it looks at has moved away far enough.
     function eyes(dt,awake){
@@ -183,14 +194,14 @@ export function life(view,berth){
         numb=damp(numb,power?1-smoothstep(clock,who.up*.4,who.up):smoothstep(limp.chest.at,0,1),5,dt)
         const lift=notice(dt)
         still=power||stare>.003?0:still+dt
-        idle(dt,out===null?awake:0)
+        idle(dt,out===null?awake:0);show(dt,out===null?awake:0)
         if(out!==null)march(dt)
         settle(dt)
         const [x,y]=eyes(dt,awake);add('neck',x-.17*lift*(1-awake),y)
         for(const e of who.cues)if(power===e.on&&was<e.t&&clock>=e.t)e.clank?clank(e.joint,drive,e.level):servo(e.joint,e.speed)
         if(power&&!run&&was<who.up+.15&&clock>=who.up+.15&&who.tests&&out===null)run={clip:who.tests.start({tempo,size}),w:1}
         if(run){
-          for(const m of run.clip.step(dt*haste)){const [n,c]=m.split(':');c?clank(c,drive,.6):servo(n,.5)}
+          for(const m of run.clip.step(dt*haste))if(m.startsWith('clank:'))clank(m.slice(6),drive,.6);else servo(m,.5)
           if(!power||out!==null)run.over=(run.over||0)+dt
           if(run.clip.done||run.over>.5)run=null
         }
@@ -242,6 +253,7 @@ export function life(view,berth){
         if(eye&&stare>.05){lamp(part,clamp(stare,0,1)*(.34+.1*sin(clock*1.9)*sin(clock*.7)),1);continue}
       }
       lamp(part,k)
+      if(joint==='chest')for(const [v,set] of others)for(const n of v.names)set(n,k)
     }
   }
 
@@ -278,6 +290,18 @@ export function life(view,berth){
     },
     // Awake at once, for a mech that has just been fitted out again.
     rouse(){this.wake(true);for(let t=0;t<who.up+.7;t+=.1)this.update(.1)},
+    dress(views){others=new Map(views.filter(v=>v!==view).map(v=>[v,others.get(v)??lamps(v)]))},
+    // Which slot it shows you, by its name, or none, and on which side of the body that is: 1 left, -1 right.
+    show(slot,s=1){shown=slot;facing=s},
+    // Tonnes that come down on a joint, or that leave it when they are less than none. The arm gives way under them first,
+    // then the back and the knees. It looks at what happened.
+    bear(joint,tonnes,s=0){
+      const k=clamp(tonnes/(mass*40)*7,-1.4,1.4),[part,side]=joint.split('.'),{size}=drive
+      if(/shoulder|elbow|wrist|pauldron/.test(part)){push(turns['shoulder.'+side]?.[0],.9*k,.05);push(turns['elbow.'+side]?.[0],1.5*k,.05)}
+      push(turns.chest?.[0],.35*k*(part==='chest'?1.6:1),.08);push(turns.chest?.[2],-.55*k*s,.08);push(low[1],-.95*k*size,.1);push(low[0],.4*k*s*size,.12)
+      if(s){glance=[s*.55,.12];next.glance=1.6}
+      clank(joint,drive,clamp(.35+abs(k)*.5,0,1))
+    },
     watch(point){person=point?point.toArray?.()??point:null},
     launch(){
       if(out!==null)return

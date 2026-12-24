@@ -6,6 +6,8 @@ import {gunNamed} from '../src/arsenal/index.js'
 import {Match} from '../src/arena/match.js'
 import {ITEMS} from '../src/armory/index.js'
 import {choices, tidy, weigh} from '../src/armory/loadout.js'
+import {SLOTS} from '../src/armory/slots.js'
+import {phrases} from '../src/garage/matchup.js'
 import {callsOf, garageBook, parse, setupOf, sheetOf, stock} from '../src/garage/save.js'
 import {BAYS, BERTHS, BLOCKS, START, beside, clear} from '../src/garage/plan.js'
 
@@ -13,7 +15,7 @@ const mechs=await Promise.all(mechIds().map(loadMech)),guns=stock(mechs),known={
 const shelf=(text=null)=>({text,getItem(){return this.text},setItem(_,v){this.text=v}})
 const ids=mechs.map(m=>m.id),home=Object.values(guns).filter(g=>g.home)
 
-assert.equal(home.length,5,'one gun to win from each mech');for(const g of Object.values(guns))assert.ok(g.good&&g.cost&&BAYS[g.id],g.id+' has no words or no place on the wall')
+assert.equal(home.length,5,'one gun to win from each mech');for(const g of Object.values(guns))assert.ok(g.lines.every(Boolean)&&BAYS[g.id],g.id+' has no words or no place on the wall')
 assert.equal(mechs.length,5);assert.ok(BERTHS.length>=mechs.length)
 assert.deepEqual(RIVALS.map(r=>r.mech).sort(),[...ids].sort(),'one rival for each mech')
 for(const r of RIVALS){
@@ -49,16 +51,36 @@ assert.equal(setup.entries[0].id,'thunderhead');assert.equal(setup.entries[0].pi
 assert.deepEqual(setup.entries[0].loadout,a.state.fits.thunderhead.loadout)
 assert.equal(setup.entries[1].id,'stiletto');assert.equal(setup.entries[1].rival,'wren');assert.ok(setup.entrance)
 
-// What a mech can and can't carry is on the sheet, and with too much on it goes out as its class comes.
+// The sheet has a row for every place, with everything that fits there. What it says that a choice will weigh is what the
+// mech weighs with it, and with too much on it goes out as its class comes.
+const rowOf=(sheet,id)=>sheet.rows.find(r=>r.id===id),slotsOf=sheet=>sheet.rows.filter(r=>SLOTS.includes(r.id))
 for(const m of mechs){
-  const c=garageBook(shelf(),known);c.change({mech:m.id});const {slots,over,tonnes,limit}=sheetOf(c.state,known)
-  assert.equal(over,false,m.id+' is too heavy as it comes');assert.ok(slots.length>=3&&tonnes<limit)
-  for(const {id,choices:all} of slots){
-    assert.equal(all.filter(o=>o.on).length,1,m.id+' '+id);assert.equal(all.length-(id!=='right'),choices(m,id).length)
-    for(const o of all)if(o.id)assert.ok(o.text&&o.good&&o.cost&&o.mass>0,o.id+' has no words')
+  const c=garageBook(shelf(),known);c.change({mech:m.id});const first=sheetOf(c.state,known)
+  assert.equal(first.weight.over,0,m.id+' is too heavy as it comes');assert.deepEqual(first.rows.map(r=>r.id),[...SLOTS.filter(s=>m.armory.slots[s]),'crane','rival'])
+  for(const {id,fixed,choices:all} of first.rows)assert.equal(all.filter(o=>o.on).length,1,m.id+' '+id+(fixed??''))
+  for(const {id,fixed,choices:all} of slotsOf(first)){
+    assert.equal(!!fixed,!!m.armory.slots[id].fixed);assert.equal(all.length,fixed?1:choices(m,id).length+(id!=='right'))
+    for(const o of all){
+      if(o.id)assert.ok(o.text&&o.beside&&o.lists.length===2&&o.lists.every(([,,words])=>words.length),o.id+' has no words')
+      const d=garageBook(shelf(),known);d.change({mech:m.id});if(!fixed)d.wear(id,o.id)
+      const {weight,speed}=sheetOf(d.state,known);assert.deepEqual([o.weight,o.speed],[weight,speed],`${m.id} with ${o.id} does not weigh what the list says`)
+      assert.ok(Math.abs(weight.parts.reduce((n,p)=>n+p.mass,0)-Object.values(d.state.fits[m.id].loadout).reduce((n,i)=>n+(ITEMS[i]?.mass??0),0))<1e-9)
+    }
   }
-  for(const {id,choices:all} of slots)c.wear(id,all.reduce((x,y)=>y.mass>x.mass?y:x).id)
-  const heavy=sheetOf(c.state,known);if(heavy.over)assert.deepEqual(setupOf(c.state,known).entries[0].loadout,{});else assert.ok(heavy.tonnes<=limit)
+  for(const {id,choices:all} of slotsOf(first))c.wear(id,all.reduce((x,y)=>y.weight.tonnes>x.weight.tonnes?y:x).id)
+  const heavy=sheetOf(c.state,known);if(heavy.weight.over)assert.deepEqual(setupOf(c.state,known).entries[0].loadout,{});else assert.ok(heavy.weight.tonnes<=heavy.weight.limit)
+}
+
+// The marks beside a choice are about the rival that you chose.
+const seen=(mech,rival,slot,item)=>{const c=garageBook(shelf(),known);c.change({mech,rival});const {pro,con}=rowOf(sheetOf(c.state,known),slot).choices.find(o=>o.id===item);return [pro,con]}
+const said=(text,mech)=>phrases(text,mechs.find(m=>m.id===mech).wear({})).filter(p=>p.hit).map(p=>p.text)
+assert.deepEqual(said('hot guns, the shield','kestrel'),['The shield']);assert.deepEqual(said('hot guns, the shield','stiletto'),[])
+assert.deepEqual(said('slow mechs, worn parts','thunderhead'),['Slow mechs']);assert.deepEqual(said('fast mechs, runners','stiletto'),['Fast mechs','Runners']);assert.deepEqual(said('a phrase that nobody knows','kestrel'),[])
+assert.deepEqual(seen('stiletto','sable','right','smg')[1],true,'a submachine gun is short against a sniper')
+assert.deepEqual(rowOf(sheetOf(parse('{"mech":"kestrel","rival":"wren"}',known),known),'rival').choices.map(o=>o.id),RIVALS.map(r=>r.id))
+for(const m of mechs)for(const r of RIVALS){
+  const all=slotsOf(sheetOf(parse(JSON.stringify({mech:m.id,rival:r.id}),known),known)).flatMap(row=>row.choices)
+  assert.ok(all.some(o=>o.pro)&&all.some(o=>o.con),`nothing that ${m.id} can carry is good or bad against ${r.id}`)
 }
 
 // A won gun hangs on the wall once, and can be asked for by every mech but the one it was built for.
@@ -68,8 +90,8 @@ assert.equal(b.settle({won:true,rival:'wren',prize:gun}),null,'the same gun is n
 assert.equal(b.settle({won:false,rival:'wren',prize:'rail'}),null,'a lost fight wins nothing')
 assert.equal(b.settle({won:null,prize:'rail'}),null);assert.equal(b.settle({won:true,prize:'breach'}),null,'a crane gun is no prize')
 assert.deepEqual(b.state.record,{won:3,lost:1});assert.deepEqual(b.state.beaten,['wren'])
-assert.ok(sheetOf(b.state,known).guns.some(g=>g.id===gun&&g.won))
-b.change({mech:'stiletto'});assert.ok(!sheetOf(b.state,known).guns.some(g=>g.id===gun))
+assert.ok(rowOf(sheetOf(b.state,known),'crane').choices.some(g=>g.id===gun&&g.beside==='won'))
+b.change({mech:'stiletto'});assert.ok(!rowOf(sheetOf(b.state,known),'crane').choices.some(g=>g.id===gun))
 assert.throws(()=>garageBook({getItem(){return null},setItem(){}},{...known,mechs:[]}))
 garageBook({getItem(){throw Error('blocked')},setItem(){throw Error('full')}},known).change({mech:'kestrel'})
 
