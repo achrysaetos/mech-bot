@@ -289,8 +289,8 @@ export function effects({software,pipeline,weather}){
         if(e.struck!==null||y<=1)n.set(0,1,0)
         if(e.struck!==null)made='concrete'
         // The bombs of a mortar land together. Each is drawn smaller than it reaches and clears sooner, or nobody would see the mech between them.
-        const lob=!!spec?.lob
-        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08)*(lob?.7:1),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE,...lob&&{smoky:.3,lasts:.6}})
+        const salvo=!!spec?.lob&&spec.burst>1
+        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08)*(salvo?.7:1),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE,...salvo&&{smoky:.3,lasts:.6}})
         return
       }
       // A plain shot that meets a mech is drawn by its hit.
