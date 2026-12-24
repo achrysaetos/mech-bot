@@ -11,6 +11,7 @@ export const FLIGHT={speed:36,drop:24,radius:.3,range:150}   // m/s, m/s² and m
 export const WHIP=.07,BEAT=.42     // seconds from the button to the moment it leaves the wheel, and between two throws
 export const FUZE=.7               // seconds until a charge that has bitten can be set off
 const RIPPLE=.07,LAMP=.5,SPREAD=.5 // seconds between two of a row, the radius that a shot has to meet, and the part of a blast that sets off others
+const LOOSE=.022                   // how far a throw strays, in radians
 const WHEEL=24,DAMP=.62            // spring of the wheel, 1/s
 
 const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
@@ -31,6 +32,9 @@ export const rules=battle=>{
     const root=drive.pos.clone().setY(from.y),reach=from.clone().sub(root),block=look(root,reach,FLIGHT.radius,f)
     if(block.t<=1)from.copy(root).addScaledVector(reach,Math.max(0,block.t-.02))
     s.rounds--
+    // No two throws are quite the same, so two charges do not land on top of each other.
+    const slack=()=>(battle.random()-.5)*2*LOOSE
+    dir.add(vector(slack(),slack(),slack())).normalize()
     const shot=launch(f,spec,from,dir.clone().multiplyScalar(FLIGHT.speed))
     battle.emit('throw',{who:f.id,weapon:ID,shot:shot.id,at:flat(from),dir:flat(dir),left:s.left})
     spent(battle,f,s)
@@ -63,7 +67,7 @@ export const rules=battle=>{
     s.spent=true;battle.fields.push(p)
     battle.emit('stick',{who:s.who,weapon:ID,shot:s.id,field:p.id,at:flat(foot),dir:flat(out),on:p.on&&{who:p.on.who,zone:p.on.zone},...hit.material&&{material:hit.material}})
   }
-  // It has lost its hold and drops.
+  // It has lost its hold and drops. One that has been set off goes off instead.
   function slip(p){
     p.spent=true
     const shot=launch(battle.fighters[p.who],p.spec,middle(p),p.out.clone().multiplyScalar(1.5))
@@ -88,7 +92,7 @@ export const rules=battle=>{
       for(const f of battle.fighters){
         const s=f.system(ID)
         if(!s)continue
-        const own=mine(f),ready=own.filter(p=>!p.arm&&!p.fuse),{cues}=f.drive
+        const own=mine(f),flying=()=>battle.shots.some(o=>o.who===f.id&&o.weapon===ID&&!o.spent),ready=own.filter(p=>!p.arm&&!p.fuse),{cues}=f.drive
         s.armed=ready.length
         if(f.alive&&!s.lost){
           if(s.whip){if(!(s.whip=Math.max(0,s.whip-dt)))toss(f,s)}
@@ -96,10 +100,11 @@ export const rules=battle=>{
             if(ready.length){
               const near=p=>p.at.distanceTo(f.drive.pos)
               ready.sort((a,b)=>near(a)-near(b)).forEach((p,i)=>light(p,f,i*RIPPLE))
-              battle.emit('trigger',{who:f.id,weapon:ID,count:ready.length});s.armed=0;s.wish=false;s.clock=.25
+              battle.emit('trigger',{who:f.id,weapon:ID,count:ready.length});s.armed=0;s.clock=.25
+              s.wish=!s.rounds&&(own.length>ready.length||flying())
             }else if(s.pressed&&s.rounds&&!s.clock){s.whip=WHIP;s.clock=BEAT}
             // The last one is out but has not bitten yet: it goes off as soon as it can.
-            else if(s.pressed&&!s.rounds)s.wish=own.length>0||battle.shots.some(o=>o.who===f.id&&o.weapon===ID&&!o.spent)
+            else if(s.pressed&&!s.rounds)s.wish=own.length>0||flying()
           }
         }else s.whip=0
         // The wheel springs on by a third with each throw. It sets off before the charge leaves it.
@@ -110,7 +115,7 @@ export const rules=battle=>{
         cues['spun.'+ID]=s.bend
       }
       for(const p of stuck()){
-        if(!holds(p)){slip(p);continue}
+        if(!holds(p)){p.fuse?blast(p):slip(p);continue}
         if(p.on){const {drive}=battle.fighters[p.on.who];p.at.copy(drive.locate(p.on.joint,p.on.at));p.out.copy(drive.heading(p.on.joint,p.on.out))}
         if(p.fuse&&(p.fuse.left-=dt)<=0)blast(p)
       }
@@ -141,10 +146,11 @@ export const rules=battle=>{
         if(spec.shove)battle.shove(e,e.drive.pos.clone().sub(at),spec.shove*share)
         battle.damage(battle.fighters[p.lit],e,spot.zone,spec.damage*share,spec.id,spot.at,e.centre.sub(at).normalize(),source,spec)
       }
+      const by=p?battle.fighters[p.lit]:f
       for(const q of stuck()){
         const near=q.at.distanceTo(at)
-        if(hit.charge===q.id)light(q,f,.02)
-        else if(spec.splash&&near<spec.splash*SPREAD)light(q,f,.05+near*.012)
+        if(hit.charge===q.id)light(q,by,.02)
+        else if(spec.splash&&near<spec.splash*SPREAD)light(q,by,.05+near*.012)
       }
     }
   }

@@ -28,7 +28,6 @@ import overdrive from './items/overdrive.js'
 import drones from './items/drones.js'
 import smoke from './items/smoke.js'
 import charges from './items/charges.js'
-import repair from './items/repair.js'
 import interceptor from './items/interceptor.js'
 import heavy from './items/heavy.js'
 import bricks from './items/bricks.js'
@@ -37,6 +36,6 @@ export const ITEMS=Object.fromEntries([
   pike,autocannon,machinegun,breach,flamethrower,grenades,siege,cutter,plasma,harpoon,rail,rotary,smg,shield,
   rockets,rack,mortars,flak,napalm,guns,swarm,howitzers,
   leapjets,sidejets,gunrack,overdrive,drones,
-  smoke,charges,repair,interceptor,
+  smoke,charges,interceptor,
   heavy,bricks
 ].map(item=>[item.id,item]))

@@ -30,8 +30,7 @@ One plain object per fighter and step. Leave out what is not pressed.
 | `primary`, `secondary`, `special` | true while the trigger is held |
 | `brace` | true for as long as the pilot wants the mech's stance. Boosting or jumping lets go of it, but not while a shot that needs the stance winds up. A mech that was thrown out of it goes back in while this stays true |
 | `vent` | true for as long as the pilot wants the heat vents open |
-| `smoke` | true while the key is held. One canister goes for each new press |
-| `guard` | true switches the interceptor on, false switches it off. Leave it out to change nothing. It starts on |
+| `hip`, `back` | true while the button is held. What a mech wears there answers to each new press: a canister of smoke goes up, a charge flies or all of them go off, the anti-missile gun starts or stops |
 | `swap` | true to change the right-arm gun at a rack. See below |
 
 The pilot page already uses these fields without the aim and the triggers. Keyboard, touch and computer pilots look the same to a battle.
@@ -155,13 +154,14 @@ Legs and thrusters are apart on purpose. A mech with ruined knees still flies we
 
 ## Support systems
 
-What a mech wears on its hip, its back and as armor has a state in `fighter.support`, one entry for each piece, and `fighter.system(id)` finds it. Three of them have their rules in [support.js](support.js). The others bring their own, see [the armory guide](../armory/README.md). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
+What a mech wears on its hip, its back and as armor has a state in `fighter.support`, one entry for each piece, and `fighter.system(id)` finds it. Smoke, bricks and the anti-missile gun have their rules in [support.js](support.js). The others bring their own, see [the armory guide](../armory/README.md). There are no cooldowns: what is used up is gone until the crew works on the mech between rounds.
 
 | Id | Charges | What it does |
 | --- | --- | --- |
 | `smoke` | 3 canisters | A cloud with a radius of 14 m for 9 seconds, from the ground up. Behind 7 m of dense smoke a mech is hidden: `battle.sees(from,mech)` is false, no weapon locks on and missiles fly straight. A hot machine glows through. That is one with more than 55 heat, one that is overheated or venting, and one that fired in the last half second. An explosion in the cloud costs it a quarter of a second for each metre of its `splash` |
 | `bricks` | 1 for each brick | A brick eats one big shot and lets 15% of it through to the core. It stops 200 damage at most, after the armour of the core. One round of a `big` gun or anything `explosive` sets it off, on the brick itself or on the core within 2.4 m of it. For a second, what is left of the 200 stops the rest of a volley there, or a second shot if that is enough for it. Light fire only takes its few health points |
-| `interceptor` | 8 rounds | Follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Whatever flies within 6 m of the one that it hits goes down with it. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
+| `interceptor` | 8 bursts | The anti-missile gun. It is off until its button is pressed. It follows explosive shells and missiles within 70 m and shoots them within 24 m, about eight a second. Whatever flies within 6 m of the one that it hits goes down with it. It goes for the shot that arrives first, passes over one that it cannot reach in time, and spends nothing on what a wall will stop. Bullets, beams and rail shots pass |
+| `charges` | 3 charges | Each press throws one, in an arc of about 50 m. It bites into the floor, a wall or a mech, rides along on that mech, and can be set off .7 s later. The next press then sets off all of its own, the nearest first. Anybody but the mech that wears it can also shoot it, and a blast within 4 m sets it off. It drops when the arm or the plate that it holds on to comes off, or its wall falls |
 
 A weapon's `family` says what it counts as: `big`, `explosive` or `stream`. Without the field, missiles and shells with `splash` are explosive, 30 damage or more is big, and the rest is a stream.
 
@@ -203,9 +203,14 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `vent` | `who, open`: the heat vents open or shut |
 | `smoke` | `who, cloud, at, from, dir, radius, life, left`: a canister left its tube at `from` along `dir`, and its cloud starts at `at`. `cloud` is its id and `left` the canisters that remain |
 | `brick` | `who, by, zone, at, left`: a brick went off and is gone. No `zone` event follows. A brick that light fire knocks off sends `zone` instead |
-| `intercept` | `who, by, shot, also, from, at, left`: the interceptor of `who` hit a shot of `by`. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
+| `intercept` | `who, by, shot, also, gun, from, at, left`: the anti-missile gun of `who` hit a shot of `by`. `gun` is 1 or 2, the barrel that fired, and `from` its muzzle. `also` lists the others of the volley that went down with it, as `{shot,at}`. A `fade` follows for each |
 | `empty` | `who, system`: the last charge is used |
-| `guard` | `who, on`: the interceptor was switched |
+| `guard` | `who, on`: the anti-missile gun was switched |
+| `throw` | `who, weapon, shot, at, dir, left`: a charge left the wheel. It is in `battle.shots` until it bites |
+| `stick` | `who, weapon, shot, field, at, dir, on, material`: it bit into something at `at`, where `dir` is the way out of the surface. `on` is `{who,zone}` on a mech and null elsewhere |
+| `slip` | `who, weapon, field, shot, at`: it lost its hold and falls, as a shot again |
+| `trigger` | `who, weapon, count`: its owner set off this many |
+| `blast` | `who, by, weapon, field, at, dir, on`: one goes off, and an `impact` follows. `by` is who set it off |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
 | `motion` | `who, mark, leg, speed, clip`: a moment of a movement, for sound, dust and the camera. `mark` names it, see [ANIMATION.md](../mech/ANIMATION.md). The rest only where it fits |
@@ -223,7 +228,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `crack`, `crumble`, `drop`, `topple`, `crash` | `piece, kind, material, by, at, count, size, blocks, dir, cause, left, from, to, height, tower`: cover breaks, see [breakable cover](../arena/cover/README.md) |
 | `restage` | `solids`: the ids of the cover of the next round |
 
-Every shot ends with one `impact` or `fade`, except one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
+Every shot ends with one `impact` or `fade`, except a charge, which ends with a `stick`, and one that returns: it goes on after its `impact` until its `catch` or `fade`. Every mine and pool ends with one `impact` or `fade`.
 
 ## Guns that change hands
 
@@ -282,9 +287,9 @@ Read anything below. Change nothing but `battle.arena.radius`, except with these
 | `.zones[name]` | `hp`, `max`, `vital`, `lost`, `plate`, `whole`. `fighter.mech.zones[name].parts` are the parts to hide or break off |
 | `.weapons[id]` | `spec` (the blueprint entry with defaults), `phase`, `clock` (seconds to wait), `disabled` |
 | `.drive` | `pos`, `yaw`, `altitude`, `vel`, `status`, `joints`. `muzzle(mount)` gives `{at,dir}` in the world |
-| `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the interceptor. `fighter.system(id)` finds one |
+| `.support[i]` | `id`, `name`, `zone` (null for the bricks), `left`, `full`, `lost` (shot off), and `on` for the anti-missile gun, `armed` for the charges (how many the button sets off now). `fighter.system(id)` finds one |
 | `battle.shots[i]` | `id`, `who`, `weapon`, `kind`, `spec`, `at`, `vel`, `back` |
-| `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds) |
+| `battle.fields[i]` | `id`, `kind`, `who`, `weapon`, `spec`, `at`, `radius`, `left`, `arm` (seconds). A charge that has bitten has `kind:'charge'`, and `on:{who,zone}` when it sits on a mech |
 | `battle.clouds[i]` | `id`, `who`, `at`, `radius`, `life`, `left` (seconds) |
 
 `battle.glows(fighter)` says whether a machine is hot enough to show through smoke. `battle.veiled(from,fighter)` says whether smoke hides it, where `from` is a point or another fighter.

@@ -15,21 +15,33 @@ const sector=(r0,r1,a,b,n)=>[...arc(r1,a,b,n),...arc(r0,b,a,n)]
 
 // One charge. z looks away from what it sticks to and z=0 is its foot. `open` spreads the claws, in radians.
 export function charge(f,open=0){
-  const n=far(f)?0:14
+  casing(f)
+  for(let i=0;i<3;i++)talon(f.at(O,[0,0,i*THIRD+PI/2]).at(CLAW,[0,-open,0]))
+}
+// Where a claw turns, on the spoke that is its own x axis.
+export const CLAW=[R+.03,0,.212],SPOKES=[0,1,2].map(i=>i*THIRD+PI/2)
+export function casing(f){
+  // From far away: the ring with its band, the lid, the lamp and the knuckles.
+  if(far(f)){
+    f.disk('cast/frame',[0,0,.118],'z',R,.236,.03,16);f.disk('band/light',[0,0,.145],'z',R+.014,.07,.01,16);f.disk('lid/light',[0,0,.27],'z',R-.07,.09,.04,12)
+    f.disk('steel/mid',[0,0,.32],'z',.18,.06,.01,10);f.disk('lamp',[0,0,.34],'z',.1,.03,.005,8)
+    for(let i=0;i<3;i++)f.at(O,[0,0,i*THIRD+PI/2]).pad('steel/mid',[R-.02,0,.24],.26,.16,.09,.026,.01)
+    return
+  }
   // The foot: a magnet ring round a pad of rubber.
-  pipe(f,'steel/mid',[[.15,0],[.27,0],[.285,.02],[.285,.07],[.15,.07]],40,n)
+  pipe(f,'steel/mid',[[.15,0],[.27,0],[.285,.02],[.285,.07],[.15,.07]],40,14)
   f.disk('rubber',[0,0,.035],'z',.155,.05,.008,30)
   // The body. A thick cast ring, open in the middle, with the coloured band round it that says what it is.
-  pipe(f,'cast/frame',[[.17,.06],[R-.03,.06],[R,.09],[R,.2],[R-.03,.232],[.17,.232]],48,far(f)?10:16)
-  pipe(f,'band/light',[[R-.02,.105],[R+.012,.112],[R+.012,.178],[R-.02,.185]],48,n)
+  pipe(f,'cast/frame',[[.17,.06],[R-.03,.06],[R,.09],[R,.2],[R-.03,.232],[.17,.232]],48,16)
+  pipe(f,'band/light',[[R-.02,.105],[R+.012,.112],[R+.012,.178],[R-.02,.185]],48,14)
   // The lid is held down by the claws and carries the fuze.
-  pipe(f,'lid/light',[[.13,.2],[R-.045,.2],[R-.045,.25],[.2,.318],[.13,.318]],42,far(f)?10:14)
-  pipe(f,'steel/mid',[[.118,.24],[.184,.24],[.184,.345],[.168,.362],[.13,.362],[.118,.348]],36,n)
+  pipe(f,'lid/light',[[.13,.2],[R-.045,.2],[R-.045,.25],[.2,.318],[.13,.318]],42,14)
+  pipe(f,'steel/mid',[[.118,.24],[.184,.24],[.184,.345],[.168,.362],[.13,.362],[.118,.348]],36,14)
   f.disk('dark',[0,0,.23],'z',.14,.04,.006,28)
-  f.turn('lamp',O,'z',[[.1,.24],[.1,.285],[.082,.316],[.05,.33]],far(f)?8:26);pipe(f,'nickel',[[.1,.24],[.119,.24],[.119,.29],[.1,.29]],28)
+  f.turn('lamp',O,'z',[[.1,.24],[.1,.285],[.082,.316],[.05,.33]],26);pipe(f,'nickel',[[.1,.24],[.119,.24],[.119,.29],[.1,.29]],28)
   for(let i=0;i<3;i++){
     const k=f.at(O,[0,0,i*THIRD+PI/2])
-    claw(k,open)
+    knuckle(k)
     // Bars over the lamp, thick enough to be stepped on.
     k.at([.072,0,.348]).pad('steel/mid',O,.13,.034,.026,.008,.004)
     // Between two claws: a filler plug, or the number of the charge.
@@ -40,18 +52,18 @@ export function charge(f,open=0){
     if(!f.lite)for(const s of [-1,0,1]){const q=f.at(O,[0,0,i*THIRD-PI/2+s*.42]).face([R+.012,0,.145],'x');q.pad('ink',[0,0,.0],.034,.05,.004,.004,.001)}
   }
 }
-// A talon: the knuckle sits on the rim, the spring behind it snaps the hook round the edge.
-function claw(k,open){
+// The knuckle sits on the rim.
+function knuckle(k){
   const x=R+.03,z=.2
   k.pad('steel/mid',[R-.075,0,.247],.17,.15,.05,.026,.01)
   for(const s of [-1,1])k.plate('steel/mid','y',[[R-.1,.2],[R-.1,.29],[R-.02,.305],[x+.055,.24],[x+.055,.17],[R+.0,.15]],s*.072-.017,s*.072+.017,.006)
   k.disk('dark',[x,0,z+.012],'y',.034,.2,.008,18)
-  const h=k.at([x,0,z+.012],[0,-open,0])
-  // The hook, seen from the side: x outwards, z along the axis of the charge.
-  h.plate('nickel','y',[[-.045,.05],[.03,.052],[.068,.01],[.074,-.09],[.05,-.19],[-.01,-.262],[-.105,-.292],[-.05,-.226],[-.02,-.17],[-.004,-.09],[-.012,-.03],[-.045,-.012]],-.05,.05,.014)
-  if(far(k))return
-  h.plate('dark','y',[[.05,.0],[.082,-.005],[.088,-.085],[.066,-.165],[.05,-.16],[.066,-.085]],-.024,.024,.005)
   stud(k.face([x,.101,z+.012],'y'),0,0,0,.022);stud(k.face([x,-.101,z+.012],'y',-1),0,0,0,.022)
+}
+// The hook that snaps round the edge, seen from the side: x outwards, z along the axis of the charge. It turns about y.
+export function talon(h){
+  h.plate('nickel','y',[[-.045,.05],[.03,.052],[.068,.01],[.074,-.09],[.05,-.19],[-.01,-.262],[-.105,-.292],[-.05,-.226],[-.02,-.17],[-.004,-.09],[-.012,-.03],[-.045,-.012]],-.05,.05,.014)
+  if(!far(h))h.plate('dark','y',[[.05,.0],[.082,-.005],[.088,-.085],[.066,-.165],[.05,-.16],[.066,-.085]],-.024,.024,.005)
 }
 
 // The arm that carries it: a cast beam out of the body, the motor of the wheel round its end, and a stay below that

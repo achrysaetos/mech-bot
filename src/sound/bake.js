@@ -3,6 +3,7 @@
 import {dice, seedOf, finish} from './dsp.js'
 import {GUNS, guess} from './guns.js'
 import {burn} from './guns/crane.js'
+import {GEAR} from './guns/gear.js'
 import {CHARACTERS, machine} from './machines.js'
 import {IMPACTS, FLIGHT} from './impacts.js'
 import {PLACE, room} from './place.js'
@@ -43,7 +44,7 @@ export function recipes({mechs,guns,radius}){
     if(charge)for(const s of (g.windups||[charge.seconds]).filter(Boolean))all[`gun.${g.id}.charge.${s}`]={...charge,seconds:s}
   }
   all['gun.cutter.burn']={db:-3,loops:true,make:burn}
-  add('hit',IMPACTS);add('hurt',WOUNDS);add('fly',FLIGHT);add('aid',SUPPORT);add('pit',COCKPIT)
+  add('hit',IMPACTS);add('hurt',WOUNDS);add('fly',FLIGHT);add('aid',SUPPORT);add('aid',GEAR);add('pit',COCKPIT)
   return all
 }
 // What a fight needs in its first seconds comes first.
