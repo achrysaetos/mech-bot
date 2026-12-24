@@ -234,11 +234,16 @@ for(const [i,mech] of mechs.entries()){
   }
 }
 // In a break a stand-in poses the mech, somewhere else and in another pose. All that hangs on it goes along.
-for(const b of stage(new Match({entries:mechs.map(mech=>({mech})),seed:+seed})).bodies){
+const pit=new Match({entries:mechs.map(mech=>({mech})),seed:+seed})
+for(const b of stage(pit).bodies){
   const {hull,view,fighter:{drive,mech}}=b,stand=new Drive(mech),at=new Vector3(),near=()=>{view.apply(b.stand??drive);return hull.ropes.length+hull.swings.length>4&&hull.ropes.every(r=>r.top.distanceTo(hull.out(r.part,r.root,at))<.1)&&hull.swings.every(s=>s.was.distanceTo(hull.out(s.part,s.hinge,at))<.1)}
   for(const p of hull.plates.filter(p=>p.thin&&p.area>1&&!hull.bolted(p)&&!view.hidden.has(p.part)))if(hull.swings.length<3)hull.sag(p,{at:p.centre},99);else if(hull.ropes.length<9)hull.tear(p)
   stand.pos.copy(drive.pos).add(at.set(30,0,9));stand.yaw=drive.yaw+2;stand.pose();drive.pose()
   for(const s of [null,stand,null]){b.stand=s;b.update(1/60);const angles=hull.swings.map(s=>s.angle);assert(near(),'cables or plates of '+mech.id+' stay behind');b.update(1/60);assert(hull.swings.every((s,i)=>Math.abs(s.angle-angles[i])<.2),'a jump of the mech swings its plates')}
+  // The crew hangs a new leg on before the rules know of it. No burst hose may come with it.
+  const f=b.fighter,ails=()=>{for(let i=0;i<40;i++)b.update(1/60);return [...b.ailing.sores.values()].filter(s=>s.w.zone==='legR').length}
+  f.wound({'hip.R':1,'knee.R':1,'ankle.R':1});pit.battle.step([{},{}]);assert.equal(ails(),3,'a dead leg shows it')
+  b.mend('legR',true);assert.equal(ails(),0,'old faults on a new leg')
   b.dispose();view.dispose()
 }
 // Nothing stays in the arena when the match is over.

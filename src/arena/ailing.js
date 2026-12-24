@@ -56,7 +56,7 @@ export class Ailing{
     for(const w of Object.values(works)){
       const zone=zones[w.zone],k=strain.k[w.id]??0
       let s=this.sores.get(w.id)
-      if(!k||!zone||zone.gone||zone.stowed){if(s)this.heal(s);continue}
+      if(!k||!zone||zone.gone||zone.stowed||zone.mended===strain){if(s)this.heal(s);continue}
       if(!s)this.sores.set(w.id,s={w,kind:w.spec.kind,push:0,drip:0,hot:0,next:0,leak:null,mark:null,runs:[],oil:0,worked:0,open:false})
       const {plate}=fighter.zones[w.zone],side=this.side(w),open=w.spec.kind==='barrel'?w.stage>0:!plate||plate[side]<=0
       s.k=k;s.stage=fighter.zones[w.zone].lost?DEAD:w.stage;s.gap=open?1:.35
