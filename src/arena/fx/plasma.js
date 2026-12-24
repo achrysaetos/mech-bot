@@ -10,9 +10,9 @@ import {between} from '../particles.js'
 import {PUFF} from '../gas.js'
 
 const {max,min,random,sin,cos,PI}=Math,V=()=>new Vector3()
-const SKIN=[.56,.42,1],LIT=[.78,.7,1],EMBER=[1,.42,.12],STEAM=[.3,.3,.32]
+const SKIN=[.64,.52,1],LIT=[.84,.78,1],EMBER=[1,.42,.12],STEAM=[.3,.3,.32]
 const BALL=.2,TICK=1/120
-const REACH=4,POP=.24        // metres that the arcs of a burst jump, as far as its splash, and seconds that they last
+const REACH=2.6,POP=.2       // metres that the arcs of a burst jump, and seconds that they last
 const SPATTER=6              // smaller marks round the big one
 // How hot the marks start: a wide patch of dull red steel with a small bright heart, and drops in between.
 const PATCH=.19,HEART=.4,DROP=.3
@@ -42,10 +42,10 @@ export const plasma=({root,fx,pipeline})=>{
   }
   function burst([x,y,z],dir){
     const i=-dir.x,j=-dir.y,k=-dir.z
-    pops.push({at:V().set(x,y,z),born:now,ways:Array.from({length:9},()=>V().randomDirection().addScaledVector(dir,-.5).normalize().multiplyScalar(REACH*between(.55,1)))})
+    pops.push({at:V().set(x,y,z),born:now,ways:Array.from({length:6},()=>V().randomDirection().addScaledVector(dir,-.5).normalize().multiplyScalar(REACH*between(.55,1)))})
     fx.light(x+i,y+j,z+k,LIT,800,.12);fx.light(x+i,y+j,z+k,EMBER,170,.8)
-    fx.spray(x+i*.3,y+j*.3,z+k*.3,i,j+.35,k,44,17,.034,{wide:.95,life:1.1})
-    fx.spray(x+i*.3,y+j*.3,z+k*.3,i*.8,j+.5,k*.8,20,9,.085,{wide:.9,heat:.9,life:2})
+    fx.spray(x+i*.3,y+j*.3,z+k*.3,i,j+.35,k,64,18,.036,{wide:.95,life:1.1})
+    fx.spray(x+i*.3,y+j*.3,z+k*.3,i*.8,j+.5,k*.8,30,10,.085,{wide:.9,heat:.9,life:2})
     fx.gas.add(PUFF,x+i*.6,y+j*.6+.3,z+k*.6,i*2,1.8,k*2,{size:1.3,life:1.1,color:STEAM,opacity:.32,burn:.5,rise:1.6,swell:1,turn:random()*6})
     if(y<1.4){fx.scorch(x,z,2.1,16);fx.skirt(x,z,5,.8,7,.7,{life:.8,opacity:.25})}
   }
@@ -131,8 +131,8 @@ export const plasma=({root,fx,pipeline})=>{
       }
       for(const b of pops){
         const t=(now-b.born)/POP,left=(1-t)**2
-        dot(b.at,.3+1.3*Math.sqrt(t),SKIN,24*left,1-t)
-        for(const w of b.ways)arc(b.at,V().copy(b.at).addScaledVector(w,min(1,.25+t*2.6)),.34,.015,34*left)
+        dot(b.at,.28+.75*Math.sqrt(t),SKIN,22*left,1)
+        for(const w of b.ways)arc(b.at,V().copy(b.at).addScaledVector(w,min(1,.25+t*2.6)),.26,.011,26*left)
       }
       for(const s of soft){
         const k=heat(s)
