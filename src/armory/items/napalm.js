@@ -138,8 +138,8 @@ function mortar(f){
   pipe(g,'steel/mid',[[BORE,BASE+.26],[W-.02,BASE+.26],[W,BASE+.3],[W,.88],[W+.02,.9],[W+.02,1.02],[BORE,1.02]],k,24)
   pipe(g,'soot/dark',[[BORE-.006,BASE+.3],[BORE+.004,BASE+.3],[BORE+.004,LIP-.04],[BORE-.006,LIP-.04]],k,20)
   // The mouth, in the colours of steel that has been hot.
-  pipe(g,'neck/frame',[[BORE,.86],[W+.03,.86],[W+.05,.9],[W+.05,.97],[BORE,.97]],k,24)
-  pipe(g,'lip/frame',[[BORE,.98],[W+.05,.98],[W+.085,1.03],[W+.085,1.08],[BORE,1.08]],k,24)
+  pipe(g,'neck/frame',[[BORE+.012,.86],[W+.03,.86],[W+.05,.9],[W+.05,.97],[BORE+.012,.97]],k,24)
+  pipe(g,'lip/frame',[[BORE+.012,.98],[W+.05,.98],[W+.085,1.03],[W+.085,1.08],[BORE+.012,1.08]],k,24)
   pipe(g,'soot/dark',[[BORE-.004,1.08],[W+.1,1.08],[W+.11,1.1],[W+.11,LIP-.03],[W+.08,LIP],[BORE+.02,LIP],[BORE-.004,LIP-.025]],k,24)
   // A rubber ring that lets the drum through and keeps the gas in.
   g.hoop('rubber',[0,0,LIP-.05],'z',BORE+.01,.392,.03,.006,k)
@@ -159,7 +159,7 @@ function mortar(f){
 function crane(f){
   const g=incline(f),k=n(f,24),up=LIP+.12,arm=[-POST.x,GAP],turn=atan2(arm[1],arm[0])
   g.link('chrome',[POST.x,0,POST.from+.08],[POST.x,0,up],.078,.008,k)
-  g.disk('cast/frame',[POST.x,0,up],'z',.14,.2,.016,k);g.disk('steel/mid',[POST.x,0,up+.12],'z',.09,.05,.012,f.lite?8:6)
+  g.disk('cast/frame',[POST.x,0,up],'z',.14,.22,.016,k);g.disk('steel/mid',[POST.x,0,up+.12],'z',.09,.05,.012,f.lite?8:6)
   const a=g.at([POST.x,0,up],[0,0,turn])
   a.hull('cast/frame','x',[[.05,0,0,.2,.2,.03],[.3,.02,0,.16,.2,.03],[ARM-.12,.03,0,.13,.2,.03],[ARM+.1,.02,0,.13,.2,.03]].map(([x,b,c,h,w,cut])=>[x,c,b,w,h,cut]),.012)
   if(!far(f))a.link('chrome',[.16,0,.12],[ARM-.2,0,.12],.026,.004,12)

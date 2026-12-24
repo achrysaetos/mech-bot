@@ -42,7 +42,7 @@ export default item
 function body(f,fit){
   shoe(f,-.46)
   spine(f);tank(f);valve(f);barrel(f);pumps(f);bell(f)
-  umbilical(f,fit,[-.68,-.34,.1])
+  umbilical(f,fit,[-.68,-.35,.1])
   if(fit)handle(f,fit,-.46)
 }
 
@@ -139,12 +139,12 @@ function coil(f){
 function pumps(f){
   const {x,y,z,l,r}=PUMP
   // Heat shield between the hot cage and the pumps.
-  f.hull('cast/frame','z',[[.52,X,.47,.5,.05,.02],[.6,X,.5,.66,.05,.02],[2.02,X,.5,.66,.05,.02],[2.14,X,.46,.46,.05,.02]],.012)
+  f.hull('cast/frame','z',[[.52,X,.47,.5,.05,.02],[.6,X,.5,.66,.05,.02],[2.02,X,.5,.66,.05,.02],[2.14,X,.46,.46,.05,.02]],.006)
   if(!f.lite){const t=f.face([X,.526,0],'y').at(O,[0,0,PI]);for(let i=0;i<6;i++)for(const s of [-1,1])t.pad('bore',[s*.265,.72+i*.2,0],.05,.12,.012,.02,.002)}
   for(const s of [-1,1])cylinder(f,[X+s*x,y,z+l],[X+s*x,y,z],r,{ports:0})
   for(const k of [z+.3,z+l-.24]){
     f.hull('steel/mid','y',[[.5,X,k,.62,.12,.02],[y-.05,X,k,.52,.12,.02]],.01)
-    if(!far(f))for(const s of [-1,1])f.hoop('steel/mid',[X+s*x,y,k],'z',r+.035,r-.004,.12,.01,f.lite?14:28)
+    if(!far(f))for(const s of [-1,1])f.hoop('steel/mid',[X+s*x,y,k],'z',r+.035,r-.004,.136,.01,f.lite?14:28)
   }
   // The line that takes the pressure back to the tank.
   if(!far(f))f.hose('copper/bronze',[[X-x,y,z+l+.02],[X-x-.02,y-.02,z+l+.12],[X-.36,y-.16,z+l+.1],[X-.43,.5,z+l-.1],[X-.43,.44,1.1],[X-.43,.4,.62],[X-.3,.34,.4]],.032)
@@ -152,7 +152,7 @@ function pumps(f){
   const top=TANK.y+TANK.r
   f.hull('steel/mid','z',[[-1.36,X,top+.04,.1,.05,.012],[-1.28,X,top+.06,.14,.07,.016],[.1,X,top+.06,.14,.07,.016]],.008)
   f.hull('cast/frame','y',[[.33,X,.07,.2,.1,.02],[top+.04,X,.07,.14,.08,.02]],.01)
-  if(!f.lite)for(let i=0;i<6;i++)f.pad('stencil',[X,top+.097,FULL+i*STROKE/5],.12,.006,.02,.003,.001)
+  if(!f.lite)for(let i=0;i<6;i++)f.pad('stencil',[X,top+.097,FULL+i*STROKE/5],.12,.006,.02,.002,.001)
   if(!far(f))eye(f,[X,.55,1.98],.62)
 }
 function sled(gun){
