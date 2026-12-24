@@ -9,7 +9,7 @@ import {cast} from '../combat/shapes.js'
 import {returns} from './crew.js'
 import {clearance, pathsIn} from './paths.js'
 import {corner} from './corners.js'
-import {bearing, called, dodge, flat, guard, shields, steer} from './feet.js'
+import {PAUSE, bearing, called, dodge, flat, guard, shields, steer} from './feet.js'
 import {STEP, BANDS, CHANCE, SMALL, WORTH, ahead, big, flight, guns, loaded, skips, throws, topples, tunnel, volley, worn, yields} from './gunnery.js'
 import {bare, pick, spot} from './marks.js'
 import {breath, flaw} from '../combat/wear.js'
@@ -51,13 +51,13 @@ export class Autopilot{
     this.tick=id*5%THINK;this.core=max(...Object.values(f.zones).filter(z=>z.vital).map(z=>z.max))
     this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),den:vector(),camps:0,hid:false,yaw:0,chest:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
     this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={};this.pain=0
-    this.way=0;this.gear=0;this.since=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
+    this.way=0;this.gear=0;this.since=this.lit=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
     this.pull={};this.gun=null;this.lead=0
     // The part that it shoots at, when it looks for a better one, and when it last saw this one (marks.js).
     this.mark=null;this.part=null;this.eyes=this.shown=0;this.taste={}
     // What its own damage makes it do: how much of it lies open and how far it turns its hips away (feet.js), how far
     // each bent gun shoots beside the mark, as far as it has found out, and whether it lets a sick reactor rest.
-    this.bared=this.cant=0;this.shields=shields(f);this.learnt={};this.rest=false
+    this.bared=this.cant=0;this.shields=shields(f);this.learnt={};this.rest=0
     this.plan=null;this.at=null;this.news=null;this.said=null;this.nook=null;this.left=null;this.mood={};this.orders={};this.noticed=0;this.threat=1;this.spent=0;this.heard=0;this.vent=false;this.puff=0;this.press={}
     // What it shoots at instead of the mech, where it throws a charge, and what it has said about the rival's gear.
     this.prey=this.toss=null;this.tossed=0;this.told=new Set()
@@ -323,10 +323,11 @@ export class Autopilot{
 
     const {dash}=this,way=dash?dash.way:this.way,gear=dash?2:this.gear
     const lit=f.lit||drive.boost>=.5,affords=heat=>this.warmth+heat<100
-    // A sick reactor cuts the thrusters after a while. It lets go of them just before, and burns in short hops.
+    // A sick reactor cuts the thrusters after a while. A good pilot lets go of them just before. Then it walks for a moment,
+    // and only a beginner pushes the button again at once.
     const most=breath(f)-mix(-1,.25,this.skill)
-    this.rest=this.rest?f.burn>.2:f.burn>most
-    const input={forward:0,side:0,steer:0,boost:gear===2&&!this.rest&&(lit||affords(HEAT.boost)),jump:this.hop&&affords(HEAT.jump),aim:this.spot.toArray(),target:mind.seen?foe.id:null}
+    if(f.cough||f.burn>most)this.rest=battle.time+PAUSE*min(1,1.6*this.skill)
+    const input={forward:0,side:0,steer:0,boost:gear===2&&battle.time>this.rest&&(lit||affords(HEAT.boost)),jump:this.hop&&affords(HEAT.jump),aim:this.spot.toArray(),target:mind.seen?foe.id:null}
     const turn=orders.face==='way'&&gear&&!dash?this.way:bearing(pos,this.spot)+(dash?0:this.cant)
     input.steer=clamp(wrap(turn-drive.yaw)*3.4/c.turn,-1,1)
     if(gear){const local=wrap(way-drive.yaw);input.forward=cos(local);input.side=sin(local)}
