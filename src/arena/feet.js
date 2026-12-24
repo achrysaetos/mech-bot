@@ -16,6 +16,9 @@ const SOON=.95                           // seconds ahead that it judges a cours
 const DASH=.5                            // seconds of one dodge
 const LEAP=1.3                           // seconds to get off the ground with leap jets
 const RAIN=1.8                           // seconds before they land in which it runs from lobbed shells
+const STARE=.35,BLINK=.2                 // seconds that it bears a loaded gun on it, on top of its reaction, and that this gun may look away
+const SIGHT=.1                           // seconds that a shell has to fly on after it was seen, for a step aside
+const CHILL=22                           // the most heat at which it spends a jolt on a guess, so that it can still dive
 const LIMP=.72                           // share of its walking speed below which it no longer trusts its legs
 const HURRY=2.1                          // seconds that the thrusters have to save over walking before it lights them for a way
 const CLOSER=6                           // metres to that place at which it lets go of them again
@@ -137,14 +140,15 @@ function strip({from,to,width},x,z){
   return hypot(x-from[0]-dx*u,z-from[1]-dz*u)-width/2
 }
 
-// The way that something heavy flies which is about to strike here, once there was time to see it.
+// The way that something heavy flies which is about to strike here, once there was time to see it. With side thrusters
+// also the way that a loaded heavy gun points.
 function danger(p){
   const {f,battle,react}=p,{pos,vel}=f.drive,size=girth(f.mech),eye=p.eye(pos)
   for(const s of battle.shots){
     if(battle.fighters[s.who].team===f.team||!big(s.spec)||s.spec.range-s.left<react*s.spec.speed||!p.sees(eye,s.at))continue
     const away=s.at.clone().sub(pos).setY(0),rush=s.vel.clone().setY(0).sub(vel)
     const t=clamp(-away.dot(rush)/max(1,rush.lengthSq()),0,1.2),miss=away.addScaledVector(rush,t).length()
-    if(t>.1&&miss<size+s.spec.splash*.8+.6)return atan2(s.vel.x,s.vel.z)
+    if(t>SIGHT&&miss<size+s.spec.splash*.8+.6)return atan2(s.vel.x,s.vel.z)
   }
   for(const e of battle.fighters){
     if(!e.alive||e.team===f.team||!(e===p.foe?p.mind.seen&&p.mind.view>react:p.sees(eye,e.centre)&&battle.sees(eye,e)))continue
@@ -154,7 +158,27 @@ function danger(p){
       if(d<w.spec.range&&dir.angleTo(to)*d<size*2)return atan2(to.x,to.z)
     }
   }
-  return null
+  return stared(p,size)
+}
+// A heavy cannon gives no warning, and close by nobody sees its shell in time. With side thrusters it does not wait for
+// that shot: a loaded gun which has pointed at it for a moment is enough. So whoever holds the aim and waits can shoot
+// after the jolt.
+function stared(p,size){
+  const {f,foe,battle,react}=p,{time}=battle,jets=f.system?.('sidejets')
+  if(!jets||jets.lost||jets.clock||f.heat>CHILL||p.charging||!foe?.alive||!p.mind.seen||foe.overheated||foe.venting||foe.open||foe.stun>0||foe.swap)return null
+  const gun=guns(foe).find(({spec,phase,clock})=>{
+    if(!big(spec)||spec.lob||spec.kind!=='shell'||spec.windup>=react||phase!=='ready'||clock)return false
+    const {at,dir}=foe.drive.bore(spec.mounts[0]),to=f.centre.sub(at),d=to.length()
+    return d<min(spec.range,spec.speed*(react+SIGHT))&&dir.angleTo(to)*d<size*1.2
+  })
+  if(!gun)return null
+  // The barrel may leave it for a blink, but no longer.
+  if(p.stare?.foe!==foe||time-p.stare.last>BLINK)p.stare={foe,since:time}
+  p.stare.last=time
+  if(time-p.stare.since<STARE+react)return null
+  p.stare=null
+  const to=f.centre.sub(foe.drive.pos)
+  return atan2(to.x,to.z)
 }
 // One sharp step aside, mostly to the same side. Then it takes a few seconds to gather itself, and a
 // second shot in that time will find it.

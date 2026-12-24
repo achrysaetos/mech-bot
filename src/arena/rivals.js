@@ -19,8 +19,9 @@ export const RIVALS=[
   // steel it cannot follow anybody who keeps moving.
   {id:'kessel',name:'Kessel',mech:'broadside',line:'Pins you with rockets, walks in, and burns you when your guns are empty.',skill:.6,call:'breach',
     loadout:{right:'rotary',left:'flamethrower',shoulders:'rockets',back:'overdrive',hip:null,armor:'heavy'}},
-  // It wants your big shot to miss. The thrusters see to that, and until the next one is loaded it has everything it
-  // owns in your back. Whoever keeps the shot until it has jolted has beaten it.
-  {id:'wren',name:'Wren',mech:'stiletto',line:'Draws your big shot, jolts aside, and is behind you before the next one is loaded.',skill:.6,call:'cutter',
-    loadout:{right:'smg',left:'smg',shoulders:'swarm',back:'sidejets',hip:'smoke',armor:null}}
+  // It wants your big shot to miss and then your back. The twin guns sting you from afar, the thrusters throw it aside, and
+  // fire is what gets through thick plates. It has one jolt every few seconds and none when it is hot, so whoever holds
+  // the aim until then hits it.
+  {id:'wren',name:'Wren',mech:'stiletto',line:'Stings you from afar, jolts aside when you aim a big gun, and sets fire to your back.',skill:.6,call:'cutter',
+    loadout:{right:'smg',left:'flamethrower',shoulders:'guns',back:'sidejets',hip:null,armor:null}}
 ]
