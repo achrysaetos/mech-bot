@@ -1,7 +1,6 @@
 // The mortar, the flak gun and the twin guns: the spot that is marked, shells that burst beside their target, and
 // barrels that take turns. An argument picks tests by a part of their name.
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
 import {Battle} from '../src/combat/battle.js'
 import {spotted, reaches} from '../src/armory/items/mortars/rules.js'
 import {loadMech} from './mechs.mjs'
@@ -9,8 +8,8 @@ import {loadMech} from './mechs.mjs'
 const [kestrel,stiletto,broadside,thunderhead]=await Promise.all(['kestrel','stiletto','broadside','thunderhead'].map(loadMech))
 const flat=([x,,z],[a,,b])=>Math.hypot(x-a,z-b)
 // Two mechs that face each other. `mine` and `theirs` give their inputs, `each` looks at the battle after every tick.
-function duel(mech,foe,{far=45,seconds=6,solids=[],mine=()=>({}),theirs=()=>({}),each,hold=true}={}){
-  const battle=new Battle({seed:5,toughness:50,arena:{solids},fighters:[{mech,at:[0,0]},{mech:foe,at:[0,far],yaw:Math.PI}]}),[f,e]=battle.fighters,events=[]
+function duel(mech,foe,{far=45,seconds=6,solids=[],mine=()=>({}),theirs=()=>({}),each,hold=true,toughness=50}={}){
+  const battle=new Battle({seed:5,toughness,arena:{solids},fighters:[{mech,at:[0,0]},{mech:foe,at:[0,far],yaw:Math.PI}]}),[f,e]=battle.fighters,events=[]
   for(let i=0;i<seconds*120;i++){
     if(hold){f.drive.pos.set(0,0,0);e.drive.pos.set(0,0,far)}
     const t=i/120,new_=battle.step([{aim:e.centre.toArray(),target:1,...mine(t,e,f)},{aim:f.centre.toArray(),target:0,...theirs(t,e,f)}])
@@ -123,10 +122,15 @@ const tests={
     assert.equal(heavy.of('fall',1).length,0);assert.ok(heavy.of('stagger',1).length)
     assert.equal(duel(m,stiletto,{mine:()=>({[slot]:true}),seconds:4}).of('swat').length,0,'on the ground it only hurts')
   },
-  'a drone in the air is struck on its own'(){
-    const [m,slot]=wears(kestrel,'flak'),zone=Object.keys(thunderhead.zones).find(z=>z.startsWith('arm'))
-    const {of}=duel(m,thunderhead,{far:60,seconds:4,mine:t=>({aim:[0,30,40],[slot]:t>1}),each:b=>{b.drones=[{who:1,team:b.fighters[1].team,zone,at:new Vector3(2.5,30,40),vel:new Vector3(),r:1.7}]}})
-    assert.ok(of('flak').some(e=>e.met==='drone'));const hits=of('hit',1);assert.ok(hits.length&&hits.every(h=>h.struck===zone))
+  'flak takes attack drones out of the air, and spares the mech that sent them'(){
+    const [m,slot]=wears(kestrel,'flak'),foe=thunderhead.wear({back:'drones'});let first=null
+    const {of,e}=duel(m,foe,{far:60,seconds:20,toughness:2.5,theirs:t=>({back:t<.1}),mine:(t,e,f)=>{
+      const [d]=first?.battle.drones.filter(d=>d.at.distanceTo(e.middle)>20)??[];if(!d)return {}
+      return {aim:d.at.clone().addScaledVector(d.vel,d.at.distanceTo(f.centre)/f.weapons.flak.spec.speed).toArray(),steer:turn(f,d.at.toArray()),[slot]:true}
+    },each:battle=>{first??={battle}}})
+    assert.ok(of('flak').some(b=>b.met==='drone'));assert.ok(e.zones.drone0.lost&&e.zones.drone1.lost,'they still fly')
+    const met=new Set(of('flak').filter(b=>b.met==='drone').map(b=>b.shot)),hits=of('hit',1).filter(h=>met.has(h.shot))
+    assert.ok(hits.length&&hits.every(h=>/^drone/.test(h.struck)),'splinters reached the mech as well')
   },
   'the barrels of the twin guns take turns'(){
     const [m,slot]=wears(broadside,'guns'),back=[0,0]
