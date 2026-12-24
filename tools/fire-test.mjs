@@ -1,10 +1,13 @@
 // Burning fuel: how far the stream goes, what it sticks to, and what puts it out. An argument picks tests by a part
 // of their name: node tools/fire-test.mjs wall
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {PerspectiveCamera, Vector3} from 'three'
 import {Battle} from '../src/combat/battle.js'
 import {BURN, FIRE, outward} from '../src/combat/fire.js'
 import {solid} from '../src/combat/shapes.js'
+import {Match} from '../src/arena/match.js'
+import {Score} from '../src/sound/score.js'
+import {order, recipes} from '../src/sound/bake.js'
 import {loadMech} from './mechs.mjs'
 
 const [kestrel,thunderhead,stiletto]=await Promise.all(['kestrel','thunderhead','stiletto'].map(loadMech))
@@ -98,6 +101,27 @@ const tests={
   'nothing burns on into the next round'(){
     const {battle,e,run}=meet();run(3,SPRAY);assert.ok(e.burning);battle.clear();assert.equal(e.burning,0);assert.deepEqual(e.fire,{})
     assert.equal(battle.fields.length,0);assert.equal(burns(run(1)).length,0)
+  },
+  'fire is heard for as long as it burns'(){
+    const {error}=console,wrong=[];console.error=(...x)=>wrong.push(x.join(' '))
+    try{
+    const listen=(mech,id,far)=>{
+      const match=new Match({entries:[mech,thunderhead].map(mech=>({mech,pilot:'player'})),seed:2}),{battle}=match,[f,e]=battle.fighters,stock=recipes(order([mech,thunderhead])),played=[],loops={}
+      const mixer={live:true,stock:new Map(Object.entries(stock)),ear:{x:0,y:20,z:0},has:n=>n in stock,play(n){assert.ok(n in stock||/after$/.test(n),n);played.push(n);return {}},
+        hold(n){assert.ok(stock[n]?.loops,n);const l={gain:-60};(loops[n]??=[]).push(l);return {set(o){l.gain=o.gain??0},end(){l.gain=-60}}},cut(){},listen(){},tempo(){},resound(){},track(){},hush(){},duck(){},daze(){}}
+      const score=new Score(mixer,{camera:new PerspectiveCamera(),pace:1,watch:0},{noises:[],weather:{rain:0,wind:[0,0],flash:0},crowd:{mood:.3}}),loud=n=>(loops[n]??[]).filter(l=>l.gain>-34).length
+      const run=(seconds,input={})=>{for(let i=0;i<seconds*60;i++){for(let k=0;k<2;k++){f.drive.pos.set(-far/2,0,24);e.drive.pos.set(far/2,0,24);f.drive.yaw=Math.PI/2;for(const ev of battle.step([{aim:e.centre.toArray(),...input},{}]))score.event(ev)};score.update(1/60,match,1/60)}}
+      while(match.phase!=='fight')match.step()
+      score.reset(match);run(1);run(2,trigger(mech,id));return {played,loud,run}
+    }
+    const spray=listen(flame,'flamethrower',18)
+    assert.equal(spray.loud('gun.flamethrower.burn'),1);assert.ok(spray.loud('gun.flamethrower.blaze')>0);assert.ok(spray.played.includes('gun.flamethrower.alight'))
+    assert.equal(spray.played.filter(n=>n==='gun.flamethrower.shot').length,1,'it catches again while it burns')
+    spray.run(.5);assert.equal(spray.loud('gun.flamethrower.burn'),0);assert.ok(spray.played.includes('gun.flamethrower.after'));spray.run(9);assert.equal(spray.loud('gun.flamethrower.blaze'),0)
+    const drum=listen(canister,'napalm',40);drum.run(3)
+    assert.ok(drum.played.includes('gun.napalm.land')&&!drum.played.some(n=>n==='hit.burst'));assert.ok(drum.loud('gun.napalm.blaze')>0);
+    }finally{console.error=error}
+    assert.deepEqual(wrong,[])
   },
   'the same fight twice'(){
     const play=()=>JSON.stringify(meet().run(4,SPRAY));assert.equal(play(),play())
