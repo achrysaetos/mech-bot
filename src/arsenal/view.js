@@ -14,7 +14,8 @@ export const ARENA={signal:[0xd98a1c,.11,.235,0xff9a12,2.6],hot:[0xffd9a0,.07,.2
 
 // A blueprint that is nothing but the gun.
 export function gunMech(gun){
-  if(!made.has(gun))made.set(gun,blueprint(gun,mounted(gun,{joint:'plate',at:O},LAMPS,{mounts:[gun.muzzle].flat().map(()=>gun.id)})))
+  const m=gun.muzzle,ends=Array.isArray(m?.[0])?m.length:1
+  if(!made.has(gun))made.set(gun,blueprint(gun,mounted(gun,{joint:'plate',at:O},LAMPS,{mounts:Array(ends).fill(gun.id)})))
   return made.get(gun)
 }
 // What a gun throws out after a shot, base at the origin, along +z.

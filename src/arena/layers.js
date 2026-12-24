@@ -7,6 +7,7 @@ import {laser} from './fx/laser.js'
 import {plasma} from './fx/plasma.js'
 import {support} from './support.js'
 import {armoury} from './armoury.js'
+import {shoulders} from './fx/shoulders.js'
 import {sound} from '../sound/index.js'
 import {breakroom} from './breakroom.js'
 
@@ -18,6 +19,7 @@ export const layers=[
   plasma,
   support,
   armoury,
+  shoulders,
   sound,
   breakroom
 ]

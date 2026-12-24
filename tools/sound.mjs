@@ -1,6 +1,7 @@
 // Listen to the sounds without the game.
 //   node tools/sound.mjs                              every sound of a duel, with its level and length
 //   node tools/sound.mjs wav gun.howitzer kestrel.    matching sounds as checks/sound/<name>.wav
+//       --wear=shoulders:mortars (what the mechs carry)
 //   node tools/sound.mjs fight --seconds=30           a whole fight as the page mixes it, checks/sound/fight.wav
 //       --mechs=kestrel,thunderhead --seed=7 --from=0 --watch=0 (seat of one mech) --player --film (with the picture)
 //       --round=2 (its sky and weather) --sharp (every pixel, slow) --bare (without the interface) --skill=.75
@@ -14,6 +15,7 @@ import {order, recipes, cook} from '../src/sound/bake.js'
 import {RATE, peak} from '../src/sound/dsp.js'
 import {loadMech} from './mechs.mjs'
 import {load} from './clips.mjs'
+import {read} from '../src/armory/loadout.js'
 
 const args=process.argv.slice(2),words=args.filter(a=>!a.startsWith('--')),opts=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v='1']=a.slice(2).split('=');return [k,v]}))
 const names=(opts.mechs||'kestrel,thunderhead').split(','),out='checks/sound'
@@ -28,7 +30,7 @@ export function wav(channels,rate=RATE){
 if(words[0]==='fight')await fight()
 else{
   await load()
-  const all=recipes(order(await Promise.all(names.map(loadMech)))),save=words[0]==='wav',like=words.slice(save?1:0)
+  const all=recipes(order((await Promise.all(names.map(loadMech))).map(m=>m.wear(read(opts.wear))))),save=words[0]==='wav',like=words.slice(save?1:0)
   for(const name of Object.keys(all).filter(n=>!like.length||like.some(l=>n.includes(l)))){
     const from=performance.now(),s=cook(name,all[name]),took=performance.now()-from
     console.log(name.padEnd(30),(s.db>0?'+':'')+s.db.toFixed(1).padStart(5)+' dB',String(s.takes.length).padStart(3)+(s.loops?' loop':' take'),(s.takes[0].length/RATE).toFixed(2).padStart(6)+' s','peak',Math.max(...s.takes.map(peak)).toFixed(2),took.toFixed(0).padStart(5)+' ms')

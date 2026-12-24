@@ -1,5 +1,5 @@
 import {fade, shape, low, stack, clip, level, between} from '../dsp.js'
-import {clack, hit, slide, ram, casing, cannon, tube, report} from '../parts.js'
+import {clack, hit, slide, ram, casing, cannon, report} from '../parts.js'
 
 const {}=Math
 
@@ -25,9 +25,5 @@ export const thunderhead={
         [slide(rnd,.5,{from:420,to:800}),1.95,.6],[part(.54,1),2.02,.45],[clack(rnd,{size:2.6,life:.14}),2.42,.6],[clack(rnd,{size:4,life:.26}),2.02+.262/rate+.14,1.1]],3.3)
     }}
   },
-  hullgun:{shot:{db:-12,takes:5,make:rnd=>stack([[cannon(rnd,{size:.5,punch:1,boom:.2,metal:.2,low:620,seconds:.16}),0,.45],[report(rnd,'blast-machinegun',{rate:.95,time:.05,hold:.03}),0,1],[hit(rnd,'gun-bolt',1.2),.035,.2]],.3)}},
-  mortars:{
-    shot:{db:-1,takes:4,make:rnd=>tube(rnd,{pitch:84})},
-    after:{db:-15,takes:2,make:rnd=>stack([[ram(rnd,.85,{pitch:80}),.38,.6],[clack(rnd,{size:2.4,life:.12}),.36,.5],[clack(rnd,{size:3,life:.18}),1.24,1]])}
-  }
+  hullgun:{shot:{db:-12,takes:5,make:rnd=>stack([[cannon(rnd,{size:.5,punch:1,boom:.2,metal:.2,low:620,seconds:.16}),0,.45],[report(rnd,'blast-machinegun',{rate:.95,time:.05,hold:.03}),0,1],[hit(rnd,'gun-bolt',1.2),.035,.2]],.3)}}
 }

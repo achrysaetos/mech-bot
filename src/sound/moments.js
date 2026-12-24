@@ -4,6 +4,7 @@
 // The events are described in src/combat/README.md. An event without an entry is silent.
 import {rowOf} from '../mech/carried.js'
 import {voiceOf} from './bake.js'
+import {FALL} from './guns/shoulders.js'
 
 const {min,max,abs,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),between=(a,b)=>a+(b-a)*random()
 const SMALL=/^(smoke|interceptor|brick\d?)$/           // boxes on the armour, not limbs
@@ -46,6 +47,17 @@ export const MOMENTS={
     const {f}=this.actors[who],own=this.own(who),chest=()=>this.chest(f)
     this.say('gun.'+voiceOf(weapon)+'.'+what,chest(),{when,follow:chest,near:own,gain:own?2:0})
   },
+  // Bombs on their way to a marked spot. They are heard there, and louder by whoever stands on it.
+  mark({at,weapon,radius,left},{when}){
+    const {mine}=this,under=mine&&mine.f.drive.pos.distanceTo({x:at[0],y:0,z:at[2]})<radius*1.6
+    this.say('gun.'+voiceOf(weapon)+'.falls',[at[0],12,at[2]],{when:when+max(0,left-FALL),gain:under?6:0,near:under})
+  },
+  // A flak shell bursts in the air, and takes along what it was fired at.
+  flak({at,weapon,met,shots},{when}){
+    this.say('gun.'+voiceOf(weapon)+'.bursts',at,{when,rate:between(.94,1.06),gain:met==='end'?-5:shots.length?2:0})
+    if(shots.length)this.say('hit.flak',at,{when:when+.02,gain:-3})
+  },
+  swat({who,at},{when}){this.say('hurt.gut',at,{when,gain:2});if(this.own(who))this.excite(.1)},
   backblast({at,who},{when}){this.say('aid.backblast',at,{when,near:this.own(who)})},
   spent({who},{when}){if(this.own(who))this.tell('pit.empty',{when})},
   empty(e,o){MOMENTS.spent.call(this,e,o)},

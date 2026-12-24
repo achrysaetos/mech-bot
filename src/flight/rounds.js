@@ -52,6 +52,11 @@ export const ROUNDS={
     smoke:{from:.08,spread:.075,dense:1.3,life:.7,tone:PALE,ragged:1,gap:1.6,curl:.5},ember:.07,glow:{power:60,radius:11}},
   siege:{body:'siege',spin:0,sway:[.12,.9],motor:{length:7,width:.36,power:11,lights:.06,flow:22},
     smoke:{from:.42,spread:.8,dense:3.6,life:2,tone:PALE,ragged:1,gap:2,curl:1.4},ember:.07,glow:{power:900,radius:30}},
+  // The bombs of the shoulder mortar, as thick as its pipes, and the shells of the flak gun.
+  mortar:{body:'bomb',spin:1.2,every:1,tracer:{hue:HOT,power:7,width:.05},
+    smoke:{from:.08,spread:.05,dense:.2,life:.6,tone:GREY,ragged:.8,gap:2,curl:.3},glow:{power:8,radius:6}},
+  flak:{body:'cannon',spin:30,every:1,tracer:{hue:[1,.6,.22],power:26,width:.055},
+    smoke:{from:.03,spread:.08,dense:.2,life:.22,tone:GREY,ragged:.5,gap:3,curl:.3},glow:{power:22,radius:8}},
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:2.5,life:.13,hot:.5}},
@@ -61,7 +66,7 @@ export const ROUNDS={
 
 // How big a weapon looks: 1 for a rifle round of 38 points.
 const heft=damage=>Math.min(2.3,Math.max(.34,Math.sqrt(damage/38)))
-const SIZE={dart:k=>Math.max(.6,.8*k-.57),cannon:k=>.62+.8*k,ap:k=>.6+.4*k,he:k=>.55+.32*k,bomb:k=>.7+.4*k,missile:k=>.7+.5*k,guided:k=>.7+.5*k,rocket:k=>.7+.5*k}
+const SIZE={mortar:()=>1.5,flak:()=>1.25,dart:k=>Math.max(.6,.8*k-.57),cannon:k=>.62+.8*k,ap:k=>.6+.4*k,he:k=>.55+.32*k,bomb:k=>.7+.4*k,missile:k=>.7+.5*k,guided:k=>.7+.5*k,rocket:k=>.7+.5*k}
 const guess=s=>s.kind==='beam'?'beam':s.kind==='missile'?s.homing<1?'rocket':s.damage>10||s.splash>=2?'missile':'micro'
   :s.lob?'bomb':s.drop?'he':s.speed>=300?'dart':s.radius>=.3&&s.speed<240?'bolt':s.damage>=25?'ap':'cannon'
 const known=new WeakMap()
