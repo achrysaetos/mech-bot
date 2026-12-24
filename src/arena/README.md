@@ -158,7 +158,7 @@ It measures how long plans last, how often a watcher names the plan from what ca
 
 There are two views, and V switches between them. The game starts with the raised one, `high`. Its sight is [overview.js](overview.js): the mouse moves the crosshair over the picture, and only Q and E turn the view round the mech. Near an enemy the crosshair is carried along, so that a part can be picked while both mechs move. The gun shoots from its muzzle to what is under the crosshair, and "Blocked" means that something stands in between. The low view, `shoulder`, turns with the mouse. On a touch screen the raised view follows the enemy by itself.
 
-Nothing is drawn on the enemy to show which part is aimed at. The part is named beside the crosshair and marked on the small figure of the enemy at the edge, and the point in the middle of the crosshair turns red.
+Nothing is drawn on the enemy to show which part is aimed at. The part is named beside the crosshair, with its guns and with what shows of its damage from there: in amber where a shot gets in, and nothing for a part that is whole. The point in the middle of the crosshair turns red.
 
 None of these files needs a browser, so `hands-sim.mjs` can play with the same sight:
 
@@ -191,10 +191,12 @@ No screen has a bar or a number for the health of a mech. It is read off the mac
 
 - **Own mech.** The figure in the corner is a cutaway of this very mech. `keep()` in [cutaway.js](cutaway.js) gets its triangles while it is built, and the drawing has its real plates and its real frame. The light skin is the armour. Front plates crack and get darker, side and top plates get thinner, and a plate that breaks falls off and leaves the frame open. The signs are the machinery, where it sits in the mech: a bearing for a joint, a muzzle for a barrel, rounds for a loader, a ring for the reactor, fins for the radiator, a nozzle, a wheel for the balance and a lens. A sign appears when its piece is worn, and it breaks as the piece does, so that it can be read without its colour. The figure moves as the mech does.
 - **Words.** At most three lines name what is wrong, each with a line to its part. A new one comes first for five seconds, then the worst. What is only worn is told for these five seconds, if there is room, and then only its sign stays.
-- **Core.** It holds, is cracked, breached or going. From breached on, a lamp lights the lower edge of the picture. The instruments swing with a hit, go out when the reactor stutters, and worn sensors send noise from the sides.
-- **Rival.** Under its name stands what its gunner would call out: what just broke, or else the worst that can be seen from outside. What is only worn does not show from outside, so it is not told.
+- **Core.** It holds, is cracked, breached or going. From cracked on, the word stands beside the name of each mech, and nothing takes its place. From breached on, a lamp lights the lower edge of the picture. The instruments swing with a hit, and worn sensors send noise from the sides. When the reactor cuts out the instruments go dark, at most every ten seconds, and only dim in between.
+- **Advice.** The first time in a match that machinery of a kind fails, the line in the middle says what to do about it, once nothing else has to be said. The words are those of the crew chief, `advice` in [chief.js](chief.js). A part that is lost is always told, at once.
+- **Rival.** Two lines stand under its name. The first says what leaves it open or what stance it is in. The second is what your gunner calls out: what just broke, or else the worst that can be seen from outside. What is only worn does not show from outside, so it is not told.
+- **Guns.** The circle of the gun stands where the next shot goes, with the bend of a barrel and all scatter in it, see `impact` in [readout.js](readout.js). A gun that is stuck is red in the list, at the crosshair and on the button for a finger.
 
-Every word comes from the tables in [condition.js](condition.js). `condition(f,zone)` gives a short text for one part, or "" while it is whole. `faults(f)` gives all that is wrong, the worst first, `broken(f)` a list for a result, and `news(e,f)` the line for an event. A new kind of machinery in [mech/works.js](../mech/works.js) needs a row in `WORKS` there and a sign in `SIGNS`.
+Every word comes from the tables in [condition.js](condition.js). `condition(f,zone)` gives a short text for one part, or "" while it is whole, and `outlook(f,zone,side)` what of it shows from one side. `faults(f)` gives all that is wrong, the worst first, `broken(f)` a list for a result, and `news(e,f)` the line for an event. A new kind of machinery in [mech/works.js](../mech/works.js) needs a row in `WORKS` there and a sign in `SIGNS`.
 
 A limb is drawn again only when a step of its damage can be seen, and the figure at most 24 times a second.
 

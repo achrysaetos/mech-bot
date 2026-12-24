@@ -4,6 +4,7 @@ import {Matrix4, Vector3, MathUtils} from 'three'
 import {triggers, impact, landing, HOT, COOLED} from './readout.js'
 import {partName} from './names.js'
 import {reticle} from './reticle.js'
+import {outlook} from './condition.js'
 
 const {PI,min,max,abs,atan2,hypot,cos,sin,round,ceil,exp}=Math,{clamp,smoothstep}=MathUtils
 export const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
@@ -13,7 +14,7 @@ const LOW=.42,HIGH=-.42
 const mixed=(a,b,u)=>'#'+[1,3,5].map(i=>round(MathUtils.lerp(parseInt(a.slice(i,i+2),16),parseInt(b.slice(i,i+2),16),u)).toString(16).padStart(2,'0')).join('')
 
 export function glass(){
-  const canvas=document.createElement('canvas'),c=canvas.getContext('2d'),view=new Matrix4(),at=new Vector3(),spot={x:0,y:0,w:0}
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d'),view=new Matrix4(),at=new Vector3(),way=new Vector3(),spot={x:0,y:0,w:0}
   canvas.id='arenaGlass';canvas.setAttribute('aria-hidden','true')
   canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none'
   document.body.append(canvas)
@@ -43,10 +44,10 @@ export function glass(){
   }
 
   // ---- The part under the crosshair ----
-  // Its name stands beside the crosshair, below the words at the top. Nothing is drawn on the enemy: the
-  // figure at the edge shows where the part is.
+  // Its name stands beside the crosshair, below the words at the top, with its guns and what is wrong with it. Nothing
+  // is drawn on the enemy.
   const nameAt=sight=>max(sight.y,words+6+87*S)
-  function aimed(sight,dt){
+  function aimed(sight,dt,f){
     const now=sight.part&&sight.part.who+sight.part.zone
     if(now!==part){part=now;partFor=0}
     partFor+=dt
@@ -58,6 +59,12 @@ export function glass(){
     const plan=e.mech.zones[zone.name],name=partName(e.mech,zone.name),guns=plan.weapons.length>1||/^(arm|leg)/.test(zone.name)?plan.weapons.filter(id=>!e.weapons[id].disabled&&e.weapons[id].held!==false).map(id=>e.weapons[id].spec.name||id):[]
     text(name.toUpperCase(),x+10*S,y,{size:17,alpha:(zone.lost?.5:1)*show})
     if(guns.length&&!zone.lost)text(guns.join(', '),x+10*S,y+19*S,{size:14,weight:500,alpha:.8*show})
+    // In amber where a shot from here gets in. On a narrow screen it takes two lines.
+    const {text:harm,open}=outlook(e,zone.name,e.facing(zone.name,way.copy(sight.goal).sub(f.centre).normalize())),low=y+(guns.length&&!zone.lost?38:19)*S
+    if(!harm)return
+    c.font=`600 ${round(14*S)}px ${FONT}`
+    const lines=c.measureText(harm).width>width-x-16*S?harm.split(', '):[harm]
+    lines.forEach((words,i)=>text(words,x+10*S,low+i*17*S,{size:14,color:open?YOU:INK,alpha:show}))
   }
 
   // ---- The crosshair ----
@@ -93,7 +100,7 @@ export function glass(){
   }
   function guns(f,x,y,list,keys){
     list.forEach((t,i)=>{
-      const r=(104+i*13)*S,low=side(0),lit=t.state==='wind'?YOU:t.state==='hot'?FOE:INK
+      const r=(104+i*13)*S,low=side(0),lit=t.state==='wind'?YOU:t.state==='hot'||t.state==='jam'?FOE:INK
       if(t.state==='lost'||t.state==='empty'){
         c.setLineDash([3*S,5*S]);arc(x,y,r,side(0),side(1),INK,2*S,.3);c.setLineDash([])
       }else{
@@ -149,9 +156,9 @@ export function glass(){
 
   // ---- Guns that the crane brings ----
   function drops(f,sight,keys){
-    // Nothing is written over the player's own mech, nor one name over the other: a marker steps aside.
-    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=max(height*.17,words+30*S),low=height*.7
-    const taken=sight.part?[[sight.x+(sight.x>width-270*S?-206:208)*S,nameAt(sight)-63*S]]:[]
+    // Nothing is written over the player's own mech, nor over its figure at the edge, nor one name over the other: a marker steps aside.
+    const own=project(at.copy(f.centre)),tall=f.mech.height*eyeScale/own.w*.6,midX=own.x,midY=own.y,side=46*S,edge=width-(keys?244:46)*S,high=max(height*.17,words+30*S),low=height*(keys?.62:.7)
+    const taken=sight.part?[[sight.x+(sight.x>width-270*S?-206:208)*S,nameAt(sight)-56*S]]:[]
     const free=(x,y)=>!(abs(x-midX)<tall*.75&&abs(y-midY)<tall)&&taken.every(([u,v])=>abs(x-u)>92*S||abs(y-v)>50*S)
     for(const r of match.battle.racks??[]){
       if(!r.gun||r.phase==='leaving'||r.taker!==null&&r.taker!==f.id)continue
@@ -192,7 +199,7 @@ export function glass(){
     const {x,y}=project(sight.goal);sight.x=x;sight.y=y
     const list=triggers(f),keys=hands.mode!=='touch'
     drops(f,sight,keys);danger(f,sight,dt)
-    aimed(sight,dt);circle(hands,f,sight,list,dt)
+    aimed(sight,dt,f);circle(hands,f,sight,list,dt)
     heat(f,sight.x,sight.y,list,hands.gun?.spec.slot,keys);guns(f,sight.x,sight.y,list,keys)
   }
   return {canvas,update,

@@ -11,7 +11,7 @@ const DROP=9                                            // metres that a loose p
 const LAST={knee:'seize',hip:'seize',ankle:'seize',shoulder:'seize',elbow:'seize',motor:'seize',feed:'seize',thruster:'nozzle',cooling:'radiator',optics:'glass'}
 const KNOCK=.34                                          // seconds into its sound at which a jammed gun is struck
 // When a mech strikes its jammed gun, as shares of the time that it needs: where the `jam` motion in its handling.js hits.
-const knocks=(mech,weapon)=>{const hits=rowOf(mech,weapon)?.jam?.keys?.filter(k=>k.ease==='hit').map(k=>k.t);return hits?.length?hits:[.45,.7]}
+export const knocks=(mech,weapon)=>{const hits=rowOf(mech,weapon)?.jam?.keys?.filter(k=>k.ease==='hit').map(k=>k.t);return hits?.length?hits:[.45,.7]}
 // What the player's own shots do far away is louder than it would be, small hits most of all. He listens for it.
 const dealt=(score,by,who,damage=0)=>score.own(by)&&!score.own(who)?clamp(17-damage/8,8,15):0
 export const HELD=.2                                    // pulses closer than this are one beam, in seconds
@@ -111,11 +111,12 @@ export const MOMENTS={
     if(this.own(who))this.warn('lost',when+.25)
   },
   // ---- Armour and machinery, see src/combat/wear.js ----
-  // A plate tears off. It falls as long as it has to, and lands on the side that the shot came from.
-  breach({who,by,zone,side,at,dir=[0,0,0]},{when}){
+  // A plate tears off. It falls as long as it has to, and lands on the side that the shot came from. A head has none that
+  // could fall: `fell` is what the picture shows.
+  breach({who,by,zone,side,at,dir=[0,0,0],fell=1},{when}){
     const {f}=this.actors[who],own=this.own(who),size=dealt(this,by,who,60)+clamp(3*log2((f.zones[zone].whole?.[side]??60)/60),-5,3),fall=Math.sqrt(max(0,at[1]-.5)/DROP)
     this.say('hurt.breach',at,{when,gain:size+(own?2:0),near:own})
-    this.say('hurt.plate',[at[0]-4*dir[0],.3,at[2]-4*dir[2]],{when:when+fall,gain:size})
+    if(fell)this.say('hurt.plate',[at[0]-4*dir[0],.3,at[2]-4*dir[2]],{when:when+fall,gain:size})
     this.excite(.2)
     if(own)this.tell('pit.jolt',{when,gain:-5})
   },

@@ -15,13 +15,15 @@ export const KINDS={
 const PLATE={
   core:{front:.24,side:.2,rear:.11,top:.13},
   head:{front:.25,side:.2,rear:.12,top:.15},
-  limb:{front:.3,side:.24,rear:.15,top:.18},
-  gear:{front:.15,side:.15,rear:.1,top:.1}
+  arm:{front:.3,side:.24,rear:.15,top:.18},
+  // Joints that carry the whole machine have less room for plate.
+  leg:{front:.24,side:.2,rear:.13,top:.15},
+  gear:{front:.22,side:.2,rear:.14,top:.14}
 }
 const LIMB=/^(arm|leg)[LR]$/
 const flatten=(z,shares)=>Object.fromEntries(SIDES.map(s=>[s,Math.round(z.hp*shares[s])]))
 export function platesOf(zone,works){
-  const {plate}=zone,rows=PLATE[zone.vital?'core':zone.name==='head'?'head':LIMB.test(zone.name)?'limb':'gear']
+  const {plate}=zone,rows=PLATE[zone.vital?'core':zone.name==='head'?'head':LIMB.exec(zone.name)?.[1]??'gear']
   if(plate===null||!plate&&!works.length)return null
   return {...Object.fromEntries(SIDES.map(s=>[s,0])),...plate??flatten(zone,rows)}
 }
@@ -71,9 +73,10 @@ export function worksOf({joints,parts,mounts,jets,weapons,zones,owner,hit,chassi
     for(const side of split?['L','R']:[null]){
       const own=g.mounts.filter(m=>!side||(sideOf(mounts[m].at[0])??'L')===side),first=mounts[own[0]],key=id+(side?'.'+side:'')
       const shoots=g.weapons.some(w=>w.kind!=='missile'),joint=shoots?seat(first.joint):first.joint
-      const tip=vector(...middle(own.map(m=>mounts[m].at))),dir=vector(...first.dir),long=min(4,max(1.4,tip.clone().sub(vector(...joints[joint].at)).dot(dir)))
+      const tip=vector(...middle(own.map(m=>mounts[m].at))),dir=vector(...first.dir),long=min(9,max(1.4,tip.clone().sub(vector(...joints[joint].at)).dot(dir)))
       const back=share=>tip.clone().addScaledVector(dir,-share*long).toArray(),row={joint,zone:zones[id]?id:owner[first.part]??home(joint),mounts:own,weapons:g.weapons.map(w=>w.id),...side&&{side}}
-      if(shoots)put('barrel.'+key,{kind:'barrel',at:back(.3),...row,joint:first.joint})
+      // A barrel is hit anywhere along its length.
+      if(shoots)put('barrel.'+key,{kind:'barrel',at:back(.3),along:[0,.15,.3,.45,.6].map(back),...row,joint:first.joint})
       put('feed.'+key,{kind:'feed',at:back(.95),...row})
     }
   }

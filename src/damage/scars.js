@@ -6,7 +6,7 @@
 import * as T from 'three'
 
 const {min,max,abs,floor,ceil,round}=Math
-export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5,OPEN=6
+export const POCK=0,CRATER=1,BURN=2,TEAR=3,GOUGE=4,DENT=5,OPEN=6,RUN=7
 // The `wear` texture of a mech view. Row 0 has one texel per bone: char, flash, hot, and the part
 // that the bone belongs to, and a quarter more for metal that has come loose. Row 1 has one per part: primer, lights out, and whether the part is new.
 // The rows below hold the wounds that can be seen.
@@ -15,7 +15,7 @@ const CELL=.3,GRID=.17,SLOTS=8
 // However long the fight, paint shows through the soot and stays between the bare patches.
 const SOOT=125,STRIP=102
 // How far each kind of mark reaches, in radii, and how much it counts when there is no room for all.
-const REACH=[1.6,1.6,1.4,1.5,1.25,1.3,1.3],WORTH=[1,1.5,1.5,6,.7,1.2,99]
+const REACH=[1.6,1.6,1.4,1.5,1.25,1.3,1.3,1.05],WORTH=[1,1.5,1.5,6,.7,1.2,99,20]
 
 const nothing=(format,type,internal,array=new Uint8Array(4))=>{
   const t=new T.Data3DTexture(array,1,1,1)
@@ -59,7 +59,8 @@ export class Scars{
     u.scarCells.value=this.cells;u.scarField.value=this.field;u.scarLow.value.copy(this.low);u.scarSpan.value.copy(span)
   }
   // wound: {part (index), at, normal, dir, r, kind, stretch, seed, born, heat, soot, strip, wide}. An OPEN one has what
-  // lies behind it as a tenth of dir[0], see hollow().
+  // lies behind it as a tenth of dir[0], see hollow(). A RUN is fluid on its way down along dir: `born` is how many metres it
+  // has come before this strip starts, and `heat` how many it has come so far.
   // `wide` is the radius of the soot. With `mark:false` it leaves only soot and stripped paint.
   add(w){
     this.volumes();this.list.push(w);this.splat(w)
@@ -226,7 +227,7 @@ vec3 hollow(vec3 q,vec3 e,float what,float heat,float seed,out vec3 steel){
   if(root>0.&&(-h-sqrt(root))/k<t){
     vec3 at=o+f*(-h-sqrt(root))/k;
     float face=abs(dot(at.xz,f.xz))/(R*sqrt(k)),hoop=vessel?smoothstep(.1,.17,abs(fract(at.y*3.1+seed)-.5)):exp(-at.y*at.y*7.);
-    steel=vec3(vessel?.03:.1)*(.3+face);
+    steel=vessel?vec3(.03)*(.3+face):vec3(.3,.29,.28)*(.25+.75*face+pow(face,12.));
     glow=fire*heat*hoop*(.25+.75*face)*(vessel?2.6:1.5);
   }else{
     float near=dot(w-c,w-c);
@@ -255,7 +256,7 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   float big=(broad.r-.5)*2.2,fine=(small.r-.5)*2.2;
   // How far a point is into the bare steel, the primer, a hole and the soot.
   float peel=field.g*1.5-.62-big*.75-fine*.42;
-  float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.085,-.035,peel),hole=0.,burnt=0.,soot=field.r*max(.2,1.05+big*1.1+fine*.7),fresh=0.;
+  float bare=smoothstep(0.,.06,peel),primer=smoothstep(-.085,-.035,peel),hole=0.,burnt=0.,wet=0.,soot=field.r*max(.2,1.05+big*1.1+fine*.7),fresh=0.;
   vec3 glow=vec3(0.),behind=vec3(.004);
   lip+=(small.yzw-vec3(.5,.5,0.))*.3*bare;
   for(int i=0;i<${SLOTS};i++){
@@ -273,6 +274,14 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
     vec3 bent=flat_-line.xyz*along*(1.-1./line.w);
     float raw=length(bent)/r;
     vec3 way=bent/max(length(bent),1e-4);
+    if(face.w>6.5){
+      // Tongues of uneven length, each one a rounded bead.
+      vec3 over=cross(face.xyz,line.xyz);
+      float a=dot(flat_,over)/r,s=more.y*31.,gone=more.z+along+r*line.w,wide=1.-a*a,way=.55*sin(a*5.+s)+.3*sin(a*11.-s*2.)+.15*sin(a*23.+s*3.);
+      float film=smoothstep(0.,.12,more.w*(.62+.38*way)*sqrt(max(0.,wide))-gone+fine*.12)*step(.05,dot(n,face.xyz))*step(abs(along),r*line.w)*step(.05,more.w);
+      wet=max(wet,film);lip+=over*film*(.5*cos(a*11.-s*2.)+.35*cos(a*23.+s*3.));
+      continue;
+    }
     // Rays of a ragged star, different for each wound.
     vec3 side=normalize(abs(face.y)<.9?cross(vec3(0.,1.,0.),face.xyz):vec3(1.,0.,0.)),up=cross(face.xyz,side);
     float turn=atan(dot(way,up),dot(way,side)),seed=more.y*6.2832;
@@ -352,6 +361,8 @@ void scars(inout vec3 albedo,inout float roughness,inout float metalness,inout v
   soot*=1.-.45*fresh;
   // Smoke darkens what is under it, and dulls its shine. Thin soot is brown.
   albedo*=exp(-soot*vec3(2.35,2.55,2.75));roughness=mix(roughness,.9,soot);metalness*=1.-.55*soot;
+  // Oil lies on all of that: nearly black, and it mirrors the sky.
+  albedo=mix(albedo,vec3(.012,.0075,.004),wet*.94);roughness=mix(roughness,.14,wet);metalness*=1.-wet;
   albedo=mix(albedo,behind,hole);roughness=mix(roughness,1.,hole);metalness*=1.-hole;
 }
 `

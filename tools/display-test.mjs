@@ -75,7 +75,7 @@ ok('a gun says how many metres are missing',()=>{
 })
 
 ok('five buttons: each has one line, with the guns and the gear that are on it',()=>{
-  for(const mech of Object.values(mechs))for(const back of ['drones','overdrive','leapjets'])for(const hip of ['repair','smoke','charges']){
+  for(const mech of Object.values(mechs))for(const back of ['drones','overdrive','leapjets'])for(const hip of ['interceptor','smoke','charges']){
     const m=mech.wear({back,hip}),{battle,f}=meet(m),list=controls(f,battle),keys=list.map(t=>t.key)
     assert.equal(new Set(keys).size,keys.length);assert.ok(list.every(t=>t.name&&t.state==='ready'&&t.ready===1),m.id+' '+list.map(t=>t.name+' '+t.state))
     for(const id of [hip,back])if(m.items.some(i=>i.id===id&&i.trigger))assert.ok(list.some(t=>t.id===id),m.id+' has no button for '+id)

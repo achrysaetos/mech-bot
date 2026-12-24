@@ -199,6 +199,10 @@ export class Figure{
     }
     for(const s of SIDES){
       pose.foot[s].at.copy(j['ankle.'+s].at);pose.foot[s].turn.copy(j['ankle.'+s].turn);way(this.legs[s],pose.foot[s].knee)
+      // A knee that is clearly bent says it itself. The one that caves in under a worn leg is off its hinge.
+      const [hip,knee,ankle]=this.legs[s].names.map(n=>j[n].at),along=spare.copy(ankle).sub(hip).normalize(),out=joint.copy(knee).sub(hip)
+      out.addScaledVector(along,-out.dot(along));const far=out.length()
+      if(far>.05)pose.foot[s].knee.lerp(out.divideScalar(far),min(1,(far-.05)/.3)).normalize()
       pose.hand[s].at.copy(j['wrist.'+s].at);way(this.arms[s],pose.hand[s].elbow)
       // How the arm is really turned: it can lie twisted in a way that no reach would give.
       for(const n of ['shoulder.'+s,'elbow.'+s])(pose.arms??={})[n]=j[this.parent[n]].turn.clone().invert().multiply(j[n].turn)

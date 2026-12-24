@@ -123,5 +123,5 @@ export default biped({
 
   mounts:both(k=>({['cell'+k]:{part:'pod.'+k,at:offset(CELLS.at,[0,.06,.3]),dir:turned([0,0,1],CELLS.turn)}})),
   pilot:{range:[12,26]},
-  zones:{core:{hp:334},head:{hp:90},armL:{hp:170},armR:{hp:170},legL:{hp:170},legR:{hp:170},wings:{hp:140,sheds:true,lost:{turn:.8}}}
+  zones:{core:{hp:390},head:{hp:90},armL:{hp:185},armR:{hp:185},legL:{hp:185},legR:{hp:185},wings:{hp:140,sheds:true,lost:{turn:.8}}}
 })
