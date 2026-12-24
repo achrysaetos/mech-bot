@@ -11,6 +11,7 @@ import {COCKPIT} from './cockpit.js'
 import {UI} from './ui.js'
 import {SUPPORT} from './support.js'
 import {WOUNDS} from './wounds.js'
+import {JETS} from './guns/jets.js'
 import {breach, cutter, siege} from '../arsenal/numbers.js'
 
 // The left and the right gun of a pair sound the same.
@@ -45,11 +46,11 @@ export function recipes({mechs,guns,radius}){
     if(charge)for(const s of (g.windups||[charge.seconds]).filter(Boolean))all[`gun.${g.id}.charge.${s}`]={...charge,seconds:s}
   }
   all['gun.cutter.burn']={db:-6,loops:true,make:burn}
-  add('hit',IMPACTS);add('hurt',WOUNDS);add('fly',FLIGHT);add('aid',SUPPORT);add('pit',COCKPIT)
+  add('hit',IMPACTS);add('hurt',WOUNDS);add('fly',FLIGHT);add('aid',SUPPORT);add('pit',COCKPIT);add('jets',JETS)
   return all
 }
 // What a fight needs in its first seconds comes first.
-const EARLY=[/^ui\./,/^place\.(echo|hall|wind|count|go|air)$/,/\.(engine|servo|step)$/,/\.shot$/,/^hit\.(ping|hit|clang|bang|dirt|rubble)$/,/\.charge/,/\.(thrust|ignite|land|after)$/,/^(hit|hurt|fly)\./,/^pit\./]
+const EARLY=[/^ui\./,/^place\.(echo|hall|wind|count|go|air)$/,/\.(engine|servo|step)$/,/\.shot$/,/^hit\.(ping|hit|clang|bang|dirt|rubble)$/,/\.charge/,/\.(thrust|ignite|land|after)$/,/^(hit|hurt|fly|jets)\./,/^pit\./]
 const rank=name=>{const i=EARLY.findIndex(r=>r.test(name));return i<0?EARLY.length:i}
 export const inOrder=names=>[...names].sort((a,b)=>rank(a)-rank(b))
 

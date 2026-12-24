@@ -136,6 +136,10 @@ export class Score{
     run('scrape',id+'.scrape',drive.altitude<=0&&f.alive?louder(max(clamp((drive.push.length()-1)/5,0,1.4),drive.reactions?.dragging?.9*max(lame.L,lame.R):0)):-60,.8+.05*drive.push.length())
     const open=f.alive&&(f.overheated||f.venting)
     run('steam','aid.steam',open?-1:-60,1)
+    // The gear on its back. Its rules set `burn` and `wild`, 0 to 1.
+    const burn=f.alive&&f.system('leapjets')?.burn||0,wild=f.alive&&f.system('overdrive')?.wild||0
+    run('roar','jets.roar',burn>.02?louder(burn)+(own?1:0):-60,.8+.3*burn,{time:.03})
+    run('whine','jets.whine',wild>.02?louder(wild)+(own?3:0):-60,.65+.75*wild,{time:.08})
     this.arms(a,run);winch(a,run,own,world)
     // Nothing takes the heat away from a dead radiator, so the metal around it stretches and ticks.
     if(!open&&f.alive&&k.cooling>.35&&f.heat>45&&this.clock>a.ticked){a.ticked=this.clock+between(1.8,2.6);this.say(id+'.cool',this.piece(f,'cooling'),{gain:8*k.cooling*f.heat/100+(own?4:0),near:own})}

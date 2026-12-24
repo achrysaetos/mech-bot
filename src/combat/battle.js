@@ -78,7 +78,8 @@ export class Battle{
     const {drive}=f,who=f.id
     f.stun=tock(f.stun,dt)
     drive.limit=this.arena.radius-f.mech.chassis.radius
-    Object.assign(drive.limp,f.wounds,{speed:f.wounds.speed*(f.slow?.factor??1),fallen:!f.alive})
+    const pace=this.ask('pace',1,f)
+    Object.assign(drive.limp,f.wounds,{speed:f.wounds.speed*(f.slow?.factor??1)*pace,turn:f.wounds.turn*pace,fallen:!f.alive})
     f.slows=f.slows.filter(s=>(s.left=tock(s.left,dt))>0)
     const high=drive.altitude,vy=drive.vy
     drive.step(f.input,dt)

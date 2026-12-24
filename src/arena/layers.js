@@ -11,6 +11,7 @@ import {armor} from './fx/armor.js'
 import {armoury} from './armoury.js'
 import {shoulders} from './fx/shoulders.js'
 import {harpoon} from './fx/harpoon.js'
+import {jets} from './fx/jets.js'
 import {sound} from '../sound/index.js'
 import {breakroom} from './breakroom.js'
 import {blasts} from './fx/blasts.js'
@@ -27,6 +28,7 @@ export const layers=[
   armoury,
   shoulders,
   harpoon,
+  jets,
   sound,
   breakroom,
   blasts

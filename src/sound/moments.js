@@ -231,6 +231,13 @@ export const MOMENTS={
     for(const leg of ['L','R'])this.strain(this.actors[who],leg,{when,gain:3})
     if(own)this.tell('pit.jolt',{when,gain:-6})
   },
+  leap({who,at},{when}){const near=this.own(who);this.say('jets.leap',at,{when,near,follow:()=>this.chest(this.actors[who].f)});if(near)this.tell('pit.jolt',{when,gain:-8});this.excite(.1)},
+  touchdown({who,at,power=1},{when}){
+    const near=this.own(who);this.say('jets.touchdown',at,{when,near,gain:clamp(6*log2(power),-6,3),rate:between(.96,1.04)*(40/this.actors[who].tons)**.15})
+    this.mixer.duck(5,.5);if(near){this.tell('pit.jolt',{when,gain:0});this.mixer.daze(.25,.8)}
+  },
+  kick({who,at,brake},{when}){const near=this.own(who);this.say(brake?'jets.brake':'jets.kick',at,{when,near,follow:()=>this.chest(this.actors[who].f)});if(near)this.tell('pit.jolt',{when,gain:brake?-12:-5})},
+  overdrive({who,on},{when}){this.say(on?'jets.spool':'jets.burnout',this.chest(this.actors[who].f),{when,near:this.own(who),follow:()=>this.chest(this.actors[who].f)})},
   // A part of a falling mech meets the floor: the trunk with all its weight, an arm or a knee with less.
   thud({who,part,at,load},{when}){
     if(load<.05)return

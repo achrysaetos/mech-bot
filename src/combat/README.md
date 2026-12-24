@@ -268,6 +268,9 @@ The weapon has `line`, its own cable or `null`, and `rig`, the seconds until the
 | `guard` | `who, on`: the interceptor was switched |
 | `step` | `who, leg, at`: a foot came down |
 | `jump`, `land` | `who, at` |
+| `unfold`, `leap`, `cut`, `touchdown` | `who, at, dir, power`: a mech with leap jets crouches, lifts off, cuts its engines early or loses them, and lands. `power` is how hard, around 1. `land` comes with it |
+| `kick` | `who, at, dir, way, brake`: the side thrusters fire. `way` is 1 for a kick to its left and -1 to its right. `brake` is true for the short burst that stops it again |
+| `overdrive` | `who, on`: the rods go out of the core, or back in |
 | `motion` | `who, mark, leg, speed, clip`: a moment of a movement, for sound, dust and the camera. `mark` names it, see [ANIMATION.md](../mech/ANIMATION.md). The rest only where it fits |
 | `recoil` | `who, weapon, impulse, share, thrown, at`: a gun kicked its mech. `share` is the kick over what the mech can take right now, and `thrown` the metres it was thrown back, or 0 |
 | `brace` | `who, kind, phase, broken, at`: `phase` is `in`, `set`, `out` or `up`. `broken` is true when a hit or a gun that is too big ended the stance |
