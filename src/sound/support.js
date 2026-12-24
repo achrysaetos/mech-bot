@@ -1,37 +1,27 @@
-// Support systems and the gun swap: smoke, reactive bricks, the interceptor, the heat vents, and new guns on the arm.
+// Reactive bricks, the heat vents, and new guns on the arm. What hangs at the hip is in guns/gear.js.
 import {pink, brown, crackle, fall, ring, plate, knock, fade, shape, drive, low, high, band, stack, loop, blast, between, clip, level, weave, tape, glide} from './dsp.js'
 import {clack, ram} from './parts.js'
 
 const {exp,min,max,sin,PI}=Math
 
 // A piece of a recording at full level. No two takes have the same pitch.
-const cut=(rnd,name,rate,from=0,to=Infinity)=>level(clip(name,{rate:rate*between(rnd,.95,1.05),from,to}))
+export const cut=(rnd,name,rate,from=0,to=Infinity)=>level(clip(name,{rate:rate*between(rnd,.95,1.05),from,to}))
 // Steel of many tonnes in three layers: a shed door for the slam, a dropped forging for the bite, a gate for the body.
 // `rate` .5 makes them three storeys high.
-const slam=(rnd,rate,to)=>high(cut(rnd,'metal-shed',rate,0,to),110)
-const bite=(rnd,rate)=>cut(rnd,'metal-drop',rate)
+export const slam=(rnd,rate,to)=>high(cut(rnd,'metal-shed',rate,0,to),110)
+export const bite=(rnd,rate)=>cut(rnd,'metal-drop',rate)
 const body=(rnd,rate,to=1.7)=>cut(rnd,'metal-gate',rate,.315,to)
-const thud=(from,to,time,seconds=.6)=>fade(fall(seconds,from,to,.03),time,.002)
+export const thud=(from,to,time,seconds=.6)=>fade(fall(seconds,from,to,.03),time,.002)
 // A motor whose speed you draw: 1 is as recorded, which is very fast.
-const motor=(seconds,speed)=>level(tape(clip('motor-servo',{from:.42}),speed,seconds))
-const swell=(x,seconds,rise,out)=>shape(x,t=>min(1,t/rise)*max(0,min(1,(seconds-t)/out)))
+export const motor=(seconds,speed)=>level(tape(clip('motor-servo',{from:.42}),speed,seconds))
+export const swell=(x,seconds,rise,out)=>shape(x,t=>min(1,t/rise)*max(0,min(1,(seconds-t)/out)))
 // Six teeth of a ratchet, as they lie in the recording.
 const TEETH=[.012,.095,.215,.26,.335,.385]
-const tooth=(rnd,k,rate)=>cut(rnd,'tool-ratchet',rate,TEETH[k],TEETH[k]+.04)
+export const tooth=(rnd,k,rate)=>cut(rnd,'tool-ratchet',rate,TEETH[k],TEETH[k]+.04)
 
 export const SUPPORT={
-  // A canister leaves its tube, bursts, and breathes out.
-  smoke:{db:-7,takes:3,make:rnd=>stack([
-    [fade(cut(rnd,'blast-field',1.25,.02,.5),.09),0,.75],[ring(.4,[[190,.12,1],[385,.08,.5]],knock(rnd,.2)),0,.4],
-    [cut(rnd,'steam-burst',.8),.2,1],[fade(cut(rnd,'metal-bang',1.3,0,.3),.05),.2,.4],[thud(140,60,.07,.3),.2,.4],
-    [shape(level(weave(rnd,clip('steam-vent',{rate:.55,from:.3,to:.95}),2.4)),t=>min(1,t/.25)*exp(-t/.8)),.25,.6],
-    [shape(level(band(pink(rnd,2.4),500,.6)),t=>min(1,t/.1)*exp(-t/.5)),.22,.35]])},
   // Explosive bolted to armour: no roll and no tail, only a slap.
   brick:{db:7,takes:3,make:rnd=>drive(stack([[blast(rnd,{size:2.4,crack:2,punch:1.5,boom:.5,seconds:.7,push:4}),0,1.2],[bite(rnd,.6),0,.7],[fade(cut(rnd,'metal-smash',.62,.01,.5),.2),.002,.5],[fade(slam(rnd,.7),.3),.01,.7]]),1.6)},
-  // The little turret: a crack so short that it is nearly a click.
-  intercept:{db:-6,takes:5,make:(rnd,k=0)=>stack([[blast(rnd,{size:.6,crack:1.8,punch:.8,boom:.3,seconds:.3}),0,1],[cut(rnd,'gun-chain',1.35,k%4*.1),0,.5],[fade(cut(rnd,'gun-pump',1.5,.52),.05),.05,.3]],.36)},
-  // It looks up: a drill of a motor, there and stopped, and a pin that drops in.
-  guard:{db:-20,takes:2,make:rnd=>{const v=between(rnd,.62,.74);return stack([[swell(level(high(clip('motor-servo',{rate:v,from:.13,to:.42}),300)),.29/v,.02,.03),0,.8],[tooth(rnd,4,.8),.28/v,.7],[clack(rnd,{size:.7}),.28/v,.3]])}},
   // Panels slam open and the heat comes out. The roar after it goes round until they shut.
   open:{db:-7,takes:3,make:rnd=>{const t=between(rnd,.055,.08);return stack([[bite(rnd,.75),0,.8],[slam(rnd,.8,.6),0,.35],[bite(rnd,.9),t,.6],[slam(rnd,1,.5),t*2,.3],[thud(150,58,.07,.4),0,.4],
     [shape(level(weave(rnd,clip('steam-jet',{rate:.6}),2.2)),t=>min(1,t/.015)*exp(-t/.55)),.04,1],[cut(rnd,'steam-burst',.6),.04,.6],[fade(level(band(pink(rnd,1.6),420,.5)),.4,.03),.05,.4]])}},

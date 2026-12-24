@@ -3,7 +3,7 @@
 // later and softer in every heavier part, and swings back the same way.
 // Forces keep their line: a rifle at the hip twists the body, a howitzer above the shoulders tips it.
 import {Vector3, Quaternion} from 'three'
-import {CARRIED} from './carried.js'
+import {rowOf} from './carried.js'
 
 const {exp,sqrt,acos,PI,min,max,hypot}=Math,TAU=2*PI
 // A spring that is hit with speed v swings out to v/(w*peak).
@@ -56,7 +56,7 @@ export class Kickback{
       if(!side)while(mech.joints[carrier].parent&&!['chest','base','waist'].includes(mech.joints[carrier].parent))carrier=mech.joints[carrier].parent
       const [hz,damp,reach,climb]=row(side?'arm':'gear')
       if(side)carrier='arm'+side
-      ;(this.guns[id]??={})[mount]={side,carrier,climb:CARRIED[mech.weapons[id].item]?.climb??climb,pace:min(1,sqrt(LIGHT/(mass||LIGHT)))}
+      ;(this.guns[id]??={})[mount]={side,carrier,climb:rowOf(mech,id)?.climb??climb,pace:min(1,sqrt(LIGHT/(mass||LIGHT)))}
       this.links[carrier]??={side,joint:side?null:carrier,drives:side?['shoulder.'+side,'elbow.'+side]:['motor.'+carrier],reach,weak:0,run:new Link(slow(hz),damp),lift:new Link(slow(hz)*.72,.55),rattle:new Link(9,.22),arm:[0,0,0],from:[0,0,0]}
     }
     const [ch,cd,twist]=row('chest'),[hh,hd,shift,sink]=row('hips')

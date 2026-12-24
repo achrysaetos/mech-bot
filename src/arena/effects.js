@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {air, decal, mist} from '../render/layers.js'
+import {ROUNDS} from '../flight/rounds.js'
 import {Gas, BLAST, JET, PUFF, FLAME, PLUME} from './gas.js'
 import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './particles.js'
 import {Shimmer} from './shimmer.js'
@@ -239,9 +240,11 @@ export function effects({software,pipeline,weather}){
   // --- what a battle event looks like ---
   const show={
     fire(e,c,spec){
-      if(spec.kind==='mine')return
+      // Some rounds draw their own fire: a stream of fuel and a canister in fx/fire.js.
+      if(spec.kind==='mine'||ROUNDS[spec.round]?.own||spec.spills)return
       // The siege tube blows nearly all of its fire out behind, see armoury.js.
-      const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
+      // The fire leaves the barrel behind a round that sticks out of it by `nose` metres.
+      const [a,b,d]=e.dir,[x,y,z]=e.at.map((v,i)=>v-e.dir[i]*(spec.nose??0)),s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
       const since=e.time-(c.fired[e.weapon]??-9),again=since<.045
       c.fired[e.weapon]=e.time
@@ -250,8 +253,14 @@ export function effects({software,pipeline,weather}){
         return
       }
       if(spec.kind==='missile'){
-        // The motor lights in the tube and blows out behind the rack.
-        const w=2.4+s
+        // Thrown out cold: a cough of powder at the mouth, and the motor lights in the air.
+        if(spec.back===0){
+          gas.add(JET,x,y,z,a*9,b*9,d*9,{size:1.5+s,life:.34,color:POWDER,burn:.35,glare:1.5,way:[a,b,d],opacity:.55,drag:4})
+          light(x+a,y+b,z+d,FIRE,22+40*s,.07)
+          return
+        }
+        // The motor lights in the tube and blows out behind the launcher, `back` metres from the mouth.
+        const w=spec.back??2.4+s
         gas.add(JET,x-a*w,y-b*w,z-d*w,-a*3,-b*3,-d*3,{size:2.6+1.6*s,life:.4,color:POWDER,burn:1.2,glare:4,way:[-a,-b,-d],opacity:.7,drag:2})
         // One puff for a salvo.
         if(since>.6)smoke(x-a*w*1.7,y-b*w*1.7,z-d*w*1.7,-a*13,-b*13,-d*13,POWDER,1+.5*s,.9,.4,{drag:3.4})
@@ -272,15 +281,18 @@ export function effects({software,pipeline,weather}){
       light(x+a*reach*.35,y+b*reach*.35,z+d*reach*.35,FIRE,110+620*s*s,.05+.035*s)
       // The blast of a big gun sweeps the floor under it.
       if(s>.95&&y<9)skirt(x+a*2,z+d*2,2+2*s,1.4*s,5*s,.6+.4*s,{opacity:.34,life:1,delay:.05})
-      if(s<1.5&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
+      // The bomb of a mortar takes its charge along and leaves no case.
+      if(s<1.5&&!spec.lob&&!spec.nose&&!c.f.mech.hand?.guns[e.weapon]?.casing&&!c.f.mech.mounts['case.'+e.weapon])eject(c,e.mount,x,y,z,a,b,d,s)
     },
     beam(e,c,spec){
+      if(ROUNDS[spec.round]?.own)return
       const [a,b,d]=e.to,[i,j,k]=e.from,s=heft(spec.damage)
       if(hypot(a-i,b-j,d-k)>spec.range-.5)return
       flares.add(a,b,d,.5+s*.8,.2+.08*s,METAL,14)
       light(a,max(.4,b),d,METAL,60*s*s,.2)
     },
     impact(e,c,spec){
+      if(ROUNDS[spec.round]?.own||spec.spills)return
       const s=heft(spec.damage)
       let [x,y,z]=e.at
       if(e.struck===null){surface(e,x,y,z);x=spot.x;y=spot.y;z=spot.z}
@@ -288,7 +300,8 @@ export function effects({software,pipeline,weather}){
         blast=blow(e,e.who)
         if(e.struck!==null||y<=1)n.set(0,1,0)
         if(e.struck!==null)made='concrete'
-        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE})
+        // The bombs of a mortar land together. Each is drawn smaller than it reaches, or nobody would see the mech between them.
+        explode(x+n.x*.4,max(.2,y),z+n.z*.4,e.splash*between(.92,1.08)*(spec?.lob?.7:1),{ground:y<=1?DIRT:made==='steel'?PAINT:CONCRETE})
         return
       }
       // A plain shot that meets a mech is drawn by its hit.
@@ -311,7 +324,8 @@ export function effects({software,pipeline,weather}){
     },
     hit(e,c,spec){
       const [x,y,z]=e.at,foe=match.battle.fighters[e.who]
-      if(!spec)return
+      // Whatever burns throws no sparks.
+      if(!spec||e.field!==undefined&&spec.kind!=='mine')return
       const s=heft(e.damage),body=spec.kind==='ram'||spec.shove>3?1.6:1
       // Away from the surface: back towards the gun and out from the middle of the mech.
       if(e.surface)u.fromArray(e.surface.normal)
@@ -333,6 +347,9 @@ export function effects({software,pipeline,weather}){
     },
     zone(e){
       const [x,y,z]=e.at
+      if(e.along)return
+      // Armor that lay over the hull falls off. Nothing in it burns.
+      if(match.battle.fighters[e.who].mech.zones[e.zone].over){spray(x,y,z,0,.3,0,18,16,.03,{wide:1,life:1});return}
       explode(x,y,z,2.1);spray(x,y,z,0,.4,0,40,22,.045,{wide:1,life:1.5})
     },
     overheat(e,c){for(let i=0;i<c.vents.length;i++)steam(c,i,3,1.4)},
@@ -545,5 +562,5 @@ export function effects({software,pipeline,weather}){
   }
   const burst=(kind,at,{size=1,v=still}={})=>kinds[kind](at.x,at.y,at.z,size,v)
 
-  return {root,gas,shimmer,event,update,face,reset,burst,light,lamp,spray,shards,fluid,spit,explode,skirt,load:renderer=>gas.load(renderer),get match(){return match}}
+  return {root,gas,shimmer,event,update,face,reset,burst,light,lamp,spray,shards,fluid,spit,explode,skirt,scorch:(x,z,size,life)=>marks.add(SCORCH,x,z,size,life,.8,FIRE,1),load:renderer=>gas.load(renderer),get match(){return match}}
 }

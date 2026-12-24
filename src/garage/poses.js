@@ -86,19 +86,30 @@ const CAST={
   },
   // A dropped puppet: one side lower than the other. It wakes with a start and cannot keep still.
   stiletto:{
-    limp:{low:[.2,-1.25,-.02],base:[.1,.1,.1],chest:[.42,.1,-.02],neck:[.66,-.28,.16],'wing.L':[.2,-.1,.12],'wing.R':[.3,.12,-.2],'pauldron.L':[.03,0,-.05],'pauldron.R':[.05,0,.08]},
+    limp:{low:[.2,-1.25,-.02],base:[.1,.1,.1],chest:[.42,.1,-.02],neck:[.66,-.28,.16],'pod.L':[.2,-.1,.12],'pod.R':[.3,.12,-.2],'pauldron.L':[.03,0,-.05],'pauldron.R':[.05,0,.08]},
     arms:{L:[.02,.22,.3,.06,.2,0,0],R:[-.04,.3,.16,.1,.14,0,.06]},knees:[-.24,-.3],
     rise:{base:[.12,1.35,HEAVES],chest:[.5,1.7,ROLL],neck:[1.2,2.05,ROLL],'shoulder.L':[.7,1.75,ROLL],'elbow.L':[.8,1.85,ROLL],'wrist.L':[.95,1.95,ROLL],'shoulder.R':[.85,1.95,ROLL],'elbow.R':[.98,2.05,ROLL],'wrist.R':[1.1,2.12,ROLL],
       'pauldron.L':[.6,1.5],'pauldron.R':[.7,1.6],gear:[.65,1.6,ROLL]},
     tests:clip({mode:'add',keys:[{t:0},
-      {t:.28,'wing.L':[.12,-.1,-.28],'wing.R':[.03,0,.08]},{t:.46,'wing.R':[.12,.1,.28],neck:[.02,.3,0]},{t:.64,'wing.L':[-.03,0,.04]},{t:.78,neck:[0,-.34,.04]},{t:.86,'wing.R':[-.03,0,-.05]},{t:.95,'wing.L':[0,0,0],'wrist.L':[-.3,.1,0],neck:[0,-.05,0]},
-      {t:1.05,'wing.R':[0,0,0],'wrist.R':[-.34,-.1,0],'elbow.R':[-.2,0,0]},{t:1.35,'wrist.L':[.12,0,0]},{t:1.75,base:{move:[.34,-.03,0]},waist:[0,.05,.08],'wrist.R':[.1,0,0],'elbow.R':[0,0,0]},{t:2.7,base:{move:[-.3,-.02,.04]},waist:[0,-.05,-.07]},{t:3.9}],
-      marks:[[.02,'wing.L'],[.22,'wing.R'],[1.1,'base']]}),
+      {t:.28,'pod.L':[.12,-.1,-.28],'pod.R':[.03,0,.08]},{t:.46,'pod.R':[.12,.1,.28],neck:[.02,.3,0]},{t:.64,'pod.L':[-.03,0,.04]},{t:.78,neck:[0,-.34,.04]},{t:.86,'pod.R':[-.03,0,-.05]},{t:.95,'pod.L':[0,0,0],'wrist.L':[-.3,.1,0],neck:[0,-.05,0]},
+      {t:1.05,'pod.R':[0,0,0],'wrist.R':[-.34,-.1,0],'elbow.R':[-.2,0,0]},{t:1.35,'wrist.L':[.12,0,0]},{t:1.75,base:{move:[.34,-.03,0]},waist:[0,.05,.08],'wrist.R':[.1,0,0],'elbow.R':[0,0,0]},{t:2.7,base:{move:[-.3,-.02,.04]},waist:[0,-.05,-.07]},{t:3.9}],
+      marks:[[.02,'pod.L'],[.22,'pod.R'],[1.1,'base']]}),
     // A flick of the wings, and a hand that opens and closes.
-    habits:[clip({mode:'add',keys:[{t:0},{t:.25,'wing.R':[.1,.06,.2]},{t:.4,'wing.L':[.08,-.05,-.18],neck:[0,.1,-.03]},{t:.7,'wing.R':[-.02,0,-.03]},{t:.9,'wing.L':[-.02,0,.03],neck:[0,0,0]},{t:1.4}],marks:[[.02,'wing.R']]}),
+    habits:[clip({mode:'add',keys:[{t:0},{t:.25,'pod.R':[.1,.06,.2]},{t:.4,'pod.L':[.08,-.05,-.18],neck:[0,.1,-.03]},{t:.7,'pod.R':[-.02,0,-.03]},{t:.9,'pod.L':[-.02,0,.03],neck:[0,0,0]},{t:1.4}],marks:[[.02,'pod.R']]}),
       clip({mode:'add',keys:[{t:0},{t:.4,'elbow.L':[-.16,0,0],'wrist.L':[-.2,.08,0]},{t:.8,'wrist.L':[.08,-.05,0]},{t:1.2,'elbow.L':[-.12,0,0],'wrist.L':[-.12,0,0]},{t:1.9}],marks:[[.02,'wrist.L']]})],
     scan:[1.7,.75,1.9],look:[1.1,.45],gather:.36
   }
+}
+
+// How it turns a slot to you while you choose for it. Radians on top of how it stands: [x, y, z] of each joint. The back
+// and the hip are written for something on its left side.
+export const SHOW={
+  right:{chest:[0,.12,0],'shoulder.R':[-.3,0,-.1],'elbow.R':[-.34,0,0]},
+  left:{chest:[0,-.12,0],'shoulder.L':[-.3,0,.1],'elbow.L':[-.34,0,0]},
+  shoulders:{chest:[.1,0,0]},
+  back:{base:[0,-.38,0],chest:[.12,-1.04,0],neck:[0,.5,0]},
+  hip:{base:[0,-.42,0],chest:[0,-.15,0],'shoulder.L':[-.65,0,.4],'elbow.L':[-1.6,0,0]},
+  armor:{chest:[-.05,0,0],'shoulder.L':[.1,0,.12],'shoulder.R':[.1,0,-.12]}
 }
 
 const own=(a={},b={})=>({...a,...b})

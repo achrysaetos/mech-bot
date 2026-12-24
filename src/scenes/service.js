@@ -131,7 +131,7 @@ class Corner{
       w.names=of(back).filter(seen);if(!w.names.length)w.names=of(back)
       w.chars=back.map(z=>({parts:body.zones[z].parts.map(p=>p.name),char:body.zones[z].char}))
     }else{
-      for(const s of f.support)if(!s.lost)for(const [i,n] of (mech.support.charges[s.id]??[]).entries())if(i>=s.left&&n in body.parts)w.feed.push(n)
+      for(const s of f.support)if(!s.lost)for(const [i,n] of (mech.support?.charges[s.id]??[]).entries())if(i>=s.left&&n in body.parts)w.feed.push(n)
       for(const z of Object.values(body.zones))if(z.gone&&z.parts.some(p=>w.feed.includes(p.name)))body.mend(z.name)
       const thin=f.support.find(s=>!s.lost&&s.left<s.full)
       w.names=w.feed.length?w.feed:thin?boxOf(mech,thin.id).filter(n=>n in body.parts):of([job.load])
