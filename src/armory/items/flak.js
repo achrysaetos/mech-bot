@@ -7,7 +7,7 @@ import {post, cradle, barrel, drum, PIVOT, BARRELS, MUZZLE, KICK, DRUM, DRUMS} f
 const on=([x,y,z])=>[x+PIVOT[0],y+PIVOT[1],z+PIVOT[2]],drums={L:1,R:-1}
 export default {id:'flak',rules,handling,family:'stream',name:'Flak gun',slot:'shoulders',mass:4,hp:120,kick:2,text:'Shells that burst beside the target. Clears missiles and drones out of the air.',good:'leapers, missiles',cost:'armor, walls',
   finishes:{...PAINT,grey:[0x566068,.25,.55],orange:[0x9a4a1c,.2,.5],ivory:[0xb9b3a2,.12,.55],'spring/bronze':[0x5a3a2a,.8,.4]},
-  weapon:{kind:'shell',round:'flak',damage:6,burst:4,gap:.12,cooldown:1.8,speed:130,range:85,fuse:4,heat:12,spread:.02},
+  weapon:{kind:'shell',round:'flak',damage:5.6,burst:4,gap:.12,cooldown:1.8,speed:130,range:85,fuse:4,heat:12,spread:.02},
   // Higher on Stiletto, so that the lower barrels clear its missile pod.
   seats:{stiletto:{at:[1.32,10.02,-1.28]}},
   muzzle:BARRELS.map(([x,y])=>on([x,y,MUZZLE])),tip:BARRELS.map((_,i)=>'barrel'+i),

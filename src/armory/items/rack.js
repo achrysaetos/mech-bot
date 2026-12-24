@@ -19,7 +19,7 @@ const handling={
     ...[0,1,2,3,4,5].flatMap(k=>[{t:.525+k*.07,ease:'hit',chest:[.018,0,-.022],base:{move:[0,-.03,0]}},{t:.56+k*.07}]),{t:1}]})
 }
 export default {id:'rack',rules,handling,name:'Guided missiles',slot:'shoulders',mass:4,hp:110,text:'The eye on the launcher guides them. Lose sight and they fly straight on.',good:'runners, leapers',cost:'a wall, smoke, flak',
-  weapon:{kind:'missile',round:'guided',back:0,damage:16,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26},
+  weapon:{kind:'missile',round:'guided',back:0,damage:15,cooldown:6,burst:6,gap:.09,speed:42,range:110,homing:2.4,splash:2.2,spread:.2,heat:26},
   finishes:METAL,
   // The last one is where the eye looks from.
   muzzle:[...TUBES.map(at=>on(at,[0,0,1.25])),LENS],
