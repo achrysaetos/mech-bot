@@ -18,7 +18,8 @@ export const BREAK={
 // What the crew cannot weld: gear that is loaded, and any gun but the mech's own. The frame of the core stays as it
 // is too, but the armour on it and the machinery inside can be changed.
 // A gun in the left hand needs the arm that holds it.
-const sealed=(f,{name})=>/^brick\d+$/.test(name)||f.support.some(s=>s.id===name)||name===f.mech.left?.home&&f.zones[f.mech.left.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
+// Bricks and plates over the hull come back with the gear, all together.
+const sealed=(f,{name})=>!!f.mech.zones[name].over||f.support.some(s=>s.id===name)||name===f.mech.left?.home&&f.zones[f.mech.left.zone].lost||!!f.hand&&name in f.mech.hand.guns&&!hangs(f,name)
 const low=z=>!z.vital&&z.hp<z.max*BREAK.broken
 const FAILING=2            // the stage of machinery from which on a crew looks after it, see combat/wear.js
 // What is wrong with a part, the worst first: {work}, the machinery that is failing, {side}, the side that lies open,
@@ -67,7 +68,7 @@ function share(f,ids){
   return ids.reduce((sum,id)=>sum+fire(f.mech.weapons[id]),0)/all
 }
 // How much a mech misses a part that is gone, from 0 to 1: its share of the guns, or what a leg does for it.
-const worth=(f,zone)=>Math.min(1,.3+share(f,gunsOf(f,zone))*1.1+(f.mech.zones[zone].lost.speed?.35:0))
+const worth=(f,zone)=>Math.min(1,.3+share(f,gunsOf(f,zone))*1.1+(f.mech.zones[zone].lost.speed<1?.35:0))
 // How much it misses each piece of machinery once that is dead.
 const NEED={hip:.35,knee:.5,ankle:.2,shoulder:.35,elbow:.3,motor:.3,reactor:.6,cooling:.55,thruster:.6,gyro:.35,optics:.3}
 const need=(f,{spec})=>spec.weapons?.15+.6*share(f,spec.weapons):NEED[spec.kind]*spec.load
