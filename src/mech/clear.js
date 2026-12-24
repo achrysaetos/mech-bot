@@ -7,6 +7,7 @@ const CLEAR=.45  // metres that the muzzle of a gun stays above the floor
 const BRIM=[.1,.3] // and the lowest edge of a gun or a shield, more on a dead shoulder: the floor already lifts the body for one that comes closer, which swings a loose arm down
 const NEAR=[.8,2.2],STEEP=1.1 // metres above the floor where a gun begins to come out of the vertical, and how steep it is then. One that hangs straight down cannot be lifted off the floor, only swung over it
 const LOWER=1.5  // radians a second that an arm comes down again
+const RAISE=.35 // share of the way up in one tick: the floor lifts the body for the same gun, and with a whole step each the hips hop
 const FOLD=[.4,.5,2.6] // how an arm without a gun folds up: shares of the shoulder and the elbow, and metres that a radian lifts it
 const spot=new Vector3()
 
@@ -27,7 +28,7 @@ export const clear=drive=>{
     step(dt){
       const down=drive.limp.fallen||drive.fallen,low=a=>brim(a)-min(...rig.steel.filter(o=>a.on(o.part)).map(o=>rig.lowest(o.part)))
       for(const a of arms){
-        const mount=a.aims&&muzzle(a),lift=far=>a.by=clamp(a.by+max(far,-LOWER*dt),0,1.2)
+        const mount=a.aims&&muzzle(a),lift=far=>a.by=clamp(a.by+max(far>0?far*RAISE:far,-LOWER*dt),0,1.2)
         if(down||a.aims&&(!mount||drive.swap&&a.hand)||stand.gone.has(a.zone))a.by=damp(a.by,0,8,dt)
         else if(a.aims){
           const {at,dir}=drive.muzzle(mount),high=at.y-drive.deck,most=STEEP+(PI/2-STEEP)*smoothstep(high,...NEAR),ahead=dir.x*sin(drive.yaw)+dir.z*cos(drive.yaw),aside=abs(dir.x*cos(drive.yaw)-dir.z*sin(drive.yaw))
