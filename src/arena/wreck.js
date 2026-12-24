@@ -423,8 +423,9 @@ export class Body{
     for(const p of [...this.pieces])if(p.plate?mine.has(hull.plates[p.id].part):p.parts.some(q=>mine.has(q.name)))this.clear(p)
     for(const n of names){if(view.loose.has(n))view.retrieve(n);else if(zone.away)view.hide(n,false);if(zone.stowed)view.hide(n)}
     hull.mend(names,{primer})
-    const {hand}=this.fighter
-    Object.assign(zone,{gone:false,lost:false,away:false,char:0,lit:1,gun:hand?.gun?.id===name?hand.gun:null})
+    const {hand,strain}=this.fighter
+    // The crew hangs the new part on before the rules know of it. Until they do, nothing in it is broken.
+    Object.assign(zone,{gone:false,lost:false,away:false,char:0,lit:1,mended:strain,gun:hand?.gun?.id===name?hand.gun:null})
     this.ailing.stale=true
   }
   save(){this.work();return {hull:this.hull.save(),zones:Object.values(this.zones).map(({name,gone,lost,char})=>({name,gone:!!gone,lost:!!lost,char}))}}
