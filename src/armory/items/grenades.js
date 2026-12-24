@@ -30,7 +30,7 @@ const handling={
 export default {
   ...launcher({id:'grenades',name:'Grenade launcher',text:'A shell that bounces before it bursts. Send it over the wall, or round the corner.',good:'whoever sits in cover',cost:'open ground, runners',
     family:'explosive',mass:4,kick:6,hp:140,
-    weapon:{kind:'shell',damage:34,cooldown:1.5,speed:48,drop:24,range:90,splash:6,heat:12,spread:.01,radius:.25,kick:.3,round:'grenade'},
+    weapon:{kind:'shell',damage:40,cooldown:1.5,speed:48,drop:24,range:90,splash:6,heat:12,spread:.01,radius:.25,kick:.3,round:'grenade'},
     after:{case:[[.44,0],[.52,1],[1.3,1],[1.31,0]]}}),
   slot:'hand',shots:null,handling,foresee,
   rules:battle=>[action(battle),bounces(battle)].reduce((a,b)=>({...a,...b}))
