@@ -119,12 +119,12 @@ export const wear=battle=>{
   }
   // The hit that breaks a loader stops the gun there and then, until its mech has worked it free.
   // Weapons that share the loader are one gun, so one of them speaks for all. A gun that is stuck already stays
-  // stuck for longer, at the same point of the work.
+  // stuck for longer, at the same point of the work. A burst that it cuts short costs the whole reload.
   function jam(f,{id,spec},time){
     const guns=spec.weapons.map(n=>f.weapons[n]).filter(w=>!w.disabled&&w.spec.kind!=='missile'),fresh=guns.filter(w=>!w.jam)
     for(const {jam} of guns)if(jam&&time>jam.left){jam.time*=time/jam.left;jam.left=time}
     const first=fresh.find(w=>w.id===id.split('.')[1])??fresh[0]
-    for(const w of fresh)Object.assign(w,{jam:{left:time,time,tells:w===first},phase:'ready',left:0})
+    for(const w of fresh)Object.assign(w,{jam:{left:time,time,tells:w===first},phase:'ready',left:0,...w.phase==='firing'&&{clock:w.spec.cooldown}})
     if(first)battle.emit('jam',{who:f.id,weapon:first.id,seconds:time})
   }
   const knee=f=>['L','R'].map(s=>[s,f.strain.k['knee.'+s]??0]).sort((a,b)=>b[1]-a[1])[0]

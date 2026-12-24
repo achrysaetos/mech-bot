@@ -22,7 +22,7 @@ export function grenades({root,fx,pipeline}){
   return {
     reset(match){live.clear();mesh.count=0;now=match?.battle.time??0},
     event(e){
-      if(e.type!=='act'||e.act!=='bounce')return
+      if(e.type!=='gear'||e.what!=='bounce')return
       const [x,y,z]=e.at,{force:s}=e,g=live.get(e.shot)
       if(g)g.hit=true
       fx.burst('sparks',p.set(x,max(.1,y),z),{size:.25+.5*s})

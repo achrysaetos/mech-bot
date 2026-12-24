@@ -48,7 +48,7 @@ function action(battle){
         const {f,w}=g,{id,spec}=w,{cues}=f.drive,last=+(w.gun?.shots===0)
         if(g.gun!==w.gun)Object.assign(g,{gun:w.gun,open:false})
         const wait=!g.open?0:w.phase==='ready'?w.clock/spec.cooldown:1
-        while(g.open&&!last&&g.heard<HEARD.length&&1-wait>=HEARD[g.heard][1])battle.emit('act',{who:f.id,weapon:id,act:HEARD[g.heard++][0]})
+        while(g.open&&!last&&g.heard<HEARD.length&&1-wait>=HEARD[g.heard][1])battle.emit('gear',{who:f.id,weapon:id,what:HEARD[g.heard++][0]})
         if(g.open&&!wait&&!last){g.open=false;g.turned++}
         cues['turned.'+id]=g.turned;cues['wait.'+id]=wait;cues['last.'+id]=g.open?last:0
       }

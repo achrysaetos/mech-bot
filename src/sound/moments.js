@@ -53,10 +53,10 @@ export const MOMENTS={
     }
     if(own&&(spec?.cooldown??0)>=2)a.armed.add(weapon)
   },
-  // A part of a gun or a launcher moves: a drawer slams home, a lid shuts.
-  gear({who,weapon,what},{when}){
-    const {f}=this.actors[who],own=this.own(who),chest=()=>this.chest(f)
-    this.say('gun.'+voiceOf(weapon)+'.'+what,chest(),{when,follow:chest,near:own,gain:own?2:0})
+  // A part of a gun or a launcher moves: a drawer slams home, a lid shuts. With `at` it happens out there, such as a grenade that bounces.
+  gear({who,weapon,what,at,force=1},{when}){
+    const {f}=this.actors[who],own=this.own(who),chest=()=>this.chest(f),gain=louder(force)+(own?2:0)
+    this.say('gun.'+voiceOf(weapon)+'.'+what,at??chest(),at?{when,rate:between(.96,1.04),gain}:{when,follow:chest,near:own,gain})
   },
   // A spot for the bombs of a mortar. They are heard there as they fall, and louder by whoever stands on it.
   mark({who,at,weapon,radius,left,time}){this.actors[who].called={weapon,at,radius,lands:time+left}},
@@ -72,11 +72,6 @@ export const MOMENTS={
     this.say('gun.'+voiceOf(weapon)+'.after',this.chest(a.f),{when:when+wait+.02,follow:()=>this.chest(a.f),gain:this.own(who)?3:0})
   },
   backblast({at,who},{when}){this.say('aid.backblast',at,{when,near:this.own(who)})},
-  // What a gun does besides its shots: a recipe of the gun by the name of the act.
-  act({who,weapon,act,at,force=1},{when}){
-    const a=this.actors[who],own=this.own(who)
-    this.say('gun.'+voiceOf(weapon)+'.'+act,at??this.chest(a.f),{when,...!at&&{follow:()=>this.chest(a.f)},rate:between(.96,1.04),gain:louder(force)+(own?3:0),near:own&&!at})
-  },
   spent({who},{when}){if(this.own(who))this.tell('pit.empty',{when})},
   empty(e,o){MOMENTS.spent.call(this,e,o)},
 
