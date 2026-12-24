@@ -13,6 +13,8 @@ const ground=p=>{
 }
 export const thunderhead={
   side:-1,
+  near:40,
+  rush:{from:24,say:'Too close. For you.'},
   likes:{breach:.25,cutter:.2,siege:.8},
   needs:['gunR','gunL','armR'],
   hunts:{knee:1.2,ankle:1.1,gyro:1.2},

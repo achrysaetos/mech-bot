@@ -37,7 +37,7 @@ export function sector(f,[x,y,z],r,a,b,mat='steel/mid'){
   const n=far(f)?6:Math.round((b-a)*r/.036),tooth=f.lite?0:.022,out=[]
   for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;out.push([z+(r+(i%2?tooth:0))*cos(t),y+(r+(i%2?tooth:0))*sin(t)])}
   const inner=Array.from({length:7},(_,i)=>{const t=b+(a-b)*i/6;return [z+(r-.09)*cos(t),y+(r-.09)*sin(t)]})
-  f.plate(mat,'x',[...out,...inner],x-.03,x+.03,0)
+  f.plate(mat,'x',[...out,...inner],x-.03,x+.03,.002)
   // Two spokes to the hub, so that the arc hangs on something.
   for(const t of [a+.12,b-.12])f.link(mat,[x,y+.08*sin(t),z+.08*cos(t)],[x,y+(r-.06)*sin(t),z+(r-.06)*cos(t)],.035,.006,10)
   f.disk(mat,[x,y,z],'x',.12,.09,.014,20)

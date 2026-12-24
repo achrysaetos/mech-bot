@@ -91,6 +91,36 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 | Broadside | What carries you away from it: thrusters and knees |
 | Stiletto | Your back: radiator and thrusters |
 
+### What they carry
+
+Each rival in [rivals.js](rivals.js) has a loadout that is one idea, with a hole in it.
+
+| Rival | Carries | The idea | The hole |
+| --- | --- | --- | --- |
+| Ibarra, Kestrel | Heavy cannon, shield, napalm, smoke | Fire over the wall, and the cannon stays loaded for whoever runs out of it. Smoke gets it back behind its own corner | Come close and stay in the open |
+| Brandt, Thunderhead | Howitzers, shotgun, harpoon, drones, anti-missile gun | Shells the wall that you hide behind. The harpoon brings you from the range of the howitzers into that of the shotgun | A wall cuts the cable. At 50 metres only the howitzers work, and they need the stance |
+| Sable, Longreach | Railgun, machine gun, leap jets, remote charges | One shot from each window, one leap to the next, and a charge on the way that you follow | It must land. Shoot the red lamp before you follow |
+| Kessel, Broadside | Rotary cannon, flamethrower, rockets, overdrive, heavy armor | Rockets hold you behind your wall while it walks. In front of the wall come fire and overdrive | Keep a gun loaded and keep moving. It is the slowest, and it cooks after the overdrive |
+| Wren, Stiletto | Two submachine guns, missile swarm, side thrusters, smoke | Draws your big shot, jolts aside, and is behind you before the next one is loaded | Save the shot until it has jolted |
+
+When a pilot uses its gear is one table, `PRESS` in [pilots/gear.js](pilots/gear.js). An item that is not in there can bring its own `pilot`. A plan that needs an item names it in `fits`, and only a mech that carries it has that plan in its book. The harpoon and napalm fire only in a plan that is about them (`OWN`).
+
+### What they do about yours
+
+A pilot sees what you wear. In the first moments of a round it names one thing and says what it will do about that, and it keeps to it ([pilots/answers.js](pilots/answers.js)).
+
+| You carry | What it does | So |
+| --- | --- | --- |
+| Laser | Turns the side whose armor is gone away from you, more than from anything else | Strip two sides before you use it |
+| Flamethrower, shotgun | Stays out of their reach while they are loaded and its own guns reach further. Kestrel backs away when you come close | Go round a wall, or let it spend its shots first |
+| Guided missiles, swarm | Runs behind a wall that is close enough, or goes into smoke | Fire when it stands in the open, or when it is in the middle of a plan |
+| Mortar, napalm, grenades | Leaves its corner after one turn, and walks out from under the shells | Aim beside the corner, where it goes |
+| Heavy armor | Kestrel runs round you, and Stiletto does that anyway. The others shoot at what no plate covers, if their guns are light | Turn with it, and keep a wall at your back |
+| Harpoon | Plants its feet and shoots the cable | Hook it when its guns are empty |
+| Attack drones | Shoots them first | That is the moment to shoot at it |
+| Overdrive | Hides until you have burned out, and comes back then | Use it when there is no wall near it |
+| Fire on you or on the floor | Runs, because fire goes out sooner in the wind. It stops shooting so as not to overheat | It is easy to foresee where it runs |
+
 ### What their own damage makes them do
 
 | Damage | What you see |
@@ -117,6 +147,15 @@ Each pilot has weak moments and strong ones. In a weak moment the player can dea
 | | `spend` | Holds a gun that is not its own | Strong | Stand firm or keep your distance. Never run round it |
 | | `veil` | Smoke, and it is gone | Even | It comes out on the side it does not favour |
 | | `last` | Nearly dead. Each one has its own way | Even | Do not hurry |
+| | `outlast` | Runs out of sight while your overdrive lasts | Weak | Run after it, if you are quicker |
+| | `duck` | Missiles are coming, and there is a wall | Even | Keep the other guns on the side where it comes out |
+| | `swat` | Shoots at your drones | Weak | Shoot. Its guns are busy |
+| | `cut` | Hangs on your cable, plants its feet and shoots at the line | Weak | Shoot. It stands still |
+| With a mortar, napalm or grenades | `flush` | Calls it, stops, and fires over your wall or into your smoke. Its other guns wait for you | Strong | Leave at once, on the side that it does not look at |
+| With a harpoon | `hook` | Calls it, plants its feet, and hooks you from up to 48 m. Only if you are lighter | Strong | Put something solid between you |
+| With a shotgun or flamethrower | `rush` | Comes all the way in when your guns are empty | Strong | Back away. Keep one gun loaded |
+| With charges | `trap` | Throws a charge on the way to you, and hides | Even | Do not follow. Shoot the lamp |
+| Kestrel | `off` | Backs away from a flamethrower or a shotgun | Even | Do not run after it with an empty gun |
 | Kestrel and Stiletto | `open` | Calls the part whose armour is gone, and runs round to that side | Even | Turn that side away, and stand firm |
 | All but Stiletto | `corner` | Steps out from behind something, shoots, steps back. Three times, always on the same side. Not if you never shoot | Weak | Stand firm, aim at that side and be first. Go up close to Thunderhead. Do not back away |
 | Kestrel | `trade` | Walks, square to you, shield up while your guns are loaded | Even | Trade shots. Running round it is a mistake, it turns with you |
@@ -141,7 +180,7 @@ Each pilot has weak moments and strong ones. In a weak moment the player can dea
 | | `dive` | Runs at your back when your big guns are empty | Strong | Stand firm, and shoot when it is close |
 | | `away` | Leaves, always to the same side. Not from someone as quick | Even | Aim there |
 
-In `drive`, `ripple`, `nest` and `long` the big gun waits for at least a second and a half after the call, so that there is time to answer (`warned` in [pilots/drills.js](pilots/drills.js)). Broadside's ripple and Longreach's overcharge never fire without that call (`called` in their books). Kestrel's missiles and Longreach's rifle can also go off in other plans.
+In `drive`, `ripple`, `nest`, `long`, `hook` and `flush` the big gun waits for at least a second and a half after the call, so that there is time to answer (`warned` in [pilots/drills.js](pilots/drills.js)). Broadside's ripple and Longreach's overcharge never fire without that call (`called` in their books). Kestrel's missiles and Longreach's rifle can also go off in other plans.
 
 ### Can a person read them?
 
