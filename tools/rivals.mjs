@@ -1,5 +1,6 @@
 // Do the rival pilots make a fight that a person can think about? Four answers, without a browser.
-//   node tools/rivals.mjs [rounds] [--mechs=a,b] [--skill=.65] [--from=1, the first seed] [--players=plain,reader,wrong,masher,stander]
+//   node tools/rivals.mjs [rounds] [--mechs=a,b] [--skill=.65] [--from=1, the first seed] [--players=plain,reader,wrong,masher,stander] [--stock]
+// Every mech wears the loadout of its rival, or with --stock what the class comes with.
 //   pace   how long a plan lasts, how often a rival changes course, and how its time is spent
 //   tell   how often a watcher that sees only what a player sees names the plan
 //   pay    how much better the same pilot does when it answers the plan of its rival,
@@ -13,6 +14,7 @@ import {Autopilot} from '../src/arena/autopilot.js'
 import {refuge} from '../src/arena/corners.js'
 import {big} from '../src/arena/gunnery.js'
 import {beside, hide} from '../src/arena/pilots/drills.js'
+import {RIVALS} from '../src/arena/rivals.js'
 import {wrap} from '../src/mech/drive.js'
 import {mechIds, loadMech} from './mechs.mjs'
 
@@ -34,7 +36,8 @@ const DO={
   back:{begin:s=>s.d,orders:(s,p)=>({band:[p.read.at+15,p.read.at+45],pace:s.heat>60?'walk':'run',care:.6,heat:85})},
   meet:{begin:(s,p)=>p.f.drive.pos.clone(),orders:(s,p)=>({at:p.read.at,pace:'still',brace:true,firm:true,main:w=>big(w.spec),heat:92})}
 }
-const COMMON={cover:'stay',corner:'meet',fetch:'meet',wall:'steel',veil:'stay',spend:'meet',last:'stay'}
+const COMMON={cover:'stay',corner:'meet',fetch:'meet',wall:'steel',veil:'stay',spend:'meet',last:'stay',
+  outlast:'rush',duck:'stay',swat:'rush',cut:'stay',off:'stay',flush:'slip',hook:'hide',rush:'back',trap:'slip'}
 export const ANSWERS={
   thunderhead:{...COMMON,corner:'rush',dig:'stay',shell:'flank',move:'rush',shove:'slip'},
   kestrel:{...COMMON,open:'meet',trade:'stay',drive:'stay',punish:'meet',flank:'meet',hunt:'meet'},
@@ -68,7 +71,8 @@ class Masher extends Autopilot{
 const PLAYERS={plain:Autopilot,reader:Reader,wrong:class extends Reader{wrong=true},masher:Masher,stander:Stander}
 
 function play({pick:[me,rival],seed,player},mechs,skill){
-  const match=new Match({entries:[{mech:mechs[me],pilot:{skill}},{mech:mechs[rival],pilot:{skill}}],seed,rules:QUICK}),{battle}=match
+  const wear=id=>'stock' in flags?undefined:RIVALS.find(r=>r.mech===id)?.loadout
+  const match=new Match({entries:[me,rival].map(id=>({mech:mechs[id],loadout:wear(id),pilot:{skill}})),seed,rules:QUICK}),{battle}=match
   if(player!=='plain')match.pilots[0]=new PLAYERS[player](match,0,{skill,seed:seed*31})
   const foe=match.pilots[1],[a,b]=battle.fighters,past=[],looks=[],plans=[],courses=[],fired={},gain={}
   let ticks=0,way=null,view=null
