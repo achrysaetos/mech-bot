@@ -1,7 +1,7 @@
-// What the attack drones show in the air: the blur of their fans, the smoke of one that has been hit, and the burst when
-// one is shot down. Their bodies are parts of the mech, and the rules put them where they fly.
+// What the attack drones show in the air: the blur of their fans, the fire of their guns, the smoke of one that has been
+// hit, and the burst when one is shot down. Their bodies are parts of the mech, and the rules put them where they fly.
 import * as T from 'three'
-import {BLAST} from '../gas.js'
+import {BLAST, JET} from '../gas.js'
 import {STEEL} from '../effects.js'
 import {veil} from '../../render/layers.js'
 
@@ -23,6 +23,14 @@ export function drones({root,fx}){
   const blur=disc();root.add(blur)
   let cast=[]
   const flock=()=>cast.flatMap(c=>c.fighter.system('drones')?.drones?.map(d=>({c,d}))??[])
+  // A small gun: a short flash that stays on the muzzle while the drone moves, and a case out of the drum on the outer side.
+  const fire=(d,{at:[x,y,z],dir:[a,b,c]})=>{
+    const {vel}=d,out=d.n?-1:1
+    fx.gas.add(JET,x,y,z,vel.x+a,vel.y+b,vel.z+c,{size:1.9+.5*random(),life:.1,color:SOOT,burn:1.6,glare:9,way:[a,b,c],opacity:.45,drag:1,rise:.4})
+    fx.spray(x+a*.3,y+b*.3,z+c*.3,a*1.7,b*1.7,c*1.7,3,24,.018,{wide:.35,life:.35});fx.light(x+a,y+b,z+c,FLASH,130,.05)
+    p.set(out*.42,-.75,-.1).multiplyScalar(d.size).applyQuaternion(d.turn).add(d.at)
+    fx.spit(p,q.set(out*(2+random()*2),1+random(),-1).applyQuaternion(d.turn).add(vel),-.38)
+  }
   const show={
     // The rail throws it off with a clank and a breath of steam from the cylinder.
     throw(d){fx.burst('puff',p.copy(d.home.at).addScaledVector(q.set(0,0,-1.6).applyQuaternion(d.home.turn),1),{size:.55,v:q.set(0,0,-7).applyQuaternion(d.home.turn)})},
@@ -38,8 +46,7 @@ export function drones({root,fx}){
     reset(_,all){cast=all;for(const {view} of cast)view.fly([])},
     event(e){
       if(e.type==='drone')show[e.stage]?.(cast[e.who].fighter.system('drones').drones[e.n])
-      // Small cases drop out of the drum on the outer side.
-      if(e.type==='fire'&&e.weapon==='drones'){const d=cast[e.who].fighter.system('drones').drones.find(d=>d.mount===e.mount),out=d.n?-1:1;fx.spit(p.set(out*.42,-.75,-.1).multiplyScalar(d.size).applyQuaternion(d.turn).add(d.at),q.set(out*(2+random()*2),1+random(),-1).applyQuaternion(d.turn).add(d.vel),-.38)}
+      if(e.type==='fire'&&e.weapon==='drones')fire(cast[e.who].fighter.system('drones').drones.find(d=>d.mount===e.mount),e)
     },
     update(world){
       for(const c of cast){
