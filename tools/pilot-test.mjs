@@ -454,11 +454,16 @@ const tests={
     assert.ok(!duel('kestrel','longreach',{seconds:8,ground:open}).me.survey().fear)
   },
   'what a rival says about your flamethrower or shotgun is what it does'(){
-    for(const rival of RIVALS)for(const gun of ['flamethrower','breach']){
-      const {me}=duel(rival.mech,'thunderhead',{ground:open,wear:[rival.loadout,tidy(mechs.thunderhead,{right:gun})],until:m=>m.phase==='fight'&&m.pilots[0].plan}),s={...me.survey(),seen:true,open:false,burns:false}
+    for(const {name,mech,loadout} of RIVALS)for(const gun of ['flamethrower','breach'])for(const [foe,slot] of [['thunderhead','right'],['stiletto','left']]){
+      const {me}=duel(mech,foe,{ground:open,wear:[loadout,tidy(mechs[foe],{[slot]:gun})],until:m=>m.phase==='fight'&&m.pilots[0].plan}),{plans}=me.book
       me.told.clear()
-      const line=greet(me),[near]=heed({band:[5,20]},s,me).band
-      if(/flamethrower|shotgun/.test(line))assert.equal(near>s.fear&&s.fear>0,!/all the same/.test(line),`${rival.name} says "${line}" and goes in to ${near} m of a ${gun} that reaches ${s.fear}`)
+      const line=greet(me),s={...me.survey(),seen:true,met:true,lost:0,open:false,burns:false,d:60,soon:60},say=`${name} says "${line}" to a ${foe}`
+      // Where it would stand in each plan for an open field, unless that is about coming close.
+      const stands=['trade','hunt','punish','last','off','fend','swat','circle'].filter(id=>plans[id]).map(id=>{me.adopt(id,s);const o=me.brief(s);steer(me,o,s);return o.close?Infinity:me.ideal})
+      if(/out of its reach|Not up close/.test(line))assert.ok(s.fear&&Math.min(...stands)>s.fear,`${say} and stands at ${stands} m, where a ${gun} reaches ${s.fear}`)
+      else if(/flamethrower|shotgun/.test(line)&&/empty/.test(line))assert.ok(plans.rush.want({...s,d:20,soon:20,heat:20,threat:.1,lame:0},me)>1&&!plans.rush.want({...s,d:20,soon:20,heat:20,threat:1,lame:0},me),say)
+      else if(/all the same/.test(line))assert.ok(Math.min(...stands)<s.fear,`${say} and stays out at ${stands} m`)
+      else assert.ok(gun==='breach',`${name} says nothing about the ${gun}`)
     }
   },
   'whoever burns runs, also through fire of its own side'(){
