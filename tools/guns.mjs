@@ -10,7 +10,7 @@ import {read} from '../src/armory/loadout.js'
 import {loadMech} from './mechs.mjs'
 
 const args=process.argv.slice(2),flags=Object.fromEntries(args.filter(a=>a.startsWith('--')).map(a=>{const [k,v]=a.slice(2).split('=');return [k,v??true]}))
-const FAR=[25,60,110],LONG=60,OWN={rotary:'broadside',rail:'longreach',howitzers:'thunderhead'}
+const FAR=[25,60,110],LONG=60,OWN={rotary:'broadside',rail:'longreach',howitzers:'thunderhead',smg:'stiletto'}
 const middle=list=>list.sort((a,b)=>a-b)[list.length>>1]
 
 async function trial({gun,far,walk,seed}){
