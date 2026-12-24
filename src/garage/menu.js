@@ -317,7 +317,7 @@ export function menu({title,act}){
       const gain=r.gun?[el('div.gm-gain',{},rule(),el('p.small.soft',{'data-in':'',style:'margin-top:.6em'},'You keep the'),el('h3.st.you',{'data-in':''},r.gun.name),...r.gun.lines.map((t,i)=>el(i?'p.soft':'p',{'data-in':''},t)))]:[]
       said.textContent=`${r.title}. ${r.line}`
       const sheet=el('div.gm-sheet',{},el('p.big',{'data-in':''},r.line),table,...gain)
-      return {node:el('section.gm-result.side',{},wash(),wash('.top'),h,sheet,el('div.gm-foot',{},fold(sheet),go('Rematch','R',act.rematch,'.second'),go('Garage','Enter',act.garage))),
+      return {node:el('section.gm-result.side',{},wash(),wash('.top'),h,sheet,el('div.gm-foot',{},fold(sheet),go('Rematch','R',act.rematch,'.second'),go('Back to hangar','Enter',act.garage))),
         key:e=>({KeyR:act.rematch,Enter:act.garage,NumpadEnter:act.garage}[e.code])}
     },
     prize(gun){
@@ -361,7 +361,7 @@ export function menu({title,act}){
   root.addEventListener('keydown',e=>{if(e.repeat&&/^(Enter|NumpadEnter|Space)$/.test(e.code))e.preventDefault()})
   root.addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()})
   // The keys of the arena sleep while the result stands over it.
-  addEventListener('keydown',e=>{if(screen==='result'&&/^Key[PNH]$/.test(e.code)&&!document.querySelector('dialog[open]'))e.stopImmediatePropagation()},true)
+  addEventListener('keydown',e=>{if(screen==='result'&&/^Key[NH]$/.test(e.code)&&!document.querySelector('dialog[open]'))e.stopImmediatePropagation()},true)
   let swipe=null
   addEventListener('pointerdown',e=>{if(screen==='fit'&&e.pointerType!=='mouse'&&e.isPrimary&&root.contains(e.target))swipe={id:e.pointerId,x:e.clientX,y:e.clientY,on:false}})
   addEventListener('pointermove',e=>{

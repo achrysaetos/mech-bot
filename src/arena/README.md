@@ -313,4 +313,4 @@ A job of the crew should win at least 10 more fights in 100 than no job, or the 
 | [cockpit.js](cockpit.js) | The instruments at the edges: clock, the own mech with what is wrong with it, the rival as its gunner sees it, guns, support, stance, swaps, and what the rival says |
 | [cutaway.js](cutaway.js) | The drawing of the own mech: its armour, its frame and its machinery |
 | [condition.js](condition.js) | Damage in words, for every screen |
-| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | Standings and tags for those who watch, big calls, menu buttons, dialogs and their style |
+| [hud.js](hud.js), [card.js](card.js), [style.js](style.js) | Standings and tags for those who watch, big calls, dialogs and their style, and the menu. Escape or its button opens the menu at every moment, in a scene and over the result too, and it always leads back to the hangar. It is a dialog that is not modal: layers that hear keys must look for `dialog[open]` |

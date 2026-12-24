@@ -47,7 +47,7 @@ try{
   assert.ok(await shown('.dk-guns')&&await shown('.dk-own canvas'))
   // No bar and no number says how a mech is doing. The core has a word.
   assert.match(await words('.dk-hull'),/^Core (holds|cracked)$/);assert.ok(!/%|\d(?!.* s$)/.test(await words('.dk-foe .dk-state'))&&!/%|\d/.test(await words('.dk-foe .dk-harm'))&&!await page.$('.dk-top .bar,.dk-core'))
-  assert.ok(!await shown('#arenaPad')&&!await shown('.ar-toggle')||(await state()).paused,'buttons for a finger show to a mouse')
+  assert.ok(!await shown('#arenaPad')&&await shown('.ar-menu')&&!await shown('.ar-leave'),'someone who plays sees the menu button alone')
   const gun=await page.evaluate(()=>{
     const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
     // The blow lands within a step, so that the display hears of it.
@@ -114,7 +114,7 @@ try{
   await page.evaluate(()=>arena.start({entries:[{id:'kestrel'},{id:'kestrel'}],seed:3}));await hold();await run(.1)
   for(const side of [0,1,0]){await page.click('.dk-side >> nth='+side);await run(.1)}
   assert.match(await words('.dk-guns'),/Smoke/)
-  await page.click('.ar-leave');await page.waitForSelector('body.inGarage',{timeout:120000})
+  await page.click('.ar-menu');await page.click('.ar-way:has-text("Back to hangar")');await page.waitForSelector('body.inGarage',{timeout:120000})
   assert.ok(await page.isHidden('#arenaHud'));assert.ok(await page.isHidden('#arenaPad'));assert.ok(await page.isVisible('.gm-title'),'the way out of a fight does not lead to the garage')
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
   console.log('Arena mode, dialogs, controls, phone screens, offline requests and console checked')

@@ -16,12 +16,14 @@ const css=`
 .sc-name b{display:block;font-size:clamp(34px,5.4vw,96px);line-height:.92;letter-spacing:.02em;text-transform:uppercase}
 .sc-name i{display:block;font-style:normal;font-weight:500;font-size:clamp(14px,1.35vw,20px);margin:0 0 6px;letter-spacing:.04em}
 .sc-name.of-you i{color:var(--you)}.sc-name.of-foe i{color:var(--foe)}
-.sc-key{position:absolute;right:var(--edge2);bottom:calc(max(var(--bar),14px)/2);transform:translateY(50%);font-size:14px;color:var(--ink2);display:flex;gap:8px;align-items:center}
+/* On the lower bar, beside the sound button. */
+.sc-key{position:absolute;z-index:1;right:calc(max(18px,env(safe-area-inset-right)) + 74px);bottom:calc(max(var(--bar),14px)/2);transform:translateY(50%);font-size:14px;color:var(--ink2);display:flex;gap:8px;align-items:center}
+@media(pointer:coarse){.sc-key .key{display:none}}
 .sc-act{position:absolute;left:50%;bottom:calc(var(--bar) + 44px);transform:translateX(-50%);display:flex;gap:10px;align-items:center;font-size:clamp(20px,2vw,30px);color:var(--you);opacity:0;transition:opacity .12s}
 .sc-act.on{opacity:1}
 #scene .sc-black{position:absolute;inset:0;background:#000;opacity:0}
 body.scene #arenaHud,body.scene #arenaPad{visibility:hidden}
-body.scene #arenaHud>.ar-paused,body.scene-victory #arenaHud>:is(.ar-rack,.ar-reopen,.ar-restore){visibility:visible}
+body.scene #arenaHud>:is(dialog,.ar-rack,.ar-restore),body.scene-victory #arenaHud>.ar-reopen{visibility:visible}
 `
 
 export function card({skip}){
@@ -32,7 +34,7 @@ export function card({skip}){
   const pass=e=>{
     // The keys belong to the result once the victory has begun.
     if(!on||on==='victory'||e.repeat||document.querySelector('dialog[open]'))return
-    if(e.type==='keydown'&&!['Space','Enter','Escape'].includes(e.code))return
+    if(e.type==='keydown'&&!['Space','Enter'].includes(e.code))return
     // While the finishing blow waits for the trigger, a finger on the picture is the trigger.
     if(e.type==='pointerdown'&&!(e.target instanceof HTMLCanvasElement&&e.pointerType!=='mouse'&&!act.classList.contains('on')))return
     e.preventDefault();e.stopImmediatePropagation();skip()
