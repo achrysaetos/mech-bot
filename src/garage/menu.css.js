@@ -32,6 +32,7 @@ body.inGarage:has(>.gm[data-screen=fit]) canvas:active{cursor:grabbing}
 .gm .go .key{position:absolute;color:var(--you)}
 .gm .go .key{right:calc(100% + 1.1em);top:50%;transform:translateY(-50%);font-size:max(12px,.381em)}
 .gm .go:disabled{color:var(--ink3)}
+.gm .go:disabled .key{opacity:.4}
 .gm .go.second,.gm .go.second .key{color:var(--ink)}
 .gm .way{position:relative;padding:.35em 0;margin:-.35em 0;white-space:nowrap}
 .gm .way:after{content:"";position:absolute;left:0;right:0;bottom:.3em;height:1px;background:currentColor;transform:scaleX(0);transform-origin:0 0;transition:transform .26s var(--out)}
@@ -103,9 +104,9 @@ body.inGarage:has(>.gm[data-screen=fit]) canvas:active{cursor:grabbing}
 .gm-fit .row[aria-expanded=true] b,.gm-fit .opt[aria-pressed=true] b{color:var(--you)}
 .gm-fit .row.foes b,.gm-fit .foes .opt[aria-pressed=true] b{color:var(--foe)}
 .gm-fit .row.foes:before,.gm-fit .foes .opt:before{background:var(--foe)}
-.gm-fit :is(.row,.opt):focus-visible{outline:1px solid var(--ink);outline-offset:-1px;box-shadow:none}
-.gm-fit .row:focus-visible{outline-offset:0}
-.gm-fit .opt:focus-visible b{color:var(--ink)}
+.gm-fit :is(.row,.opt):focus-visible{outline:0;box-shadow:none}
+.gm-fit :is(.row,.opt):focus-visible:before{transform:none;background:var(--ink)}
+.gm-fit .opt[aria-pressed=false]:focus-visible b{color:var(--ink)}
 @media(hover:hover){.gm-fit .opt:hover b,.gm-fit .none:hover b{color:var(--ink)}.gm-fit .opt[aria-pressed=true]:hover b{color:var(--you)}.gm-fit .foes .opt[aria-pressed=true]:hover b{color:var(--foe)}}
 .gm-fit .opt b svg{display:inline-block;width:.62em;height:.62em;margin-left:.5em;stroke-width:3.4;stroke-linecap:butt;vertical-align:.02em}
 .gm-pick{--col:clamp(290px,25vw,480px);--h:clamp(24px,3.7vh,36px);position:absolute;right:0;top:0;bottom:0;width:calc(var(--col) + var(--m));box-sizing:border-box;padding:calc(var(--v) + 2.6em) var(--m) var(--v) 0;display:grid;grid-template-rows:auto fit-content(54%) minmax(0,1fr);pointer-events:auto}
@@ -171,7 +172,7 @@ body.inGarage:has(>.gm[data-screen=fit]) canvas:active{cursor:grabbing}
   .gm .side>.top{--least:0;mask:linear-gradient(#000 70%,#0000);inset:0 0 auto;height:calc(var(--v)*2 + var(--name)*.8)}
   .gm .side>.gm-sheet{grid-row:3;margin-right:calc(-1*var(--m));padding-right:var(--m);justify-content:flex-start;gap:1.3em}
   .gm .side>.gm-foot{grid-row:4;align-items:center;padding-top:0}
-  .gm-fit .name{--name:min((100vw - 2*var(--m))/6.6,10vh)}
+  .gm-fit .name{--name:min((100vw - 2*var(--m) - 36px)/6.6,10vh)}
   .gm-fit .side{right:0;--col:calc(100vw - 2*var(--m));grid-template-rows:auto minmax(0,1fr) auto minmax(0,calc(50dvh - var(--v) - 6em)) 4.2em}
   .gm-fit .gm-top{grid-row:3}
   .gm-fit .gm-top>p{display:none}

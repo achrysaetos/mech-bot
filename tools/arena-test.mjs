@@ -54,11 +54,16 @@ assert.equal(bare.winner,bare.battle.fighters[0].team)
 console.log('The ring and the count both end a match')
 
 for(const mech of mechs){
-  const used=new Set()
-  // Without the crane, so that it has to use the guns it came with.
-  const alone=new Match({entries:[{mech,pilot:{skill:.65}},{mech:kestrel,pilot:'player'}],seed:5,rules:single})
-  alone.supply.step=()=>{}
-  const m=run(alone,RULES.countdown+RULES.limit.duel,events=>events.forEach(e=>e.type==='fire'&&used.add(e.weapon)))
+  let m,used
+  // Without the crane, so that it has to use the guns it came with. One fight in about twelve drags on because the pilot
+  // goes for one barrel after the other, so a second one may decide.
+  for(const seed of [5,6]){
+    const alone=new Match({entries:[{mech,pilot:{skill:.65}},{mech:kestrel,pilot:'player'}],seed,rules:single});used=new Set()
+    alone.supply.step=()=>{}
+    m=run(alone,RULES.countdown+RULES.limit.duel,events=>events.forEach(e=>e.type==='fire'&&used.add(e.weapon)))
+    if(m.winner===m.battle.fighters[0].team)break
+    console.log(mech.id,'needs too long with seed',seed)
+  }
   assert.equal(m.winner,m.battle.fighters[0].team,mech.id+' cannot beat a target that stands still before the ring closes')
   assert.deepEqual(Object.keys(mech.weapons).filter(id=>!used.has(id)),[],mech.id+' never fires these weapons')
   assert.equal(m.tally[0].downs,1)

@@ -12,6 +12,8 @@ export class Actor{
   constructor({fighter,view,wake,body},match,fx,emit){
     Object.assign(this,{fighter,view,wake,body,match,fx,emit,id:fighter.id,mech:fighter.mech,drive:fighter.drive,
       size:fighter.mech.height/KESTREL,input:{},goal:null,trigger:null,pulled:[],events:[],shown:true,bare:true})
+    // Whatever flies for it is back in its place before the camera starts.
+    for(const s of fighter.support)s.home?.()
     this.home={at:[this.drive.pos.x,this.drive.pos.z],yaw:this.drive.yaw}
   }
   get at(){return this.drive.pos}

@@ -43,7 +43,7 @@ export const rules=battle=>{
     for(const e of battle.fighters){
       if(!e.alive||e.team===team||e.middle.distanceTo(s.at)>e.reach+fuse)continue
       const {near}=nearest(s.at,e.volumes)
-      if(near<=fuse&&!closer(s.at,step,e,near)&&open(s.at,e.middle))return 'mech'
+      if(near<=fuse&&!closer(s.at,step,e,near)&&e.volumes.some(volume=>{const spot=nearest(s.at,[volume]);return spot.near<=fuse&&open(s.at,spot.at)}))return 'mech'
     }
     return null
   }
@@ -56,10 +56,10 @@ export const rules=battle=>{
     // A drone in the air is a zone of its mech, and is struck on its own.
     const drones=(battle.drones??[]).filter(d=>d.team!==f.team),caught=drones.map(d=>[d,max(0,d.at.distanceTo(at)-d.r)]).filter(([d,near])=>near<REACH&&open(at,d.at))
     const hits=battle.fighters.flatMap(e=>{
-      if(!e.alive||e.team===f.team||e.middle.distanceTo(at)>e.reach+REACH||!open(at,e.middle))return []
+      if(!e.alive||e.team===f.team||e.middle.distanceTo(at)>e.reach+REACH)return []
       const zones={}
       for(const volume of e.volumes){if(drones.some(d=>d.who===e.id&&d.zone===volume.zone))continue;const spot=nearest(at,[volume]);if(spot.near<(zones[spot.zone]?.near??REACH))zones[spot.zone]=spot}
-      const struck=Object.values(zones).sort((a,b)=>a.near-b.near).slice(0,PARTS)
+      const struck=Object.values(zones).filter(spot=>open(at,spot.at)).sort((a,b)=>a.near-b.near).slice(0,PARTS)
       return struck.length?[{e,struck}]:[]
     })
     battle.emit('flak',{who:f.id,weapon:spec.id,...source,at:flat(at),dir:flat(dir),met,shots,hurt:hits.map(h=>h.e.id)})
@@ -75,6 +75,8 @@ export const rules=battle=>{
   }
   return {
     ...run,
+    // A shell bursts a tick after it was set off, so that every other rule hears of the damage in the same tick.
+    before(){for(const b of bursts.splice(0))burst(b)},
     flight(hit,s,step,dt){
       if(!hit||s.spec.id!=='flak'||s.spec.range-s.left<ARMED)return hit
       const met=hit.t<=1?null:s.left<=step.length()?'end':heard(s,step,dt)
@@ -85,7 +87,6 @@ export const rules=battle=>{
     // One that strikes something bursts there as well, a hand in front of it.
     landed(f,spec,hit,at,dir,{shot}){
       if(spec.id==='flak'&&shot)bursts.push({s:{id:shot,who:f.id,spec},at:at.clone().addScaledVector(dir,-.4),dir:dir.clone(),met:hit.who===null?'cover':'hull'})
-    },
-    after(dt){run.after(dt);for(const b of bursts.splice(0))burst(b)}
+    }
   }
 }

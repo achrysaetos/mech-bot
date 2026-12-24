@@ -11,7 +11,6 @@ const {random,min,max,PI}=Math,colour=(r,g,b)=>new T.Color(r,g,b)
 const LAMP=colour(1,.66,.3),FLASH=colour(1,.84,.6),HOT=colour(1,.55,.22)
 const SOOT=[.05,.046,.043],DARK=[.085,.08,.077]
 const OPEN=.22,SHUT=.25,LOST=.09             // seconds in which the mark opens and fades, and how long a piece of it glows after its bomb
-const TICK=1/120
 
 export function shoulders({root,fx,software}){
   const group=new T.Group();group.name='shoulders';root.add(group)
@@ -52,7 +51,6 @@ void main(){
   const n=new T.Vector3(),w=new T.Vector3()
   let marks=[],battle=null
   const show={
-    mark({at,radius,shells,gap,left,time}){marks.push({x:at[0],z:at[2],radius,shells,gap,left,since:time})},
     // The case of a shell flies on the way it went, so more of it goes forwards.
     flak({at:[x,y,z],dir:[a,b,c],met,shots}){
       const far=met==='end',k=far?.7:1
@@ -89,16 +87,19 @@ void main(){
     update(dt){
       if(!battle||!(dt>0))return
       streaks.step(dt);flares.step(dt)
-      marks=marks.filter(m=>battle.time-m.since<m.left+(m.shells-1)*m.gap+SHUT+TICK&&battle.time>=m.since-TICK)
+      // The rules say which marks lie there (src/armory/items/mortars/rules.js). One that has gone fades out.
+      const rows=battle.marks??[]
+      for(const row of rows)if(!marks.some(m=>m.row===row))marks.push({row,shut:Infinity})
+      for(const m of marks)if(!rows.includes(m.row))m.shut=min(m.shut,battle.time-m.row.since)
+      marks=marks.filter(m=>battle.time-m.row.since<m.shut+SHUT)
     },
     face(camera){
       streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
       streaks.begin();streaks.end();flares.begin();flares.end()
       floor.begin()
-      for(const m of marks){
-        const {r,g,b}=LAMP
-        floor.put(m.x,m.z,m.radius,0,max(0,battle.time-m.since),m.left,m.gap,m.left+(m.shells-1)*m.gap+.1,r*2.6,g*2.6,b*2.6,m.shells)
-      }
+      const {r,g,b}=LAMP
+      for(const {row:{at:[x,,z],radius,since,lands,gap,shells},shut} of marks)
+        floor.put(x,z,radius,0,max(0,battle.time-since),lands-since,gap,min(shut,1e3),r*2.6,g*2.6,b*2.6,shells)
       floor.end()
     }
   }

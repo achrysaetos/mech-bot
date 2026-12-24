@@ -6,7 +6,7 @@ import {solid} from '../src/combat/shapes.js'
 import {Overview} from '../src/arena/overview.js'
 import {rig} from '../src/arena/shoulder.js'
 import {controls, gunOn, impact} from '../src/arena/readout.js'
-import {kind, path, farthest, reticle} from '../src/arena/reticle.js'
+import {kind, path, thrownAt, farthest, reticle} from '../src/arena/reticle.js'
 import {partName, workName} from '../src/arena/names.js'
 import {ITEMS} from '../src/armory/index.js'
 import {fits} from '../src/armory/loadout.js'
@@ -26,7 +26,7 @@ function meet(mech,far=36,foe=thunderhead){
 }
 
 ok('every gun has the crosshair that its shot asks for',()=>{
-  const want={lob:'mortars napalm grenades',blast:'siege plasma flak howitzerR howitzerL',cone:'breach',burn:'cutter',guided:'rack swarm',salvo:'rockets',point:'pike autocannon machinegun rail overcharge smg rotary harpoon guns hullgun'}
+  const want={lob:'mortars napalm grenades',blast:'siege plasma howitzerR howitzerL',burst:'flak',cone:'breach',burn:'cutter',guided:'rack swarm',salvo:'rockets',point:'pike autocannon machinegun rail overcharge smg rotary harpoon guns hullgun'}
   const by=Object.fromEntries(Object.entries(want).flatMap(([k,ids])=>ids.split(' ').map(id=>[id,k]))),seen=new Set()
   for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const i of Object.values(ITEMS))if(fits(mech,slot,i))
     for(const w of Object.values(mech.wear({[slot]:i.id}).weapons)){const id=w.id.replace(/L$/,'');seen.add(w.id);const k=by[w.id]??by[id];if(k)assert.equal(kind(w),k==='blast'&&w.fuse?'burst':k,w.id)}
@@ -71,6 +71,13 @@ ok('a gun that picks its spot itself has the ring there, and none once the spot 
   const draw=()=>{rings.length=0;const hit=impact(battle,f,sight,gun);reticle(pen).draw({battle,f,gun,row:null,sight,hit:{...hit,w:40},x:0,y:0,dt:.02});return rings.reduce((s,[x,z])=>[s[0]+x/rings.length,s[1]+z/rings.length],[0,0])}
   gun.mark=[6,0,9];gun.called=false;const [x,z]=draw();assert.ok(rings.length&&Math.hypot(x-6,z-9)<.6,'the ring is at '+[x,z])
   gun.called=true;draw();assert.equal(rings.length,0)
+})
+
+ok('a spot behind cover is blocked when the bombs would burst on the roof, and only then',()=>{
+  const {battle,f}=meet(kestrel.wear({shoulders:'mortars'}),40),gun=gunOn(f,'special'),{pos}=f.drive
+  const at=(far,tall)=>{battle.solids.length=0;if(tall)battle.solids.push(solid({at:[pos.x,pos.z+30],size:[14,tall,6]}));gun.mark=[pos.x,0,pos.z+far];return thrownAt(battle,f,gun)}
+  assert.ok(!at(36,0).stopped);const near=at(36,16);assert.ok(near.stopped&&near.end.z===gun.mark[2],'the ring stays on the spot')
+  assert.ok(near.time<at(36,0).time);assert.ok(!at(60,16).stopped,'far behind it they come down on the floor');assert.ok(!at(36,1.2).stopped,'a low wall is cleared')
 })
 
 ok('a gun says how many metres are missing',()=>{
