@@ -56,7 +56,7 @@ export class Ailing{
     for(const w of Object.values(works)){
       const zone=zones[w.zone],k=strain.k[w.id]??0
       let s=this.sores.get(w.id)
-      if(!k||!zone||zone.gone||zone.stowed){if(s)this.heal(s);continue}
+      if(!k||!zone||zone.gone||zone.stowed||zone.mended===strain){if(s)this.heal(s);continue}
       if(!s)this.sores.set(w.id,s={w,kind:w.spec.kind,push:0,drip:0,hot:0,next:0,leak:null,mark:null,runs:[],oil:0,worked:0,open:false})
       const {plate}=fighter.zones[w.zone],side=this.side(w),open=w.spec.kind==='barrel'?w.stage>0:!plate||plate[side]<=0
       s.k=k;s.stage=fighter.zones[w.zone].lost?DEAD:w.stage;s.gap=open?1:.35
@@ -214,7 +214,8 @@ export class Ailing{
     const far=COURSE[stage]*scale*(s.open?1:.4)
     if(s.oil<far){s.oil=min(far,s.oil+dt*[0,.1,.6,1.2][stage]*(.5+push));for(const m of s.runs)hull.scars.heat(m,Math.round(s.oil*20)/20)}
     this.bleed(s,OIL,dt*oil*[0,1.2,3,7][stage]*(.4+push))
-    if(push<.12)return
+    // The winner lifts its gun close to the camera. Its joints only run then, or the drops fill the sky.
+    if(push<.12||fx.match?.phase==='over')return
     const strong=[0,.25,1,.3][stage]*min(1.2,push)*oil
     fx.fluid(OIL,at,go.copy(way).addScaledVector(drive.vel,.1),460*strong*k*gap*dt,3+8*strong,{wide:.13,width:.05*scale,fog:strong>.4&&this.chance(18*gap,dt)?.75*scale:0})
   }
