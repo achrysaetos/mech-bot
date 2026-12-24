@@ -1,7 +1,7 @@
 // The grenade launcher. Its model is in grenades/model.js, and how a grenade flies in grenades/bounce.js.
 import {clip} from '../../mech/clip.js'
 import {launcher, action} from './grenades/model.js'
-import {bounces} from './grenades/bounce.js'
+import {bounces, foresee} from './grenades/bounce.js'
 
 // The short barrel jumps back, and the mech uses the swing: a turn of the wrist throws the drum round and the empty case out, and
 // the arm takes the blow of the rammer. The times are those of STEPS in grenades/model.js.
@@ -32,6 +32,6 @@ export default {
     family:'explosive',mass:4,kick:6,hp:140,
     weapon:{kind:'shell',damage:34,cooldown:1.5,speed:48,drop:24,range:90,splash:6,heat:12,spread:.01,radius:.25,kick:.3,round:'grenade'},
     after:{case:[[.44,0],[.52,1],[1.3,1],[1.31,0]]}}),
-  slot:'hand',shots:null,handling,
+  slot:'hand',shots:null,handling,foresee,
   rules:battle=>[action(battle),bounces(battle)].reduce((a,b)=>({...a,...b}))
 }
