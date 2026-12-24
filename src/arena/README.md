@@ -119,14 +119,14 @@ A pilot sees what you wear. In the first moments of a round it names one thing a
 
 | You carry | What it does | So |
 | --- | --- | --- |
-| Laser | Turns the side whose armor is gone away from you, more than from anything else | Strip two sides before you use it |
-| Flamethrower, shotgun | Stays out of their reach while they are loaded and its own guns reach further. Kestrel backs away when you come close. Wren has only guns for close quarters itself, says so and comes in | Go round a wall, or let it spend its shots first. Let Wren come |
+| Laser | Turns a bare leg away from you. A bare arm or core it hides only while its guns load, because it would have to stop shooting | Strip an arm or the core, and burn while its guns are loaded |
+| Flamethrower, shotgun | Ibarra and Sable stay out of a flamethrower's reach while it can burn, and Ibarra backs away when you come close. Of the shotgun only Sable always keeps clear. Brandt and Kessel carry a gun for close quarters themselves and come in when yours are empty. Wren has nothing else and comes in anyway | Go round a wall at Ibarra and Sable. Keep one barrel for Brandt and Kessel. Let Wren come |
 | Guided missiles, swarm | Runs behind a wall that is close enough, or goes into smoke | Fire when it stands in the open, or when it is in the middle of a plan |
-| Mortar, napalm, grenades | Leaves its corner after one turn, and walks out from under the shells | Aim beside the corner, where it goes |
+| Mortar, napalm, grenades | Leaves its corner after one turn. It walks off a spot that a mortar has called | Aim beside the corner, where it goes |
 | Heavy armor | Kestrel runs round you, and Stiletto does that anyway. The others shoot at what no plate covers, if their guns are light | Turn with it, and keep a wall at your back |
-| Harpoon | Plants its feet and shoots the cable | Hook it when its guns are empty |
-| Attack drones | Shoots them first | That is the moment to shoot at it |
-| Overdrive | Hides until you have burned out, and comes back then | Use it when there is no wall near it |
+| Harpoon | Plants its feet and shoots at the cable | Hook it when its guns are empty |
+| Attack drones | Shoots them down, unless it is busy at a corner or on its way in | That is the moment to shoot at it |
+| Overdrive | Hides until you have burned out, and comes back then. Brandt, Kessel and Wren come as soon as your guns are empty | Use it when there is no wall near it |
 | Fire on you or on the floor | Runs, because fire goes out sooner in the wind. It stops shooting so as not to overheat | It is easy to foresee where it runs |
 
 ### What their own damage makes them do

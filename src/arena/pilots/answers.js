@@ -6,6 +6,7 @@ import {flat} from '../feet.js'
 import {refuge} from '../corners.js'
 import {big, bite, guns, lobs, volley, NEAR} from '../gunnery.js'
 import {armed, hide} from './drills.js'
+import {close} from './gear.js'
 
 const {max,min}=Math
 const CLEAR=3                            // metres that it stays outside the reach of a close gun
@@ -95,22 +96,26 @@ export const answers=({near})=>({
     orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,prey:'cable',heat:97})}
 })
 
-// What it says when it has seen this on you. Each line is a promise, and the code above keeps it. Whoever has only guns
-// for close quarters itself cannot stay out of yours.
-const shy=(id,line,bold)=>p=>{
+// What it says when it has seen this on you. Each line is a promise, and the code above keeps it. What a rival can
+// promise depends on what it carries itself: with a gun for close quarters it comes in when yours are empty (`rush`,
+// `dive`), and with nothing else it comes in anyway.
+const storms=p=>!!p.book.plans.rush&&p.kit.some(close)
+const shy=(id,name,line)=>p=>{
   const reach=bite(guns(p.foe).find(w=>w.spec.item===id)?.spec??{},p.f.mech)
-  return !reach||reach>NEAR?null:outside(p,reach)?line:bold
+  if(!reach||storms(p))return reach?name+' I come in when your guns are empty.':null
+  return reach>NEAR?null:outside(p,reach)?line:name+' I come close all the same.'
 }
+const over=p=>p.book.plans.corner?'You shoot over walls. I will not stay at a corner.':'You shoot over walls. I will not sit still.'
+const missiles='Missiles. I run for a wall when they come.'
 const LINES={
-  flamethrower:shy('flamethrower','A flamethrower. I stay out of its reach.','A flamethrower. I come close all the same.'),
-  breach:shy('breach','A shotgun. Not up close, then.','A shotgun. I come close all the same.'),
-  harpoon:'A harpoon. I will shoot the cable.',
-  drones:'Drones. Those go first.',
-  overdrive:'Overdrive. I can wait that out.',
-  cutter:'A laser. You will not see my open side.',
+  flamethrower:shy('flamethrower','A flamethrower.','A flamethrower. I stay out of its reach.'),
+  breach:shy('breach','A shotgun.','A shotgun. Not up close, then.'),
+  harpoon:'A harpoon. I will shoot at the cable.',
+  drones:'Drones. I will shoot those down.',
+  overdrive:p=>storms(p)||p.book.plans.dive?'Overdrive. I wait until your guns are empty.':'Overdrive. I can wait that out.',
+  cutter:'A laser. I will turn a bare leg away from it.',
   heavy:p=>p.book.plans.flank||p.book.plans.dive?'Thick plates in front. Your back has none.':null,
-  rack:'Missiles. I keep a wall close.',swarm:'Missiles. I keep a wall close.',
-  mortars:'You shoot over walls. I will not sit still.',napalm:'You shoot over walls. I will not sit still.',grenades:'You shoot over walls. I will not sit still.'
+  rack:missiles,swarm:missiles,mortars:over,napalm:over,grenades:over
 }
 export function greet(p){
   const line=p.foe.mech.items.map(({id})=>typeof LINES[id]==='function'?LINES[id](p):LINES[id]).find(line=>line&&!p.told.has(line))
