@@ -1,18 +1,15 @@
 // The state of the gear that a mech wears: what is left in it, whether it is on, and the button that sets it off.
-// Below that the rules of smoke, reactive bricks and the anti-missile gun. Other items bring their own, see
-// src/armory/README.md. Charges last until the crew re-arms them. Interface reference: src/combat/README.md
+// Below that the rules of smoke and the anti-missile gun. Other items bring their own, see src/armory/README.md. Those of
+// armor are in src/armory/plates/rules.js. Charges last until the crew re-arms them. Interface reference: src/combat/README.md
 import {Vector3, MathUtils} from 'three'
 import {turned, wrap} from '../mech/drive.js'
 import {cast} from './shapes.js'
-import {family, catchable, BIG} from './family.js'
+import {catchable} from './family.js'
 
 const vector=(...v)=>new Vector3(...v),{clamp}=MathUtils,TAU=Math.PI*2
 export const CLOUD={radius:14,life:9,form:.45,fade:2,high:5}
 const THICK=7                      // metres of full smoke that hide a mech
 const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show through smoke
-const SPARK=5                      // damage that sets off a brick when it explodes
-const LEAK=.15,MOST=200            // the share of it that goes on into the hull, and the most that a brick can stop
-const COVER=2.4,HOLD=1             // metres around a brick that it guards, and seconds in which its blast still stops the rest of a volley
 const BURST=6                      // metres around a stopped shot in which the rest of its volley goes down too
 const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
 const SLEW=14,SERVO=44,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
@@ -22,44 +19,42 @@ const THIN=.25                     // seconds of its life that a cloud loses for
 const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
 const spent=(battle,f,s)=>{if(!s.left)battle.emit('empty',{who:f.id,system:s.id})}
 
-export const bricksOf=mech=>Object.keys(mech.zones).filter(n=>/^brick\d+$/.test(n))
-// Zones that a system stands on. A box has one, the bricks have one each.
-export const zonesOf=(mech,id)=>id==='bricks'?bricksOf(mech):mech.zones[id]?[id]:[]
-// Where a part hangs: the joint, and the place in its frame.
-const placeOf=(mech,zone)=>{const {joint,at}=mech.hit.find(v=>v.zone===zone);return [joint,at]}
-// What sets off a brick: anything that explodes, and one big shot (half of that is enough for one heavy round).
-const heavy=(s,damage)=>{const kind=s&&family(s);return kind==='explosive'&&damage>=SPARK||kind==='big'&&damage>=BIG/2}
+// Zones that a system stands on. A box has one, and armor over the hull has one for each brick or plate.
+const LAID={bricks:/^brick\d+$/,heavy:/plate[LR]?$/}
+export const zonesOf=(mech,id)=>LAID[id]?Object.keys(mech.zones).filter(n=>LAID[id].test(n)):mech.zones[id]?[id]:[]
+// Whether there is still something to hang it on: what lies on a lost arm can't come back without the arm.
+const holds=(f,zone)=>{const {on}=f.mech.zones[zone];return !on||!f.zones[on].lost||!f.mech.zones[on].sheds}
 // One worn piece of gear, from the entry in mech.items. The zones of the fighter say whether it is still there.
-//   full     charges when it is loaded, or null when it never runs out. A brick is a charge itself
+//   full     charges when it is loaded, or null when it never runs out. A brick or a plate is a charge itself
 //   rounds   what is left of them. Its rules count this down, `left` is what remains for the pilot
 //   trigger  the input that sets it off, and `pressed` whether that went down in this tick
 //   on       whether it runs, for gear that is switched on: gear:{runs:true}
 class System{
   constructor(f,{id,trigger,item},{left,on}={}){
-    const bricks=id==='bricks'
-    Object.assign(this,{id,name:item.name,item,trigger,zone:!bricks&&f.mech.zones[id]?id:null,full:bricks?bricksOf(f.mech).length:item.gear.full,pressed:false,held:false,on:item.gear.runs?!!on:undefined,clock:0,speed:{},goal:{},jolt:0,bend:0})
+    Object.assign(this,{id,name:item.name,item,trigger,zone:!LAID[id]&&f.mech.zones[id]?id:null,pressed:false,held:false,on:item.gear.runs?!!on:undefined,clock:0,speed:{},goal:{},jolt:0,bend:0})
     Object.defineProperty(this,'f',{value:f})
     this.rounds=left??this.full
   }
+  get full(){return LAID[this.id]?zonesOf(this.f.mech,this.id).filter(n=>holds(this.f,n)).length:this.item.gear.full}
   get lost(){return !!this.zone&&this.f.zones[this.zone].lost}
-  get left(){return this.id==='bricks'?bricksOf(this.f.mech).filter(n=>!this.f.zones[n].lost).length:this.lost?0:this.rounds}
+  get left(){return LAID[this.id]?zonesOf(this.f.mech,this.id).filter(n=>!this.f.zones[n].lost).length:this.lost?0:this.rounds}
 }
 // The gear that a fighter wears. `before` are the entries of an earlier fighter, or {id,left,lost,on}: what it had left.
 export function fit(f,before=[]){
   f.support=f.mech.items.filter(({item})=>item.gear).map(row=>{
     const was=before.find(b=>b.id===row.id),s=new System(f,row,was)
-    if(was)zonesOf(f.mech,row.id).forEach((name,i)=>{if(f.zones[name]&&(was.lost||s.id==='bricks'&&i>=was.left))Object.assign(f.zones[name],{hp:0,lost:true})})
+    if(was)zonesOf(f.mech,row.id).forEach((name,i)=>{if(f.zones[name]&&(was.lost||LAID[s.id]&&i>=was.left))Object.assign(f.zones[name],{hp:0,lost:true})})
     return s
   })
   f.touch()
 }
-// Full charges. A box that was shot off stays off, a brick is a charge itself.
+// Full charges. A box that was shot off stays off, a brick or a plate is a charge itself.
 export function rearm(f){
   for(const s of f.support){
     Object.assign(s,{rounds:s.full,clock:0,on:s.item.gear.runs?false:undefined})
-    if(s.id==='bricks')for(const name of bricksOf(f.mech))f.zones[name]=f.whole(name)
+    if(LAID[s.id])for(const name of zonesOf(f.mech,s.id))if(holds(f,name))f.zones[name]=f.whole(name)
   }
-  f.touch()
+  f.assess();f.touch()
 }
 
 // ---- Smoke ----
@@ -169,28 +164,6 @@ export const support=battle=>{
           }
         }
       }
-    },
-    // Whatever sets a brick off is a blow on the hull behind it. Light fire only knocks the brick itself about.
-    zone:(name,{who,spec,amount})=>/^brick\d+$/.test(name)&&heavy(spec,amount)?Object.values(who.zones).find(z=>z.vital).name:name,
-    // A brick on the spot or next to it goes off then, and takes most of the blow with it. Its blast has a second left
-    // for the rest of a volley, up to what one brick can stop.
-    blow(amount,{by,who,zone,struck,spec,side,at,source}){
-      const s=who.system('bricks')
-      if(!s||!zone.vital||!heavy(spec,amount/(who.mech.zones[zone.name].armor[side]||1)))return amount
-      s.blasts=(s.blasts??[]).filter(b=>battle.time-b.time<HOLD)
-      let blast=s.blasts.find(b=>b.left>=amount*(1-LEAK)&&at.distanceTo(who.drive.locate(...b.place))<COVER)
-      if(!blast){
-        const far=v=>v.zone===struck?0:v.at.distanceTo(at)
-        const [near]=who.volumes.filter(v=>/^brick\d+$/.test(v.zone)&&far(v)<COVER).sort((a,b)=>far(a)-far(b))
-        if(!near)return amount
-        Object.assign(who.zones[near.zone],{hp:0,lost:true});who.touch()
-        s.blasts.push(blast={time:battle.time,place:placeOf(who.mech,near.zone),left:MOST})
-        battle.emit('brick',{who:who.id,by:by.id,...source,zone:near.zone,at:flat(near.zone===struck?at:near.at),left:s.left})
-        spent(battle,who,s)
-      }
-      const stopped=Math.min(amount*(1-LEAK),blast.left)
-      blast.left-=stopped
-      return amount-stopped
     },
     after(dt){
       for(const c of battle.clouds){

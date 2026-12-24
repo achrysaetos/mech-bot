@@ -347,6 +347,9 @@ export function effects({software,pipeline,weather}){
     },
     zone(e){
       const [x,y,z]=e.at
+      if(e.along)return
+      // Armor that lay over the hull falls off. Nothing in it burns.
+      if(match.battle.fighters[e.who].mech.zones[e.zone].over){spray(x,y,z,0,.3,0,18,16,.03,{wide:1,life:1});return}
       explode(x,y,z,2.1);spray(x,y,z,0,.4,0,40,22,.045,{wide:1,life:1.5})
     },
     overheat(e,c){for(let i=0;i<c.vents.length;i++)steam(c,i,3,1.4)},

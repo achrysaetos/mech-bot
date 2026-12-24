@@ -120,9 +120,9 @@ export const MOMENTS={
   },
   // Plate rings, and a player can be calm. Open machinery does not ring any more.
   hit({who,by,weapon,struck,zone,damage,at,field},{when,spec,bare}){
-    const e=this.actors[who],own=this.own(who),heat=field!==undefined||spec?.kind==='beam',{bolted,vital}=e.f.mech.zones[struck]??{}
+    const e=this.actors[who],own=this.own(who),heat=field!==undefined||spec?.kind==='beam',{bolted,vital,on}=e.f.mech.zones[struck]??{}
     const [name,middle]=bare?damage<7?['hurt.nick',3.5]:damage<30?['hurt.gut',14]:['hurt.maul',50]
-      :bolted&&damage>8?['hit.shield',40]:damage<7?['hit.ping',3.5]:damage<21?['hit.hit',13]:damage<56?['hit.clang',34]:['hit.crush',90]
+      :bolted&&!on&&damage>8?['hit.shield',40]:damage<7?['hit.ping',3.5]:damage<21?['hit.hit',13]:damage<56?['hit.clang',34]:['hit.crush',90]
     const gain=clamp(3*log2(damage/middle),-6,4),rate=between(.95,1.05)*(40/e.tons)**.15,burn=(gain,far)=>{
       // A beam that stays on strikes twelve times a second, and all of it is one long burn.
       if(this.clock-(e.seared??-9)<.22)return
@@ -140,7 +140,15 @@ export const MOMENTS={
     if(force>0){this.mixer.daze(.35+.6*force,1+1.6*force);if(force>.35)this.tell('pit.ears',{when,gain:-8+8*force})}
     if(bare&&damage>12&&(vital||struck==='head'))this.tell('pit.spark',{when:when+.08})
   },
-  zone({who,by,zone,sheds,at},{when}){
+  // A round that leaves a thick plate again. A gun that pours gives one whine for every few rounds.
+  glance({who,share,power,at},{when}){
+    const e=this.actors[who],own=this.own(who),big=power>=30
+    if(!big&&(random()<share||this.clock-(e.skipped??-9)<.11))return
+    e.skipped=this.clock;this.say('hit.skip',at,{when,rate:big?between(.5,.6):between(.9,1.2),gain:(big?8:0)+(own?2:0),near:own})
+  },
+  zone({who,by,zone,sheds,at,along},{when}){
+    // What went with an arm is heard with the arm.
+    if(along)return
     const a=this.actors[who],vital=a.f.mech.zones[zone]?.vital
     if(vital)return
     if(a.f.mech.zones[zone]?.bolted){MOMENTS.breach.call(this,{who,by,zone,at},{when});return}

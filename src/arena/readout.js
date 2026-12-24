@@ -14,7 +14,7 @@ export const HOT=100,COOLED=40,CRACK=15
 const GUNS=['shell','beam','missile']
 const POURS=.35                // seconds between two bursts below which a gun is a stream
 
-const HANDS={L:'left ',R:'right '},PLAIN={spade:'heel spade',lock:'knee lock',belt:'ammo belt'}
+const HANDS={L:'left ',R:'right '},PLAIN={spade:'heel spade',lock:'knee lock',belt:'ammo belt',chestplate:'heavy chest plate',shoulderplate:'shoulder plate',thighplate:'thigh plate',shinplate:'shin plate'}
 // The words for a zone: 'armL' is the left arm, 'brick2' the third brick.
 export function zoneName(key){
   const [,base,side,count]=/^(.+?)([LR]?)(\d*)$/.exec(key),name=(HANDS[side]||'')+(PLAIN[base]??base)+(count&&' '+(+count+1))

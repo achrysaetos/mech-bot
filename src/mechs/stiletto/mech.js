@@ -67,8 +67,7 @@ export default biped({
       back:{joint:'chest',at:[0,8,-1.5],scale:.8},
       // On top of the hips, ahead of the jets.
       hip:{joint:'waist',at:[1.42,6.78,0],scale:.8,fits:{interceptor:{at:[-1.42,6.78,0],mirror:true}}},
-      // Its plates leave no room for bricks yet.
-      armor:{without:['bricks']}
+      armor:{}
     }
   },
   girth:{legs:.82,arms:.86,waist:.86,hand:1.05},

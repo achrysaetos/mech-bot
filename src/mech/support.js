@@ -7,7 +7,7 @@ import {slab} from './plating.js'
 
 const {PI,sin,cos}=Math
 const HP={smoke:60,interceptor:70,brick:22}
-const OVER=1.1                      // metres that a brick may lie inside the hit volume of the hull and still be struck first
+const OVER=1.4                      // metres that a brick may lie inside the hit volume of the hull and still be struck first
 const TURN=.3,PITCH=.36                                  // heights of the turret's two joints
 const CELLS=[...Array(8)].map((_,i)=>[(i%2?-1:1)*.3+(i&2?.082:-.082),i&4?-.082:.082])
 const PIVOT=[0,.2,-.24]                                   // the launcher rocks on this axle
@@ -100,25 +100,20 @@ function block(f){
 }
 const dart=i=>f=>f.at([...CELLS[i],0]).turn('ivory',O,'z',[[.02,-.1],[.052,-.09],[.052,.3],[.044,.34],[.016,.372]],16)
 
-// ---- Reactive bricks: a tile on studs that stay behind ----
-const TILE=[[-.36,-.17],[-.29,-.23],[.29,-.23],[.36,-.17],[.36,.17],[.29,.23],[-.29,.23],[-.36,.17]]
-const tile=i=>f=>{
-  const g=f.at([0,0,.26])
-  slab(g,'armor',TILE,{t:.18,c:.055})
-  g.panel('light',[[-.25,-.1],[-.2,-.14],[.2,-.14],[.25,-.1],[.25,.1],[.2,.14],[-.2,.14],[-.25,.1]],-.03,.012,.014,.02,.007)
-  g.code(-.13,0,.013,.17,'ivory',String(i+1))
-  g.slash(.05,0,.013,.042,.17,'amber',3)
-  for(const x of [-.295,.295])g.bolt(x,0,-.016,.028)
-  for(const x of [-.2,.2])f.hoop('nickel',[x,.245,.16],'x',.045,.026,.03,.006,16)
+// ---- Reactive bricks: two flat boxes in the paint of the mech, on a tray that stays behind ----
+const tile=f=>{
+  for(const s of [-1,1]){
+    const g=f.at([s*.2,0,.25])
+    slab(g,'light',[[-.18,-.2],[-.13,-.25],[.13,-.25],[.18,-.2],[.18,.2],[.13,.25],[-.13,.25],[-.18,.2]],{t:.17,c:.04,b:.008,back:.02})
+    if(!f.crowd)for(const y of [-.15,.15])g.bolt(0,y,0,.024)
+  }
 }
-const studs=seats=>f=>{
+const trays=seats=>f=>{
   for(const {at,turn=O,scale=1} of seats){
     const g=f.at(at,turn,[scale,scale,scale])
-    g.pad('dark',[0,0,.006],.66,.42,.03,.06,.008)
-    for(const y of [-.12,.12])g.pad('frame',[0,y,.028],.6,.055,.03,.012,.006)
-    for(const x of [-.25,.25])for(const y of [-.12,.12])g.disk('nickel',[x,y,.05],'z',.03,.05,.006,12)
-    // Posts down into the armour, because the hull under a flat tile is rarely flat.
-    for(const x of [-.2,.2])g.disk('frame',[x,0,-.16],'z',.07,.34,.012,16)
+    g.pad('dark',[0,0,.04],.84,.56,.07,.05,.012)
+    // Posts down into the armour, because the hull under a flat tray is rarely flat.
+    for(const x of [-.24,.24])g.disk('frame',[x,0,-.13],'z',.07,.3,.012,f.crowd?6:12)
   }
 }
 
@@ -186,10 +181,9 @@ export function equip(spec){
       const {joint,row}=seat('brick',b),zone='brick'+i
       zones[zone]={hp:HP.brick,sheds:true,over:OVER}
       // A little wider than the tile, so that no gap between two of them lets a shot through.
-      parts[zone]={joint,...row,zone,draw:tile(i),hit:[{box:[[0,0,.12],[.86,.6,.3]]}]}
+      parts[zone]={joint,...row,zone,draw:tile,hit:[{box:[[0,0,.13],[.88,.62,.3]]}]}
     })
-    parts.studs={joint:bricks[0].joint,at:O,draw:studs(bricks)}
-    if(bricks.some(b=>b.joint!==bricks[0].joint))fail('bricks all hang from one joint')
+    for(const [joint,seats] of Object.entries(Object.groupBy(bricks,b=>b.joint)))parts['tray.'+joint]={joint,at:O,draw:trays(seats)}
   }
   vents.forEach((v,n)=>{
     const {joint,row,frame}=seat('vent',v),axis=direct(frame,[1,0,0])
@@ -206,8 +200,9 @@ export function equip(spec){
     support:{fits,charges:hidden}}
 }
 
+const brickwork=parts=>Object.keys(parts).filter(n=>/^(brick\d+$|tray\.)/.test(n))
 // Every part of one system: its box, and the charges in it.
-export const boxOf=({parts,support},id)=>[...id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke']:['interceptor','turret','cells'],...support.charges[id]||[]]
+export const boxOf=({parts,support},id)=>[...id==='bricks'?brickwork(parts):id==='smoke'?['smoke']:['interceptor','turret','cells'],...support.charges[id]||[]]
 // Show what a mech carries and what is left of it. `systems` are the entries of fighter.support, or ids.
 export function dress(view,systems){
   const {support,parts}=view.mech
@@ -215,7 +210,7 @@ export function dress(view,systems){
   const show=(name,on)=>{if(!view.loose.has(name)&&view.dressed?.[name]!==on){(view.dressed||={})[name]=on;view.hide(name,!on)}}
   for(const id of support.fits){
     const s=systems.find(s=>(s.id||s)===id),left=s?.left??Infinity
-    const own=id==='bricks'?Object.keys(parts).filter(n=>/^brick\d+$/.test(n)||n==='studs'):id==='smoke'?['smoke','canisters']:['interceptor','turret','cells']
+    const own=id==='bricks'?brickwork(parts):id==='smoke'?['smoke','canisters']:['interceptor','turret','cells']
     // A brick is a zone of its own. A part of a box can have the name of a zone that is something else.
     for(const name of own)show(name,!!s&&!(id==='bricks'?s.f?.zones[name]?.lost:s.lost))
     support.charges[id]?.forEach((name,i)=>show(name,!!s&&i<left))
