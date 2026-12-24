@@ -102,6 +102,16 @@ try{
       return {end,gap,checks:{'it plays':end.name==='trophy'&&end.next==='victory','in order':end.stages.join().endsWith('drop,grip,lock,raise'),'it is quick':end.t<5,'the claws are at the gun':gap<.4,
         'the winner holds it':held&&shown===match.prize.weapon,'the rival has lost it':bare,'it can be skipped':skipped,'the next fight starts with the own gun':n.hand.gun.id===own(n)&&!n.stowed.has(own(n))&&!gun().holder&&!gun().shown}}
     },[a,b])
+  for(const [a,b] of [['thunderhead','kestrel'],['kestrel','broadside']])
+    await test(a+' with a dead arm leaves the gun of '+b+' in the floor',async([a,b])=>{
+      const gun=()=>arena.scenes.guns,lose=()=>{const {match}=arena,[f]=match.battle.fighters;T.fight(300);match.battle.damage(match.battle.fighters[1],f,f.mech.hand.zone,9999,'count',f.centre,f.centre.clone().normalize());T.fight(30);return f}
+      await T.start(a,b,{entrance:true});arena.skip();const f=lose();T.beat();T.pass()
+      const {match}=arena,end=T.pass();T.run(1)
+      const left=!gun().holder&&gun().shown===match.prize.weapon
+      await T.start(a,b,{entrance:true});arena.skip();lose();T.beat();T.pass();T.run(.6);arena.skip();T.run(.1)
+      const skipped=arena.scene?.name==='victory'&&!gun().holder&&!!gun().shown
+      return {end,checks:{'its arm is dead':f.zones[f.mech.hand.zone].lost&&f.alive,'it plays':end.name==='trophy'&&end.next==='victory','it only stands over it':end.stages.join().endsWith('drop,stand')||end.stages.join().endsWith('drop,stand,end'),'it is quick':end.t<6,'the gun stays in the floor':left,'also after a skip':skipped}}
+    },[a,b])
   await test('a gun that was shot off is not taken',async()=>{
     await T.start('kestrel','thunderhead',{entrance:true});arena.skip()
     const {match}=arena,[,g]=match.battle.fighters

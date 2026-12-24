@@ -71,7 +71,7 @@ assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it count
   const mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm()),quiet=[]
   for(const f of match.battle.fighters)f.drive.spared=true
   score.reset(match)
-  const stages={entrance:['dark','arrive','gate','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','end'],victory:['start']}
+  const stages={entrance:['dark','arrive','gate','land','ready','end'],break:['down','dock','up'],finish:['fatal','kneel','aim','fire','blow','end'],trophy:['drop','grip','lock','raise','stand','end'],victory:['start']}
   for(const scene in stages)for(const stage of stages[scene]){
     const before=mixer.played.length
     score.event({type:'scene',scene,stage,who:0,at:[0,0,0],time:0});score.update(1/60,match,1/60)

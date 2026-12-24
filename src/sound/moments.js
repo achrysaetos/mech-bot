@@ -372,6 +372,7 @@ export const MOMENTS={
       // The gun bores into the floor. The arm that takes it sounds by itself, see `swap`.
       'trophy drop':()=>{say('hit.clang',{gain:3,rate:.8});say('hit.rubble',{when:when+.03})},
       'trophy lock':()=>this.crowd('roar',.5,true),
+      'trophy stand':()=>{say(id+'.creak',{gain:4});this.crowd('roar',.5,true)},
       'victory start':()=>{if(this.filmed){all('place.finish',{when:when+.2});this.crowd('cheer',.5,true)}},
       'trophy raise':()=>{say(id+'.creak',{gain:6});all('place.go',{when:when+.4})}
     })[scene+' '+stage]?.()
