@@ -46,8 +46,9 @@ export const longreach={
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.nestAt=p.at},
       fail:(s,p)=>s.soon<LEAVE||s.lost>2||s.seen&&!free(p),done:s=>s.pain>.04,
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,main:rail,fire:warned(p,rail,1),heat:80})},
-    // Everything into one round. It has to stand still for it for more than three seconds.
-    long:{hold:[3.8,6],say:'One round. Hold still.',aim:['reactor'],want:(s,p)=>s.seen&&s.d>38&&room(s,p)&&free(p)&&s.heat<32&&p.kit.some(w=>over(w)&&!w.clock)&&(s.open||s.dug||p.mind.vel.length()<4)?.86:0,
+    // Everything into one round. It has to stand still for it for more than three seconds, so a good pilot
+    // seldom does it in front of loaded guns.
+    long:{hold:[3.8,6],say:'One round. Hold still.',aim:['reactor'],want:(s,p)=>s.seen&&s.d>38&&room(s,p)&&free(p)&&s.heat<32&&p.kit.some(w=>over(w)&&!w.clock)&&(s.open||s.dug||p.mind.vel.length()<4)?.86*(s.open?1:1-p.skill*.5*s.threat):0,
       begin:(s,p)=>{p.at=p.f.drive.pos.clone();p.nestAt=p.at},
       fail:(s,p)=>s.soon<LEAVE||s.seen&&!free(p),done:s=>s.heat>55,
       orders:(s,p)=>({at:p.at,pace:'still',brace:true,firm:true,call:true,fire:w=>over(w)&&warned(p,over,1.9)(w),heat:99})},

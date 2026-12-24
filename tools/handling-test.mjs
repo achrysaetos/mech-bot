@@ -106,6 +106,19 @@ const tests={
       const all=JSON.stringify({go,into,out});assert.ok(into>8&&into<25&&out.base<-5&&out.base>-15,all);assert.ok(axis==='z'||out.chest<0&&Math.abs(out.head)<5,all)
     }
   },
+  'plates, pods and barrels sit firmly in a walk: a jolt moves them once, and they do not jiggle on'(){
+    for(const id of ids){
+      const {joints}=mechs[id],parts=Object.keys(joints).filter(n=>/^(pauldron|pod|pods|tube|turret|fin|vane|tubes|mortars)\b/.test(n)&&!(id==='longreach'&&/^vane/.test(n))),turns={}
+      film(mechs[id],{seconds:7,at:[0,180],input:()=>({forward:1}),see:({t,drive})=>{if(t<2)return;for(const n of parts){
+        const q=drive.joints[joints[n].parent].q.clone().invert().multiply(drive.joints[n].q);(turns[n]??=[]).push([q.x,q.y,q.z].map(v=>Math.sign(q.w)*v*360/Math.PI))
+      }}})
+      for(const n of parts){
+        // How often it swings back by more than a degree, about any axis.
+        const back=axis=>{let top=turns[n][0][axis],way=1,times=0;for(const row of turns[n]){const v=row[axis];if((v-top)*way>0)top=v;else if(Math.abs(v-top)>1){way*=-1;top=v;times++}}return times/5}
+        const often=Math.max(...[0,1,2].map(back));assert.ok(often<2.6,`${n} of ${id} turns back ${often} times a second`)
+      }
+    }
+  },
   'the guns of Stiletto stay on the target while it slides off and stops'(){
     for(const go of [{side:1},{side:-1},{forward:1},{forward:-1},{forward:.7,side:.7},{forward:-.7,side:.7}]){
       const {stiletto}=mechs,off=[]
@@ -311,6 +324,21 @@ const tests={
       const {most,see}=stride('base'),arm=Object.values(hull(mech)).filter(p=>/^(elbow|wrist)\.R$/.test(p.joint));let low=9
       film(mech,{seconds:7,at:[0,90],foe:mechs.stiletto,before:hurt(Object.fromEntries(works.map(n=>[n,1]))),input:t=>t<3?{aim:null}:{aim:null,forward:1},see:s=>{see(s);if(s.t>1.5&&s.i%4===0)low=Math.min(low,...arm.map(p=>s.drive.rig.lowest(p)))}})
       assert.ok(low>-.05,`${mech.id} ${works}: ${low} m`);assert.ok(most.far<.2,`${mech.id} ${works}: the hips go ${most.far} m in one tick, at ${most.t} s`)
+    }
+  },
+  'dead arms do not jolt when a stumble begins, and no gun goes into the floor while its mech gets up'(){
+    const arms=['shoulder.L','elbow.L','shoulder.R','elbow.R'],dead=hurt(Object.fromEntries([...arms,'knee.L','knee.R','gyro','reactor'].map(n=>[n,1])))
+    for(const id of ids)for(const [from,x,z] of [[1,0,-1],[1.6,0,1]])for(const power of [1.3,2]){
+      const mech=mechs[id],{joints}=mech,hangs=n=>!!n&&(/^elbow/.test(n)||hangs(joints[n].parent)),top={by:0},far={by:0};let last=null,low=9
+      film(mech,{seconds:from+(power<2?.4:4),before:dead,input:()=>({aim:null}),see:({t,i,drive})=>{
+        if(i===Math.round(from*RATE))drive.stagger({x,z,power})
+        if(t<from)return
+        const now=arms.map(n=>drive.joints[joints[n].parent].q.clone().invert().multiply(drive.joints[n].q)),{y}=drive.joints.base.p
+        if(last){now.forEach((q,k)=>{const by=q.angleTo(last.now[k])*180/Math.PI;if(by>top.by)Object.assign(top,{by,n:arms[k],t})});if(Math.abs(y-last.y)>far.by)Object.assign(far,{by:Math.abs(y-last.y),t})}
+        last={now,y};if(power===2)low=Math.min(low,...drive.rig.steel.filter(o=>hangs(o.part.joint)).map(o=>drive.rig.lowest(o.part)))
+      }})
+      const what=`${id}, shoved after ${from} s with ${power}: `
+      assert.ok(top.by<12,`${what}${top.n} turns ${top.by} degrees in one tick, at ${top.t} s`);assert.ok(low>-.15,`${what}a gun goes to ${low} m`);assert.ok(far.by<.5,`${what}the hips go ${far.by} m in one tick, at ${far.t} s`)
     }
   },
   'a shield stands on the floor on a bad knee too'(){

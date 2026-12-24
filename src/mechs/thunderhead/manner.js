@@ -23,7 +23,7 @@ export const manner={
     {shift:-.33,turn:{base:[0,0,.035],chest:[.02,-.12,.05],neck:[0,-.8,-.04]},hold:7},
     {shift:-.1,turn:{chest:[-.05,0,0],neck:[-.14,-.1,0]},hold:5}
   ],
-  loose:{shoulder:{share:.4,damp:.45},elbow:{share:.2,damp:.4},mortars:{share:.1}}
+  loose:{shoulder:{share:.25,damp:.6},elbow:{share:.2}}
 }
 export const gait={
   // A longer start leaves the back leg too far behind in a side step.

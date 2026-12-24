@@ -86,7 +86,7 @@ export function carriage(drive){
       ;(held[joint]??={arm:carried(joint),rows:[]}).rows.push({fade:fades[i],row:[...turn,...move]})
     }
   // The steel itself rings after a blow, much faster than the body sways.
-  const ring=[new Spring({hz:4.6/tempo,damp:.13/man.shudder}),new Spring({hz:5.7/tempo,damp:.12/man.shudder})]
+  const ring=[new Spring({hz:4.6/tempo,damp:.35/man.shudder}),new Spring({hz:5.7/tempo,damp:.35/man.shudder})]
   const all=Object.values(body)
   let burn=0,sway=1,falling=0,sunk=false,own=1,low=[0,0],was={boost:0,altitude:0,speed:0,prelaunch:0,slide:0},goals={},quiet=1,habit=-1,wait=TICS,seen=0,from=[0,0]
   const reach=walker?walker.legs.map(l=>({l,tall:l.h.y-l.a.y,out:l.a.clone().sub(l.h).setY(0),at:new Vector3()})):[]

@@ -6,7 +6,7 @@ export const manner={
   list:.12,tilt:.14,twist:.07,counter:.09,swing:0,
   lean:.2,push:.24,dash:.4,brace:.12,
   stomp:1.1,spring:.95,damp:.9,breathe:1.5,shudder:1.3,lead:.8,
-  loose:{neck:{share:.15},shoulder:{share:.13,damp:.5},elbow:{share:.12,damp:.45}},
+  loose:{shoulder:{share:.13},elbow:{share:.12}},
   poses:{
     stand:{
       base:[.05,0,0],chest:[.26,-.16,0],neck:[-.06,.12,0],
