@@ -1,24 +1,5 @@
 import {laser} from '../../arsenal/cutter.js'
-import {haze} from '../../combat/support.js'
 import {clip} from '../../mech/clip.js'
-
-const FOG=3               // metres of thick smoke that leave a third of the light
-const HEAT=2.4,COOL=5     // seconds of burning until the last fin glows, and until all of them are dark again
-
-const lasers=f=>Object.values(f.weapons).filter(w=>w.spec.item==='cutter')
-// Smoke eats the light, and the fins of the gun remember how long it has been burning.
-const rules=battle=>{
-  const from=(f,spec)=>f.drive.muzzle(spec.mounts[0]).at
-  return {
-    blow:(amount,{by,spec,at})=>spec?.item==='cutter'&&battle.clouds?.length?amount*Math.exp(-haze(battle.clouds,from(by,spec),at)/FOG):amount,
-    after(dt){
-      for(const f of battle.fighters)for(const w of lasers(f)){
-        w.warm=Math.min(1,Math.max(0,(w.warm??0)+dt*(w.phase==='firing'?1/HEAT:-1/COOL)))
-        f.drive.cues['warm.'+w.id]=w.warm
-      }
-    }
-  }
-}
 
 // It has no kick. The body sinks in behind the gun, holds it still and leans on while the beam bites, then lets the
 // muzzle rise and the heat out. A jam: it shakes the gun, and the petals snap open and shut.
@@ -48,6 +29,6 @@ export default laser({
   id:'cutter',slot:'hand',name:'Laser',
   text:'Hits what you point at, at once. Hold it on a part without plate: it cuts deeper and deeper until the part comes off.',
   good:'bare parts, fast mechs',cost:'smoke, whole plate, your own heat',
-  family:'stream',shots:null,mass:4.5,kick:0,hp:130,rules,handling,
+  family:'stream',shots:null,mass:4.5,kick:0,hp:130,handling,
   weapon:{kind:'beam',damage:3.6,burst:30,row:2,gap:1/12,cut:5,range:90,windup:.35,cooldown:1.3,heat:100,radius:.1,kick:.12,breach:2,round:'cutter'}
 })

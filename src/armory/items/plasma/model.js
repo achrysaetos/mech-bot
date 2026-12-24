@@ -61,12 +61,12 @@ function breech(f,fit){
   const r=f.face([0,.67,0],'y')
   slab(r,P,[[-.28,-.02],[.28,-.02],[.34,.08],[.34,.5],[.22,.64],[-.22,.64],[-.34,.5],[-.34,.08]],{t:.13,c:.05,b:.012})
   r.grille([0,.2,0],.42,.24,3,S,.045);bolts(r,[[-.26,.08],[.26,.08],[-.24,.52],[.24,.52]],0,.028);eye(f,[0,.68,-.46],.62)
-  slab(f.face([.62,0,-.3],'x'),Q,shape(.62,.6,.1),{t:.08,c:.03,b:.008})
+  slab(f.face([.65,0,-.3],'x'),Q,shape(.62,.6,.1),{t:.08,c:.03,b:.008})
   if(plain)for(const s of [-1,1])for(const t of [-.6,.0])b.rivets(f,s<0?e.upout:e.upin,t,[.25,.75],.024)
   // Axle of the drum and the brush that feeds it.
   f.disk(S,[0,0,-1.08],'z',.5,.12,.02,36);f.link('chrome',[0,0,-1.1],[0,0,-1.86],.09,.01,20)
   // Neck that the magnets run back over.
-  f.turn('nickel',O,'z',[[0,.52],[.47,.52],[.47,1.06],[.43,1.1],[0,1.1]],40);f.disk(C,[0,0,.6],'z',.53,.08,.014,40)
+  f.turn('nickel',O,'z',[[0,.52],[.41,.52],[.41,1.06],[.37,1.1],[0,1.1]],40);f.disk(C,[0,0,.6],'z',.53,.08,.014,40)
 }
 
 // Six capacitors round an axle. The one on top feeds the shot.
@@ -137,7 +137,7 @@ function plate(f,i){
   if(far(f))return
   // The inner lip that shields the magnets from the ball.
   f.hull(K,'z',[[2.76,0,.53,.86,.1,.03],[3.24,0,.53,.8,.1,.03],[3.36,0,.56,.7,.06,.02]],.01)
-  for(const s of [-1,1])f.hull(Q,'z',[[2.72,s*.5,.62,.1,.26,.03],[3.2,s*.5,.62,.1,.26,.03],[3.3,s*.47,.64,.08,.16,.02]],.01)
+  for(const s of [-1,1])f.hull(Q,'z',[[2.72+i%2*.012,s*.5,.62,.1,.26,.03],[3.2,s*.5,.62,.1,.26,.03],[3.3,s*.47,.64,.08,.16,.02]],.01)
   bolts(g,[[-w+.12,-2.78],[w-.12,-2.78],[-w+.2,-3.26],[w-.2,-3.26]],0,.034)
   for(const x of [-.17,0,.17])g.pad('gap',[x,-3.02,.001],.07,.3,.03,.03,.005)
   // Ram that pushes it out.

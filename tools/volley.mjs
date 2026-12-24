@@ -6,7 +6,7 @@
 //        it holds down, from [--late=.4] seconds before the first shot
 // view: side, chase, incoming, muzzle, gun, back, round, wake, or cam:x,y,z,tx,ty,tz,fov. The seconds count from the
 // first shot. `hold` as a fifth word keeps the trigger down. `--slow` shows the slow motion of a knockout.
-// A mech wears what stands behind its name: "stiletto+right:cutter+left:plasma cutter side .5 hold".
+// A mech wears what stands behind its name: "thunderhead+right:cutter+left:plasma cutter side .5 hold".
 // A gun in the left hand has the name of its weapon with an L behind it.
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'

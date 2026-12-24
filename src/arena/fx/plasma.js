@@ -12,7 +12,7 @@ import {PUFF} from '../gas.js'
 const {max,min,random,sin,cos,PI}=Math,V=()=>new Vector3()
 const SKIN=[.64,.52,1],LIT=[.84,.78,1],EMBER=[1,.42,.12],STEAM=[.3,.3,.32]
 const BALL=.2,TICK=1/120
-const REACH=2.6,POP=.2       // metres that the arcs of a burst jump, and seconds that they last
+const REACH=1.5,POP=.2       // metres that the arcs of a burst jump, and seconds that they last
 const SPATTER=6              // smaller marks round the big one
 // How hot the marks start: a wide patch of dull red steel with a small bright heart, and drops in between.
 const PATCH=.19,HEART=.4,DROP=.3
@@ -60,17 +60,28 @@ export const plasma=({root,fx,pipeline})=>{
     }
     const main=mark(at.fromArray(e.at),.45+.75*e.share,PATCH)
     if(!main)return
-    mark(at.fromArray(e.at),.3*e.share,HEART)
+    const s={hull,part:main.part,at:main.at.clone(),normal:main.normal.clone(),marks,share:e.share,born:e.time,lasts:e.seconds}
+    soft.push(s)
+    // Each mark is a search over the armor, so the small ones come with the next pictures. The mech moves meanwhile: they
+    // are kept as the part sees them.
+    const own=hull.into(main.part,way,V(),false)
+    const later=(point,r,hot)=>{
+      hull.into(main.part,point,point)
+      hull.later(()=>{if(!s.over&&!hull.view.loose.has(main.part)){hull.out(main.part,own,dir,false);mark(hull.out(main.part,point,at),r,hot)}})
+    }
+    later(V().fromArray(e.at),.3*e.share,HEART)
     side.set(dir.z,0,-dir.x).normalize();up.crossVectors(dir,side)
     for(let i=0;i<SPATTER*e.share;i++){
       const a=random()*PI*2,r=between(.9,2)
-      mark(at.fromArray(e.at).addScaledVector(side,cos(a)*r).addScaledVector(up,sin(a)*r),between(.12,.34)*e.share,DROP)
+      later(V().fromArray(e.at).addScaledVector(side,cos(a)*r).addScaledVector(up,sin(a)*r),between(.12,.34)*e.share,DROP)
     }
-    soft.push({hull,zone:e.zone,part:main.part,at:main.at.clone(),normal:main.normal.clone(),marks,share:e.share,born:e.time,lasts:e.seconds})
   }
+  // Between two rounds the crews cool everything.
+  const cool=()=>{for(const s of soft){s.over=true;for(const [m] of s.marks)if(m)s.hull.scars.heat(m,0)}soft=[]}
   const heat=s=>s.share*max(0,1-(now-s.born)/s.lasts)**.6
   return {
     reset(match,next){
+      for(const s of soft)s.over=true
       cast=next??[];balls.clear();pops=[];soft=[];tubes.clear();now=match?.battle.time??0
       guns=cast.flatMap(({fighter:f})=>Object.values(f.weapons).filter(w=>w.spec.round==='plasma').map(w=>({f,w,mount:f.mech.mounts[w.spec.mounts[0]]})))
     },
@@ -89,6 +100,7 @@ export const plasma=({root,fx,pipeline})=>{
     },
     update(dt,match){
       const {battle}=match
+      if(match.phase==='break')cool()
       now=min(max(now+dt,battle.time),battle.time+TICK);ahead=now-battle.time;flick+=dt
       const live=new Map(battle.shots.map(s=>[s.id,s]))
       for(const [id,b] of balls){
@@ -98,10 +110,12 @@ export const plasma=({root,fx,pipeline})=>{
       }
       pops=pops.filter(b=>now-b.born<POP)
       for(const s of soft){
-        const k=heat(s),lost=s.hull.view.loose.has(s.part)
+        const k=heat(s)
         for(const [m,hot] of s.marks)if(m)s.hull.scars.heat(m,Math.round(k*hot*80)/80)
-        s.over=k<=0||lost
-        if(s.over||!dt||k<.55)continue
+        s.over=k<=0
+        // What has been torn off goes on cooling where it lies.
+        s.lost=s.hull.view.loose.has(s.part)
+        if(s.over||s.lost||!dt||k<.55)continue
         s.hull.out(s.part,s.at,at);s.hull.out(s.part,s.normal,way,false)
         fx.spray(at.x+way.x*.1,at.y,at.z+way.z*.1,way.x*.5,-.2,way.z*.5,dt*16*(k-.4),1.8,.055,{wide:.5,heat:.84,life:1.5})
       }
@@ -132,12 +146,14 @@ export const plasma=({root,fx,pipeline})=>{
       for(const b of pops){
         const t=(now-b.born)/POP,left=(1-t)**2
         dot(b.at,.28+.75*Math.sqrt(t),SKIN,22*left,1)
-        for(const w of b.ways)arc(b.at,V().copy(b.at).addScaledVector(w,min(1,.25+t*2.6)),.26,.011,26*left)
+        for(const w of b.ways)arc(b.at,V().copy(b.at).addScaledVector(w,min(1,.25+t*2.6)),.2,.01,16*left)
       }
-      for(const s of soft){
-        const k=heat(s)
+      // One light for each mech, from the hottest place on it.
+      const hottest=new Map()
+      for(const s of soft)if(!s.lost&&!(hottest.get(s.hull)?.power>=(s.power=s.share*heat(s)**2)))hottest.set(s.hull,s)
+      for(const s of hottest.values()){
         s.hull.out(s.part,s.at,at);s.hull.out(s.part,s.normal,way,false)
-        pipeline?.glow(at.addScaledVector(way,.7),EMBER,16*k*k*s.share,6)
+        pipeline?.glow(at.addScaledVector(way,.7),EMBER,16*s.power,6)
       }
       tubes.end(camera)
     }
