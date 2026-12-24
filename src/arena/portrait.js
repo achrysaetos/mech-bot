@@ -1,6 +1,7 @@
 // A gun or a piece of gear as a drawing of its real model, for the list at the edge of the picture. A long gun is
 // seen from its outer side with the muzzle to the left. Everything else is turned towards us, so that its tubes show.
 import {Vector3, Matrix4, MathUtils} from 'three'
+import {zonesOf} from '../combat/support.js'
 import {modelOf, look, lines, soften, paint, FINE} from './engrave.js'
 
 const {ceil,max,min,hypot,sin,cos}=Math,{clamp}=MathUtils
@@ -14,7 +15,7 @@ const UP=new Vector3(0,1,0)
 export function partsOf(mech,id){
   const zone=mech.zones[id]??Object.values(mech.zones).find(z=>!z.vital&&z.weapons.includes(id)),w=mech.weapons[id]
   // Without a zone of its own it sits in the body, and only its muzzles are known.
-  const all=zone?zone.parts:w?[...new Set(w.mounts.map(m=>mech.mounts[m].part))]:[]
+  const all=zone?[...new Set([...zone.parts,...zonesOf(mech,id).flatMap(z=>mech.zones[z].parts)])]:w?[...new Set(w.mounts.map(m=>mech.mounts[m].part))]:[]
   const left=all.filter(p=>!/(\.R\b|R$)/.test(p))
   return zone&&left.length<all.length&&left.length?left:all
 }

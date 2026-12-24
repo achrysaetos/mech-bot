@@ -36,8 +36,8 @@ class Thin{
     this.full=model.geometry
     if(!levels)return
     let away=max(.1,at.setFromMatrixPosition(view.root.matrixWorld).setY(at.y+mech.height*.5).distanceTo(camera.position)-mech.height*.5)
-    // An arm on the floor may lie much closer than the mech that lost it.
-    for(const name of view.loose)if(!view.hidden.has(name))away=min(away,max(.1,at.copy(view.centres[name]).applyMatrix4(view.node(name).matrixWorld).distanceTo(camera.position)))
+    // An arm on the floor, or a drone in the air, may be much closer than its mech.
+    for(const name of [...view.loose,...view.flying])if(!view.hidden.has(name))away=min(away,max(.1,at.copy(view.centres[name]).applyMatrix4(view.node(name).matrixWorld).distanceTo(camera.position)))
     const room=MOST*pixel*away
     this.level=only??STEPS.findLastIndex(({error},k)=>error*(k>this.level?HOLD:1)<=room)
     if(this.level<0)return

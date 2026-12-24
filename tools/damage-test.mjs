@@ -168,7 +168,7 @@ for(const b of bodies){
   const {fighter:f,hull}=b,bare=['front','side','rear','top'].filter(side=>f.zones.head.plate?.[side]!==undefined&&!b.zones.head.plates.some(p=>p.side===side&&!p.inner))
   for(const side of bare){
     const e={type:'breach',who:f.id,by:1-f.id,zone:'head',side,at:f.middle.toArray(),dir:[0,0,-1]},torn=()=>hull.scars.list.filter(w=>w.kind===3).length,before=torn()
-    b.event(e,match);b.work();assert(e.fell===0&&torn()>before,'the head of '+f.mech.id+' is open and looks whole: '+side)
+    b.event(e,match);hull.work();assert(e.fell===0&&torn()>before,'the head of '+f.mech.id+' is open and looks whole: '+side)
   }
   b.mend('head')
 }

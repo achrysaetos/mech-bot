@@ -6,7 +6,9 @@ Everything around a fight: the title, the hangar with the five mechs, the fittin
 | --- | --- |
 | `plan.js` | Where everything stands, as plain data in metres. The camera, the walking and the place all read it |
 | `garage.js` | The mode of the page: its phases, the camera, walking, the hand-over to the arena and back |
-| `save.js` | What the browser remembers, the choices, and what a fight starts with. Needs no browser |
+| `save.js` | What the browser remembers, what the fitting screen shows, and what a fight starts with. Needs no browser |
+| `matchup.js` | Which words about an item apply to the mech across from you |
+| `fitted.js`, `tackle.js` | A mech that changes what it carries while you watch, and the hooks that bring it |
 | `menu.js`, `menu.css.js` | The screens, as text over the picture |
 | `life.js`, `poses.js` | How a mech behaves in its berth: it sleeps, wakes, looks at you, walks out |
 | `hangar.js` | Puts the pieces of the place together, and owns the light and the door |
@@ -22,6 +24,16 @@ Everything around a fight: the title, the hangar with the five mechs, the fittin
 `title` -> `walk` -> `fit` -> `launch` -> the arena -> the result over the arena -> `prize` if you won a gun -> `walk`.
 
 `launch` calls `select('arena', setupOf(...))`, which starts `arena.start({entrance:true, entries})`. At the end of a duel the arena calls `over(match)`. The garage reads the winner, the tally and `match.prize`, stores them, and shows the result over the arena's picture. While the arena runs, the garage stands still.
+
+## Fitting
+
+`sheetOf()` in `save.js` turns a loadout into plain data: the weight, and one row for each slot with all its choices. `menu.js` draws just that. The crane's gun and the rival are rows too.
+
+Every item says what it is good against and what beats it, in short phrases. `matchup.js` knows which kinds of mech a phrase means, and `nature()` says what kind a mech is with the gear it wears. A phrase that fits the rival is lit, and the item gets a mark in the list. A phrase with a new word needs a line in the table there. Without one it is shown and never lit.
+
+`mech.wear(loadout)` draws a whole new body, which takes one to two seconds. So the first body stays, and `Fitted` hides and shows its parts. An item it does not have comes from a small body of its own, drawn from a blueprint of only those parts and moved by the same joints. That holds for any item that `wear()` can fit, so a new model needs nothing here.
+
+`SHOW` in `poses.js` turns the mech so that you see the slot you are choosing for. The towers of a berth stand close, so the camera goes round by one radian at most, and for the back the mech turns too.
 
 ## Light
 
@@ -46,6 +58,7 @@ A gun is made once. `wall.js` moves it between the wall and the hoist.
 ```sh
 npm run page
 node tools/garage-shots.mjs title walk near fit --mech=1    # pictures in checks/garage/
+node tools/garage-shots.mjs fit:shoulders fit:back:drones     # choosing for a slot, and right after something new was put on
 node tools/garage-shots.mjs gun prize --guns=3              # the wall, with guns that were won
 node tools/berth-strip.mjs                                  # a berth letting go, as a strip of pictures
 node tools/garage-film.mjs --mech=1                         # a film: walk up to a mech, take it, walk out (needs ffmpeg)

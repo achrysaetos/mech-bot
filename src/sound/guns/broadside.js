@@ -19,6 +19,5 @@ export const broadside={
     shot:{db:-6,takes:6,make:(rnd,k=0)=>stack([[level(cannon(rnd,{size:.95,crack:.9,punch:1.25,boom:.45,metal:.3,low:420,seconds:.34,push:3})),0,.8],[cut(rnd,'gun-chain',.9,k%4*.1,k%4*.1+.1),0,.7]],.36)},
     after:{db:-15,takes:2,make:rnd=>stack([[shape(barrels(1.35,t=>1-.35*t),t=>min(1,t/.02)*min(1,(1.35-t)/.7)),0,.8],[scatter(rnd,.8,10,{make:()=>brass(rnd),when:i=>.04+i*.075,level:()=>between(rnd,.25,.7)}),0,.8],[cut(rnd,'metal-drop',.9),1.2,.4]],1.6)}
   },
-  rockets:{shot:{db:-4,takes:5,make:rnd=>rocket(rnd,{size:1.3,top:3000,rate:1.05})},after:{db:-20,takes:1,make:rnd=>stack([[ram(rnd,.6,{pitch:110}),.5,.2],[fade(cut(rnd,'steam-burst',.8),.3),.45,.5],...hatches(rnd,1.2,.6)])}},
   ripple:{charge:{db:-11,takes:1,seconds:.5,make:(rnd,_,seconds=.5)=>stack([[ram(rnd,seconds,{pitch:100}),0,.25],[shape(barrels(seconds,()=>.6),t=>min(1,t/.05)),0,.35],...hatches(rnd,seconds-.18,.55)],seconds)},shot:{db:-3,takes:5,make:rnd=>rocket(rnd,{size:1.5,top:2800,rate:.92})}}
 }

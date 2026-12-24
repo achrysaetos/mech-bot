@@ -100,7 +100,7 @@ export function glass(){
   }
   function guns(f,x,y,list,keys){
     list.forEach((t,i)=>{
-      const r=(104+i*13)*S,low=side(0),lit=t.state==='wind'?YOU:t.state==='hot'||t.state==='jam'?FOE:INK
+      const r=(104+i*13)*S,low=side(0),lit=t.state==='wind'||t.state==='on'?YOU:t.state==='hot'||t.state==='jam'?FOE:INK
       if(t.state==='lost'||t.state==='empty'){
         c.setLineDash([3*S,5*S]);arc(x,y,r,side(0),side(1),INK,2*S,.3);c.setLineDash([])
       }else{

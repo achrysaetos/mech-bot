@@ -16,7 +16,7 @@ const middle=list=>list.sort((a,b)=>a-b)[list.length>>1]
 async function trial({gun,far,walk,seed}){
   const item=ITEMS[gun],id=OWN[gun]??flags.on??'kestrel',place=item.slot==='hand'?flags.left?'left':'right':item.slot
   const given=await loadMech(id),mech=given.wear({...given.loadout,...flags.wear?read(flags.wear):{},...OWN[gun]?{}:{[place]:gun}}),foe=await loadMech(flags.foe??'broadside')
-  const battle=new Battle({seed,fighters:[{mech,at:[0,0]},{mech:foe,at:[0,far],yaw:Math.PI}]}),[me,it]=battle.fighters
+  const battle=new Battle({seed,arena:{radius:400},fighters:[{mech,at:[0,0]},{mech:foe,at:[0,far],yaw:Math.PI}]}),[me,it]=battle.fighters
   const own=Object.values(mech.weapons).filter(w=>w.item===gun&&(item.slot!=='hand'||OWN[gun]||w.hand===(flags.left?'L':'R'))),main=own.find(w=>!w.stance)??own[0]
   if(!main)throw Error(gun+' is not on '+id)
   let hot=0,fired=0,dealt=0

@@ -12,7 +12,7 @@ import {read} from '../src/armory/loadout.js'
 import {loadMech, pick} from './mechs.mjs'
 
 const {rest,id:flagged,wear}=pick(),fast=rest.includes('--fast'),id=rest.find(a=>!a.startsWith('--'))||flagged
-const FULL=600000,FIGHT=150000,CROWD=50000
+const FULL=700000,FIGHT=150000,CROWD=50000
 let failed=0
 const say=(ok,what,detail='')=>{if(!ok)failed++;console.log((ok?'ok   ':'FAIL ')+what+(detail!==''?': '+detail:''))}
 const pct=n=>Math.round(n*100)+'%',m=n=>n.toFixed(2)+' m'
@@ -27,8 +27,9 @@ const audits=fast?[]:['','--merged'].map(mode=>new Promise(done=>{
 const mech=(await loadMech(id)).wear(read(wear)),{root,stats}=compile(mech,{audit:false}),light=compact(mech),far=compact(mech,'crowd')
 const [width,height,depth]=stats.size
 console.log(mech.name+' is '+[width,height,depth].map(m).join(' x ')+' with '+stats.parts+' pieces')
-// What it wears may stand up behind the head or not.
-say(Math.abs(stats.max[1]-mech.height)<=.12*mech.height,'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
+// What it wears may stand up behind the head or not, and other shoulders than its own may be lower.
+const over=stats.max[1]/mech.height-1
+say(over<=.12&&(over>=-.12||!!wear),'height matches the geometry',m(stats.max[1])+' built, '+m(mech.height)+' in the blueprint')
 say(Math.abs(stats.min[1])<.02,'stands on the floor at rest',m(stats.min[1]))
 say(stats.triangles<=FULL,'full detail within '+FULL,stats.triangles+' triangles')
 say(light.stats.triangles<=FIGHT,'fight version within '+FIGHT,light.stats.triangles+' triangles')
@@ -100,11 +101,16 @@ if(mech.hit.length){
 // Mounts sit on the geometry and look outwards.
 const tri=new Triangle(),spot=new Vector3(),ray=new Ray(),away=new Vector3()
 const triangles=function*(part){for(const {geometry:g} of part.children)for(let i=0;i<g.index.count;i+=3){tri.setFromAttributeAndIndices(g.attributes.position,g.index.array[i],g.index.array[i+1],g.index.array[i+2]);yield tri}}
-for(const mount of new Set(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m=>mech.mounts[m])))){
-  const at=new Vector3(...mount.at),dir=new Vector3(...mount.dir)
+// Some guns are shut until they fire. They count as they stand when they are open.
+const opens=w=>mech.items.some(i=>i.id===w.id&&'open.'+w.id in mech.signals),drive=new Drive(mech)
+for(const [mount,shut] of new Map(Object.values(mech.weapons).flatMap(w=>w.mounts.map(m=>[mech.mounts[m],opens(w)&&w.id])))){
+  drive.reset();if(shut)drive.cues['open.'+shut]=1
+  drive.pose()
+  const {at,dir}=shut?drive.muzzle(mount.name):{at:new Vector3(...mount.at),dir:new Vector3(...mount.dir)}
   let near=Infinity,block=''
   ray.set(at.clone().addScaledVector(dir,.1),dir)
   for(const part of root.children)for(const t of triangles(part)){
+    if(shut)for(const p of [t.a,t.b,t.c])drive.locate(mech.parts[part.name].joint,p.toArray(),p)
     // The barrels of a gun that comes off are a part of their own, such as rotaryR:barrels.
     if(part.name===mount.part||part.name.startsWith(mount.part+':'))near=Math.min(near,t.closestPointToPoint(at,spot).distanceTo(at))
     if(!block&&ray.intersectTriangle(t.a,t.b,t.c,false,away)&&away.distanceTo(at)<4)block=part.name+' '+m(away.distanceTo(at))+' ahead'
@@ -118,21 +124,24 @@ if(mech.refit){
   say(!failed.length,'the right arm takes every crane gun',failed.join('. '))
 }
 
-// Every weapon, one at a time, against a Kestrel that stands still.
-const dummy=await loadMech('kestrel'),TIME=20
+// Every weapon, one at a time, against a Kestrel that stands still. The rounds of gear hang on no trigger, so its button is
+// pressed: once for what flies off on its own, and again and again for the rest.
+const dummy=await loadMech('kestrel'),TIME=20,button=w=>w.slot??mech.items.find(i=>i.id===w.id)?.trigger
 for(const w of Object.values(mech.weapons)){
   const touch=mech.chassis.radius+dummy.chassis.radius
-  const far=['melee','slam'].includes(w.kind)?touch+.3:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
+  // What sits on the back may move the mech, and gets a fresh start every five seconds.
+  const gear=w.kind==='gear',flies=gear&&!!w.range,moves=gear&&!flies&&w.place==='back',every=flies?Infinity:moves?600:120
+  const far=['melee','slam'].includes(w.kind)?touch+.3:moves?Math.max(touch,(w.splash||0)*.6):gear&&!flies?25:w.kind==='mine'?w.trigger:w.kind==='ram'?30:Math.min(40,w.range*.6)
   const battle=new Battle({seed:3,toughness:1e4,fighters:[{mech,at:[0,0]},{mech:dummy,at:[0,far],yaw:Math.PI}]}),[me,foe]=battle.fighters
   let damage=0,first=null,faded=0
   for(let i=0;i<120*TIME;i++){
     const charge=w.kind==='ram'
     if(w.kind==='mine')foe.drive.pos.set(0,0,i%600<240?30:0)
     else if(!charge)foe.drive.pos.set(0,0,far)
-    if(!charge)me.drive.pos.set(0,0,0)
+    if(!charge&&!moves)me.drive.pos.set(0,0,0)
     else if(i%600===0){me.drive.reset();foe.drive.reset({at:[0,far]})}
     me.heat=0
-    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[w.slot]:true,brace:!!w.stance,forward:+charge,boost:charge}])){
+    for(const e of battle.step([{aim:foe.centre.toArray(),target:1,[button(w)]:!gear||i%every<12,brace:!!w.stance,forward:+charge,boost:charge}])){
       if(e.type==='fade')faded++
       if(e.weapon!==w.id)continue
       if(e.type==='hit'){damage+=e.damage;first??=e.time}

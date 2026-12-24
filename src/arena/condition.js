@@ -1,6 +1,6 @@
 // What damage is called: every piece of machinery at each stage, every armour plate, and the core. The display, the
 // calls about the rival and the break between the rounds all take their words from here. No browser.
-import {partName, plain, workName} from './names.js'
+import {are, partName, plain, single, workName} from './names.js'
 import {SIDES} from '../mech/works.js'
 
 const {abs,min}=Math,capital=s=>s[0].toUpperCase()+s.slice(1)
@@ -37,9 +37,11 @@ const called=(f,w)=>workName(f.mech,w.id,row(w,f)[0])
 // The way that a bent barrel throws its shots.
 const aside=({bent})=>{const [x,y]=bent??[1,0];return abs(x)>=abs(y)?x>0?'left':'right':y>0?'high':'low'}
 const state=(w,f)=>row(w,f)[1][w.stage-1]
+// The same as a sentence without its end: 'left knee is slipping', 'sensors are blind'.
+export const says=(f,w)=>{const name=called(f,w);return `${name} ${are(name)} ${state(w,f)}`}
 const carried=(f,z)=>!f.stowed.has(z.name),brick=z=>/^brick/.test(z.name)
 const open=z=>z.plate?SIDES.filter(s=>z.whole[s]&&z.plate[s]<=0):[]
-const plateName=(f,zone,side)=>f.mech.zones[zone].vital?({front:'chest plate',rear:'back plate'})[side]??'chest '+PLATES[side]:partName(f.mech,zone).toLowerCase()+' '+PLATES[side]
+const plateName=(f,zone,side)=>f.mech.zones[zone].vital?({front:'chest plate',rear:'back plate'})[side]??'chest '+PLATES[side]:single(partName(f.mech,zone).toLowerCase())+' '+PLATES[side]
 
 // Everything that is wrong with a mech, the worst first: {id, text, stage, seen}. `seen` is what a gunner would call out, or
 // nothing where nothing shows from outside. In `zone` only what is wrong with that part.
@@ -64,7 +66,7 @@ export function faults(f,zone=null){
 // What does not work any more, by name: 'left knee, radiator, chest plate and 2 more', or 'nothing'. For the break and the result.
 export function broken(f,most=3){
   // Its own gun counts as put away once it is shot off.
-  const gone=Object.values(f.zones).filter(z=>z.lost&&(carried(f,z)||z.name===f.hand?.home)&&!brick(z)).map(z=>partName(f.mech,z.name).toLowerCase())
+  const gone=Object.values(f.zones).filter(z=>z.lost&&(carried(f,z)||z.name===f.hand?.home)&&!brick(z)&&!/^drone\d/.test(z.name)).map(z=>partName(f.mech,z.name).toLowerCase())
   const works=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear).map(w=>called(f,w))
   const plates=Object.values(f.zones).filter(z=>!z.lost&&carried(f,z)).flatMap(z=>open(z).map(side=>plateName(f,z.name,side)))
   const all=[...new Set([...gone,...works,...plates])],more=all.length-most
@@ -98,6 +100,7 @@ export function news(e,f){
   }
   if(e.type==='breach'){const text=capital(plateName(f,e.zone,e.side))+' gone';return {own:text,seen:text}}
   if(e.type==='buckle')return {own:capital(knee()),seen:'Its '+knee()}
+  if(e.type==='stick'){const at=partName(f.mech,e.on.zone).toLowerCase();return {own:'Charge on your '+at,seen:'Charge on its '+at}}
   if(e.type==='stutter')return {own:'Reactor cut out',seen:'Its thrusters cut out'}
   if(e.type==='jam')return {seen:`Its ${plain(f.mech.weapons[e.weapon].name)} is jammed`}
   if(e.type==='fail'&&e.stage>1){const w=f.works[e.work],name=capital(called(f,w));return {seen:row(w,f)[2][e.stage-2].replace('*',name)}}

@@ -18,6 +18,7 @@ const SPECK=.16                                   // metres: what is smaller lea
 const CALM=5.5                                    // how fast the figure follows, slow enough that a step is only a sway
 const SWING=2.4                                   // metres beside the figure for an arm that is thrown out
 const SQUAT=.72                                   // no limb looks shorter than this share of itself
+const LIFT=.5                                     // metres that a jump lifts the figure
 const TICK=1/24                                   // seconds between two drawings while something moves
 const FALL=.85                                    // seconds that a plate takes to fall away
 
@@ -184,7 +185,7 @@ export function cutaway({mirror=true}={}){
     const back=(out,yaw)=>out.applyQuaternion(q.setFromAxisAngle(UP,-yaw))
     // The body under the chest turns with the hips, what hangs on the chest with the chest.
     const spot=(name,out)=>{const hub=upper(name);back(out.copy(joints[name].p).sub((hub||root).p),hub?high:low);return hub?out.add(back(seat.copy(hub.p).sub(root.p),low)):out}
-    for(const s of sheets){
+    const goals=sheets.map(s=>{
       const j=joints[s.joint],{at}=mech.joints[s.joint]
       spot(s.joint,p);turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(upper(s.joint)?high:low)).multiply(j.q))
       let [a,b,,,u,v]=turned.elements
@@ -198,7 +199,16 @@ export function cutaway({mirror=true}={}){
         spot(next,n).sub(p);const k=max(1,SQUAT*rest/(hypot(n.x,n.y)||1)),dx=(n.x*k-a*x-u*y)/rest**2,dy=(n.y*k-b*x-v*y)/rest**2
         a+=dx*x;u+=dx*y;b+=dy*x;v+=dy*y
       }
-      const x=p.x+root.p.x,y=p.y+root.p.y,to=[a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]],now=pose[s.joint]??=[...to]
+      // In the air it rises a little in its frame, and not out of it.
+      const x=p.x+root.p.x,y=p.y+root.p.y-max(0,f.drive.altitude-LIFT)
+      return [a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]]
+    })
+    // Limbs that are drawn longer than they look from the front lift the body, and not one foot into the floor.
+    const deep=min(0,...sheets.flatMap(({joint,lo,hi},i)=>/^(knee|ankle)/.test(joint)?[lo[0],hi[0]].flatMap(x=>[lo[1],hi[1]].map(y=>place(goals[i],x,y)[1]+.1)):[]))
+    for(const [i,s] of sheets.entries()){
+      const to=goals[i]
+      if(!f.drive.altitude)to[5]-=deep
+      const now=pose[s.joint]??=[...to]
       for(let i=0;i<6;i++){const step=(to[i]-now[i])*soft;now[i]+=step;most=max(most,abs(to[i]-now[i])*(i<4?4:1))}
     }
     return most

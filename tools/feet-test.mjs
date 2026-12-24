@@ -101,7 +101,8 @@ const tests={
       const what=m.id+' '+works+' at '+wear
       smooth(run,what)
       if(!wear)usual=jerk
-      assert.ok(jerk<1.9*usual+1,what+': the hips change their speed by '+jerk.toFixed(1)+' m/s in a tick, walking whole by '+usual.toFixed(1))
+      // A gun that touches the floor may move the hips by up to 2 cm in one tick.
+      assert.ok(jerk<1.9*usual+1.6,what+': the hips change their speed by '+jerk.toFixed(1)+' m/s in a tick, walking whole by '+usual.toFixed(1))
     }
   },
   'standing still it rests on the good leg, with the bad knee bent, and a mended leg leaves no trace'(m){

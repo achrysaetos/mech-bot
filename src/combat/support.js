@@ -13,15 +13,29 @@ const GLOW=55,FLASH=.5             // heat, and seconds after a shot, that show 
 const BURST=6                      // metres around a stopped shot in which the rest of its volley goes down too
 const TRACK=70,REACH=24,WIDE=9     // metres: follows a threat, fires at it, and counts a near miss as one
 const SLEW=14,SERVO=44,ALIGNED=.12,BEAT=.12 // rad/s, 1/s, rad and s between two rounds
+const SWEEP=2.6                    // rad/s of its search bar
 const LATE=.07,LAST=.03            // seconds it needs to settle on a new threat, and before a shot passes to hit it at all
 const THIN=.25                     // seconds of its life that a cloud loses for each metre of an explosion inside it
 
 const flat=v=>v.toArray().map(n=>Math.round(n*1e3)/1e3)
-const spent=(battle,f,s)=>{if(!s.left)battle.emit('empty',{who:f.id,system:s.id})}
+export const spent=(battle,f,s)=>{if(!s.left)battle.emit('empty',{who:f.id,system:s.id})}
+// Where a point of the world sits on a joint, in the rest pose of the model: what drive.locate() takes. And a direction.
+export const onJoint=({drive,mech},joint,at)=>back(drive,joint,at.clone().sub(drive.locate(joint,mech.joints[joint].at))).add(vector(...mech.joints[joint].at))
+export const back=(drive,joint,v)=>turned(v,-drive.yaw).applyQuaternion(drive.joints[joint].q.clone().invert())
+// The place of a part of a piece of gear. `at` and `way` turn a point and a direction of its drawing into the world,
+// `from` and `into` do the reverse.
+export function seat(f,part){
+  const {base,joint}=f.mech.parts[part],{drive}=f,home=base.clone().invert()
+  return {
+    at:p=>drive.locate(joint,vector(...p).applyMatrix4(base).toArray()),way:v=>drive.heading(joint,vector(...v).transformDirection(base).toArray()),
+    from:p=>onJoint(f,joint,p).applyMatrix4(home),into:v=>back(drive,joint,v.clone()).transformDirection(home)
+  }
+}
 
-// Zones that a system stands on. A box has one, and armor over the hull has one for each brick or plate.
+// Zones that a system stands on. A box has one, armor over the hull has one for each brick or plate, and gear can name
+// more: gear:{zones:['drone0']}.
 const LAID={bricks:/^brick\d+$/,heavy:/plate[LR]?$/}
-export const zonesOf=(mech,id)=>LAID[id]?Object.keys(mech.zones).filter(n=>LAID[id].test(n)):mech.zones[id]?[id]:[]
+export const zonesOf=(mech,id)=>LAID[id]?Object.keys(mech.zones).filter(n=>LAID[id].test(n)):[...mech.zones[id]?[id]:[],...mech.items.find(i=>i.id===id)?.item.gear?.zones??[]]
 // Whether there is still something to hang it on: what lies on a lost arm can't come back without the arm.
 const holds=(f,zone)=>{const {on}=f.mech.zones[zone];return !on||!f.zones[on].lost||!f.mech.zones[on].sheds}
 // One worn piece of gear, from the entry in mech.items. The zones of the fighter say whether it is still there.
@@ -74,16 +88,16 @@ export function haze(clouds,from,to){
 }
 const eye=f=>f.middle.setY(f.drive.altitude+f.mech.height*.6)
 function pop(battle,f,s){
-  s.rounds--;s.clock=1;s.jolt=9
-  // It leaves the last tube that is still full.
-  const {drive,mech}=f,tube='canister'+s.rounds,{at:from,dir}=mech.mounts[tube]?drive.muzzle(tube):{at:eye(f),dir:vector(0,1,0)}
+  // It leaves the last pot that is still full.
+  const {drive,mech}=f,pot='smoke.'+s.rounds,{at:from,dir}=mech.mounts[pot]?drive.muzzle(pot):{at:eye(f),dir:vector(0,1,0)}
+  s.rounds--;s.clock=1;s.jolt=5;drive.cues['recoil.smoke']=1
   const {radius,life}=CLOUD,cloud={id:++battle.count,who:f.id,at:f.drive.pos.clone().setY(0),radius,life,left:life}
   battle.clouds.push(cloud)
   battle.emit('smoke',{who:f.id,cloud:cloud.id,at:flat(cloud.at),from:flat(from),dir:flat(dir),radius,life,left:s.left})
   spent(battle,f,s)
 }
 
-// ---- Interceptor ----
+// ---- Anti-missile gun ----
 // Seconds until a shot passes, or null when it will miss by far or is already on its way out.
 function threat(s,f,from){
   const rel=s.at.clone().sub(from),v2=s.vel.lengthSq(),t=-rel.dot(s.vel)/v2
@@ -101,15 +115,19 @@ function servo(cues,cue,s,goal,dt,threat){
 }
 // Whether no wall stands between the turret and a shot. What a wall will stop is not worth a round.
 const open=(battle,from,at)=>{const way=at.clone().sub(from);return !battle.solids.some(s=>cast(from,way,s,0,1)<1)}
-// The launcher is knocked back by a canister and shakes itself still.
-function shake(f,s,dt){
+// The pot that fired is driven into its drum. The drum is knocked back and shakes itself still.
+function shake({drive:{cues}},s,dt){
+  cues['used.smoke']=s.full-s.rounds
+  cues['recoil.smoke']=Math.max(0,(cues['recoil.smoke']||0)-dt/.35)
   if(!s.jolt&&!s.bend)return
   s.jolt+=(-s.bend*900-s.jolt*13)*dt;s.bend+=s.jolt*dt
   if(Math.abs(s.jolt)+Math.abs(s.bend)*30<.02)s.jolt=s.bend=0
-  f.drive.cues['smoke.recoil']=s.bend
+  cues['raise.smoke']=s.bend
 }
 function guard(battle,f,s,dt){
-  const {cues}=f.drive,mount=f.mech.mounts.interceptor,joint=f.mech.joints[mount.joint],{at:from,dir}=f.drive.muzzle('interceptor')
+  // Its two guns take turns. It aims from the middle between them.
+  const {cues}=f.drive,guns=(s.guns??=Object.keys(f.mech.mounts).filter(n=>/^interceptor\b/.test(n))).map(n=>f.drive.muzzle(n)),[{dir}]=guns
+  const from=guns.reduce((sum,g)=>sum.add(g.at),vector()).divideScalar(guns.length)
   let next=null,soon=Infinity
   if(s.on&&s.left)for(const o of battle.shots){
     if(o.spent||o.back||!catchable(o.spec)||battle.fighters[o.who].team===f.team||o.at.distanceTo(from)>TRACK)continue
@@ -119,21 +137,23 @@ function guard(battle,f,s,dt){
     const wide=dir.angleTo(o.at.clone().sub(from))
     if((wide<ALIGNED||t>wide/SLEW+LATE)&&open(battle,from,o.at)){soon=t;next=o}
   }
-  // The turret turns in the frame of whatever it stands on, and looks ahead when there is nothing to do.
-  const base=f.mech.joints[joint.parent].parent,want=next?next.at.clone().sub(from).normalize():null
-  if(want)turned(want,-f.drive.yaw).applyQuaternion(f.drive.joints[base].q.clone().invert())
-  // It searches from side to side while it is on, and bows its head when it is off or empty.
-  const live=s.on&&s.left>0,yaw=want?Math.atan2(want.x,want.z):live?.75*Math.sin(battle.time*.8+f.id*2):0,pitch=want?-Math.asin(clamp(want.y,-1,1)):live?-.12:.42
+  // The turret turns in the frame of its seat, and looks ahead when there is nothing to do.
+  const want=next?seat(f,'interceptor').into(next.at.clone().sub(from)):null
+  // It searches from side to side while it is on, and holds its barrels up out of the way when it is off or empty.
+  const live=s.on&&s.left>0,yaw=want?Math.atan2(want.x,want.z):live?.6*Math.sin(battle.time*.8+f.id*2):0,pitch=want?-Math.asin(clamp(want.y,-1,1)):live?-.12:-.4
   const off=servo(cues,'guard.yaw',s,yaw,dt,next),tip=servo(cues,'guard.pitch',s,pitch,dt,next)
-  cues['guard.recoil']=Math.max(0,(cues['guard.recoil']||0)-dt/.1)
+  cues['recoil.interceptor']=Math.max(0,(cues['recoil.interceptor']||0)-dt/.16);cues['used.interceptor']=s.full-s.rounds
+  // The search bar goes round for as long as it is awake.
+  s.bend=MathUtils.damp(s.bend,live?SWEEP:0,1.6,dt);cues['spun.interceptor']=((cues['spun.interceptor']||0)+s.bend*dt)%TAU
   // Close to straight up, a wide turn is a small angle.
   if(!next||s.clock||Math.max(Math.abs(off)*Math.cos(pitch),Math.abs(tip))>ALIGNED||next.at.distanceTo(from)>REACH)return
-  s.rounds--;s.clock=BEAT;cues['guard.recoil']=1
+  s.rounds--;s.clock=BEAT;cues['recoil.interceptor']=1;cues['used.interceptor']=s.full-s.rounds
+  const gun=(s.full-s.rounds-1)%guns.length
   // The burst takes the rest of a tight volley along.
   next.spent=true
   const also=battle.shots.filter(o=>!o.spent&&!o.back&&catchable(o.spec)&&o.who===next.who&&o.at.distanceTo(next.at)<BURST)
   for(const o of also)o.spent=true
-  battle.emit('intercept',{who:f.id,by:next.who,shot:next.id,also:also.map(o=>({shot:o.id,at:flat(o.at)})),from:flat(from),at:flat(next.at),left:s.left})
+  battle.emit('intercept',{who:f.id,by:next.who,shot:next.id,also:also.map(o=>({shot:o.id,at:flat(o.at)})),gun:gun+1,from:flat(guns[gun].at),at:flat(next.at),left:s.left})
   for(const o of [next,...also])battle.emit('fade',{shot:o.id,at:flat(o.at)})
   spent(battle,f,s)
 }

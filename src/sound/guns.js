@@ -9,10 +9,21 @@ import {thunderhead} from './guns/thunderhead.js'
 import {longreach} from './guns/longreach.js'
 import {broadside} from './guns/broadside.js'
 import {stiletto} from './guns/stiletto.js'
-import {crane} from './guns/crane.js'
+import {machinegun} from './guns/machinegun.js'
+import {autocannon} from './guns/autocannon.js'
+import {energy} from './guns/energy.js'
+import {missiles} from './guns/missiles.js'
+import {shoulders} from './guns/shoulders.js'
+import {fire} from './guns/fire.js'
+import {harpoon} from './guns/harpoon.js'
+import {heavies} from './guns/heavies.js'
+import {gear} from './guns/gear.js'
+import {bazooka} from './guns/siege.js'
+import {launcher} from './guns/grenades.js'
+import {drones} from './guns/drones.js'
 
 const {min,max,sqrt}=Math
-export const GUNS={...kestrel,...thunderhead,...longreach,...broadside,...stiletto,...crane}
+export const GUNS={...kestrel,...thunderhead,...longreach,...broadside,...stiletto,...machinegun,...autocannon,...energy,...missiles,...shoulders,...fire,...harpoon,...heavies,...gear,...bazooka,...launcher,...drones}
 
 // ---- Guns nobody has written a recipe for ----
 // The blueprint says enough: kind, damage, rate of fire and speed.

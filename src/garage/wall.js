@@ -77,7 +77,7 @@ const slings=points=>f=>{
   }
   link(f,.02,0,.06)
 }
-function block(f){
+export function block(f){
   for(const s of [-1,1]){f.at([s*.17,.78,0]).add('ochre',flatShade(prism([[-.3,-.36],[.3,-.36],[.42,-.05],[.42,.3],[.24,.46],[-.24,.46],[-.42,.3],[-.42,-.05]].map(([z,y])=>[y,z]),-.03,.03)));f.disk('bright',[s*.21,.84,0],'x',.09,.05,.015,10)}
   for(const x of [-.075,.075])band(f,'iron',[x,.84,0],'x',.36,.1,16)
   f.turn('iron',[0,.42,0],'y',[[.15,-.12],[.15,0],[.08,.04],[.08,.1]],10)
@@ -85,7 +85,7 @@ function block(f){
   bar(f,'iron',[.205,.72,0],.01,.16,.5)
 }
 const trolley=f=>{for(const x of [-.55,.55])for(const s of [-1,1])f.disk('iron',[x,.12,s*.26],'z',.17,.09,.02,12);for(const s of [-1,1])f.pad('ochre',[0,-.12,s*.34],1.6,.62,.06,.05,.015);f.turn('steel',[0,-.5,0],'x',[[.26,-.62],[.3,-.58],[.3,.58],[.26,.62]],14);f.pad('sage',[.98,-.46,0],.6,.56,.6,.05,.02);bar(f,'amber',[.98,-.77,0],.12,.06,.12)}
-const rope=f=>pipe(f,'iron',O,[0,1,0],.022,5)
+export const rope=f=>pipe(f,'iron',O,[0,1,0],.022,5)
 
 // Where a gun lies: how low and how high it is at each point of its length.
 function outline(view){

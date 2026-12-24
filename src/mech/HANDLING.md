@@ -64,7 +64,7 @@ The rules wear out the machinery ([Armour and machinery](../combat/README.md#arm
 | `shoulder` | At rest the arm hangs. To aim, the chest leans back and heaves it up, late. The gun is carried low and close to the body. It sinks between shots, sticks, and breaks loose with a jolt. A shot throws it further and it comes back slower. The plate over the shoulder sinks with it. A shield goes down beside the leg, and shots pass where it was | `slack.js`, `servo.js`, `kickback.js`, `follow.js` |
 | `elbow` | The forearm shakes, most of all while it holds the gun up and right after a shot | `slack.js` |
 | `motor` | A turret turns in fits, leans over to its side and nods under its line. A dead one hangs | `servo.js`, `slack.js` |
-| `barrel` | It is bent, four times as far as its shots go astray, and to the same side. The aim does not know | `slack.js` |
+| `barrel` | It is bent, seven times as far as its shots go astray, and to the same side. The aim does not know | `slack.js` |
 | `feed` | The clip of the reload runs as slowly as the reload. In a jam the mech works the gun free with `jam` and is back on its target when the rules say `cleared`. A swap, a stun or the loss of the gun ends it half way | `handling.js`, the table of the mech |
 | `feed` of a launcher | A rocket that does not leave coughs in its tube and jerks the launcher forward. The salvo has holes | `handling.js` |
 

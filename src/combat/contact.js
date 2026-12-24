@@ -33,7 +33,7 @@ function part(battle,a,b){
   a.drive.vel.addScaledVector(push,-closing*share);b.drive.vel.addScaledVector(push,closing*(1-share))
 }
 // The shortest move that takes a circle at `p` out of a solid, or null when it is clear.
-function escape(s,p,r){
+export function escape(s,p,r){
   const box=s.shape==='box',local=turned(vector(p.x-s.x,0,p.z-s.z),-s.yaw)
   const near=box?vector(clamp(local.x,-s.half[0],s.half[0]),0,clamp(local.z,-s.half[2],s.half[2])):vector()
   const away=local.clone().sub(near),d=away.length(),min=box?r:r+s.r

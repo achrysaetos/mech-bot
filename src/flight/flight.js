@@ -6,6 +6,7 @@ import {between} from '../arena/particles.js'
 import {air, mist} from '../render/layers.js'
 import {lit} from '../render/lit.js'
 import {world} from '../render/world.js'
+import {haze} from '../combat/support.js'
 import {Tubes, SMOKE, LIGHT, FLAME, BEAM} from './tubes.js'
 import {MODELS, forge, material} from './models.js'
 import {ROUNDS, roundOf} from './rounds.js'
@@ -14,7 +15,7 @@ const {random,floor,min,max,hypot,sin,cos,exp,sqrt,PI}=Math
 const ease=(a,b,x)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 const TAU=PI*2,NODES=96,NODE=5
 const WIND=[.9,-.6],GRAVITY=18,TICK=1/120,STEEL=.13,FIRE=[1,.55,.22]
-const Z=new T.Vector3(0,0,1),UP=new T.Vector3(0,1,0),ORIGIN=new T.Vector3()
+const X=new T.Vector3(1,0,0),Z=new T.Vector3(0,0,1),UP=new T.Vector3(0,1,0),ORIGIN=new T.Vector3()
 // From the middle of a round to its base.
 const half=({body,size})=>body?MODELS[body].length*.5*size:0
 
@@ -208,7 +209,7 @@ export function flight({root,pipeline,fx,software}){
     if(model){
       // A body that crosses more than its own length while the shutter is open is only a dark smear.
       if(blur<nose*2.5){
-        turn.setFromRotationMatrix(place.lookAt(dir,ORIGIN,UP));if(round.spin)turn.multiply(roll.setFromAxisAngle(Z,(age*round.spin+s.seed)*TAU));put(round.body,at,turn,round.size)
+        turn.setFromRotationMatrix(place.lookAt(dir,ORIGIN,UP));if(round.spin)turn.multiply(roll.setFromAxisAngle(Z,(age*round.spin+s.seed)*TAU));if(round.tumble)turn.multiply(roll.setFromAxisAngle(X,age*round.tumble*TAU));put(round.body,at,turn,round.size)
       }else{
         const w=model.radius*round.size*.6,dense=7*nose/blur
         lights.put(at.x-dir.x*nose,at.y-dir.y*nose,at.z-dir.z*nose,w,at.x+dir.x*nose,at.y+dir.y*nose,at.z+dir.z*nose,w,STEEL,STEEL,STEEL,SMOKE,dense,dense,0,0,0,nose*2,s.seed,0)
@@ -238,8 +239,8 @@ export function flight({root,pipeline,fx,software}){
     const on=look.held?1-ease(b.lasts-.05,b.lasts,age):max(0,1-age/look.life)**1.4,[r,g,l]=hue
     if(on>0){
       const power=look.power*on*(look.held?.75+.25*sin(now*170)*sin(now*43):1)
-      lights.put(from.x,from.y,from.z,w,to.x,to.y,to.z,w,r,g,l,BEAM,power,power,0,0,0,0,0,.15)
-      lights.put(from.x,from.y,from.z,w*3,to.x,to.y,to.z,w*3,r,g,l,BEAM,power*.08,power*.08,0,0,0,0,0,0)
+      lights.put(from.x,from.y,from.z,w,to.x,to.y,to.z,w,r,g,l,BEAM,power,power*(b.left??1),0,0,0,0,0,b.look.held?.8:.15)
+      lights.put(from.x,from.y,from.z,w*3,to.x,to.y,to.z,w*3,r,g,l,BEAM,power*.08,power*.08*(b.left??1),0,0,0,0,0,0)
       for(let s=.12;s<1;s+=.38)pipeline?.glow(p.copy(from).lerp(to,s),tone.setRGB(r,g,l),45*k*on,14)
     }
     // The air on its path stays hot for a moment and breaks up.
@@ -287,6 +288,8 @@ export function flight({root,pipeline,fx,software}){
         // It swings to where the battle has it, but ends at once where the battle says.
         if(now-b.time<b.lasts)b.from.copy(b.fighter.drive.muzzle(b.mount).at)
         b.to.copy(b.from).addScaledVector(b.way.lerp(b.aim,1-exp(-22*dt)).normalize(),b.far)
+        // Smoke takes some of its light on the way.
+        b.left=exp(-haze(match.battle.clouds??[],b.from,b.to)/3)
       }
       fall(dt)
     },

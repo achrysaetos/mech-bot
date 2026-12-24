@@ -40,7 +40,7 @@ function strengths(mechs){
   const raw=mechs.map(m=>[
     (2*m.chassis.walk+m.chassis.boost)/3,
     sum(Object.values(m.zones),z=>z.hp*(z.vital?1:.35)*3/(z.armor.front+z.armor.side+z.armor.rear)),
-    sum(Object.values(m.weapons),w=>w.burst*punch(w)/cycle(w))
+    sum(Object.values(m.weapons).filter(w=>w.kind!=='gear'),w=>w.burst*punch(w)/cycle(w))
   ])
   const best=[0,1,2].map(k=>Math.max(...raw.map(r=>r[k]),1e-6))
   return raw.map(r=>r.map((n,k)=>n/best[k]))
