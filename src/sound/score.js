@@ -34,7 +34,7 @@ export class Score{
   quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,staged:false,lockAt:0,coreAt:0,outAt:0,tuned:0,said:{until:0},shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
-    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
+    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),loading:new Map(),called:null,freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
     this.count=Math.ceil(match.clock)+1
   }
   stop(){
@@ -148,6 +148,7 @@ export class Score{
     }
     // A stun, a lost gun or the bell stops a charge. `fire` takes it off the list, so that it rings out.
     for(const [weapon,voice] of a.charging)if(f.weapons[weapon]?.phase!=='windup'){mixer.cut(voice);a.charging.delete(weapon)}
+    for(const [weapon,voice] of a.loading){const w=f.weapons[weapon];if(!f.alive||w.disabled||!w.clock&&w.phase==='ready'){if(voice)mixer.cut(voice);a.loading.delete(weapon)}}
     if(own)for(const w of a.armed)if(!f.weapons[w]||f.weapons[w].disabled)a.armed.delete(w)
       else if(f.weapons[w].phase==='ready'&&!f.weapons[w].clock){a.armed.delete(w);this.tell('pit.ready')}
   }

@@ -39,14 +39,20 @@ export const MOMENTS={
     const v=this.say(voice+'.shot',at,{when,rate:between(.97,1.03),gain:own?1:0,near:own})
     const force=(spec?.damage??20)/79
     if(v&&force>=.9){this.mixer.duck(3+4*min(1,force),.4);if(own)this.mixer.daze(.22*min(1.6,force),.8)}
-    if(last)this.say(voice+'.after',at,{when:when+.02,follow:()=>this.chest(a.f),gain:own?3:0})
+    if(last){
+      const after=this.say(voice+'.after',at,{when:when+.02,follow:()=>this.chest(a.f),gain:own?3:0})
+      // The mortar is heard loading for as long as that takes. score.js stops it when it is lost, or loaded by the crew.
+      if(weapon==='mortars')a.loading.set(weapon,after)
+    }
+    // The first bomb is on its way to the mark. Before that, the salvo could still be called off.
+    if(a.called?.weapon===weapon){
+      const {at,radius,lands}=a.called,{mine}=this,under=mine&&mine.f.drive.pos.distanceTo({x:at[0],y:0,z:at[2]})<radius*1.6
+      this.say(voice+'.falls',[at[0],12,at[2]],{when:when+max(0,lands-time-FALL),gain:under?6:0,near:under});a.called=null
+    }
     if(own&&(spec?.cooldown??0)>=2)a.armed.add(weapon)
   },
-  // Bombs on their way to a marked spot. They are heard there, and louder by whoever stands on it.
-  mark({at,weapon,radius,left},{when}){
-    const {mine}=this,under=mine&&mine.f.drive.pos.distanceTo({x:at[0],y:0,z:at[2]})<radius*1.6
-    this.say('gun.'+voiceOf(weapon)+'.falls',[at[0],12,at[2]],{when:when+max(0,left-FALL),gain:under?6:0,near:under})
-  },
+  // A spot for the bombs of a mortar. They are heard there as they fall, and louder by whoever stands on it.
+  mark({who,at,weapon,radius,left,time}){this.actors[who].called={weapon,at,radius,lands:time+left}},
   // A flak shell bursts in the air, and takes along what it was fired at.
   flak({at,weapon,met,shots},{when}){
     this.say('gun.'+voiceOf(weapon)+'.bursts',at,{when,rate:between(.94,1.06),gain:met==='end'?-5:shots.length?2:0})
