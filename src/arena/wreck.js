@@ -9,6 +9,7 @@
 //   hold()           somebody else stages this death. fall({at,dir,power}) then lets it happen
 //   dim(level)       lights: 1 is on, 0 is out
 //   gun()            the gun in the right hand: {id,at,turn,hide()}, or null
+//   stand            the drive of a stand-in that poses the mech in place of its own, as in a break, or null
 import * as T from 'three'
 import {facing, OIL} from './effects.js'
 import {FLAME} from './gas.js'
@@ -213,7 +214,7 @@ export class Piece{
 
 export class Body{
   constructor(fighter,view,wake,fx){
-    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,held:false,jobs:[],leaving:new Set(),lights:1,posed:-1,at:V(),spare:V()})
+    Object.assign(this,{fighter,view,wake,fx,pieces:[],glow:new Map(),fires:new Map(),lamps:[fx.lamp(FIRE),fx.lamp(FIRE)],death:null,stand:null,held:false,jobs:[],leaving:new Set(),lights:1,posed:-1,at:V(),spare:V()})
     this.parts=anatomy(view)
     this.scale=sqrt(fighter.mech.height/13.5)
     this.zones=Object.fromEntries(Object.keys(fighter.mech.zones).map(name=>[name,{name,char:0,parts:Object.values(this.parts).filter(p=>p.zone===name)}]))
@@ -494,7 +495,7 @@ export class Body{
       if(fire.length)fx.burst('pop',this.hull.spot(fire[Math.floor(random()*fire.length)],at),{size:1.3*this.scale})
     }
   }
-  // Shadows, flames and searchlights go along with the drive that poses the body. In a break that is not the fighter's own.
+  // Shadows, flames and searchlights go along with the drive that poses the body.
   trail(drive){this.wake.update(drive,{shine:i=>this.shine(this.lenses[i]),burn:i=>this.ailing.burn(i)})}
   // A searchlight goes out with its arm, and with the plate that it is bolted to.
   shine({part,piece}){
@@ -502,12 +503,13 @@ export class Body{
     return view.loose.has(part)||!hull.ids(part).includes(piece)?0:zone.lit??1
   }
   update(dt){
-    const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0
-    this.hands();view.apply(fighter.drive);this.hang(dt);this.trail(fighter.drive);this.posed=-1
+    const {fighter,view,hull}=this,clock=this.fx.match?.battle.time??0,drive=this.stand??fighter.drive
+    this.hands();view.apply(drive);this.hang(dt);this.trail(drive);this.posed=-1
     for(const zone of Object.values(this.zones))if(fighter.away.has(zone.name)&&!zone.gone)this.carry(zone,dt);else zone.held=null
     if(this.death)this.die(dt)
+    if(hull.seat())this.ailing.stale=true
     // An arm that comes off goes before the smaller cuts.
-    hull.update(dt,clock,fighter.drive,this.work(4)?3:0)
+    hull.update(dt,clock,drive,this.work(4)?3:0)
     this.ailing.update(dt);this.glows();this.suffer(dt)
     for(const piece of [...this.pieces])this.move(piece,dt)
   }
