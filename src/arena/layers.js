@@ -6,6 +6,7 @@ import {flight} from '../flight/flight.js'
 import {laser} from './fx/laser.js'
 import {plasma} from './fx/plasma.js'
 import {support} from './support.js'
+import {fire} from './fx/fire.js'
 import {armoury} from './armoury.js'
 import {shoulders} from './fx/shoulders.js'
 import {sound} from '../sound/index.js'
@@ -18,6 +19,7 @@ export const layers=[
   laser,
   plasma,
   support,
+  fire,
   armoury,
   shoulders,
   sound,

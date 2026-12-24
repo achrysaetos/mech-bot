@@ -78,6 +78,8 @@ export const MOMENTS={
   // ---- The other end ----
   impact({at,splash,struck,weapon,material},{when,spec}){
     const damage=spec?.damage??20
+    const land='gun.'+voiceOf(weapon??'')+'.land'
+    if(this.mixer.has(land)){this.say(land,at,{when,rate:between(.95,1.05)});this.mixer.duck(3,.4);return}
     if(splash){
       const size=splash<3?'bang':splash<6?'burst':'boom',plasma=spec?.kind==='beam'||spec?.round==='plasma'
       this.say('hit.'+(plasma&&size!=='bang'?'plasma':size),at,{when,rate:between(.94,1.06),gain:clamp(4*log2(damage/(size==='bang'?14:size==='burst'?30:60)),-7,4)})
@@ -89,6 +91,10 @@ export const MOMENTS={
   },
   // Plate that plasma has softened spits for as long as the first drops run off it.
   soften({at,share,who},{when}){if(share>.5)this.say('hit.sear',at,{when:when+.06,gain:2,near:this.own(who)})},
+  alight({who,by,weapon},{when}){
+    const e=this.actors[who],own=this.own(who)
+    this.say('gun.'+voiceOf(weapon)+'.alight',this.chest(e.f),{when,follow:()=>this.chest(e.f),gain:own?3:dealt(this,by,who,60),near:own});this.excite(.1)
+  },
   // Plate rings, and a player can be calm. Open machinery does not ring any more.
   hit({who,by,weapon,struck,zone,damage,at,field},{when,spec,bare}){
     const e=this.actors[who],own=this.own(who),heat=field!==undefined||spec?.kind==='beam',{bolted,vital}=e.f.mech.zones[struck]??{}

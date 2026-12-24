@@ -70,6 +70,8 @@ export const vents=battle=>{
 | `blow(amount,{by,who,zone,struck,spec,weapon,side,at,dir,source})` | Damage after armour, before it lands. Return what is left, or 0 to stop it. `struck` is the name of the zone that was hit first. `spec` is null for the ring and the count |
 | `hard(share,e,zone,side)` | How hard the plate on one side of a zone is, 1 for cold steel. Hot plate of .5 stops as much as cold plate that is worn to half, and is used up twice as fast |
 | `restage(solids)` | The cover has changed for the next round. `battle.solids` already holds the new pieces |
+| `flight(hit,s,step,dt)` | A shot is about to move by `step`. `hit` is what it meets on the way. Return it, or null when you have moved the shot `s` yourself |
+| `clear()` | Every shot and field was taken away, between two rounds |
 | `after(dt)` | Everything has landed. `battle.events` holds what happened in this tick |
 
 - To stop a shot in flight, set `spent=true` on it in `before` and emit your event.

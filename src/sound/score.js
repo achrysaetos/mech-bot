@@ -5,6 +5,7 @@ import {Vector3} from 'three'
 import {MOMENTS, HELD} from './moments.js'
 import {characterOf} from './machines.js'
 import {louder} from './mixer.js'
+import {flames} from './guns/fire.js'
 
 const {min,max,abs,hypot,sqrt,sin,exp,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n))
 const between=(a,b)=>a+(b-a)*random()
@@ -65,7 +66,7 @@ export class Score{
     for(const {e,spec,last,bare} of merge(this.queue.splice(0)))try{MOMENTS[e.type]?.call(this,e,{spec,last,bare,when:clamp((e.time-this.from)/pace,0,.1)})}catch(error){console.error('sound:',e.type,error)}
     this.from=battle.time
     for(const a of this.actors)this.body(a,world,dt)
-    this.shots(battle,pace);this.arena(match,dt);this.cockpit(match,dt)
+    this.shots(battle,pace);flames(this);this.arena(match,dt);this.cockpit(match,dt)
     mixer.track()
   }
 

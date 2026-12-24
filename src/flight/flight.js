@@ -15,7 +15,7 @@ const {random,floor,min,max,hypot,sin,cos,exp,sqrt,PI}=Math
 const ease=(a,b,x)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 const TAU=PI*2,NODES=96,NODE=5
 const WIND=[.9,-.6],GRAVITY=18,TICK=1/120,STEEL=.13,FIRE=[1,.55,.22]
-const Z=new T.Vector3(0,0,1),UP=new T.Vector3(0,1,0),ORIGIN=new T.Vector3()
+const X=new T.Vector3(1,0,0),Z=new T.Vector3(0,0,1),UP=new T.Vector3(0,1,0),ORIGIN=new T.Vector3()
 // From the middle of a round to its base.
 const half=({body,size})=>body?MODELS[body].length*.5*size:0
 
@@ -209,7 +209,7 @@ export function flight({root,pipeline,fx,software}){
     if(model){
       // A body that crosses more than its own length while the shutter is open is only a dark smear.
       if(blur<nose*2.5){
-        turn.setFromRotationMatrix(place.lookAt(dir,ORIGIN,UP));if(round.spin)turn.multiply(roll.setFromAxisAngle(Z,(age*round.spin+s.seed)*TAU));put(round.body,at,turn,round.size)
+        turn.setFromRotationMatrix(place.lookAt(dir,ORIGIN,UP));if(round.spin)turn.multiply(roll.setFromAxisAngle(Z,(age*round.spin+s.seed)*TAU));if(round.tumble)turn.multiply(roll.setFromAxisAngle(X,age*round.tumble*TAU));put(round.body,at,turn,round.size)
       }else{
         const w=model.radius*round.size*.6,dense=7*nose/blur
         lights.put(at.x-dir.x*nose,at.y-dir.y*nose,at.z-dir.z*nose,w,at.x+dir.x*nose,at.y+dir.y*nose,at.z+dir.z*nose,w,STEEL,STEEL,STEEL,SMOKE,dense,dense,0,0,0,nose*2,s.seed,0)
