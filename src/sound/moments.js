@@ -51,7 +51,7 @@ export const MOMENTS={
       const {at,radius,lands}=a.called,{mine}=this,under=mine&&mine.f.drive.pos.distanceTo({x:at[0],y:0,z:at[2]})<radius*1.6
       this.say(voice+'.falls',[at[0],12,at[2]],{when:when+max(0,lands-time-FALL),gain:under?6:0,near:under});a.called=null
     }
-    if(own&&(spec?.cooldown??0)>=2)a.armed.add(weapon)
+    if(own&&spec?.kind!=='gear'&&(spec?.cooldown??0)>=2)a.armed.add(weapon)
   },
   // A part of a gun or a launcher moves: a drawer slams home, a lid shuts. With `at` it happens out there, such as a grenade that bounces.
   gear({who,weapon,what,at,force=1},{when}){
@@ -66,8 +66,9 @@ export const MOMENTS={
     if(shots.length)this.say('hit.flak',at,{when:when+.02,gain:-3})
   },
   swat({who,at},{when}){this.say('hurt.gut',at,{when,gain:2});if(this.own(who))this.excite(.1)},
-  // The trigger was let go before the next row, so the gun reloads now.
+  // The trigger was let go before the next row, so the gun reloads now. A beam that ends is heard in score.js already.
   short({who,weapon},{when,wait}){
+    if(this.mixer.has('gun.'+voiceOf(weapon)+'.burn'))return
     const a=this.actors[who]
     this.say('gun.'+voiceOf(weapon)+'.after',this.chest(a.f),{when:when+wait+.02,follow:()=>this.chest(a.f),gain:this.own(who)?3:0})
   },

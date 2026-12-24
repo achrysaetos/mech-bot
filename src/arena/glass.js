@@ -162,7 +162,7 @@ export function glass(){
     const free=(x,y)=>!(abs(x-midX)<tall*.75&&abs(y-midY)<tall)&&taken.every(([u,v])=>abs(x-u)>92*S||abs(y-v)>50*S)
     for(const r of match.battle.racks??[]){
       if(!r.gun||r.phase==='leaving'||r.taker!==null&&r.taker!==f.id)continue
-      const mine=!!f.weapons[r.gun.id],far=hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z)
+      const mine=!!f.mech.hand?.takes[r.gun.id],far=hypot(r.at[0]-f.drive.pos.x,r.at[1]-f.drive.pos.z)
       if(!mine||far<9)continue
       const p=project(at.set(r.at[0],8.5,r.at[1])),seen=p.w>1
       let x=clamp(seen?p.x:p.x>width/2?0:width,side,edge),y=clamp(seen?p.y:height*.3,high,low)

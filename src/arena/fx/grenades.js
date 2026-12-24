@@ -66,7 +66,6 @@ export function grenades({root,fx,pipeline}){
         flares.now(x,y,z,.22+.36*burn,HOT,4*burn);pipeline?.glow(p,EMBER,45*burn,9)
       }
       flares.end();mesh.instanceMatrix.needsUpdate=true
-    },
-    enable(on){if(!on){live.clear();mesh.count=0}}
+    }
   }
 }

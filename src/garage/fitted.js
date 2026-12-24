@@ -114,6 +114,7 @@ export class Fitted{
   }
   #end({parts,way}){
     for(const {view,name} of parts){view.loose.delete(name);if(way<0)view.hide(name)}
+    this.stray=true
     if(way>0)return
     // A body that nobody wears any more is thrown away, but not the first one.
     const used=new Set([...this.worn.values(),...this.moves.flatMap(m=>m.parts.map(p=>p.view)),this.view])
@@ -139,10 +140,12 @@ export class Fitted{
       return node
     }
     for(const view of this.drawn.keys()){
-      if(view===this.view)continue
+      // The first body moves by itself, but not while the mech sleeps. What was on its way hangs where it was let go until then.
+      if(view===this.view&&!this.stray)continue
       view.anchors??=new Map(view.names.map(n=>[n,this.#anchor(view.mech,n)]))
       for(const n of view.names)if(!view.loose.has(n))put(view,n,view.anchors.get(n))
     }
+    this.stray=false
     for(const m of this.moves){
       const {from,by}=wayOf(m.slot);m.at=null
       m.parts.forEach(({view,name,anchor,side},i)=>{

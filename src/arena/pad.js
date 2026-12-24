@@ -91,12 +91,16 @@ export function pad({tap}){
     build(f,battle){
       nodes={}
       const {chassis:c}=f.mech,of=Object.fromEntries(controls(f,battle).map(t=>[t.slot,t]))
-      const own=slot=>{const t=of[slot];if(!t)return [];const node=button(slot,t.name,INPUTS.find(i=>i.id===slot).codes.at(-1),'gun');node.append(el('b',{hidden:true}));return [node]}
+      // A hand that is empty can still get a gun from the crane. Its button waits for that.
+      const later=slot=>Object.values(f.weapons).some(w=>w.spec.slot===slot&&w.spec.kind!=='gear')
+      const own=slot=>{const t=of[slot];if(!t&&!later(slot))return [];const node=button(slot,t?.name??'Fire',INPUTS.find(i=>i.id===slot).codes.at(-1),'gun');node.append(el('b',{hidden:true}));return [node]}
       right.replaceChildren(...own('primary'),...own('secondary'),...c.boost>c.walk?[button('boost','Boost','ShiftLeft')]:[],...own('special'),...c.jump?[button('jump','Jump','Space')]:[],...own('hip'),...own('back'))
       small.replaceChildren(button('swap','Take the gun','KeyG'),button('brace','Set the stance','KeyC'),button('vent','Open the vents','KeyR'),button('next','Next enemy','next'))
     },
     draw(f,battle,{offer,many}){
-      for(const t of controls(f,battle)){
+      const rows=controls(f,battle)
+      for(const {id} of INPUTS){const node=nodes[id],none=!rows.some(t=>t.slot===id);if(node&&node.hidden!==none)node.hidden=none}
+      for(const t of rows){
         const node=nodes[t.slot],id=t.kit?t.main.id:t.id
         if(!node)continue
         if(node.dataset.state!==t.state)node.dataset.state=t.state
