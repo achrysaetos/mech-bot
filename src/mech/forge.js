@@ -177,7 +177,7 @@ export class Forge{
   }
   disk(mat,p,a,r,l,b=.009,n,tag){
     const f=Math.min(r*.24,l*.35,b), t=l/2
-    if(this.lite&&(r*this.grow<.6*this.level.ring||f*this.grow<this.level.rim))return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
+    if(!f||this.lite&&(r*this.grow<.6*this.level.ring||f*this.grow<this.level.rim))return this.turn(mat,p,a,[[r,-t],[r,t]],n,tag)
     return this.turn(mat,p,a,[[r-f,-t],[r,-t+f],[r,t-f],[r-f,t]],n,tag)
   }
   hoop(mat,p,a,r,inner,l,b=.007,n=detail(r)){
