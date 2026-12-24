@@ -119,6 +119,13 @@ const tests={
   'when the pilot lets go, turns back or steps aside'(m){
     for(const t of moments)for(const to of [{},{forward:-1},{side:1}])smooth(drive(m,t+1.2,s=>s<t?{forward:1}:to),m.id+' '+JSON.stringify(to))
   },
+  'when it comes off its thrusters: it walks on another way, or is off again before its feet have settled'(m){
+    for(const go of [{forward:1},{side:-1},{forward:-1,side:1}]){
+      const what=m.id+' '+JSON.stringify(go),on={...go,boost:true}
+      for(const to of [{forward:1,side:1},{side:1}])smooth(drive(m,3.4,t=>t<.3?{}:t<1.3?on:to),what+' then '+JSON.stringify(to))
+      for(const gap of [.78,.82])smooth(drive(m,1.2+gap,t=>t<.3?{}:t<.9?on:t<.9+gap?{}:{side:1,boost:true}),what+' again after '+gap+' s')
+    }
+  },
   'when a hit shoves a walking mech'(m){
     for(const t of moments)smooth(drive(m,t+1.2,()=>({forward:1}),shove(t,.3)),m.id)
   },

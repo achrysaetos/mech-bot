@@ -42,7 +42,7 @@ export const manner={
     // Low, like before a jump.
     {shift:.5,look:[-.05,.04],hold:1.8,turn:{base:[.08,0,0],chest:[.14,-.06,0],neck:[-.16,0,0],'shoulder.L':[-.22,0,0],'shoulder.R':[-.2,0,0]}}
   ],
-  loose:{shoulder:{share:.14},elbow:{share:.14},gear:{hz:3,share:.34,most:.17}}
+  loose:{shoulder:{share:.14},elbow:{share:.14},neck:{share:.08},pauldron:{share:.06},gear:{hz:3,share:.08,most:.17}}
 }
 export const gait={
   time:.53,rest:.05,start:.02,lead:.42,settle:.22,slack:.5,

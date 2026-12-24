@@ -4,9 +4,10 @@
 import * as T from 'three'
 import {CRANES, HOOK, JIB, piece} from './cranes.js'
 import {RACK} from '../../combat/racks.js'
+import {TIMESTEP, ticker} from '../../mech/drive.js'
 
 const {sin,cos,abs,min,max,sign,sqrt,PI}=Math
-const TURN=.3,PUSH=.2,RUN=17,HAUL=9,STEP=1/60                      // rad/s, rad/s², and the trolley in m/s and m/s²
+const TURN=.3,PUSH=.2,RUN=17,HAUL=9                                // rad/s, rad/s², and the trolley in m/s and m/s²
 export const CARRY=55,SLING=9.8                                    // how high a rack is carried, and the hook above its skid
 export const WAIT=26                                                     // the hook waits this far above a rack that stands
 const ease=(x,a,b)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
@@ -99,17 +100,16 @@ export function fleet({steel,root}){
     }
   }
   // Until somebody calls, a crane now and then looks for another place to wait.
-  let spare=0,seed=7
-  const random=()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
+  let seed=7
+  const ticks=ticker(),random=()=>(seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   return {
     list:cranes,
     update(dt,racks=[],wind=[0,0]){
-      spare=min(.1,spare+dt);assign(racks)
-      while(spare>=STEP){
-        spare-=STEP
+      assign(racks)
+      for(let n=ticks(dt);n>0;n--){
         cranes.forEach((c,i)=>{
-          if(!c.rack&&(c.idle-=STEP)<0){c.idle=16+random()*20;c.rest=[CRANES[i].rest+(random()-.5)*.36,88+random()*34]}
-          c.step(wind,STEP)
+          if(!c.rack&&(c.idle-=TIMESTEP)<0){c.idle=16+random()*20;c.rest=[CRANES[i].rest+(random()-.5)*.36,88+random()*34]}
+          c.step(wind,TIMESTEP)
         })
       }
       for(const c of cranes)c.pose()
