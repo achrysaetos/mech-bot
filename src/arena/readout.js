@@ -39,8 +39,10 @@ export function gunOn(f,slot){
 }
 
 // One line for each trigger: the guns on it, how far the next shot is, and what it will cost.
-//   state  ready, load, wind (aiming or firing), jam (every gun on it is stuck), hot (locked by heat), empty, lost
+//   state  ready, load, wind (aiming or firing), jam (every gun on it is stuck), on (its cable is out),
+//          hot (locked by heat), empty, lost
 //   wait   seconds until then, as they pass for a loader that is worn
+//   line   its cable while that is out, see combat/cable.js, and torn while it brings up another one
 //   big    a loaded gun on it that waits for the stance
 //   glow   how hot its barrel is, and supply how much is left in its tank, for a gun that keeps count of `warm` or `pressure`
 export function triggers(f){
@@ -50,15 +52,17 @@ export function triggers(f){
     const all=held.length?held:own.filter(w=>w.disabled).slice(0,1),kit=answering(f,all)
     if(!kit.length)return []
     const live=kit.filter(w=>!w.disabled),armed=live.filter(w=>w.shots!==0),free=armed.filter(w=>!w.jam)
-    const slow=w=>w.phase==='ready'?flaw(f,w.spec).slow:1,due=w=>w.clock*slow(w),next=free.reduce((a,b)=>a&&due(a)<=due(b)?a:b,null)
+    const slow=w=>w.phase==='ready'?flaw(f,w.spec).slow:1,due=w=>max(w.rig??0,w.clock*slow(w)),next=free.reduce((a,b)=>a&&due(a)<=due(b)?a:b,null)
     const stuck=free.length?null:armed.reduce((a,{jam})=>a&&a.left<=jam.left?a:jam,null),main=strongest(armed.length?armed:kit)
     const busy=free.find(w=>w.phase!=='ready'),cost=free.reduce((sum,w)=>sum+(w.clock||w.phase!=='ready'?0:w.spec.heat*(w.spec.row?w.spec.row/w.spec.burst:1)),0)
     // A gun that pours is not told to load between two bursts.
     const pours=next?.clock&&next.spec.cooldown<POURS
-    const state=!live.length?'lost':!armed.length?'empty':stuck?'jam':busy||pours&&f.input[slot]?'wind':f.overheated||f.venting?'hot':next.clock&&!pours?'load':'ready'
-    const full=stuck?stuck.time:busy?.phase==='windup'?busy.spec.windup:next&&next.spec.cooldown*slow(next),wait=stuck?stuck.left:busy?busy.phase==='windup'?busy.clock:0:next&&!pours?due(next):0
-    return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:1-min(1,wait/(full||1)),
-      throws:pull(f,armed)>1,big:all.find(w=>w.spec.stance&&!kit.includes(w)&&!w.disabled&&!w.clock&&w.shots!==0)??null,glow:main.warm??0,supply:main.pressure??1}]
+    // A cable that is out keeps its gun busy until it is home. It is worth what is left of it.
+    const line=stuck?null:next?.line??null,rest=line&&min(line.hp/line.full,1-(line.sawn??0))
+    const state=!live.length?'lost':!armed.length?'empty':stuck?'jam':line?'on':busy||pours&&f.input[slot]?'wind':f.overheated||f.venting?'hot':next.clock&&!pours?'load':'ready'
+    const full=stuck?stuck.time:busy?.phase==='windup'?busy.spec.windup:next?.rig?next.rig/(1-(f.drive.cues['rig.'+next.id]??0)):next&&next.spec.cooldown*slow(next),wait=stuck?stuck.left:busy?busy.phase==='windup'?busy.clock:0:next&&!pours?due(next):0
+    return [{slot,key,kit,main,name:title(live.length?live:kit,main),state,cost,shots:main.shots??null,full:full||1,wait,ready:state==='lost'||state==='empty'?0:line?max(0,rest):1-min(1,wait/(full||1)),
+      throws:pull(f,armed)>1,big:all.find(w=>w.spec.stance&&!kit.includes(w)&&!w.disabled&&!w.clock&&w.shots!==0)??null,glow:main.warm??0,supply:main.pressure??1,line,torn:!line&&!!next?.rig}]
   })
 }
 // All five buttons in their order: the guns, and between them the gear that a mech wears, see gauges.js.

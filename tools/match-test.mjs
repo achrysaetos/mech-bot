@@ -150,8 +150,8 @@ const crewOf=(match,who)=>match.crew.corners[who]
   for(const mech of [kestrel,thunderhead])for(const id of Object.keys(mech.works))assert.match(workName(mech,id),/^[a-z -]+$/,id)
   assert.equal(workName(thunderhead,'feed.howitzerR'),'right howitzer loader')
   m.ledger.open();a.wound({'barrel.pike':1});a.works['barrel.pike'].bent=[1,0];a.works['barrel.pike'].stage=3;m.battle.step([]);b.wound({'knee.L':.6})
-  assert.match(chief(m.ledger,0).text,/^Your heavy cannon barrel is dead\. It is bent and shoots to the left\. Aim to the right of them\.$/)
-  assert.match(chief(m.ledger,1).text,/^Their heavy cannon barrel is dead\. It is bent and shoots to your right\. Step to the other side\.$/)
+  assert.match(chief(m.ledger,0).text,/^Your heavy cannon barrel is bent badly\. It shoots to the left\. Aim to the right of them\.$/)
+  assert.match(chief(m.ledger,1).text,/^Their heavy cannon barrel is bent badly\. It shoots to your right\. Step to the other side\.$/)
 }
 {
   // The healthier side is hurt too: the other one has to wait for its choice, and sees it.

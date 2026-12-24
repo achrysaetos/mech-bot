@@ -24,7 +24,7 @@ const deg=Math.PI/180,FOV=12
 // ?prop=rack shows the gun rack, ?prop=tackle the hook above it, and ?prop=breach that gun or
 // ?prop=drones that item on its own.
 const prop=params.get('prop')
-const mechs=prop?[{rack:stand,tackle}[prop]??gunMech(gunNamed(prop,roster)??{muzzle:[0,1,0],...ITEMS[prop]})]:roster.map(m=>params.has('gun')?carrying(m,params.get('gun'),roster):m.wear(read(params.get('wear'))))
+const mechs=prop?[{rack:stand,tackle}[prop]??gunMech(ITEMS[prop]?{muzzle:[0,1,0],...ITEMS[prop]}:gunNamed(prop,roster))]:roster.map(m=>params.has('gun')?carrying(m,params.get('gun'),roster):m.wear(read(params.get('wear'))))
 const wanted=params.get('mech'),mech=mechs.find(m=>m.id===wanted)||mechs[0]
 const file=mech.name.trim().replace(/\W+/g,'-')
 // Framing for a mech without camera presets of its own: the box around its geometry for the whole mech,

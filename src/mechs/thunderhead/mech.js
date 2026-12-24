@@ -116,7 +116,7 @@ export default biped({
     ...both(side=>({['howitzer'+side]:{part:'tube.'+side+':front',at:[0,0,MUZZLE]},['bite.'+side]:{part:'spade.'+side,at:[0,-1.02,-.36],dir:[0,-1,0]},['case.howitzer'+side]:{part:'tube.'+side,at:[0,0,-2.02],dir:[0,.2,-1]}})),
     hullgun:{part:'hullgun',at:[0,0,MOUTH]}
   },
-  zones:{core:{hp:455,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:260},['gun'+side]:{hp:130,plate:{front:50,side:36,rear:18,top:18},sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
+  zones:{core:{hp:415,armor:{front:.6,side:.85,rear:1.3}},head:{hp:120},...both(side=>({['arm'+side]:{hp:230},['leg'+side]:{hp:260},['gun'+side]:{hp:130,plate:{front:50,side:36,rear:18,top:18},sheds:true},['spade'+side]:{hp:90,sheds:true}}))},
   manner,
   chassis:{gait,walk:3.8,boost:12.5,mass:1.5},
   jets:[-1,1].map(s=>({part:'back',at:[.78*s,6.2,-1.74],dir:[0,-sin(.5),-cos(.5)],radius:.33,length:4.2})),

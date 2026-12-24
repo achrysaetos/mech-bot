@@ -373,7 +373,7 @@ Run `npm run check -- <id>` before you open a pull request. It must pass. It che
 - no part below the floor, planted feet that stay still, and joints that stay together, over walking, turning, boosting, jumping and the stance
 - `height`, and hit volumes that cover at least 80% of the silhouette and are at most 30% empty
 - mounts that sit on the geometry with a clear line of fire, and weapons that each hit a Kestrel that stands still
-- the triangle budgets: 450,000 at full detail and 48,000 in the fight version, whose silhouette must match the full one
+- the triangle budgets: 700,000 at full detail, which only the gallery draws, and 150,000 in the fight version, whose silhouette must match the full one
 
 The checks cannot tell whether a mech looks good. Kestrel has 3,195 pieces and 382,000 triangles. Put renders of your mech beside Kestrel's and match that finish.
 

@@ -1,6 +1,7 @@
 // What the crew chief says in a break: one thing that is true of the last round and that a pilot can use.
 // No browser. It reads the ledger and changes nothing.
-import {partName, plain, workName} from './names.js'
+import {says} from './condition.js'
+import {partName, plain} from './names.js'
 import {flaw} from '../combat/wear.js'
 
 const SHARES=[[1/4,'a quarter'],[1/3,'a third'],[1/2,'half'],[2/3,'two thirds'],[3/4,'three quarters'],[1,'nearly all']]
@@ -74,7 +75,7 @@ const FAILS={
   knee:['It gives way when you land, so stay on the ground.','They walk slowly, and it gives way when they land. You choose the distance.'],
   ankle:['You need long to stop. Brake early.','They need long to stop. Change direction often.'],
   shoulder:['That arm follows late. Let them come into your line.','That arm follows you late. Keep moving sideways.'],
-  elbow:['The guns on that arm shake. Go closer.','The guns on that arm shake. Stay further out.'],
+  elbow:['Shots from that arm go wide. Go closer.','Shots from that arm go wide. Stay further out.'],
   motor:['It follows late. Let them come into your line.','It follows you late. Keep moving sideways.'],
   feed:['It loads slowly, so wait for a sure shot.','It loads slowly. Come out right after a shot.'],
   reactor:['Your thrusters cut out on a long burn. Burn in short hops.','Their thrusters cut out on a long burn. Push when they stop.'],
@@ -86,9 +87,9 @@ const FAILS={
 // A bent barrel shoots to one side, and which one that is depends on who looks at it.
 function crooked(f,work,mine){
   const {bend}=flaw(f,f.weapons[work.spec.weapons[0]].spec,work.spec.mounts[0]),[side]=bend??[0]
-  if(Math.abs(side)<.012)return mine?'It is bent. Go closer.':'It is bent. Stay further out.'
+  if(Math.abs(side)<.012)return mine?'Its shots go wide. Go closer.':'Its shots go wide. Stay further out.'
   const left=side>0===mine
-  return mine?`It is bent and shoots to the ${left?'left':'right'}. Aim to the ${left?'right':'left'} of them.`:`It is bent and shoots to your ${left?'left':'right'}. Step to the other side.`
+  return mine?`It shoots to the ${left?'left':'right'}. Aim to the ${left?'right':'left'} of them.`:`It shoots to your ${left?'left':'right'}. Step to the other side.`
 }
 // What to do about a piece that fails, for its own pilot or for the other one.
 export const advice=(f,work,mine=true)=>work.spec.kind==='barrel'?crooked(f,work,mine):FAILS[work.spec.kind][mine?0:1]
@@ -97,7 +98,7 @@ function failure(f,mine){
   const [work]=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear)
   if(!work)return
   const tip=advice(f,work,mine)
-  return {kind:mine?'broken':'failing',weight:(mine?.35:.3)+.3*work.wear,text:`${mine?'Your':'Their'} ${workName(f.mech,work.id)} is ${work.stage>2?'dead':'failing'}. ${tip}`}
+  return {kind:mine?'broken':'failing',weight:(mine?.35:.3)+.3*work.wear,text:`${mine?'Your':'Their'} ${says(f,work)}. ${tip}`}
 }
 // The part of the rival that is closest to breaking off, of those that its crew could patch.
 function weak({foe}){
