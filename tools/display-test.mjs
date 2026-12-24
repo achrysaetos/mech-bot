@@ -6,7 +6,7 @@ import {solid} from '../src/combat/shapes.js'
 import {Overview} from '../src/arena/overview.js'
 import {rig} from '../src/arena/shoulder.js'
 import {controls, gunOn, impact} from '../src/arena/readout.js'
-import {kind, path, farthest} from '../src/arena/reticle.js'
+import {kind, path, farthest, reticle} from '../src/arena/reticle.js'
 import {partName, workName} from '../src/arena/names.js'
 import {ITEMS} from '../src/armory/index.js'
 import {fits} from '../src/armory/loadout.js'
@@ -56,6 +56,16 @@ ok('a wall stops a flat shell and not a mortar',()=>{
   assert.ok(path(battle,f,siege,e.centre).stopped);assert.ok(!path(battle,f,mortars,e.centre).stopped)
 })
 
+ok('a gun that picks its spot itself has the ring there, and none once the spot is called',()=>{
+  const {battle,f,sight}=meet(kestrel.wear({shoulders:'mortars'}),40),gun=gunOn(f,'special'),rings=[]
+  // Brushes that only write down where a ring on the floor would be.
+  const c=new Proxy({},{get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>{o[k]=v;return true}})
+  const pen={c,S:1,eye:900,line(){},arc(){},text(){},project:p=>{if(p.y===.06)rings.push([p.x,p.z]);return {x:p.x,y:p.z,w:40}}}
+  const draw=()=>{rings.length=0;const hit=impact(battle,f,sight,gun);reticle(pen).draw({battle,f,gun,row:null,sight,hit:{...hit,w:40},x:0,y:0,dt:.02});return rings.reduce((s,[x,z])=>[s[0]+x/rings.length,s[1]+z/rings.length],[0,0])}
+  gun.mark=[6,0,9];gun.called=false;const [x,z]=draw();assert.ok(rings.length&&Math.hypot(x-6,z-9)<.6,'the ring is at '+[x,z])
+  gun.called=true;draw();assert.equal(rings.length,0)
+})
+
 ok('a gun says how many metres are missing',()=>{
   for(const [set,slot] of [[{right:'breach'},'primary'],[{right:'flamethrower'},'primary'],[{right:'grenades'},'primary'],[{shoulders:'mortars'},'special']]){
     const mech=kestrel.wear(set),{battle,f,sight,run}=meet(mech,150),gun=gunOn(f,slot),hit=impact(battle,f,sight,gun)
@@ -65,7 +75,7 @@ ok('a gun says how many metres are missing',()=>{
 })
 
 ok('five buttons: each has one line, with the guns and the gear that are on it',()=>{
-  for(const mech of Object.values(mechs))for(const back of ['drones','overdrive','gunrack'])for(const hip of ['repair','smoke','charges']){
+  for(const mech of Object.values(mechs))for(const back of ['drones','overdrive','leapjets'])for(const hip of ['interceptor','smoke','charges']){
     const m=mech.wear({back,hip}),{battle,f}=meet(m),list=controls(f,battle),keys=list.map(t=>t.key)
     assert.equal(new Set(keys).size,keys.length);assert.ok(list.every(t=>t.name&&t.state==='ready'&&t.ready===1),m.id+' '+list.map(t=>t.name+' '+t.state))
     for(const id of [hip,back])if(m.items.some(i=>i.id===id&&i.trigger))assert.ok(list.some(t=>t.id===id),m.id+' has no button for '+id)

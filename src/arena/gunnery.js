@@ -94,10 +94,10 @@ export function loaded(f,soon=1.3){
 // that a wall that breaks may stand in the way, and `off` how far this barrel throws its shots to the left and up.
 export const WORTH={
   shell(battle,f,foe,w,{spot,drift,lead,sway,flat,through,off}){
-    const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length])
+    const {spec}=w,mount=spec.mounts[w.turn%spec.mounts.length],{at,dir}=f.drive.bore(mount)
     if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,sway)<.12)return false
     // Follow the shot that would leave now, and see how close it passes to where the target will be.
-    const out=bent(battle.line(f,{...spec,spread:0},at,dir),off),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
+    const out=bent(battle.line(f,spec,at,dir,mount),off),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
     const centre=spot.clone().addScaledVector(drift,-lead),last=spec.drop?flight(spec,flat,centre.y-at.y)*1.2:spec.range/pace,beat=last/SAMPLES,s=at.clone()
     let near=Infinity,when=0,path=0
     for(let i=1;i<=SAMPLES&&path<spec.range;i++){
@@ -115,9 +115,9 @@ export const WORTH={
   beam:(...given)=>WORTH.shell(...given),
   // Fly it in thought. Tubes may point straight up, and a missile that turns late needs the room.
   missile(battle,f,foe,w,{drift,goal,through}){
-    const {spec}=w,{at,dir}=f.drive.bore(spec.mounts[w.turn%spec.mounts.length]),mark=goal.clone()
+    const {spec}=w,mount=spec.mounts[w.turn%spec.mounts.length],{at,dir}=f.drive.bore(mount),mark=goal.clone()
     if(mark.distanceTo(at)>spec.range*.85)return false
-    const beat=.05,vel=battle.line(f,{...spec,spread:0},at,dir).multiplyScalar(spec.speed),reach=girth(foe.mech)*.7+spec.splash*.5
+    const beat=.05,vel=battle.line(f,spec,at,dir,mount).multiplyScalar(spec.speed),reach=girth(foe.mech)*.7+spec.splash*.5
     for(let left=spec.range;left>0;left-=spec.speed*beat){
       const want=mark.addScaledVector(drift,beat).clone().sub(at)
       if(want.length()<reach+spec.speed*beat*.5)return true
@@ -138,8 +138,10 @@ export function skips(f,{spec}){
   return spec.stance?!set:set&&Object.values(f.weapons).some(o=>o.spec.stance&&o.spec.slot===spec.slot&&!o.disabled&&o.phase==='ready'&&!o.clock)
 }
 // Whether the guns that one trigger fires, with those that are going off already, would throw the shooter
-// on its back. One that no stance of its body can hold is worth the fall.
+// on its back. One that no stance can hold, with the knees and the gyro as they are now, is worth the fall once
+// it stands as firmly as it can.
 export function topples(f,group){
-  const {brace}=f.mech,full=(f.kick?.standing??Infinity)*(brace?.start==='hold'?brace.limit:1)
-  return group.every(w=>(w.spec.impulse||0)<=full)&&pull(f,[...new Set([...group,...guns(f).filter(w=>w.phase!=='ready')])])>1
+  const {stand}=f.drive,firm=f.mech.brace?.start==='hold'?stand.firm:stand.bears(0)
+  if(stand.limit>=firm-.01&&pull(f,group,true)>1)return false
+  return pull(f,[...new Set([...group,...guns(f).filter(w=>w.phase!=='ready')])])>1
 }

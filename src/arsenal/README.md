@@ -32,7 +32,7 @@ swap:{pace:.5,zone:'shield'}      // half the time for a swap, as long as that z
 
 ```js
 export default {
-  id:'breach',name:'Breach cannon',family:'stream',    // 'big', 'explosive' or 'stream'
+  id:'breach',name:'Shotgun',family:'stream',    // 'big', 'explosive' or 'stream'
   shots:6,                                             // null for a gun that never runs out
   kick:30,mass:7,hp:170,                               // kN s a shot, tonnes. A gun is a zone of its own and breaks off
   finishes:{light:[0x908981,.28,.51]},                 // its own paint, which it keeps on any mech

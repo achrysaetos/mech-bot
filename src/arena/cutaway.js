@@ -10,8 +10,10 @@ const {min,max,abs,ceil,floor,round,hypot,sin,cos,atan2,exp,PI}=Math,{clamp,lerp
 const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 export const TONES=[INK,INK,YOU,FOE]              // by stage
 // The joints that the figure bends at. Everything else moves with the one above it.
-const MAIN=/^(waist|chest|neck|(hip|knee|ankle|shoulder|elbow)\.[LR])$/
+const MAIN=/^(waist|chest|neck|(hip|knee|ankle|heel|shoulder|elbow)\.[LR])$/
+const UPPER=/^(chest|neck|shoulder|elbow)/,NEXT={hip:'knee',knee:'ankle',shoulder:'elbow'}
 const SKIN=.24                                    // metres that a side plate is thick in the drawing, more than it is
+const RIM=6                                       // and pixels that it has at least, so that a gap can be seen
 const SPECK=.16                                   // metres: what is smaller leaves no line
 const CALM=5.5                                    // how fast the figure follows, slow enough that a step is only a sway
 const SWING=2.4                                   // metres beside the figure for an arm that is thrown out
@@ -72,7 +74,7 @@ function draft(mech,scale){
       return {solid:soften(W,H,k=>s.id[k]?1:0),line:soften(W,H,k=>e[k]),light:soften(W,H,k=>s.id[k]?clamp(.8+(s.face[k*2]*-.0016+s.face[k*2+1]*.0022),.55,1):0)}
     }
     const plate=sheet(g.plate),frame=sheet(g.frame)
-    return {...g,w,h,x0,y1,plate,frame,...plate&&{skin:edges(w,h,plate.solid,min(SKIN*scale,w*.2)),crack:cracks(w,h,plate.solid,seed+3,scale/14)}}
+    return {...g,w,h,x0,y1,plate,frame,...plate&&{skin:edges(w,h,plate.solid,min(max(RIM,SKIN*scale),w*.22)),crack:cracks(w,h,plate.solid,seed+3,scale/14)}}
     // Limb by limb from the back to the front, and in each the frame before what is bolted on it.
   }).sort((a,b)=>front[a.joint]-front[b.joint]||!!a.plate-!!b.plate||a.near-b.near)
 }
@@ -155,9 +157,10 @@ const SIZE={reactor:.5,cooling:.42,gyro:.42,optics:.42,feed:.36,barrel:.38,thrus
 const marks=new WeakMap()
 function signs(mech){
   if(!marks.has(mech)){
-    const list=Object.values(mech.works).map(w=>({w,x:w.at[0],y:w.at[1]}))
+    const list=Object.values(mech.works).map(w=>({w,x:w.at[0],y:w.at[1]})),guns=mech.hand?.guns??{}
     for(let n=0;n<40;n++)for(const a of list)for(const b of list){
-      if(a===b)continue
+      // Of the guns for one hand only one is ever there.
+      if(a===b||a.w.zone!==b.w.zone&&a.w.zone in guns&&b.w.zone in guns)continue
       const x=b.x-a.x,y=b.y-a.y+(a.w.id<b.w.id?.01:-.01),d=hypot(x,y),gap=1.62*(sizeOf(a.w)+sizeOf(b.w))-d
       if(gap>0){const k=gap*.26/d;a.x-=x*k*.4;b.x+=x*k*.4;a.y-=y*k;b.y+=y*k}
     }
@@ -170,32 +173,39 @@ function signs(mech){
 export function cutaway({mirror=true}={}){
   const node=canvas(0,0),c=node.getContext('2d'),drafts=new WeakMap()
   let f=null,scale=0,sheets=[],box=null,since=0,clock=0,seen='',falling=[],told=[]
-  const jolt={},pose={},turned=new Matrix4(),q=new Quaternion(),p=new Vector3(),UP=new Vector3(0,1,0)
+  const jolt={},pose={},turned=new Matrix4(),q=new Quaternion(),p=new Vector3(),n=new Vector3(),seat=new Vector3(),UP=new Vector3(0,1,0)
   node.setAttribute('aria-hidden','true')
 
   // Where each limb is, as seen from the front without the way the body turns: six numbers, as for a canvas.
   const yawOf=({q:{x,y,z,w}})=>atan2(2*(x*z+w*y),1-2*(x*x+y*y))
   function stand(dt){
     const {joints}=f.drive,{mech}=f,soft=dt===null?1:1-exp(-dt*CALM);let most=0
-    const root=joints.waist??joints[mech.root],low=yawOf(root),high=joints.chest?yawOf(joints.chest):low
+    const root=joints.waist??joints[mech.root],low=yawOf(root),high=joints.chest?yawOf(joints.chest):low,upper=name=>UPPER.test(name)&&joints.chest
+    const back=(out,yaw)=>out.applyQuaternion(q.setFromAxisAngle(UP,-yaw))
+    // The body under the chest turns with the hips, what hangs on the chest with the chest.
+    const spot=(name,out)=>{const hub=upper(name);back(out.copy(joints[name].p).sub((hub||root).p),hub?high:low);return hub?out.add(back(seat.copy(hub.p).sub(root.p),low)):out}
     for(const s of sheets){
-      const upper=/^(chest|neck|shoulder|elbow)/.test(s.joint),j=joints[s.joint],at=mech.joints[s.joint].at,hub=upper?joints.chest:null
-      // The body under the chest turns with the hips, what hangs on the chest with the chest.
-      p.copy(j.p).sub(hub?hub.p:root.p).applyQuaternion(q.setFromAxisAngle(UP,-(hub?high:low)))
-      if(hub){const seat=pose.seat??=new Vector3();p.add(seat.copy(hub.p).sub(root.p).applyQuaternion(q.setFromAxisAngle(UP,-low)))}
-      turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(hub?high:low)).multiply(j.q))
-      const e=turned.elements
-      let a=e[0],b=e[1],u=e[4],v=e[5]
+      const j=joints[s.joint],{at}=mech.joints[s.joint]
+      spot(s.joint,p);turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(upper(s.joint)?high:low)).multiply(j.q))
+      let [a,b,,,u,v]=turned.elements
       const wide=hypot(a,b)||1,long=hypot(u,v)||1
       if(wide<SQUAT){a*=SQUAT/wide;b*=SQUAT/wide}
       if(long<SQUAT){u*=SQUAT/long;v*=SQUAT/long}
+      // A limb reaches the next joint, also where that one lies in front of it or behind.
+      const next=s.joint.replace(/^\w+/,k=>NEXT[k]??'')
+      if(joints[next]){
+        const x=mech.joints[next].at[0]-at[0],y=mech.joints[next].at[1]-at[1],rest=hypot(x,y)
+        spot(next,n).sub(p);const k=max(1,SQUAT*rest/(hypot(n.x,n.y)||1)),dx=(n.x*k-a*x-u*y)/rest**2,dy=(n.y*k-b*x-v*y)/rest**2
+        a+=dx*x;u+=dx*y;b+=dy*x;v+=dy*y
+      }
       const x=p.x+root.p.x,y=p.y+root.p.y,to=[a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]],now=pose[s.joint]??=[...to]
       for(let i=0;i<6;i++){const step=(to[i]-now[i])*soft;now[i]+=step;most=max(most,abs(to[i]-now[i])*(i<4?4:1))}
     }
     return most
   }
   const place=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]
-  const share=z=>z.plate?Object.fromEntries(SIDES.map(s=>[s,z.whole[s]?z.plate[s]/z.whole[s]:1])):{front:1,side:1,rear:1,top:1}
+  // A shield, a box or a wing is all armour, and wears as such.
+  const share=z=>{const k=z.hp/z.max;return z.plate?Object.fromEntries(SIDES.map(s=>[s,z.whole[s]?z.plate[s]/z.whole[s]:1])):{front:k,side:k,rear:1,top:k}}
   // Draw a limb again when its armour has changed by a step that can be seen.
   function dress(s){
     const z=f.zones[s.zone],left=share(z),weak=clamp((.4-z.hp/z.max)/.25,0,1),key=[...SIDES.map(n=>ceil(left[n]*12)),round(weak*3)].join()
