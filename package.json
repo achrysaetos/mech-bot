@@ -21,6 +21,7 @@
     "check": "node tools/check.mjs",
     "item": "node tools/item.mjs",
     "guns": "node tools/guns.mjs",
+    "worth": "node tools/item-sim.mjs",
     "check:mesh": "node --max-old-space-size=5000 tools/audit.mjs && node --max-old-space-size=5000 tools/audit.mjs --merged",
     "render": "node tools/test.mjs",
     "crowd": "node tools/crowd.mjs",
