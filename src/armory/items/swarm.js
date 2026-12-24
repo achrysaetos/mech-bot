@@ -27,6 +27,8 @@ export default {id:'swarm',rules,handling,name:'Missile swarm',slot:'shoulders',
     outer:{joint:'outer',draw:f=>wing(f,1)},inner:{joint:'inner',draw:f=>wing(f,-1)},
     ...each((cell,n)=>['missile'+n,{joint:'cell'+n,draw:f=>missile(f,cell)}])
   },
+  // Turned in a little, so that the outer missiles pass between the blades and the head.
+  seats:{stiletto:{turn:[-.5,-.18,.08]}},
   outfit:(spec,{mech})=>{
     const out=paint(spec,mech)
     // Every cell has its own line, and both sides empty from the outside in.
