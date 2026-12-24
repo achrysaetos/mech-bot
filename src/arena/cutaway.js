@@ -1,24 +1,22 @@
 // The pilot's own mech as a cutaway drawing: its real armour as light plates, and behind them, once a plate
-// is open, its real frame and the machinery that runs in it. It stands, leans and lies as the mech does.
-// The model is seen from the front and drawn as in a mirror, so that the left arm is on the left.
-import {Matrix4, Quaternion, Vector3, MathUtils} from 'three'
+// is open, its real frame and the machinery that runs in it. It holds still whatever the mech does: only damage
+// changes it. The model is seen from the front and drawn as in a mirror, so that the left arm is on the left.
+import {MathUtils} from 'three'
 import {SIDES} from '../mech/works.js'
 import {survey} from '../damage/survey.js'
 
 const {min,max,abs,ceil,floor,round,hypot,sin,cos,atan2,exp,PI}=Math,{clamp,lerp}=MathUtils
 const INK='#ece8dd',YOU='#f0a63c',FOE='#ff5b3a',EDGE='#07090a'
 export const TONES=[INK,INK,YOU,FOE]              // by stage
-// The joints that the figure bends at. Everything else moves with the one above it.
+// The joints that part one limb from the next. Everything else belongs to the one above it.
 const MAIN=/^(waist|chest|neck|(hip|knee|ankle|heel|shoulder|elbow)\.[LR])$/
-const UPPER=/^(chest|neck|shoulder|elbow)/,NEXT={hip:'knee',knee:'ankle',shoulder:'elbow'}
 const SKIN=.24                                    // metres that a side plate is thick in the drawing, more than it is
 const RIM=6                                       // and pixels that it has at least, so that a gap can be seen
 const FINE=2                                      // samples for each pixel, both ways
 const SPECK=.16                                   // metres: what is smaller leaves no line
-const CALM=5.5                                    // how fast the figure follows, slow enough that a step is only a sway
-const SWING=2.4                                   // metres beside the figure for an arm that is thrown out
-const SQUAT=.72                                   // no limb looks shorter than this share of itself
-const TICK=1/24                                   // seconds between two drawings while something moves
+const DROP=1.6                                    // metres beside the figure where a plate can fall
+const NEAR=.6                                     // and how much of them the words leave free
+const TICK=1/24                                   // seconds between two drawings while a plate falls
 const FALL=.85                                    // seconds that a plate takes to fall away
 
 // ---- The model, seen from the front ----
@@ -174,8 +172,8 @@ const inside=({w,h,plate,frame},{rear},weak)=>paint(w,h,(k,d,i)=>{
 })
 
 // ---- The signs of the machinery ----
-// Each is drawn round 0, 0 with a radius of 1. g is how far the piece is gone, j the jolt that it just got, and a
-// what its machine does right now. What is broken looks broken without its colour.
+// Each is drawn round 0, 0 with a radius of 1. g is how far the piece is gone and j the jolt that a hit just gave it.
+// What is broken looks broken without its colour.
 const arc=(c,r,from,to,x=0,y=0)=>{c.moveTo(x+cos(from)*r,y+sin(from)*r);c.arc(x,y,r,from,to)}
 const joint=(c,g,j)=>{
   // A bearing. Its race opens, and the axle drops out of the middle.
@@ -187,7 +185,7 @@ const joint=(c,g,j)=>{
 const SIGNS={
   hip:joint,knee:joint,ankle:joint,shoulder:joint,elbow:joint,motor:joint,
   // The barrel seen from its end: the bore is off to the side that it shoots to.
-  barrel(c,g,j,a,w){const [x,y]=w.bent??[0,0];arc(c,1,0,2*PI);arc(c,.42,0,2*PI,x*g*.62,-y*g*.62);if(g>.5){const t=atan2(-y,x);for(const u of [-.45,.45]){c.moveTo(cos(t+PI+u)*.6,sin(t+PI+u)*.6);c.lineTo(cos(t+PI+u*1.2)*1.35,sin(t+PI+u*1.2)*1.35)}}},
+  barrel(c,g,j,w){const [x,y]=w.bent??[0,0];arc(c,1,0,2*PI);arc(c,.42,0,2*PI,x*g*.62,-y*g*.62);if(g>.5){const t=atan2(-y,x);for(const u of [-.45,.45]){c.moveTo(cos(t+PI+u)*.6,sin(t+PI+u)*.6);c.lineTo(cos(t+PI+u*1.2)*1.35,sin(t+PI+u*1.2)*1.35)}}},
   // Three rounds in a rack that no longer lie straight.
   feed(c,g,j){for(let i=-1;i<2;i++){const t=(i===0?-1:i*.6)*(g*.75+j*.5),x=i===1?g*.5:0,y=i*.72;c.moveTo(x-cos(t)*.9,y-sin(t)*.9);c.lineTo(x+cos(t)*.9,y+sin(t)*.9)}},
   // A ring of six blocks round the fire. One after the other breaks and only a stump of it is left.
@@ -197,8 +195,8 @@ const SIGNS={
     c.moveTo(g>.5?-.35:0,.95);c.lineTo(-1.1,.95);c.lineTo(-1.1,-.95);c.lineTo(1.1,-.95);c.lineTo(1.1,.95);c.lineTo(g>.5?.45:0,.95)
     for(let i=0;i<3;i++){const y=-.48+i*.48,cut=clamp(g*3.4-[1,0,2][i],0,1);c.moveTo(-.75,y);c.lineTo(-.75+1.5*(1-.55*cut),y+.42*cut)}
   },
-  // A nozzle with its flame, as long as the thruster burns.
-  thruster(c,g,j,a){c.moveTo(-.45,-.9);c.lineTo(.45,-.9);c.lineTo(.85,.1);c.lineTo(g>.5?.2:-.85,.1);if(g>.5){c.moveTo(-.2,.35);c.lineTo(-.85,.1)}c.lineTo(-.45,-.9);const f=a*(1-g);if(f>.05){c.moveTo(-.45,.4);c.lineTo(0,.5+f);c.lineTo(.45,.4)}},
+  // A nozzle with its flame, which gets shorter.
+  thruster(c,g){c.moveTo(-.45,-.9);c.lineTo(.45,-.9);c.lineTo(.85,.1);c.lineTo(g>.5?.2:-.85,.1);if(g>.5){c.moveTo(-.2,.35);c.lineTo(-.85,.1)}c.lineTo(-.45,-.9);const f=.8*(1-g);if(f>.05){c.moveTo(-.45,.4);c.lineTo(0,.5+f);c.lineTo(.45,.4)}},
   // A wheel in its frame that has lost the upright.
   gyro(c,g,j){const t=g*1.2+j*.4;arc(c,1,0,2*PI);c.moveTo(-sin(t)*1.35,-cos(t)*1.35);c.lineTo(sin(t)*1.35,cos(t)*1.35);c.moveTo(-cos(t)*.62,sin(t)*.62);c.lineTo(cos(t)*.62,-sin(t)*.62)},
   // A lens with a shutter that stays shut.
@@ -225,45 +223,9 @@ function signs(mech){
 export function cutaway({mirror=true}={}){
   const node=canvas(0,0),c=node.getContext('2d'),drafts=new WeakMap()
   let f=null,scale=0,sheets=[],box=null,since=0,clock=0,seen='',falling=[],told=[]
-  const jolt={},pose={},turned=new Matrix4(),q=new Quaternion(),p=new Vector3(),n=new Vector3(),seat=new Vector3(),UP=new Vector3(0,1,0)
+  const jolt={}
   node.setAttribute('aria-hidden','true')
 
-  // Where each limb is, as seen from the front without the way the body turns: six numbers, as for a canvas.
-  const yawOf=({q:{x,y,z,w}})=>atan2(2*(x*z+w*y),1-2*(x*x+y*y))
-  function stand(dt){
-    const {joints}=f.drive,{mech}=f,soft=dt===null?1:1-exp(-dt*CALM);let most=0
-    const root=joints.waist??joints[mech.root],low=yawOf(root),high=joints.chest?yawOf(joints.chest):low,upper=name=>UPPER.test(name)&&joints.chest
-    const back=(out,yaw)=>out.applyQuaternion(q.setFromAxisAngle(UP,-yaw))
-    // The body under the chest turns with the hips, what hangs on the chest with the chest.
-    const spot=(name,out)=>{const hub=upper(name);back(out.copy(joints[name].p).sub((hub||root).p),hub?high:low);return hub?out.add(back(seat.copy(hub.p).sub(root.p),low)):out}
-    const goals=sheets.map(s=>{
-      const j=joints[s.joint],{at}=mech.joints[s.joint]
-      spot(s.joint,p);turned.makeRotationFromQuaternion(q.setFromAxisAngle(UP,-(upper(s.joint)?high:low)).multiply(j.q))
-      let [a,b,,,u,v]=turned.elements
-      const wide=hypot(a,b)||1,long=hypot(u,v)||1
-      if(wide<SQUAT){a*=SQUAT/wide;b*=SQUAT/wide}
-      if(long<SQUAT){u*=SQUAT/long;v*=SQUAT/long}
-      // A limb reaches the next joint, also where that one lies in front of it or behind.
-      const next=s.joint.replace(/^\w+/,k=>NEXT[k]??'')
-      if(joints[next]){
-        const x=mech.joints[next].at[0]-at[0],y=mech.joints[next].at[1]-at[1],rest=hypot(x,y)
-        spot(next,n).sub(p);const k=max(1,SQUAT*rest/(hypot(n.x,n.y)||1)),dx=(n.x*k-a*x-u*y)/rest**2,dy=(n.y*k-b*x-v*y)/rest**2
-        a+=dx*x;u+=dx*y;b+=dy*x;v+=dy*y
-      }
-      const x=p.x+root.p.x,y=p.y+root.p.y
-      return [a,b,u,v,x-a*at[0]-u*at[1],y-b*at[0]-v*at[1]]
-    })
-    // Limbs that are drawn longer than they look from the front lift the body, and not one foot into the floor.
-    const deep=min(0,...sheets.flatMap(({joint,lo,hi},i)=>/^(knee|ankle)/.test(joint)?[lo[0],hi[0]].flatMap(x=>[lo[1],hi[1]].map(y=>place(goals[i],x,y)[1]+.1)):[]))
-    for(const [i,s] of sheets.entries()){
-      const to=goals[i]
-      if(!f.drive.altitude)to[5]-=deep
-      const now=pose[s.joint]??=[...to]
-      for(let i=0;i<6;i++){const step=(to[i]-now[i])*soft;now[i]+=step;most=max(most,abs(to[i]-now[i])*(i<4?4:1))}
-    }
-    return most
-  }
-  const place=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]
   // A shield, a box or a wing is all armour, and wears as such.
   const share=z=>{const k=z.hp/z.max;return z.plate?Object.fromEntries(SIDES.map(s=>[s,z.whole[s]?z.plate[s]/z.whole[s]:1])):{front:k,side:k,rear:1,top:k}}
   // Draw a limb again when its armour has changed by a step that can be seen.
@@ -273,7 +235,7 @@ export function cutaway({mirror=true}={}){
     s.key=key;s.back=inside(s,left,round(weak*3)/3);s.front=s.plate&&armour(s,left)
   }
   const shown=s=>f.zones[s.zone]&&!f.stowed.has(s.zone)&&!(f.zones[s.zone].lost&&f.mech.zones[s.zone].sheds)
-  const sprite=(s,picture,m)=>{c.save();c.transform(m[0],-m[1],-m[2],m[3],m[4],-m[5]);c.drawImage(picture,s.x0,-s.y1,s.w/scale,s.h/scale);c.restore()}
+  const sprite=(s,picture)=>c.drawImage(picture,s.x0,-s.y1,s.w/scale,s.h/scale)
 
   function draw(){
     const {width,height}=node,W=width/scale
@@ -281,14 +243,12 @@ export function cutaway({mirror=true}={}){
     c.setTransform(mirror?-scale:scale,0,0,scale,width/2+(box.x*scale)*(mirror?1:-1),height-box.foot*scale)
     for(const s of sheets){
       if(!shown(s))continue
-      const m=pose[s.joint];dress(s)
-      sprite(s,s.back,m);if(s.front)sprite(s,s.front,m)
+      dress(s);sprite(s,s.back);if(s.front)sprite(s,s.front)
     }
     for(const e of falling){
-      const u=e.time/FALL,m=pose[e.sheet.joint]
-      c.save();c.globalAlpha=min(1,2.2*(1-u));c.translate(e.way*u*.9,1.2*u+5.5*u*u);c.transform(m[0],-m[1],-m[2],m[3],m[4],-m[5])
-      const [x,y]=e.middle;c.translate(x,-y);c.rotate(e.way*u*.9);c.translate(-x,y)
-      c.drawImage(e.picture,e.sheet.x0,-e.sheet.y1,e.sheet.w/scale,e.sheet.h/scale);c.restore()
+      const u=e.time/FALL,[x,y]=e.middle
+      c.save();c.globalAlpha=min(1,2.2*(1-u));c.translate(x+e.way*u*.9,1.2*u+5.5*u*u-y);c.rotate(e.way*u*.9);c.translate(-x,y)
+      sprite(e.sheet,e.picture);c.restore()
     }
     for(const w of Object.values(f.works)){
       if(SIGNS[w.spec.kind]&&shown(w))sign(w)
@@ -296,7 +256,7 @@ export function cutaway({mirror=true}={}){
     c.setTransform(1,0,0,1,0,0);told.forEach(lead)
   }
   function sign(w){
-    const {kind,joint:name}=w.spec,g=f.strain.k[w.id]??0,[x,y]=place(pose[above(f.mech,name)],...signs(f.mech)[w.id]),z=f.zones[w.zone]
+    const {kind}=w.spec,g=f.strain.k[w.id]??0,[x,y]=signs(f.mech)[w.id],z=f.zones[w.zone]
     // Whole machinery behind whole plate can only be guessed.
     const bare=z.plate&&z.plate.front<=0,{stage}=w
     if(!stage&&!bare)return
@@ -304,7 +264,7 @@ export function cutaway({mirror=true}={}){
     c.save();c.translate(x,-y);if(mirror&&kind!=='barrel')c.scale(-1,1);c.scale(r,r);c.lineCap='round';c.lineJoin='round'
     // What is only worn stays quiet, what fails has a dark ground of its own.
     if(stage){c.beginPath();c.arc(0,0,stage>1?1.55:1.2,0,2*PI);c.fillStyle=EDGE;c.globalAlpha=stage>1?.82:.45;c.fill();c.globalAlpha=1}
-    c.beginPath();SIGNS[kind](c,g,j,f.drive.boost??0,w)
+    c.beginPath();SIGNS[kind](c,g,j,w)
     const px=1/(r*scale)
     c.strokeStyle=EDGE;c.globalAlpha=stage?1:.5;c.lineWidth=3.6*px;c.stroke()
     c.strokeStyle=TONES[stage];c.globalAlpha=stage?1:.5;c.lineWidth=(stage>1?2.1:1.4)*px;c.stroke()
@@ -320,7 +280,7 @@ export function cutaway({mirror=true}={}){
   }
   // A line from a sign to the words beside the figure.
   function lead({id,y,stage}){
-    const [x0,y0]=find(id),r=sizeOf(f.works[id]?.spec??{})*1.55*scale*max(1,13/scale),end=node.width-round((SWING-.6)*scale),bend=min(end-6,max(x0+r+abs(y-y0)*.7,end-22)),a=atan2(y-y0,bend-x0)
+    const [x0,y0]=find(id),r=sizeOf(f.works[id]?.spec??{})*1.55*scale*max(1,13/scale),end=node.width-round((DROP-NEAR)*scale),bend=min(end-6,max(x0+r+abs(y-y0)*.7,end-22)),a=atan2(y-y0,bend-x0)
     c.beginPath();c.moveTo(x0+cos(a)*r,y0+sin(a)*r);c.lineTo(bend,y);c.lineTo(end,y)
     const px=max(1,scale/15)
     c.strokeStyle=EDGE;c.globalAlpha=.5;c.lineWidth=3*px;c.stroke();c.strokeStyle=TONES[stage]??FOE;c.globalAlpha=.75;c.lineWidth=px;c.stroke();c.globalAlpha=1
@@ -328,7 +288,7 @@ export function cutaway({mirror=true}={}){
   // Where the sign of a piece, or the middle of a zone, is on the canvas, in pixels.
   function find(id){
     const w=f.works[id],s=!w&&sheets.filter(s=>s.zone===id).sort((a,b)=>b.w*b.h-a.w*a.h)[0]
-    const [x,y]=w?place(pose[above(f.mech,w.spec.joint)],...signs(f.mech)[id]):s?place(pose[s.joint],s.x0+s.w/scale/2,s.y1-s.h/scale/2):[box.x,box.high/2]
+    const [x,y]=w?signs(f.mech)[id]:s?[s.x0+s.w/scale/2,s.y1-s.h/scale/2]:[box.x,box.high/2]
     return [node.width/2+(box.x-x)*scale*(mirror?1:-1),node.height-(box.foot+y)*scale]
   }
 
@@ -340,32 +300,29 @@ export function cutaway({mirror=true}={}){
       const same=f===next&&scale===to
       f=next
       if(same)return
-      scale=to;falling=[];for(const k in jolt)delete jolt[k];for(const k in pose)delete pose[k]
+      scale=to;falling=[];for(const k in jolt)delete jolt[k]
       told=[];sheets=prepare(f.mech,to).map(s=>({...s}))
       const own=sheets.filter(shown),x0=min(...own.map(s=>s.x0)),x1=max(...own.map(s=>s.x0+s.w/to)),top=max(...own.map(s=>s.y1))
-      // Room to lean and to let a plate drop.
-      box={x:(x0+x1)/2,foot:.25,wide:x1-x0+2*SWING,high:max(top+.7,13.6)}
+      box={x:(x0+x1)/2,foot:.25,wide:x1-x0+2*DROP,high:max(top+.7,13.6)}
       node.width=round(box.wide*to);node.height=round(box.high*to)
-      stand(null);seen='';draw()
+      seen='';draw()
     },
-    // Its width and height in pixels, and how much of the width on each side is only there for arms that swing out.
-    get size(){return [node.width,node.height,round((SWING-.6)*scale)]},
+    // Its width and height in pixels, and how much of the width on each side is only there for plates that fall.
+    get size(){return [node.width,node.height,round((DROP-NEAR)*scale)]},
     event(e){
       if(!f||e.who!==f.id)return
       const shake=(id,n)=>{if(f.works[id]?.stage)jolt[id]=max(jolt[id]??0,n)}
       if(e.type==='hit')for(const w of f.inside(e.zone))shake(w.id,.8)
-      if(e.type==='step')for(const k of ['hip.','knee.','ankle.'])shake(k+e.leg,.8)
-      if(e.type==='land')for(const w of Object.values(f.works))if(/hip|knee|ankle/.test(w.spec.kind))shake(w.id,1)
-      if(e.type==='fire'||e.type==='misfire'||e.type==='jam')for(const w of Object.values(f.works))if(w.spec.weapons?.includes(e.weapon)&&w.spec.kind==='feed')shake(w.id,1)
+      if(e.type==='misfire'||e.type==='jam')for(const w of Object.values(f.works))if(w.spec.weapons?.includes(e.weapon)&&w.spec.kind==='feed')shake(w.id,1)
       if(e.type==='stutter')shake('reactor',1.4)
       // The plate falls off the drawing as it was, cracks and all.
       if(e.type==='breach'&&e.side==='front')for(const s of sheets)if(s.zone===e.zone&&s.front)falling.push({sheet:s,picture:armour(s,{front:.06,side:0,top:0}),time:0,way:falling.length%2?1:-1,middle:[s.x0+s.w/scale/2,s.y1-s.h/scale/2]})
     },
-    // Draws only when something has moved or changed.
+    // Draws only when the damage has changed.
     update(dt){
       clock+=dt;since+=dt
       if(!f||since<TICK)return
-      const moved=stand(since)*scale;let busy=falling.length>0
+      let busy=falling.length>0
       for(const id in jolt)if(jolt[id]>.02){jolt[id]*=exp(-since*7);busy=true}else delete jolt[id]
       for(const e of falling)e.time+=since
       falling=falling.filter(e=>e.time<FALL)
@@ -373,7 +330,7 @@ export function cutaway({mirror=true}={}){
       let state=''
       for(const n in f.zones){const z=f.zones[n];state+=ceil(8*z.hp/z.max)+(f.stowed.has(n)?'s':'');if(z.plate)for(const s of SIDES)state+=ceil(12*z.plate[s]/(z.whole[s]||1))}
       for(const id in f.works)state+=round((f.strain.k[id]??0)*20)+'.'
-      if(state===seen&&!busy&&moved<.35)return
+      if(state===seen&&!busy)return
       seen=state;draw()
       return true
     }

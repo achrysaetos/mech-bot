@@ -196,8 +196,11 @@ try{
     window.requestAnimationFrame=f=>{next=f;return 1}
     // Which of the next beats got a picture.
     window.beats=n=>Array.from({length:n},()=>{const f=next,before=calls;next=null;f(now+=1000/60);return +(calls>before)}).join('')
+    window.waits=()=>!!next
     garage.suspend(false)
   })
+  // A frame that the real screen still owes the page comes first. On a busy machine that takes a while.
+  await page.waitForFunction(()=>waits(),null,{polling:20})
   assert.equal(await page.evaluate(()=>beats(10)),'1010101010','the title does not run evenly at 30')
   await page.keyboard.press('x');await go.phase('walk')
   assert.equal(await page.evaluate(()=>beats(8)),'11111111','the walk does not run at 60')
