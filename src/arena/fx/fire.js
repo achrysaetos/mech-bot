@@ -168,15 +168,16 @@ export function fire({root,fx,software}){
       here.add(f.id)
       let g=patches.get(f.id)
       // What a canister leaves is deep and burns high. It sinks while it burns off.
-      if(!g)patches.set(f.id,g={flames:[],lit:0,x:f.at.x,z:f.at.z,deep:f.spec.floor[0]>2})
+      if(!g)patches.set(f.id,g={flames:[],lit:0,soot:0,x:f.at.x,z:f.at.z,deep:f.spec.floor[0]>2})
       g.lit=min(1,g.lit+dt*2.5);g.left=min(1,f.left/1.1);g.r=f.radius;g.high=g.deep?1.2+.9*min(1,f.left/f.spec.floor[1]):1
       const want=(f.radius<1.35?1:f.radius<1.9?2:3)+(few?0:LOW)
       while(g.flames.length<want){
         // Short flames close the gaps at the foot of the tall ones.
         const i=g.flames.length,a=i*2.4+f.id,low=!few&&i>0&&i<=LOW,off=i&&(low?.85:.62)
         g.flames.push(Object.assign(torch(1,g.deep?1.7:1.2),{low,dx:off*sin(a),dz:off*cos(a),tall:between(.85,1.2)*(low?.5:1)}))
-        if(!i)fx.burst('scorch',f.at,{size:f.radius*1.15})
       }
+      // The longer it burns, the blacker the floor.
+      if(g.soot<(g.deep?2:1)&&g.lit>.6*g.soot){g.soot++;fx.burst('scorch',p.set(g.x+between(-.5,.5)*g.soot,0,g.z+between(-.5,.5)*g.soot),{size:f.radius*1.8})}
     }
     for(const [id,g] of patches){
       if(!here.has(id))g.left=max(0,(g.left??1)-dt*2)
