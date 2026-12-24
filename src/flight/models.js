@@ -12,7 +12,7 @@ const times=(n,f)=>Array.from({length:n},(_,i)=>f(i)).flat()
 export const MODELS={
   dart:{length:2.1,radius:.112},petal:{length:1.15,radius:.118},ap:{length:.86,radius:.088},he:{length:1.42,radius:.158},
   cannon:{length:.5,radius:.066},bomb:{length:1,radius:.12},missile:{length:2.1,radius:.25},rocket:{length:2.3,radius:.282},
-  micro:{length:.78,radius:.112},siege:{length:2.28,radius:.42},grenade:{length:.76,radius:.22},cap:{length:.045,radius:.18}
+  micro:{length:.78,radius:.112},siege:{length:2.28,radius:.4},grenade:{length:.76,radius:.22},cap:{length:.045,radius:.18}
 }
 
 // Colour as on a screen, metalness, roughness, grooves cut by the rifling. The colours in the geometry are
