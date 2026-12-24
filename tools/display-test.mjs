@@ -8,6 +8,7 @@ import {rig} from '../src/arena/shoulder.js'
 import {controls, gunOn, impact} from '../src/arena/readout.js'
 import {kind, path, thrownAt, farthest, reticle} from '../src/arena/reticle.js'
 import {partName, workName} from '../src/arena/names.js'
+import {news} from '../src/arena/condition.js'
 import {ITEMS} from '../src/armory/index.js'
 import {fits} from '../src/armory/loadout.js'
 import {SLOTS} from '../src/armory/slots.js'
@@ -103,6 +104,28 @@ ok('gear that is used loads, runs out and breaks in its line',()=>{
   run(.1,{hip:true});assert.equal(line().left,left-1);assert.notEqual(line().state,'ready')
   for(let i=0;i<20&&line().left;i++){run(line().wait+.1);run(.1,{hip:true})}
   assert.equal(line().state,'empty');battle.damage(battle.fighters[1],f,'smoke',1e5,'test',f.centre,f.centre.set(0,0,-1));assert.equal(line().state,'lost')
+})
+
+ok('charges say how many the button sets off, and who wears one is told',()=>{
+  const {battle,f,e,run}=meet(kestrel.wear({hip:'charges'}),26),line=()=>controls(f,battle).find(t=>t.id==='charges')
+  assert.equal(line().state,'ready');assert.equal(line().note,'')
+  const events=[...run(.1,{hip:true}),...run(.25)];assert.equal(line().left,2);assert.equal(line().note,'Arming')
+  events.push(...run(1.8));assert.equal(line().note,'Set off 1');assert.equal(line().state,'on')
+  const bite=events.find(e=>e.type==='stick');assert.ok(bite.on?.who===e.id,'it missed');assert.match(news(bite,e).own,/^Charge on your [a-z ]+$/);assert.match(news(bite,e).seen,/^Charge on its /)
+  run(.1,{hip:true});run(.5);assert.equal(line().note,'');assert.equal(line().state,'ready')
+  // The last one is out: the button is not done yet.
+  run(.1,{hip:true});run(.6);run(.1,{hip:true});assert.equal(line().left,0);assert.notEqual(line().state,'empty');run(2);assert.equal(line().state,'on')
+  run(.1,{hip:true});run(.6);assert.equal(line().state,'empty')
+})
+
+ok('what a mech carries on its back says what it costs, what it does now, and when it is too hot for it',()=>{
+  const line=(f,battle)=>controls(f,battle).find(t=>t.slot==='back')
+  let {battle,f,run}=meet(kestrel.wear({back:'leapjets'}))
+  assert.equal(line(f,battle).cost,40);run(.1,{back:true});run(.9,{forward:1});assert.equal(line(f,battle).note,'Press to drop')
+  run(6);assert.equal(line(f,battle).state,'ready');f.heat=100;f.overheated=true;assert.equal(line(f,battle).state,'hot')
+  ;({battle,f,run}=meet(kestrel.wear({back:'sidejets'})));assert.equal(line(f,battle).cost,30);run(.1,{back:true,side:1});assert.equal(line(f,battle).state,'load')
+  ;({battle,f,run}=meet(kestrel.wear({back:'overdrive'})));run(.1,{back:true});run(2);const now=line(f,battle)
+  assert.equal(now.state,'on');assert.ok(Math.abs(now.ready-(1-f.heat/100))<1e-9);run(14);assert.equal(line(f,battle).state,'empty');assert.equal(line(f,battle).note,'Burned out')
 })
 
 ok('the gun for the stance takes over once the mech kneels, and until then the line says that it waits',()=>{

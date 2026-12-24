@@ -47,7 +47,8 @@ export function gunOn(f,slot){
 //   glow   how hot its barrel is, and supply how much is left in its tank, for a gun that keeps count of `warm` or `pressure`
 export function triggers(f){
   return INPUTS.flatMap(({id:slot,key})=>{
-    const own=Object.values(f.weapons).filter(w=>w.spec.slot===slot),held=own.filter(w=>w.held!==false)
+    // Gear that hurts, such as a thrown charge, has an entry among the weapons too, but it is no gun.
+    const own=Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.spec.kind!=='gear'),held=own.filter(w=>w.held!==false)
     // An empty hand still shows the gun that was shot out of it.
     const all=held.length?held:own.filter(w=>w.disabled).slice(0,1),kit=answering(f,all)
     if(!kit.length)return []

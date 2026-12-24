@@ -100,6 +100,7 @@ export function news(e,f){
   }
   if(e.type==='breach'){const text=capital(plateName(f,e.zone,e.side))+' gone';return {own:text,seen:text}}
   if(e.type==='buckle')return {own:capital(knee()),seen:'Its '+knee()}
+  if(e.type==='stick'){const at=partName(f.mech,e.on.zone).toLowerCase();return {own:'Charge on your '+at,seen:'Charge on its '+at}}
   if(e.type==='stutter')return {own:'Reactor cut out',seen:'Its thrusters cut out'}
   if(e.type==='jam')return {seen:`Its ${plain(f.mech.weapons[e.weapon].name)} is jammed`}
   if(e.type==='fail'&&e.stage>1){const w=f.works[e.work],name=capital(called(f,w));return {seen:row(w,f)[2][e.stage-2].replace('*',name)}}
