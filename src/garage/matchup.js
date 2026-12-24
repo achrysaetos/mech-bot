@@ -22,5 +22,5 @@ const WORDS=[
 // 'slow mechs, worn parts' as [{text,hit}]. `hit` is true for what fits this mech.
 export function phrases(text,mech,mine){
   const is=nature(mech,mine)
-  return text.split(/,\s*/).filter(Boolean).map(t=>({text:t[0].toUpperCase()+t.slice(1),hit:WORDS.some(([word,test])=>word.test(t)&&test(is))}))
+  return text.split(/,\s*(?!or |and )/).filter(Boolean).map(t=>({text:t[0].toUpperCase()+t.slice(1),hit:WORDS.some(([word,test])=>word.test(t)&&test(is))}))
 }
