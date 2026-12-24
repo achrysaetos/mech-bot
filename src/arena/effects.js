@@ -8,6 +8,7 @@ import {Streaks, Flares, Marks, Rows, between, some, SCORCH, SHEEN} from './part
 import {Shimmer} from './shimmer.js'
 import {scans, scansGLSL} from '../render/scans.js'
 import {dice, noise} from './cover/shape.js'
+import {ROUNDS} from '../flight/rounds.js'
 
 const {random,round,min,max,hypot,sin,cos,sqrt,abs,PI}=Math
 const {clamp}=T.MathUtils,TAU=PI*2
@@ -240,8 +241,8 @@ export function effects({software,pipeline,weather}){
   const show={
     fire(e,c,spec){
       if(spec.kind==='mine')return
-      // The siege tube blows nearly all of its fire out behind, see armoury.js.
-      const [x,y,z]=e.at,[a,b,d]=e.dir,s=spec.round==='siege'?.4:heft(spec.damage*(e.pellets||1))
+      // The bazooka blows nearly all of its fire out behind, see armoury.js.
+      const [x,y,z]=e.at,[a,b,d]=e.dir,s=ROUNDS[spec.round]?.flash??heft(spec.damage*(e.pellets||1))
       // Barrels that fire within one blink share a flash, or a burst would be a white blob.
       const since=e.time-(c.fired[e.weapon]??-9),again=since<.045
       c.fired[e.weapon]=e.time
