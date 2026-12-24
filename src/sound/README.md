@@ -21,7 +21,8 @@ support, cockpit match, in a worker                                             
 | `place.js` | The arena's machines, weather, crane, crews and echo |
 | `stands.js` | The crowd and the horns |
 | `ui.js`, `garage.js` | Menus and the garage |
-| `support.js` | Smoke, armour bricks, interceptor, vents, and the change of guns |
+| `support.js` | Armour bricks, vents, and the change of guns |
+| `guns/gear.js` | What hangs at the hip: smoke, charges and the anti-missile gun |
 | `cockpit.js` | Warnings, and the hull around the pilot. Only heard by the person who plays |
 | `moments.js` | One entry for each event of a fight. An event without an entry is silent |
 | `score.js` | Everything that goes on for a while: engines, joints, missiles, crowd, warnings |

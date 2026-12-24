@@ -5,9 +5,10 @@
 import {rowOf} from '../mech/carried.js'
 import {voiceOf} from './bake.js'
 import {FALL} from './guns/shoulders.js'
+import {FUZE} from '../armory/items/charges/rules.js'
 
 const {min,max,abs,log2,random}=Math,clamp=(n,lo,hi)=>max(lo,min(hi,n)),between=(a,b)=>a+(b-a)*random()
-const SMALL=/^(smoke|interceptor|brick\d?)$/           // boxes on the armour, not limbs
+const SMALL=/^(smoke|charges|interceptor|brick\d?)$/         // boxes on the armour, not limbs
 const DROP=9                                            // metres that a loose piece falls in the first second, as in arena/wreck.js
 const LAST={knee:'seize',hip:'seize',ankle:'seize',shoulder:'seize',elbow:'seize',motor:'seize',feed:'seize',thruster:'nozzle',cooling:'radiator',optics:'glass'}
 const KNOCK=.34                                          // seconds into its sound at which a jammed gun is struck
@@ -298,11 +299,21 @@ export const MOMENTS={
     if(stage==='ready'&&own)this.tell('pit.ready',{when})
   },
   discard({at,who},{when}){this.say('aid.toss',at||this.chest(this.actors[who].f),{when})},
-  // The tube thumps, and the canister bursts and hisses .2 s later, see support.js.
+  // The pot thumps, and the canister bursts and hisses .2 s later, see guns/gear.js.
   smoke({at,from},{when}){this.say('aid.smoke',from||at,{when})},
   brick({at,who},{when}){this.say('aid.brick',at,{when});this.excite(.1);if(this.own(who))this.mixer.daze(.4,.9)},
   intercept({from,at},{when}){this.say('aid.intercept',from,{when});this.say('hit.flak',at,{when:when+.06,gain:-3})},
   guard({on},{when}){this.tell('aid.guard',{when,rate:on?1:.8})},
+  // A charge leaves the wheel, bites, and goes off as an `impact`. Who threw it hears in the cockpit when it is live.
+  throw({who,at},{when}){const near=this.own(who);this.say('gun.charges.shot',at,{when,near,gain:near?2:0})},
+  stick({who,at,on},{when}){
+    const mine=on&&this.own(on.who)
+    this.say('aid.stick',at,{when,near:mine,gain:mine?4:dealt(this,who,on?.who)})
+    if(mine){this.tell('pit.jolt',{when,gain:-10});this.warn('threat',when)}
+    if(this.own(who))this.tell('aid.armed',{when:when+FUZE})
+  },
+  slip({at},{when}){this.say('aid.slip',at,{when})},
+  trigger({who},{when}){if(this.own(who))this.tell('aid.trigger',{when})},
   // A job takes five seconds.
   crew({who,job,stage},{when}){
     const at=this.chest(this.actors[who].f)

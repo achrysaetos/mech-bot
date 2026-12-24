@@ -272,8 +272,9 @@ joints:{'spindle.L':{part:'cannon.L',spin:{axis:[0,1,0],by:{'spun.gun':30}}}}
 | `down` | 0 to 1 over about a second when the mech is beaten |
 | `recoil.<weapon>` | 1 when it fires, falling to 0 over `kick` seconds |
 | `vent`, `heat` | 0 to 1: how far the heat vents are open, and how hot the mech is |
-| `guard.yaw`, `guard.pitch`, `guard.recoil` | The interceptor's turret, in radians, and 1 when it fires |
-| `smoke.recoil` | The smoke launcher shaking after a shot, about -.2 to .2 |
+| `guard.yaw`, `guard.pitch` | The turret of the anti-missile gun, in radians |
+| `used.<gear>` | How many of its loads are gone |
+| `raise.smoke` | The smoke pots shaking after a shot, about -.2 to .2 |
 | `spun.<weapon>` | Seconds that its barrels have turned: they speed up as it winds up and fires, and run down after |
 | `strike.<weapon>` | Melee and slam: 0 to -1 during the wind-up, up to 1 during the strike, back to 0 |
 | `raise.<weapon>` | The same attack without the change of sign: 0 to 1 during the wind-up, 1 through the strike, back to 0. A gun with a `windup` has it too |
