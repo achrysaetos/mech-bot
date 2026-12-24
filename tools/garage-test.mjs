@@ -54,14 +54,12 @@ for(const m of mechs){
   const c=garageBook(shelf(),known);c.change({mech:m.id});const {slots,over,tonnes,limit}=sheetOf(c.state,known)
   assert.equal(over,false,m.id+' is too heavy as it comes');assert.ok(slots.length>=3&&tonnes<limit)
   for(const {id,choices:all} of slots){
-    assert.equal(all.filter(o=>o.on).length,1,m.id+' '+id);if(id!=='spare')assert.equal(all.length-(id!=='right'),choices(m,id).length)
+    assert.equal(all.filter(o=>o.on).length,1,m.id+' '+id);assert.equal(all.length-(id!=='right'),choices(m,id).length)
     for(const o of all)if(o.id)assert.ok(o.text&&o.good&&o.cost&&o.mass>0,o.id+' has no words')
   }
   for(const {id,choices:all} of slots)c.wear(id,all.reduce((x,y)=>y.mass>x.mass?y:x).id)
   const heavy=sheetOf(c.state,known);if(heavy.over)assert.deepEqual(setupOf(c.state,known).entries[0].loadout,{});else assert.ok(heavy.tonnes<=limit)
 }
-// A gun rack adds a place for a third gun.
-{const c=garageBook(shelf(),known);c.change({mech:'kestrel'});c.wear('back','gunrack');c.wear('spare','breach');assert.equal(c.state.fits.kestrel.loadout.spare,'breach');assert.ok(sheetOf(c.state,known).slots.some(s=>s.id==='spare'&&s.item.id==='breach'));c.wear('back',null);assert.ok(!('spare' in c.state.fits.kestrel.loadout))}
 
 // A won gun hangs on the wall once, and can be asked for by every mech but the one it was built for.
 const gun=home.find(g=>g.home==='stiletto').id

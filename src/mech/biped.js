@@ -158,8 +158,8 @@ export function biped(given){
   // at or to test. The same outfit is the same object each time.
   const made=new Map(),names=new WeakMap(),name=gun=>names.get(gun)??(names.set(gun,name.next=(name.next??0)+1),name.next)
   const wear=(loadout={},guns=[],instead=null)=>{
-    const own=tidy(given,loadout),mine=new Set([instead?.id??own.right,own.spare])
-    const more=[...new Map(guns.filter(g=>!mine.has(g.id)).map(g=>[g.id,g])).values()].sort((a,b)=>a.id<b.id?-1:1),key=JSON.stringify([own,[instead,...more].map(g=>g&&name(g))])
+    const own=tidy(given,loadout),mine=instead?.id??own.right
+    const more=[...new Map(guns.filter(g=>g.id!==mine).map(g=>[g.id,g])).values()].sort((a,b)=>a.id<b.id?-1:1),key=JSON.stringify([own,[instead,...more].map(g=>g&&name(g))])
     if(!made.has(key)){
       if(made.size>KEPT)made.delete([...made.keys()][1])
       made.set(key,build(outfit(given,own,more,instead),given,{wear,refit:(guns,{instead:gun}={})=>gun?wear(own,[],gun):wear(own,[...guns],instead)}))
