@@ -28,9 +28,9 @@ const tests={
     for(const mech of roster){
       const {hit,e}=meet(mech.wear({armor:'heavy'}))
       for(const {name,on} of Object.values(e.mech.zones).filter(z=>z.on)){
-        const max=e.zones[name].max,square=hit(name,stream);let left=e.zones[name].hp
-        assert.ok(Math.abs(max-left-5)<.3,`${mech.id} ${name}: a square hit does ${max-left}`);assert.equal(square[0].type,'glance');assert.equal(square[0].zone,name)
-        hit(name,big);assert.ok(Math.abs(left-e.zones[name].hp-80)<1e-6||e.zones[name].lost,mech.id+' '+name)
+        const full=e.zones[name].hp=500,square=hit(name,stream),left=e.zones[name].hp
+        assert.ok(Math.abs(full-left-5)<.3,`${mech.id} ${name}: a square hit does ${full-left}`);assert.equal(square[0].type,'glance');assert.equal(square[0].zone,name)
+        hit(name,big);assert.ok(Math.abs(left-e.zones[name].hp-80)<1e-6,mech.id+' '+name)
         assert.ok(/^(core|arm[LR]|leg[LR])$/.test(on),on)
       }
     }
