@@ -5,6 +5,7 @@ Every hit leaves something behind, and it stays for the whole match. The rules c
 | File | What |
 | --- | --- |
 | `survey.js` | Which pieces of a mech are armour plates, which side each one guards, what is bolted to it, and which plates lie on others |
+| `touch.js` | Whether the metal of two pieces is really close. `survey.js` asks it once for each kind of mech, while the arena loads, to learn what holds what |
 | `shell.js` | A copy of the fight model whose triangles can be dented, holed, cut and hung on other bones. Every change can be undone for each piece. Cables and struts are grafts: new metal that is given back when they go |
 | `scars.js` | Bullet holes, gouges, burns, bare steel, primer and soot, drawn by the material on top of the worn paint |
 | `kit.js` | Torn cables and bent struts |
@@ -40,7 +41,9 @@ Oil from a joint of a leg runs down over the metal below and over the foot, furt
 | Optics | A little dimmer | One eye is shot out, the other blinks out now and then | Dark, with a rare blink |
 | Gyro | Plates that hang loose shake while it walks | More | More |
 
-Nothing hangs in the air. A plate that goes takes along what only it held, and stays on when that would be too much. An arm may go at any time, so what leans on an arm does not count as held by it. A cable or a fire sits on the metal that is left behind it, and goes with that metal. What hangs on a lost arm goes with the arm.
+Nothing hangs in the air. Two pieces hold each other when their metal is within 3 cm in the rest pose, and the links of a belt always do. A plate that goes takes along what only it held, and stays on when that would be too much. An arm may go at any time, so what leans on an arm does not count as held by it. A plate that swings holds nothing, and falls as soon as something in it touches nothing on the mech any more. A cable or a fire sits on the metal that is left behind it, and goes with that metal. What hangs on a lost arm goes with the arm.
+
+Some metal never comes off by itself: barrels, and the claws and the coupler around a gun, which stay as long as the gun or the arm does, and the two largest plates of each foot, on which the mech stands. A plate also stays while something that the rules count by itself sits on nothing else, such as a brick or a smoke box. When the crew brings a new one and the plate under it has gone, the plate comes back with it (`hull.seat()`).
 
 Cutting metal takes time, so it is spread over the next pictures, 3 to 4 ms in each. Tasks wait in `hull.tasks`, and one task may be a generator that stops now and then. An arm that comes off takes about five pictures: until then `body.leaving` holds its parts. `body.work()` finishes everything at once, as repairs and saving do. A plate can be torn off while it is being cut, so check that after each `yield`.
 
@@ -55,6 +58,7 @@ Cutting metal takes time, so it is spread over the next pictures, 3 to 4 ms in e
 | `body.dim(level)` | Lights, from 1 to 0 |
 | `body.gun()` | The gun in the right hand: `{id,at,turn,hide()}`, or null |
 | `body.worn(zone,side)` | How much of the armour on this side is gone, from 0 to 1 |
+| `body.stand` | The drive of a stand-in that poses the mech, as in a crew break, or null. Cables and hanging plates follow it |
 | `body.ailing` | The broken machinery. `power` is what the reactor leaves for the lamps, `sight` the same for the eyes, and `burn(i)` how nozzle `i` burns |
 | `body.hull.leaks` | Places that bleed (`oil`), spark or burn (`fire`), and those of the machinery (`work`): `{part,at,normal,kind,level,left}`. `on` is the piece that they sit on |
 

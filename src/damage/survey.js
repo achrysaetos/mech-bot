@@ -50,6 +50,8 @@ export function survey(mech,{geometry,pieces}){
     p.plate=plates.length
     plates.push({id:plates.length,part:p.part,main:p.id,pieces:[p.id],box:p.box.clone(),centre:p.centre,area:p.area/2,thick:p.thick,thin:p.thick<THIN,normal:facing(p),carries:[]})
   }
+  // A mech stands on the two largest plates of each foot: the sole, and what the ankle sits in.
+  for(const {joints} of mech.chassis.legs)for(const p of plates.filter(p=>mech.parts[p.part].joint===joints.at(-1)).sort((p,q)=>q.area-p.area).slice(0,2)){p.thin=false;all[p.main].stands=true}
   const zoneOf={}
   for(const z of Object.values(mech.zones))for(const part of z.parts)zoneOf[part]=z.name
   for(const p of plates){
@@ -82,13 +84,15 @@ export function survey(mech,{geometry,pieces}){
 }
 
 // All that can come off at once: an arm with what it carries, a gun, a launcher. One list of marks for each,
-// with a mark for every piece that goes.
+// with a mark for every piece that goes. After those, for each of them and for the bare body, the list of all that can be
+// gone while it is still there.
 function limbs(mech,all){
   const {parts,joints,zones}=mech
-  return Object.values(zones).filter(z=>!z.vital&&(z.sheds||z.parts.some(ARM))).map(z=>{
+  const own=Object.values(zones).filter(z=>!z.vital&&(z.sheds||z.parts.some(ARM))).map(z=>{
     const own=new Set(z.parts),on=new Set(z.parts.some(ARM)?z.parts.map(n=>parts[n].joint):[]),hangs=j=>!!j&&(on.has(j)||hangs(joints[j].parent))
     return Uint8Array.from(all,p=>own.has(p.part)||hangs(parts[p.part].joint))
-  })
+  }),without=limb=>{const rest=own.filter(l=>!limb?.some((mark,id)=>mark&&l[id]));return Uint8Array.from(all,({id})=>rest.some(l=>l[id]))}
+  return [...own,...[null,...own].map(without)]
 }
 const ARM=part=>part.startsWith('upperarm')
 
