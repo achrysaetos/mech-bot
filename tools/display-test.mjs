@@ -27,7 +27,7 @@ function meet(mech,far=36,foe=thunderhead){
 }
 
 ok('every gun has the crosshair that its shot asks for',()=>{
-  const want={lob:'mortars napalm grenades',blast:'siege plasma flak howitzerR howitzerL',cone:'breach',burn:'cutter',guided:'rack swarm',salvo:'rockets',point:'pike autocannon machinegun rail overcharge smg rotary harpoon guns hullgun'}
+  const want={lob:'mortars napalm grenades',blast:'siege plasma howitzerR howitzerL',burst:'flak',cone:'breach',burn:'cutter',guided:'rack swarm',salvo:'rockets',point:'pike autocannon machinegun rail overcharge smg rotary harpoon guns hullgun'}
   const by=Object.fromEntries(Object.entries(want).flatMap(([k,ids])=>ids.split(' ').map(id=>[id,k]))),seen=new Set()
   for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const i of Object.values(ITEMS))if(fits(mech,slot,i))
     for(const w of Object.values(mech.wear({[slot]:i.id}).weapons)){const id=w.id.replace(/L$/,'');seen.add(w.id);const k=by[w.id]??by[id];if(k)assert.equal(kind(w),k==='blast'&&w.fuse?'burst':k,w.id)}

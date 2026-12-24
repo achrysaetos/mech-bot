@@ -31,7 +31,9 @@ const OWN={
   leapjets:f=>f.drive.cues['leap.leapjets']?{state:'on',note:'Press to drop'}:{cost:LEAP.heat,...cold(f)},
   sidejets:(f,s)=>({cost:KICK.heat,...!s.clock&&cold(f)}),
   // What is left of it is the room that is left for heat.
-  overdrive:(f,s)=>s.on?{ready:max(0,1-f.heat/HOT),note:f.heat>HOT*.75?'About to overheat':'Running'}:s.left?cold(f):{note:'Burned out'}
+  overdrive:(f,s)=>s.on?{ready:max(0,1-f.heat/HOT),note:f.heat>HOT*.75?'About to overheat':'Running'}:s.left?cold(f):{note:'Burned out'},
+  // Its picture shows the rounds in the drums, in the air and while they are filled again.
+  drones:(f,s)=>!s.left?{state:'empty',note:'Shot down'}:s.on?{ready:s.load,note:s.back?'Coming home':'In the air'}:s.ready?{}:{state:'load',ready:s.load,wait:s.wait}
 }
 export function gear(f,s,battle){
   const {id,name,left,full,on,lost}=s,ready=share(s)

@@ -17,7 +17,7 @@ export const cutter={
 // `blast` is what comes out of the back: metres, half angle in radians and damage at the tube.
 export const siege={
   id:'siege',name:'Bazooka',good:'One rocket that flattens cover and whoever hides behind it.',cost:'Burns everything 20 metres behind you.',family:'explosive',shots:1,kick:0,mass:9,hp:150,
-  weapon:{kind:'shell',damage:640,splash:11,speed:120,range:180,windup:1.2,cooldown:3,heat:10,shove:2,radius:.4,stun:1.2,kick:.5,breach:6,armoured:true,round:'siege',blast:{length:20,angle:.42,damage:70}},
+  weapon:{kind:'shell',damage:640,splash:11,speed:120,range:180,windup:1.2,cooldown:3,heat:10,shove:2,radius:.4,stun:1.2,kick:.5,breach:6,armoured:true,round:'siege',blast:{length:20,angle:.46,damage:70}},
   // Heat in the bell.
   after:{load:[[0,0],[.12,1],[.6,.97],[8,0]]}
 }

@@ -19,6 +19,7 @@
 // sheds    a part that falls away at the muzzle, and how many
 // glow     light on everything near it: power and radius
 // own      a layer in src/arena/fx/ draws what it does at the muzzle and where it ends
+// flash    how big the fire and smoke at the muzzle are, as a heft. Without it the damage of the gun decides
 const HOT=[1,.4,.1],RED=[1,.16,.02],PLASMA=[.6,.82,1]
 const GREY=[.36,.36,.37],PALE=[.52,.51,.5],DARK=[.2,.19,.185]
 
@@ -33,6 +34,8 @@ export const ROUNDS={
     smoke:{from:.05,spread:.13,dense:.4,life:.45,tone:GREY,ragged:.6,gap:2.6,curl:.3},glow:{power:50,radius:11}},
   canister:{every:3,tracer:{hue:HOT,power:16,width:.036,dull:.3},
     smoke:{from:.025,spread:.1,dense:.2,life:.2,tone:GREY,ragged:.5,gap:3,curl:.25},glow:{power:12,radius:6}},
+  drone:{body:'cannon',spin:40,every:2,tracer:{hue:HOT,power:26,width:.05,dull:.16},
+    smoke:{from:.02,spread:.1,dense:.18,life:.18,tone:GREY,ragged:.5,gap:3,curl:.3},glow:{power:16,radius:7}},
   ap:{body:'ap',spin:30,every:1,tracer:{hue:HOT,power:42,width:.075},
     smoke:{from:.05,spread:.035,dense:.5,life:.7,tone:GREY,ragged:.75,gap:2.4,curl:.3},ember:.03,glow:{power:60,radius:11}},
   he:{body:'he',spin:9,every:1,tracer:{hue:RED,power:3,width:.03},
@@ -52,7 +55,11 @@ export const ROUNDS={
   micro:{body:'micro',spin:3,sway:[.28,2.6],motor:{length:1.6,width:.075,power:8,lights:.04,flow:34},
     smoke:{from:.08,spread:.075,dense:1.3,life:.7,tone:PALE,ragged:1,gap:1.6,curl:.5},ember:.07,glow:{power:60,radius:11}},
   siege:{body:'siege',spin:0,sway:[.12,.9],motor:{length:7,width:.36,power:11,lights:.06,flow:22},
-    smoke:{from:.42,spread:.8,dense:3.6,life:2,tone:PALE,ragged:1,gap:2,curl:1.4},ember:.07,glow:{power:900,radius:30}},
+    smoke:{from:.3,spread:.42,dense:2.3,life:1.1,tone:PALE,ragged:1,gap:2,curl:1},ember:.07,glow:{power:900,radius:30},flash:.4},
+  // It bounces and tumbles, so src/arena/fx/grenades.js draws the shell itself and the fuse that burns in it.
+  // A weak charge in a short barrel: one puff at the muzzle, no cloud.
+  grenade:{every:1,tracer:{hue:RED,power:4,width:.05},
+    smoke:{from:.09,spread:.07,dense:.55,life:.6,tone:GREY,ragged:.8,gap:1.4,curl:.3},glow:{power:9,radius:7},flash:.7},
   // The bombs of the shoulder mortar, as thick as its pipes, and the shells of the flak gun.
   mortar:{body:'bomb',spin:1.2,every:1,tracer:{hue:HOT,power:7,width:.05},
     smoke:{from:.08,spread:.05,dense:.2,life:.6,tone:GREY,ragged:.8,gap:2,curl:.3},glow:{power:8,radius:6}},

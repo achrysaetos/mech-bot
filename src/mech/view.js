@@ -27,7 +27,7 @@ export class MechView{
     this.mech=mech
     this.names=Object.keys(mech.parts)
     this.root=new Group();this.root.name=mech.id
-    this.loose=new Set();this.hidden=new Set()
+    this.loose=new Set();this.hidden=new Set();this.flying=[]
     if(detail==='full'){
       const {root,stats}=compile(mech,{audit:false,worn:true})
       this.model=root;this.root.add(root);this.stats=stats
@@ -111,6 +111,9 @@ export class MechView{
     this.root.parent.attach(node);this.loose.add(part)
     return {node,centre:this.centres?.[part].clone()}
   }
+  // The parts of the mech that are in the air on their own, such as its drones. They still take their place from the
+  // drive, but the camera must not drop them or thin them out with the body that they have left.
+  fly(parts){this.flying=parts;if(parts.length)this.model.frustumCulled=false}
   // Put a part that broke off back on the mech.
   retrieve(part){
     if(!this.loose.delete(part))return

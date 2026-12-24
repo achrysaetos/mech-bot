@@ -17,10 +17,10 @@ const handling={cycle:{shot0:pulled,shot1:pulled},jam:clip({keys:[
 const both=make=>Object.fromEntries([-1,1].flatMap((side,i)=>make(side,i)))
 export default {id:'guns',handling,rules:barrels('guns',{back:.42}),name:'Twin guns',slot:'shoulders',mass:3,hp:120,text:'Two quick shots, the instant you press.',good:'whoever peeks',cost:'armor',
   weapon:{kind:'beam',damage:19,cooldown:1.1,burst:2,gap:.12,range:85,heat:15},
-  seats:{broadside:seat([1.8,9.72,-1.6],1),longreach:seat([1.5,10.6,-1.7],.85),stiletto:seat([1.3,9.9,-1.3],.75)},
+  seats:{broadside:seat([1.8,9.72,-1.6],1),longreach:seat([1.5,10.6,-1.7],.85),stiletto:seat([1,10.1,-1.5],.75)},
   finishes:{'cast/frame':PAINT['cast/frame'],'steel/mid':PAINT['steel/mid']},
   muzzle:MUZZLES,tip:['front0','front1'],
-  joints:{boom:{at:O,aim:{pitch:[-.2,1.1],rate:1.8}},...both((_,i)=>[['tube'+i,{parent:'boom',at:MUZZLES[i],move:{z:{['back'+i]:-.42}}}],['front'+i,{parent:'tube'+i,at:[0,MUZZLES[i][1],FRONT]}]])},
+  joints:{boom:{at:O,aim:{pitch:[-.2,1.1],yaw:[-.16,.16],rate:1.8}},...both((_,i)=>[['tube'+i,{parent:'boom',at:MUZZLES[i],move:{z:{['back'+i]:-.42}}}],['front'+i,{parent:'tube'+i,at:[0,MUZZLES[i][1],FRONT]}]])},
   signals:signals(2),
   parts:{
     body:{joint:'boom',draw:boom,hit:[{box:[[0,0,.1],[1.4,1.5,2.9]]},{box:[[0,0,2.9],[.6,1.2,2.9]]}]},
