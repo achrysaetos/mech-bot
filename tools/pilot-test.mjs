@@ -403,7 +403,8 @@ const tests={
   },
   'it does not shoot at what a shield covers'(){
     const zones={}
-    duel('stiletto','kestrel',{ground:open,seconds:12,skill:.9,before:match=>{const {step}=match;match.step=()=>step.call(match,{brace:true,aim:[0,7,0]})},each:({battle,phase,pilots:[p]})=>{
+    // Every pilot misjudges the parts a little, in each fight another way, so one fight does not tell.
+    for(const seed of [1,2,3])duel('stiletto','kestrel',{seed,ground:open,seconds:12,skill:.9,before:match=>{const {step}=match;match.step=()=>step.call(match,{brace:true,aim:[0,7,0]})},each:({battle,phase,pilots:[p]})=>{
       const [a,b]=battle.fighters
       place(a,0,0);b.drive.pos.set(0,0,30);b.drive.yaw=Math.PI;Object.values(b.zones).forEach(z=>{z.hp=z.max});b.restore('core')
       if(phase==='fight'&&battle.time>7&&p.part)zones[p.part.zone]=(zones[p.part.zone]??0)+1
