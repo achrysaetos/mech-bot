@@ -69,8 +69,7 @@ export default biped({
       right:{fixed:true},left:{without:['rail']},
       shoulders:{joint:'chest',at:[1.5,10.6,-1.7],scale:.85},
       back:{joint:'chest',at:[0,8,-2]},
-      // Smoke behind the left hip, the interceptor behind the left shoulder plate.
-      hip:{joint:'waist',at:[-1.9,6.4,-.9],fits:{smoke:{at:[1.9,6.4,-.86],turn:[0,Math.PI,0],mirror:true,side:true},interceptor:{joint:'chest',at:[2.12,10.15,-1.2],side:true}}},
+      hip:{joint:'waist',at:[-1.9,6.4,-.9]},
       armor:{}
     }
   },

@@ -41,7 +41,7 @@ function drum(f){
 const pot=k=>f=>{
   const p=frame(f,k),n=far(f)?10:16
   p.disk('cast/frame',[0,0,FOOT],'z',.19,.1,.02,36)
-  pipe(p,'cast/frame',[[.128,FOOT],[.198,FOOT],[.198,.62],[.19,.66],[.19,LONG-.2],[.128,LONG-.2]],44,n)
+  pipe(p,'cast/frame',[[.13,FOOT],[.198,FOOT],[.198,.62],[.19,.66],[.19,LONG-.2],[.13,LONG-.2]],44,n)
   pipe(p,'band/light',[[.17,.68],[.2,.685],[.2,.8],[.17,.805]],44,n)
   pipe(p,'soot/dark',[[.128,LONG-.21],[.19,LONG-.21],[.232,LONG-.17],[.232,LONG-.03],[.215,LONG],[.15,LONG],[.128,LONG-.03]],44,n)
   // The bore is black far down.
