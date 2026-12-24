@@ -7,6 +7,7 @@ import {TIMESTEP, turned, wrap} from './drive.js'
 import {swaps} from './handover.js'
 import {rowOf} from './carried.js'
 import {Spring} from './spring.js'
+import {clip} from './clip.js'
 import {meet} from './reach.js'
 
 const {clamp,damp,smoothstep}=MathUtils,{PI,atan2,hypot,sin,exp,abs,max}=Math
@@ -23,20 +24,30 @@ const LIGHT=4           // tonnes of a gun that an arm carries without showing i
 const FAR=1.3           // metres that the hips shift to bring the coupling to the rack
 const spot=new Vector3(),dock=new Vector3()
 
+// The stances of a mech are written for a left hand that is free. With a gun in it the left arm does what the right one does.
+const flip=v=>Array.isArray(v)?[v[0],-v[1],-v[2]]:Object.fromEntries(Object.entries(v).map(([k,[x,y,z]])=>[k,k==='move'?[-x,y,z]:[x,-y,-z]]))
+const even=c=>c&&clip({...c,keys:c.keys.map(key=>({...key,...Object.fromEntries(['shoulder','elbow'].filter(n=>key[n+'.R']||key[n+'.L']).map(n=>[n+'.L',flip(key[n+'.R']??[0,0,0])]))}))})
+
 export const handling=drive=>{
   const {mech,stand}=drive
   // The rules are tested on plain blocks.
   if(!mech.joints.chest||!mech.joints.neck||!mech.joints['shoulder.R'])return {}
-  const plan=mech.handling||{},tempo=drive.tempo||1,size=drive.size||1,change=swaps(plan.swap),own=plan.body?.(drive)
+  const plan=mech.handling||{},twin=mech.hands.L&&{ready:even(plan.ready),vent:even(plan.vent),in:even(plan.brace?.in),out:even(plan.brace?.out)},tempo=drive.tempo||1,size=drive.size||1,change=swaps(plan.swap),own=plan.body?.(drive)
   const kick=drive.kickback=new Kickback(drive),guns=Object.values(mech.weapons).map(w=>[w.id,rowOf(mech,w.id),w.hand||'R']).filter(([,row])=>row)
   const spring=(hz,damp)=>new Spring({hz:hz/tempo,damp})
   const look={yaw:spring(2.6,.7),pitch:spring(2.6,.7)},coil=spring(1.4,.8)
   const thump=spring(2.1,.38),weight=spring(1.5,.42),all=[look.yaw,look.pitch,coil,thump,weight]
   const drop=far=>thump.kick(far*2*PI*thump.hz*1.7)     // the hips go down by `far` metres and swing back
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
+  // The gun in a hand, or null for an empty one. The rules say so in a fight.
+  const inHand=side=>{
+    const hand=mech.hands[side]
+    if(!hand||!drive.arms)return hand?.home??null
+    return Object.keys(hand.guns).find(id=>{const w=drive.arms[id];return w?.held??!w?.disabled})??null
+  }
   const reset=()=>{
     kick.reset();own?.reset();for(const s of all)s.reset()
-    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,takes:0,lean:[0,0,0],rammed:{},set:{},wound:{},wait:{},salvo:{},full:{},stuck:{},clip:null,part:0,shown:0})
+    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,takes:0,lean:[0,0,0],armed:inHand('L')?1:0,rammed:{},set:{},wound:{},wait:{},salvo:{},full:{},stuck:{},clip:null,part:0,shown:0})
   }
   reset()
   // How far the wait for the next shot is, 0 to 1, or null when there is none.
@@ -48,14 +59,18 @@ export const handling=drive=>{
     now.full[id]=max(now.full[id]||0,w.clock)
     return 1-w.clock/(w.spec.row?now.full[id]:w.spec.cooldown)
   }
-  const {side='R'}=mech.hand??{},m=side==='R'?1:-1
-  const held=()=>{for(const id in mech.hand?.guns||{})if(drive.arms?.[id]?.held)return drive.arms[id].spec.mass??LIGHT;return mech.hand&&drive.arms?0:LIGHT}
-  // An arm that is made for something else, such as a shield, needs no counterweight.
-  const other=()=>{const gun=drive.arms?.[mech.other?.home];return !mech.other?LIGHT:gun&&!gun.disabled?gun.spec.mass??LIGHT:0}
+  // The hand that changes guns.
+  const {side='R'}=mech.hand??{}
+  // Tonnes in a hand. An arm that is made for something else, such as a shield, needs no counterweight.
+  const load=hand=>{const id=inHand(hand);return !mech.hands[hand]||!drive.arms?LIGHT:id&&!(drive.swap?.phase==='drop'&&hand===side)?mech.weapons[id].mass??LIGHT:0}
+  // What a row says about a move. `full` is for a mech that has a gun in its other hand as well.
+  const pick=(row,hand,name)=>inHand(hand==='R'?'L':'R')&&row.full?.[name]||row[name]
   // What it kneels on: the first of these parts that is still there.
   const knees=[plan.knee||[]].flat().map(part=>({part,zone:Object.values(mech.zones).find(z=>z.sheds&&z.parts.includes(part))?.name}))
   const knee=()=>(knees.find(k=>!stand.gone.has(k.zone))||knees.at(-1))?.part
-  const play=(clip,rig,t,w=1,mirror=false)=>{if(clip&&w>.002)clip.pose(rig,t,{w,size,add:true,mirror})}
+  const play=(clip,rig,t,w=1,how)=>{if(clip&&w>.002)clip.pose(rig,t,{w,size,add:true,...how})}
+  // A clip of the mech's own table, for a left hand that is free or not.
+  const stance=(name,rig,t,w)=>{const k=twin?now.armed:0;play(plan[name]??plan.brace?.[name],rig,t,w*(1-k));if(k)play(twin[name],rig,t,w*k)}
 
   return {
     reset,
@@ -84,7 +99,7 @@ export const handling=drive=>{
       if(e.type==='brace'&&e.phase==='set'&&stand.spec.speed===0&&!plan.knee)drop(plan.thump??.16)
       // The arm is suddenly light, and heavy again when the claws let the rack go.
       if(e.type==='swap'&&e.stage==='reach')drop(-.12)
-      if(e.type==='swap'&&e.stage==='wake')drop(.05+.02*held())
+      if(e.type==='swap'&&e.stage==='wake')drop(.05+.02*load(side))
     },
     step(dt,input){
       own?.step(dt,input)
@@ -100,7 +115,7 @@ export const handling=drive=>{
         yaw=clamp(wrap(atan2(spot.x,spot.z)),-1.5,1.5);pitch=clamp(atan2(-spot.y,hypot(spot.x,spot.z)),-.5,.4)
       }
       look.yaw.step(yaw,dt);look.pitch.step(pitch,dt);coil.step(drive.offsets.chest?.yaw||0,dt)
-      thump.step(0,dt);weight.step(swap?.phase==='drop'?0:m*(held()-other())/5,dt)
+      thump.step(0,dt);weight.step((load('R')-load('L'))/5,dt)
       // The knee takes the weight when it hits the floor, and gives it up as the body starts to rise.
       // One that has not found the floor by the end, because the body is turned far to the side, drops there.
       now.down=stand.phase==='set'||stand.phase==='in'&&now.hit
@@ -108,6 +123,7 @@ export const handling=drive=>{
       now.rest=clamp(now.rest+dt/(now.down?.12:-.2),0,1);now.knee=smoothstep(now.rest,0,1)
       now.out=damp(now.out,stand.phase==='out'?1:0,14,dt)
       now.vent=damp(now.vent,drive.vent??0,5,dt)
+      now.armed=damp(now.armed,inHand('L')?1:0,5,dt)
       now.square=clamp(now.square+dt/(swap&&swap.phase!=='wake'?-.22:swap?.8:.3),0,1)
       now.takes=damp(now.takes,swap?1:0,swap?12:4,dt)
       // The coupling has to meet the gun: the arm takes hold of the dock, and the whole body leans the last
@@ -121,7 +137,7 @@ export const handling=drive=>{
       if(taking)meet(drive,swap.dock,now.goal)
       ;['x','y','z'].forEach((k,i)=>{now.lean[i]=taking?clamp(now.lean[i]+now.goal.shift[k]*(1-exp(-30*now.grip*dt)),-FAR,k==='y'?.3:FAR):damp(now.lean[i],0,6,dt)})
       if(!fighting)return
-      for(const [id,row] of guns){
+      for(const [id,row,hand] of guns){
         if(drive.arms[id]?.phase==='windup')now.wound[id]=true
         const t=waited(id),{cues}=drive,wait=now.wait[id]??={t:1,share:0}
         if(t!==null)Object.assign(wait,{t,share:1})
@@ -144,10 +160,11 @@ export const handling=drive=>{
         }
         // While it works a jammed gun free, whatever else it does with it waits. A swap cuts it off half way.
         // The clip starts at the pose of the aim, so what the arms were in the middle of goes over into it.
-        const {jam}=drive.arms[id]??{},stuck=now.stuck[id]??={t:1,share:0,over:0}
+        const {jam}=drive.arms[id]??{},stuck=now.stuck[id]??={t:1,share:0,over:0,clip:null}
         stuck.over=damp(stuck.over,jam?1:0,12,dt)
-        if(jam)Object.assign(stuck,{t:cues['jam.'+id],share:1})
+        if(jam)Object.assign(stuck,{clip:stuck.on?stuck.clip:pick(row,hand,'jam'),t:cues['jam.'+id],share:1})
         else stuck.share=damp(stuck.share,0,12,dt)
+        stuck.on=!!jam
         if(jam)for(const [level,keys] of Object.entries(row.cycle??{}))cues[level+'.'+id]=max(cues[level+'.'+id]??0,curve(keys,stuck.t))
         // The rammer drives a shell home: the body feels it like a small shot the other way.
         if(row.ram){
@@ -162,9 +179,10 @@ export const handling=drive=>{
       const ground=(1-.6*s.boost)*(1-.7*s.fly),aim=s.aiming*ground*smoothstep(now.square,0,1)*(1-(1-(plan.brace?.ready??.35))*(own?own.share:stand.eased))
       own?.pose(rig,s)
       for(const n of plan.brace?.firm||[])rig.take(n,stand.eased)
-      play(plan.ready,rig,1,aim*free)
+      stance('ready',rig,1,aim*free)
       rig.turn('base',0,coil.at*.2,0)
       rig.turn('neck',look.pitch.at*.8,clamp(look.yaw.at-chest-coil.at*.2,-1,1)*.85,0)
+      const full={L:inHand('L'),R:inHand('R')}
       for(const [id,row,side] of guns){
         const burn=s['burn.'+id]||0,wait=now.wait[id]
         if(row.wind&&now.set[id])play(row.wind,rig,now.set[id].at,smoothstep(now.set[id].share,0,1))
@@ -176,24 +194,24 @@ export const handling=drive=>{
         }
         if(row.salvo&&now.salvo[id])play(row.salvo,rig,now.salvo[id].t,now.salvo[id].share)
         const {share:stuck=0,over=0}=now.stuck[id]??{},firm=k=>1+(k-1)*stand.eased
-        if(wait?.share>.002)play(row.reload,rig,wait.t,wait.share*(1-over)*firm(row.dug??1))
-        play(row.jam,rig,now.stuck[id]?.t,stuck*firm(.5))
+        if(wait?.share>.002)play(row.reload,rig,wait.t,wait.share*(1-over)*firm(row.dug??1),{full})
+        play(now.stuck[id]?.clip,rig,now.stuck[id]?.t,stuck*firm(.5),{full})
       }
       const {brace}=plan
       if(brace&&stand.phase!=='up')rig.blend(()=>{
-        play(brace.in,rig,stand.level+stand.bite,1-now.out)
-        play(brace.out||brace.in,rig,brace.out?1-stand.level+(stand.spec.bite?1-stand.bite:0):stand.level+stand.bite,now.out)
+        stance('in',rig,stand.level+stand.bite,1-now.out)
+        stance(brace.out?'out':'in',rig,brace.out?1-stand.level+(stand.spec.bite?1-stand.bite:0):stand.level+stand.bite,now.out)
       })
       // A hand that changes guns has no time to lean on a knee.
       if(now.takes>.002)rig.drop(side,now.takes)
       // Dug in, or on its way out of the floor, the body has less left to give.
-      play(now.clip,rig,now.part,now.shown*(1-.6*stand.eased),m<0)
+      play(now.clip,rig,now.part,now.shown*(1-.6*stand.eased),{mirror:side==='L'})
       rig.move('base',...now.lean)
       if(now.grip>0)rig.hand(side,now.goal,now.grip)
       // A heavy gun drags its shoulder down, and the body leans against it.
-      const load=weight.at*(1-stand.eased*.5)
-      rig.turn('chest',0,0,load*.05);rig.move('base',load*.09,-abs(load)*.05,0)
-      if(now.vent>.002){const heave=sin(drive.time*PI*1.15/tempo);play(plan.vent,rig,1,now.vent);rig.turn('chest',-.03*heave*now.vent,0,0);rig.move('base',0,-.05*heave*now.vent,0)}
+      const heavy=weight.at*(1-stand.eased*.5)
+      rig.turn('chest',0,0,heavy*.05);rig.move('base',heavy*.09,-abs(heavy)*.05,0)
+      if(now.vent>.002){const heave=sin(drive.time*PI*1.15/tempo);stance('vent',rig,1,now.vent);rig.turn('chest',-.03*heave*now.vent,0,0);rig.move('base',0,-.05*heave*now.vent,0)}
       // A body on its knee cannot sink any further: the blow folds the chest over instead.
       rig.move('base',0,-thump.at*size*(1-now.knee),0)
       if(knees.length&&stand.phase!=='up'){

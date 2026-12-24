@@ -72,8 +72,8 @@ export const CARRIED={
   }
 }
 // The same clips for the other side of the body.
-const turned=clip=>({keys:clip.keys,pose:(rig,t,how)=>clip.pose(rig,t,{...how,mirror:true})})
-const across=row=>Object.fromEntries(Object.entries(row).map(([name,v])=>[name,v?.pose?turned(v):v]))
+const turned=clip=>({keys:clip.keys,pose:(rig,t,how)=>clip.pose(rig,t,{...how,mirror:!how?.mirror})})
+const across=row=>Object.fromEntries(Object.entries(row).map(([name,v])=>[name,v?.pose?turned(v):name==='full'?across(v):v]))
 const rows=new WeakMap()
 // The row for one weapon. What this mech does with the gun goes before what the item brings along, field by field, and
 // both go before what everybody does with it. A gun in a hand that says nothing about jams is worked free the way that

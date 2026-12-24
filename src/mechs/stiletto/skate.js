@@ -124,7 +124,8 @@ export const skate=drive=>{
       // The guns stay on the target while the body whips round under them, faster than their motors run.
       if(drive.sight){
         const to=turned(spot.copy(drive.sight).sub(drive.pos).setY(drive.sight.y-drive.pos.y-drive.joints.chest.p.y),-drive.yaw).normalize(),[y,p]=bearing(to),[ny,np]=bearing(to.applyQuaternion(thrown.invert()))
-        for(const k of ['L','R'])rig.turn('shoulder.'+k,(np-p)*drive.aiming,wrap(ny-y)*drive.aiming,0)
+        // The arms make up for the lean of the walk by themselves. That lean has gone, or they would point at the sky.
+        for(const k of ['L','R']){rig.take('shoulder.'+k,w*drive.aiming);rig.turn('shoulder.'+k,(np-p)*drive.aiming,wrap(ny-y)*drive.aiming,0)}
       }
       const fade=clamp(grip.at,0,1)*ground
       if(fade>.002)for(const k of ['L','R']){
