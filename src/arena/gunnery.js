@@ -11,7 +11,7 @@ export const STEP=4,BANDS=32             // the range tables cover 128 m in step
 const DODGE=.42                          // how much of its speed a target can use to slip a missile
 const HOLD=1.4                           // seconds a mech keeps its course, measured over many fights
 const SAMPLES=28
-const MORTAR=68                          // metres at which a mortar lands its bombs at most
+const MORTAR=62                          // metres that a mortar throws, with some left for the time in which the pipes turn
 export const NEAR=40                     // metres: what lands its shots only inside this is a gun for close quarters
 
 // Radius of a mech as a shooter sees it, from its hit volumes.
@@ -68,8 +68,20 @@ export function bite(s,foe=null){
 export const lobs=s=>!!s.lob||s.drop>=20&&s.splash>=3
 // Metres that such a gun reaches. A mortar throws less far than its shells fly.
 export const throws=w=>w.mark===undefined?w.spec.range*.95:MORTAR
+// A grenade bounces on past the place where it lands. `bank` is where to aim it so that it ends at `to`, or null when
+// nothing brings it there.
+const bounce=(f,spec)=>f.mech.items.find(row=>row.id===spec.item)?.item.foresee
+export function bank(battle,f,{spec},to){
+  const {at}=f.drive.bore(spec.mounts[0]),foresee=bounce(f,spec);let best=null,near=spec.splash*.7
+  if(foresee)for(const k of [1,.85,.72,.6,.5,.4]){
+    const aim=to.clone().lerp(at,1-k).setY(.3),{who,end}=foresee(battle,f,spec,at,loft(aim.clone().sub(at),spec).normalize(),{dt:1/30}),miss=who===null?hypot(end.x-to.x,end.z-to.z):0
+    if(miss<near){near=miss;best=aim}
+  }
+  return best
+}
 // Whether a shell that is lobbed from here comes down at `to`, over all that stands between.
 export function clears(battle,f,{spec},to){
+  if(bounce(f,spec))return !!bank(battle,f,{spec},to)
   const {at}=f.drive.bore(spec.mounts[0]),d=hypot(to.x-at.x,to.z-at.z),out=loft(to.clone().sub(at),spec).setLength(spec.speed),beat=flight(spec,d,to.y-at.y)/SAMPLES
   for(let i=0;i<SAMPLES;i++){
     const step=out.clone().multiplyScalar(beat);step.y-=spec.drop*beat*beat/2
@@ -123,16 +135,20 @@ export function loaded(f,soon=1.3){
 }
 
 // Is the shot worth its heat: in range, in line and not into a wall? `aim` holds what the pilot
-// believes: {spot, drift, lead, sway, flat, goal, through, off}. `goal` is the middle of the target, `through` says
-// that a wall that breaks may stand in the way, and `off` how far this barrel throws its shots to the left and up.
+// believes: {spot, drift, lead, sway, flat, goal, through, off, banked}. `goal` is the middle of the target, `through` says
+// that a wall that breaks may stand in the way, `off` how far this barrel throws its shots to the left and up, and
+// `banked` that a grenade should bounce to the goal.
 export const WORTH={
-  shell(battle,f,foe,w,{spot,drift,lead,sway,flat,through,off}){
+  shell(battle,f,foe,w,{spot,drift,lead,sway,flat,goal,through,off,banked}){
     const {spec}=w,mount=spec.mounts[w.turn%spec.mounts.length],{at,dir}=f.drive.bore(mount)
     // A mortar says where it will land.
     if(w.mark)return hypot(w.mark[0]-spot.x,w.mark[2]-spot.z)<=spec.splash
     if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,sway)<.12)return false
     // Follow the shot that would leave now, and see how close it passes to where the target will be.
-    const out=bent(battle.line(f,spec,at,dir,mount),off),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
+    const out=bent(battle.line(f,spec,at,dir,mount),off),foresee=bounce(f,spec)
+    if(banked&&foresee){const {who,end}=foresee(battle,f,spec,at,out,{dt:1/30});return who===foe.id||who===null&&hypot(end.x-goal.x,end.z-goal.z)<spec.splash*.8}
+    // A grenade that does not touch the mech bounces on past it.
+    const pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+(foresee?0:spec.splash*.55)
     const centre=spot.clone().addScaledVector(drift,-lead),last=spec.drop?flight(spec,flat,centre.y-at.y)*1.2:spec.range/pace,beat=last/SAMPLES,s=at.clone()
     let near=Infinity,when=0,path=0
     for(let i=1;i<=SAMPLES&&path<spec.range;i++){

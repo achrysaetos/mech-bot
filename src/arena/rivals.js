@@ -3,10 +3,10 @@
 // field goes to the pilot: `pilot:{...rival}`.
 // Each loadout is one idea, and each has a hole in it that you can find.
 export const RIVALS=[
-  // Fire over the wall, and the heavy cannon stays loaded for whoever runs out of it. The smoke gets it back behind its own
-  // corner. It carries nothing against someone who stays in the open and close.
-  {id:'ibarra',name:'Ibarra',mech:'kestrel',line:'Burns you out of your hiding place and waits with the heavy cannon where you come out.',skill:.6,call:'breach',
-    loadout:{right:'pike',left:'shield',shoulders:'napalm',back:null,hip:'smoke',armor:null}},
+  // The missiles make you move, and the heavy cannon waits for the place where you end up. The smoke gets it back behind its
+  // own corner. It carries nothing against someone who stays close.
+  {id:'ibarra',name:'Ibarra',mech:'kestrel',line:'Sends missiles to make you move, and waits with the heavy cannon where you end up.',skill:.6,call:'breach',
+    loadout:{right:'pike',left:'shield',shoulders:'rack',back:null,hip:'smoke',armor:null}},
   // The howitzers want you far away and the shotgun wants you close. The harpoon is the way from one to the other, and
   // the drones watch the corner that the shells cannot reach. No gun of it is good at 50 metres.
   {id:'brandt',name:'Brandt',mech:'thunderhead',line:'Shells whatever you hide behind, and hooks you in front of the shotgun when you come out.',skill:.6,call:'siege',
