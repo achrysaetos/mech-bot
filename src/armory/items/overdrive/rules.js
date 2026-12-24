@@ -23,6 +23,8 @@ export const rules=battle=>{
     for(const id in reload)reload[id]=max(0,reload[id]-extra)
   }
   return {
+    // At the end of a round, before the crew counts what it can refill.
+    clear(){for(const f of battle.fighters){const s=f.system(ID);if(s?.on)stop(f,s)}},
     pace:(factor,f)=>factor*(1+(WILD.legs-1)*wild(f)),
     cooling:(rate,f)=>f.system(ID)?.on&&!f.venting?0:rate,
     before(dt){

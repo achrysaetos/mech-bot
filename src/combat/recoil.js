@@ -114,8 +114,8 @@ export const recoil=battle=>{
       battle.emit('recoil',{who:f.id,weapon:w.id,impulse,share:Math.round(share*1e3)/1e3,thrown:Math.round(thrown*100)/100,at:at(f)})
     },
     after(){
-      for(const e of battle.events)if(e.type==='zone')battle.fighters[e.who].drive.stand.lose(e.zone)
-      for(const f of battle.fighters)report(f)
+      // Read from the state: a part that burns off goes after this has run, and its event is gone by the next tick.
+      for(const f of battle.fighters){const {stand}=f.drive;for(const id in f.zones)if(f.zones[id].lost&&!stand.gone.has(id))stand.lose(id);report(f)}
     }
   }
 }

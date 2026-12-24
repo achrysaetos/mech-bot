@@ -158,8 +158,8 @@ export const cable=(item,{lead,seat})=>battle=>{
     const {who,zone,at,dir}=l.bite,e=battle.fighters[who],{f}=g
     l.bite=null
     const joint=holder(e,zone,at)
-    // Reactive armour throws it off, and nothing holds in a part that the blow itself took away.
-    if(!e.alive||!joint||battle.events.some(x=>x.type==='brick'&&x.shot===l.shot)||e.zones[zone].lost&&e.mech.zones[zone].sheds){l.at.copy(at);free(l,'slipped');return}
+    // Reactive armour throws it off, and nothing holds in a part that the blow itself took away, or in a drone that flies.
+    if(!e.alive||!joint||e.aloft.has(zone)||battle.events.some(x=>x.type==='brick'&&x.shot===l.shot)||e.zones[zone].lost&&e.mech.zones[zone].sheds){l.at.copy(at);free(l,'slipped');return}
     const {drive}=e,deep=at.clone().addScaledVector(dir,C.sink)
     Object.assign(l,{phase:'haul',target:who,zone,joint,base:drive.pos.clone(),leg:/^leg/.test(zone),spot:rest(drive,joint,deep),time:0,
       heading:turned(dir.clone(),-drive.yaw).applyQuaternion(new Quaternion().copy(drive.joints[joint].q).invert()).toArray()})
@@ -208,7 +208,7 @@ export const cable=(item,{lead,seat})=>battle=>{
             drive.locate(l.joint,l.spot,l.at)
             if(!e.alive)free(l,'dead')
             // A gun that a right hand gave up is not lost, it lies on the floor or in a rack.
-            else if(e.stowed.has(l.zone)||e.away.has(l.zone)||e.zones[l.zone].lost&&e.mech.zones[l.zone].sheds)free(l,'torn')
+            else if(e.stowed.has(l.zone)||e.away.has(l.zone)||e.aloft.has(l.zone)||e.zones[l.zone].lost&&e.mech.zones[l.zone].sheds)free(l,'torn')
             else if(f.overheated||f.venting||f.drive.fallen||f.stun>0||drive.loose||!f.input[w.spec.slot]&&l.time>=C.yank)free(l,'let go')
             // In front of the gun, or with the end of a long barrel right at the drum. It stops the harder the further it was hauled.
             else if(room<f.mech.chassis.radius+e.mech.chassis.radius+C.near||l.at.clone().sub(l.from).dot(line)<1){

@@ -222,7 +222,9 @@ export function createGarage({scene,r,canvas,pipeline,software,mechs:all,select,
     const {winner,player,tally}=match,{fighters}=match.battle
     if(player<0||fighters.length!==2)return false
     const me=fighters[player],other=fighters[1-player],won=winner===null?null:winner===me.team,mine=tally[player],theirs=tally[1-player]
-    const rival=RIVALS.find(q=>q.id===match.entries[1-player].rival),gun=book.settle({won,rival:rival?.id,prize:match.prize?.weapon})
+    const rival=RIVALS.find(q=>q.id===match.entries[1-player].rival)
+    // What a rival wears may be a gun that anybody can order. The wall still promises the one that came with its mech.
+    const gun=book.settle({won,rival:rival?.id,prize:match.prize&&Object.values(known.guns).find(g=>g.home===other.mech.id)?.id})
     prize=gun??prize
     again={entrance:!!match.entries[1-player].rival,entries:match.entries.map(({mech,loan,...e})=>e)}
     const share=t=>t.fired?Math.round(t.landed/t.fired*100)+'%':'0%'

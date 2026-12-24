@@ -54,7 +54,7 @@ export const rules=battle=>{
     let act=acts.get(f.id)
     // A new round puts it down somewhere else.
     if(act&&drive.tick<act.tick){acts.delete(f.id);act=null}
-    if(!act&&s.pressed&&fit&&!f.overheated&&drive.footing&&f.stun<=0){
+    if(!act&&s.pressed&&fit&&!f.overheated&&!f.venting&&drive.footing&&f.stun<=0){
       act={phase:'wait',t:0,vel:vector(),fall:0};acts.set(f.id,act)
     }
     if(!act)return
@@ -77,6 +77,8 @@ export const rules=battle=>{
       // The legs do nothing up here, so whatever they did to the speed is taken back. A wall is not.
       const {vel}=act,{forward=0,side=0}=act.want??{},want=turned(vector(side,0,forward),drive.yaw)
       if(act.sent&&hypot(drive.vel.x-act.sent.x,drive.vel.z-act.sent.z)>.4)vel.copy(drive.vel)
+      // A harpoon's cable still pulls, whichever end this mech is on. Nothing up here holds against it.
+      for(const l of battle.cables??[])if(l.phase==='haul'&&(l.who===f.id||l.target===f.id))vel.addScaledVector(l.way.clone().setY(0),(l.who===f.id?1:-1)*l.force/drive.stand.tonnes*dt)
       if(want.lengthSq()>.01)vel.add(want.setLength(LEAP.speed).sub(vel).clampLength(0,LEAP.steer*dt))
       if(act.phase!=='burn')clear(f,vel,dt,act.phase==='dive'?LEAP.dive+gravity:gravity)
       drive.vel.copy(vel);act.sent=vel.clone()

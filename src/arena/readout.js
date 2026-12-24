@@ -50,7 +50,7 @@ export function triggers(f){
     // Gear that hurts, such as a thrown charge, has an entry among the weapons too, but it is no gun.
     const own=Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.spec.kind!=='gear'),held=own.filter(w=>w.held!==false)
     // An empty hand still shows the gun that was shot out of it.
-    const all=held.length?held:own.filter(w=>w.disabled).slice(0,1),kit=answering(f,all)
+    const all=held.length?held:own.filter(w=>w.id===f.hand?.home),kit=answering(f,all)
     if(!kit.length)return []
     const live=kit.filter(w=>!w.disabled),armed=live.filter(w=>w.shots!==0),free=armed.filter(w=>!w.jam)
     const slow=w=>w.phase==='ready'?flaw(f,w.spec).slow:1,due=w=>max(w.rig??0,w.clock*slow(w)),next=free.reduce((a,b)=>a&&due(a)<=due(b)?a:b,null)

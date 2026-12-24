@@ -68,6 +68,8 @@ export const drones=battle=>{
   function home(t){
     for(const d of t.list)if(!d.lost)d.dock()
     t.quiet=false;t.mark=null;t.seen=Infinity;t.s.on=false;t.f.aloft.clear()
+    // Coming home is not the crew bringing new ones.
+    if(t.fresh!==undefined)t.fresh=false
     for(const d of t.list)cue(d)
   }
   function cue(d){

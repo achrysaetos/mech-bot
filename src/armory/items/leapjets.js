@@ -12,7 +12,7 @@ const side=(name,s)=>({
 const [L,R]=[side('A',1),side('B',-1)]
 export default smith({id:'leapjets',name:'Leap jets',slot:'back',mass:3,hp:90,text:'Your normal jump is a hop. This one clears a wall.',good:'fire on the floor, someone in cover',cost:'flak, aiming at the landing',
   gear:{full:null},rules},{
-  weapon:{kind:'gear',damage:38,push:1.7,splash:9,breach:2,cooldown:4},
+  weapon:{kind:'gear',family:'explosive',damage:38,push:1.7,splash:9,breach:2,cooldown:4},
   finishes:paint,
   joints:{...L.joints,...R.joints},
   parts:{body:{draw:pack,hit:[{box:[[0,.35,-.7],[1.3,1.7,1]]}]},...L.parts,...R.parts},

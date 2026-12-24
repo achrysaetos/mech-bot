@@ -1,6 +1,7 @@
 // What the crew chief says in a break: one thing that is true of the last round and that a pilot can use.
 // No browser. It reads the ledger and changes nothing.
 import {says} from './condition.js'
+import {sealed} from './crew.js'
 import {partName, plain} from './names.js'
 import {flaw} from '../combat/wear.js'
 import {lobs} from './gunnery.js'
@@ -106,7 +107,7 @@ function failure(f,mine){
 // The part of the rival that is closest to breaking off, of those that its crew could patch.
 function weak({foe}){
   const {mech,hand}=foe,own=z=>!mech.hand?.guns[z.name]||z.name===hand.gun?.id&&z.name===hand.home
-  const z=Object.values(foe.zones).filter(z=>!z.vital&&!z.lost&&own(z)&&(guns(z).length||mech.zones[z.name].lost.speed)).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
+  const z=Object.values(foe.zones).filter(z=>!z.vital&&!z.lost&&!sealed(foe,z)&&own(z)&&(guns(z).length||mech.zones[z.name].lost.speed)).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0]
   function guns({name}){return name===mech.hand?.zone?[hand.gun].filter(Boolean):name===mech.other?.zone&&mech.other.home?[mech.weapons[mech.other.home]]:mech.zones[name].weapons.map(id=>mech.weapons[id])}
   if(!z||z.hp>z.max*.35)return
   const name=partName(mech,z.name).toLowerCase(),load=/^arm/.test(z.name)?`, and it carries the ${plain(guns(z)[0].name)}`:''
