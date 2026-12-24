@@ -54,8 +54,8 @@ const tests={
     let d=duel('broadside','kestrel',{them:(t,b,f,e)=>side(b,f,e)})
     say(d.first('snap')?.by===1,'shots at the cable cut it',secs(d.first('snap'),d.first('hook')?.time)+', '+d.of('fray').length+' hits on it, '+trouble(d,0).join(' '))
     say(d.w.rig>0||d.w.clock>0,'    and the next harpoon takes a while',d.w.rig.toFixed(1)+' s left')
-    d=duel('broadside','kestrel',{them:()=>({primary:true})})
-    say(!d.first('snap'),'shots at the mech do not',d.first('free')?.why)
+    const cut=[23,26,29,32,35,38].filter(far=>duel('broadside','kestrel',{far,them:()=>({primary:true})}).first('snap'))
+    say(cut.length<4,'shots at the mech do so only by chance',cut.length+' of 6')
     d=duel('broadside','kestrel',{far:26,them:()=>({primary:true}),me:t=>({primary:t>1.4})})
     say(!d.of('snap').length,'nor do the shots of the one who hauls')
     d=duel('broadside','kestrel',{far:26,each:(b,f,e,w)=>{if(w.line?.phase==='haul'&&!b.solids.length)b.solids.push(solid({at:[0,14],size:[8,9,1]}))}})
@@ -70,6 +70,34 @@ const tests={
     const d=duel('broadside','kestrel',{zone:'armR',far:26})
     say(!d.first('rip'),'a sound arm stays on',(d.e.zones.armR.hp/d.e.zones.armR.max).toFixed(2))
   },
+  // What would let one of the two get away with too much.
+  fair(){
+    const back=()=>({forward:-1}),open=d=>d.log.filter(x=>x.who===1&&['stagger','fall'].includes(x.type)).length
+    let d=duel('broadside','kestrel',{far:8,until:8,them:back,me:t=>({secondary:t%2.6>1})})
+    say(d.of('hook').length>1&&open(d)<=1,'one that stands right in front of it is not thrown about',d.of('hook').length+' hooks, '+open(d)+' stumbles')
+    for(const [its,zone,far] of [['longreach','rail',20],['longreach','rail',27],['kestrel','pike',18]]){
+      d=duel('broadside',its,{zone,far,until:8});const [hook,free]=[d.first('hook'),d.first('free')]
+      say(hook?.zone!==zone||free?.why==='close','a hook in the '+zone+' ends at the gun from '+far+' m',hook?.zone+' '+free?.why+' '+secs(free,hook?.time))
+    }
+    let gone=null
+    d=duel('broadside','kestrel',{zone:'pike',far:30,each:(b,f,e,w)=>{if(gone===null&&w.line?.phase==='haul'&&w.line.time>.5){gone=b.time;b.disarm(e)}}})
+    say(d.first('hook')?.zone!=='pike'||d.first('free')?.why==='torn'&&d.first('free').time-gone<.1,'a gun that is laid down takes the harpoon off',d.first('hook')?.zone+' '+d.first('free')?.why+' '+secs(d.first('free'),gone))
+    let shoved=false
+    d=duel('broadside','kestrel',{far:36,until:9,each:(b,f,e,w)=>{if(!shoved&&w.line?.phase==='haul'&&w.line.time>.5){shoved=true;e.balance.load+=2.2;e.balance.z+=2.2}}})
+    say(d.first('free')?.why==='close'&&trouble(d,1)[0]==='knee','one on its knees is dragged along',trouble(d,1).join(' ')+', '+secs(d.first('free'),d.first('hook')?.time))
+    for(const [mine,its,them] of [['broadside','kestrel',t=>({forward:-1,boost:t>.6})],['kestrel','longreach',()=>({side:1})],['broadside','stiletto',t=>({jump:t>.6})]]){
+      d=duel(mine,its,{zone:'head',until:8,them})
+      say(Math.abs(d.f.drive.pos.y)+Math.abs(d.e.drive.pos.y)<1e-6,'nobody is lifted off the deck, '+mine+' and '+its,d.f.drive.pos.y.toFixed(3)+' '+d.e.drive.pos.y.toFixed(3))
+    }
+    let vents=0
+    d=duel('broadside','thunderhead',{far:40,until:12,me:()=>({forward:-1,vent:true}),them:()=>({brace:true}),each:(b,f,e,w)=>{if(f.venting&&w.line?.phase==='haul')vents++}})
+    say(vents<3,'a winch does not haul with open vents',vents+' ticks')
+    d=duel('broadside','thunderhead',{far:26,until:7,me:back,them:()=>({brace:true})})
+    say(!trouble(d,1).length&&d.e.drive.pos.distanceTo(new Vector3(0,0,26))<3,'Thunderhead on its spades holds out when the other one walks back',d.e.drive.pos.z.toFixed(1)+' '+trouble(d,1).join(' '))
+    let on=null
+    d=duel('broadside','kestrel',{far:32,until:9,them:(t,b)=>{if(b.cables[0]?.phase==='haul')on??=t;return on!==null&&t>on+.35?{forward:-1,boost:true}:{}}})
+    say(d.log.some(x=>x.type==='overheat'&&x.who===1)&&!d.first('snap'),'thrusters alone do not tear anybody loose',d.f.drive.pos.distanceTo(d.e.drive.pos).toFixed(0)+' m apart in the end')
+  },
   ends(){
     let d=duel('broadside','kestrel',{me:t=>({secondary:t>1&&t<1.1})}),hook=d.first('hook')
     say(d.first('free')?.why==='let go'&&d.first('free').time-hook.time>.3,'a tap hooks, yanks and lets go',secs(d.first('free'),hook.time)+', home '+secs(d.first('home'),hook.time))
@@ -81,5 +109,5 @@ const tests={
     say(d.f.heat<100,'heat of a long haul',Math.max(...d.log.filter(x=>x.type==='overheat').map(x=>x.time),0)+' '+d.first('free')?.why)
   }
 }
-for(const [name,run] of Object.entries(tests))if(!only||name===only)run()
+if(import.meta.url==="file://"+process.argv[1])for(const [name,run] of Object.entries(tests))if(!only||name===only)run()
 process.exitCode=failed?1:0

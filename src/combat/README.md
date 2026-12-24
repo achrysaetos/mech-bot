@@ -198,11 +198,13 @@ Each box is a zone with the name of its system, and each brick and each plate is
 
 `cable.js` ties two mechs together. An item gets one with `rules:cable('harpoon',{lead,seat})`: where the cable leaves the gun, and where the tip of the harpoon sits, both in the frame of the gun. Cables that are out stand in `battle.cables`.
 
-- The trigger fires, and hauls for as long as it is held. The harpoon also comes home when it missed, when the two hulls are about 3 m apart, or when the part it holds in comes off. There is one shot at a time.
-- The pull is one force on both mechs. Whoever has more weight, better feet, thrusters or a stance stays where they are. A light mech pulls itself to a heavy one.
-- A cable that goes taut while the two move apart takes that speed off both at once, and makes them stumble or fall. A hook in a leg is worse, and a hook in an arm shakes its guns.
-- Hauling makes heat, and a winch that overheats lets go.
-- Shots, beams and blasts cut a cable that holds somebody. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
+- The trigger fires, and hauls for as long as it is held. There is one shot at a time.
+- The harpoon also comes home when it missed, when the two hulls are about 3 m apart or the harpoon has reached the gun, and when the part it holds in comes off or is laid down. It lets go of a mech that falls flat or dies, and when the one who hauls falls, is stunned, overheats or opens the vents.
+- A mech that was hauled 10 m or more stumbles when it arrives. One that already stood there does not.
+- The pull is one force on both mechs. Whoever has more weight, better feet, thrusters or a stance stays where they are. A light mech pulls itself to a heavy one. One that staggers or kneels is dragged over the floor.
+- A cable that goes taut while the two move apart takes that speed off both at once, and makes them stumble or fall. The first jerk of a hook is the worst. A hook in a leg is worse too, and a hook in an arm shakes its guns.
+- Hauling makes heat: 30 a second against somebody who holds out, 22 while they come. Thrusters that pull cable out of the drum cost their owner 30 a second.
+- Shots, beams and blasts cut a cable that holds somebody. One heavy shell that strikes it squarely is enough, and a graze only frays it. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
 - A part that has a third of its health left or less, and can come off, comes off after half a second of pull.
 - Reactive bricks throw the harpoon off.
 
