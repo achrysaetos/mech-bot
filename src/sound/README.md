@@ -14,7 +14,7 @@ support, cockpit match, in a worker                                             
 | `dsp.js` | The tools: noise, tones, struck metal, blasts, filters, loops |
 | `clips/` | The recordings, and `credits.json` with where each one is from |
 | `parts.js` | What guns, mechs and machines share: clacks, rams, casings, shots, launches, charges |
-| `guns/<mech>.js`, `guns.js` | `GUNS[id]={charge,shot,after}`. `guess(spec)` makes a voice for a gun without an entry |
+| `guns/<mech>.js`, `guns.js` | `GUNS[id]={charge,shot,after}`, and `burn`, a loop for a gun that is held, or `land` for where its round lands. `guns/fire.js` also makes everything that burns crackle. `guess(spec)` makes a voice for a gun without an entry |
 | `machines.js` | `CHARACTERS[id]`: feet, joints, engine and thrusters of each mech. Without an entry the weight decides |
 | `impacts.js` | Hits, explosions, breaking cover, parts that tear off, shots in flight |
 | `wounds.js` | Broken machinery: shots that go in, plates that tear off, pieces that fail, jammed guns, joints that grind |
