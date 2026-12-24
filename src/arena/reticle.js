@@ -37,30 +37,32 @@ export function farthest(spec){
   }
   return far
 }
-// The path of the next shot as the battle would trace it now: its points, the seconds it takes, whom it strikes, and
-// whether something stands in its way before it gets to `aim`.
+// Follows a shot for `most` seconds in `n` pieces, as the battle would trace it now: its points, the seconds until it
+// strikes something or is through, and whom.
 const step=new Vector3()
-export function path(battle,f,gun,aim){
-  const {spec}=gun,{at,dir}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),line=battle.line(f,spec,at,dir.clone()),{drop=0}=spec,speed=spec.speed||1e4
-  const up=line.y*speed,points=[at.clone()]
-  // Down to the floor, or as far as it carries.
-  const fall=drop?(up+sqrt(max(0,up*up+2*drop*at.y)))/drop:line.y<0?at.y/-up:Infinity,most=min(fall*1.002+1e-3,drop?Infinity:spec.range/speed),n=drop?PIECES:1
-  const here=(t,out)=>out.copy(at).addScaledVector(line,speed*t).setY(at.y+up*t-drop*t*t/2)
-  let time=most,who=null,struck=false
+function follow(battle,f,{speed=1e4,drop=0,radius},at,line,most,n){
+  const points=[at.clone()],here=t=>at.clone().addScaledVector(line,speed*t).setY(at.y+line.y*speed*t-drop*t*t/2)
   for(let i=1;i<=n;i++){
-    const from=points.at(-1),to=here(most*i/n,new Vector3()),hit=battle.trace(from,step.copy(to).sub(from),spec.radius,f)
-    if(hit.t<=1){points.push(from.clone().addScaledVector(step,hit.t));time=most*(i-1+hit.t)/n;who=hit.who;struck=true;break}
+    const from=points.at(-1),to=here(most*i/n),hit=battle.trace(from,step.copy(to).sub(from),radius,f)
+    if(hit.t<=1){points.push(from.clone().addScaledVector(step,hit.t));return {points,end:points.at(-1),time:most*(i-1+hit.t)/n,who:hit.who,struck:true}}
     points.push(to)
   }
-  const end=points.at(-1),short=hypot(aim.x-at.x,aim.z-at.z)-hypot(end.x-at.x,end.z-at.z)
-  return {points,end,time,who,struck,stopped:struck&&who===null&&end.y>.6&&short>max(3,spec.splash||0)}
+  return {points,end:points.at(-1),time:most,who:null,struck:false}
 }
-
-// A shell that is thrown at a spot on the floor which the rules of its gun have chosen, `gun.mark`.
-function thrownAt(f,gun){
-  const {spec}=gun,{at}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),end=new Vector3(...gun.mark),line=loft(end.clone().sub(at),spec).setLength(spec.speed)
-  const time=hypot(end.x-at.x,end.z-at.z)/max(.1,hypot(line.x,line.z)),points=Array.from({length:PIECES+1},(_,i)=>{const t=time*i/PIECES;return at.clone().addScaledVector(line,t).setY(at.y+line.y*t-spec.drop*t*t/2)})
-  return {points,end,time,who:null,struck:true,stopped:false}
+// The path of the next shot, and whether something stands in its way before it gets to `aim`.
+export function path(battle,f,gun,aim){
+  const {spec}=gun,{at,dir}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),line=battle.line(f,spec,at,dir.clone()),{drop=0}=spec,speed=spec.speed||1e4,up=line.y*speed
+  // Down to the floor, or as far as it carries.
+  const fall=drop?(up+sqrt(max(0,up*up+2*drop*at.y)))/drop:line.y<0?at.y/-up:Infinity,most=min(fall*1.002+1e-3,drop?Infinity:spec.range/speed)
+  const shot=follow(battle,f,spec,at,line,most,drop?PIECES:1),{end,struck,who}=shot,short=hypot(aim.x-at.x,aim.z-at.z)-hypot(end.x-at.x,end.z-at.z)
+  return {...shot,stopped:struck&&who===null&&end.y>.6&&short>max(3,spec.splash||0)}
+}
+// A shell that is thrown at a spot on the floor which the rules of its gun have chosen, `gun.mark`. The ring stays on that
+// spot. What stands under the way down stops it, unless its blast still gets there.
+export function thrownAt(battle,f,gun){
+  const {spec}=gun,{at}=f.drive.muzzle(spec.mounts[gun.turn%spec.mounts.length]),mark=new Vector3(...gun.mark),line=loft(mark.clone().sub(at),spec).normalize()
+  const shot=follow(battle,f,spec,at,line,hypot(mark.x-at.x,mark.z-at.z)/max(.1,hypot(line.x,line.z)*spec.speed),PIECES)
+  return {...shot,end:mark,who:null,struck:true,stopped:shot.struck&&shot.who===null&&shot.end.y>.6&&shot.end.distanceTo(mark)>(spec.splash||0)}
 }
 
 const INK='#ece8dd',YOU='#f0a63c'
@@ -119,7 +121,7 @@ export function reticle(pen){
     const goal=max(5*S,hit.radius/w*pen.eye)
     wide=wide?wide+(goal-wide)*(1-exp(-dt*30)):goal
     blind=clamp(blind+(hit.bears?-dt/.15:dt/.35),0,1)
-    const thrown=shape==='lob',shot=gun.mark?thrownAt(f,gun):thrown||shape==='blast'?path(battle,f,gun,sight.aim):null
+    const thrown=shape==='lob',shot=gun.mark?thrownAt(battle,f,gun):thrown||shape==='blast'?path(battle,f,gun,sight.aim):null
     // A shell that falls over the wall is not stopped by what hides the enemy from the gun.
     const blocked=thrown?shot.stopped:sight.blocked&&!(shot?.struck&&shot.end.y<.6),dead=blocked||!hit.reach,ready=row&&row.state!=='ready'&&row.state!=='wind'?.55:1,alpha=(dead?.4:1)*(1-.5*blind)*ready
     let r=wide

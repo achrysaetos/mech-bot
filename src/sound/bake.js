@@ -2,7 +2,8 @@
 // It runs in a worker, in the page, or in Node. Plain data goes in and samples come out.
 import {dice, seedOf, finish} from './dsp.js'
 import {GUNS, guess} from './guns.js'
-import {burn} from './guns/crane.js'
+import {burn} from './guns/energy.js'
+import {GEAR} from './guns/gear.js'
 import {CHARACTERS, machine} from './machines.js'
 import {IMPACTS, FLIGHT} from './impacts.js'
 import {PLACE, room} from './place.js'
@@ -11,6 +12,7 @@ import {COCKPIT} from './cockpit.js'
 import {UI} from './ui.js'
 import {SUPPORT} from './support.js'
 import {WOUNDS} from './wounds.js'
+import {JETS} from './guns/jets.js'
 import {breach, cutter, siege} from '../arsenal/numbers.js'
 
 // The left and the right gun of a pair sound the same.
@@ -28,6 +30,8 @@ export function order(mechs,{radius=80}={}){
   return {radius,guns:[...guns.values()],mechs:[...new Map(mechs.map(m=>[m.id,{id:m.id,chassis:{mass:m.chassis.mass},brace:m.brace&&{kind:m.brace.kind}}])).values()]}
 }
 
+// The guns with a recipe that none of these mechs carries, to look at every recipe there is.
+export const others=({guns})=>Object.keys(GUNS).filter(id=>!guns.some(g=>g.id===id)).map(id=>({id,windups:[]}))
 // name -> {db, takes, loops, wide, seconds, make}. Names read as group.sound, or gun.id.moment.
 export function recipes({mechs,guns,radius}){
   const all={},add=(group,set)=>{for(const n in set)if(set[n])all[group+'.'+n]=set[n]}
@@ -37,17 +41,17 @@ export function recipes({mechs,guns,radius}){
   // The garage has no fight, but the mechs in it wake, move a little, and one of them walks out.
   if(!mechs.length)for(const id in CHARACTERS){const {step,creak,wake,dead}=machine({id});add(id,{step,creak,wake,dead})}
   for(const g of guns){
-    const {charge,...own}=GUNS[g.id]||guess(g)
-    add('gun.'+g.id,own)
+    const {charge,more,...voices}=GUNS[g.id]||guess(g)
+    add('gun.'+g.id,{...voices,...more})
     // One pair of guns may wait for different times before the shot.
     if(charge)for(const s of (g.windups||[charge.seconds]).filter(Boolean))all[`gun.${g.id}.charge.${s}`]={...charge,seconds:s}
   }
-  all['gun.cutter.burn']={db:-3,loops:true,make:burn}
-  add('hit',IMPACTS);add('hurt',WOUNDS);add('fly',FLIGHT);add('aid',SUPPORT);add('pit',COCKPIT)
+  all['gun.cutter.burn']={db:-6,loops:true,make:burn}
+  add('hit',IMPACTS);add('hurt',WOUNDS);add('fly',FLIGHT);add('aid',SUPPORT);add('aid',GEAR);add('pit',COCKPIT);add('jets',JETS)
   return all
 }
 // What a fight needs in its first seconds comes first.
-const EARLY=[/^ui\./,/^place\.(echo|hall|wind|count|go|air)$/,/\.(engine|servo|step)$/,/\.shot$/,/^hit\.(ping|hit|clang|bang|dirt|rubble)$/,/\.charge/,/\.(thrust|ignite|land|after)$/,/^(hit|hurt|fly)\./,/^pit\./]
+const EARLY=[/^ui\./,/^place\.(echo|hall|wind|count|go|air)$/,/\.(engine|servo|step)$/,/\.shot$/,/^hit\.(ping|hit|clang|bang|dirt|rubble)$/,/\.charge/,/\.(thrust|ignite|land|after)$/,/^(hit|hurt|fly|jets)\./,/^pit\./]
 const rank=name=>{const i=EARLY.findIndex(r=>r.test(name));return i<0?EARLY.length:i}
 export const inOrder=names=>[...names].sort((a,b)=>rank(a)-rank(b))
 

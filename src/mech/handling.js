@@ -36,12 +36,18 @@ export const handling=drive=>{
   const now={goal:{at:new Vector3(),elbow:new Vector3(),fore:new Quaternion(),shift:new Vector3()}}
   const reset=()=>{
     kick.reset();own?.reset();for(const s of all)s.reset()
-    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,lean:[0,0,0],rammed:{},set:{},wound:{},wait:{},salvo:{},stuck:{},clip:null,part:0,shown:0})
+    Object.assign(now,{out:0,vent:0,grip:0,knee:0,rest:0,down:false,hit:false,fall:0,high:Infinity,square:1,lean:[0,0,0],rammed:{},set:{},wound:{},wait:{},salvo:{},full:{},stuck:{},clip:null,part:0,shown:0})
   }
   reset()
   // How far the wait for the next shot is, 0 to 1, or null when there is none.
   // A wind-up that was broken off leaves its clock behind, but there is nothing to reload.
-  const waited=id=>{const w=drive.arms?.[id];return w&&!w.disabled&&w.phase==='ready'&&w.clock>0&&!now.wound[id]?1-w.clock/w.spec.cooldown:null}
+  // A salvo that was cut short waits for less, and its reload begins at the beginning all the same.
+  const waited=id=>{
+    const w=drive.arms?.[id]
+    if(!w||w.disabled||w.phase!=='ready'||!(w.clock>0)||now.wound[id]){now.full[id]=0;return null}
+    now.full[id]=max(now.full[id]||0,w.clock)
+    return 1-w.clock/(w.spec.row?now.full[id]:w.spec.cooldown)
+  }
   const held=()=>{for(const id in mech.hand?.guns||{})if(drive.arms?.[id]?.held)return drive.arms[id].spec.mass??LIGHT;return mech.hand&&drive.arms?0:LIGHT}
   // An arm that is made for something else, such as a shield, needs no counterweight.
   const other=()=>{const gun=drive.arms?.[mech.left?.home];return !mech.left?LIGHT:gun&&!gun.disabled?gun.spec.mass??LIGHT:0}

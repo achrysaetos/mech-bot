@@ -78,7 +78,8 @@ export class Battle{
     const {drive}=f,who=f.id
     f.stun=tock(f.stun,dt)
     drive.limit=this.arena.radius-f.mech.chassis.radius
-    Object.assign(drive.limp,f.wounds,{speed:f.wounds.speed*(f.slow?.factor??1),fallen:!f.alive})
+    const pace=this.ask('pace',1,f)
+    Object.assign(drive.limp,f.wounds,{speed:f.wounds.speed*(f.slow?.factor??1)*pace,turn:f.wounds.turn*pace,fallen:!f.alive})
     f.slows=f.slows.filter(s=>(s.left=tock(s.left,dt))>0)
     const high=drive.altitude,vy=drive.vy
     drive.step(f.input,dt)
@@ -125,11 +126,12 @@ export class Battle{
       if(!w.clock){w.phase='firing';w.left=spec.burst}
     }else if(!swings&&cues[raise])cues[raise]=Math.max(0,cues[raise]-dt/spec.recover)
     if(w.phase==='firing'&&!w.clock){
+      const sent=spec.burst-w.left,next=spec.row&&sent&&sent%spec.row===0
+      // A salvo in rows goes on if the trigger is still held when the next row is due. A short one is cheaper and is loaded sooner.
+      if(next&&!f.input[spec.slot]){w.phase='ready';w.left=0;w.clock=spec.cooldown*sent/spec.burst-spec.gap;this.emit('short',{who:f.id,weapon:id});return}
+      if(next)this.warm(f,spec.heat*this.part(spec)*f.given('heat'))
       this.fire(f,w);w.left--
-      const sent=spec.burst-w.left
-      // A salvo in rows goes on for as long as the trigger is held. A short one is cheaper and is loaded sooner.
-      if(spec.row&&w.left&&sent%spec.row===0){if(f.input[spec.slot])this.warm(f,spec.heat*this.part(spec)*f.given('heat'));else w.left=0}
-      w.clock=w.left?spec.gap:spec.cooldown*(spec.row?sent/spec.burst:1)
+      w.clock=w.left?spec.gap:spec.cooldown
       if(!w.left)w.phase=spec.returns?'away':'ready'
     }
     if(!swings)return
@@ -201,7 +203,7 @@ export class Battle{
     if(spec.kind==='beam'){
       const step=dir.clone().multiplyScalar(spec.range),hit=this.trace(at,step,spec.radius,f)
       const end=at.clone().addScaledVector(step,Math.min(1,hit.t))
-      const heat=spec.cut?this.dwell(w,hit):0
+      const heat=spec.cut?this.dwell(w,hit,dir):0
       this.emit('beam',{who,weapon,from:round(at),to:round(end),...spec.cut&&{heat:Math.round(heat*100)/100}})
       this.strike(f,heat?{...spec,damage:spec.damage*(1+(spec.cut-1)*heat)}:spec,hit,end,dir)
       return
@@ -210,9 +212,10 @@ export class Battle{
     const target=spec.kind==='missile'?this.lock(f,at,dir):null
     dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,seek:Math.min(1.3,f.strain.sight),target,back:false,spent:false}))
   }
-  // How deep a cutting beam has got, from 0 to 1. It starts again on another part, and never gets through a core.
-  dwell(w,{who,zone}){
-    const spot=who===null||this.fighters[who].zones[zone].vital?null:who+zone
+  // How deep a cutting beam has got, from 0 to 1. The plate on that side has to go first. It starts again on
+  // another part, and never gets through a core.
+  dwell(w,{who,zone},dir){
+    const e=this.fighters[who],z=e?.zones[zone],spot=!z||z.vital||z.plate?.[e.facing(zone,dir)]>0?null:who+zone
     w.depth=spot&&w.spot===spot&&w.left<w.spec.burst?Math.min(1,w.depth+1/(w.spec.burst-1)):0
     w.spot=spot
     return w.depth
@@ -229,9 +232,10 @@ export class Battle{
   sees(from,e){return this.ask('sees',true,from,e)}
   fly(s,dt){
     const {spec}=s,owner=this.fighters[s.who]
-    if(s.target!==null&&this.fighters[s.target].alive&&this.sees(s.at,this.fighters[s.target])){
-      const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed),want=this.fighters[s.target].centre.sub(s.at).normalize()
-      s.vel.copy(steer(dir,want,spec.homing*s.seek*dt)).multiplyScalar(speed)
+    const foe=s.target===null?null:this.fighters[s.target],goal=foe?.alive&&this.sees(s.at,foe)?this.ask('seek',foe.centre,s):null
+    if(goal){
+      const speed=s.vel.length(),dir=s.vel.clone().divideScalar(speed)
+      s.vel.copy(steer(dir,goal.sub(s.at).normalize(),spec.homing*s.seek*dt)).multiplyScalar(speed)
     }
     if(spec.drop)s.vel.y-=spec.drop*dt
     // An item can move its own shot, or burst it early. It then hands back null.
@@ -388,7 +392,7 @@ export class Battle{
   clear(){
     for(const s of this.shots)this.emit('fade',{shot:s.id,at:round(s.at)})
     for(const p of this.fields)this.emit('fade',{field:p.id,at:round(p.at)})
-    this.shots=[];this.fields=[]
+    this.shots=[];this.fields=[];this.tell('clear')
   }
   // Plain data for a scoreboard or a log.
   snapshot(){

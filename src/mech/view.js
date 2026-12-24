@@ -11,6 +11,8 @@ const SPARES=64
 // The bodies of the mechs that were on show last. Those that are in use now stay with their views.
 const built=new Map(),KEPT=10
 const light=(mech,level)=>{
+  // A blueprint of a few parts of a mech keeps its body to itself, or a look through the garage would push the mechs out.
+  if(mech.piece)return mech.piece[level]??=compact(mech,level)
   const of=built.get(mech)||{}
   built.delete(mech);built.set(mech,of)
   if(built.size>KEPT)built.delete(built.keys().next().value)

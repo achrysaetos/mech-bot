@@ -1,7 +1,7 @@
 import {O, shape} from '../../mech/forge.js'
-import {Shell, slab, fit, oct, mirrorX, edges} from '../../mech/plating.js'
+import {Shell, slab, oct, edges} from '../../mech/plating.js'
 import {pin} from '../../mech/fittings.js'
-import {boss, text, seam} from './trim.js'
+import {boss} from './trim.js'
 
 const PI=Math.PI
 const around=(n,draw,from=0)=>{for(let i=0;i<n;i++)draw(from+i*2*PI/n,i)}
@@ -88,56 +88,4 @@ export function barrels(f){
     if(!f.lite)around(6,a=>f.at([.435*Math.cos(a),y,.435*Math.sin(a)],[0,PI/2-a,0]).pad('mid',O,.16,l*.7,.03,.03,.008),PI/6)
   }
   f.hoop('white',[0,-4.47,0],'y',.42,.37,.06,.01,36)
-}
-
-const COLS=3,ROWS=3,PX=.435,PY=.435
-// Rocket pod. The origin is its trunnion, the nose is +z.
-export const CENTRE=[0,.24,.42], NOSE=CENTRE[2]+1.22
-export const tubes=Array.from({length:COLS*ROWS},(_,i)=>[(i%COLS-(COLS-1)/2)*PX,CENTRE[1]+((i/COLS|0)-(ROWS-1)/2)*PY,NOSE+.05])
-export function pod(p){
-  const f=p.at(CENTRE),w=1.6,h=1.6,c=.2
-  const P=[[-w/2,-h/2+c],[-w/2+c,-h/2],[w/2-c,-h/2],[w/2,-h/2+c],[w/2,h/2-c],[w/2-c,h/2],[-w/2+c,h/2],[-w/2,h/2-c]]
-  const box=new Shell('z',[[-1.22,fit(P,.8)],[-.9,P],[.86,P]])
-  box.piece(f,'graphite',-1.22,-.7,{bevel:.034}).piece(f,'light',-.65,.5,{bevel:.04}).piece(f,'graphite',.54,.86,{bevel:.02}).band(f,'white',.6,.655,.01,.005)
-  // The rim stands proud of the tubes, so the rockets sit in shadow.
-  f.border('light',P,.84,1.2,.1,.02);f.pad('gap',[0,0,.865],w-.16,h-.16,.03,.12,.006)
-  for(const [x,y] of tubes){
-    const q=f.at([x,y-CENTRE[1],.88])
-    q.hoop('mid',[0,0,.11],'z',.195,.16,.24,.012,28);q.turn('warhead',O,'z',f.lite?[[.115,0],[.092,.1],[.012,.21]]:[[.115,0],[.115,.03],[.088,.11],[.036,.19],[.006,.212]],f.lite?10:20)
-    if(!f.lite){q.disk('gap',O,'z',.165,.03,.004,24);q.disk('dark',[0,0,.012],'z',.122,.03,.004,20)}
-  }
-  for(let i=0;i<COLS-1;i++)for(let j=0;j<ROWS-1;j++)f.pad('frame',[(i-.5)*PX,(j-.5)*PY,.93],.09,.09,.1,.025,.008)
-  const e=edges(box)
-  for(const k of [e.out,e.in]){
-    const o=box.on(f,k,-.1,.5);seam(o,[-.56,-.5],[-.56,.5]);
-    o.panel('armor',[[-.42,-.42],[-.42,.3],[-.3,.42],[.42,.42],[.42,-.3],[.3,-.42]],-.05,.04,.026,.03,.011)
-    pin(o,[[-.34,-.33],[.34,.33],[-.34,.24],[.34,-.24]],.04,.024);box.rivets(f,k,.42,[.1,.5,.9],.023).rivets(f,k,-.84,[.16,.84],.023)
-    if(k===e.out)text(o).code(0,.19,.04,.34,'ivory','12');else o.grille([0,.04,.04],.54,.5,5,'mid',.06)
-  }
-  // Roof plate that hoods the tubes.
-  const roof=box.on(f,e.up,.22,.5)
-  slab(roof.at([0,0,.1],[0,0,PI]),'armor',[[-.5,-1.06],[-.6,-.92],[-.6,.58],[-.42,.78],[.42,.78],[.6,.58],[.6,-.92],[.5,-1.06]],{t:.1,c:.045,back:.03})
-  const lid=box.on(f,e.up,.1,.5).at([0,0,.1]);lid.grille([0,-.1,0],.7,.5,5,'mid',.07);pin(lid,[[-.46,.3],[.46,.3],[-.46,-.42],[.46,-.42]],0,.026)
-  for(const k of [e.upout,e.upin])box.rivets(f,k,-.5,[.5],.028).rivets(f,k,.36,[.5],.028).rivets(f,k,-.82,[.5],.028)
-  for(const x of [-.5,.5]){const l=box.on(f,e.up,-.83,.5+x*.7);l.pad('frame',O,.1,.2,.12,.03,.01);l.hoop('nickel',[0,0,.1],'x',.08,.048,.05,.01,20)}
-  // Blast doors at the rear.
-  const rear=f.face([0,0,-1.22],'z',-1)
-  for(const k of [-1,1]){const d=rear.at([k*.3,0,0]);d.panel('mid',shape(.52,1.06,.08),-.05,.05,.028,.036,.012);for(let i=0;i<3;i++){d.hoop('frame',[0,-.33+i*.33,.06],'z',.135,.09,.06,.01,24);if(!f.lite)d.disk('gap',[0,-.33+i*.33,.05],'z',.095,.02,.004,20)}}
-  text(rear).code(0,-.62,0,.12,'ivory','HE')
-  // Trunnions and the lug for the elevation ram.
-  for(const k of [-1,1])p.disk('frame',[k*.8,0,0],'x',.26,.16,.02,32)
-  const belly=f.at([0,-h/2,.5]);belly.pad('mid',[0,-.03,-.16],.5,.08,.7,.03,.012);for(const k of [-1,1])belly.pad('frame',[k*.13,-.1,.0],.08,.2,.26,.04,.012)
-}
-// Fixed yoke on the shoulder deck. The origin is the top of the launcher foot.
-export const PIVOT=[0,.88,0]
-export function cradle(f){
-  f.disk('frame',[0,.02,0],'y',.42,.14,.02,40);f.disk('bronze',[0,.1,0],'y',.36,.05,.01,36)
-  f.hull('graphite','x',[[-1.06,0,.2,.42,.2,.05],[-.6,0,.17,.62,.24,.07],[.6,0,.17,.62,.24,.07],[1.06,0,.2,.42,.2,.05]],.022)
-  for(const k of [-1,1]){
-    const q=f.at([k*.965,0,0],[0,k*PI/2,0])
-    q.plate('dark','z',mirrorX([[.34,.14],[.3,.44],[.26,1.02],[.13,1.18]]),-.07,.05,.02)
-    const c=q.at([0,.88,.05]);if(k>0)c.hub(O,.25,'mid',8);else boss(c,O,.25);q.panel('armor',mirrorX([[.24,.18],[.22,.36],[.18,.56]]),-.02,.1,.018,.024,.009);pin(q,[[0,.28],[0,.48]],.1,.024)
-  }
-  for(const x of [-.12,.12])f.pad('frame',[x,.26,.34],.08,.24,.2,.04,.012)
-  f.hose('rubber',[[-.36,.1,-.16],[-.56,.14,-.4],[-.84,-.02,-.36],[-.88,-.5,-.2]],.06);f.disk('mid',[-.88,-.46,-.2],'y',.11,.1,.014,16)
 }

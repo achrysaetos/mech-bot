@@ -202,11 +202,12 @@ export const wear=battle=>{
       const {plate}=z,full=e.mech.zones[z.name].plate
       let through=1
       if(plate?.[side]>0){
-        const leak=MathUtils.lerp(...LEAK,1-plate[side]/z.whole[side])
+        // Hot steel stops as much as cold steel worn that far. The hook says how hard it is, 1 for cold.
+        const hard=battle.ask('hard',1,e,z,side),stops=plate[side]*hard,leak=MathUtils.lerp(...LEAK,1-stops/z.whole[side])
         through=leak
-        if(amount<plate[side])plate[side]-=amount
+        if(amount<stops)plate[side]=max(0,plate[side]-amount/hard)
         else{
-          const over=(amount-plate[side])/amount
+          const over=(amount-stops)/amount
           through=over+(1-over)*leak;plate[side]=0
           battle.emit('breach',{who:e.id,by:by.id,zone:z.name,side,at:round(at),dir:round(dir)})
         }

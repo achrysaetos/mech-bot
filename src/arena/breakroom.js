@@ -129,7 +129,7 @@ const KINDS=[
     why:f=>`Nothing is failing, and no armour is open.${coreLevel(f)?' The frame of the core cannot be patched.':''}`,
     show(f,{zone}){
       const name=partName(f.mech,zone).toLowerCase(),guns=new Set(gunsOf(f,zone).map(id=>plain(f.mech.weapons[id].name)))
-      const gains=returns(f,zone)?[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed?['your speed']:[]]:[]
+      const gains=returns(f,zone)?[...[...guns].filter(g=>!name.includes(g)).map(g=>'the '+g),...f.mech.zones[zone].lost.speed<1?['your speed']:[]]:[]
       return [el('p',{},f.zones[zone].lost?f.mech.zones[zone].sheds?'Shot off.':'Dead.':gone(f,zone)?'Not in its hand.':(condition(f,zone)||'Worn')+'.'),
         el('p',{},f.zones[zone].vital?'Gets new armour and new machinery. The frame stays as it is.':`Comes back as new${gains.length?', with '+list(gains):''}.`)]
     }},

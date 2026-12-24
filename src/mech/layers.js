@@ -5,6 +5,7 @@
 //   handling    aiming, firing, reloads, gun changes, stances
 //   slack       worn arms, turrets and barrels
 //   limp        what worn machinery does to the way it walks and stands
+//   jets        leaps, sideways kicks and overdrive from the back
 //   reactions   hits, stumbles, falls, getting up
 //   clear       guns and shields stay off the floor, also in a stumble
 //   scene       entrances, crew breaks, finishing blows, victory
@@ -14,8 +15,9 @@ import {handling} from './handling.js'
 import {slack} from './slack.js'
 import {limp} from './limp.js'
 import {clear} from './clear.js'
+import {jets} from './jets.js'
 import {reactions} from './reactions.js'
 import {scene} from './scene.js'
 import {follow} from './follow.js'
 
-export const stack=(extra=[])=>[carriage,handling,slack,limp,reactions,clear,scene,...extra,follow]
+export const stack=(extra=[])=>[carriage,handling,slack,limp,jets,reactions,clear,scene,...extra,follow]
