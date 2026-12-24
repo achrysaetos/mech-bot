@@ -1,11 +1,14 @@
 // npm run speed [-- --mechs=a,b]    What a fight asks of the graphics card, against the budget.
+// A mech with other gear on: --mechs=broadside+left:flamethrower+armor:heavy,kestrel+shoulders:napalm
 // Counts only: this may run on a machine that draws in software, where times mean nothing.
 // The numbers and the reasons are in src/speed/README.md. It fails when a limit is passed.
 import {statSync} from 'node:fs'
 import {launch, pageURL} from './browser.mjs'
+import {read} from '../src/armory/loadout.js'
 
 const flags=Object.fromEntries(process.argv.slice(2).filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
 const duel=flags.mechs?.split(',')??['kestrel','thunderhead']
+const entries=duel.map(words=>{const [id,...wear]=words.split('+');return wear.length?{id,loadout:read(wear.join())}:{id}})
 const LIMITS={triangles:600e3,calls:100,shaders:0,geometries:0,textures:0,'card memory, MB':400,'page, MB':12}
 // How much memory every texture and target takes on the card. Counted where the browser hands them over.
 function ledger(){
@@ -55,7 +58,7 @@ try{
       had=now
     }
     return {most,news,grew:Object.fromEntries(Object.keys(had).map(k=>[k,had[k]-start[k]])),total:had,memory:cardMemory()}
-  },duel)
+  },entries)
   const {most,grew}=found,page_=statSync('index.html').size/1048576
   const rows={triangles:most.triangles,calls:most.steps.filter(s=>s.name===most.name).reduce((n,s)=>n+s.calls,0),...grew,'card memory, MB':found.memory,'page, MB':page_}
   console.log(duel.join(' against ')+', busiest picture at '+most.at+' s:')
