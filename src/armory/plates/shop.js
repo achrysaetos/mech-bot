@@ -62,7 +62,17 @@ export function skin(points,faces,{core,out=.2,t=.16,pair}){
   return {hit:laid.map(([,l])=>box(l,t)),draw:(f,mat='armor')=>Object.fromEntries(laid.map(([k,l])=>[k,plate(f,mat,l,t)]))}
 }
 export function field(g,edge=.12,mat='armor'){g.panel(mat,insetPoly(g.outline,edge),-.03,.03,.022,.026,.009)}
-export function bolts(g,points,r=.034){for(const [x,y] of points)g.bolt(x,y,0,r)}
+export function bolts(g,points,r=.034){for(const p of points)g.bolt(...onto(insetPoly(g.outline,.06),p),0,r)}
+// A bolt that would sit beside its plate goes to the nearest place near the rim.
+function onto(rim,[x,y]){
+  let inside=true,least=Infinity,spot
+  rim.forEach(([a,b],i)=>{
+    const [c,d]=rim[(i+1)%rim.length],u=c-a,v=d-b,k=max(0,min(1,((x-a)*u+(y-b)*v)/(u*u+v*v||1))),at=[a+u*k,b+v*k],far=Math.hypot(x-at[0],y-at[1])
+    if(u*(y-b)-v*(x-a)<0)inside=false
+    if(far<least){least=far;spot=at}
+  })
+  return inside?[x,y]:spot
+}
 
 const PAD=.05                       // metres that a tray stands off the face
 const seat=(joint,on,[u,v,w=0],scale)=>{
