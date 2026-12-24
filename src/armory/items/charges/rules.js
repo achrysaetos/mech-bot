@@ -67,7 +67,7 @@ export const rules=battle=>{
     s.spent=true;battle.fields.push(p)
     battle.emit('stick',{who:s.who,weapon:ID,shot:s.id,field:p.id,at:flat(foot),dir:flat(out),on:p.on&&{who:p.on.who,zone:p.on.zone},...hit.material&&{material:hit.material}})
   }
-  // It has lost its hold and drops. One that has been set off goes off instead.
+  // It has lost its hold and drops. One that has been set off goes off where it is instead.
   function slip(p){
     p.spent=true
     const shot=launch(battle.fighters[p.who],p.spec,middle(p),p.out.clone().multiplyScalar(1.5))
@@ -115,8 +115,9 @@ export const rules=battle=>{
         cues['spun.'+ID]=s.bend
       }
       for(const p of stuck()){
-        if(!holds(p)){p.fuse?blast(p):slip(p);continue}
-        if(p.on){const {drive}=battle.fighters[p.on.who];p.at.copy(drive.locate(p.on.joint,p.on.at));p.out.copy(drive.heading(p.on.joint,p.on.out))}
+        const held=holds(p)
+        if(!held&&!p.fuse){slip(p);continue}
+        if(held&&p.on){const {drive}=battle.fighters[p.on.who];p.at.copy(drive.locate(p.on.joint,p.on.at));p.out.copy(drive.heading(p.on.joint,p.on.out))}
         if(p.fuse&&(p.fuse.left-=dt)<=0)blast(p)
       }
     },

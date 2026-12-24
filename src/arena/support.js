@@ -12,6 +12,7 @@ const {random,min,PI}=Math,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const colour=(r,g,b)=>new T.Color(r,g,b),EMBER=colour(1,.34,.07),WHITE=colour(1,.82,.58),GLOW=colour(1,.26,.05),GREY=colour(.8,.82,.86)
 const SOOT=[.052,.047,.043],POWDER=[.21,.2,.19]
 const ROUNDS=6,BEAT=.026                                // rounds in one burst of the anti-missile gun, seconds between two
+const PACE=330,TAIL=2.8                                 // m/s and length of its tracers, in metres
 const FUSE=.2,THROW=44                                  // seconds until a canister bursts, m/s
 const MOST=96                                            // pieces in the air at once
 const p=V(),q=V(),n=V(),turn=new T.Quaternion(),place=new T.Matrix4(),size=V(),UP=V(0,1,0),FORE=V(0,0,1)
@@ -62,7 +63,7 @@ export function support({root,fx,eye,software,pipeline}){
   const group=new T.Group();root.add(group)
   const screen=smokescreen({root:group}),bits=pieces(group),streaks=new Streaks(60),flares=new Flares(60),{gas}=fx
   group.add(air(streaks.sheet.mesh),air(flares.sheet.mesh))
-  let cast=[],battle=null,bursts=[]
+  let cast=[],battle=null,bursts=[],tracers=[]
   // The canister bursts above the mech. Burning flakes arc down and drag the first white threads with them.
   function burst(at,cloud){
     const {x,y,z}=at
@@ -77,11 +78,11 @@ export function support({root,fx,eye,software,pipeline}){
   // One round of a burst: a tongue of flame, a tracer and an empty case.
   function crack(b){
     const {fighter}=cast[b.who],at=fighter.drive.muzzle(b.mount).at,dir=n.copy(b.to).sub(at),far=dir.length();dir.divideScalar(far)
-    const {x:i,y:j,z:k}=dir,{x,y,z}=at,miss=b.first?0:.8,vel=fighter.drive.vel
-    const X=x+i*far*(1+miss)+between(-miss,miss),Y=y+j*far*(1+miss)+between(-miss,miss),Z=z+k*far*(1+miss)+between(-miss,miss)
-    streaks.bolt(X,Y,Z,x,y,z,.05,.05,WHITE,b.left%2?9:4,1.2)
-    flares.add(x+i*.2,y+j*.2,z+k*.2,.75,.035,WHITE,9)
-    if(b.left%2)gas.add(JET,x,y,z,vel.x+i*3,vel.y+j*3,vel.z+k*3,{size:between(.8,1.1),life:.09,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.55})
+    const {x:i,y:j,z:k}=dir,{x,y,z}=at,vel=fighter.drive.vel
+    // The first one has already struck when the rules report it, so it starts well on its way.
+    tracers.push({at:at.clone().addScaledVector(dir,b.first?far*.45:0),way:dir.clone().addScaledVector(q.randomDirection(),b.first?0:.02).normalize(),left:b.first?far*.55:far+14})
+    flares.add(x+i*.2,y+j*.2,z+k*.2,.42,.03,WHITE,6)
+    gas.add(JET,x,y,z,vel.x+i*3,vel.y+j*3,vel.z+k*3,{size:between(.75,1.15),life:.08,color:POWDER,burn:1.2,glare:7,way:[i,j,k],drag:3,opacity:.5})
     fx.spit(q.copy(at).addScaledVector(dir,-1.1),p.set(k,0,-i).multiplyScalar((b.mount.endsWith('2')?1:-1)*between(2.5,4)).add(vel).setY(between(2,3.5)),.12)
     b.first=false
   }
@@ -138,7 +139,7 @@ export function support({root,fx,eye,software,pipeline}){
   }
   return {
     reset(match,all){
-      cast=all;battle=match.battle;bursts=[];screen.reset();bits.live.length=0;streaks.rows.count=flares.rows.count=0
+      cast=all;battle=match.battle;bursts=[];tracers=[];screen.reset();bits.live.length=0;streaks.rows.count=flares.rows.count=0
     },
     event(e){show[e.type]?.(e)},
     update(dt){
@@ -154,6 +155,8 @@ export function support({root,fx,eye,software,pipeline}){
       }
       if(!(dt>0))return
       for(const b of bursts)for(b.wait-=dt;b.left>0&&b.wait<=0;b.wait+=BEAT){crack(b);b.left--}
+      for(const t of tracers){t.at.addScaledVector(t.way,PACE*dt);t.left-=PACE*dt}
+      tracers=tracers.filter(t=>t.left>0)
       bursts=bursts.filter(b=>b.left>0&&cast[b.who].fighter.alive)
       streaks.step(dt);flares.step(dt)
       bits.step(dt,it=>{
@@ -176,6 +179,7 @@ export function support({root,fx,eye,software,pipeline}){
       streaks.sheet.uniforms.thin.value=2*Math.tan(camera.fov*PI/360)/(software?520:900)
       streaks.begin();flares.begin()
       for(const it of bits.live)if(it.burns&&it.at.y>.1)flares.now(it.at.x,it.at.y,it.at.z,.3+.16*it.scale*Math.sin(it.age*61+it.life*9)**2,WHITE,4*(1-it.age/it.life))
+      for(const {at,way} of tracers)streaks.now(at.x,at.y,at.z,at.x-way.x*TAIL,at.y-way.y*TAIL,at.z-way.z*TAIL,.055,WHITE,9,1.2)
       streaks.end();flares.end();bits.draw();screen.face(camera,pipeline?.quality.smoke)
       const own=cast[eye.watch]?.fighter
       screen.watch(own?.alive?p.copy(own.drive.pos).setY(own.drive.altitude+own.mech.height*.55):null,own?own.mech.height*.5:0)
