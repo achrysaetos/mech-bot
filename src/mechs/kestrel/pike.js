@@ -53,10 +53,10 @@ const SHELL=box(-.29,.29,-.4,.34,.12)       // section of the housing behind the
 function receiver(f){
   // Housing that the bolt runs back into. It is open in front, so that the bolt shows.
   f.hull('graphite','z',[-1.46,-.42].map(z=>[z,0,0,0,0,SHELL]),.018)
-  // The breech: a floor, a wall on the side of the arm and two rails above. Open outboard, and at the top for the rounds.
+  // The breech: a floor, a wall on the side of the arm and a rail across from it. Open outboard, and at the top for the rounds.
   f.plate('dark','x',box(-.44,.6,-.4,.34,.02),.18,.29,.01)
   f.pad('dark',[-.05,-.305,.07],.48,.19,1.04,.03)
-  for(const x of [-.235,.235])f.pad('graphite',[x,.265,.07],.11,.15,1.04,.025)
+  f.pad('graphite',[-.235,.265,.07],.11,.15,1.04,.025)
   if(!f.crowd)f.pad('gap',[.175,0,.07],.012,.44,.98,.01,.003)
   const o=side(f,.285)
   o.border('frame',box(-.45,.55,-.235,.225,.08),-.06,.05,.05,.014)
@@ -93,7 +93,7 @@ function tower(f){
   if(!f.crowd)for(const s of [-1,1])f.pad('dark',[s*.2,.2,.06],.05,.12,.9,.012,.005)
   // Stop in front, that the noses of the rounds slide down on.
   f.pad('graphite',[0,.5,z1+.02],.44,.44,.07,.06,.012)
-  f.pad('graphite',[0,.5,z0-.02],.44,.44,.06,.06,.012)
+  f.pad('graphite',[0,.5,z0-.02],.44,.44,.04,.06,.012)
   const lid=[[-.27,.62],[-.27,.94],[-.17,1.05],[.17,1.05],[.27,.94],[.27,.62]]
   f.hull('armor','z',[[z0-.05,0,0,0,0,lid],[z1-.16,0,0,0,0,lid],[z1+.08,0,0,0,0,lid.map(([x,y])=>[x*.86,y>.7?y-.1:y])]],.02)
   if(!f.crowd)f.border('frame',box(-.285,.285,z0-.065,z1+.095,.03),-.66,-.6,.05,.008,'y')
@@ -191,7 +191,7 @@ function bolt(g){
 // Breech, barrel and piston rods, as far as the yoke that ties them together.
 function barrel(g){
   const f=g.at([AXIS,0,0])
-  if(!f.crowd)pipe(f,'steel/mid',[[CASE+.012,FACE+.42],[CASE+.012,FACE+.03],[CASE+.03,FACE],[.225,FACE],[.232,FACE+.02],[.232,FACE+.16],[.212,FACE+.18],[.212,FACE+.42]],30)
+  if(!f.crowd)pipe(f,'steel/mid',[[CASE+.012,FACE+.408],[CASE+.012,FACE+.03],[CASE+.03,FACE],[.225,FACE],[.232,FACE+.02],[.232,FACE+.16],[.212,FACE+.18],[.212,FACE+.408]],30)
   f.turn('dark',O,'z',[[.17,FACE+.4],[.212,FACE+.41],[.212,YOKE+.02],[.17,YOKE+.03]],30)
   for(const y of [-RAM,RAM]){f.link('chrome',[0,y,1.78],[0,y,YOKE-.02],.066,.005,22);if(!f.crowd)f.disk('nickel',[0,y,YOKE+.12],'z',.08,.08,.012,6)}
   f.plate('graphite','z',[[-.15,-.48],[.15,-.48],[.27,-.2],[.27,.2],[.15,.48],[-.15,.48],[-.27,.2],[-.27,-.2]],YOKE-.06,YOKE+.1,.022)
@@ -218,8 +218,8 @@ function front(g){
   const [w,h,c]=[.68,.62,.17]
   for(const [z,t,k] of [[4.84,.11,.9],[5.11,.1,1],[5.41,.16,1]])pierced(f,'soot/dark',shape(w*k,h*k,c*k),BORE+(z>5.3?.012:.02),z-t/2,z+t/2,.016)
   for(const s of [-1,1]){
-    f.plate('soot/dark','x',[[4.8,.2],[4.8,.27],[5.0,.31],[5.45,.31],[5.45,.2]].map(([z,y])=>[z,s*y]),-.19,.19,.014)
-    if(!far)for(const z of [4.975,5.25])f.at([0,s*.316,z]).pad('steel/mid',O,.2,.02,.1,.02,.006,'y')
+    f.plate('soot/dark','x',[[4.8,.2],[4.8,.262],[5.0,.302],[5.45,.302],[5.45,.2]].map(([z,y])=>[z,s*y]),-.19,.19,.014)
+    if(!far)for(const z of [4.975,5.25])f.at([0,s*.309,z]).pad('steel/mid',O,.2,.02,.1,.02,.006,'y')
   }
   if(!far)pipe(f,'steel/mid',[[BORE,5.4],[BORE+.05,5.4],[BORE+.05,MUZZLE],[BORE+.012,MUZZLE],[BORE,MUZZLE-.02]],30)
   if(!far)pipe(f,'gap',[[BORE-.006,4.3],[BORE+.002,4.3],[BORE+.002,5.38],[BORE-.006,5.38]],24)

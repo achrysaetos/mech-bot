@@ -529,7 +529,7 @@ const tests={
   },
   'it turns an open side away, or holds its shield there, and goes on shooting'(){
     for(const [id,gun] of [['stiletto','smg'],['kestrel','pike']]){
-      const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:20,skill:.9,each:({battle})=>{
+      const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:18,skill:.9,each:({battle})=>{
         const [a,b]=battle.fighters
         a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
         if(battle.time>4)a.zones.legR.plate.front=0
@@ -584,7 +584,7 @@ const tests={
       let shots=0
       const off=[],{me}=duel('kestrel','thunderhead',{ground:open,seconds:40,skill,until:()=>shots>=14,each:({battle,phase,pilots:[p]})=>{
         const [a,b]=battle.fighters
-        a.works['barrel.pike'].bent=[1,0];a.wound({'barrel.pike':1});a.heat=0;a.drive.pos.set(0,0,0);place(b,0,50,Math.PI)
+        a.works['barrel.pike'].bent=[1,0];a.wound({'barrel.pike':1});a.drive.pos.set(0,0,0);place(b,0,50,Math.PI)
         for(const f of [a,b])f.zones.core.hp=f.zones.core.max
         b.restore('core');b.mend('legL',1);b.mend('legR',1)
         if(phase==='fight')for(const e of battle.events)if(e.type==='fire'&&e.who===0&&e.weapon==='pike'&&++shots>6&&p.mark)off.push(Math.atan2(e.dir[0],e.dir[2])-Math.atan2(p.mark.x-e.at[0],50+p.mark.z-e.at[2]))
