@@ -19,17 +19,21 @@ export const LEAP={
 }
 const FALL=17.5      // m/s of a landing that hits as hard as the item says
 const HEAVY=45       // tonnes of a mech that lands as hard as the item says
-const CLEAR=1.2      // metres from a wall in which it steers to come down
+const CLEAR=.5       // metres from a roof in which it comes down
+const DODGE=60       // m/s² with which the engines throw it off a roof
 
 const ID='leapjets',falling=(h,vy,g)=>(vy+sqrt(vy*vy+2*g*max(0,h)))/g
 export const rules=battle=>{
   const acts=new Map()
-  // Where it comes down, clear of the cover.
-  function clear(f,v,dt){
-    const {drive,mech}=f,left=falling(drive.altitude,drive.vy,mech.chassis.gravity),spot=drive.pos.clone().addScaledVector(v,left),r=mech.chassis.radius+CLEAR
+  // It does not come down on a roof. As soon as the pilot could no longer steer clear of one, the engines do it.
+  function clear(f,v,dt,sink){
+    const {drive,mech}=f,{altitude,vy}=drive,r=mech.chassis.radius+CLEAR
     for(const s of battle.solids){
-      const out=escape(s,spot,r)
-      if(out)v.add(out.setLength(min(out.length()/max(.2,left),LEAP.steer*dt)))
+      if(altitude<=s.height)continue
+      const left=max(.05,falling(altitude-s.height,vy,sink)),out=escape(s,drive.pos.clone().addScaledVector(v,left),r)
+      if(!out)continue
+      const need=2*out.length()/left**2
+      if(need>LEAP.steer)v.addScaledVector(out.normalize(),min(need,DODGE)*dt)
     }
   }
   function land(f,act){
@@ -74,7 +78,7 @@ export const rules=battle=>{
       const {vel}=act,{forward=0,side=0}=act.want??{},want=turned(vector(side,0,forward),drive.yaw)
       if(act.sent&&hypot(drive.vel.x-act.sent.x,drive.vel.z-act.sent.z)>.4)vel.copy(drive.vel)
       if(want.lengthSq()>.01)vel.add(want.setLength(LEAP.speed).sub(vel).clampLength(0,LEAP.steer*dt))
-      if(drive.vy<0)clear(f,vel,dt)
+      if(act.phase!=='burn')clear(f,vel,dt,act.phase==='dive'?LEAP.dive+gravity:gravity)
       drive.vel.copy(vel);act.sent=vel.clone()
     }
     if(act.phase==='rest'&&act.t>=LEAP.rest*tempo)acts.delete(f.id)

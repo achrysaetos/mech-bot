@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {Battle} from '../src/combat/battle.js'
 import {escape} from '../src/combat/contact.js'
 import {Match} from '../src/arena/match.js'
+import {COVER} from '../src/arena/grounds.js'
 import {LEAP} from '../src/armory/items/leapjets/rules.js'
 import {KICK} from '../src/armory/items/sidejets/rules.js'
 import {mechIds, loadMech} from './mechs.mjs'
@@ -73,6 +74,16 @@ const tests={
       assert.ok(battle.solids.every(s=>(escape(s,f.drive.pos,mech.chassis.radius)?.length()??0)<.6),`${mech.id} stands in a block at ${f.drive.pos.toArray().map(n=>n.toFixed(1))}`)
       const at=f.drive.pos.clone(),free=[{forward:-1},{side:1},{forward:1},{side:-1}].some(way=>{run(1,way);return f.drive.pos.distanceTo(at)>1})
       assert.ok(free,mech.id+' can not walk off')
+    }
+  },
+  'it does not sink through a roof, not even when it drops early'(){
+    for(const mech of all)for(const [kind,z] of [['dome',22],['rampart',24],['bulwark',20]])for(const cut of [0,1.1,1.6,2.1]){
+      const solid={at:[1,z],...COVER[kind]},{battle,f,run,press}=stage(mech,'leapjets',{solids:[solid]}),[s]=battle.solids;run(.2)
+      let deep=0
+      press(5,t=>({forward:t<2,back:t<.05||cut&&t>cut&&t<cut+.05}),t=>{
+        if(f.drive.altitude>0&&f.drive.altitude<s.height)deep=Math.max(deep,escape(s,f.drive.pos,mech.chassis.radius)?.length()??0)
+      })
+      assert.ok(deep<.5,`${mech.id} is ${deep.toFixed(1)} m inside the ${kind}, dropped at ${cut} s`)
     }
   },
   'the legs are out of the stance before it leaps or kicks'(){
