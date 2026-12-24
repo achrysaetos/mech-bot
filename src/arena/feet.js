@@ -19,7 +19,7 @@ const RAIN=1.8                           // seconds before they land in which it
 const LIMP=.72                           // share of its walking speed below which it no longer trusts its legs
 const HURRY=2.1                          // seconds that the thrusters have to save over walking before it lights them for a way
 const CLOSER=6                           // metres to that place at which it lets go of them again
-const KEEP=[.6,2.6]                      // how much it likes the course that it has, and the seconds in which that fades
+const KEEP=[.6,2.6],STEPS=[.45,1.6]      // how much it likes the course that it has, and the seconds in which that fades. On a step out of cover, less
 export const PAUSE=1.6                   // seconds between two bursts of the thrusters at least
 const BURN=1.4                           // and that one of them lasts at least
 const FITFUL=.45                         // what it costs to cut one short, or to start the next too soon
@@ -96,7 +96,7 @@ export function steer(p,{at=null,pace:gait='walk',band=[20,60],care=.5,side=0,sh
   if(p.detour>0){p.detour--;return}
   // Every short burst rocks the whole mech, and nobody can read where it wants to go.
   const sick=breath(f)<SICK[0]&&!step?SICK[1]*p.skill:0,fitful=early?FITFUL:0
-  const settled=battle.time-p.since,now={score:p.gear<=fast?judge(p.way,p.gear)-(p.gear===2?sick:0)+KEEP[0]*exp(-settled/KEEP[1]):-Infinity,way:p.way,gear:p.gear}
+  const settled=battle.time-p.since,[keep,fades]=step?STEPS:KEEP,now={score:p.gear<=fast?judge(p.way,p.gear)-(p.gear===2?sick:0)+keep*exp(-settled/fades):-Infinity,way:p.way,gear:p.gear}
   let best=now
   const weigh=(way,gear)=>{const score=judge(way,gear)+(p.random()-.5)*mix(.2,.04,p.skill)-(gear===2!==lit?fitful:0)-(gear===2?sick:0);if(score>best.score)best={score,way,gear}}
   weigh(p.way,0)

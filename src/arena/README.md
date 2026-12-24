@@ -70,7 +70,7 @@ A pilot sends a mech the same inputs that a player would, and knows what a playe
 1. **Mind.** It sees a target only with a clear line. Behind cover or in smoke it guesses on from where the target was last, and hears it again after four seconds. It does not know what the target does there, and when it comes back into view, it needs a moment before it shoots.
 2. **Survey.** The fight in a few numbers: distance, heat, who has shots ready, who is open, what is left of its own legs and thrusters.
 3. **Plan.** Each mech has a book of plans in [pilots/](pilots/index.js). It takes the one that suits the moment and keeps it for at least the time in `hold`. The event `plan` (`who, plan, say`) tells the page.
-4. **Feet and hands.** [feet.js](feet.js) finds the way and dodges. After a dodge it needs a few seconds, and it mostly dodges to the same side. [gunnery.js](gunnery.js) judges what a shot is worth.
+4. **Feet and hands.** [feet.js](feet.js) finds the way and dodges. After a dodge it needs a few seconds, and it mostly dodges to the same side. It holds a course, and a burst of the thrusters lasts, because short ones only rock the mech. [gunnery.js](gunnery.js) judges what a shot is worth.
 
 `skill` makes the hand steadier, the reaction faster and the choice of plan sharper. It also decides how well a pilot chooses what to shoot at, and how well it looks after its own damage. It gives no extra health or damage.
 
@@ -128,7 +128,7 @@ A pilot sees what you wear. In the first moments of a round it names one thing a
 | Armour open on one side | It turns that side away as far as its guns allow, and further while they load. Kestrel keeps its shield before the hole, wherever a plate hangs. All like corners more |
 | Bad knees and hips | It does not jump, brakes earlier, and flies where it would have walked. Thunderhead digs in where it stands |
 | Bad thrusters | It walks. Stiletto stops diving at your back |
-| Sick reactor | It burns in short hops, and lets go just before the thrusters cut out |
+| Sick reactor | It walks more, and burns in short hops with a pause after each. A good one lets go just before the thrusters cut out |
 | Dead radiator | It fires less and opens the vents earlier |
 | Bent barrel | It learns to aim beside you, never quite enough, and comes closer |
 | Stuck or ruined gun | It fires another one, and any gun in a rack is worth the walk |
@@ -153,7 +153,7 @@ Each pilot has weak moments and strong ones. In a weak moment the player can dea
 | | `cut` | Hangs on your cable, plants its feet and shoots at the line | Weak | Shoot. It stands still |
 | With a mortar, napalm or grenades | `flush` | Calls it, stops, and fires over your wall or into your smoke. Its other guns wait for you | Strong | Leave at once, on the side that it does not look at |
 | With a harpoon | `hook` | Calls it, plants its feet, and hooks you from up to 48 m. Only if you are lighter | Strong | Put something solid between you |
-| With a shotgun or flamethrower | `rush` | Comes all the way in when your guns are empty | Strong | Back away. Keep one gun loaded |
+| With a shotgun or flamethrower | `rush` | Comes all the way in when your guns are empty. With a cold overdrive, when half of them are | Strong | Back away. Keep one gun loaded |
 | With charges | `trap` | Throws a charge on the way to you, and hides | Even | Do not follow. Shoot the lamp |
 | Kestrel | `off` | Backs away from a flamethrower or a shotgun | Even | Do not run after it with an empty gun |
 | Kestrel and Stiletto | `open` | Calls the part whose armour is gone, and runs round to that side | Even | Turn that side away, and stand firm |
