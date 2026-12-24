@@ -22,7 +22,7 @@ const CALL=4                   // seconds that the gunner's last call stays, bef
 const REST=10                  // seconds until the instruments go dark again with the reactor, and until it is told of again
 const DARK=.5,DIP=.3           // seconds that they are dark, and that they only dim in between
 const TIP=8                    // seconds between two pieces of advice
-const JOLT=[7,2*Math.PI*5,.3]  // the panels on their mounts: pixels that a hit of 60 throws them, how fast they swing, and how soon they stop
+const JOLT=[7,2*Math.PI*5,.3]  // the panel with the guns on its mount: pixels that a hit of 60 throws it, how fast it swings, and how soon it stops
 
 const css=`
 #arenaDash{--x:max(26px,env(safe-area-inset-left));--y:max(20px,env(safe-area-inset-bottom));position:absolute;inset:0;pointer-events:none;text-shadow:0 0 2px #07090acc,0 1px 5px #07090a99}
@@ -274,7 +274,8 @@ export function cockpit({follow}){
     if(rest||f===me||!f.alive)put(harm,'')
     else{put(harm,just?call.text:faults(f).find(x=>x.seen&&x.id!=='core')?.seen??'');tone(harm,just)}
   }
-  // The cockpit takes the hits as well: its panels swing on their mounts, the lamp lights up, and worn sensors send noise.
+  // The cockpit takes the hits as well: the panel with the guns swings on its mount, the lamp lights up, and worn sensors
+  // send noise. The drawing of the own mech holds still, so that it can be read at a glance.
   function shake(dt){
     if(speedX||speedY||throwX||throwY){
       const [,hz,damp]=JOLT
@@ -284,7 +285,7 @@ export function cockpit({follow}){
       }
       if(hypot(throwX,throwY)<.2&&hypot(speedX,speedY)<8)throwX=throwY=speedX=speedY=0
       const move=throwX||throwY?`translate(${throwX.toFixed(1)}px,${throwY.toFixed(1)}px)`:''
-      mine.style.transform=kit.node.style.transform=move
+      kit.node.style.transform=move
     }
     const live=!!you?.alive&&match.phase!=='break',level=live?coreLevel(you):0,blur=live&&'optics' in you.works&&!you.zones[you.works.optics.zone].lost?you.strain.k.optics??0:live?1:0
     if(lamp.dataset.level!==String(level))lamp.dataset.level=level
