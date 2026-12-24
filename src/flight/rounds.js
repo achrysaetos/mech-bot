@@ -43,8 +43,8 @@ export const ROUNDS={
     smoke:{from:.08,spread:.075,dense:1.3,life:.7,tone:PALE,ragged:1,gap:1.6,curl:.5},ember:.07,glow:{power:60,radius:11}},
   siege:{body:'siege',spin:0,sway:[.12,.9],motor:{length:7,width:.36,power:11,lights:.06,flow:22},
     smoke:{from:.42,spread:.8,dense:3.6,life:2,tone:PALE,ragged:1,gap:2,curl:1.4},ember:.07,glow:{power:900,radius:30}},
-  // Burning fuel is drawn by src/arena/fx/fire.js, the stream and what flies out of a canister.
-  fuel:{},
+  // `layer` draws this one, in src/arena/fx/: burning fuel, in a stream or out of a drum.
+  fuel:{layer:'fire'},
   napalm:{body:'drum',spin:.3,tumble:1.1,every:1,tracer:{hue:HOT,power:5,width:.05},
     smoke:{from:.06,spread:.06,dense:.2,life:.6,tone:DARK,ragged:.85,gap:2,curl:.3},glow:{power:10,radius:7}},
   // Any slow, fat shell that fits nothing else.
