@@ -133,6 +133,14 @@ export function harpoon({root,fx,pipeline}){
     const {x,z}=leg.sole,a=-drive.vel.x/speed,c=-drive.vel.z/speed
     fx.spray(x,.08,z,a,.35,c,7,speed*1.1,.024,{wide:.55,life:.55});fx.burst('dust',p.set(x,.1,z),{size:.45+.06*speed})
   }
+  // A harpoon that nobody holds any more tips over, drops and slides.
+  function fall(s,dt){
+    const {at,way,speed}=s
+    speed.y-=GRAVITY*dt;at.addScaledVector(speed,dt)
+    if(at.y<.3){at.y=.3;speed.y=0;speed.multiplyScalar(exp(-5*dt));way.y=damp(way.y,0,9,dt)}
+    else way.lerp(n.copy(speed).normalize(),min(1,2*dt))
+    set(s.dart,at,way.normalize())
+  }
   function clear(){
     for(const g of guns){if(g.dart)give(g.dart);if(g.rope)back(g.rope);if(g.end)back(g.end.rope)}
     for(const s of stuck){give(s.dart);back(s.end.rope)}
@@ -146,10 +154,11 @@ export function harpoon({root,fx,pipeline}){
     g.end=new End(rope(LOOSE),from,at,n.copy(from).sub(at).normalize().multiplyScalar(9+16*pull).addScaledVector(Y,between(2,6)).clone());g.end.reel=26
     if(g.dart){give(g.dart);g.dart=null}
     if(g.rope){back(g.rope);g.rope=null}
-    // The far end stays in whoever it holds, and drags its cable along.
-    if(e.target===null||e.target===undefined||!l.joint)return
-    const open=take(g.gun,'open');if(stuck.length>=4)drop(stuck[0])
-    stuck.push({dart:open,who:l.target,zone:l.zone,l:{joint:l.joint,spot:l.spot,heading:l.heading},end:new End(rope(LOOSE),far,at,n.copy(far).sub(at).normalize().multiplyScalar(3+9*pull).addScaledVector(Y,3).clone())})
+    // The far end stays in whoever it holds and drags its cable along, or falls to the floor.
+    if(stuck.length>=4)drop(stuck[0])
+    const held=e.target!==null&&l.joint!==null
+    stuck.push({dart:take(g.gun,held?'open':'shut'),who:held?l.target:null,zone:l.zone,l:{joint:l.joint,spot:l.spot,heading:l.heading},
+      at:far,way:l.way.clone(),speed:l.way.clone().multiplyScalar(l.phase==='out'?g.w.spec.speed:-10),end:new End(rope(LOOSE),far,at,n.copy(far).sub(at).normalize().multiplyScalar(3+9*pull).addScaledVector(Y,3).clone())})
   }
   return {
     reset(match,cast){
@@ -164,7 +173,7 @@ export function harpoon({root,fx,pipeline}){
     },
     event(e){
       if(e.type==='restage'){for(const s of [...stuck])drop(s);return}
-      if(e.type==='crew'&&e.stage==='done'){for(const s of [...stuck])if(s.who===e.who)drop(s);return}
+      if(e.type==='crew'&&e.stage==='done'){for(const s of [...stuck])if(s.who===e.who||s.who===null)drop(s);return}
       const g=guns.find(g=>g.f.id===e.who&&g.w.id===e.weapon)
       if(!g)return
       if(e.type==='hook'){g.shake=1;if(g.dart)give(g.dart);g.dart=take(g.gun,'open');fx.shards(STEEL,...e.at,-e.dir[0],.4,-e.dir[2],5,8,.14,.6)}
@@ -199,9 +208,12 @@ export function harpoon({root,fx,pipeline}){
         sag(g,l,a,ring(g.dart,V()),time,dt)
       }
       for(const s of [...stuck]){
-        const e=battle.fighters[s.who],z=e.zones[s.zone]
-        if(z?.lost&&e.mech.zones[s.zone].sheds){drop(s);continue}
-        e.drive.locate(s.l.joint,s.l.spot,q);set(s.dart,q,heading(e,s.l,way))
+        if(s.who===null)fall(s,dt)
+        else{
+          const e=battle.fighters[s.who]
+          if(e.zones[s.zone].lost&&e.mech.zones[s.zone].sheds){drop(s);continue}
+          e.drive.locate(s.l.joint,s.l.spot,q);set(s.dart,q,heading(e,s.l,way))
+        }
         if(s.end.age<LIE)s.end.step(ring(s.dart,V()),dt);else s.end.rope.mesh.visible=false
       }
     }

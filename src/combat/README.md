@@ -179,7 +179,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 - The pull is one force on both mechs. Whoever has more weight, better feet, thrusters or a stance stays where they are. A light mech pulls itself to a heavy one.
 - A cable that goes taut while the two move apart takes that speed off both at once, and makes them stumble or fall. A hook in a leg is worse, and a hook in an arm shakes its guns.
 - Hauling makes heat, and a winch that overheats lets go.
-- Shots, beams and blasts on the cable cut it. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
+- Shots, beams and blasts cut a cable that holds somebody. So does an edge of cover that it lies over, in about a second under load. Then the gun needs 6 seconds to bring up its second harpoon.
 - A part that has a third of its health left or less, and can come off, comes off after half a second of pull.
 - Reactive bricks throw the harpoon off.
 

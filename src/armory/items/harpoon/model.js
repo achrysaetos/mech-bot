@@ -86,7 +86,7 @@ function body(f,fit){
   shoe(f,-.47)
   cheeks(f);trough(f);nose(f);motor(f);tube(f)
   f.hull('forged/dark','x',[[-.5,-.74,-.55,.34,.24,.04],[-.32,-.74,-.55,.26,.18,.04]],.012)
-  umbilical(f,fit,[-.37,-.64,-.76])
+  umbilical(f,fit,[-.37,-.64,-.62])
   if(fit)handle(f,fit,-.42)
 }
 // Two forged cheeks that carry the axle. The inner one is bolted to the shoe. The outer one is an open fork, so that
@@ -96,8 +96,8 @@ function cheeks(f){
   f.plate('haze','x',[[-1.2,-.62],[-1.12,.02],[-.92,.44],[-.66,.54],[-.34,.5],[.1,.3],[.62,.2],[1.5,-.12],[1.5,-.5],[1.2,-.72],[-1.0,-.86]],-.56,-.46,.022)
   // Seen from outside, +x of this face is +z of the gun.
   const o=f.face([X-.44,0,0],'x',-1)
-  o.plate('haze','z',[[z-.27,y+.12],[z-.14,y+.27],[z+.14,y+.27],[z+.27,y+.12],[.66,-.36],[.66,-.68],[.34,-.72],[z,y-.27]],-.05,.05,.02)
-  o.plate('haze','z',[[z-.27,y+.1],[z+.05,y+.2],[z+.1,y-.25],[-.98,-.74],[-1.22,-.74],[-1.22,-.5]],-.048,.048,.02)
+  o.plate('haze','z',[[z-.27,y+.12],[z-.14,y+.27],[z+.14,y+.27],[z+.27,y+.12],[.66,-.36],[.66,-.68],[.34,-.72],[z,y-.27]],-.043,.05,.02)
+  o.plate('haze','z',[[z-.27,y+.1],[z+.05,y+.2],[z+.1,y-.25],[-.98,-.74],[-1.22,-.74],[-1.22,-.5]],-.046,.046,.02)
   // Bearing caps with their bolts, and the end of the axle.
   for(const [h,m] of [[o.at([z,y,.05]),1],[f.face([-.46,y,z],'x'),0]]){
     h.disk('forged/dark',[0,0,.03],'z',.235,.09,.02,32);h.disk('copper/bronze',[0,0,.085],'z',.15,.05,.01,28);h.disk('edge/steel',[0,0,.115],'z',.105,.06,.014,24)
@@ -176,23 +176,23 @@ const face=(s,way)=>{const p=s.cut((s.lo+s.hi)/2);let best=0,far=-9;p.forEach((a
 
 // ---- what turns
 // Cable on the drum: one ridge for each turn, laid side by side.
-function turns(f,r,n){
-  if(far(f)){f.disk('wire/steel',DRUM,'x',r-.02,WIDE,.01,56);return}
-  const w=WIDE/n,rows=[[r-.09,-WIDE/2]]
-  for(let i=0;i<n;i++){const x=-WIDE/2+i*w;rows.push([r-w*.42,x+w*.02],[r-w*.12,x+w*.2],[r,x+w*.5],[r-w*.12,x+w*.8],[r-w*.42,x+w*.98])}
-  rows.push([r-.09,WIDE/2]);f.turn('wire/steel',DRUM,'x',rows,56)
+function turns(f,r,n,wide=WIDE){
+  if(far(f)){f.disk('wire/steel',DRUM,'x',r-.02,wide,.01,56);return}
+  const w=wide/n,rows=[[r-.09,-wide/2]]
+  for(let i=0;i<n;i++){const x=-wide/2+i*w;rows.push([r-w*.42,x+w*.02],[r-w*.12,x+w*.2],[r,x+w*.5],[r-w*.12,x+w*.8],[r-w*.42,x+w*.98])}
+  rows.push([r-.09,wide/2]);f.turn('wire/steel',DRUM,'x',rows,56)
 }
 function drum(f){
   const lite=far(f),q=f.at(DRUM)
   f.disk('forged/dark',DRUM,'x',.3,.72,.02,30)
-  turns(f,FULL-.075,8)
+  turns(f,FULL-.075,8,WIDE-.02)
   // The inner flange is the brake. The outer one carries the teeth, and four windows show how fast it turns.
   f.disk('steel/mid',[X+.33,DRUM[1],DRUM[2]],'x',FLANGE,.12,.02,56)
   const o=q.face([-WIDE/2-.045,0,0],'x',-1)
   pipe(o,'oxide',[[.6,-.045],[.76,-.045],[.76,.045],[.6,.045]],52,20);pipe(o,'forged/dark',[[.14,-.05],[.27,-.05],[.27,.06],[.14,.06]],30)
   for(let i=0;i<5;i++)o.at(O,[0,0,i*2*PI/5]).hull('oxide','y',[[.24,0,0,.17,.08,.02],[.63,0,0,.13,.08,.02]],.012)
   pipe(o,'steel/mid',[[.755,-.05],[.79,-.05],[.79,.05],[.755,.05]],52,20)
-  const n=lite?0:40,t=fine(o);for(let i=0;i<n;i++)t.at(O,[0,0,i*2*PI/n]).plate('steel/mid','z',[[.785,-.036],[.842,-.018],[.842,.018],[.785,.036]],-.048,.048,.004)
+  const n=lite?0:40,t=fine(o);for(let i=0;i<n;i++)t.at(O,[0,0,i*2*PI/n]).plate('steel/mid','z',[[.785,-.036],[.842,-.018],[.842,.018],[.785,.036]],-.034,.034,.004)
   if(!lite){ringOf(o,[0,0,.06],.205,10,.02);for(let i=0;i<5;i++)o.at(O,[0,0,i*2*PI/5]).pad('stencil',[0,.68,.047],.09,.1,.004,.01,.001)}
 }
 function sheave(f){
@@ -201,7 +201,7 @@ function sheave(f){
 }
 function pinion(f){
   const q=f.face([X-.345,DRUM[1]-.735,0],'x',-1);q.disk('steel/mid',O,'z',.115,.1,.01,20);q.disk('forged/dark',[0,0,.05],'z',.05,.1,.01,16)
-  if(!far(f)){const t=fine(q);for(let i=0;i<10;i++)t.at(O,[0,0,i*PI/5]).plate('steel/mid','z',[[.1,-.03],[.155,-.014],[.155,.014],[.1,.03]],-.048,.048,.004)}
+  if(!far(f)){const t=fine(q);for(let i=0;i<10;i++)t.at(O,[0,0,i*PI/5]).plate('steel/mid','z',[[.1,-.03],[.155,-.014],[.155,.014],[.1,.03]],-.037,.037,.004)}
 }
 // The brake band: it lies on the upper half of the inner flange and glows when the cable runs out under load.
 function band(f){
@@ -213,7 +213,7 @@ function band(f){
 function carriage(f){
   f.pad('forged/dark',[X,TOP-.09,.34],.24,.1,.14,.02,.01);f.pad('forged/dark',[X,TOP+.09,.34],.24,.08,.14,.02,.01)
   for(const s of [-1,1])f.disk('copper/bronze',[X+s*.075,TOP,.34],'y',.038,.12,.008,18)
-  f.link('wire/steel',[X,TOP,DRUM[2]],[X,TOP,.36],LINE,.004,10)
+  f.link('wire/steel',[X,TOP,DRUM[2]],[X,TOP,.36],LINE-.002,.004,10)
 }
 function run(f){f.link('wire/steel',[X,TOP,.34],lead,LINE,.004,10)}
 
@@ -250,5 +250,5 @@ function arm(f){
   q.hull('haze','x',[[.06,0,0,.15,.12,.03],[d-.24,0,0,.12,.1,.025]],.01)
   // A claw of three quarters of a ring, open to the side that it swings away from.
   const n=far(f)?5:9,open=.9,step=2*(PI-open)/n
-  for(let i=0;i<n;i++){const u=PI-(PI-open)+step*(i+.5),w=2*.215*Math.sin(step/2);q.at([d+.2*Math.cos(u),.2*Math.sin(u),0],[0,0,u]).pad(i%2?'steel/mid':'forged/dark',O,.055,w+.02,.12,.01,.004)}
+  for(let i=0;i<n;i++){const u=PI-(PI-open)+step*(i+.5),w=2*.215*Math.sin(step/2);q.at([d+.2*Math.cos(u),.2*Math.sin(u),0],[0,0,u]).pad(i%2?'steel/mid':'forged/dark',O,.055,w+.02,i%2?.12:.112,.01,.004)}
 }

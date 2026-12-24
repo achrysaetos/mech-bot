@@ -137,7 +137,7 @@ export const cable=(item,{lead,seat})=>battle=>{
     if(l.sawn>=1)snap(g,l.edge)
   }
   function hurt(l,amount,t,by){
-    if(l.phase==='home'||amount<=0)return
+    if(l.phase!=='haul'||amount<=0)return
     l.hp-=amount
     const g=guns.find(g=>g.w.line===l),at=l.from.clone().lerp(l.at,t)
     say('fray',l,{at:round(at),by,left:max(0,Math.round(l.hp/l.full*100)/100)})
