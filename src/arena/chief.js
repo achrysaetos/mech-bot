@@ -3,6 +3,7 @@
 import {says} from './condition.js'
 import {partName, plain} from './names.js'
 import {flaw} from '../combat/wear.js'
+import {lobs} from './gunnery.js'
 
 const SHARES=[[1/4,'a quarter'],[1/3,'a third'],[1/2,'half'],[2/3,'two thirds'],[3/4,'three quarters'],[1,'nearly all']]
 const share=n=>SHARES.reduce((a,b)=>Math.abs(b[0]-n)<Math.abs(a[0]-n)?b:a)[1]
@@ -41,7 +42,9 @@ function gun({hits,taken,foe}){
   const worst=Object.values(guns).sort((a,b)=>b.damage-a.damage)[0]
   if(!worst||taken<60||worst.damage<taken*.45)return
   const {spec,ids,damage}=worst,name=plural(worst.name,ids.size),they=many(name),windup=Math.min(...[...ids].map(id=>foe.weapons[id].spec.windup||0))
-  const hint=windup>=.5?`${they?'They need':'It needs'} ${windup} seconds before a shot. Move when you see it.`
+  const hint=lobs(spec)?`${they?'They shoot':'It shoots'} over walls. Do not wait behind one.`
+    :spec.cut?`${they?'They cut':'It cuts'} deeper the longer the beam stays on one part. Turn that part away.`
+    :windup>=.5?`${they?'They need':'It needs'} ${windup} seconds before a shot. Move when you see it.`
     :spec.range<=70?`${they?'They reach':'It reaches'} ${spec.range} m. Stay further out.`
     :spec.homing>=1?'Put cover between you before they arrive.'
     :spec.speed<=150?`From 100 m a shot takes ${(100/spec.speed).toFixed(1)} seconds to reach you. Change direction when you see it leave.`:''
