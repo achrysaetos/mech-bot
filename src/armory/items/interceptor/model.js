@@ -8,10 +8,15 @@ const PIVOT=[0,.62,.02],GUN=.36,LONG=1.34                       // the axle of t
 const MAST=[0,.9,-.4]                                           // the search bar turns on top of this
 const LAYER=.092,CLIP=[0,1,2,3]
 
-// `post` is how far the foot goes down until it is inside the body.
-function base(f,{post=.3}={}){
+// `post` is how far the foot goes down until it is inside the body. Where there is no body below, `arm` is how far it
+// reaches in towards the middle of the mech instead.
+function base(f,{post=.3,arm=0}={}){
   f.turn('cast/frame',O,'y',[[.27,-post],[.27,-.2],[.36,-.06],[.46,.02],[.46,.1],[.44,.12]],far(f)?10:f.lite?18:44)
-  if(post>.4)for(let i=0;i<4;i++)f.at(O,[0,i*PI/2+PI/4,0]).plate('steel/mid','x',[[.2,-post],[.44,-post],[.3,-.2],[.4,-.0],[.2,-.0]].map(([z,y])=>[z,y]),-.03,.03,.01)
+  if(post>.4)for(let i=0;i<4;i++)f.at(O,[0,i*PI/2+PI/4,0]).plate('steel/mid','x',[[.2,.04-post],[.44,.04-post],[.3,-.2],[.4,-.0],[.2,-.0]].map(([z,y])=>[z,y]),-.03,.03,.01)
+  if(arm){
+    f.hull('cast/frame','x',[[-arm,.29,-.22,.34,.4,.07],[.35-arm,.27,-.21,.34,.38,.07],[-.2,.06,-.17,.4,.3,.06],[.12,0,-.17,.36,.26,.06]],.02)
+    const t=f.face([.3-arm,-.012,.28],'y');t.pad('steel/mid',O,.42,.26,.05,.04,.012);bolts(t,[[-.15,-.08],[.15,-.08],[-.15,.08],[.15,.08]],.025,.03)
+  }
   // A tall one is a mast: two collars, and rungs up its back.
   if(post>1&&!far(f)){
     for(const y of [-.62,-1.15])f.hoop('steel/mid',[0,y,0],'y',.285,.09,.03,.008,28)
@@ -26,11 +31,11 @@ function house(f){
   f.disk('cast/frame',[0,.19,0],'y',.4,.08,.02,44)
   f.hull('armor','y',[[.22,0,-.08,.44,.68,.09],[.4,0,-.12,.44,.62,.1],[.62,0,-.24,.36,.36,.08],[.76,0,-.3,.28,.26,.06]],.022)
   for(const s of [-1,1]){
-    f.plate('steel/mid','x',[[-.3,.22],[-.3,.42],[-.12,.72],[.0,.77],[.1,.75],[.17,.64],[.26,.22]].map(([z,y])=>[z,y]),s*.175-.035,s*.175+.035,.014)
+    f.plate('steel/mid','x',[[-.3,.2],[-.3,.42],[-.12,.72],[.0,.77],[.1,.75],[.17,.64],[.26,.2]].map(([z,y])=>[z,y]),s*.175-.035,s*.175+.035,.014)
     const o=f.face([s*.22,.33,-.13],'x',s);bolts(o,[[-.2,.05],[.2,.05]],0,.02)
   }
   // The back is what its own pilot sees: a grille, a warning, a rail to climb it by.
-  const b=f.at([0,.34,-.43],[.06,PI,0]);b.grille([0,.02,.01],.3,.18,4,'steel/mid',.05);chevrons(b,[0,-.12,.012],.3,.05,5,'hazard')
+  const b=f.at([0,.34,-.427],[-.055,PI,0]);b.grille([0,.05,.01],.3,.16,4,'steel/mid',.05);chevrons(b,[0,-.07,.003],.3,.05,5,'hazard')
   f.disk('steel/mid',[0,.79,-.4],'y',.1,.1,.016,28);f.disk('copper/bronze',[0,.85,-.4],'y',.075,.03,.006,24)
   for(const s of [-1,1])f.hose('rubber',[[s*.1,.7,-.34],[s*.16,.8,-.24],[s*.14,.74,-.06]],.02)
 }
@@ -38,7 +43,7 @@ function house(f){
 function bar(f){
   const g=f.at(MAST)
   g.disk('steel/mid',[0,.05,0],'y',.055,.14,.01,20)
-  g.hull('dish/light','x',[[-.5,.17,-.02,.05,.2,.02],[-.26,.17,-.05,.06,.27,.025],[.26,.17,-.05,.06,.27,.025],[.5,.17,-.02,.05,.2,.02]].map(([t,y,z,w,h,c])=>[t,z,y,w,h,c]),.01)
+  g.hull('dish/light','x',[[-.5,.17,-.02,.06,.2,.015],[-.26,.17,-.05,.07,.27,.02],[.26,.17,-.05,.07,.27,.02],[.5,.17,-.02,.06,.2,.015]].map(([t,y,z,w,h,c])=>[t,z,y,w,h,c]),.008)
   if(!far(f))for(let i=0;i<9;i++)g.pad('dark',[(i-4)*.105,.17,-.012],.02,.2,.012,.004,.002)
   g.plate('steel/mid','x',[[-.05,.02],[.16,.02],[.2,.1],[.17,.12],[.12,.07],[-.05,.07]].map(([z,y])=>[z,y]),-.02,.02,.006);g.pad('dark',[0,.13,.18],.3,.05,.05,.014,.008)
 }
@@ -66,7 +71,7 @@ function guns(f){
     if(!far(f)){o.pad('gap',[s*.03,-.0,.013],.2,.07,.01,.02,.001);bolts(o,[[s*-.15,0],[s*.36,0]],.013,.018)}
     // The tray: four posts and a floor. The brass stands open between them, so one can count it.
     for(const z of [-.27,.13])for(const x of [-.15,.15])q.pad('steel/mid',[x,.31,z],.03,.4,.045,.008,.006)
-    for(const z of [-.27,.13]){q.pad('steel/mid',[0,.135,z],.33,.05,.05,.012,.006)}
+    for(const z of [-.27,.13]){q.pad('steel/mid',[0,.14,z],.3,.05,.034,.012,.006)}
     q.pad('steel/mid',[s*.15,.5,-.07],.032,.04,.43,.01,.006)
     // Chute for the empty cases.
     q.at([s*.13,-.1,-.14],[0,0,s*.5]).pad('dark',O,.16,.09,.2,.02,.01)

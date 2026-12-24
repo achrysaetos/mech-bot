@@ -501,8 +501,9 @@ const tests={
     for(const {of} of [few,many,empty])assert.deepEqual([...of('impact'),...of('fade')].map(e=>e.shot).sort((a,b)=>a-b),of('fire').map(e=>e.shot))
   },
   'the interceptor catches what falls from above, and saves its rounds behind a wall'(){
-    const wearer=carrier(['interceptor','smoke']),mortar=kestrel.wear({shoulders:'mortars'}),guarded=kestrel.wear({hip:'interceptor'})
-    for(const [yaw,reply] of [[Math.PI,{}],[3.9,{steer:1}],[2.7,{side:1}],[3.4,{forward:1}]]){
+    const wearer=carrier(['interceptor','smoke']),mortar=kestrel.wear({shoulders:'mortars'})
+    // Thunderhead carries it on its right shoulder, built as in a mirror.
+    for(const guarded of roster.filter(m=>m.id==='kestrel'||m.id==='thunderhead').map(m=>m.wear({hip:'interceptor'})))for(const [yaw,reply] of [[Math.PI,{}],[3.9,{steer:1}],[2.7,{side:1}],[3.4,{forward:1}]]){
       const {of}=fight(mortar,guarded,{far:55,yaw,ticks:560,toughness:4,reply:(b,i)=>({...reply,hip:i===0}),input:(b,i)=>({[mortar.weapons.mortars.slot]:i>120&&i<150,aim:b.fighters[1].centre.toArray(),target:1})})
       assert.ok(of('intercept').length>=of('fire').length-1);assert.equal(of('hit',1).length,0)
     }

@@ -77,7 +77,7 @@ function arm(f){
   // The motor: a finned drum, with the cable in its back.
   f.disk('cast/frame',[-.02,0,0],'x',.27,.34,.03,40)
   if(!far(f))for(let i=0;i<5;i++)f.disk('steel/mid',[-.14+i*.05,0,0],'x',.292,.02,.006,40)
-  const o=f.face([-.03,0,-.27],'z',-1);o.pad('steel/mid',[0,0,.0],.2,.24,.1,.03,.012);o.disk('copper/bronze',[0,-.03,.06],'z',.06,.05,.01,20)
+  const o=f.face([-.03,0,-.27],'z',-1);o.pad('steel/mid',[0,0,.0],.17,.24,.1,.03,.012);o.disk('copper/bronze',[0,-.03,.06],'z',.06,.05,.01,20)
   f.hose('rubber',[[-.03,-.03,-.32],[-.05,-.05,-.43],[-.2,-.06,-.47],[-.4,-.05,-.38],[-.62,-.03,-.2],[-.8,0,-.1]],.036)
   // The bearing on the side of the wheel, and the pawl: the wheel can only stand in three places.
   f.disk('steel/mid',[.165,0,0],'x',.23,.05,.012,40);f.disk('copper/bronze',[.2,0,0],'x',.18,.035,.008,32)
