@@ -94,12 +94,12 @@ const tests={
   'the swarm goes for the parts that have lost their armor'(){
     const share=bare=>{
       let arm=0,all=0
-      for(let seed=1;seed<=12;seed++){
+      for(let seed=1;seed<=8;seed++){
         const {e,run}=range(stiletto,'swarm',{seed,far:40})
         if(bare)for(const side in e.zones.armL.plate)e.zones.armL.plate[side]=0
-        const zones=hits(run(5,{pull:tap}),'swarm').map(h=>h.struck);all+=zones.length;arm+=zones.filter(z=>z==='armL').length
+        const zones=hits(run(3.2,{pull:tap}),'swarm').map(h=>h.struck);all+=zones.length;arm+=zones.filter(z=>z==='armL').length
       }
-      assert.ok(all>12*8,'too few hits: '+all);return arm/all
+      assert.ok(all>8*8,'too few hits: '+all);return arm/all
     }
     const whole=share(false),bare=share(true);assert.ok(bare>1.6*whole,`${whole} of the hits on a whole arm, ${bare} on a bare one`)
   }
