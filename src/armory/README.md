@@ -8,6 +8,7 @@ Everything that a mech can carry. One file in `items/` for each thing, and a pla
 | `slots.js` | The six slots, their names and their buttons |
 | `loadout.js` | What fits where, what a mech weighs, how that slows it down |
 | `outfit.js` | Puts a loadout on the blueprint of a class |
+| `plates/` | Heavy armor and reactive bricks: one file for each class says where they lie, `shop.js` draws them, `rules.js` says what they do |
 | `draft.js` | Boxes and tubes that stand in for a model that nobody has built yet |
 | `../arsenal/carry.js` | Hangs a gun on a hand, or an item on its seat |
 | `../combat/support.js` | What is left in the gear, and its buttons |
@@ -56,7 +57,7 @@ More fields, all of them optional:
 
 | Field | What |
 | --- | --- |
-| `gear:{full,runs}` | It has a button but is no gun. `full` is how often it works, `null` for without end. `runs:true` for something that is switched on. The state is `f.system(id)`: `pressed`, `held`, `left`, `rounds`, `on`, `clock`, `lost` |
+| `gear:{full,runs,zones}` | It has a button but is no gun. `full` is how often it works, `null` for without end. `runs:true` for something that is switched on. The state is `f.system(id)`: `pressed`, `held`, `left`, `rounds`, `on`, `clock`, `lost`. `zones` are more zones that belong to it, such as `drone0`: the crew brings them back with the gear. If its rules set `cease()` and `home()` on the state, the bell calls the first and a scene the second |
 | `loads:['bomb0','bomb1']` | Parts of the model that go one by one as the gear is used up: part i shows while more than i are left |
 | `rules:battle=>hooks` | Its own rules, once for each battle, with the hooks of [src/PARTS.md](../PARTS.md). They read `f.system(id)` or `f.weapons[id]`, and count `rounds` down |
 | `pilot:(pilot,system)=>true` | When a computer pilot presses the button of this gear |
@@ -89,7 +90,7 @@ armory:{
     right:{},left:{fixed:true},
     shoulders:{joint:'chest',at:[1.9,9.6,-1.95],turn:[0,0,0],scale:1, // a model position
       fits:{rack:{at:[2,10.5,-2.3]}},without:['mortars']},            // another seat for one item, and what has no place
-    armor:{bricks:[{joint,at,turn,scale}]}
+    armor:{}                                                          // where plates and bricks lie is in plates/<mech>.js
   }
 }
 ```

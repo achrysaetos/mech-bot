@@ -13,9 +13,11 @@ import {shoulders} from './fx/shoulders.js'
 import {harpoon} from './fx/harpoon.js'
 import {jets} from './fx/jets.js'
 import {charges} from './fx/charges.js'
+import {drones} from './fx/drones.js'
 import {sound} from '../sound/index.js'
 import {breakroom} from './breakroom.js'
 import {blasts} from './fx/blasts.js'
+import {grenades} from './fx/grenades.js'
 
 export const layers=[
   breakable,
@@ -31,7 +33,9 @@ export const layers=[
   shoulders,
   harpoon,
   jets,
+  drones,
   sound,
   breakroom,
-  blasts
+  blasts,
+  grenades
 ]

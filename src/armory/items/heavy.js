@@ -6,7 +6,7 @@ import {plates as rules} from '../plates/rules.js'
 import {weigh, LAG} from '../loadout.js'
 import {family} from '../../combat/family.js'
 
-export default {id:'heavy',draft:true,name:'Heavy armor',slot:'armor',mass:8,
-  text:'Thick steel. You take far more, and you walk like it.',good:'machine guns, a straight shootout',cost:'getting behind you, plasma',
+export default {id:'heavy',name:'Heavy armor',slot:'armor',mass:8,
+  text:'Thick steel plates. Bullets skip off them, a big shell has to hit them square.',good:'machine guns, turning your plates to the shot',cost:'slower steps, plasma, a bare back',
   gear:{full:7},rules,answers:s=>family(s)==='stream',
   outfit:(spec,{loadout,mech})=>wearSlabs(spec,{id:mech.id,mass:8,tonnes:weigh(mech,loadout).tonnes,lag:LAG})}

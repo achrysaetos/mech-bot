@@ -22,11 +22,11 @@ const BELL=[[.2,.27],[.3,.345],[.45,.425],[.65,.5],[.9,.56],[1.2,.6],[1.5,.62]]
 const wall=z=>{const i=Math.max(1,BELL.findIndex(p=>p[0]>=z)),[a,b]=[BELL[i-1],BELL[i]],u=(z-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u}
 
 // Cooling tubes: a fluted wall between two depths, open all the way through.
-function tubes(f,mat,from,to,n,thick=.03){
+function tubes(f,mat,from,to,n,out=0,thick=.03){
   const zs=[from,...BELL.map(p=>p[0]).filter(z=>z>from+.02&&z<to-.02),to],k=f.lite?20:2*n
   const row=i=>{
     const a=i*2*PI/k,up=f.lite||i%2?0:.02,[c,s]=[Math.cos(a),Math.sin(a)]
-    return [...zs.map(z=>[wall(z)+up,z]),...zs.slice().reverse().map(z=>[wall(z)-thick,z])].map(([r,z])=>[r*c,r*s,z])
+    return [...zs.map(z=>[wall(z)+up+out,z]),...zs.slice().reverse().map(z=>[wall(z)-thick+out,z])].map(([r,z])=>[r*c,r*s,z])
   }
   const m=loft(Array.from({length:k},(_,i)=>row(i)),{closeU:true,closeV:true})
   smoothShade(m,f.lite?40:24).shading.edge=.03
@@ -66,13 +66,13 @@ export function engine(f,s){
 export function bell(f,s){
   const e=aft(f,s)
   if(far(e)){pipe(e,'burnt/dark',[[.27,.2],[.52,.7],[.67,1.52],[.6,1.52],[.2,.3]],10);return}
-  tubes(e,'bell/mid',.22,.62,30);tubes(e,'straw/bronze',.6,.86,30);tubes(e,'blue/mid',.84,1.12,30);tubes(e,'burnt/dark',1.1,MOUTH.deep,30)
+  tubes(e,'bell/mid',.22,.62,30);tubes(e,'straw/bronze',.6,.86,30,.004);tubes(e,'blue/mid',.84,1.12,30);tubes(e,'burnt/dark',1.1,MOUTH.deep,30,.004)
   for(const z of e.lite?[.5,.98]:[.5,.74,.98])band(e,z)
   band(e,1.22,{w:.07,h:.055,mat:'cast/frame'})
   // A thick rolled lip.
   pipe(e,'burnt/dark',[[.585,1.4],[.655,1.4],[.68,1.43],[.68,1.5],[.655,1.535],[.6,1.535],[.58,1.51]],44,26)
   // The plug at the end of the throat, and what glows behind it.
-  e.disk('ember/glass',[0,0,.235],'z',.2,.02,0,28)
+  e.disk('ember/glass',[0,0,.235],'z',.2,.02,.003,28)
   e.turn('burnt/dark',O,'z',[[.12,.24],[.12,.3],[.05,.42],[.01,.43]],20)
   for(let i=0;i<8;i++)e.at(O,[0,0,i*PI/4]).pad('burnt/dark',[.155,0,.27],.09,.028,.05,.008,.004)
 }
@@ -97,7 +97,7 @@ export function pack(f){
     f.plate('cast/frame','x',beam,s>0?x-.62:-x+.4,s>0?x-.4:-x+.62,.03)
     f.plate('cast/frame','x',beam,s>0?x+.4:-x-.6,s>0?x+.6:-x-.4,.03)
     // The outer cheek is held by a bridge over the top of the engine.
-    f.hull('cast/frame','x',[[-.6,.06,.2,.34,.3],[-.5,.1,.36,.34,.3],[-.3,.2,.62,.3,.2],[.3,.2,.62,.3,.2],[.5,.1,.36,.34,.3],[.6,.06,.2,.34,.3]].map(([u,v,w,a,b])=>[s*x+u,z+v,y+w,a,b,.06]),.025)
+    f.hull('cast/frame','x',[[-.585,.06,.2,.34,.3],[-.5,.1,.36,.34,.3],[-.3,.2,.62,.3,.2],[.3,.2,.62,.3,.2],[.5,.1,.36,.34,.3],[.585,.06,.2,.34,.3]].map(([u,v,w,a,b])=>[s*x+u,z+v,y+w,a,b,.06]),.025)
     for(const [k,o] of [[x+.6,1],[x-.62,-1]]){
       const b=f.face([s*k,y,z],'x',s*o);b.disk('steel/mid',[0,0,.02],'z',.19,.07,.018,32);b.disk('nickel',[0,0,.065],'z',.105,.04,.01,24);b.disk('dark',[0,0,.09],'z',.05,.02,.005,6)
       ringOf(b,[0,0,.055],.148,6,.019,.2)
@@ -119,7 +119,7 @@ function tank(f){
   rail(t.face([0,h-.06,-.02],'y'),[0,-.16,-.06],.34,.2)
   // One feed line to each pump, with its valve.
   for(const s of [-1,1]){
-    f.hose('copper/bronze',[[s*.2,.0,-.95],[s*.3,-.08,-1.0],[s*.42,.1,-1.02],[s*.52,.44,-.98],[s*.58,.7,-.86],[s*.6,.86,-.82]],.05)
+    f.hose('copper/bronze',[[s*.2,.0,-.95],[s*.32,-.02,-1.0],[s*.42,.14,-1.02],[s*.52,.44,-.98],[s*.57,.68,-.89],[s*.6,.86,-.8]],.05)
     f.link('steel/mid',[s*.46,.2,-1.015],[s*.52,.38,-1.0],.082,.01,20);f.disk('band/light',[s*.5,.29,-1.09],'z',.05,.05,.01,16)
   }
   plaque(f.face([0,.98,-.37],'z',-1),[.0,-.02,0],.2,.12)

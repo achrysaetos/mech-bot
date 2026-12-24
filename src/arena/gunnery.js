@@ -11,6 +11,8 @@ export const STEP=4,BANDS=32             // the range tables cover 128 m in step
 const DODGE=.42                          // how much of its speed a target can use to slip a missile
 const HOLD=1.4                           // seconds a mech keeps its course, measured over many fights
 const SAMPLES=28
+const MORTAR=68                          // metres at which a mortar lands its bombs at most
+export const NEAR=40                     // metres: what lands its shots only inside this is a gun for close quarters
 
 // Radius of a mech as a shooter sees it, from its hit volumes.
 const girths=new WeakMap()
@@ -23,6 +25,8 @@ export function girth(mech){
   return girths.get(mech)
 }
 export const cycle=s=>s.windup+s.cooldown+(s.burst-1)*s.gap
+// Stands in for any mech, and for the small things that one shoots at.
+export const ANY={hit:[{shape:'capsule',r:4,a:[0,0,0],b:[0,0,0]}],chassis:{boost:16}},SMALL={hit:[{shape:'capsule',r:1.5,a:[0,0,0],b:[0,0,0]}],chassis:{boost:6}}
 // Seconds that a shot needs to a point d metres away and h metres up.
 export function flight(s,d,h=0){
   if(s.kind==='beam')return 0
@@ -46,6 +50,35 @@ export const CHANCE={
 }
 // Damage of one shot, and of the fire that it may leave behind.
 export const punch=s=>s.damage*(s.pellets||1)+(s.leaves?.dps?(s.leaves.chance??1)*s.leaves.dps*min(2,s.leaves.time)*.5:0)
+// Metres at which a gun still lands half of its shots on this mech, for a good pilot. The range alone says little: a
+// shotgun carries far and is worth nothing out there.
+const bites=new WeakMap()
+export function bite(s,foe=null){
+  const mech=foe??ANY
+  if(!bites.has(s))bites.set(s,new Map())
+  const known=bites.get(s)
+  if(!known.has(mech)){
+    let d=0
+    for(let at=8;at<=s.range;at+=2)if(CHANCE[s.kind](s,at,mech,.022)>=.5)d=at
+    known.set(mech,d)
+  }
+  return known.get(mech)
+}
+// Goes over a wall.
+export const lobs=s=>!!s.lob||s.drop>=20&&s.splash>=3
+// Metres that such a gun reaches. A mortar throws less far than its shells fly.
+export const throws=w=>w.mark===undefined?w.spec.range*.95:MORTAR
+// Whether a shell that is lobbed from here comes down at `to`, over all that stands between.
+export function clears(battle,f,{spec},to){
+  const {at}=f.drive.bore(spec.mounts[0]),d=hypot(to.x-at.x,to.z-at.z),out=loft(to.clone().sub(at),spec).setLength(spec.speed),beat=flight(spec,d,to.y-at.y)/SAMPLES
+  for(let i=0;i<SAMPLES;i++){
+    const step=out.clone().multiplyScalar(beat);step.y-=spec.drop*beat*beat/2
+    const {t,who}=battle.trace(at,step,spec.radius,f)
+    if(t<=1)return who!==null||at.addScaledVector(step,t).distanceTo(to)<spec.splash*.7
+    at.add(step);out.y-=spec.drop*beat
+  }
+  return true
+}
 // Damage of one pull of the trigger.
 export const volley=s=>punch(s)*s.burst
 // Damage per second that a fighter's guns do to concrete.
@@ -95,6 +128,8 @@ export function loaded(f,soon=1.3){
 export const WORTH={
   shell(battle,f,foe,w,{spot,drift,lead,sway,flat,through,off}){
     const {spec}=w,mount=spec.mounts[w.turn%spec.mounts.length],{at,dir}=f.drive.bore(mount)
+    // A mortar says where it will land.
+    if(w.mark)return hypot(w.mark[0]-spot.x,w.mark[2]-spot.z)<=spec.splash
     if(!spec.drop&&CHANCE[spec.kind](spec,flat,foe.mech,sway)<.12)return false
     // Follow the shot that would leave now, and see how close it passes to where the target will be.
     const out=bent(battle.line(f,spec,at,dir,mount),off),pace=spec.kind==='beam'?1e4:spec.speed,reach=girth(foe.mech)*.8+spec.splash*.55
@@ -108,7 +143,10 @@ export const WORTH={
       if(s.y<-1)break
     }
     if(near>reach)return false
-    if(spec.drop)return battle.trace(at,out.multiplyScalar(min(14,flat*.4)),spec.radius,f).t>1
+    if(spec.drop){
+      const clear=min(14,flat*.4),{t,who}=battle.trace(at,out.multiplyScalar(clear),spec.radius,f)
+      return t>1||through&&who===null&&t*clear>spec.splash&&battle.barrier(at,spot,spec.radius)?.hp<Infinity
+    }
     const hit=battle.trace(at,out.multiplyScalar(pace*when),spec.radius,f)
     return hit.who!==null||hit.t>1||(1-hit.t)*pace*when<spec.splash*.7||through&&battle.barrier(at,spot,spec.radius)?.hp<Infinity
   },
@@ -139,9 +177,9 @@ export function skips(f,{spec}){
 }
 // Whether the guns that one trigger fires, with those that are going off already, would throw the shooter
 // on its back. One that no stance can hold, with the knees and the gyro as they are now, is worth the fall once
-// it stands as firmly as it can.
-export function topples(f,group){
+// it stands as firmly as it can. With `tap` only the first row goes off.
+export function topples(f,group,tap=false){
   const {stand}=f.drive,firm=f.mech.brace?.start==='hold'?stand.firm:stand.bears(0)
-  if(stand.limit>=firm-.01&&pull(f,group,{best:true})>1)return false
-  return pull(f,[...new Set([...group,...guns(f).filter(w=>w.phase!=='ready')])])>1
+  if(stand.limit>=firm-.01&&pull(f,group,{best:true,tap})>1)return false
+  return pull(f,[...new Set([...group,...guns(f).filter(w=>w.phase!=='ready')])],{tap})>1
 }

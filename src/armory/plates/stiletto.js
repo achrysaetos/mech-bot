@@ -20,10 +20,10 @@ function drawShin(f){
 
 export const stiletto={
   slabs:{
-    chestplate:{joint:'chest',hp:110,draw:drawChest,hit:breast.hit},
-    shoulderplate:{pair:true,joint:'pauldron',hp:50,draw:drawShoulder,hit:blade.hit},
-    thighplate:{pair:true,joint:'hip',hp:45,draw:drawThigh,hit:thigh.hit},
-    shinplate:{pair:true,joint:'knee',hp:45,draw:drawShin,hit:shin.hit}
+    chestplate:{joint:'chest',hp:65,draw:drawChest,hit:breast.hit},
+    shoulderplate:{pair:true,joint:'pauldron',hp:30,draw:drawShoulder,hit:blade.hit},
+    thighplate:{pair:true,joint:'hip',hp:28,draw:drawThigh,hit:thigh.hit},
+    shinplate:{pair:true,joint:'knee',hp:28,draw:drawShin,hit:shin.hit}
   },
   bricks:seats([
     {joint:'chest',on:[[.31,8.79,1.11],[.37,7.73,1.17],[1.2,8.47,.74],[1.32,8.82,.65]],at:[0,.24],scale:.84},

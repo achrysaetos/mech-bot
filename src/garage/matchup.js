@@ -11,8 +11,8 @@ export function nature(mech,mine=mech){
 const FLYING=['rockets','rack','swarm'],BURSTS=['siege','grenades','howitzers','mortars']
 const WORDS=[
   [/\bslow mech/,m=>m.slow],[/\bfast mech|\brunner/,m=>m.fast],[/\blight mech/,m=>m.light],[/\bbig mech/,m=>m.big],[/\bheavier mech/,m=>m.heavier],
-  [/\bsniper|\bcamper|stays put/,m=>m.far],[/^distance/,m=>m.far],[/\brushes|\brusher|\bchaser|gets close|pushing/,m=>m.close],
-  [/\bthe shield/,m=>m.has('shield')],[/^(fresh |thick )?armor$/,m=>m.has('heavy','bricks')],
+  [/\bsniper|\bcamper|stays put|in cover/,m=>m.far],[/^distance/,m=>m.far],[/\brushes|\brusher|\bchaser|gets close|pushing/,m=>m.close],
+  [/\bshield\b/,m=>m.has('shield')],[/^bricks/,m=>m.has('bricks')],[/^(fresh |thick )?armor$/,m=>m.has('heavy','bricks')],
   [/\brockets?\b/,m=>m.has('siege',...FLYING)],[/\bmissiles?\b/,m=>m.has(...FLYING)],[/\bgrenades?\b/,m=>m.has('grenades')],[/\bmortar/,m=>m.has('mortars')],
   [/\bexplodes/,m=>m.has(...FLYING,...BURSTS)],[/\brailgun/,m=>m.has('rail')],[/\bheavy cannon/,m=>m.has('pike')],[/\bbazooka/,m=>m.has('siege')],[/\bshotgun/,m=>m.has('breach')],
   [/\blasers?\b/,m=>m.has('cutter')],[/\bplasma/,m=>m.has('plasma')],[/\bflames?\b|\bflamethrower/,m=>m.has('flamethrower','napalm')],
@@ -22,5 +22,5 @@ const WORDS=[
 // 'slow mechs, worn parts' as [{text,hit}]. `hit` is true for what fits this mech.
 export function phrases(text,mech,mine){
   const is=nature(mech,mine)
-  return text.split(/,\s*/).filter(Boolean).map(t=>({text:t[0].toUpperCase()+t.slice(1),hit:WORDS.some(([word,test])=>word.test(t)&&test(is))}))
+  return text.split(/,(?!\s*(?:or|and) )\s*/).filter(Boolean).map(t=>({text:t[0].toUpperCase()+t.slice(1),hit:WORDS.some(([word,test])=>word.test(t)&&test(is))}))
 }

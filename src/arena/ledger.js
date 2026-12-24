@@ -37,12 +37,12 @@ export class Ledger{
     }else if(e.type==='intercept'){
       for(const id of [e.shot,...(e.also??[]).map(o=>o.shot)]){
         const shot=now.shots.findLast(s=>s.who===e.by&&s.ids.includes(id))
-        if(shot)shot.stopped=true
+        if(shot)shot.stopped='interceptor'
       }
     }else if(e.type==='flak'){
       for(const o of e.shots){
         const shot=now.shots.findLast(s=>s.who===o.who&&s.ids.includes(o.shot))
-        if(shot)shot.stopped=true
+        if(shot)shot.stopped='flak'
       }
     }
   }

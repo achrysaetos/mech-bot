@@ -108,7 +108,7 @@ export const SHOW={
   left:{chest:[0,-.12,0],'shoulder.L':[-.3,0,.1],'elbow.L':[-.34,0,0]},
   shoulders:{chest:[.1,0,0]},
   back:{base:[0,-.38,0],chest:[.12,-1.04,0],neck:[0,.5,0]},
-  hip:{base:[0,-.42,0],chest:[0,-.15,0],'shoulder.L':[-.65,0,.4],'elbow.L':[-1.6,0,0]},
+  hip:{base:[0,-1.05,0],'shoulder.L':[-.6,0,.1],'elbow.L':[-.2,0,0]},
   armor:{chest:[-.05,0,0],'shoulder.L':[.1,0,.12],'shoulder.R':[.1,0,-.12]}
 }
 

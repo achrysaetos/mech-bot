@@ -12,7 +12,7 @@ export default {id:'flak',rules,handling,family:'stream',name:'Flak gun',slot:'s
   seats:{stiletto:{at:[1.32,10.02,-1.28]}},
   muzzle:BARRELS.map(([x,y])=>on([x,y,MUZZLE])),tip:BARRELS.map((_,i)=>'barrel'+i),
   joints:{
-    guns:{at:PIVOT,aim:{pitch:[-1.25,.5],rate:3}},
+    guns:{at:PIVOT,aim:{pitch:[-1.25,.5],yaw:[-.16,.16],rate:3}},
     ...Object.fromEntries(BARRELS.map(([x,y],i)=>['barrel'+i,{parent:'guns',at:on([x,y,0]),move:{z:{['back'+i]:-KICK}}}])),
     ...Object.fromEntries(Object.entries(drums).map(([s,k])=>['drum'+s,{parent:'guns',at:on([k*DRUM[0],DRUM[1],DRUM[2]]),turn:{x:{turned:Math.PI/DRUMS}}}]))
   },

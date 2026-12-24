@@ -42,11 +42,11 @@ export function frame(f){
   if(!lite)for(const y of [LOW-.03,HIGH+.03])ringOf(d.face([0,y<0?LOW:HIGH,0],'y',y<0?1:-1),[0,0,-.005],.675,28,.016,.05)
   // The closed half, towards the mech: a thick shell with a rib up each edge.
   const arc=(r,from,to,n)=>Array.from({length:n+1},(_,i)=>{const a=from+(to-from)*i/n;return [r*Math.sin(a),-r*Math.cos(a)]})
-  const from=1.98,to=2*PI-1.98,wall=(m,r,t,y0,y1,b,n=10)=>d.plate(m,'y',[...arc(r,from,to,n),...arc(r-t,from,to,n).reverse()],y0,y1,b)
-  wall('skin',.62,.07,LOW-.01,HIGH+.01,.012);wall('steel/mid',.645,.04,.62,.7,.01);wall('steel/mid',.645,.04,-.1,-.02,.01)
+  const from=1.98,to=2*PI-1.98,wall=(m,r,t,y0,y1,b,cut=0,n=10)=>d.plate(m,'y',[...arc(r,from+cut,to-cut,n),...arc(r-t,from+cut,to-cut,n).reverse()],y0,y1,b)
+  wall('skin',.62,.07,LOW-.01,HIGH+.01,.012);wall('steel/mid',.645,.04,.62,.7,.01,.02);wall('steel/mid',.645,.04,-.1,-.02,.01,.02)
   for(const s of [-1,1])d.hull('steel/mid','y',[[LOW-.01,s*.595,.235,.12,.14,.03],[HIGH+.01,s*.595,.235,.12,.14,.03]],.012)
   if(!lite){
-    stencil(d.face([0,LOW-.235,-.605],'z',-1).at(O,[.86,0,0]),'C0RE 1',O,.12,'stencil')
+    stencil(d.face([0,LOW-.235,-.605],'z',-1).at(O,[.86,0,0]),'C0RE',O,.12,'stencil')
     plaque(d.face([.34,HIGH+.09,-.615],'z',-1).at(O,[0,.5,0]),O,.17,.1)
   }
   lid(d);for(const s of [-1,1])stack(f,s)
@@ -71,7 +71,7 @@ function stack(f,s){
   f.link('cast/frame',[s*.55,LOW-.21,-.76],[s*.72,LOW-.225,-.71],r+.05,.016,26)
   const m=f.at([s*x,y,z]).face(O,'y').at(O,[.35,0,0])
   pipe(m,'burnt/dark',[[.115,-.26],[.15,-.26],[.17,-.2],[.17,-.03],[.19,0],[.19,.05],[.165,.07],[.135,.05],[.115,-.02]],32,18)
-  m.disk('core/glass',[0,0,-.2],'z',.12,.02,0,20)
+  m.disk('core/glass',[0,0,-.2],'z',.12,.02,.003,20)
   // The guard: a half round of steel on two straps.
   const g=f.at([s*x,0,z]),half=(R,n=8)=>Array.from({length:n+1},(_,i)=>{const a=-.35*PI+i*1.35*PI/n;return [s*R*Math.cos(a),-R*Math.sin(a)]})
   g.plate('skin','y',[...half(r+.075),...half(r+.045).reverse()],-.05,1.0,.008)
@@ -81,9 +81,9 @@ function stack(f,s){
 // The core: a bundle of fuel round a middle column, white hot when the rods are out.
 export function core(f){
   const d=f.at([0,0,Z])
-  if(far(f)){d.disk('core/glass',[0,(LOW+HIGH)/2,0],'y',.24,HIGH-LOW+.02,0,8);return}
-  d.disk('core/glass',[0,(LOW+HIGH)/2,0],'y',.14,HIGH-LOW+.02,0,24)
-  for(let i=0;i<8;i++){const a=i*PI/4;d.disk('rod/glass',[.19*Math.cos(a),(LOW+HIGH)/2,.19*Math.sin(a)],'y',.032,HIGH-LOW+.02,0,10)}
+  if(far(f)){d.disk('core/glass',[0,(LOW+HIGH)/2,0],'y',.24,HIGH-LOW+.02,.003,8);return}
+  d.disk('core/glass',[0,(LOW+HIGH)/2,0],'y',.14,HIGH-LOW+.02,.003,24)
+  for(let i=0;i<8;i++){const a=i*PI/4;d.disk('rod/glass',[.19*Math.cos(a),(LOW+HIGH)/2,.19*Math.sin(a)],'y',.032,HIGH-LOW+.02,.003,10)}
   for(const y of [LOW+.24,.29,HIGH-.24])d.disk('burnt/dark',[0,y,0],'y',.235,.05,.01,28)
 }
 // The rotor turns round the core and pumps the coolant past it. Its blades chop the light.

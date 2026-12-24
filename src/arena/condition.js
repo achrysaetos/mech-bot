@@ -66,7 +66,7 @@ export function faults(f,zone=null){
 // What does not work any more, by name: 'left knee, radiator, chest plate and 2 more', or 'nothing'. For the break and the result.
 export function broken(f,most=3){
   // Its own gun counts as put away once it is shot off.
-  const gone=Object.values(f.zones).filter(z=>z.lost&&(carried(f,z)||z.name===f.hand?.home)&&!brick(z)).map(z=>partName(f.mech,z.name).toLowerCase())
+  const gone=Object.values(f.zones).filter(z=>z.lost&&(carried(f,z)||z.name===f.hand?.home)&&!brick(z)&&!/^drone\d/.test(z.name)).map(z=>partName(f.mech,z.name).toLowerCase())
   const works=Object.values(f.works).filter(w=>w.stage>1&&!f.zones[w.zone].lost&&!f.stowed.has(w.zone)).sort((a,b)=>b.wear-a.wear).map(w=>called(f,w))
   const plates=Object.values(f.zones).filter(z=>!z.lost&&carried(f,z)).flatMap(z=>open(z).map(side=>plateName(f,z.name,side)))
   const all=[...new Set([...gone,...works,...plates])],more=all.length-most
@@ -100,6 +100,7 @@ export function news(e,f){
   }
   if(e.type==='breach'){const text=capital(plateName(f,e.zone,e.side))+' gone';return {own:text,seen:text}}
   if(e.type==='buckle')return {own:capital(knee()),seen:'Its '+knee()}
+  if(e.type==='stick'){const at=partName(f.mech,e.on.zone).toLowerCase();return {own:'Charge on your '+at,seen:'Charge on its '+at}}
   if(e.type==='stutter')return {own:'Reactor cut out',seen:'Its thrusters cut out'}
   if(e.type==='jam')return {seen:`Its ${plain(f.mech.weapons[e.weapon].name)} is jammed`}
   if(e.type==='fail'&&e.stage>1){const w=f.works[e.work],name=capital(called(f,w));return {seen:row(w,f)[2][e.stage-2].replace('*',name)}}

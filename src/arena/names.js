@@ -6,10 +6,13 @@ const HANDS={L:'left ',R:'right '},capital=s=>s[0].toUpperCase()+s.slice(1)
 export const plain=name=>name.replace(/ ?\b(left|right)\b ?/i,'').toLowerCase()
 // Gear whose own name says what comes out of it.
 const BOX={smoke:'Smoke launcher'}
+// The rack stays on the mech when its drones are out.
+const DRONES={drones:'Drone rack',drone0:'Left drone',drone1:'Right drone'}
 const alike=(mech,gun)=>Object.values(mech.weapons).some(g=>g!==gun&&plain(g.name)===plain(gun.name))
 // 'armR' is 'Right arm', what it wears goes by the name of the item, and a mount with one gun by the name of that gun.
 // Only one of two guns alike has a side.
 export function partName(mech,key){
+  if(DRONES[key])return DRONES[key]
   if(/^brick/.test(key))return 'Reactive armor'
   const {weapons}=mech.zones[key],worn=mech.items.find(i=>i.id===key),gun=mech.weapons[weapons.length===1?weapons[0]:weapons.find(id=>id===key)]
   if(/^(core|head|arm|leg)/.test(key)||!gun)return worn?BOX[key]??worn.item.name:zoneName(key)
