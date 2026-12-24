@@ -214,7 +214,8 @@ export class Ailing{
     const far=COURSE[stage]*scale*(s.open?1:.4)
     if(s.oil<far){s.oil=min(far,s.oil+dt*[0,.1,.6,1.2][stage]*(.5+push));for(const m of s.runs)hull.scars.heat(m,Math.round(s.oil*20)/20)}
     this.bleed(s,OIL,dt*oil*[0,1.2,3,7][stage]*(.4+push))
-    if(push<.12)return
+    // The winner lifts its gun close to the camera. Its joints only run then, or the drops fill the sky.
+    if(push<.12||fx.match?.phase==='over')return
     const strong=[0,.25,1,.3][stage]*min(1.2,push)*oil
     fx.fluid(OIL,at,go.copy(way).addScaledVector(drive.vel,.1),460*strong*k*gap*dt,3+8*strong,{wide:.13,width:.05*scale,fog:strong>.4&&this.chance(18*gap,dt)?.75*scale:0})
   }
