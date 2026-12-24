@@ -9,6 +9,8 @@ import {choices, tidy, weigh} from '../src/armory/loadout.js'
 import {SLOTS} from '../src/armory/slots.js'
 import {phrases} from '../src/garage/matchup.js'
 import {callsOf, garageBook, parse, setupOf, sheetOf, stock} from '../src/garage/save.js'
+import {Drive} from '../src/mech/drive.js'
+import {Fitted} from '../src/garage/fitted.js'
 import {BAYS, BERTHS, BLOCKS, START, beside, clear} from '../src/garage/plan.js'
 
 const mechs=await Promise.all(mechIds().map(loadMech)),guns=stock(mechs),known={mechs,guns,rivals:RIVALS}
@@ -103,6 +105,17 @@ for(const m of mechs)for(const r of RIVALS){
   if(r!==RIVALS.find(q=>q.mech!==m.id))continue
   while(match.battle.time<9&&!match.battle.racks.length)match.step()
   assert.ok(match.battle.racks.some(q=>q.gun.id===s.fits[m.id].call),m.id+' does not get the '+s.fits[m.id].call+' that it asked for')
+}
+
+// What a mech that sleeps lost and got back hangs where it belongs, also when it was still under way.
+{
+  const mech=mechs.find(m=>m.id==='broadside'),other=mech.wear(RIVALS.find(r=>r.mech==='broadside').loadout),drive=new Drive(mech),fitted=new Fitted(mech,{detail:'crowd'}),run=t=>{for(;t>0;t-=1/30)fitted.update(1/30,drive)}
+  drive.pose();fitted.view.apply(drive)
+  const spots=()=>fitted.view.names.map(n=>fitted.view.node(n).position.clone()),was=spots()
+  for(const wait of [.2,.45,2]){
+    fitted.wear(other);run(wait);fitted.wear(mech,{still:true});run(.05)
+    spots().forEach((p,i)=>assert.ok(p.distanceTo(was[i])<.01,fitted.view.names[i]+' hangs '+p.distanceTo(was[i]).toFixed(1)+' m away after '+wait+' s'))
+  }
 }
 
 // The places where the walk to a mech ends can be stood on, and nobody ends up inside a block.

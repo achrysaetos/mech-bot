@@ -65,6 +65,15 @@ assert.ok(alarms.includes('fight')&&!alarms.includes('break'),'the core alarm be
 assert.ok(third.played.some(v=>v.phase==='break'),'this duel never gets to a break')
 assert.ok(!named(third.played,'place.count').some(v=>v.phase==='bell'),'it counts down after the bell')
 
+// The cockpit says when a big gun is loaded again. Drones are none, and they fire all the time.
+{
+  const mechs=(await crew(['kestrel','thunderhead'])).map((m,i)=>i?m:m.wear({back:'drones'})),battle=new Battle({fighters:[{mech:mechs[0],at:[0,-20]},{mech:mechs[1],at:[0,20],yaw:Math.PI}]}),events=[]
+  const match={battle,player:0,phase:'fight',clock:60,round:1,rounds:1,entries:[]},mixer=desk(new Map(Object.entries(recipes(order(mechs)))),match),score=new Score(mixer,eye,calm())
+  score.reset(match)
+  for(let i=0;i<120*9;i++){for(const e of battle.step([{aim:battle.fighters[1].centre.toArray(),target:1,back:i===60},{}])){score.event(e);events.push(e)}if(i%2)score.update(1/60,match,1/60)}
+  assert.ok(events.filter(e=>e.type==='fire'&&e.weapon==='drones').length>10,'the drones never fire');assert.equal(named(mixer.played,'pit.ready').length,0,'the drones say that a gun is loaded')
+}
+
 // The stages that the scenes tell, see build/scenes.md. The stands are quiet from the knee to the last blow.
 {
   const mechs=await crew(['kestrel','thunderhead']),match=new Match({entries:mechs.map(mech=>({mech,pilot:{skill:.75}})),seed:7})

@@ -113,7 +113,7 @@ const stores=(f,{load})=>{
 }
 const WORDS={
   patch:Object.fromEntries(['order','doing','done'].map(form=>[form,(f,j)=>repair(f.mech,j)[form]])),
-  rearm:{order:(f,j)=>j.load?'Load the gear and the gun':'Load the gear',doing:(f,j)=>'loading the '+stores(f,j),done:(f,j)=>`The ${stores(f,j)} ${is(stores(f,j))} full again.`}
+  rearm:{order:(f,j)=>!j.load?'Load the gear':f.support.some(s=>!s.lost)?'Load the gear and the gun':'Load the gun',doing:(f,j)=>'loading the '+stores(f,j),done:(f,j)=>`The ${stores(f,j)} ${is(stores(f,j))} full again.`}
 }
 const word=(f,job,form)=>WORDS[job.kind][form](f,job)
 
@@ -133,7 +133,7 @@ const KINDS=[
       return [el('p',{},f.zones[zone].lost?f.mech.zones[zone].sheds?'Shot off.':'Dead.':gone(f,zone)?'Not in its hand.':(condition(f,zone)||'Worn')+'.'),
         el('p',{},f.zones[zone].vital?'Gets new armour and new machinery. The frame stays as it is.':`Comes back as new${gains.length?', with '+list(gains):''}.`)]
     }},
-  {kind:'rearm',name:'Re-arm',label:({load},f)=>load?'Gear and '+plain(f.mech.weapons[load].name):'Gear',
+  {kind:'rearm',name:'Re-arm',label:({load},f)=>{const gun=load&&plain(f.mech.weapons[load].name);return !gun?'Gear':f.support.some(s=>!s.lost)?'Gear and '+gun:gun[0].toUpperCase()+gun.slice(1)},
     why:f=>f.support.length?'What is left of your gear is full.':'This mech wears no gear.',
     show:(f,{load})=>[...f.support.filter(s=>s.full).map(s=>s.lost?el('p.box',{},s.name,el('span.dim',{},'shot off')):supply(s.name,s.full,s.left)),
       ...load?[supply(f.mech.weapons[load].name,f.hand.gun.full,f.hand.gun.shots)]:[]]}

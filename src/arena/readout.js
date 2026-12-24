@@ -31,7 +31,8 @@ export function answering(f,kit){
   const big=kit.find(w=>w.spec.stance&&!w.disabled&&w.shots!==0),rest=kit.filter(w=>!w.spec.stance)
   return big&&f.drive.stand.set&&!(big.clock&&big.phase==='ready')?[big]:rest.length?rest:kit
 }
-const strongest=kit=>kit.reduce((a,b)=>b.spec.damage*b.spec.burst>a.spec.damage*a.spec.burst?b:a)
+// A gun that somebody chose comes before one that is built into the hull.
+const strongest=all=>{const held=all.filter(w=>w.spec.hand),kit=held.length?held:all;return kit.reduce((a,b)=>b.spec.damage*b.spec.burst>a.spec.damage*a.spec.burst?b:a)}
 // The gun that the crosshair is for: the strongest one on a trigger that still has something to fire, or null.
 export function gunOn(f,slot){
   const kit=answering(f,Object.values(f.weapons).filter(w=>w.spec.slot===slot&&w.held!==false&&!w.disabled&&w.shots!==0&&GUNS.includes(w.spec.kind)))

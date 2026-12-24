@@ -148,6 +148,13 @@ ok('the gun for the stance takes over once the mech kneels, and until then the l
   run(3,{brace:true});assert.ok(f.drive.stand.set);assert.equal(line().main.id,'overcharge');assert.equal(line().big,null);assert.equal(gunOn(f,'primary').id,'overcharge')
 })
 
+ok('the gun that you chose has the line and the crosshair, not the small one in the hull beside it',()=>{
+  for(const i of Object.values(ITEMS))if(fits(thunderhead,'right',i)){
+    const {battle,f}=meet(thunderhead.wear({right:i.id})),line=controls(f,battle).find(t=>t.slot==='secondary')
+    assert.equal(line.main.spec.item,i.id);assert.ok(!/hull/i.test(line.name),i.id+' is called '+line.name);assert.equal(gunOn(f,'secondary'),line.main)
+  }
+})
+
 ok('an empty gun gives the crosshair to one that still fires',()=>{
   const {f}=meet(broadside);f.weapons.rotary.shots=0
   assert.equal(gunOn(f,'primary'),null);assert.ok(gunOn(f,'secondary'))
