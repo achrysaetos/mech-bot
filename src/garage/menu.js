@@ -307,7 +307,7 @@ export function menu({title,act}){
   root.addEventListener('keydown',e=>{if(e.repeat&&/^(Enter|NumpadEnter|Space)$/.test(e.code))e.preventDefault()})
   root.addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()})
   // The keys of the arena sleep while the result stands over it.
-  addEventListener('keydown',e=>{if(screen==='result'&&/^Key[PNH]$/.test(e.code)&&!document.querySelector('dialog[open]'))e.stopImmediatePropagation()},true)
+  addEventListener('keydown',e=>{if(screen==='result'&&/^Key[NH]$/.test(e.code)&&!document.querySelector('dialog[open]'))e.stopImmediatePropagation()},true)
   let swipe=null
   addEventListener('pointerdown',e=>{if(screen==='fit'&&e.pointerType!=='mouse'&&e.isPrimary)swipe={id:e.pointerId,x:e.clientX,y:e.clientY,on:false}})
   addEventListener('pointermove',e=>{

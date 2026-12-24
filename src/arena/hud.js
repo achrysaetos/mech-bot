@@ -56,6 +56,9 @@ export function hud({mechs,stills,actions}){
 
   const track=id=>actions.follow(id)
   function menu(on=!held){
+    if(on&&clean)veil(false)
+    // With the display the result of a fight can come up, and that waits for an answer first.
+    if(on&&busy())return
     held=on;if(on)opened=performance.now()
     actions.pause(on);mood(on)
   }
@@ -70,14 +73,11 @@ export function hud({mechs,stills,actions}){
     if(held){rest.show();rest.focus()}else{rest.close();document.activeElement?.blur()}
   }
   // Escape also takes the mouse back from the page. Some browsers send the key as well, which must not close what that has just opened.
-  function escape(){
-    if(!held||clean){veil(false);if(!held)menu(true)}
-    else if(performance.now()-opened>300)menu(false)
-  }
+  const flip=()=>menu(clean||!held),escape=()=>{if(clean||!held||performance.now()-opened>300)flip()}
   // To the next button of the menu, or to the one before.
   function step(n){
     const all=[...rest.querySelectorAll('button')].filter(b=>b.offsetParent),i=all.indexOf(document.activeElement)
-    all.at(i<0?min(n,0):(i+n)%all.length).focus()
+    all.at(i<0?min(n,0):(i+n)%all.length)?.focus()
   }
   function veil(on){
     clean=on;flag(root,'clean',on)
@@ -111,8 +111,10 @@ export function hud({mechs,stills,actions}){
     // Nothing that is typed in a dialog may reach the controls of a mech.
     if(busy()){e.stopPropagation();return}
     if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
-    const act={Escape:escape,KeyP:escape,KeyN:compose,KeyH:()=>veil(!clean),KeyV:held&&match.player>=0&&actions.camera,
-      ArrowUp:held&&(()=>step(-1)),ArrowDown:held&&(()=>step(1)),Enter:held&&document.activeElement.tagName!=='BUTTON'&&(()=>menu(false))}[e.code]
+    // Enter on a button presses that one, also where it means something else to a scene or to the result.
+    const act={Escape:escape,KeyP:flip,KeyN:compose,KeyH:()=>veil(!clean),KeyV:held&&match.player>=0&&actions.camera,
+      ArrowUp:held&&(()=>step(-1)),ArrowDown:held&&(()=>step(1)),
+      Enter:held?document.activeElement.tagName!=='BUTTON'&&(()=>menu(false)):rack.contains(document.activeElement)&&(()=>document.activeElement.click())}[e.code]
     if(act){e.preventDefault();e.stopImmediatePropagation();act()}
   },true)
 

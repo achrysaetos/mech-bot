@@ -31,18 +31,18 @@ body:has(>#arenaHud.ar-on)>:is(header,footer,#readout,.shade,#restore){display:n
 .ar-touch :is(.ar-menu,.ar-way) kbd{display:none}
 /* Someone who plays has no free mouse, so only the menu button stays, for its key. */
 body:has(>#arenaHud.ar-playing:not(.ar-halted)) #sound{visibility:hidden}
-:is(.scene>#arenaHud,#arenaHud:is(.ar-playing,.ar-touch)):not(.ar-resting) .ar-rack>:not(.ar-menu),.ar-resting .ar-rack>:not(.ar-menu,.ar-hide){display:none}
+:is(body:is(.scene,:has(>.gm[data-screen=result]))>#arenaHud,#arenaHud:is(.ar-playing,.ar-touch)):not(.ar-resting) .ar-rack>:not(.ar-menu),.ar-resting .ar-rack>:not(.ar-menu,.ar-hide){display:none}
 .ar-touch .ar-rack{top:calc(max(14px,env(safe-area-inset-top)) + 40px);right:auto;left:max(6px,env(safe-area-inset-left));flex-direction:row-reverse}
 /* A scene, the crew's screen and the result lie over the display. The menu and its button come first even there. */
 body:is(.scene,.crew-break,:has(>.gm[data-screen=result]))>#arenaHud{z-index:7}
 body>#arenaHud.ar-resting{z-index:8}
 body:has(>#arenaHud.ar-resting)>#scene>*{visibility:hidden}
-body:has(>.gm[data-screen=result]) .ar-paused{background:#07090ae0}
+body:has(>.gm[data-screen=result]) .ar-paused{background:#07090ae0;pointer-events:auto}
 body:is(.scene,.crew-break,:has(>.gm[data-screen=result]))>.ar-touch .ar-rack{top:max(8px,env(safe-area-inset-top));left:auto;right:max(6px,env(safe-area-inset-right));flex-direction:row}
 @media(max-width:700px){#arenaHud:not(.ar-touch) .ar-rack{top:calc(max(14px,env(safe-area-inset-top)) + 48px);right:max(5px,env(safe-area-inset-right))}}
 .ar-restore{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));opacity:.6}
 #arenaHud .ar-reopen{display:none;position:absolute;left:50%;top:140px;transform:translateX(-50%);height:40px;padding:0 20px;font:600 18px/1 "Barlow Condensed",Arial Narrow,sans-serif;color:#07090a;background:#ece8dd;clip-path:none;z-index:2}
-#arenaHud.ar-over .ar-reopen{display:flex}
+#arenaHud.ar-over:not(.ar-resting) .ar-reopen{display:flex}
 
 .ar-table{position:absolute;left:max(var(--edge),env(safe-area-inset-left));top:calc(var(--top) + 30px);width:220px;height:calc(var(--rows)*var(--pitch));z-index:2;font-family:"Barlow Condensed",Arial Narrow,sans-serif}
 #arenaHud .ar-row,.ar-side{position:absolute;left:0;top:0;width:100%;transform:translateY(calc(var(--i,0)*var(--pitch)));transition:transform .5s cubic-bezier(.3,.8,.2,1),opacity .3s}

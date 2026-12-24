@@ -87,12 +87,19 @@ const TESTS={
     await go.live();await page.mouse.click(640,300);await page.waitForFunction(()=>document.pointerLockElement)
     await page.evaluate(()=>new Promise(ok=>{document.addEventListener('pointerlockchange',()=>{dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'}));ok()},{once:true});document.exitPointerLock()}));assert.ok((await go.state()).open,'the key closes what it has opened')
     await page.click('.ar-paused .ar-go');assert.ok(!(await go.state()).paused)
+    // The help of a fight with a captured mouse gives the fight back to the hands.
+    await go.live();await page.mouse.click(640,300);await page.waitForFunction(()=>document.pointerLockElement);await page.keyboard.press('?');await page.waitForSelector('#manual[open]')
+    await page.waitForFunction(()=>!document.pointerLockElement);await page.keyboard.press('Escape');await page.waitForFunction(()=>!arena.paused&&document.querySelector('canvas').style.cursor==='none')
+    assert.ok(!(await go.state()).open,'the help opens the menu behind it')
+    // Only the mouse goes, without a key, while the display is hidden.
+    await page.mouse.click(640,300);await page.waitForFunction(()=>document.pointerLockElement);await page.keyboard.press('h');await page.evaluate(()=>document.exitPointerLock())
+    await page.waitForSelector('.ar-paused[open]');assert.equal((await go.seen('.ar-menu')).length,1,'the menu of a hidden display does not show');await page.click('.ar-paused .ar-go')
     // Whoever still holds the jump key does not press a button with it.
     await page.keyboard.down('Space');await page.keyboard.press('Escape');await page.keyboard.down('Space');await page.keyboard.up('Space');assert.ok((await go.state()).open,'the jump key goes on')
     await page.keyboard.press('ArrowUp');assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Back to hangar')
     for(let i=0;i<2;i++)await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.textContent),/^Camera/)
     // The hidden display comes back with the menu.
-    await page.keyboard.press('h');assert.deepEqual(await go.seen('.ar-paused button,.ar-menu'),[]);await page.keyboard.press('Escape');assert.equal((await go.seen('.ar-menu')).length,1)
+    await page.keyboard.press('h');assert.deepEqual(await go.seen('.ar-paused button,.ar-menu'),[]);await page.keyboard.press('ArrowDown');await page.keyboard.press('Escape');assert.equal((await go.seen('.ar-menu')).length,1)
     await page.waitForTimeout(350);await page.keyboard.press('Escape');assert.ok(!(await go.state()).paused);await page.evaluate(()=>arena.suspend(true))
     await go.menu('fight')
     await go.fly();await go.skip();assert.equal(await go.until('break'),'break');await go.run(1);await go.menu('break')
@@ -104,7 +111,13 @@ const TESTS={
     await go.fly();await go.skip();await go.until('fight');await go.win('siege');await go.run(1);await page.evaluate(()=>arena.skip());assert.equal((await go.state()).scene,'victory');await go.menu('victory')
     assert.equal(await page.evaluate(()=>garage.screens.screen),'prize','the gun is lost')
     await go.fly();await go.skip();await go.until('fight');await go.win();await go.run(1);await page.evaluate(()=>arena.skip());await go.run(2)
-    await page.waitForFunction(()=>garage.screens.screen==='result');await page.waitForTimeout(1500);await go.menu('result')
+    await page.waitForFunction(()=>garage.screens.screen==='result');await page.waitForTimeout(1500)
+    // Nothing of the result can be pressed through the menu, a hidden menu leaves its way back, and Enter on its button opens it.
+    await go.live();await page.keyboard.press('p');const {x,y,width,height}=await page.locator('.gm-foot button',{hasText:'Rematch'}).boundingBox()
+    await page.mouse.click(x+width/2,y+height/2);assert.equal(await page.evaluate(()=>garage.screens.screen),'result','a click goes through the menu')
+    await page.keyboard.press('h');assert.equal((await go.seen('.ar-restore')).length,1,'no way back to the menu');await page.keyboard.press('Escape');await page.keyboard.press('p')
+    await page.focus('.ar-menu');await page.keyboard.press('Enter');assert.ok((await go.state()).open,'Enter on the menu button does something else');await page.click('.ar-paused .ar-go')
+    await page.evaluate(()=>arena.suspend(true));await go.menu('result')
     assert.equal((await record(page)).won,won+3)
   },
   async touch(){

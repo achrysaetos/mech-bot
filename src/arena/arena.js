@@ -27,7 +27,7 @@ import {DUSK} from '../render/lights.js'
 const clamp=T.MathUtils.clamp,ASIDE=1000
 export function createArena({scene,r,canvas,pipeline,software,mechs,select,over}){
   const root=new T.Group();root.name='arena';root.visible=false;scene.add(root)
-  const eye=director({canvas}),hands=player({canvas,pause:()=>panel.menu(true),resume:()=>panel.menu(false)}),stills=new Map()
+  const eye=director({canvas}),hands=player({canvas,pause:()=>{if(!paused)panel.menu(true)},resume:()=>panel.menu(false)}),stills=new Map()
   const panel=hud({mechs,stills,actions:{start:next=>{over?.(null);start(next)},leave:()=>select('garage'),over,pause:on=>{suspend(on);hands.rest(on)},camera:()=>{hands.look();look()},follow:id=>{eye.follow(eye.followed===id?null:id);look()}}})
   const front=glass(),steady=watch({r,pipeline,canvas,software}),thin=thinner()
   const {classList}=document.body,sign=document.querySelector('#loading div'),made=new Set()
