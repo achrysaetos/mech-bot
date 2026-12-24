@@ -40,7 +40,7 @@ export const plates=battle=>({
   blow(amount,{who,by,zone,struck,spec,at,dir}){
     if(zone.name!==struck||zone.lost||!who.mech.zones[struck].bolted||!who.mech.zones[struck].on)return amount
     const {square,out}=meets(who,struck,at,dir),share=bites(spec,square)
-    if(share<1&&spec.kind!=='pool')battle.emit('glance',{who:who.id,by:by.id,weapon:spec.id,zone:struck,share:Math.round(share*100)/100,at:flat(at),dir:flat(dir.clone().normalize()),normal:flat(out)})
+    if(share<1&&spec.kind!=='pool')battle.emit('glance',{who:who.id,by:by.id,weapon:spec.id,zone:struck,share:Math.round(share*100)/100,power:spec.damage,at:flat(at),dir:flat(dir.clone().normalize()),normal:flat(out)})
     return amount*share
   },
   after(){follow(battle)}
