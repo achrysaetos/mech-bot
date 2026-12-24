@@ -8,7 +8,7 @@ import {PI, O, shape, slab, smith, shoe, handle, umbilical, ringOf, bolts, plaqu
 const {smoothstep,clamp}=MathUtils,{cos,sin,min}=Math
 // The barrel lies over the top chamber. The drum turns about an axis that lies D below it.
 const X=-1.32,Y=.3,D=.56,LOW=Y-D
-const R=.214,BORE=.226,WALL=.284                        // radii of a shell, a chamber and its wall
+const R=.214,BORE=.226,WALL=.274                        // radii of a shell, a chamber and its wall
 const BACK=-.72,FRONT=.28,PLATE=[-.98,-.77],YOKE=[.5,.74],MUZZLE=1.86
 const SLIDE=.24,NOSE=.13,DEEP=.62                       // metres: the barrel recoils, a nose stands out, a shell waits behind
 const SIXTH=PI/3
@@ -148,10 +148,10 @@ function yoke(f){
 // The strap ties the yoke to the back plate over the drum. It keeps two buffers for the barrel.
 const BUFFER=[[-.3,.42],[.3,.42]]
 function strap(f){
-  const g=barrelAt(f),y0=.335,full=!f.lite,[a]=PLATE,b=YOKE[1]
+  const g=barrelAt(f),y0=.335,full=!f.lite,[a]=PLATE,b=YOKE[1]-.012
   // It is arched, so that it reads as a bridge from the side.
   g.plate('cast/frame','x',[[a,.3],[a,.44],[a+.1,.52],[b-.12,.52],[b,.44],[b,.3],[YOKE[0]-.06,.3],[YOKE[0]-.14,y0+.01],[BACK+.1,y0+.01],[BACK+.0,.3]],-.17,.17,.018)
-  const t=g.face([0,.52,-.1],'y').at(O,[0,0,PI])
+  const t=g.face([0,.516,-.1],'y').at(O,[0,0,PI])
   slab(t,'sand',[[-.2,-.7],[-.27,-.62],[-.27,.5],[-.2,.62],[.2,.62],[.27,.5],[.27,-.62],[.2,-.7]],{t:.08,c:.032,b:.01})
   for(const [x,y] of BUFFER){
     const q=g.at([x,y,0]);q.link('cast/frame',[0,0,.36],[0,0,1.0],.085,.014,24)
@@ -162,7 +162,7 @@ function strap(f){
   if(far(f))return
   chevrons(t,[0,-.52,0],.36,.1,4,'band');t.grille([0,.14,.012],.32,.4,4,'steel/mid',.035)
   // Cheek with the name of the gun, and the plate of its maker.
-  const c=g.face([-.17,.43,-.12],'x',-1)
+  const c=g.face([-.162,.43,-.12],'x',-1)
   if(!full){stencil(c,'GL 6',[.0,0,0],.15,'stencil');return}
   slab(c,'sand',shape(.62,.15,.03),{t:.035,c:.014,b:.005});stencil(c,'GL 6',[.08,0,0],.1,'stencil');plaque(c,[-.2,0,0],.13,.08)
   bolts(t,[[-.2,-.36],[.2,-.36],[-.2,.52],[.2,.52]],0,.026);rail(t,[0,-.24,0],.28,.1)
@@ -191,7 +191,7 @@ function drum(f){
     pipe(c,'sand',[[BORE,BACK+.02],[WALL-.012,BACK+.02],[WALL,BACK+.05],[WALL,FRONT-.1],[BORE,FRONT-.1]],k,20)
     pipe(c,'soot/dark',[[BORE-.004,BACK+.01],[BORE+.006,BACK+.01],[BORE+.006,FRONT-.02],[BORE-.004,FRONT-.02]],n(f,24))
     // Mouth: a ground steel collar with a rounded lip.
-    pipe(c,'bright/nickel',[[BORE-.006,FRONT-.12],[WALL+.004,FRONT-.12],[WALL+.004,FRONT-.03],[WALL-.02,FRONT],[BORE+.014,FRONT],[BORE-.006,FRONT-.02]],k,20)
+    pipe(c,'bright/nickel',[[BORE-.006,FRONT-.12],[WALL+.005,FRONT-.12],[WALL+.005,FRONT-.03],[WALL-.02,FRONT],[BORE+.014,FRONT],[BORE-.006,FRONT-.02]],k,20)
     // Flute between two chambers.
     const w=out.at(O,[0,0,SIXTH/2])
     w.pad('drum',[0,.56,(BACK+FRONT)/2-.04],.26,.2,FRONT-BACK-.2,.04,.014);if(full)w.pad('gap',[0,.655,(BACK+FRONT)/2-.02],.1,.03,.24,.04,.006)
@@ -220,7 +220,7 @@ function barrel(f){
   pipe(g,'cast/frame',[[.25,1.04],[.36,1.04],[.39,1.07],[.39,1.16],[.33,1.18],[.33,1.52],[.25,1.52]],k,20)
   if(!far(f))for(let i=0;i<5;i++)pipe(g,'steel/mid',[[.32,1.205+i*.062],[.4,1.205+i*.062],[.4,1.233+i*.062],[.32,1.233+i*.062]],k,20)
   // Muzzle: a thick steel crown, painted round its waist and worn bright at the lip.
-  pipe(g,'cast/frame',[[.25,1.5],[.38,1.5],[.45,1.56],[.45,1.62],[.25,1.62]],k,22)
+  pipe(g,'cast/frame',[[.258,1.5],[.38,1.5],[.45,1.56],[.45,1.62],[.258,1.62]],k,22)
   pipe(g,'sand',[[.3,1.6],[.468,1.6],[.468,1.72],[.3,1.72]],k,22)
   pipe(g,'cast/frame',[[BORE+.01,1.7],[.45,1.7],[.45,1.79],[.41,1.835],[BORE+.03,1.835],[BORE+.01,1.8]],k,24)
   pipe(g,'bright/nickel',[[BORE+.004,1.8],[BORE+.004,1.835],[BORE+.026,MUZZLE],[.305,MUZZLE],[.318,1.848],[.318,1.8]],k,24)
