@@ -46,7 +46,7 @@ function gun({hits,taken,foe}){
     :spec.speed<=150?`From 100 m a shot takes ${(100/spec.speed).toFixed(1)} seconds to reach you. Change direction when you see it leave.`:''
   return {kind:'gun',weight:damage/taken*.75,text:`You took ${share(damage/taken)} of your damage from their ${name}.${hint?' '+hint:''}`}
 }
-// The gun that wasted most of its shots, and why: the rival's anti-missile gun, or the distance.
+// The gun that wasted most of its shots, and why: what shot them down, or the distance.
 function aim({me,foe,round}){
   const guns={}
   for(const s of round.shots)if(s.who===me.id){
@@ -54,8 +54,8 @@ function aim({me,foe,round}){
     if(name)(guns[name]??={name,ids:new Set(),shots:[]}).shots.push(s),guns[name].ids.add(s.weapon)
   }
   return Object.values(guns).filter(g=>g.shots.length>=6).map(({name,ids,shots:all})=>{
-    const shots=all.filter(s=>s.landed||!s.stopped),stopped=all.length-shots.length,lost=stopped/all.length
-    if(lost>=.3)return {kind:'stopped',weight:.2+lost*.8,text:`Their anti-missile gun shot down ${stopped} of the ${all.length} shots from your ${plural(name,ids.size)}. ${charge(foe)}`}
+    const shots=all.filter(s=>s.landed||!s.stopped),stopped=all.length-shots.length,lost=stopped/all.length,flak=2*all.filter(s=>!s.landed&&s.stopped==='flak').length>stopped
+    if(lost>=.3)return {kind:'stopped',weight:.2+lost*.8,text:`Their ${flak?'flak':'anti-missile'} gun shot down ${stopped} of the ${all.length} shots from your ${plural(name,ids.size)}. ${flak?'Fire right after one of its bursts, while it loads.':charge(foe)}`}
     const landed=shots.filter(s=>s.landed),missed=shots.filter(s=>!s.landed).map(s=>s.far).sort((a,b)=>a-b),rate=landed.length/shots.length
     if(rate>=.3)return
     const half=Math.floor(missed[Math.floor(missed.length*.4)]/10)*10,near=landed.length?sum(landed,s=>s.far)/landed.length:0

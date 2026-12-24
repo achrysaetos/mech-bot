@@ -332,6 +332,10 @@ const crewOf=(match,who)=>match.crew.corners[who]
   for(let i=1;i<=10;i++)shoot(i)
   for(let i=1;i<=5;i++)ledger.record({type:'intercept',who:1,by:0,shot:i})
   assert.match(hear(),/^Their anti-missile gun shot down 5 of the 10 shots from your guided missiles\./)
+  // Neither are those that burst in the flak of the rival, which has no rounds to count.
+  said.length=0;round();for(let i=1;i<=10;i++)shoot(i)
+  ledger.record({type:'flak',who:1,shots:[1,2,3,4].map(shot=>({shot,who:0}))})
+  assert.match(hear(),/^Their flak gun shot down 4 of the 10 shots from your guided missiles\. Fire right after/)
   said.length=0;round();assert.equal(hear(),'Nobody landed a shot. Get closer.')
   assert.ok(a.alive)
 }
