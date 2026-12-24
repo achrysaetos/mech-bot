@@ -47,7 +47,8 @@ export const balance=battle=>{
         drive.worn=1-f.health
       }
     },
-    blow(amount,{who:e,zone,spec,weapon,side,at,dir}){
+    blow(amount,{who:e,zone,spec,weapon,side,at,dir,spill}){
+      if(spill)return amount
       const b=e.balance,{drive}=e,kind=spec?.kind,push=(spec?.push??PUSH[kind]??0)*amount/(e.mech.zones[zone.name].armor[side]||1)
       if(!push)return amount
       const cap=e.kick?.now??36*e.mech.chassis.mass,power=push/cap
@@ -74,7 +75,7 @@ export const balance=battle=>{
           const air=drive.altitude>.3
           if(air&&!b.tough&&power>=1&&power<AIR&&power>(b.owed?.power??0))b.owed={...way,power:min(power,DOWN+.1),left:1.4}
           if(b.owed&&(b.owed.left-=dt)<=0)b.owed=null
-          if(b.owed&&!air){
+          if(b.owed&&drive.altitude<=.05){
             drive.stagger(b.owed)
             b.owed=null;b.load=b.x=b.z=b.spin=0;b.grit=GRIT[0]
           }else if(power>=(air?AIR:1)&&(power>=DOWN||!drive.staggered)){

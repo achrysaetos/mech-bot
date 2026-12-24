@@ -6,6 +6,7 @@ import {look, el, key} from '../ui/look.js'
 import {clockOf} from './card.js'
 import {cutaway} from './cutaway.js'
 import {coreLevel, coreWord, faults, news} from './condition.js'
+import {advice} from './chief.js'
 import {unarmed, landing} from './readout.js'
 import {arms} from './arms.js'
 
@@ -18,7 +19,9 @@ const METRE=16.5,FINGER=.5      // pixels that a metre of a mech takes up, so th
 const LINES=3                  // faults that are named beside the own mech, at most
 const FRESH=5                  // seconds that a new one comes before those that are worse, and that wear is told
 const CALL=4                   // seconds that the gunner's last call stays, before the worst that can be seen takes its place
-const REST=8                   // seconds until the reactor is told of again
+const REST=10                  // seconds until the instruments go dark again with the reactor, and until it is told of again
+const DARK=.5,DIP=.3           // seconds that they are dark, and that they only dim in between
+const TIP=8                    // seconds between two pieces of advice
 const JOLT=[7,2*Math.PI*5,.3]  // the panels on their mounts: pixels that a hit of 60 throws them, how fast they swing, and how soon they stop
 
 const css=`
@@ -33,10 +36,15 @@ const css=`
 .dk-clock .t54{font-weight:600;letter-spacing:-.01em;margin-top:-2px}
 .dk-clock .late,.dk-clock .last{color:var(--foe)}
 #arenaDash .dk-side{display:grid;gap:3px;padding:5px 0 0;pointer-events:auto}
-.dk-side strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dk-side:first-child strong{text-align:right}
-.dk-side .dk-state{height:20px;font-size:18px;line-height:20px;white-space:nowrap;text-shadow:0 0 3px #07090a,0 0 8px #07090acc}
-.dk-side:first-child .dk-state{text-align:right}
+.dk-name{display:flex;gap:0 12px;align-items:baseline}
+.dk-name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk-side:first-child{text-align:right}
+.dk-side:first-child .dk-name{flex-direction:row-reverse}
+/* What leaves a mech open or what it is doing, and under it what is broken. The core has its place beside the name. */
+.dk-side :is(.dk-state,.dk-harm){height:20px;font-size:18px;line-height:20px;white-space:nowrap}
+.dk-side :is(.dk-state,.dk-harm,.dk-grade){text-shadow:0 0 3px #07090a,0 0 8px #07090acc}
+.dk-grade{font-size:18px;line-height:20px;white-space:nowrap}
+.dk-grade[data-level="2"]{color:var(--you)}.dk-grade[data-level="3"]{color:var(--foe)}
 .dk-me{--tone:var(--you)}.dk-foe{--tone:var(--foe)}
 .dk-own{left:var(--x);bottom:var(--y);display:flex;align-items:flex-end;gap:var(--gap);--gap:calc(14px*var(--u))}
 .dk-own canvas{position:static;width:var(--wide);height:var(--high);margin:0 calc(-1*var(--spare)) -4px}
@@ -48,9 +56,9 @@ const css=`
 @keyframes dkNew{0%{opacity:0;transform:translateX(-10px)}}
 .dk-hull{font-size:calc(20px*max(1,var(--u)));line-height:1.1;margin-top:2px}
 .dk-hull[data-level="0"]{color:var(--ink2)}.dk-hull[data-level="2"]{color:var(--you)}.dk-hull[data-level="3"]{color:var(--foe)}
-.dk-facts{display:grid;gap:5px;font-size:calc(17px*max(1,var(--u)));white-space:nowrap;padding-bottom:2px}
+.dk-facts{position:relative;display:grid;gap:5px;font-size:calc(17px*max(1,var(--u)));white-space:nowrap;padding-bottom:2px}
 .dk-row{display:flex;align-items:center;gap:8px;transition:color .16s}
-.dk-row .key{margin:0}
+.dk-row .key{margin:0;background:#07090ab0}
 .dk-row.off{color:var(--ink2)}.dk-row.off .ticks{opacity:.6}
 .dk-row.gone{color:var(--ink3)}.dk-row.gone span:nth-of-type(1){text-decoration:line-through}
 .dk-row.lit{color:var(--you)}
@@ -71,8 +79,8 @@ const css=`
 .dk-cabin{display:contents}
 .dk-cabin>*{position:absolute;opacity:0}
 .dk-lamp{left:0;right:0;bottom:0;height:34vh;background:radial-gradient(60% 100% at 0 100%,#ff3a1cb0,transparent 72%),radial-gradient(60% 100% at 100% 100%,#ff3a1cb0,transparent 72%)}
-.dk-lamp[data-level="2"]{animation:dkLamp 2.6s ease-in-out infinite;--most:.24}
-.dk-lamp[data-level="3"]{animation:dkLamp 1.3s ease-in-out infinite;--most:.46}
+.dk-lamp[data-level="2"]{opacity:.14;animation:dkLamp 2.6s ease-in-out infinite;--most:.24}
+.dk-lamp[data-level="3"]{opacity:.28;animation:dkLamp 1.3s ease-in-out infinite;--most:.46}
 @keyframes dkLamp{0%,100%{opacity:.06}50%{opacity:var(--most)}}
 /* What sensors that are worn send from the edges of the picture. */
 .dk-static{top:0;bottom:0;width:9vw;overflow:hidden;transition:opacity .3s}
@@ -80,9 +88,11 @@ const css=`
 .dk-static i{position:absolute;inset:-256px 0 0;background:var(--noise);animation:dkNoise .7s steps(5) infinite paused}
 .dk-static.on i{animation-play-state:running}
 @keyframes dkNoise{to{transform:translate3d(0,256px,0)}}
-/* The instruments live on the reactor. When it cuts out, they do. */
+/* The instruments live on the reactor. When it cuts out, they do, and when it keeps on doing that, they dim. */
 .dk-out>:is(.dk-own,.dk-guns,.dk-top){animation:dkOut .5s linear}
 @keyframes dkOut{0%,100%{opacity:1}6%,18%{opacity:.1}24%{opacity:.5}30%,72%{opacity:.12}80%{opacity:.8}86%{opacity:.35}}
+.dk-dip>:is(.dk-own,.dk-guns,.dk-top){animation:dkDip .3s ease-out}
+@keyframes dkDip{0%,100%{opacity:1}25%{opacity:.55}}
 .dk-keys .key{display:inline-grid}
 .dk-touch .key{display:none}
 .dk-touch :is(.dk-guns,.dk-own .dk-facts){display:none}
@@ -93,6 +103,9 @@ const css=`
  .dk-top{grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr);width:calc(100vw - 2*var(--x));left:var(--x);transform:none}
  .dk-clock .t54{font-size:36px}
  .dk-side .t20{font-size:17px}
+ .dk-name{flex-wrap:wrap}
+ .dk-side :is(.dk-state,.dk-harm){height:auto;min-height:17px;white-space:normal;text-wrap:balance}
+ .dk-side :is(.dk-state,.dk-harm,.dk-grade){font-size:15px;line-height:17px}
 }
 @media(max-width:700px){
  #arenaDash{--x:max(14px,env(safe-area-inset-left))}
@@ -130,11 +143,11 @@ function noise(){
 export function cockpit({follow}){
   look();document.head.append(el('style',{},css))
   let match=null,me=null,you=null,foe=null,own=null,keys=false,talk=[],size=0,now=null,until=0,clock=0
-  let scale=0,settled=0,looked=0,out=0,told=-REST,view=0,throwX=0,throwY=0,speedX=0,speedY=0
-  const fresh=new Map(),calls=new Map(),figure=cutaway(),kit=arms()
+  let scale=0,settled=0,looked=0,out=0,dip=0,told=-REST,tipped=-TIP,tips=[],view=0,throwX=0,throwY=0,speedX=0,speedY=0
+  const fresh=new Map(),calls=new Map(),taught=new Set(),figure=cutaway(),kit=arms()
   const sides=[0,1].map(i=>{
-    const name=el('strong.t20.caps'),state=el('div.dk-state')
-    const s={name,state,f:null,node:el('button.dk-side'+(i?'.dk-foe':'.dk-me'),{type:'button',onclick:()=>s.f&&follow(s.f.id)},name,state)}
+    const name=el('strong.t20.caps'),grade=el('span.dk-grade'),state=el('div.dk-state'),harm=el('div.dk-harm')
+    const s={name,grade,state,harm,f:null,node:el('button.dk-side'+(i?'.dk-foe':'.dk-me'),{type:'button',onclick:()=>s.f&&follow(s.f.id)},el('div.dk-name',{},name,grade),state,harm)}
     return s
   })
   const time=el('div.t54'),round_=el('div.t13.caps'),left=el('div.t13.dim')
@@ -199,14 +212,28 @@ export function cockpit({follow}){
   function speak(dt){
     clock+=dt
     if(now&&clock>until){flag(line,'gone',true);if(clock>until+GAP)now=null}
+    if(!now&&!talk.length)teach()
     if(now||!talk.length)return
     now=talk.shift();until=clock+SAY
     line.dataset.of=now.of;line.replaceChildren(...now.who?[el('b',{},now.who)]:[],now.text);flag(line,'gone',false)
   }
   // The rival has changed its mind, so what it said before is not true any more.
-  function say(of,who,text){
-    talk=[...talk.filter(t=>t.of!==of),{of,who,text}].slice(-2)
-    if(of==='foe'&&now?.of==='foe')now=null
+  // And what has happened to the own mech since then is worth more, but nothing takes the place of a part that is `lost`.
+  function say(of,who,text,lost=false){
+    if(!lost&&talk.some(t=>t.of===of&&t.lost))return
+    talk=[...talk.filter(t=>t.of!==of||t.lost),{of,who,text,lost}].slice(-3)
+    if(of==='foe'?now?.of==='foe':lost&&now?.of==='you'&&!now.lost)now=null
+  }
+  // The first time that machinery of one kind fails, its pilot hears what to do about it, once nothing else has to be said.
+  function teach(){
+    if(match.phase!=='fight'&&match.phase!=='overtime'||clock<tipped+TIP||!me?.alive)return
+    while(tips.length){
+      const w=me.works[tips.shift()],fault=!taught.has(w.spec.kind)&&w.stage>1&&faults(me,w.zone).find(x=>x.id===w.id)
+      if(!fault)continue
+      taught.add(w.spec.kind);tipped=clock
+      // Its name says what is wrong, so only the last sentence is needed.
+      say('you',fault.text,advice(me,w).split('. ').at(-1));return
+    }
   }
 
   // What is wrong with the own mech, at most three lines, each as high as the part that it is about. A new one goes first
@@ -229,7 +256,7 @@ export function cockpit({follow}){
   }
   function face(s,f){
     if(s.f===f)return
-    s.f=f;s.node.style.visibility=f?'':'hidden';put(s.name,f?.name??'');put(s.state,'')
+    s.f=f;s.node.style.visibility=f?'':'hidden';put(s.name,f?.name??'');for(const n of [s.grade,s.state,s.harm])put(n,'')
   }
   // How large everything is in this window. True when that has changed.
   function fit(){
@@ -238,15 +265,14 @@ export function cockpit({follow}){
     if(to===scale)return false
     scale=to;return true
   }
-  // How a side of the clock is doing: what leaves it open, or for a rival what the gunner sees.
-  function tell({f,state}){
-    const [text,bad]=match.phase==='break'?['']:stateOf(f)
-    let words=text,tone=bad
-    if(!text&&f!==me&&match.phase!=='break'){
-      const call=calls.get(f.id)
-      words=call&&clock<call.until?call.text:faults(f).find(x=>x.seen)?.seen??'';tone=!!call&&clock<call.until
-    }
-    put(state,words);flag(state,'foe',!!tone&&f.team===you?.team);flag(state,'you',!!tone&&f.team!==you?.team)
+  // How a side of the clock is doing: its core, what leaves it open, and for a rival what the gunner sees, a fresh call first.
+  function tell({f,grade,state,harm}){
+    const rest=match.phase==='break',[text,bad]=rest?['']:stateOf(f),level=coreLevel(f),call=calls.get(f.id),just=!!call&&clock<call.until
+    const tone=(node,on)=>{flag(node,'foe',on&&f.team===you?.team);flag(node,'you',on&&f.team!==you?.team)}
+    put(grade,level&&f.alive?'Core '+coreWord(f):'');if(grade.dataset.level!==String(level))grade.dataset.level=level
+    put(state,text);tone(state,!!bad)
+    if(rest||f===me||!f.alive)put(harm,'')
+    else{put(harm,just?call.text:faults(f).find(x=>x.seen&&x.id!=='core')?.seen??'');tone(harm,just)}
   }
   // The cockpit takes the hits as well: its panels swing on their mounts, the lamp lights up, and worn sensors send noise.
   function shake(dt){
@@ -264,12 +290,12 @@ export function cockpit({follow}){
     if(lamp.dataset.level!==String(level))lamp.dataset.level=level
     const k=blur>.45?round((.12+.3*(blur-.45)/.55+min(.3,hypot(throwX,throwY)/12))*20)/20:0
     if(screens.k!==k){screens.k=k;for(const s of screens){s.style.opacity=k;flag(s,'on',k)}}
-    out=max(0,out-dt);flag(node,'dk-out',out)
+    out=max(0,out-dt);dip=max(0,dip-dt);flag(node,'dk-out',out);flag(node,'dk-dip',dip&&!out)
   }
 
   return {node,
     reset(next){
-      match=next;me=match.battle.fighters[match.player]??null;talk=[];now=null;until=clock=looked=out=0;told=-REST;calls.clear();flag(line,'gone',true)
+      match=next;me=match.battle.fighters[match.player]??null;talk=[];now=null;until=clock=looked=out=dip=0;told=-REST;tipped=-TIP;tips=[];taught.clear();calls.clear();flag(line,'gone',true)
       throwX=throwY=0;speedX=speedY=1e-3
       fit()
       // Every mech that the camera may follow is drawn now, behind the loading screen.
@@ -286,12 +312,16 @@ export function cockpit({follow}){
         const n=min(1.6,e.damage/60)*(1+.25*coreLevel(f))*JOLT[0]*JOLT[1]*1.4,[x,,z]=e.dir,side=z*Math.sin(view)-x*Math.cos(view)
         speedX+=side*n;speedY+=(1-abs(side)*.5)*n
       }
-      if(e.type==='stutter'&&f===you)out=.5
       if(!f)return
+      // Dark the first time, so that it is felt, and after that not again and again.
+      const again=e.type==='stutter'&&f===you&&clock<told+REST
+      if(e.type==='stutter'&&f===you){if(again)dip=DIP;else{out=DARK;told=clock}}
+      if(e.type==='fail'&&e.stage>1&&f===me&&!taught.has(e.kind))tips.push(e.work)
       const text=news(e,f)
       if(!text)return
-      if(f!==me){if(text.seen)calls.set(f.id,{text:text.seen,until:clock+CALL})}
-      else if(text.own&&(e.type!=='stutter'||clock>told+REST)){if(e.type==='stutter')told=clock;say('you',text.own,'')}
+      const lost=e.type==='zone',call=calls.get(f.id)
+      if(f!==me){if(text.seen&&(lost||!call?.lost||clock>call.until))calls.set(f.id,{text:text.seen,lost,until:clock+CALL})}
+      else if(text.own&&!again)say('you',text.own,'',lost)
     },
     // `watch` is the fighter that the camera follows. `hands` are the player's.
     update(dt,{hands,watch}){

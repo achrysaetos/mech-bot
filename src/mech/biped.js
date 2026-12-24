@@ -265,17 +265,20 @@ function build(put,given,more){
     return 'core'
   }
   // A gun on a coupling does not count: it falls off when the arm goes.
-  const fixed=side=>gear.some(([,p])=>p.zone&&!held(p.zone)&&p.zone!=='arm'+side&&home(p.joint)==='arm'+side)
+  // Nor do plates and bricks that lie on it: they go with it.
+  const lies=zone=>!!spec.zones?.[zone]?.over
+  const fixed=side=>gear.some(([,p])=>p.zone&&!held(p.zone)&&!lies(p.zone)&&p.zone!=='arm'+side&&home(p.joint)==='arm'+side)
   const zones={
     core:{hp:420,vital:true,armor:{front:.8,rear:1.3}},
     head:{hp:110,sheds:true,lost:{turn:.75}},
-    ...both(side=>({['arm'+side]:{hp:190,sheds:!fixed(side)},['leg'+side]:{hp:210,lost:{speed:.55,turn:.7,jump:false}}}))
+    ...both(side=>({['arm'+side]:{hp:190,sheds:!fixed(side)},['leg'+side]:{hp:210,lost:{speed:.45,turn:.7,jump:false}}}))
   }
   const standard=Object.keys(zones)
   for(const [name,z] of Object.entries(spec.zones||{})){
     const usual=zones[name]
     zones[name]={...usual,...z,armor:{...usual?.armor,...z.armor},lost:{...usual?.lost,...z.lost}}
   }
+  for(const [,{zone,joint}] of gear)if(zone&&lies(zone))zones[zone].on=home(joint)
   const own=Object.fromEntries(Object.keys(zones).map(name=>[name,[]])),hit=[]
   for(const id of Object.keys(parts)){
     const p=spec.parts?.[id],[name,side]=id.split('.'),zone=p?.zone||home(parts[id].joint)

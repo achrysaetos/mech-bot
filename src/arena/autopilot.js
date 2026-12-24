@@ -14,7 +14,7 @@ import {pick, spot} from './marks.js'
 import {breath, flaw} from '../combat/wear.js'
 import {playbook} from './pilots/index.js'
 
-const {PI,min,max,abs,hypot,exp,sqrt,sin,cos}=Math
+const {PI,min,max,abs,hypot,exp,sqrt,sin,cos,atan2}=Math
 const clamp=(n,lo,hi)=>max(lo,min(hi,n)),mix=(a,b,u)=>a+(b-a)*u,vector=(...v)=>new Vector3(...v)
 const THINK=12,LOOK=4                    // ticks between two thoughts, and between two looks at the target and the triggers
 const HOT=97
@@ -43,7 +43,7 @@ export class Autopilot{
     Object.assign(this,{match,battle,f,id,skill,seed:(seed*2654435761)>>>0})
     this.sway=mix(.12,.008,skill);this.react=mix(.6,.2,skill);this.book=playbook(f.mech)
     this.tick=id*5%THINK;this.core=max(...Object.values(f.zones).filter(z=>z.vital).map(z=>z.max))
-    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),den:vector(),camps:0,hid:false,yaw:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
+    this.foe=null;this.review=0;this.mind={pos:vector(),vel:vector(),den:vector(),camps:0,hid:false,yaw:0,chest:0,y:0,seen:false,view:0,lost:0,met:false,dug:false}
     this.spot=vector();this.drift=vector();this.wobble=[0,0];this.grudge={};this.pain=0
     this.way=0;this.gear=0;this.since=0;this.stuck=0;this.detour=0;this.hop=false;this.dash=null;this.nerve=0
     this.pull={};this.gun=null;this.lead=0
@@ -103,7 +103,7 @@ export class Autopilot{
     if(!this.book.plans[this.plan?.id]?.own)this.plan=this.nook=null
     if(!pick)return
     const {mind}=this,{pos}=pick.drive
-    Object.assign(mind,{lost:0,view:0,met:false,dug:false,camps:0,yaw:bearing(pos,this.f.drive.pos)})
+    const yaw=bearing(pos,this.f.drive.pos);Object.assign(mind,{lost:0,view:0,met:false,dug:false,camps:0,yaw,chest:yaw})
     mind.pos.copy(pos);mind.vel.set(0,0,0);this.watch(0);this.drift.copy(mind.vel)
   }
   // Follow the target by eye. Out of sight, it only guesses on from where the target was last seen.
@@ -115,7 +115,7 @@ export class Autopilot{
     }
     if(mind.seen){
       mind.view=mind.lost>GLANCE?0:mind.view+dt
-      mind.pos.copy(pos);mind.vel.copy(vel);Object.assign(mind,{yaw,y:altitude,lost:0,met:true,dug:foe.braceState?.level>.5})
+      mind.pos.copy(pos);mind.vel.copy(vel);const {x,z}=foe.fore('core');Object.assign(mind,{yaw,chest:atan2(x,z),y:altitude,lost:0,met:true,dug:foe.braceState?.level>.5})
       return
     }
     if(!mind.lost){
@@ -145,7 +145,7 @@ export class Autopilot{
       d,to,soon:max(0,d-closing*1.2),                         // metres now, and in about a second
       seen:mind.seen,lost:mind.lost,met:mind.met,
       still:mind.vel.length()<2.5,
-      lame:max(0,1-.6*foe.strain.boost-.4*foe.strain.speed),  // how much of its running and walking the target has lost
+      lame:max(0,1-(.6*foe.strain.boost+.4*foe.strain.speed)*foe.wounds.speed), // how much of its running and walking the target has lost
       dug:mind.dug,                                           // it was in its stance when last seen
       hid:mind.lost>0&&mind.hid,                              // it went behind something, and not I
       camps:flat(mind.den,mind.pos)<HAUNT*1.5?mind.camps:0,   // how often it has gone out of sight just there
@@ -157,7 +157,7 @@ export class Autopilot{
       cool:!this.battle.glows?.(f)&&f.heat<40,                // smoke would hide it
       threat:this.threat,                                     // how much of the target's firepower is ready
       calm:this.battle.time-this.heard,                       // seconds since the target last fired
-      legs:min(1,f.strain.speed),jets:min(1,f.strain.boost), // what its own legs and thrusters have left
+      legs:min(1,f.strain.speed*f.wounds.speed),jets:min(1,f.strain.boost*f.wounds.speed), // what its own legs and thrusters have left
       bare:this.bared,                                        // how much of its own hull lies open to the target
       ready:alpha?heavy.reduce((sum,w)=>sum+(w.phase==='ready'&&!w.clock?volley(w.spec):0),0)/alpha:0
     }
@@ -289,8 +289,8 @@ export class Autopilot{
     if(!foe?.alive)return {forward:0}
     if(this.tick%LOOK===0)dodge(this)
     const {pos}=drive
-    // It only learns the target's speed with a delay, so a sudden turn makes it miss.
-    this.drift.lerp(mind.vel,1-exp(-dt/mix(.42,.1,this.skill)))
+    // It only learns the target's speed with a delay, so a sudden turn makes it miss. Dim sensors make that longer.
+    this.drift.lerp(mind.vel,1-exp(-dt*min(1,f.strain.sight)/mix(.42,.1,this.skill)))
     const base=vector(mind.pos.x,mind.y,mind.pos.z).add(this.mark||vector(0,foe.mech.height*(mind.seen?.5:orders.through?.4:.15),0))
     const far=flat(base,pos),{gun}=this
     const lead=gun?ahead(flight(gun.spec,far,base.y-pos.y))*(gun.spec.kind==='missile'?.4:1):0

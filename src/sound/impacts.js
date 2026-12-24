@@ -44,6 +44,13 @@ function ping(rnd,sings){
   return stack([[hammer(at(1.25)),0,1],[one(rnd,'metal-strikes',at(1.2),.45),0,between(rnd,.3,.9)],[blow('metal-drop',at(1.3)),0,between(rnd,.2,.8)],[spin,.004,sings?.12:0]],s+.05)
 }
 
+// A round that skips off thick plate and is gone: a scrape, and a whine that falls as it tumbles away.
+function skip(rnd){
+  const f=between(rnd,1900,3100),s=.62,w=between(rnd,26,44),down=between(rnd,.5,.72)
+  const spin=shape(tone(s,t=>f*(1-down*t/s)*(1+.03*sin(t*2*PI*w)),[1,.3,.34,.12]),t=>min(1,t/.012)*exp(-t/.17)*(.72+.28*sin(t*2*PI*w)))
+  return stack([[blow('metal-drop',between(rnd,1.5,1.9),{long:.12}),0,.7],[fade(blow('metal-scrape',between(rnd,1.7,2.2),{from:.1,long:.3}),.05),0,.5],[spin,.006,.34]],s+.02)
+}
+
 // ---- Stone ----
 // Concrete and grit: a dull blow and a rain of crumbs.
 function rubble(rnd,size){
@@ -88,6 +95,7 @@ const sear=rnd=>stack([[shape(piece(rnd,'heat-sizzle',.68,between(rnd,.7,1.05),{
 
 export const IMPACTS={
   ping:{db:-19,takes:7,make:(rnd,i)=>ping(rnd,i%3===0)},
+  skip:{db:-15,takes:6,make:rnd=>skip(rnd)},
   hit:{db:-10,takes:5,make:rnd=>armour(rnd,.55)},
   clang:{db:-3,takes:4,make:rnd=>armour(rnd,1.05)},
   crush:{db:6,takes:3,make:rnd=>stack([[armour(rnd,1.9,{hull:.45}),0,1],[blow('stone-smash',between(rnd,.55,.7)),.05,.5],[one(rnd,'metal-drum',between(rnd,.36,.42)),between(rnd,.12,.17),.4]])},

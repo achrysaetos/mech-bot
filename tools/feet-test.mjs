@@ -2,6 +2,7 @@
 // not carry a foot off in one tick, nor leave it behind. Run on every mech, with a stance of its own or a borrowed one.
 // node tools/feet-test.mjs [words of a test]
 import assert from 'node:assert/strict'
+import {Vector3} from 'three'
 import {Battle} from '../src/combat/battle.js'
 import {Drive, SKID, turned} from '../src/mech/drive.js'
 import {loadMech, mechIds} from './mechs.mjs'
@@ -66,6 +67,25 @@ const tests={
       assert.ok(sound-before<1.5*size(m),m.id+' '+side+' sinks '+(sound-before).toFixed(2)+' m onto a dead knee')
     }
   },
+  'a dead ankle stands turned out, hangs its toes, and stays where it stands'(m){
+    const pose=(wear)=>{
+      const o={out:0,n:0,toe:0,air:0,slide:0},fore=new Vector3();let last=null
+      march(m,wear,8,()=>({forward:1}),d=>{
+        const l=d.legs.find(l=>l.id==='R'),air=d.walker.active?.id!==undefined&&d.legs[d.walker.active.id]===l;fore.set(0,0,1).applyQuaternion(d.joints['ankle.R'].q)
+        if(air){last=null;o.toe+=fore.y;o.air++;return}
+        o.out+=Math.atan2(-fore.x,fore.z);o.n++;if(last)o.slide=Math.max(o.slide,l.sole.distanceTo(last));last=l.sole.clone()
+      })
+      return {...o,out:o.out/o.n,toe:o.toe/o.air}
+    }
+    const a=pose({}),b=pose({'ankle.R':1}),by=b.out-a.out
+    assert.ok(by>.3,m.id+' turns it out '+by.toFixed(2));assert.ok(b.toe<a.toe-.1,`${m.id} toes ${b.toe.toFixed(2)} after ${a.toe.toFixed(2)}`);assert.ok(b.slide<.02,m.id+' slides '+b.slide.toFixed(3)+' m in one tick')
+  },
+  'put somewhere on two dead knees, it is as low as it was'(m){
+    let before=0,most=0
+    const wear={'knee.L':1,'knee.R':1}
+    drive(m,6.5,()=>({}),(d,i)=>{if(!i)wound(d,wear);const {y}=d.joints.base.p;if(i===5*TICK){before=y;d.place({at:[4,0]})}if(i>5*TICK)most=Math.max(most,Math.abs(y-before))})
+    assert.ok(most<.5,m.id+' moves '+most.toFixed(2)+' m')
+  },
   'whatever is worn, no foot jumps and nothing jerks'(m){
     const go=t=>t<3?{forward:1}:t<4.2?{}:t<6?{side:1}:t<7?{forward:-1}:t<8?{forward:1,steer:1}:{}
     const sets=side=>[['knee'],['hip'],['ankle'],['knee','hip','ankle']].map(kinds=>kinds.map(k=>k+'.'+side)).concat([['knee.L','knee.R','hip.L','hip.R'],['gyro','knee.'+side]])
@@ -81,7 +101,8 @@ const tests={
       const what=m.id+' '+works+' at '+wear
       smooth(run,what)
       if(!wear)usual=jerk
-      assert.ok(jerk<1.9*usual+1,what+': the hips change their speed by '+jerk.toFixed(1)+' m/s in a tick, walking whole by '+usual.toFixed(1))
+      // A gun that touches the floor may move the hips by up to 2 cm in one tick.
+      assert.ok(jerk<1.9*usual+1.6,what+': the hips change their speed by '+jerk.toFixed(1)+' m/s in a tick, walking whole by '+usual.toFixed(1))
     }
   },
   'standing still it rests on the good leg, with the bad knee bent, and a mended leg leaves no trace'(m){

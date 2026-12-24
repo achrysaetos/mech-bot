@@ -17,7 +17,8 @@ function studs(f,pts,z=0,r=.024){
 
 // ---- Missile rack: two cassettes that a crane lifts off one at a time ----
 // Drawn with the outward side at +x, so the other cassette stands at -x.
-const COLS=[-.187,.187],ROWS=[.38,-.03,-.44],MID=-.03
+export const COLS=[-.187,.187],ROWS=[.38,-.03,-.44]
+const MID=-.03
 // Height and z of the locking dogs between the cassettes, on the inner one. The outer one stands 1.023 m
 // beside it and .077 m further forward.
 const DOGS=[[.36,-.72],[.36,.6],[-.42,-.72],[-.42,.6]]
@@ -26,13 +27,12 @@ function tube(f){
   if(!f.lite)f.hoop('mid',[0,0,1.165],'z',.176,.15,.11,.008,20)
   f.turn('dark',O,'z',[[.172,.64],[.172,f.lite?1.22:1.2],[.153,f.lite?1.22:1.2],[.153,.68]],N(f))
 }
-function missile(f){
+export function missile(f){
   const nose=[[.116,.67],[.12,.9],[.108,.995],[.085,1.09],[.058,1.17],[.024,1.24],[.008,1.256]]
   f.turn('ivory',O,'z',crowd(f)?[nose[1],nose[3],nose[6]]:f.lite?nose.filter((_,i)=>i%3!==1):nose,N(f))
   f.turn('rubber',O,'z',[[.108,1.005],[.0868,1.092],[.0715,1.138]],N(f))
 }
-// Both ends of a tube are shut with a scored cover. The missile breaks the front one into four, its
-// exhaust the rear one.
+// The rear end of a tube is shut with a scored cover, which the exhaust breaks into four.
 function cover(f,z,r=.149){
   f.turn('graphite',[0,0,z],'z',[[r,-.03],[r,.004],[r*.86,.014]].slice(f.lite?1:0),N(f))
   if(crowd(f))return
@@ -61,7 +61,7 @@ export function pod(root,i){
     f.plate('frame','z',[[-.155,0],[0,-.17],[.155,0],[0,.17]].map(([u,v])=>[clamp(x+u,.42),MID+clamp(y+v,.66)]).filter(([u,v],k,p)=>!k||Math.hypot(u-p[k-1][0],v-p[k-1][1])>.01),.98,1.19,f.lite?0:.008)
   if(!f.lite)for(const y of [.175,-.235,-.637])f.at([0,y,1.08]).plate('frame','z',rect(.82,.058),-.08,.095,.006)
   studs(f,[[0,.175],[0,-.235]],1.19,.028)
-  ROWS.forEach((y,j)=>COLS.forEach((x,k)=>{const t=f.at([x,y,0]);tube(t);j===2&&k===i?cover(t,1.2):missile(t)}))
+  for(const y of ROWS)for(const x of COLS)tube(f.at([x,y,0]))
   // Armour: roof, outer side with the skid plate under it, inner side, floor.
   f.plate('light','y',[[-.36,-1.04],[-.43,-.92],[-.43,.93],[-.38,.99],[.38,.99],[.43,.93],[.43,-.92],[.36,-1.04]],.587,.66,.014)
   f.plate('armor','x',[[-1.04,-.36],[-1.04,.42],[-.9,.56],[.86,.56],[.99,.43],[.99,-.36]],.38,.46,.014)
@@ -196,44 +196,40 @@ export function boom(f){
   if(!f.lite)for(const x of [-.2,.2])eye(f.at([x,.69,1.16]).face(O,'y'),O,.05,'nickel')
 }
 
-// The two barrels, up to where they leave the mantlet.
-export const FRONT=2.24
-export function tubes(f){
-  for(const i of [-1,1]){
-    const a=f.at([0,i*BORE,0])
-    // Breech block, seen through the open joint.
-    a.pad('graphite',[0,0,-.38],.56,.56,.2,.13,.014)
-    band(a,'nickel',-.27,.24,.05)
-    band(a,'nickel',-.5,.19,.06)
-    a.turn('frame',O,'z',[[.12,-.3],[.17,-.28],[.17,2.27],[.12,2.28]],28)
-    // Polished sleeve that slides through the mantlet.
-    a.disk('nickel',[0,0,1.75],'z',.232,1.06,.01,28)
-  }
+// One barrel, up to where it leaves the mantlet. `i` is -1 for the lower one and 1 for the upper one.
+export const FRONT=2.24,MUZZLES=[-1,1].map(i=>[0,i*BORE,4.33])
+export function barrel(f,i){
+  const a=f.at([0,i*BORE,0])
+  // Breech block, seen through the open joint.
+  a.pad('graphite',[0,0,-.38],.56,.56,.2,.13,.014)
+  band(a,'nickel',-.27,.24,.05)
+  band(a,'nickel',-.5,.19,.06)
+  a.turn('frame',O,'z',[[.12,-.3],[.17,-.28],[.17,2.27],[.12,2.28]],28)
+  // Polished sleeve that slides through the mantlet.
+  a.disk('nickel',[0,0,1.75],'z',.232,1.06,.01,28)
 }
-export function front(f){
-  for(const i of [-1,1]){
-    const a=f.at([0,i*BORE,0])
-    // Open at the muzzle, .47 m deep, with the lens at the bottom.
-    a.turn('frame',O,'z',[[.12,2.16],[.17,2.18],[.17,3.96],[.21,3.985],[.21,4.285],[.186,4.305],[.186,4.33],[.135,4.33],[.124,4.31],[.124,3.86]],28)
-    if(f.lite)a.disk('gap',[0,0,4.2],'z',.13,.05)
-    else{
-      a.hoop('gap',[0,0,4.08],'z',.13,.113,.44,0,20)
-      a.disk('glass',[0,0,3.89],'z',.115,.05,.012,20)
-      a.hoop('hot',[0,0,3.92],'z',.07,.063,.012,0,20)
-      a.hoop('nickel',[0,0,4.16],'z',.12,.1,.014,0,16)
-      a.hoop('nickel',[0,0,4.33],'z',.158,.128,.02,.004,20)
-      // Air slots that keep the lens cool.
-      for(let k=0;k<6;k++)a.at(O,[0,0,(k+.5)*PI/3]).plate('gap','y',rect(.045,.17).map(([x,z])=>[x,z+4.14]),.19,.213,.003)
-    }
-    // Cooling jacket: rings with staggered bars between them, so that the slots are real.
-    for(let j=0;j<5;j++)band(a,'graphite',2.34+j*.27,.246,j%4?.08:.1)
-    if(crowd(f))band(a,'graphite',2.88,.236,1.1)
-    else for(let j=0;j<4;j++)for(let k=0;k<8;k++)a.at([0,0,2.475+j*.27],[0,0,(k+j%2/2)*PI/4]).at([0,.216,0]).plate('graphite','z',rect(.13,.04),-.12,.12,.006)
-    band(a,'frame',2.27,.272,.06)
-    for(const [z,r,l,m] of [[3.47,.236,.05,'frame'],[3.6,.192,.05,'dark'],[3.68,.196,.05,'bronze'],[3.76,.192,.05,'dark']])band(a,m,z,r,l)
-    // The rods of the return cylinders end on a yoke that joins the two barrels.
-    f.link('chrome',[i*.23,0,1.8],[i*.23,0,2.87],.034,.006,12)
-    f.disk('nickel',[i*.23,0,2.94],'z',.05,.04,.008,6)
+export function front(f,i){
+  const a=f.at([0,i*BORE,0])
+  // Open at the muzzle, .47 m deep, with the lens at the bottom.
+  a.turn('frame',O,'z',[[.12,2.16],[.17,2.18],[.17,3.96],[.21,3.985],[.21,4.285],[.186,4.305],[.186,4.33],[.135,4.33],[.124,4.31],[.124,3.86]],28)
+  if(f.lite)a.disk('gap',[0,0,4.2],'z',.13,.05)
+  else{
+    a.hoop('gap',[0,0,4.08],'z',.13,.113,.44,0,20)
+    a.disk('glass',[0,0,3.89],'z',.115,.05,.012,20)
+    a.hoop('hot',[0,0,3.92],'z',.07,.063,.012,0,20)
+    a.hoop('nickel',[0,0,4.16],'z',.12,.1,.014,0,16)
+    a.hoop('nickel',[0,0,4.33],'z',.158,.128,.02,.004,20)
+    // Air slots that keep the lens cool.
+    for(let k=0;k<6;k++)a.at(O,[0,0,(k+.5)*PI/3]).plate('gap','y',rect(.045,.17).map(([x,z])=>[x,z+4.14]),.19,.213,.003)
   }
-  f.pad('frame',[0,0,2.88],.6,.36,.09,.06,.014)
+  // Cooling jacket: rings with staggered bars between them, so that the slots are real.
+  for(let j=0;j<5;j++)band(a,'graphite',2.34+j*.27,.246,j%4?.08:.1)
+  if(crowd(f))band(a,'graphite',2.88,.236,1.1)
+  else for(let j=0;j<4;j++)for(let k=0;k<8;k++)a.at([0,0,2.475+j*.27],[0,0,(k+j%2/2)*PI/4]).at([0,.216,0]).plate('graphite','z',rect(.13,.04),-.12,.12,.006)
+  band(a,'frame',2.27,.272,.06)
+  for(const [z,r,l,m] of [[3.47,.236,.05,'frame'],[3.6,.192,.05,'dark'],[3.68,.196,.05,'bronze'],[3.76,.192,.05,'dark']])band(a,m,z,r,l)
+  // The rod of its own return cylinder ends on a lug of the barrel, so that it comes back alone.
+  f.link('chrome',[i*.23,0,1.8],[i*.23,0,2.87],.034,.006,12)
+  f.disk('nickel',[i*.23,0,2.94],'z',.05,.04,.008,6)
+  f.pad('frame',[i*.16,i*.06,2.88],.3,.2,.09,.05,.014)
 }

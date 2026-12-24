@@ -11,7 +11,9 @@ Every mech has one `Drive`. 120 times a second `drive.step()` moves it and `driv
 | `handling`: aim, fire, reload, gun swap, stances | `handling.js`, see [HANDLING.md](HANDLING.md) |
 | `slack`: arms, turrets and barrels hang, shake and bend with their wear | `slack.js`, see [HANDLING.md](HANDLING.md#worn-arms-and-guns) |
 | `limp`: how it moves with worn legs, gyro, reactor, thrusters and head | `limp.js`, with a share in `legs.js` |
+| `jets`: leaps, sideways kicks and overdrive, for a mech that wears one of them on its back | `jets.js` |
 | `reactions`: hits, stumbles, falls, getting up, collapse | `reactions.js` |
+| `clear`: guns and shields stay off the floor | `clear.js` |
 | `scene`: entrances, crew breaks, finishing blows, victory | `scene.js` |
 | `follow`: loose parts and arms swing after the body, plates rattle | `follow.js` |
 
@@ -127,7 +129,7 @@ Step timing and the path of the foot are in `chassis.gait`:
 | --- | --- |
 | knee | The hips sink onto that side in every step, no faster than their weight pulls, and are heaved up over the good leg. The knee folds late, caves in and trembles. The good leg hurries past, so the mech stands on the bad one only briefly. At rest the weight is on the good leg, and the bad knee gives way slowly until the mech pushes itself up again. A landing, a hard stop and the kick of its own guns drive it in |
 | hip | The hips turn to throw the leg, which goes round in a bow and lands short. The chest leans over the bad side |
-| ankle | The toes hang and scrape, the foot comes down flat, and it slides on when the mech brakes |
+| ankle | Nothing holds the foot. In the air its toes hang down and scrape, they land first, and the heel slaps down after them. It stands turned out, and slides on when the mech brakes. The hips stay level, unlike on a bad knee |
 | both legs | Feet wide apart, hips low, chest forward, short steps with a pause after each |
 | gyro | The body leans, falls a little further, notices late and catches itself too hard. The feet go out after it. It turns on when the feet have stopped |
 | thruster | It hangs down on the dead side, yaws and corrects, and that leg trails |

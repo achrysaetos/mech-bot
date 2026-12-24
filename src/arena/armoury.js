@@ -320,8 +320,8 @@ export const armoury=({root,fx,place,pipeline})=>{
       toss(e.weapon,{shots:0},f,e.push?V(...e.push):V(-3.6,2.4,1.2).applyQuaternion(q))
       fx.burst('steam',p,{size:.8});fx.burst('sparks',p,{size:1.4})
     }else if(e.type==='fire'&&(f.mech.hand?.guns[e.weapon]??f.mech.left?.guns[e.weapon])?.casing){
-      const left=f.mech.left?.guns[e.weapon],gun=left??f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f),out=gun.after?.case?.[0][0]??.2
-      brass.spend(gun,c.view,e.weapon+':'+gun.casing.part,out,f.drive,left?f.mech.left:f.mech.hand)
+      const left=f.mech.left?.guns[e.weapon],gun=left??f.mech.hand.guns[e.weapon],c=cast.find(c=>c.fighter===f)
+      brass.spend(gun,c.view,e.weapon,f.weapons[e.weapon].spec.mounts.indexOf(e.mount),f.drive,left?f.mech.left:f.mech.hand)
     }else if(e.type==='backblast'){
       // The motor lights in the tube: tongues of fire tear out of the back, smoke rolls on behind them and the floor is swept.
       const [x,y,z]=e.at,[a,b,c]=e.dir,l=e.length,out=(d,up=0)=>[x+a*d,y+b*d+up,z+c*d]
@@ -350,7 +350,7 @@ export const armoury=({root,fx,place,pipeline})=>{
         for(const g of ready)give(g)
       }
       for(const p of pool)if(!p.stand)shapeOf(p)
-      brass.reset([...ids].map(id=>cast.map(c=>c.fighter.mech.hand?.guns[id]).find(Boolean)))
+      brass.reset(cast.flatMap(({fighter:{mech}})=>[mech.hand,mech.left].flatMap(hand=>Object.values(hand?.guns??{}))))
       for(const c of cast)if(c.fighter.hand)hands(c)
     },
     event,

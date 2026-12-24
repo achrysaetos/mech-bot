@@ -46,7 +46,7 @@ try{
   const shown=q=>page.evaluate(q=>{const n=document.querySelector(q);return !!n&&n.checkVisibility({visibilityProperty:true})},q),words=q=>page.textContent(q)
   assert.ok(await shown('.dk-guns')&&await shown('.dk-own canvas'))
   // No bar and no number says how a mech is doing. The core has a word.
-  assert.match(await words('.dk-hull'),/^Core (holds|cracked)$/);assert.ok(!/%|\d(?!.* s$)/.test(await words('.dk-foe .dk-state'))&&!await page.$('.dk-top .bar,.dk-core'))
+  assert.match(await words('.dk-hull'),/^Core (holds|cracked)$/);assert.ok(!/%|\d(?!.* s$)/.test(await words('.dk-foe .dk-state'))&&!/%|\d/.test(await words('.dk-foe .dk-harm'))&&!await page.$('.dk-top .bar,.dk-core'))
   assert.ok(!await shown('#arenaPad')&&!await shown('.ar-toggle')||(await state()).paused,'buttons for a finger show to a mouse')
   const gun=await page.evaluate(()=>{
     const {battle,player}=arena.match,me=battle.fighters[player],foe=battle.fighters[1-player],arm=foe.zones.armL??Object.values(foe.zones).find(z=>!z.vital)
@@ -57,7 +57,7 @@ try{
     return guns[fresh].name.toLowerCase()
   })
   await run(.1);await page.evaluate(()=>arena.match.battle.racks.forEach(r=>r.left=.01));await run(.2)
-  assert.match(await words('.dk-foe .dk-state'),/arm (gone|is dead)/,'the gunner does not see that the arm is lost')
+  assert.match(await words('.dk-foe .dk-harm'),/arm (gone|is dead)/,'the gunner does not see that the arm is lost')
   // What is wrong with the own mech stands beside its figure: three lines at most, the worst among them, and none once it is mended.
   const faults=()=>page.$$eval('.dk-faults p',list=>list.map(p=>[p.textContent,+p.dataset.stage])),own=works=>page.evaluate(([i,works])=>arena.match.battle.fighters[i].wound(works),[me,works])
   await own({'knee.R':.6,cooling:1,'barrel.pike':.7,'hip.L':.3,'ankle.L':.2});await run(.4)
@@ -72,7 +72,14 @@ try{
     await page.setViewportSize({width,height});await run(.2);await snap('play-'+width)
     const off=await page.evaluate(()=>[...document.querySelectorAll('#arenaPad button,#arenaHud button')].filter(b=>b.offsetParent&&getComputedStyle(b).visibility!=='hidden').filter(b=>{const r=b.getBoundingClientRect();return r.width&&(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1)}).map(b=>b.title||b.ariaLabel||b.textContent))
     assert.deepEqual(off,[],'buttons outside a '+width+' px screen')
-    if(width===PHONES[0][0]){await page.touchscreen.tap(200,330);await run(.1);assert.ok(await shown('#arenaPad')&&!await shown('.dk-guns'),'a finger brings the buttons');assert.equal(await words('#arenaPad [data-of=primary] b'),String(shots),'the trigger does not count the shots');await snap('touch')}
+    if(width===PHONES[0][0]){
+      // The longest words about the rival stay on the screen, and a finger hides neither them nor the core.
+      await page.evaluate(i=>{const [me,foe]=[i,1-i].map(n=>arena.match.battle.fighters[n]);for(const f of [me,foe]){f.kept=f.zones.core.hp;f.zones.core.hp=f.zones.core.max*.3}for(const w of Object.values(foe.works))if(w.spec.kind==='barrel')foe.wound({[w.id]:1})},me)
+      await page.touchscreen.tap(200,330);await run(.3);assert.ok(await words('.dk-foe .dk-harm'))
+      assert.deepEqual(await page.$$eval('.dk-side',list=>list.map(n=>[n.querySelector('.dk-grade').textContent,Math.max(...[...n.querySelectorAll('div,span,strong')].map(k=>k.scrollWidth>k.clientWidth+1&&k.clientWidth?innerWidth+1:k.getBoundingClientRect().right))<=innerWidth])),[['Core breached',true],['Core breached',true]])
+      await page.evaluate(()=>{for(const f of arena.match.battle.fighters)f.zones.core.hp=f.kept})
+      assert.ok(await shown('#arenaPad')&&!await shown('.dk-guns'),'a finger brings the buttons');assert.equal(await words('#arenaPad [data-of=primary] b'),String(shots),'the trigger does not count the shots');await snap('touch')
+    }
   }
   await page.setViewportSize({width:1280,height:720})
   // The view from above: Q and E turn it, the mouse moves only the crosshair, and V goes down to the shoulder.
