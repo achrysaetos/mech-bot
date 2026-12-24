@@ -54,7 +54,7 @@ const tests={
     assert.ok(match.battle.time>1&&!f.system('overdrive').on,'it still runs');assert.ok(jobs(match).includes('rearm'),'the crew has '+jobs(match))
   },
   'drones that are out at the horn do not bring back the one that was lost'(){
-    const {match,f}=round({back:'drones'},(t,f,battle)=>{if(t>5&&f.aloft.size===2)battle.damage(f,f,'drone0',1e4,'test',f.aloft.get('drone0').at,new Vector3(0,0,1));return {back:t<.2}})
+    const {match,f}=round({back:'drones'},(t,f,battle)=>{if(t>7.8&&f.aloft.size===2)battle.damage(f,f,'drone0',1e4,'test',f.aloft.get('drone0').at,new Vector3(0,0,1));return {back:t>6&&t<6.2}})
     assert.ok(f.zones.drone0.lost,'none was lost');for(let i=0;i<240;i++)match.step({});assert.ok(f.zones.drone0.lost,'it is back without the crew');assert.ok(jobs(match).includes('rearm'))
   },
   'jets wait until the hatches are shut'(){
