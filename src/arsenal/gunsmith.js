@@ -82,7 +82,7 @@ export function shoe(f,to=-.44){
   // Bayonet spigot that turns in the plate, with its four lugs.
   const p=f.face([-.012,0,0],'x')
   p.disk('nickel',[0,0,.004],'z',.14,.06,.01,30);p.disk('dark',[0,0,.036],'z',.09,.02,.005,24)
-  for(let i=0;i<4;i++)p.at(O,[0,0,i*PI/2+PI/4]).pad('nickel',[.15,0,.012],.05,.07,.034,.012,.005)
+  for(let i=0;i<4;i++)p.at(O,[0,0,i*PI/2+PI/4]).pad('nickel',[.15,0,.0135],.05,.07,.034,.012,.005)
 }
 // Upright bar for the fist, on an arm from the gun that passes under it. `wall` is the side of the gun.
 export function handle(f,{grip:[x,y,z],fist=.4},wall){
