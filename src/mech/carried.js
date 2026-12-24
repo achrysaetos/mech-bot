@@ -84,6 +84,6 @@ export function rowOf(mech,id){
   if(!rows.has(mech))rows.set(mech,{})
   const made=rows.get(mech)
   if(id in made)return made[id]
-  const side=row=>row&&w.hand==='L'?across(row):row,common=w.handling??CARRIED[w.item],mine=own[id]??side(own[w.item])
+  const side=row=>row&&w.hand==='L'?across(row):row,common=w.handling??CARRIED[w.like],mine=own[id]??side(own[w.like])
   return made[id]=common||mine||w.hand?{...w.hand&&side({jam:thrown}),...side(common),...mine}:null
 }

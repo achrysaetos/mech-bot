@@ -2,9 +2,8 @@
 // request, stands still with the fight, follows M, and stays below full scale.
 import assert from 'node:assert/strict'
 import {readdirSync, readFileSync, statSync} from 'node:fs'
-import {cook, order, others, recipes} from '../src/sound/bake.js'
+import {cook, order, others, recipes, voiceOf} from '../src/sound/bake.js'
 import {peak, loudness} from '../src/sound/dsp.js'
-import {GUNS} from '../src/sound/guns.js'
 import {loadMech, mechIds} from './mechs.mjs'
 import {launch, pageURL} from './browser.mjs'
 import {load} from './clips.mjs'
@@ -20,7 +19,7 @@ wanted.guns.push(...others(wanted))
 // A gun that nobody has written a recipe for still has to sound like something.
 wanted.guns.push(...[['shell',90,1,.1,150,1],['beam',12,3,.1,0,0],['missile',10,8,.05,40,0]].map(([kind,damage,burst,gap,speed,windup],i)=>({id:'new'+i,kind,damage,burst,gap,speed,windup,cooldown:2,windups:[windup]})))
 const all=recipes(wanted)
-for(const m of mechs)for(const w of Object.values(m.weapons))assert.ok(all['gun.'+(GUNS[w.id]?w.id:w.id.replace(/[LR]$/,''))+'.shot'],'no shot for '+w.id)
+for(const m of mechs)for(const w of Object.values(m.weapons))assert.ok(all['gun.'+voiceOf(w.id)+'.shot'],'no shot for '+w.id)
 for(const [name,recipe] of Object.entries(all)){
   const {takes,loops}=cook(name,recipe)
   for(const x of takes){
@@ -62,7 +61,7 @@ try{
   assert.ok(top[0]<=1,'it clips');assert.ok(top[1]<=60,'too many voices: '+top[1])
   // A sound without a place would stop the fight: play every step of a crane drop.
   await page.evaluate(()=>{
-    const {battle}=arena.match,rack=battle.drop('breach',{at:[12,9]})
+    const {battle}=arena.match,rack=battle.drop('craneBreach',{at:[12,9]})
     for(let k=0;k<3;k++){rack.left=.01;for(let i=0;i<4;i++)arena.advance(1/60)}
     battle.lift(rack);for(let i=0;i<4;i++)arena.advance(1/60)
   })

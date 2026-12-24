@@ -2,7 +2,7 @@
 // at both ends. The noses of the waiting rockets stand out of the drum, so the tube has to jump forward before the drum
 // can turn. That is what a shot looks like: the tube is thrown forward, the drum turns a third, a rammer drives the next
 // rocket through the gap and the tube slams home behind it. The blast leaves by the bell, which goes on glowing.
-import {siege as numbers} from './numbers.js'
+import {siege as numbers, craned} from './numbers.js'
 import {MathUtils} from 'three'
 import {PI, O, mix, shape, slab, smith, shoe, handle, umbilical, eye, ringOf, bolts, plaque, stud, stencil, chevrons, rail, pipe, far, fine} from './gunsmith.js'
 
@@ -38,7 +38,7 @@ const read=pick=>at=>pick(stage(at('turned'),at('wait'),at('last')))
 // What it is heard to do, and when: the drum and the rammer as they start, the tube as it strikes.
 const HEARD=[['turn',STEPS.turn[0]],['ram',STEPS.ram[0]],['home',STEPS.home[1]]]
 function action(battle){
-  const guns=battle.fighters.flatMap(f=>Object.values(f.weapons).filter(w=>w.spec.item===numbers.id).map(w=>({f,w,gun:w.gun,turned:0,open:false,heard:0})))
+  const guns=battle.fighters.flatMap(f=>Object.values(f.weapons).filter(w=>w.spec.like===numbers.id).map(w=>({f,w,gun:w.gun,turned:0,open:false,heard:0})))
   return {
     fired(f,w){const g=guns.find(g=>g.w===w);if(g)Object.assign(g,{open:true,heard:0})},
     // A new round, and a gun that has just been taken from a rack, start loaded.
@@ -86,7 +86,7 @@ export const bazooka=(numbers,spare=2)=>smith(numbers,{
   rules:action
 })
 // The gun that the crane brings holds the one rocket.
-export default bazooka(numbers,0)
+export default bazooka(craned(numbers),0)
 
 // ---- what stands still
 function body(f,fit){

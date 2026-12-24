@@ -185,7 +185,7 @@ export class Autopilot{
     for(const r of battle.racks||[]){
       const name=r.gun?.id??r.spare?.id,id=f.mech.hand.takes[name],at=vector(r.at[0],0,r.at[1]),d=flat(at,f.drive.pos)
       if(!id||r.phase==='called'&&id!==hand.home||r.phase==='leaving'||r.phase==='gone'||r.taker!=null&&r.taker!==f.id||hypot(...r.at)>this.match.ring-4||buried(battle,r))continue
-      const worth=id===hand.home?this.bare?1:0:this.borrowed?0:(book.likes?.[name]??.5)+.6*ruin
+      const worth=id===hand.home?this.bare?1:0:this.borrowed?0:(book.likes?.[f.mech.weapons[id].like]??.5)+.6*ruin
       const ahead=flat(at,mind.pos)-d,score=worth-d/160+min(.2,ahead/150)
       if(worth&&(!best||score>best.score))best={id,at,d,ahead,worth,score,own:id===hand.home}
     }

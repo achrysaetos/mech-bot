@@ -4,14 +4,14 @@ The gun in one hand comes off in a fight. Which hand that is depends on the clas
 
 | File | What |
 | --- | --- |
-| `numbers.js` | What the three crane guns do: shots, damage, kick, health |
+| `numbers.js` | What the three crane guns do: shots, damage, kick, health. Their ids start with `crane`, because the armory has a shotgun, a laser and a bazooka too, with other numbers |
 | `breach.js`, `cutter.js`, `siege.js` | Their models |
 | `gunsmith.js` | What those models share: paint, open pipes, stencil letters, handle, hose, shot counter, mount shoe |
 | `coupling.js` | The locking plate, the four claws and the feed socket that every mech gets |
 | `carry.js` | Turns a gun and a coupling into joints, parts, mounts, a weapon and a zone of a blueprint |
 | `view.js` | A gun without a mech: in a rack, on the floor, on a wall of the garage |
 | `stand.js` | The rack and its loader arm |
-| `index.js` | The list of guns, and `carrying(mech,'breach')`: that mech with another gun in its hand |
+| `index.js` | The list of guns, and `carrying(mech,'craneBreach')`: that mech with another gun in its hand |
 | `../combat/hands.js`, `../combat/racks.js` | The rules of the swap and of the racks |
 
 ## The coupling of a mech
@@ -32,7 +32,7 @@ swap:{pace:.5,zone:'shield'}      // half the time for a swap, as long as that z
 
 ```js
 export default {
-  id:'breach',name:'Shotgun',family:'stream',    // 'big', 'explosive' or 'stream'
+  id:'craneBreach',name:'Shotgun',family:'stream',     // 'big', 'explosive' or 'stream'
   shots:6,                                             // null for a gun that never runs out
   kick:30,mass:7,hp:170,                               // kN s a shot, tonnes. A gun is a zone of its own and breaks off
   finishes:{light:[0x908981,.28,.51]},                 // its own paint, which it keeps on any mech
@@ -58,6 +58,7 @@ These fields are optional:
 
 | Field | What |
 | --- | --- |
+| `like` | The id of its kind, when another gun is of the same one. Sounds, muzzle blasts, the way it is held and the plans of the pilots go by it. Without it, a gun is of its own kind |
 | `after` | `{open:[[.25,0],[.45,1]]}`: what a signal does after a shot, as seconds since the first shot of the burst and a level |
 | `signals` | `{lid:level=>smoothstep(level('raise'),.2,.7)}`: signals that the gun works out from its other ones. Use them to let parts move one after the other, and to keep a sum between 0 and 1 |
 | `heats` | `{core:'heat'}`: the bare metal of that part glows as far as the signal says. .4 is still dark, .6 dull red, .7 orange, 1 nearly white. A finish with a metalness of .7 or more glows fully and one of .3 not at all, so two or three finishes make a hot throat and a dark lip |
@@ -70,5 +71,5 @@ These fields are optional:
 The last word in the name of a finish says how it wears. `'steel/mid'` is rubbed bright at its edges like `mid`, `'brass/bore'` stays clean like `bore`, and any name that is not metal in `src/mech/worn.js` is paint that chips.
 
 ```sh
-npm run page && npm run render -- --mech=thunderhead --gun=breach main:final upper:final
+npm run page && npm run render -- --mech=thunderhead --gun=craneBreach main:final upper:final
 ```

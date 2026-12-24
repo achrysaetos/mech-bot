@@ -8,13 +8,16 @@ import {cargo, choices, tidy, weigh} from '../armory/loadout.js'
 import {phrases} from './matchup.js'
 
 const KEY='mech-bot.garage'
-const HOME_CALL='breach'
-const OLD={rotaryR:'rotary',smgR:'smg'}   // guns that an earlier version stored under another name
+const HOME_CALL='craneBreach'
+// Guns that an earlier version stored under another name.
+const OLD={rotaryR:'rotary',smgR:'smg',breach:'craneBreach',cutter:'craneCutter',siege:'craneSiege'}
 const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k),now=id=>has(OLD,id)?OLD[id]:id
 
-// The guns by id, under the names and with the words that they have in the armory.
+// The guns by id. The crane's have words of their own, and one that you won has those of the armory, unless they are only
+// true of the mech that it was built for.
+const ALONE={smg:'Small bullets in a stream, from a gun light enough for any arm.'}
 const words=({name,text='',good='',cost='',mass=0})=>({name,text,good,cost,mass,lines:[text,`Good against ${good}. Beaten by ${cost}.`]})
-export const stock=mechs=>Object.fromEntries(Object.entries(gunsOf(mechs)).map(([id,g])=>[id,{...g,...ITEMS[id]&&words(ITEMS[id])}]))
+export const stock=mechs=>Object.fromEntries(Object.entries(gunsOf(mechs)).map(([id,g])=>[id,{...g,...words({...g,...ITEMS[id],...ALONE[id]&&{text:ALONE[id]}})}]))
 
 // known: {mechs, guns:{id:{home}}, rivals:[{id,mech}]}
 // Guns that a crane can bring to this mech: the three without a home, and the ones you won.

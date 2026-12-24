@@ -51,7 +51,7 @@ const tests={
       const book=playbook(mech),{plans,side,needs=[],likes={},hunts={}}=book,most={}
       assert.ok(side===1||side===-1)
       for(const zone of needs)assert.ok(mech.zones[zone],`${mech.id} has no ${zone} to repair`)
-      for(const gun of Object.keys(likes))assert.ok(racked.includes(gun),`there is no ${gun} to like`)
+      for(const kind of Object.keys(likes))assert.ok(Object.values(crane).some(g=>g.like===kind),`there is no ${kind} to like`)
       for(const kind of [...Object.keys(hunts),...Object.values(plans).flatMap(p=>p.aim??[])])assert.ok(KINDS[kind],`there is no ${kind} to shoot at`)
       const match=new Match({entries:[{mech,pilot:{skill:.65}},{mech:mechs.longreach,pilot:'player'}],seed:3,ground:{...open,solids:[{at:[13,8],size:[9,12,4]}]}}),p=match.pilots[0],{battle}=match,[me,foe]=battle.fighters
       p.book=book
@@ -355,7 +355,7 @@ const tests={
     const {length}=pathsIn(battle,3).next(from,rack)
     assert.ok(length>45&&length<80,'the way round a wall of 40 m to a rack is '+length+' m')
     const wants=[],tower={at:[0,0],size:[18,30,18]}
-    duel('kestrel','longreach',{seconds:100,ground:{...open,solids:[tower]},before:m=>{m.battle.racks.push(m.battle.rack({at:[0,0],gun:'siege'}))},each:({pilots:[p]})=>wants.push(p.rack()?.at)})
+    duel('kestrel','longreach',{seconds:100,ground:{...open,solids:[tower]},before:m=>{m.battle.racks.push(m.battle.rack({at:[0,0],gun:'craneSiege'}))},each:({pilots:[p]})=>wants.push(p.rack()?.at)})
     assert.ok(wants.some(Boolean)&&wants.every(at=>!at||at.length()>5),'it wants a gun that nobody can reach')
   },
   'it shoots away the concrete that hides its target, and leaves steel alone'(){

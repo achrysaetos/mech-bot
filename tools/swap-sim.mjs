@@ -1,8 +1,8 @@
 // What a crane gun is worth: duels of two equal mechs with equal pilots, of which only one may fetch crane guns.
 // 50% wins would mean that fetching changes nothing.
 //   node tools/swap-sim.mjs [rounds]        each mech, with the guns that its pilot likes
-//   --guns=breach,cutter,siege              each mech with each of these, and a pilot who always wants it
-//   --try='{"breach":{"damage":18}}'         other numbers for the weapon of a gun
+//   --guns=craneBreach,craneCutter         each mech with each of these, and a pilot who always wants it
+//   --try='{"craneBreach":{"damage":18}}'    other numbers for the weapon of a gun
 //   --mechs=a,b   --skill=.65   --out=file  one line of JSON for each duel
 import {appendFileSync} from 'node:fs'
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads'
@@ -13,13 +13,13 @@ import {mechIds, loadMech} from './mechs.mjs'
 
 const flags=Object.fromEntries(process.argv.slice(2).filter(a=>a.startsWith('--')).map(a=>a.slice(2).split('=')))
 const rounds=+(process.argv.slice(2).find(a=>!a.startsWith('--'))??20),CAP=120*420,KEEN=.8
-const NONE=Object.fromEntries(Object.keys(crane).map(id=>[id,0]))
+const NONE=Object.fromEntries(Object.values(crane).map(g=>[g.like,0]))
 // Whether an event is about a gun that the crane brought.
 const lent=(battle,e)=>!!crane[battle.fighters[e.type==='hit'?e.by:e.who]?.weapons[e.weapon]?.spec.item]
 function play(mech,{gun,seed,fetcher},skill){
   const match=new Match({entries:[0,1].map(()=>({mech,pilot:{skill},...gun&&{call:gun}})),seed}),{battle}=match
   const rows=[0,1].map(()=>({dealt:0,crane:0,shots:0,near:0,held:0,taken:0,cut:0,stunned:0}))
-  match.pilots.forEach((p,i)=>{p.book={...p.book,likes:i===fetcher?gun?{...NONE,[gun]:KEEN}:p.book.likes:NONE}})
+  match.pilots.forEach((p,i)=>{p.book={...p.book,likes:i===fetcher?gun?{...NONE,[crane[gun].like]:KEEN}:p.book.likes:NONE}})
   let ticks=0
   while(match.phase!=='over'&&ticks++<CAP){
     for(const e of match.step()){

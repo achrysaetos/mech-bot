@@ -13,7 +13,7 @@ export const blasts=({fx})=>{
   return {
     reset(match){fighters=match.battle.fighters},
     event(e){
-      const blast=e.type==='fire'&&BLASTS[fighters[e.who].mech.weapons[e.weapon]?.item]
+      const blast=e.type==='fire'&&BLASTS[fighters[e.who].mech.weapons[e.weapon]?.like]
       if(!blast)return
       const [x,y,z]=e.at,[a,b,d]=e.dir,level=Math.hypot(a,d)||1,i=d/level,j=-a/level
       fx.gas.add(JET,x,y,z,a*9,b*9,d*9,{size:blast.size*between(.9,1.1),life:blast.life,color:POWDER,burn:2.4,glare:11,way:[a,b,d],opacity:.75,drag:4})

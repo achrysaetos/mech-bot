@@ -51,7 +51,7 @@ export const behind=(p,d)=>{const {yaw}=p.mind;return new Vector3(p.mind.pos.x-s
 
 // How each of the crane's guns wants to be used.
 // The gun that somebody left it, by the name that this has in every hand.
-const loan=p=>p.borrowed&&p.f.weapons[p.borrowed.id].spec.item
+const loan=p=>p.borrowed&&p.f.weapons[p.borrowed.id].spec.like
 const USE={
   breach:{band:[14,30],say:'Shotgun. Coming in.',pace:'run',care:.1},
   cutter:{band:[25,60],say:'Hold still for this.',pace:'walk',care:.4},

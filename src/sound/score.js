@@ -36,11 +36,11 @@ export class Score{
   quiet(){Object.assign(this,{thrill:0,cheered:-9,clock:0,bolt:0,held:false,staged:false,lockAt:0,coreAt:0,outAt:0,tuned:0,said:{until:0},shade:new Map(),levels:new Map()})}
   reset(match){
     this.stop();this.quiet();this.match=match;this.from=match.battle.time
-    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),spool:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),loading:new Map(),called:null,freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
+    this.actors=match.battle.fighters.map(f=>({f,id:f.mech.id,tons:characterOf(f.mech).tons,loops:{},turns:new Map(),spool:new Map(),jet:0,work:0,burning:0,armed:new Set(),charging:new Map(),loading:new Map(),beams:new Map(),called:null,freeing:new Map(),stuck:new Map(),caught:0,missed:-9,ticked:0,hot:false}))
     this.count=Math.ceil(match.clock)+1
   }
   stop(){
-    for(const a of this.actors){for(const l of [...Object.values(a.loops),a.ray])l?.end();a.loops={};a.ray=null}
+    for(const a of this.actors){for(const l of [...Object.values(a.loops),...[...a.beams.values()].map(b=>b.ray)])l?.end();a.loops={};a.beams.clear()}
     for(const mark of this.flying.values())mark.loop?.end()
     for(const l of this.beds.values())l.end()
     this.flying.clear();this.beds.clear();this.queue=[];this.mixer.hush()
@@ -151,11 +151,10 @@ export class Score{
     if(jet>.25&&a.jet<=.25&&this.clock-a.burning>.35)this.say(id+'.ignite',at,{near:own})
     if(jet<.2&&a.jet>=.2){this.say(id+'.cut',at,{near:own});a.burning=this.clock}
     a.jet=jet
-    if(a.beam){
-      const on=this.match.battle.time-a.lit<HELD
-      a.ray??=mixer.hold(a.beam.name+'.burn')
-      if(on)a.ray?.set({at:a.beam.at,time:.02,behind:veil})
-      else{a.ray?.end(.03);this.say(a.beam.name+'.after',a.beam.at,{gain:own?3:0});a.ray=a.beam=null}
+    for(const [weapon,beam] of a.beams){
+      beam.ray??=mixer.hold(beam.name+'.burn')
+      if(this.match.battle.time-beam.lit<HELD)beam.ray?.set({at:beam.at,time:.02,behind:veil})
+      else{beam.ray?.end(.03);this.say(beam.name+'.after',beam.at,{gain:own?3:0});a.beams.delete(weapon)}
     }
     // A stun, a lost gun or the bell stops a charge. `fire` takes it off the list, so that it rings out.
     for(const [weapon,voice] of a.charging)if(f.weapons[weapon]?.phase!=='windup'){mixer.cut(voice);a.charging.delete(weapon)}
