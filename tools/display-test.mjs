@@ -29,8 +29,15 @@ ok('every gun has the crosshair that its shot asks for',()=>{
   const want={lob:'mortars napalm grenades',blast:'siege plasma flak howitzerR howitzerL',cone:'breach',burn:'cutter',guided:'rack swarm',salvo:'rockets',point:'pike autocannon machinegun rail overcharge smg rotary harpoon guns hullgun'}
   const by=Object.fromEntries(Object.entries(want).flatMap(([k,ids])=>ids.split(' ').map(id=>[id,k]))),seen=new Set()
   for(const mech of Object.values(mechs))for(const slot of SLOTS)for(const i of Object.values(ITEMS))if(fits(mech,slot,i))
-    for(const w of Object.values(mech.wear({[slot]:i.id}).weapons)){const id=w.id.replace(/L$/,'');seen.add(w.id);const k=by[w.id]??by[id];if(k)assert.equal(kind(w),k,w.id)}
+    for(const w of Object.values(mech.wear({[slot]:i.id}).weapons)){const id=w.id.replace(/L$/,'');seen.add(w.id);const k=by[w.id]??by[id];if(k)assert.equal(kind(w),k==='blast'&&w.fuse?'burst':k,w.id)}
   for(const id in by)assert.ok(seen.has(id),'nobody carries '+id)
+})
+
+ok('a gun with a cable out says so, what is left of the cable, and how long the next one takes',()=>{
+  const {f,battle}=meet(kestrel,40),gun=f.weapons.pike,row=()=>controls(f,battle)[0]
+  gun.clock=gun.spec.cooldown;gun.line={phase:'haul',taut:1,hp:60,full:80,sawn:0};assert.equal(row().state,'on');assert.equal(row().ready,.75)
+  gun.line.sawn=.9;assert.ok(Math.abs(row().ready-.1)<1e-9)
+  gun.line=null;gun.rig=5;f.drive.cues['rig.pike']=.2;assert.equal(row().state,'load');assert.equal(row().wait,5);assert.ok(row().torn&&Math.abs(row().ready-.2)<1e-9)
 })
 
 ok('the ring on the floor lies where the shell comes down, and the seconds beside it are right',()=>{
