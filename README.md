@@ -193,13 +193,12 @@ The left mouse button fires the right hand, and the right button fires the left 
 
 <table>
 <tr>
-<td colspan="2" valign="top"><img src="render/game/armory/drones.jpg" width="100%" alt="An attack drone fires beside Broadside 12"><br><b>Attack drones</b> · 2.5 t<br>Two small flyers that shoot what you aim at. Flak and machine guns bring them down.</td>
-<td valign="top"><img src="render/game/armory/leap-jets.jpg" width="100%" alt="Kestrel 07 takes off on its leap jets"><br><b>Leap jets</b> · 3 t<br>A normal jump is a hop. This one clears a wall, and the landing hurts whoever stands there.</td>
+<td width="50%" valign="top"><img src="render/game/armory/leap-jets.jpg" width="100%" alt="Kestrel 07 takes off on its leap jets"><br><b>Leap jets</b> · 3 t<br>A normal jump is a hop. This one clears a wall, and the landing hurts whoever stands there.</td>
+<td width="50%" valign="top"><img src="render/game/armory/side-thrusters.jpg" width="100%" alt="Stiletto 05 jolts to the side"><br><b>Side thrusters</b> · 2.5 t<br>One jolt sideways, far quicker than a boost, paid for in heat. It dodges the railgun and the heavy cannon.</td>
 </tr>
 <tr>
-<td valign="top"><img src="render/game/armory/side-thrusters.jpg" width="100%" alt="Stiletto 05 jolts to the side"><br><b>Side thrusters</b> · 2.5 t<br>One jolt sideways, far quicker than a boost, paid for in heat. It dodges the railgun and the heavy cannon.</td>
 <td valign="top"><img src="render/game/armory/overdrive.jpg" width="100%" alt="The overdrive on the back of Kestrel 07 glows"><br><b>Overdrive</b> · 2.5 t<br>Your legs and guns run wild until you cook. It works once, until your crew refills it. For a rival that you can finish now.</td>
-<td valign="top"><br><b>Try them on</b><br>See any item on a mech without a fight. The names of the items are the file names in <a href="src/armory/items/">src/armory/items</a>:<br><code>index.html?mech=stiletto&amp;wear=left:plasma,back:drones#gallery</code></td>
+<td valign="top"><img src="render/game/armory/drones.jpg" width="100%" alt="An attack drone flies and fires in front of Broadside 12"><br><b>Attack drones</b> · 2.5 t<br>Two small flyers that shoot what you aim at. Flak and machine guns bring them down.</td>
 </tr>
 </table>
 
@@ -225,6 +224,8 @@ It works by itself.
 <td width="50%" valign="top"><img src="render/game/armory/reactive-armor.jpg" width="100%" alt="Broadside 12 with reactive bricks on its chest, arms and legs"><br><b>Reactive armor</b> · 3 t<br>Eight bricks. Each one blows outward and eats one big shell, or several rockets that hit the same spot together. A machine gun strips them.</td>
 </tr>
 </table>
+
+You can look at any item on a mech without a fight. For example, `index.html?mech=stiletto&wear=left:plasma,back:drones#gallery` shows Stiletto 05 with the plasma cannon and drones. The names of the items are the file names in [src/armory/items](src/armory/items/).
 
 ## What decides a fight
 
@@ -268,12 +269,12 @@ The first two rounds of a duel last a minute each, unless a mech falls earlier. 
 
 <table>
 <tr>
-<td width="33%"><img src="render/game/round1.jpg" alt="The arena in the first round, in low sunlight, with the harbour behind the wall"></td>
+<td width="33%"><img src="render/game/round1.jpg" alt="The arena in the first round, in low sunlight, with the harbor behind the wall"></td>
 <td width="33%"><img src="render/game/round2.jpg" alt="Kestrel 07 fires its missiles in the rain of the second round"></td>
 <td width="33%"><img src="render/game/round3.jpg" alt="The arena in the third round, at night, with the floor glowing where the reactor stood"></td>
 </tr>
 <tr>
-<td><b>Round one.</b> Low sun over the harbour.</td>
+<td><b>Round one.</b> Low sun over the harbor.</td>
 <td><b>Round two.</b> A storm, and floodlights.</td>
 <td><b>Round three.</b> Night. The reactor has sunk away, and the floor glows where it stood.</td>
 </tr>
