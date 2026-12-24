@@ -461,7 +461,8 @@ const tests={
     for(const [id,gun] of [['stiletto','smg'],['kestrel','pike']]){
       const met=[],{me,events}=duel(id,'longreach',{ground:open,seconds:20,skill:.9,each:({battle})=>{
         const [a,b]=battle.fighters
-        a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
+        // Whoever flies on the spot never cools.
+        a.heat=Math.min(a.heat,40);a.drive.pos.set(0,0,0);place(b,0,38,Math.PI);b.zones.core.hp=b.zones.core.max;a.mend('legR',1)
         if(battle.time>4)a.zones.legR.plate.front=0
         const {joint,at}=a.works['knee.R'].spec,from=b.centre,way=a.drive.locate(joint,at).sub(from),zone=first(from,way,a.volumes,.1)?.zone
         if(battle.time>8)met.push(zone==='legR'&&a.facing(zone,way.normalize())==='front')
