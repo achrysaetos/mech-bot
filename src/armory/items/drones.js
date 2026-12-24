@@ -12,7 +12,7 @@ export default smith({
   gear:{full:2,runs:true,zones:['drone0','drone1']},
   // The rounds of both drones for one trip: two drums, and the time until they can go again. How they fly is in
   // src/combat/drones.js.
-  weapon:{kind:'gear',round:'drone',damage:2.4,speed:260,range:110,radius:.07,spread:.011,burst:120,gap:.1,cooldown:17},
+  weapon:{kind:'gear',round:'drone',damage:1.8,speed:260,range:110,radius:.07,spread:.011,burst:120,gap:.1,cooldown:17},
   rules:drones
 },{
   joints,parts,
