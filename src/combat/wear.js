@@ -213,6 +213,8 @@ export const wear=battle=>{
         }
         amount*=1-STOP*(1-through)
       }else if(full)amount*=BARE
+      // A shield has no plate of its own to wear off: it is steel all through.
+      else if(e.mech.zones[z.name].bolted)amount/=battle.ask('hard',1,e,z,side)
       grind(e,z,at,dir,amount*through,by)
       return amount
     },

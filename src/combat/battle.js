@@ -213,9 +213,9 @@ export class Battle{
     dirs.forEach((dir,i)=>this.shots.push({id:ids[i],who,weapon,spec,kind:spec.kind,mount,at:at.clone(),vel:dir.multiplyScalar(spec.speed),left:spec.range,seek:Math.min(1.3,f.strain.sight),target,back:false,spent:false}))
   }
   // How deep a cutting beam has got, from 0 to 1. The plate on that side has to go first. It starts again on
-  // another part, and never gets through a core.
+  // another part, and never gets through a core, not by way of a stump either.
   dwell(w,{who,zone},dir){
-    const e=this.fighters[who],z=e?.zones[zone],spot=!z||z.vital||z.plate?.[e.facing(zone,dir)]>0?null:who+zone
+    const e=this.fighters[who],z=e?.zones[zone],spot=!z||z.vital||z.lost||z.plate?.[e.facing(zone,dir)]>0?null:who+zone
     w.depth=spot&&w.spot===spot&&w.left<w.spec.burst?Math.min(1,w.depth+1/(w.spec.burst-1)):0
     w.spot=spot
     return w.depth

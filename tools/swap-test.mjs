@@ -162,13 +162,31 @@ const tests={
     assert.ok(bare.heat.at(-1)>.9,'heat '+bare.heat);assert.ok(bare.hits.at(-1)>3*bare.hits[0])
     assert.ok(!plated.gone&&plated.heat.every(h=>h===0),'plated '+plated.heat)
   },
-  'smoke on its way takes most of what a laser does, and a long burn heats its fins'(){
-    const laser=kestrel.wear({right:'cutter'}),burn=smoke=>{
+  'a laser cuts no deeper on the stump of a leg than on the core behind it'(){
+    const laser=kestrel.wear({right:'cutter'}),{of}=fight(laser,thunderhead,{racks:[],far:30,seconds:2.4,toughness:9,
+      each:(b,i)=>{if(!i){const z=b.fighters[1].zones.legL;z.hp=0;z.lost=true;b.fighters[1].touch()}},
+      input:b=>{const [,e]=b.fighters;e.drive.pos.set(0,0,30);return {primary:true,aim:e.drive.locate('knee.L',thunderhead.joints['knee.L'].at).toArray()}}})
+    const hits=of('hit').filter(e=>e.struck==='legL')
+    assert.ok(hits.length>10&&hits.every(e=>e.zone==='core'),'the beam is on the stump: '+hits.length);assert.ok(of('beam').every(e=>e.heat===0))
+  },
+  'the hood of a laser shuts again after a jam, in either hand'(){
+    for(const [mech,id] of [[kestrel.wear({right:'cutter'}),'cutter'],[mechs.longreach.wear({left:'cutter'}),'cutterL']]){
+      let most=0,jams=false
+      const way=new Vector3(0,0,-1),{f}=fight(mech,thunderhead,{racks:[],input:{},seconds:8,each:(b,i)=>{
+        const [f,e]=b.fighters,feed=f.works['feed.'+id]
+        f.zones[id].hp=1e4;most=Math.max(most,f.drive.levels['petals.'+id]??0);if(f.weapons[id].jam)jams=true
+        if(i<200&&!jams)b.damage(e,f,feed.zone,6,'test',f.drive.locate(feed.spec.joint,feed.spec.at).addScaledVector(way,-.5),way,{},{id:'test',kind:'shell',push:0,damage:0})
+      }})
+      assert.ok(jams&&most>.9,id+' jams and snaps open, '+most);assert.ok(f.drive.levels['petals.'+id]<.01,id+' stays open')
+    }
+  },
+  'smoke on its way takes most of what a laser does, also of the one from the crane, and a long burn heats its fins'(){
+    for(const laser of [kestrel.wear({right:'cutter'}),kestrel.refit([],{instead:crane.cutter})]){const burn=smoke=>{
       const still=b=>{if(smoke)b.clouds=[{id:1,at:new Vector3(0,0,15),radius:7,life:9,left:5}];return {primary:true,aim:b.fighters[1].centre.toArray()}}
       const {battle,of}=fight(laser,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9});return {dealt:of('hit').reduce((sum,e)=>sum+e.damage,0),warm:battle.fighters[0].drive.cues['warm.cutter']}
     }
     const clear=burn(false),fog=burn(true)
-    assert.ok(clear.dealt>30&&fog.dealt<.1*clear.dealt,`${fog.dealt} of ${clear.dealt}`);assert.ok(clear.warm>.7,'warm '+clear.warm)
+    assert.ok(clear.dealt>30&&fog.dealt<.1*clear.dealt,`${fog.dealt} of ${clear.dealt}`);assert.ok(clear.warm>.4,'warm '+clear.warm)}
   },
   'plate that plasma has softened breaks sooner under another gun, until it has cooled'(){
     const mech=thunderhead.wear({left:'plasma'}),lost=wait=>{
@@ -182,6 +200,19 @@ const tests={
     const cold=lost(null).gone,hot=lost(.1),cooling=lost(6).gone,hard=lost(8.1).gone
     assert.ok(hot.soft.some(e=>e.zone==='core'&&e.share>.9)&&hot.soft.length>1,'it reaches more than one part')
     assert.ok(hot.gone>2.2*cold&&cooling>1.2*cold&&cooling<.9*hot.gone&&Math.abs(hard-cold)<.02*cold,[cold,hot.gone,cooling,hard].join(' '))
+  },
+  'a soft shield lets more through, and is pushed no harder'(){
+    const mech=mechs.longreach.wear({left:'plasma'}),shot=soft=>{
+      const battle=new Battle({seed:2,toughness:9,parts:9,fighters:[{mech},{mech:kestrel,at:[0,30],yaw:Math.PI}]}),[f,e]=battle.fighters,seen=[]
+      const spot=()=>{const {at,a,b}=e.volumes.find(v=>v.zone==='shield');return at??a.clone().lerp(b,.5)}
+      const go=(n,input)=>{for(let i=0;i<n;i++){e.drive.pos.set(0,0,30);seen.push(...battle.step([{aim:spot().toArray(),...input(i)},{brace:true}]))}}
+      go(300,i=>({[f.weapons.plasmaL.spec.slot]:soft&&i<10}))
+      const {hp}=e.zones.shield
+      battle.damage(f,e,'shield',120,'test',spot(),new Vector3(0,0,1),{},{id:'test',kind:'shell',push:0,damage:0});go(60,()=>({}))
+      return {gone:hp-e.zones.shield.hp,shoved:seen.filter(e=>(e.type==='stagger'||e.type==='fall')&&e.who===1).length,soft:seen.some(e=>e.type==='soften'&&e.zone==='shield')}
+    }
+    const cold=shot(false),hot=shot(true)
+    assert.ok(hot.soft&&hot.gone>1.6*cold.gone,[cold.gone,hot.gone].join(' '));assert.equal(hot.shoved,cold.shoved)
   },
   'the siege tube burns who stands right behind it, and nobody beside it'(){
     for(const m of all)for(const [far,x] of [[8,0],[18,0],[4,14]]){

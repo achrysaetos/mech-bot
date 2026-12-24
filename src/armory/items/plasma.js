@@ -31,14 +31,16 @@ const rules=battle=>{
           if(z.lost||!z.plate&&!e.mech.zones[z.name].bolted)continue
           const own=hit.who===e.id&&hit.zone===z.name,near=own?{near:0,at}:nearest(at,e.volumes.filter(v=>v.zone===z.name)),depth=1-near.near/spec.splash
           if(!(depth>LEAST))continue
-          const way=own||near.near<.05?dir:near.at.clone().sub(at).normalize(),side=e.facing(z.name,way)
+          const way=own||near.near<.05?dir:near.at.clone().sub(at).normalize()
+          // The splash softens the side that the gunner sees, so that the next shot from there meets it.
+          const side=e.facing(z.name,way.dot(dir)>0?dir:way)
           if(!z.plate||z.plate[side]>0)heat(f,spec,e,z.name,side,depth,near.at,way)
         }
       }
     },
     hard:(n,e,z,side)=>n*hard(e,z.name,side),
-    // A shield is plate all through.
-    blow:(amount,{who,zone,side})=>who.mech.zones[zone.name].bolted&&!zone.plate&&!zone.lost?amount/hard(who,zone.name,side):amount,
+    // The crews cool everything between two rounds.
+    clear(){hot=[]},
     after(dt){
       for(const h of hot)h.left-=dt
       hot=hot.filter(h=>h.left>0&&h.e.alive&&!h.e.zones[h.zone].lost)
@@ -67,7 +69,7 @@ const handling={
     ...[.3,.55,.8].flatMap(t=>[{t:t-.1,ease:'soft','elbow.R':{kick:[-.16,0,-.22]},'shoulder.R':{kick:[-.06,0,0]},chest:[-.03,-.05,0],neck:[.15,-.4,0]},
       {t,ease:'hit','elbow.R':{kick:[.12,0,.16]},base:{move:[-.03,-.14,0]},chest:[.05,-.04,0],neck:[.15,-.38,0]}]),{t:1}
   ]}),
-  cycle:{case:[[.28,0],[.36,1],[.53,1],[.61,2],[.78,2],[.86,3]]}
+  cycle:{case:[[.28,1],[.36,2],[.53,2],[.61,3],[.78,3],[.86,4]]}
 }
 
 export default model({

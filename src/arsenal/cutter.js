@@ -4,6 +4,7 @@
 // pulls the eight petals of the hood apart, and the lens comes forward out of its lamp ring. The fins heat up from
 // the front to the back, so they show how much of a burn is left before the gun has to cool.
 import {smoothstep} from 'three/src/math/MathUtils.js'
+import {haze} from '../combat/support.js'
 import {cutter as numbers} from './numbers.js'
 import {PI, O, shape, slab, smith, shoe, handle, umbilical, eye, ringOf, bolts, stud, stencil, chevrons, counter, shutter, rails, rail, plaque, pipe, far, LAMP} from './gunsmith.js'
 
@@ -20,9 +21,24 @@ const upright=(f,a)=>f.at([X,0,0],[0,0,a-PI/2])
 const each=(list,name,make)=>Object.fromEntries(list.map((a,i)=>[name+'.'+i,make(a,i)]))
 const strip=f=>f.face([X-.475,.445,BANK],'x',-1).at(O,[-PI/4,0,0])
 
-// A gun with a number of `shots` shows them on a counter. `warm`, from 0 to 1, is how long it has been burning: the
-// rules of the item keep it, and the crane's gun has a curve for it.
-export const laser=row=>{const {shots}=row;return smith(row,{
+const FOG=3               // metres of thick smoke that leave a third of the light
+const HEAT=2.4,COOL=5     // seconds of burning until the last fin glows, and until all of them are dark again
+// Smoke eats the light, and the fins of the gun remember how long it has been burning: `warm`, from 0 to 1.
+const rules=battle=>{
+  const lasers=battle.fighters.flatMap(f=>Object.values(f.weapons).filter(w=>w.spec.item==='cutter').map(w=>({f,w})))
+  return {
+    blow:(amount,{by,spec,at})=>spec?.item==='cutter'&&battle.clouds?.length?amount*Math.exp(-haze(battle.clouds,by.drive.muzzle(spec.mounts[0]).at,at)/FOG):amount,
+    after(dt){
+      for(const {f,w} of lasers){
+        w.warm=Math.min(1,Math.max(0,(w.warm??0)+dt*(w.phase==='firing'?1/HEAT:-1/COOL)))
+        f.drive.cues['warm.'+w.id]=w.warm
+      }
+    }
+  }
+}
+
+// A gun with a number of `shots` shows them on a counter. A jam opens and shuts the hood, and `after` lets go of it again.
+export const laser=row=>{const {shots}=row;return smith({...row,rules,after:{open:[[0,0]]}},{
   finishes:{
     [W]:[0x737a7d,.3,.5],[B]:[0x27466a,.28,.48],'fin/ember':[0x4a4e54,.72,.38],[CU]:[0x6a4735,.85,.4],
     'lens/glass':[0x0c2136,.82,.09],'coat/glass':[0x35607f,.8,.16],'aim/glass':[0x35110e,.75,.1],
@@ -41,8 +57,8 @@ export const laser=row=>{const {shots}=row;return smith(row,{
   // `raise` sinks while the clock of the burst takes over, so neither may count twice.
   signals:{
     petals:at=>Math.min(1,Math.max(at('raise')*1.35,at('burn'),at('open'))),
-    doors:at=>Math.min(1,Math.max(at('raise')*1.35,at('burn'),smoothstep(at('warm')+at('load'),.06,.3))),
-    ...Object.fromEntries(FINS.map((_,i)=>['fin'+i,at=>.68*Math.min(1,Math.max(0,(at('warm')+at('load'))*2.2-i*.6))]))
+    doors:at=>Math.min(1,Math.max(at('raise')*1.35,at('burn'),smoothstep(at('warm'),.06,.3))),
+    ...Object.fromEntries(FINS.map((_,i)=>['fin'+i,at=>.68*Math.min(1,Math.max(0,at('warm')*2.2-i*.6))]))
   },
   // The fins glow one block after the other, from the lens to the back.
   heats:Object.fromEntries(FINS.map((_,i)=>['fins.'+i,'fin'+i])),
@@ -57,7 +73,7 @@ export const laser=row=>{const {shots}=row;return smith(row,{
     ...shots&&{counter:{joint:'counter',draw:f=>shutter(strip(f).flip(-1),shots)}}
   }
 })}
-export default laser({...numbers,name:'Laser',good:'Cuts off a part that has lost its plate.',after:{load:[[0,0],[1.4,1],[1.7,1],[6,0]]}})
+export default laser({...numbers,name:'Laser',good:'Cuts off a part that has lost its plate.'})
 
 function body(f,fit,shots){
   shoe(f,-.46)

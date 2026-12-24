@@ -18,7 +18,7 @@
 // wake     what a very fast round leaves: glowing air along the whole path, for `life` seconds
 // sheds    a part that falls away at the muzzle, and how many
 // glow     light on everything near it: power and radius
-// own      a layer in src/arena/fx/ draws what it does at the muzzle and where it ends
+// own      a layer in src/arena/fx/ draws what it does at the muzzle and where it ends, and `layer` names it
 // flash    how big the fire and smoke at the muzzle are, as a heft. Without it the damage of the gun decides
 const HOT=[1,.4,.1],RED=[1,.16,.02],PLASMA=[.6,.82,1]
 const GREY=[.36,.36,.37],PALE=[.52,.51,.5],DARK=[.2,.19,.185]
@@ -66,16 +66,15 @@ export const ROUNDS={
   flak:{body:'cannon',spin:30,every:1,tracer:{hue:[1,.6,.22],power:26,width:.055},
     smoke:{from:.03,spread:.08,dense:.2,life:.22,tone:GREY,ragged:.5,gap:3,curl:.3},glow:{power:22,radius:8}},
   // Burning fuel is drawn by src/arena/fx/fire.js, the stream and what flies out of a canister.
-  fuel:{own:true},
+  fuel:{own:true,layer:'fire'},
   napalm:{body:'drum',spin:.3,tumble:1.1,every:1,tracer:{hue:HOT,power:5,width:.05},
     smoke:{from:.06,spread:.06,dense:.2,life:.6,tone:DARK,ragged:.85,gap:2,curl:.3},glow:{power:10,radius:7}},
-  // `layer` draws this one, in src/arena/fx/: the harpoon with its cable.
   harpoon:{layer:'harpoon'},
   // Any slow, fat shell that fits nothing else.
   bolt:{every:1,tracer:{power:40,width:.2},glow:{power:150,radius:16}},
   beam:{beam:{width:.04,power:2.5,life:.13,hot:.5}},
-  cutter:{own:true,beam:{hue:[.55,.72,1],width:.03,power:3.4,hot:.25,held:true}},
-  plasma:{own:true}
+  cutter:{own:true,layer:'laser',beam:{hue:[.55,.72,1],width:.03,power:3.4,hot:.25,held:true}},
+  plasma:{own:true,layer:'plasma'}
 }
 
 // How big a weapon looks: 1 for a rifle round of 38 points.
