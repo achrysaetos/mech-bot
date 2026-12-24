@@ -94,7 +94,7 @@ export function cases({group,fx,pipeline}){
     reset(guns){
       for(const c of out)drop(c)
       out=[]
-      for(const gun of new Map(guns.filter(g=>g.casing).map(g=>[g.casing,g])).values())for(const c of Array.from({length:MOST},()=>take(gun)))drop(c)
+      for(const gun of new Map([...guns].filter(g=>g.casing).map(g=>[g.casing,g])).values())for(const c of Array.from({length:MOST},()=>take(gun)))drop(c)
     }
   }
 }
