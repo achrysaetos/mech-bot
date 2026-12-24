@@ -162,6 +162,27 @@ const tests={
     assert.ok(bare.heat.at(-1)>.9,'heat '+bare.heat);assert.ok(bare.hits.at(-1)>3*bare.hits[0])
     assert.ok(!plated.gone&&plated.heat.every(h=>h===0),'plated '+plated.heat)
   },
+  'smoke on its way takes most of what a laser does, and a long burn heats its fins'(){
+    const laser=kestrel.wear({right:'cutter'}),burn=smoke=>{
+      const still=b=>{if(smoke)b.clouds=[{id:1,at:new Vector3(0,0,15),radius:7,life:9,left:5}];return {primary:true,aim:b.fighters[1].centre.toArray()}}
+      const {battle,of}=fight(laser,thunderhead,{racks:[],input:still,far:30,seconds:2.4,toughness:9});return {dealt:of('hit').reduce((sum,e)=>sum+e.damage,0),warm:battle.fighters[0].drive.cues['warm.cutter']}
+    }
+    const clear=burn(false),fog=burn(true)
+    assert.ok(clear.dealt>30&&fog.dealt<.1*clear.dealt,`${fog.dealt} of ${clear.dealt}`);assert.ok(clear.warm>.7,'warm '+clear.warm)
+  },
+  'plate that plasma has softened breaks sooner under another gun, until it has cooled'(){
+    const mech=thunderhead.wear({left:'plasma'}),lost=wait=>{
+      // One ball, or none, then one shot of 20 at the plate after `wait` seconds.
+      const battle=new Battle({seed:2,toughness:9,parts:9,fighters:[{mech},{mech:kestrel,at:[0,30],yaw:Math.PI}]}),[f,e]=battle.fighters,soft=[]
+      const go=(seconds,input={})=>{for(let i=0;i<seconds*120;i++){e.drive.pos.set(0,0,30);soft.push(...battle.step([{aim:e.centre.toArray(),...input}]).filter(e=>e.type==='soften'))}}
+      if(wait!==null){for(let i=0;i<300&&!soft.length;i++)go(1/120,{[f.weapons.plasmaL.spec.slot]:i<10});go(wait)}
+      const {plate}=e.zones.core,full=plate.front;battle.damage(f,e,'core',20,'test',e.centre,new Vector3(0,0,1),{},{id:'test',kind:'shell',push:0,damage:0})
+      return {gone:full-plate.front,soft}
+    }
+    const cold=lost(null).gone,hot=lost(.1),cooling=lost(6).gone,hard=lost(8.1).gone
+    assert.ok(hot.soft.some(e=>e.zone==='core'&&e.share>.9)&&hot.soft.length>1,'it reaches more than one part')
+    assert.ok(hot.gone>2.2*cold&&cooling>1.2*cold&&cooling<.9*hot.gone&&Math.abs(hard-cold)<.02*cold,[cold,hot.gone,cooling,hard].join(' '))
+  },
   'the siege tube burns who stands right behind it, and nobody beside it'(){
     for(const m of all)for(const [far,x] of [[8,0],[18,0],[4,14]]){
       const siege=m.refit([],{instead:crane.siege}),place=b=>b.fighters[1].drive.pos.set(x,0,far)

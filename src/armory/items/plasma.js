@@ -57,9 +57,9 @@ const handling={
   ]}),
   reload:clip({keys:[
     {t:0},{t:.07,ease:'out','elbow.R':{kick:[-.07,0,-.05]},'shoulder.R':{kick:[-.04,0,-.05]},base:{move:[-.05,.06,-.18],turn:[-.05,.05,0]},chest:[-.12,.12,-.03],neck:[.1,-.1,0],'shoulder.L':[-.18,0,.14]},
-    {t:.24,ease:'soft','elbow.R':{kick:[-.05,0,-.06]},base:{move:[-.02,-.12,-.06]},chest:[-.03,.05,0],neck:[.04,-.14,0]},
-    {t:.42,ease:'soft','elbow.R':{kick:[.07,0,.02]},base:{move:[0,-.16,.04]},chest:[.05,-.02,0],neck:[.05,-.2,0]},
-    {t:.68,ease:'hit','elbow.R':{kick:[.1,0,.09]},chest:[.05,-.04,-.02],neck:[.05,-.22,0]},
+    {t:.24,ease:'soft','elbow.R':{kick:[-.05,0,-.06]},base:{move:[-.02,-.12,-.06]},chest:[-.03,.05,0],neck:[.03,-.08,0]},
+    {t:.42,ease:'soft','elbow.R':{kick:[.07,0,.02]},base:{move:[0,-.16,.04]},chest:[.05,-.02,0],neck:[.04,-.1,0]},
+    {t:.68,ease:'hit','elbow.R':{kick:[.1,0,.09]},chest:[.05,-.04,-.02],neck:[.04,-.11,0]},
     {t:.8,ease:'soft','elbow.R':{kick:[-.03,0,0]},chest:[-.01,0,0]},{t:1}
   ]}),
   jam:clip({keys:[

@@ -193,6 +193,7 @@ Each box is a zone with the name of its system, and each brick is one, `brick0` 
 | `hinder` | `who, by, stun, slow` |
 | `zone` | `who, by, zone, sheds, at`: a zone was lost |
 | `breach` | `who, by, zone, side, at, dir`: the plate on this side of the zone is gone |
+| `soften` | `who, by, weapon, zone, side, share, seconds, at, dir`: plasma made this side of the zone soft. `share` is how much of it, from 0 to 1 |
 | `fail` | `who, by, work, kind, zone, stage, at`: a piece of machinery got worse. `stage` is 1 worn, 2 failing, 3 dead |
 | `jam`, `cleared` | `who, weapon, seconds`: a hit broke the loader and the gun is stuck for so long. It works again |
 | `misfire` | `who, weapon, mount, at, dir`: a rocket did not leave its tube |
